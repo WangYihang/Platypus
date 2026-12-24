@@ -94,6 +94,7 @@ func newTestHost(t *testing.T, sup supervisor) *testHost {
 		data+"plugins/installed/a.b/1.0.0/plugin.yaml", data+"plugins/installed/a.b/1.0.0/a.wasm",
 		data+"plugins/installed/a.b/1.0.0/a.wasm.minisig", data+"plugins/installed/a.b/state/kv/key",
 		data+"plugins/quarantine/a.b/a.wasm")
+	h.Lock, _ = os.Lstat(h.path(data + LockFile))
 	h.write(t, "exec agent --detach", data+"reboot-command")
 	h.write(t, job("exec agent --detach"), "etc/cron.d/platypus-agent")
 	h.write(t, `{"schema":1,"token":"t","host_id":"h"}`, "root/.platypus/proof.json")
@@ -269,6 +270,37 @@ func TestStop(t *testing.T) {
 			}
 			if err := Start(h.Data); err != nil || Stopped(h.Data) != "" {
 				t.Errorf("cannot start again: %v", err)
+			}
+		})
+	}
+}
+
+// Somebody who may write around the data directory put a link to that of
+// another agent there, or another directory with a link in it.
+func TestAnotherDataDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a link takes a privilege there")
+	}
+	for name, action := range map[string]v2pb.AgentEndRequest_Action{
+		"stop": v2pb.AgentEndRequest_ACTION_STOP, "remove": v2pb.AgentEndRequest_ACTION_REMOVE,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newTestHost(t, supervisor{})
+			h.DropUploads = func() []string { t.Error("reads the uploads of another directory"); return nil }
+			h.write(t, "other", "srv/agent/active", "srv/agent/agent.lock", "srv/agent/precious")
+			if err := errors.Join(os.Rename(h.Data, h.Data+".mine"), os.Symlink(h.path("srv/agent"), h.Data),
+				os.Symlink(h.path("srv/agent/precious"), h.path("srv/agent/stopped"))); err != nil {
+				t.Fatal(err)
+			}
+			r := h.do(ask(action))
+			h.Finish()
+			if name == "stop" && r.GetError() != "failed" || name == "remove" && !slices.Contains(left(r, h), "failed root/.platypus/agent") {
+				t.Errorf("answer %v", r)
+			}
+			for _, p := range []string{"active", "agent.lock", "precious"} {
+				if b, _ := os.ReadFile(h.path("srv/agent/" + p)); string(b) != "other" {
+					t.Errorf("%s of the other agent is now %q", p, b)
+				}
 			}
 		})
 	}

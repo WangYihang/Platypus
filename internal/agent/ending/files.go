@@ -39,7 +39,7 @@ var made = []string{
 }
 
 // inUse are those that the agent needs until it ends.
-var inUse = []string{StoppedFile, "agent.lock", "agent.log", "logs/agent.log", "logs/agent.log.[0-9]", "logs/stderr.log"}
+var inUse = []string{StoppedFile, LockFile, "agent.log", "logs/agent.log", "logs/agent.log.[0-9]", "logs/stderr.log"}
 
 func matches(patterns []string, p string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool {
@@ -84,8 +84,17 @@ func (l *leftovers) failed(path string, err error) {
 
 // clean deletes the agent's files; last also those it uses until it ends.
 func (e *Ender) clean(left *leftovers, last bool) {
-	for _, file := range e.DropUploads() {
-		left.add(file, "failed", "the part file of an upload")
+	root, err := e.openData()
+	if err != nil {
+		left.failed(e.Data, err)
+	} else {
+		defer func() { _ = root.Close() }()
+		if command, err := root.ReadFile("reboot-command"); err == nil {
+			e.reboot = strings.TrimSpace(string(command))
+		}
+		for _, file := range e.DropUploads() {
+			left.add(file, "failed", "the part file of an upload")
+		}
 	}
 	for _, name := range []string{"platypus-agent", ".platypus-agent.tmp"} {
 		e.removeOurs(left, e.host.cronDir, name, e.ourJob)
@@ -94,7 +103,9 @@ func (e *Ender) clean(left *leftovers, last bool) {
 	for _, name := range []string{"proof.json", ".proof.json.tmp"} {
 		e.removeOurs(left, own, name, e.ourProof)
 	}
-	e.sweep(left, last)
+	if root != nil {
+		e.sweepDir(left, root, ".", last)
+	}
 	e.removeProgram(left)
 	if last {
 		for _, dir := range append(e.dirs(), own) {
@@ -201,17 +212,7 @@ func (e *Ender) ourProof(content string) bool {
 	return e.hostID != "" && json.Unmarshal([]byte(content), &proof) == nil && proof.HostID == e.hostID
 }
 
-// sweep deletes the agent's files in the data directory.
-func (e *Ender) sweep(left *leftovers, last bool) {
-	root, err := os.OpenRoot(e.Data)
-	if err != nil {
-		left.failed(e.Data, err)
-		return
-	}
-	defer func() { _ = root.Close() }()
-	e.sweepDir(left, root, ".", last)
-}
-
+// sweepDir deletes the agent's files in dir of the data directory.
 func (e *Ender) sweepDir(left *leftovers, root *os.Root, dir string, last bool) (empty bool) {
 	entries, err := fs.ReadDir(root.FS(), dir)
 	if err != nil {

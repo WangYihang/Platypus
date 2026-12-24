@@ -30,6 +30,8 @@ const (
 	// StoppedFile, in the data directory, keeps the agent from starting. That
 	// works however it is started: cron, a service, a script nobody told us of.
 	StoppedFile = "stopped"
+	// LockFile, in the data directory, is locked by the agent that runs.
+	LockFile = "agent.lock"
 	// ServiceName is the name of the agent as a service of Windows.
 	ServiceName = "platypus-agent"
 
@@ -66,6 +68,9 @@ type Ender struct {
 	OwnProgram bool
 	// StartArgs start the agent again, with Program.
 	StartArgs []string
+	// Lock is the open lock file in Data. A directory without it is not the
+	// agent's: somebody who may write around it put another one there.
+	Lock fs.FileInfo
 	// Detached: the agent put itself in the background, so nobody waits for it.
 	Detached bool
 
@@ -199,9 +204,36 @@ func (e *Ender) stop() *v2pb.AgentEndReply {
 	return reply
 }
 
+// openData opens the data directory, if it is the one the agent started with.
+func (e *Ender) openData() (*os.Root, error) {
+	root, err := os.OpenRoot(e.Data)
+	if err != nil {
+		return nil, err
+	}
+	if fi, err := root.Lstat(LockFile); err != nil || !os.SameFile(fi, e.Lock) {
+		_ = root.Close()
+		return nil, errors.New("not the directory that the agent started with: " + LockFile + " is another file")
+	}
+	return root, nil
+}
+
 func (e *Ender) writeStopped() error {
-	return os.WriteFile(filepath.Join(e.Data, StoppedFile),
-		[]byte("Stopped from the web UI. The agent does not start while this file is here.\n"), 0o600)
+	root, err := e.openData()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
+	f, err := root.OpenFile(StoppedFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// Only for who finds it: it works without a text too, as on a full disk.
+	_, _ = f.WriteString("Stopped from the web UI. The agent does not start while this file is here.\n")
+	_ = f.Close()
+	return nil
 }
 
 func (e *Ender) startCommand() string {
@@ -244,9 +276,6 @@ func (e *Ender) removeAgent() *v2pb.AgentEndReply {
 		if err := e.host.deleteService(); err != nil {
 			left.failed(ServiceName, err)
 		}
-	}
-	if data, err := os.ReadFile(filepath.Join(e.Data, "reboot-command")); err == nil {
-		e.reboot = strings.TrimSpace(string(data))
 	}
 	e.clean(left, false)
 	reply := &v2pb.AgentEndReply{Left: left.list, LeftMore: left.more}

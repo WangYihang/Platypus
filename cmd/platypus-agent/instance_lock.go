@@ -21,7 +21,7 @@ const (
 	// instanceLockFile, in the identity dir, is locked by the agent
 	// running with that dir and holds its pid. It is never removed: a
 	// lock on a deleted file would not exclude anyone.
-	instanceLockFile = "agent.lock"
+	instanceLockFile = ending.LockFile
 	// instanceLockWait covers a supervised restart whose old process is
 	// still exiting.
 	instanceLockWait = 5 * time.Second
@@ -155,6 +155,15 @@ func (l *instanceLock) close() {
 		_ = l.file.Close()
 		l.file = nil
 	}
+}
+
+// info is the lock file, nil without one.
+func (l *instanceLock) info() os.FileInfo {
+	if l.file == nil {
+		return nil
+	}
+	fi, _ := l.file.Stat()
+	return fi
 }
 
 func readPID(f io.ReaderAt) int {
