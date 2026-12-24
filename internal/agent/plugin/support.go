@@ -73,6 +73,9 @@ func SupportedFeatures() []string {
 		// host_fs_write_range honours a FILE_WRITE's append
 		// (streamCtx.appendMode).
 		plugincompat.FeatureFileWriteAppend,
+		// host_fs_read_range sends a range to the stream on request
+		// (host_fs_send.go).
+		plugincompat.FeatureFSReadToStream,
 		// closeWithPeer.
 		plugincompat.FeatureFileReadStops,
 		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).

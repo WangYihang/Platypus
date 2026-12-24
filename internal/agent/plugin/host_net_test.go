@@ -1,10 +1,15 @@
 package plugin
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"net"
+	"os"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
@@ -53,7 +58,7 @@ func TestReapNetHandles_ClosesConnsAndListeners(t *testing.T) {
 	pctx := &pluginCtx{
 		netHandles: map[uint32]*netHandle{
 			1: {id: 1, conn: clientConn},
-			2: {id: 2, listener: ln2},
+			2: {id: 2, listener: ln2.(*net.TCPListener)},
 		},
 	}
 
@@ -223,5 +228,50 @@ func TestNetListen_AllowlistMatching(t *testing.T) {
 					tc.allowlist, tc.req, got, tc.want)
 			}
 		})
+	}
+}
+
+// The wait for a connection ends after its time and with the call, and the
+// listener goes on.
+func TestAcceptWithin(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln := l.(*net.TCPListener)
+	defer ln.Close()
+	if _, err := acceptWithin(t.Context(), ln, time.Millisecond); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("after its time: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(10*time.Millisecond, cancel)
+	start := time.Now()
+	if _, err := acceptWithin(ctx, ln, time.Minute); err == nil || time.Since(start) > 10*time.Second {
+		t.Errorf("after the call: %v in %v", err, time.Since(start))
+	}
+	c, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	got, err := acceptWithin(t.Context(), ln, 10*time.Second)
+	if err != nil {
+		t.Fatalf("the listener is of no use any more: %v", err)
+	}
+	_ = got.Close()
+}
+
+func TestNetAcceptRequest(t *testing.T) {
+	for in, want := range map[string]netAcceptRequest{
+		"3":                             {Handle: 3},
+		`{"handle":3,"timeout_ms":500}`: {Handle: 3, TimeoutMS: 500},
+	} {
+		var got netAcceptRequest
+		if err := json.Unmarshal([]byte(in), &got); err != nil || got != want {
+			t.Errorf("%s = %+v, %v", in, got, err)
+		}
+	}
+	if err := json.Unmarshal([]byte(`"x"`), &netAcceptRequest{}); err == nil {
+		t.Error("a text is taken for a handle")
 	}
 }

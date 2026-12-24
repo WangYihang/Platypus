@@ -49,7 +49,7 @@ func (r *Registry) DispatchLegacyWasmStream(
 	// The active stream slot is a wire-backed streamCtx (no
 	// channels): host_stream_read / host_stream_write consult the
 	// instance's activeStream() and operate on s.wire directly.
-	s := &streamCtx{wire: stream, appendMode: isAppend(t, metadata)}
+	s := &streamCtx{wire: stream, appendMode: isAppend(t, metadata), fileRead: t == v2pb.StreamType_STREAM_TYPE_FILE_READ}
 	callErr := l.pool.doStream(ctx, func(inst *instance) error {
 		inst.pctx.setCorrelationID(agent.CorrelationIDFromContext(ctx))
 		inst.pctx.setActiveStream(s)
