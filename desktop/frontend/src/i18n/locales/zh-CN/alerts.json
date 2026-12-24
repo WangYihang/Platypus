@@ -81,7 +81,14 @@
         "ntfy": "ntfy（手机推送）",
         "gotify": "Gotify（手机推送）",
         "bark": "Bark（iPhone 推送）",
-        "json": "JSON"
+        "json": "Webhook（JSON）"
+    },
+    "example": {
+        "title": "消息示例",
+        "about": "消息内容",
+        "alerts": "有新告警",
+        "host_events": "主机上线",
+        "more": "测试消息的内容是 <code>\"event\": \"test\"</code>，没有告警、主机和事件。全部字段、签名的验证方法和一个接收程序见<guide>指南</guide>。"
     },
     "setting": {
         "url": "URL",
@@ -93,7 +100,8 @@
         "topic": "主题",
         "accessToken": "访问令牌",
         "applicationToken": "应用令牌",
-        "deviceKey": "设备密钥"
+        "deviceKey": "设备密钥",
+        "hostDetails": "附带主机信息"
     },
     "hint": {
         "stored": "加密保存，以后不再显示。",
@@ -112,7 +120,8 @@
         "gotifyUrl": "Gotify 服务器的地址。加密保存，以后只显示其中的主机名。",
         "barkUrl": "App 使用的 Bark 服务器。加密保存，以后只显示其中的主机名。",
         "jsonUrl": "用 POST 接收 JSON。加密保存，以后只显示其中的主机名。",
-        "jsonKey": "可选。接收方可以用它验证消息来自这个服务端。"
+        "jsonKey": "可选。接收方可以用它验证消息来自这个服务端。",
+        "hostDetails": "主机上线、离线、待批准或获批准时，消息会带上它的 IP 地址、MAC 地址、标签、操作系统、硬件和 agent 版本。"
     },
     "help": {
         "telegramBot": "在 Telegram 里给 @BotFather 发送 /newbot，它会回复新机器人的令牌。",
@@ -148,7 +157,7 @@
     },
     "channel": {
         "saved": "渠道已保存",
-        "added": "渠道已添加。在要发送告警的规则里选择它",
+        "added": "渠道已添加。可以先发送测试；要接收告警，在规则里选择它",
         "edit": "编辑渠道",
         "add": "添加渠道",
         "trust": "消息里有主机名、账号、IP 地址和密钥指纹，只发给你信任的接收方。",
@@ -202,7 +211,7 @@
     "test": {
         "do": "发送测试",
         "doFor": "向“{{name}}”发送测试消息",
-        "arrived": "“{{name}}”收到了测试消息",
+        "arrived": "“{{name}}”收到了测试消息，其中没有告警和主机",
         "notArrived": "测试消息没有送达：{{error}}",
         "notSent": "无法发送测试消息：{{error}}"
     },

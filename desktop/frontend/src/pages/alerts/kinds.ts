@@ -145,6 +145,8 @@ export interface ChannelSetting {
     target?: boolean;
     /** The channel's target is its whole value, so it can be edited. */
     shown?: boolean;
+    /** It is a switch, "true" when it is on. */
+    onOff?: boolean;
 }
 
 interface ChannelKindInfo {
@@ -154,7 +156,7 @@ interface ChannelKindInfo {
     help?: readonly TextKey[];
 }
 
-type More = Pick<ChannelSetting, "placeholder" | "optional" | "secret" | "target" | "shown">;
+type More = Pick<ChannelSetting, "placeholder" | "optional" | "secret" | "target" | "shown" | "onOff">;
 
 // The labels are in the language of the moment they are read.
 const setting = (name: string, label: TextKey, hint: TextKey, more: More): ChannelSetting => ({
@@ -177,6 +179,9 @@ const channel = (kind: ChannelKind, settings: readonly ChannelSetting[], help?: 
     settings,
     help,
 });
+
+/** The setting that has messages say more about their hosts. */
+export const HOST_DETAILS = "host_details";
 
 export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
     slack: channel("slack", [url("alerts:hint.slackUrl")]),
@@ -226,7 +231,11 @@ export const CHANNEL_KINDS: Record<ChannelKind, ChannelKindInfo> = {
         ],
         ["alerts:help.barkKey", "alerts:help.barkCritical"],
     ),
-    json: channel("json", [url("alerts:hint.jsonUrl"), signingKey("alerts:hint.jsonKey")]),
+    json: channel("json", [
+        url("alerts:hint.jsonUrl"),
+        signingKey("alerts:hint.jsonKey"),
+        setting(HOST_DETAILS, "alerts:setting.hostDetails", "alerts:hint.hostDetails", { optional: true, onOff: true }),
+    ]),
 };
 
 /** Its alerts have the severity of their finding, so its rules have none. */
