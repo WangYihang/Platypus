@@ -4,12 +4,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHORTCUTS, type ShortcutID, keyLabels, offered, pressed, useShortcuts } from "@/lib/shortcuts";
 import en from "@/i18n/locales/en-US/shortcuts.json";
+import zh from "@/i18n/locales/zh-CN/shortcuts.json";
+import guideEn from "../../../../../docs/keyboard.md?raw";
+import guideZh from "../../../../../docs/zh/keyboard.md?raw";
 
 const key = (over: KeyboardEventInit) => new KeyboardEvent("keydown", over);
 
 it("the overview has a text for every shortcut, and none besides", () => {
     const named = Object.entries(en.names).flatMap(([group, texts]) => Object.keys(texts).map((name) => `${group}.${name}`));
     expect(named.toSorted()).toEqual(Object.keys(SHORTCUTS).toSorted());
+});
+
+it.each([["English", guideEn, en], ["Chinese", guideZh, zh]] as const)("the guide in %s has the same shortcuts", (_, guide, { names }) => {
+    const rows = Object.entries(names).flatMap(([group, texts]) =>
+        Object.entries(texts).map(([name, text]) => {
+            const keys = keyLabels(`${group}.${name}` as ShortcutID).map((k) => (k.includes("`") ? `\`\` ${k} \`\`` : `\`${k}\``));
+            return `| ${text} | ${keys.join(" ")} |`;
+        }),
+    );
+    expect(rows.filter((row) => !guide.includes(row))).toEqual([]);
 });
 
 describe("the keys of a shortcut", () => {
