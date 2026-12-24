@@ -1,0 +1,313 @@
+package backup_test
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/storage"
+	_ "github.com/WangYihang/Platypus/internal/storage/storagetest" // databases from a migrated template
+	"github.com/WangYihang/Platypus/internal/utils/config"
+)
+
+const (
+	password = "correct horse"
+	kekA     = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	kekB     = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
+func ask() (string, error) { return password, nil }
+
+// newServer is a stopped server with a database and files.
+func newServer(t *testing.T, kek string, files map[string]string) *config.Options {
+	t.Helper()
+	cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kek}
+	db, err := storage.Open(cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(db.SetState(context.Background(), "mark", "from "+kek[:1]), db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range files {
+		write(t, filepath.Join(cfg.DataDir, name), text)
+	}
+	return cfg
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte(text), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// files are those of a data directory but the database, with their texts. The
+// folder of the data that was there before is called "aside".
+func files(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	found := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), "platypus.db") {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		if strings.HasPrefix(rel, "before-restore-") {
+			_, rest, _ := strings.Cut(filepath.ToSlash(rel), "/")
+			rel = "aside/" + rest
+		}
+		text, err := os.ReadFile(path)
+		found[filepath.ToSlash(rel)] = string(text)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return found
+}
+
+func state(t *testing.T, cfg *config.Options) string {
+	t.Helper()
+	db, err := storage.OpenExisting(cfg.DatabaseDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	var mark string
+	if _, err := db.State(context.Background(), "mark", &mark); err != nil {
+		t.Fatal(err)
+	}
+	return mark
+}
+
+func create(t *testing.T, cfg *config.Options, opts backup.CreateOptions) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if _, err := backup.Create(context.Background(), cfg, opts, &out); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func restore(cfg *config.Options, replace bool, data []byte) error {
+	_, err := backup.Restore(context.Background(), cfg, backup.RestoreOptions{Password: ask, Replace: replace}, bytes.NewReader(data))
+	return err
+}
+
+func equal(t *testing.T, got, want map[string]string) {
+	t.Helper()
+	for name := range got {
+		if got[name] != want[name] {
+			t.Errorf("%s: %q, want %q", name, got[name], want[name])
+		}
+	}
+	for name := range want {
+		if _, ok := got[name]; !ok {
+			t.Errorf("%s is missing", name)
+		}
+	}
+}
+
+func TestRestoreOnAnEmptyServer(t *testing.T) {
+	src := newServer(t, kekA, map[string]string{
+		"cert.pem": "cert", "key.pem": "key", "ca.kek": "an old one",
+		"plugin-artifacts/p/plugin.wasm": "wasm", "later/new": "a folder this version does not know",
+		"recordings/a.cast": "cast", "release-cache/x": "x", "bootstrap.secret": "x", ".backup-1/platypus.db": "x",
+	})
+	data := create(t, src, backup.CreateOptions{Password: password})
+	if bytes.Contains(data, []byte("backup.json")) {
+		t.Fatal("not encrypted")
+	}
+	// The server makes its key itself, as in compose/quick.
+	dst := &config.Options{DataDir: filepath.Join(t.TempDir(), "new"), CAKEKGenerate: true, CAKEKFile: filepath.Join(t.TempDir(), "ca.kek")}
+	if err := restore(dst, false, data); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, dst.DataDir), map[string]string{
+		"cert.pem": "cert", "key.pem": "key",
+		"plugin-artifacts/p/plugin.wasm": "wasm", "later/new": "a folder this version does not know",
+	})
+	if got := state(t, dst); got != "from a" {
+		t.Errorf("the database is %q", got)
+	}
+	if kek, _ := os.ReadFile(dst.CAKEKFile); string(kek) != kekA+"\n" {
+		t.Errorf("ca.kek is %q", kek)
+	}
+}
+
+func TestRestoreOnAUsedServer(t *testing.T) {
+	src := newServer(t, kekA, map[string]string{"cert.pem": "cert", "releases/a": "old", "recordings/a": "old"})
+	data := create(t, src, backup.CreateOptions{})
+	write(t, filepath.Join(src.DataDir, "cert.pem"), "renewed")
+	write(t, filepath.Join(src.DataDir, "releases/a"), "new")
+	write(t, filepath.Join(src.DataDir, "recordings/b"), "new")
+	if err := restore(src, true, data); err != nil {
+		t.Fatal(err)
+	}
+	// What the backup leaves out stays: without keys also the certificate.
+	equal(t, files(t, src.DataDir), map[string]string{
+		"cert.pem": "renewed", "releases/a": "old", "recordings/a": "old", "recordings/b": "new", "aside/releases/a": "new",
+	})
+}
+
+func TestBackupWhileTheServerWrites(t *testing.T) {
+	src := newServer(t, kekA, nil)
+	db, err := storage.Open(src.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	ctx, stop := context.WithCancel(context.Background())
+	written := make(chan int)
+	go func() {
+		n := 0
+		for ; ctx.Err() == nil; n++ {
+			if err := db.SetState(context.Background(), "n", n); err != nil {
+				t.Error(err)
+				break
+			}
+		}
+		written <- n
+	}()
+	data := create(t, src, backup.CreateOptions{Password: password})
+	stop()
+	if <-written == 0 {
+		t.Error("nothing was written meanwhile")
+	}
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, data); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(t, dst); got != "from a" {
+		t.Errorf("the database is %q", got)
+	}
+	if err := restore(src, true, data); err == nil || !strings.Contains(err.Error(), "the server is running") {
+		t.Errorf("restore under a running server: %v", err)
+	}
+}
+
+func TestRestoreRefuses(t *testing.T) {
+	withKeys := create(t, newServer(t, kekA, nil), backup.CreateOptions{Password: password})
+	withoutKeys := create(t, newServer(t, kekA, nil), backup.CreateOptions{})
+	newer := newServer(t, kekA, nil)
+	db, err := storage.Open(newer.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO schema_migrations (version, applied_at) VALUES (999999, 0)`); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	generates := &config.Options{DataDir: "", CAKEK: kekB, CAKEKGenerate: true, CAKEKFile: "x"}
+	for name, c := range map[string]struct {
+		cfg  *config.Options
+		used bool
+		data []byte
+		want string
+	}{
+		"a used server":        {&config.Options{CAKEK: kekA}, true, withKeys, "there is a database already"},
+		"a newer backup":       {&config.Options{CAKEK: kekA}, false, create(t, newer, backup.CreateOptions{}), "newer than this server"},
+		"another key":          {&config.Options{CAKEK: kekB}, false, withKeys, "--print-kek"},
+		"another key, its own": {generates, false, withKeys, "--print-kek"},
+		"no key in the backup": {&config.Options{CAKEK: kekB}, false, withoutKeys, "made without keys"},
+		"PostgreSQL here":      {&config.Options{CAKEK: kekA, DatabaseURL: "postgres://db/x"}, false, withKeys, "this server uses PostgreSQL"},
+		"some other file":      {&config.Options{CAKEK: kekA}, false, []byte("PK\x03\x04"), "not a backup"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := *c.cfg
+			cfg.DataDir = t.TempDir()
+			if c.used {
+				write(t, cfg.DBPath(), "")
+			}
+			before := files(t, cfg.DataDir)
+			if err := restore(&cfg, false, c.data); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("%v, want %q", err, c.want)
+			}
+			equal(t, files(t, cfg.DataDir), before)
+		})
+	}
+}
+
+// A backup that broke off anywhere, or was changed, is refused and leaves
+// nothing behind, encrypted or not.
+func TestRestoreRefusesADamagedBackup(t *testing.T) {
+	src := newServer(t, kekA, map[string]string{"releases/a": strings.Repeat("some text ", 20_000)})
+	for name, opts := range map[string]backup.CreateOptions{"encrypted": {Password: password}, "plain": {}} {
+		t.Run(name, func(t *testing.T) {
+			whole := create(t, src, opts)
+			damaged := [][]byte{whole[:len(whole)-1], whole[:len(whole)-9], whole[:len(whole)-40], whole[:len(whole)/2], whole[:300]}
+			flipped := slices.Clone(whole)
+			flipped[len(flipped)/2] ^= 1
+			for i, data := range append(damaged, flipped) {
+				cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+				if err := restore(cfg, false, data); err == nil {
+					t.Errorf("%d: restored from %d of %d bytes", i, len(data), len(whole))
+				}
+				if left, _ := os.ReadDir(cfg.DataDir); len(left) != 0 {
+					t.Errorf("%d: left %v", i, left)
+				}
+			}
+		})
+	}
+}
+
+func TestRestoreRefusesForeignNames(t *testing.T) {
+	about := `{"format":1,"schema":1,"database":true,"kek":""}`
+	for _, name := range []string{"files/../../x", "/etc/x", "other", "files//x"} {
+		var out bytes.Buffer
+		zw := gzip.NewWriter(&out)
+		tw := tar.NewWriter(zw)
+		for _, e := range [][2]string{{"backup.json", about}, {name, "x"}} {
+			_ = tw.WriteHeader(&tar.Header{Name: e[0], Size: int64(len(e[1])), Mode: 0o600})
+			_, _ = io.WriteString(tw, e[1])
+		}
+		_ = errors.Join(tw.Close(), zw.Close())
+		cfg := &config.Options{DataDir: t.TempDir()}
+		if err := restore(cfg, false, out.Bytes()); err == nil || !strings.Contains(err.Error(), "unexpected entry") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestPasswordAndKEK(t *testing.T) {
+	data := create(t, newServer(t, kekA, nil), backup.CreateOptions{Password: password})
+	if kek, err := backup.KEK(bytes.NewReader(data), ask); err != nil || kek != kekA {
+		t.Errorf("KEK: %q, %v", kek, err)
+	}
+	wrong := func() (string, error) { return "wrong", nil }
+	if _, err := backup.KEK(bytes.NewReader(data), wrong); !errors.Is(err, backup.ErrPassword) {
+		t.Errorf("wrong password: %v", err)
+	}
+}
+
+func TestCreateRefuses(t *testing.T) {
+	pg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "postgres://db/x"}
+	if _, err := backup.Create(context.Background(), pg, backup.CreateOptions{}, io.Discard); !errors.Is(err, backup.ErrPostgres) {
+		t.Errorf("PostgreSQL: %v", err)
+	}
+	noKey := newServer(t, kekA, nil)
+	noKey.CAKEK = ""
+	if _, err := backup.Create(context.Background(), noKey, backup.CreateOptions{Password: password}, io.Discard); err == nil {
+		t.Error("made a backup without knowing the key")
+	}
+	ended, stop := context.WithDeadline(context.Background(), time.Unix(0, 0))
+	defer stop()
+	cfg := newServer(t, kekA, nil)
+	if _, err := backup.Create(ended, cfg, backup.CreateOptions{}, io.Discard); err == nil {
+		t.Error("did not stop")
+	}
+	if left := files(t, cfg.DataDir); len(left) != 0 {
+		t.Errorf("left %v", left)
+	}
+}

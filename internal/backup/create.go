@@ -1,0 +1,303 @@
+package backup
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/shirou/gopsutil/v4/disk"
+
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/pkg/version"
+)
+
+// CreateOptions says what goes into a backup.
+type CreateOptions struct {
+	// Password encrypts the backup. Without one it has no keys either.
+	Password   string
+	Recordings bool
+	// WithoutDatabase is needed with PostgreSQL.
+	WithoutDatabase bool
+}
+
+// ErrPostgres means that the caller has to accept a backup without the
+// database.
+var ErrPostgres = errors.New("the database is PostgreSQL: back it up with pg_dump first, then run this again with --without-database for the rest")
+
+// Create writes a backup of the server that cfg describes to w. It returns
+// what it wrote. After an error, what w got is not a backup.
+func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.Writer) (*Manifest, error) {
+	l := layoutOf(cfg)
+	if err := checkCreate(cfg, l, opts); err != nil {
+		return nil, err
+	}
+	db, err := storage.OpenExisting(cfg.DatabaseDSN())
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = db.Close() }()
+	m, err := describe(ctx, cfg, db, opts)
+	if err != nil {
+		return nil, err
+	}
+	copied, cleanUp, err := copyDatabase(ctx, l, db)
+	if err != nil {
+		return nil, err
+	}
+	defer cleanUp()
+
+	w = &stopWriter{ctx, w}
+	out := w
+	closers := []io.Closer{}
+	if opts.Password != "" {
+		sealed, err := seal(w, opts.Password)
+		if err != nil {
+			return nil, err
+		}
+		out, closers = sealed, append(closers, sealed)
+	}
+	// Level 1: the others take several times as long for a few percent.
+	zw, err := gzip.NewWriterLevel(out, gzip.BestSpeed)
+	if err != nil {
+		return nil, err
+	}
+	pw := &packer{tw: tar.NewWriter(zw), at: m.At}
+	closers = append(closers, zw, pw.tw)
+	if err := pw.fill(l, cfg.CAKEK, m, copied); err != nil {
+		return nil, err
+	}
+	for _, c := range slices.Backward(closers) {
+		if err := c.Close(); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
+}
+
+func checkCreate(cfg *config.Options, l layout, opts CreateOptions) error {
+	switch {
+	case l.database == "" && !opts.WithoutDatabase:
+		return ErrPostgres
+	case l.database != "" && opts.WithoutDatabase:
+		return errors.New("--without-database is for PostgreSQL; this server has SQLite")
+	case cfg.CAKEK == "":
+		return fmt.Errorf("there is no key at %s: name the server's own with --ca-kek-file, as without it the backup is worthless", l.kekFile)
+	}
+	return nil
+}
+
+func describe(ctx context.Context, cfg *config.Options, db *storage.DB, opts CreateOptions) (*Manifest, error) {
+	schema, err := db.SchemaVersion(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the version of the database: %w", err)
+	}
+	mark, err := cryptobox.Mark(cfg.CAKEK)
+	if err != nil {
+		return nil, err
+	}
+	m := &Manifest{
+		Format: format, Version: version.Version, Schema: schema, At: time.Now().UTC().Truncate(time.Second),
+		Database: !opts.WithoutDatabase, Keys: opts.Password != "", KEK: mark, LeftOut: slices.Clone(neverIn),
+	}
+	if !opts.Recordings {
+		m.LeftOut = append(m.LeftOut, "recordings")
+	}
+	if !m.Keys {
+		m.LeftOut = append(m.LeftOut, keyFiles...)
+	}
+	if cfg.ObjectsBackend == objstore.BackendS3 {
+		m.Bucket = cfg.ObjectsS3Bucket
+	}
+	return m, nil
+}
+
+// copyDatabase copies the database next to itself: it can be larger than
+// /tmp, which in the container is in memory.
+func copyDatabase(ctx context.Context, l layout, db *storage.DB) (path string, cleanUp func(), err error) {
+	if l.database == "" {
+		return "", func() {}, nil
+	}
+	if err := enoughSpace(l.database); err != nil {
+		return "", nil, err
+	}
+	removeOldWork(filepath.Dir(l.database))
+	dir, err := os.MkdirTemp(filepath.Dir(l.database), workPrefix)
+	if err != nil {
+		return "", nil, err
+	}
+	cleanUp = func() { _ = os.RemoveAll(dir) }
+	path = filepath.Join(dir, databaseName)
+	if err := db.CopySQLiteFile(ctx, path); err != nil {
+		cleanUp()
+		return "", nil, fmt.Errorf("copy the database: %w", err)
+	}
+	return path, cleanUp, nil
+}
+
+// removeOldWork deletes what a killed command left more than a day ago.
+func removeOldWork(dir string) {
+	old, _ := filepath.Glob(filepath.Join(dir, workPrefix+"*"))
+	for _, path := range old {
+		if st, err := os.Lstat(path); err == nil && st.IsDir() && time.Since(st.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(path)
+		}
+	}
+}
+
+func enoughSpace(database string) error {
+	st, err := os.Stat(database)
+	if err != nil {
+		return err
+	}
+	usage, err := disk.Usage(filepath.Dir(database))
+	if err != nil {
+		return nil //nolint:nilerr // not known: the copy itself fails then
+	}
+	if need := uint64(st.Size()); usage.Free < need { //nolint:gosec // G115: a size
+		return fmt.Errorf("%s has %d MB free, and the copy of the database needs up to %d MB", filepath.Dir(database), usage.Free>>20, need>>20)
+	}
+	return nil
+}
+
+// packer writes the entries and notes their checksums.
+type packer struct {
+	tw   *tar.Writer
+	at   time.Time
+	sums strings.Builder
+}
+
+func (p *packer) fill(l layout, kek string, m *Manifest, database string) error {
+	about, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := p.bytes(manifestName, append(about, '\n')); err != nil {
+		return err
+	}
+	if database != "" {
+		if err := p.file(databaseName, database); err != nil {
+			return err
+		}
+	}
+	if m.Keys {
+		if err := p.keys(l, kek); err != nil {
+			return err
+		}
+	}
+	if err := p.dataDir(l, m.LeftOut); err != nil {
+		return err
+	}
+	return p.bytes(sumsName, []byte(p.sums.String()))
+}
+
+func (p *packer) keys(l layout, kek string) error {
+	if err := p.bytes(keysPrefix+kekName, []byte(kek+"\n")); err != nil {
+		return err
+	}
+	for _, name := range keyFiles {
+		if err := p.file(keysPrefix+name, filepath.Join(l.dataDir, name)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (p *packer) dataDir(l layout, leftOut []string) error {
+	return filepath.WalkDir(l.dataDir, func(path string, d fs.DirEntry, err error) error {
+		rel, relErr := filepath.Rel(l.dataDir, path)
+		if relErr != nil || rel == "." {
+			return errors.Join(err, relErr)
+		}
+		if top := !strings.ContainsRune(rel, filepath.Separator); top && (l.own(rel) || slices.Contains(leftOut, rel) || slices.Contains(keyFiles, rel)) {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // deleted by the server meanwhile
+		}
+		if err != nil || d.IsDir() {
+			return err
+		}
+		return p.file(filesPrefix+filepath.ToSlash(rel), path)
+	})
+}
+
+// file adds a file, or what a link to a file points to. One that is gone is
+// left out: the server deletes files while this runs.
+func (p *packer) file(name, path string) error {
+	// Before it is opened: opening a named pipe would wait for ever.
+	if st, err := os.Stat(path); err == nil && !st.Mode().IsRegular() {
+		return fmt.Errorf("%s is not a file, or a link to a folder; move it out of the data directory", path)
+	}
+	f, err := os.Open(path) //nolint:gosec // G304: in the data directory
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	// A log file may grow meanwhile; its size at the start counts.
+	if err := p.entry(name, st.Size(), st.ModTime(), io.LimitReader(f, st.Size())); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}
+
+func (p *packer) bytes(name string, data []byte) error {
+	return p.entry(name, int64(len(data)), p.at, bytes.NewReader(data))
+}
+
+func (p *packer) entry(name string, size int64, at time.Time, r io.Reader) error {
+	if strings.ContainsAny(name, "\n\\") {
+		return errors.New("a name with a line break or a backslash cannot be in a backup")
+	}
+	if err := p.tw.WriteHeader(&tar.Header{Name: name, Size: size, Mode: 0o600, ModTime: at.Truncate(time.Second)}); err != nil {
+		return err
+	}
+	sum := sha256.New()
+	n, err := io.Copy(io.MultiWriter(p.tw, sum), r)
+	if err != nil {
+		return err
+	}
+	if n != size {
+		return errors.New("the file became shorter while it was read; try again")
+	}
+	fmt.Fprintf(&p.sums, "%s  %s\n", hex.EncodeToString(sum.Sum(nil)), name)
+	return nil
+}
+
+// stopWriter ends a long write when ctx ends.
+type stopWriter struct {
+	ctx context.Context
+	w   io.Writer
+}
+
+func (s *stopWriter) Write(p []byte) (int, error) {
+	if err := s.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return s.w.Write(p)
+}

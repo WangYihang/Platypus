@@ -51,6 +51,8 @@ type serverCLI struct {
 	Health    healthcheckCmd `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
 	PreStop   preStopCmd     `cmd:"" name:"pre-stop" help:"Sleep before shutdown so load balancers stop routing here (a Kubernetes preStop hook for images without a shell)."`
 	Objects   objectsCmd     `cmd:"" name:"objects" help:"Manage the object store (recordings, agent binaries, plugin artefacts)."`
+	Backup    backupCmd      `cmd:"" name:"backup" help:"Write a backup of this server, encrypted with a password, to a file or to standard output. The server may run meanwhile. See docs/backup.md."`
+	Restore   restoreCmd     `cmd:"" name:"restore" help:"Restore a backup from a file or from standard input. The server must be stopped."`
 	DB        dbCmd          `cmd:"" name:"db" help:"Offline database maintenance (e.g. migrate SQLite to PostgreSQL)."`
 }
 
@@ -87,8 +89,9 @@ func parseFlags() (*serverCLI, string) {
 	// config print and healthcheck validate on their own terms; the offline
 	// db maintenance commands take their databases on the flags and do not
 	// need the full server configuration (KEK, external-addr, …) to be valid.
+	// So do backup and restore, which check what they need themselves.
 	if command != "config print" && command != "healthcheck" && command != "pre-stop" && command != "objects migrate" &&
-		!strings.HasPrefix(command, "db ") {
+		command != "backup" && !strings.HasPrefix(command, "restore") && !strings.HasPrefix(command, "db ") {
 		if err := cli.Check(); err != nil {
 			exitConfigError(err)
 		}
@@ -133,6 +136,10 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runObjects(cfg, cli.Objects.Migrate, os.Stdout), true
 	case strings.HasPrefix(command, "link-key"):
 		return runLinkKey(cfg, strings.TrimSpace(strings.TrimPrefix(command, "link-key")), os.Stdout), true
+	case command == "backup":
+		return runBackup(cfg, cli.Backup), true
+	case strings.HasPrefix(command, "restore"):
+		return runRestore(cfg, cli.Restore), true
 	case command == "db migrate-to-postgres":
 		return runDBMigrate(cli.DB.MigrateToPostgres, os.Stdout), true
 	}
