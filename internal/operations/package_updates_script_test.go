@@ -13,7 +13,8 @@ import (
 
 // The script of the hosts with an apt-get that waits for a file: one run at a
 // time, a repeated start changes nothing, and a killed run is told from one
-// that goes on.
+// that goes on. The apt-get also ends when the test removes its folder, however
+// the test itself ends.
 func TestPackageUpdatesScript(t *testing.T) {
 	for _, tool := range []string{"sh", "flock", "setsid", "awk"} {
 		if _, err := exec.LookPath(tool); err != nil {
@@ -24,7 +25,7 @@ func TestPackageUpdatesScript(t *testing.T) {
 	goOn, pid := filepath.Join(bin, "go-on"), filepath.Join(bin, "pid")
 	for name, text := range map[string]string{
 		"id":          "echo 0",
-		"apt-get":     `case "$*" in *upgrade*) echo $PPID >"` + pid + `"; until [ -e "` + goOn + `" ]; do sleep 0.01; done; echo "Inst bash [1] (2 x [amd64])";; esac`,
+		"apt-get":     `case "$*" in *upgrade*) echo $PPID >"` + pid + `"; while [ -d "` + bin + `" ] && [ ! -e "` + goOn + `" ]; do sleep 0.01; done; echo "Inst bash [1] (2 x [amd64])";; esac`,
 		"apt-mark":    "echo tar",
 		"dpkg-query":  "echo installed bash 1",
 		"systemd-run": `shift 2; exec setsid "$@" </dev/null >/dev/null 2>&1 &`,
@@ -92,7 +93,4 @@ func TestPackageUpdatesScript(t *testing.T) {
 		}
 	}
 	until("two", "state gone")
-	if err := os.WriteFile(goOn, nil, 0o600); err != nil { // ends the apt-get left behind
-		t.Fatal(err)
-	}
 }
