@@ -84,6 +84,21 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 密钥和到期时间不变。如果把读到的 `ETag` 放进 `If-Match`，而期间有人保存过，就会返回 `changed_meanwhile`。
 [角色](permissions.md#用-json-描述角色)也一样。
 
+### 用链接填好表单
+
+写教程时，可以用链接直接打开创建令牌的表单，并选好需要的权限。链接是 `/account/tokens/new#` 加上 URL 编码后的文档：
+
+```sh
+doc='{"version":1,"kind":"token","name":"backup","permissions":["files:read","hosts:read"]}'
+echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
+```
+
+也可以在页面上点**复制填好表单的链接**。`#` 后面的内容不会发给服务端，所以不会出现在日志里。
+
+* 链接不会选择项目，即使文档里写了也一样；它也不会创建令牌，要由人检查表单后自己创建。
+* 页面会说明表单是由链接填写的。确定知道链接是谁做的，再继续。
+* 如果文档里有服务端不认识的内容，就什么都不填。
+
 ## 错误
 
 所有错误都是 JSON，一定有这两个字段：

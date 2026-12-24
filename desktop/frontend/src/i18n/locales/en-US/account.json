@@ -58,7 +58,24 @@
         "projects": "Projects",
         "everyProject": "All",
         "noProject": "None",
-        "older": "Older token: its scopes count only over MCP."
+        "older": "Older token: its scopes count only over MCP.",
+        "template": {
+            "title": "Start from a template",
+            "note": "You can change everything after",
+            "read": "Read only",
+            "monitor": "Monitoring",
+            "deploy": "Deploy files",
+            "empty": "Empty",
+            "missing": "Without what your roles do not include: {{missing}}.",
+            "agents": "For Claude Code and other AI agents, <agents>connect an AI agent</agents> instead."
+        },
+        "link": {
+            "filled": "A link filled in this form",
+            "filledNote": "Go on only if you know who made the link. Check what the token will be able to do, and choose the projects yourself. Never give the token to somebody who asks you for it.",
+            "unreadable": "The link has something in it that this server does not know, so nothing was filled in.",
+            "copy": "Copy a link to this form",
+            "copyNote": "It fills in the form for others, without the projects. It has no secret."
+        }
     },
     "agents": {
         "server": {

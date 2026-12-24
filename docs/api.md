@@ -102,6 +102,24 @@ To change a token, read it with `GET /api/v1/account/pat/{id}`, change its
 the `ETag` you read in `If-Match`, the answer is `changed_meanwhile` if somebody
 saved it in between. [Roles](permissions.md#roles-as-json) work the same way.
 
+### A link that fills in the form
+
+A guide can bring its readers to the form for a new token with the right permissions
+ticked. The link is `/account/tokens/new#` and a document, URL-encoded:
+
+```sh
+doc='{"version":1,"kind":"token","name":"backup","permissions":["files:read","hosts:read"]}'
+echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
+```
+
+**Copy a link to this form** on the page makes one, too. What is after `#` is
+not sent to the server, so it is in no log.
+
+* The link never chooses the projects, also if the document names them, and it
+  creates nothing: a person checks the form and sends it.
+* The page says that a link filled it in. Go on only if you know who made the link.
+* If the document has something the server does not know, nothing is filled in.
+
 ## Errors
 
 Every error is JSON with two fields that are always there:

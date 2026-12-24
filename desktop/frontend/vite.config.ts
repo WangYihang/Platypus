@@ -25,6 +25,9 @@ export default defineConfig(({ mode }) => {
             // deps consolidate into the entry. Adding manualChunks
             // rules previously force-pulled lazy libs into the eager
             // bundle via a catch-all "vendor-misc" — net negative.
+            // Without this the first load has every file of src/lib/api. So none of them
+            // may do anything when it is imported: the build drops one nothing is used of.
+            rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\/src\/lib\/api\//, sideEffects: false }] } },
         },
         // Build-time globals consumed by the status bar. Set GIT_COMMIT in
         // CI (or in the environment) to get a real short hash; falls back

@@ -15,6 +15,8 @@ import TextView from "./TextView";
 import { useAccessCheck } from "./useAccessCheck";
 import type { AccessData } from "./useAccessData";
 
+export type Change = (part: Partial<AccessDocument>) => void;
+
 interface Props extends SaveProps {
     kind: AccessDocument["kind"];
     /** What is changed; without it, something new is made. */
@@ -24,15 +26,21 @@ interface Props extends SaveProps {
     data: AccessData;
     title: string;
     subtitle: ReactNode;
+    /** About the document as a whole, above both views. */
+    notice?: ReactNode;
     docsURL: string;
     /** The fields that only this kind has. */
-    fields: (doc: AccessDocument, change: (part: Partial<AccessDocument>) => void) => ReactNode;
+    fields: (doc: AccessDocument, change: Change) => ReactNode;
+    /** Cards above the fields. */
+    before?: (doc: AccessDocument, change: Change) => ReactNode;
+    /** What else can be done with the document, below the buttons. */
+    extra?: (doc: AccessDocument) => ReactNode;
 }
 
 // AccessEditor edits a role or a token, as a form or as JSON. There is one
 // state, the text; the form reads it and writes it anew.
 export default function AccessEditor(props: Props) {
-    const { kind, target, start, data, title, subtitle, back, fields } = props;
+    const { kind, target, start, data, title, subtitle, notice, back, fields, before } = props;
     const t = useT();
     const [text, setText] = useState(start);
     const [asText, setAsText] = useState(false);
@@ -42,7 +50,7 @@ export default function AccessEditor(props: Props) {
     const formFits = doc !== null && fitsForm(problems ?? []);
     useUnsaved(text !== start);
 
-    const change = (part: Partial<AccessDocument>) => doc && setText(writeDocument({ ...doc, ...part }));
+    const change: Change = (part) => doc && setText(writeDocument({ ...doc, ...part }));
     const explain = (p: AccessProblem) => problemText(p, (path) => projectAt(path, doc, data.projectNames));
 
     return (
@@ -63,10 +71,12 @@ export default function AccessEditor(props: Props) {
         >
             <div className="grid max-w-280 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <div className="grid min-w-0 gap-4">
+                    {notice}
                     {asText || !doc ? (
                         <TextView {...props} text={text} onChange={setText} problems={problems} explain={explain} />
                     ) : (
                         <>
+                            {before?.(doc, change)}
                             <Card>
                                 <div className="grid gap-4">{fields(doc, change)}</div>
                             </Card>

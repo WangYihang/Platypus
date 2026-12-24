@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import Card from "@/components/Card";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
@@ -23,6 +25,7 @@ interface Props extends SaveProps {
     formFits: boolean;
     check: CheckedText;
     explain: (problem: AccessProblem) => string;
+    extra?: (doc: AccessDocument) => ReactNode;
 }
 
 // SidePanel says what the document does, or changes, and what is wrong with
@@ -47,6 +50,7 @@ export default function SidePanel(props: Props) {
                 exec={check.answer?.added.includes("hosts:exec") ?? false}
             />
             <SaveButtons {...props} ready={ready} />
+            {doc && props.extra?.(doc)}
         </aside>
     );
 }

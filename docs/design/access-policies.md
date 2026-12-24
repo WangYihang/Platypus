@@ -241,7 +241,7 @@ Sizes: S is one small pull request, M a normal one, L several.
 | GitHub | Chosen projects | M | Step 1 |
 | Stripe | None, read, write for each kind | M | Step 1 |
 | AWS | JSON, checked before it is saved | M | Step 1 |
-| Stripe | Templates | S | Step 2: read only, monitoring, deploy files, AI agent. Each is a document; those of the AI agents page exist |
+| Stripe | Templates | S | Step 2: read only, monitoring, deploy files. For AI agents the form points to their own page, which has templates |
 | GitHub | [Link that fills the form](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) | S | Step 2: the document after `#`, so it is in no server log |
 | Stripe | Address ranges | S to M | Step 3 |
 | AWS | [Last use](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_last-accessed.html) of each permission, refused ones too | M | Step 4 |
@@ -258,7 +258,9 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
 1. **Step 1 (L).** As above.
 2. **Templates and link (S).** The link only fills the form and never names
    projects; the person chooses those and presses Create. The page says that
-   a link filled it.
+   a link filled it. A template sets the permissions only, and gives what the
+   user holds of it. If a link has something the form cannot show, nothing is
+   filled in: it may be a limit that this server does not know.
 3. **Addresses (S to M).** Behind a proxy that is not in `--trusted-proxy`, every
    client has the proxy's address, so the form shows the address that the
    server sees now. The verifier gets the address and stores it as
