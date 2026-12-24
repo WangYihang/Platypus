@@ -7995,9 +7995,12 @@
                         "in": "query"
                     },
                     {
-                        "type": "boolean",
-                        "description": "Keep the hosts whose machine has several hosts, at most one of them online",
-                        "name": "shared_machine",
+                        "enum": [
+                            "shared"
+                        ],
+                        "type": "string",
+                        "description": "shared keeps the hosts whose machine has several hosts, at most one of them online",
+                        "name": "machine",
                         "in": "query"
                     },
                     {

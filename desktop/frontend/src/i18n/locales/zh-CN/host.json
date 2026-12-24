@@ -28,8 +28,6 @@
         "latencyHint": "服务端和 agent 之间的往返时间",
         "latency": "延迟 ",
         "rejected": "已拒绝",
-        "weakIdentityHint": "agent 没有报告固定的机器 ID，别的主机可能会被当成这一台",
-        "weakIdentity": "身份不可靠",
         "sharedIdHint": "agent 报告的机器 ID 已经属于另一台主机",
         "sharedId": "机器 ID 重复",
         "copyIP": "复制 IP 地址",
@@ -286,7 +284,9 @@
             "buildCommit": "构建 commit",
             "buildDate": "构建日期",
             "protocolVersion": "协议版本",
-            "approval": "批准状态"
+            "approval": "批准状态",
+            "hardwareID": "硬件 ID",
+            "serialNumber": "序列号"
         },
         "table": {
             "interface": "网卡",
@@ -312,7 +312,6 @@
         "logical": "{{n}} 个逻辑核",
         "physical": "{{n}} 个物理核",
         "none": "无",
-        "notReported": "未上报",
         "interfaces": "网卡",
         "storage": "存储",
         "loggedIn": "已登录的用户",
@@ -324,7 +323,19 @@
         "driver": "驱动 {{driver}}",
         "busy": "使用率 {{n}}%",
         "agent": "agent 详情",
-        "agentAbout": "构建、协议和控制证明"
+        "agentAbout": "构建、协议和控制证明",
+        "machine": {
+            "noID": "无",
+            "newHost": "无。如果重新安装 agent，会成为一台新主机。",
+            "vmSerial": "虚拟机没有自己的序列号",
+            "hidden": "已隐藏。需要 inventory:secrets 权限。",
+            "missing": {
+                "container": "无：容器不上报下面那台机器的 ID",
+                "no_permission": "未知：agent 不是以 root 运行。重装系统后无法识别出这台机器。",
+                "none": "固件没有提供",
+                "not_reported": "未上报。新版本的 agent 会上报。"
+            }
+        }
     },
     "processes": {
         "user": "用户",
@@ -576,7 +587,8 @@
             "working_directory": "工作目录",
             "added": "新增",
             "removed": "移除",
-            "changed": "修改"
+            "changed": "修改",
+            "hardware_id": "硬件 ID"
         },
         "type": {
             "added": "新增",
@@ -592,7 +604,8 @@
         "omitted": "已修改，但不保存它的值。",
         "before": "之前",
         "after": "之后",
-        "cut": "只保存了开头部分。"
+        "cut": "只保存了开头部分。",
+        "otherMachine": "换了机器"
     },
     "time": {
         "host": "{{at}}（主机时间）",

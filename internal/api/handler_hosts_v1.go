@@ -322,7 +322,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Param       os            query []string false "Platform, or the OS of a host without one, such as ubuntu (repeatable)" collectionFormat(multi)
 // @Param       machine_type  query []string false "Machine type, such as vm (repeatable)" collectionFormat(multi)
 // @Param       agent         query string   false "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag" Enums(outdated)
-// @Param       shared_machine query bool    false "Keep the hosts whose machine has several hosts, at most one of them online"
+// @Param       machine       query string   false "shared keeps the hosts whose machine has several hosts, at most one of them online" Enums(shared)
 // @Param       place         query string   false "Keep the hosts at this place: an id of hosts/places, or no_address or unknown"
 // @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, first_seen, last_seen, cpu, memory)
 // @Param       desc          query bool     false "Reverse the order"
@@ -351,7 +351,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListHosts.Do(c.Request.Context(), restCaller(c), &operations.ListHostsRequest{
 		Project: pid, Tags: c.QueryArray("tag"), Query: c.Query("q"),
 		States: c.QueryArray("status"), Platforms: c.QueryArray("os"),
-		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"), SharedMachine: queryBool(c, "shared_machine"), Place: c.Query("place"),
+		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"), SharedMachine: c.Query("machine") != "", Place: c.Query("place"),
 		Sort: c.Query("sort"), Desc: queryBool(c, "desc"),
 		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})

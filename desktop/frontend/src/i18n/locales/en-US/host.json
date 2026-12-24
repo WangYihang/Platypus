@@ -28,8 +28,6 @@
         "latencyHint": "Round trip between the server and the agent",
         "latency": "Latency ",
         "rejected": "Rejected",
-        "weakIdentityHint": "The agent did not report a stable machine ID, so another host could be taken for this one",
-        "weakIdentity": "Weak identity",
         "sharedIdHint": "The agent reported a machine ID that another host has already",
         "sharedId": "Shared machine ID",
         "copyIP": "Copy IP address",
@@ -292,7 +290,9 @@
             "buildCommit": "Build commit",
             "buildDate": "Build date",
             "protocolVersion": "Protocol version",
-            "approval": "Approval"
+            "approval": "Approval",
+            "hardwareID": "Hardware ID",
+            "serialNumber": "Serial number"
         },
         "table": {
             "interface": "Interface",
@@ -318,7 +318,6 @@
         "logical": "{{n}} logical",
         "physical": "{{n}} physical",
         "none": "None",
-        "notReported": "Not reported",
         "interfaces": "Network interfaces",
         "storage": "Storage",
         "loggedIn": "Logged-in users",
@@ -330,7 +329,19 @@
         "driver": "driver {{driver}}",
         "busy": "{{n}}% busy",
         "agent": "Agent details",
-        "agentAbout": "Build, protocol and control proof"
+        "agentAbout": "Build, protocol and control proof",
+        "machine": {
+            "noID": "None",
+            "newHost": "None. If the agent is installed again, this will be a new host.",
+            "vmSerial": "A virtual machine has none of its own",
+            "hidden": "Hidden. You need the permission inventory:secrets.",
+            "missing": {
+                "container": "None: a container does not report the ID of the machine below",
+                "no_permission": "Not known: the agent does not run as root. If the system is installed again, it will not be recognised.",
+                "none": "The firmware gives none",
+                "not_reported": "Not reported. A newer agent does."
+            }
+        }
     },
     "processes": {
         "user": "User",
@@ -588,7 +599,8 @@
             "working_directory": "Working directory",
             "added": "Added",
             "removed": "Removed",
-            "changed": "Changed"
+            "changed": "Changed",
+            "hardware_id": "Hardware ID"
         },
         "type": {
             "added": "Added",
@@ -604,7 +616,8 @@
         "omitted": "Changed. The values are not kept.",
         "before": "Before",
         "after": "After",
-        "cut": "Only the start is kept."
+        "cut": "Only the start is kept.",
+        "otherMachine": "Different machine"
     },
     "time": {
         "host": "{{at}}, by the host's clock",

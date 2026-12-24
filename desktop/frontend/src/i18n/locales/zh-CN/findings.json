@@ -1294,6 +1294,12 @@
         "logins_failed_before": {
             "text": "这个地址在登录前 {{minutes}} 分钟内失败了 {{count}} 次。"
         },
+        "machine_changed": {
+            "text": "换到了另一台机器上"
+        },
+        "machine_when": {
+            "text": "硬件在 {{from}} 到 {{to}} 之间变了。"
+        },
         "memory_used": {
             "text": "内存已用 {{percent}}%"
         },

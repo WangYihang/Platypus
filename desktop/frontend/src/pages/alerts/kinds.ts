@@ -112,6 +112,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "high" },
         severity: "high",
     },
+    machine_changed: {
+        view: "timeline",
+        when: () => t("alerts:when.machine_changed"),
+        params: {},
+        severity: "medium",
+    },
 };
 
 /** The kinds to choose from. */

@@ -19859,11 +19859,13 @@ paths:
         in: query
         name: agent
         type: string
-      - description: Keep the hosts whose machine has several hosts, at most one of
-          them online
+      - description: shared keeps the hosts whose machine has several hosts, at most
+          one of them online
+        enum:
+        - shared
         in: query
-        name: shared_machine
-        type: boolean
+        name: machine
+        type: string
       - description: 'Keep the hosts at this place: an id of hosts/places, or no_address
           or unknown'
         in: query

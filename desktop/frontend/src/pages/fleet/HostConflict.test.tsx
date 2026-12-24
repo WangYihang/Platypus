@@ -135,6 +135,14 @@ describe("a host that was installed again", () => {
         await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("/hosts/h-victim"));
     });
 
+    it.each([
+        ["hardware_id", "Same hardware ID, new system."],
+        ["serial_number", "Same model and serial number, new system."],
+    ] as const)("says why it asks: %s", async (conflict_field, why) => {
+        show(<Reinstalled host={{ ...working, conflict_field }} canDecide />);
+        expect(await screen.findByTestId("host-reinstalled")).toHaveTextContent(`${why} The old host db-01 was last seen`);
+    });
+
     it("keeps both", async () => {
         const user = userEvent.setup();
         show(<Reinstalled host={working} canDecide />);
@@ -156,5 +164,12 @@ describe("a machine id that another host has", () => {
         show(<MachineIDHolder host={host({ machine_id_holder: "h-victim" })} />);
         expect(screen.getByText("Reported, but it is that of another host")).toBeInTheDocument();
         expect(await screen.findByRole("link", { name: "db-01" })).toHaveAttribute("href", expect.stringContaining("h-victim"));
+    });
+
+    it("says that a host on other hardware is a clone, and how it gets its own", async () => {
+        show(<MachineIDHolder host={host({ machine_id_holder: "h-victim", machine: { clone: true }, os: "linux" })} />);
+        expect(await screen.findByRole("link", { name: "db-01" })).toBeInTheDocument();
+        expect(screen.getByText(/other hardware: a clone/)).toBeInTheDocument();
+        expect(screen.getByText("systemd-machine-id-setup")).toBeInTheDocument();
     });
 });

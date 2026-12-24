@@ -1,6 +1,6 @@
 # Recognising a machine by its hardware (#634)
 
-**Status: agent and server are built, the web UI is not yet.** For after v2.0.0, on top of #624. Today a host is known by
+**Status: built.** For after v2.0.0, on top of #624. Today a host is known by
 the ID of its operating system. That ID is new after an installation, and the
 same on every clone. This adds the ID of the hardware. It is **a hint, never a
 proof**: what a host reports is its own claim, and a person decides.

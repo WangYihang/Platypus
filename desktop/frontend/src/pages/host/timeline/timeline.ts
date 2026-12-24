@@ -40,6 +40,7 @@ export function hoursAround(value?: string) {
 
 /** What happened, in words. A command is itself. */
 export function titleOf(e: TimelineEvent): string {
+    if (e.change?.item === "machine") return t("host:changes.otherMachine");
     if (e.change) return t("host:timeline.what.change", { change: changeLabel(e.change.change), title: e.change.title });
     if (e.command) return e.command.command;
     if (e.connection) {

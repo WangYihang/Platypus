@@ -1,4 +1,4 @@
-import { ChildProcess, spawn } from "node:child_process";
+import { ChildProcess, spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -66,6 +66,38 @@ interface SpawnAgentOpts {
     waitTimeoutMs?: number; // default 15_000
     // A home directory of its own; the others share ~/.platypus/proof.json.
     ownHome?: boolean;
+    // What the agent finds instead of this machine's; see canPretend.
+    machine?: Machine;
+}
+
+interface Machine {
+    machineID: string;
+    uuid: string;
+    serial: string;
+}
+
+/** Whether an agent can be shown another machine: it takes a mount namespace,
+ *  and an agent in a container does not look at the machine. */
+export const canPretend = () => !fs.existsSync("/.dockerenv") && spawnSync("unshare", ["-rm", "mount", "-t", "tmpfs", "none", "/sys/class"]).status === 0;
+
+// pretend is the command before the agent's that puts files of its own over the
+// machine's.
+function pretend({ machineID, uuid, serial }: Machine): string[] {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-machine-"));
+    const dmi = path.join(dir, "class/dmi/id");
+    fs.mkdirSync(dmi, { recursive: true });
+    fs.writeFileSync(path.join(dir, "machine-id"), `${machineID}\n`);
+    for (const [name, value] of Object.entries({ product_uuid: uuid, product_serial: serial, sys_vendor: "Dell Inc.", product_name: "PowerEdge R650" })) {
+        fs.writeFileSync(path.join(dmi, name), `${value}\n`);
+    }
+    const mounts = [
+        'mount --bind "$0/class" /sys/class',
+        'mount --bind "$0/machine-id" /etc/machine-id',
+        // It says that this is a container, as cloud sandboxes do.
+        "{ [ ! -e /run/systemd/container ] || mount --bind /dev/null /run/systemd/container; }",
+        'exec "$@"',
+    ].join(" && ");
+    return ["unshare", "-rm", "sh", "-c", mounts, dir];
 }
 
 export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
@@ -91,7 +123,7 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     const env = opts.ownHome
         ? { ...creds.trustEnv, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-home-")) }
         : creds.trustEnv;
-    const handle = launch(args, agentHome, env, opts.labelForLogs || "agent");
+    const handle = launch(args, agentHome, env, opts.labelForLogs || "agent", opts.machine && pretend(opts.machine));
     if (opts.waitForHost !== false) {
         await waitForHosts(
             backendURL,
@@ -104,8 +136,9 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     return handle;
 }
 
-function launch(args: string[], agentHome: string, env: Record<string, string>, label: string): AgentHandle {
-    const proc = spawn(AGENT_BINARY, args, {
+function launch(args: string[], agentHome: string, env: Record<string, string>, label: string, before: string[] = []): AgentHandle {
+    const [command, ...rest] = [...before, AGENT_BINARY, ...args];
+    const proc = spawn(command, rest, {
         // Not a pipe unless it is read: see the baseline agent in
         // global-setup.
         stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
@@ -125,7 +158,7 @@ function launch(args: string[], agentHome: string, env: Record<string, string>, 
         pid: proc.pid,
         proc,
         dataDir: agentHome,
-        restart: async () => launch(["--data-dir", agentHome], agentHome, env, label),
+        restart: async () => launch(["--data-dir", agentHome], agentHome, env, label, before),
         async kill() {
             try {
                 process.kill(proc.pid!, "SIGTERM");

@@ -17,6 +17,7 @@ const COUNTS = {
     login_after_failures: "past",
     login_failures: "past",
     oom_kill: "past",
+    machine_changed: "past",
 } as const satisfies Record<AlertKind, string>;
 
 // summary says what a preview counted, which depends on the kind of rule,

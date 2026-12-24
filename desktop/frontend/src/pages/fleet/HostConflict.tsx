@@ -60,14 +60,34 @@ export function MachineIDHolder({ host }: { host: Host }) {
     const { slug } = useCurrentProject();
     const id = host.machine_id_holder ?? "";
     const holder = useHost(host.project_id, id);
-    if (!holder.data) return <>{t("hosts:reinstalled.idOfAnother")}</>;
-    return (
+    const clone = host.machine?.clone;
+    const whose = holder.data ? (
         <Trans
-            k="hosts:reinstalled.idOfHost"
+            k={clone ? "hosts:reinstalled.cloneOf" : "hosts:reinstalled.idOfHost"}
             values={{ host: hostName(holder.data) }}
             parts={{ name: <Link to={hostHref(slug, id)} className="underline underline-offset-2" /> }}
         />
+    ) : (
+        t(clone ? "hosts:reinstalled.clone" : "hosts:reinstalled.idOfAnother")
     );
+    if (!clone || host.os !== "linux") return <>{whose}</>;
+    return (
+        <>
+            {whose}
+            <div className="text-text-secondary">
+                <Trans k="hosts:reinstalled.cloneFix" parts={{ code: <Mono /> }} />
+            </div>
+        </>
+    );
+}
+
+// SameHardware follows the value that a host shares with the one that it
+// perhaps is.
+export function SameHardware({ host }: { host: Host }) {
+    const t = useT();
+    const target = useConflictTarget(host);
+    if (!target.data) return null;
+    return <span className="text-text-secondary">{t("hosts:reinstalled.sameAs", { host: hostName(target.data) })}</span>;
 }
 
 // ConflictBadge is the "machine id matches host X" marker on a pending
@@ -192,6 +212,8 @@ function Consequences({ host }: { host: Host }) {
     );
 }
 
+const reason = ({ conflict_field: f }: Host) => (f === "hardware_id" || f === "serial_number" ? f : "machine_id");
+
 // Reinstalled is the notice on the page of a working host that may be another
 // one, installed again. The server sends the mark only while that one is
 // offline.
@@ -219,7 +241,7 @@ export function Reinstalled({ host, canDecide }: { host: Host; canDecide: boolea
         >
             <Trans
                 k={canDecide ? "hosts:reinstalled.bannerYours" : "hosts:reinstalled.bannerWhy"}
-                values={{ host: hostName(other) }}
+                values={{ host: hostName(other), same: t(`hosts:reinstalled.same.${reason(host)}`) }}
                 parts={{ name: <Mono />, time: <RelativeTime value={other.last_seen_at} /> }}
             />
             <ConflictDecisionDialog
