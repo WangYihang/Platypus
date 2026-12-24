@@ -2,6 +2,9 @@ package storage_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"strings"
 	"testing"
 	"time"
 
@@ -376,4 +379,29 @@ func TestActivities_KeepAnyText(t *testing.T) {
 		t.Fatal(err)
 	}
 	check()
+}
+
+// An id from outside can be longer than an index of PostgreSQL takes. The row is
+// kept with its start.
+func TestActivities_KeepLongIDs(t *testing.T) {
+	db := newTestDB(t)
+	raw := make([]byte, 4000) // random: PostgreSQL compresses other text
+	_, _ = rand.Read(raw)
+	long := hex.EncodeToString(raw)
+	pid := long
+	if err := db.Activities().Record(t.Context(), &storage.Activity{
+		ProjectID: &pid, ActorUser: long, Category: storage.CategoryAuth, Action: "x.y", TargetType: long, TargetID: long, SessionID: long,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, err := db.Activities().List(t.Context(), storage.ActivityFilter{})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("%d rows, %v", len(rows), err)
+	}
+	r := rows[0]
+	for i, got := range []string{*r.ProjectID, r.ActorUser, r.TargetType, r.TargetID, r.SessionID} {
+		if got == "" || !strings.HasPrefix(long, got) {
+			t.Errorf("id %d is %q", i, got)
+		}
+	}
 }
