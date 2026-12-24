@@ -25,7 +25,7 @@ levels:
     - { h: Less than 5 USD a month, p: "Name and small picture on the first page and here, without a link." }
   rules:
     - "Names, pictures and logos come from the profile on Open Collective. On the first three levels they link to the website that is given there."
-    - "A one-off donation is spread over 12 months, from the day it was given: 300 USD at once counts as 25 USD a month for a year. A yearly payment is divided by 12 too. The website is not updated every day, so a change can take some days to appear."
+    - "A one-off donation is spread over 12 months, from the day it was given: 300 USD at once counts as 25 USD a month for a year. A yearly payment is divided by 12 too. The website is updated once a day, so a change usually appears within a day."
     - "When a sponsorship ends, the name and the picture stay on the first page and here, under “Past sponsors”. The place for a logo and the link end with it."
     - 'If you do not want to be shown, log in on Open Collective and choose <a href="https://documentation.opencollective.com/giving-to-collectives/contributing">Incognito</a> when you give. Then only the amount is public.'
     - "The project can decline a sponsor, and can leave out a name, a logo or a link that does not fit. Sponsors do not decide what is built."
