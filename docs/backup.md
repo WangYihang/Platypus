@@ -196,6 +196,9 @@ What happened after the backup is gone:
 - Hosts, users, tokens and certificates that were removed or revoked since are valid
   again: remove or revoke them once more.
 
+Everybody has to sign in again, as `restore` ends all sessions. Access tokens go on working. With
+PostgreSQL the sessions of the dump stay.
+
 So the newer the backup, the better.
 
 ### Restore in the web UI

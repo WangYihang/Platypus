@@ -20,8 +20,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/linkkey"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/internal/storage/storagetest" // databases from a migrated template
+	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
@@ -170,6 +172,40 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 	equal(t, files(t, src.DataDir), map[string]string{
 		"cert.pem": "renewed", "releases/a": "old", "recordings/a": "old", "recordings/b": "new", "aside/releases/a": "new",
 	})
+}
+
+// A session could have been ended since the backup.
+func TestRestoreEndsSessionsAndKeepsTokens(t *testing.T) {
+	src := newServer(t, kekA, nil)
+	db, err := storage.OpenExisting(src.DatabaseDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, later, hash := time.Now(), time.Now().Add(time.Hour), optoken.Hash([]byte("secret"))
+	if err := errors.Join(
+		db.Users().Create(t.Context(), &user.User{ID: "u-1", Username: "ada", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}),
+		db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{TokenID: "session", SecretHash: hash, UserID: "u-1", CreatedAt: now, ExpiresAt: later, IdleExpiresAt: later}),
+		db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: "token", SecretHash: hash, UserID: "u-1", Name: "ci", Scopes: []string{"hosts:read"}, CreatedAt: now, ExpiresAt: later}),
+		db.Close(),
+	); err != nil {
+		t.Fatal(err)
+	}
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, create(t, src, backup.CreateOptions{Password: password})); err != nil {
+		t.Fatal(err)
+	}
+	if db, err = storage.OpenExisting(dst.DatabaseDSN()); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	for id, c := range map[string]struct {
+		kind optoken.Kind
+		want string
+	}{"session": {optoken.KindUserSession, "revoked"}, "token": {optoken.KindPAT, "success"}} {
+		if _, got, _ := db.AuthTokens().Verify(t.Context(), id, []byte("secret"), c.kind, now); got != c.want {
+			t.Errorf("%s: %s, want %s", id, got, c.want)
+		}
+	}
 }
 
 func markOf(t *testing.T, kek string) string {

@@ -99,11 +99,25 @@ func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 		return nil, err
 	}
 	p := &Prepared{Manifest: b.about, cfg: cfg, opts: opts, work: work, writeKEK: writeKEK}
-	if err := errors.Join(b.unpack(work), giveTo(l.dataDir, work)); err != nil {
+	err = b.unpack(work)
+	if err == nil && b.about.Database {
+		err = inDatabaseTime(ctx, p.endSessions)
+	}
+	if err := errors.Join(err, giveTo(l.dataDir, work)); err != nil {
 		p.Discard()
 		return nil, err
 	}
 	return p, nil
+}
+
+// endSessions signs everybody out: a session that ended since the backup would
+// be valid again.
+func (p *Prepared) endSessions(ctx context.Context) error {
+	db, err := storage.OpenExisting(filepath.Join(p.work, databaseName))
+	if err != nil {
+		return err
+	}
+	return errors.Join(db.AuthTokens().RevokeAllSessions(ctx, "restored from a backup", time.Now()), db.Close())
 }
 
 // Discard deletes what was unpacked and not applied.

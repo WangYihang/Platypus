@@ -98,6 +98,8 @@ It unpacks next to the data, checks everything, and only then moves it into plac
 | A checksum is wrong, or the end is missing | Refuses, changes nothing |
 | The KEK of this server is not that of the backup | Refuses, and shows how to get the right one |
 
+It ends all sessions, web UI and CLI: one that ended since the backup would be valid again. Tokens stay, as scripts need them.
+
 A container cannot write its own secret. So `platypus-server restore --print-kek < platypus.tar.gz.age` prints the KEK, for `secrets/ca.kek` or a Kubernetes secret. Where the server makes its own KEK (`quick/compose.yaml`), `restore` writes it. `backup.json` holds a value derived from the KEK, which tells nothing about it, to compare the two.
 
 ### At the first setup

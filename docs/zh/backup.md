@@ -169,6 +169,8 @@ sudo systemctl start platypus-server
   `certificate serial … was not issued by this server`。其他主机会自动重新连接。
 - 备份之后移除的主机、删除的用户，以及吊销的令牌和证书会重新生效，需要再移除或吊销一次。
 
+`restore` 会结束所有登录会话，所以每个人都要重新登录；访问令牌继续有效。使用 PostgreSQL 时，转储里的会话会保留。
+
 所以备份越新越好。
 
 ### 在网页里恢复
