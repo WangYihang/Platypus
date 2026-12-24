@@ -528,7 +528,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The answer has the token with its new secret, only this once. Its ID,\npermissions and end stay. The old secret works for another day, or as long as\nold_secret_seconds says; one from before that ends now. Needs a signed-in\nsession.",
+                "description": "The answer has the token with its new secret, only this once. Its ID\nand permissions stay, and its end without expires_in_days. The old secret works\nfor another day, or as long as old_secret_seconds says, but not longer than it\nwould have without this; one from before that ends now. Needs a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -549,7 +549,7 @@
                         "required": true
                     },
                     {
-                        "description": "How long the old secret works",
+                        "description": "How long the old secret and the token work",
                         "name": "body",
                         "in": "body",
                         "schema": {
@@ -565,7 +565,7 @@
                         }
                     },
                     "400": {
-                        "description": "old_secret_seconds is below 0 or above 604800",
+                        "description": "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -39221,6 +39221,10 @@
         "internal_api.newSecretRequest": {
             "type": "object",
             "properties": {
+                "expires_in_days": {
+                    "description": "ExpiresInDays gives the token a new end, 1 to 365 days from now. Without\nit the end stays.",
+                    "type": "integer"
+                },
                 "old_secret_seconds": {
                     "description": "OldSecretSeconds is how long the secret of now works on: 86400 without\nit, 604800 at most, 0 to end it at once.",
                     "type": "integer"

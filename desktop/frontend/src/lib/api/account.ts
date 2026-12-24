@@ -40,12 +40,13 @@ export async function revokeAccountPAT(tokenID: string): Promise<void> {
 }
 
 /** newSecret gives a token another secret. The one of now works for oldSeconds
- *  more; one from before that ends. */
-export function newSecret(tokenID: string, oldSeconds: number): Promise<IssueAccountPATResponse> {
+ *  more; one from before that ends. The token ends in so many days, or as
+ *  before with null. */
+export function newSecret(tokenID: string, oldSeconds: number, days: number | null): Promise<IssueAccountPATResponse> {
     return authJSON<IssueAccountPATResponse>(`/api/v1/account/pat/${tokenID}/secret`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ old_secret_seconds: oldSeconds } satisfies api.NewSecretRequest),
+        body: JSON.stringify({ old_secret_seconds: oldSeconds, expires_in_days: days ?? undefined } satisfies api.NewSecretRequest),
     });
 }
 

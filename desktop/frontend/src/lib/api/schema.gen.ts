@@ -4590,6 +4590,11 @@ export interface NetworksecuritySetting {
 
 export interface NewSecretRequest {
     /**
+     * ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+     * it the end stays.
+     */
+    expires_in_days?: number;
+    /**
      * OldSecretSeconds is how long the secret of now works on: 86400 without
      * it, 604800 at most, 0 to end it at once.
      */

@@ -12,6 +12,9 @@ import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { type AccountPAT, endOldSecret, type IssueAccountPATResponse, newSecret } from "@/lib/api";
 
+import EndChoice, { USUAL_DAYS } from "./EndChoice";
+import { endsSoon } from "./endsSoon";
+
 const HOUR = 3600;
 /** How long the old secret works on, in seconds: a week at most. */
 const LIVES = { now: 0, day: 24 * HOUR, days: 72 * HOUR, week: 168 * HOUR };
@@ -21,20 +24,27 @@ interface Props {
     id: string;
     /** The secret before the current one, when the page was opened. */
     old: AccountPAT["old_secret"];
+    /** The end of the token. */
+    end: string;
     onIssued: (issued: IssueAccountPATResponse) => void;
 }
 
 // SecretCard gives a token a new secret, and ends the old one.
-export default function SecretCard({ id, old: first, onIssued }: Props) {
+export default function SecretCard({ id, old: first, end, onIssued }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
     const [old, setOld] = useState(first);
     const [asking, setAsking] = useState<"new" | "end" | null>(null);
     const [life, setLife] = useState<Life>("day");
+    const [days, setDays] = useState<number | null>(null);
     const close = (open: boolean) => !open && setAsking(null);
     const changed = (now: Props["old"]) => {
         setOld(now);
         void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
+    };
+    const askNew = () => {
+        setDays(endsSoon(end) ? USUAL_DAYS : null);
+        setAsking("new");
     };
     return (
         <Card header={t("account:tokens.secret.title")}>
@@ -56,7 +66,7 @@ export default function SecretCard({ id, old: first, onIssued }: Props) {
                 ) : (
                     <p className="text-text-secondary">{t("account:tokens.secret.note")}</p>
                 )}
-                <Button size="sm" variant="outline" onClick={() => setAsking("new")}>
+                <Button size="sm" variant="outline" onClick={askNew}>
                     {t("account:tokens.secret.new")}
                 </Button>
             </div>
@@ -68,8 +78,9 @@ export default function SecretCard({ id, old: first, onIssued }: Props) {
                 description={t(old ? "account:tokens.secret.newAgain" : "account:tokens.secret.newNote")}
                 confirmLabel={t("account:tokens.secret.new")}
                 destructive={life === "now"}
+                confirmDisabled={days === 0}
                 onConfirm={async () => {
-                    const issued = await newSecret(id, LIVES[life]);
+                    const issued = await newSecret(id, LIVES[life], days);
                     changed(issued.old_secret);
                     onIssued(issued);
                 }}
@@ -87,6 +98,7 @@ export default function SecretCard({ id, old: first, onIssued }: Props) {
                         </RadioLine>
                     ))}
                 </RadioGroup.Root>
+                <EndChoice end={end} days={days} onChange={setDays} />
             </ConfirmDialog>
             <ConfirmDialog
                 open={asking === "end"}

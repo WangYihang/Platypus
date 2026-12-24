@@ -288,7 +288,8 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
 5. **New secret (M).** The old hash stays valid until a time; both are
    checked. Revoking ends both. The page shows a notice from 14 days before
    the end. Never more than two secrets work: another new one ends the one from
-   before the last. Id, limits and end stay.
+   before the last. Id and limits stay. The owner may choose a new end with the
+   bounds of a new token; the old secret does not get longer by it.
 
    The old hash is in columns of its own (migration 000120), so an older server
    refuses the old secret at once and takes the new one. What is open knows

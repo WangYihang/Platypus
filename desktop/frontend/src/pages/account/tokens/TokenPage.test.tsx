@@ -371,7 +371,7 @@ describe("changing a token", () => {
         expect(screen.getByRole("radio", { name: "24 hours" })).toBeChecked();
         await user.click(screen.getByRole("radio", { name: "7 days" }));
         await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" }));
-        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 604800);
+        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 604800, null);
         expect(await screen.findByText("pat_a.second")).toBeInTheDocument();
         // It would be gone with the page.
         await goTo("/account/tokens");
@@ -388,11 +388,27 @@ describe("changing a token", () => {
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     });
 
-    it("says that it ends soon", async () => {
+    it("says that it ends soon, and offers a later end with a new secret", async () => {
         const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
         api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document }, etag: '"1"' });
-        open("/account/tokens/pat_a");
-        expect(await screen.findByText(/A new secret does not extend it/)).toBeInTheDocument();
+        const later = new Date(Date.now() + 30 * 86_400_000).toISOString();
+        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: later });
+        const user = open("/account/tokens/pat_a");
+        expect(await screen.findByText(/This token ends/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "New secret" }));
+        const days = screen.getByLabelText("Valid for (days)");
+        expect(days).toHaveValue(90);
+        const make = within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" });
+        await user.clear(days);
+        expect(make).toBeDisabled();
+        await user.type(days, "30");
+        await user.click(make);
+        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 86400, 30);
+        await user.click(await screen.findByRole("button", { name: /saved/i }));
+        expect(screen.queryByText(/This token ends/)).toBeNull();
+        // The next time, the new end is kept.
+        await user.click(screen.getByRole("button", { name: "New secret" }));
+        expect(screen.getByRole("radio", { name: /As now/ })).toBeChecked();
     });
 
     it("advises nothing before it has watched long enough", async () => {

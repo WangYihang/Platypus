@@ -129,14 +129,16 @@ saved it in between. [Roles](permissions.md#roles-as-json) work the same way.
 ### A new secret for a token
 
 *New secret* on the page of a token, or `POST /api/v1/account/pat/{id}/secret`, replaces
-the secret only: what the token can do and when it ends stay the same. The old secret
+the secret: what the token can do stays the same. The old secret
 works for another day, so that you can change your scripts one by one. Choose up to
 7 days, or 0, with `old_secret_seconds`. The page says when the old one was last used.
 
 If somebody may have the secret, let it end at once, or press *End the old secret*
 (`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
 a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
-says so: a new secret does not make it work longer.
+says so. To renew it, choose another end with the new secret, or send `expires_in_days`,
+1 to 365 from now. Without it the end stays. The old secret never works longer than it
+would have.
 
 ### A link that fills in the form
 

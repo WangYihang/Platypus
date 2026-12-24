@@ -11,7 +11,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// A new secret for a personal access token, whose id, limits and end stay.
+// A new secret for a personal access token, whose id and limits stay; its
+// end does too, unless the owner chooses another.
 // The old one works for a while, so that a script can be changed without a
 // break; never more than two work.
 
@@ -27,6 +28,9 @@ type NewPATSecretRequest struct {
 	// OldSeconds is how long the secret of now works on: nil is the default, 0
 	// ends it at once.
 	OldSeconds *int64
+	// Days is how long the token works from now on, with the bounds of a new
+	// one: nil keeps its end.
+	Days *int
 }
 
 func (r *NewPATSecretRequest) scope() Scope {
@@ -52,9 +56,26 @@ func oldSecretLife(seconds *int64) (time.Duration, error) {
 	return time.Duration(*seconds) * time.Second, nil
 }
 
+// newEnd is the end that days from now gives a token; zero keeps the one it has.
+func newEnd(days *int, now time.Time) (time.Time, error) {
+	const most = int(MaxPATTTL / (24 * time.Hour))
+	switch {
+	case days == nil:
+		return time.Time{}, nil
+	case *days < 1 || *days > most:
+		return time.Time{}, Errorf(apierror.CodeInvalidArgument, "expires_in_days can be 1 to %d", most)
+	}
+	return now.Add(time.Duration(*days) * 24 * time.Hour).UTC(), nil
+}
+
 func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRequest) (*NewPAT, error) {
 	c.setTarget("user_pat", req.TokenID, req.TokenID)
 	life, err := oldSecretLife(req.OldSeconds)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	end, err := newEnd(req.Days, now)
 	if err != nil {
 		return nil, err
 	}
@@ -62,9 +83,7 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate secret", Err: err}
 	}
-	until := time.Now().Add(life).UTC()
-	c.setMeta("old_secret_until", until)
-	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, hash, until, patUsable)
+	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, storage.NewSecret{Hash: hash, OldUntil: now.Add(life), End: end}, patUsable)
 	var refused *Error
 	switch {
 	case errors.As(err, &refused):
@@ -78,6 +97,10 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	pat, err := s.db.AuthTokens().GetPAT(ctx, req.TokenID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read pat", Err: err}
+	}
+	c.setMeta("old_secret_until", pat.Old.Until)
+	if !end.IsZero() {
+		c.setMeta("expires_at", pat.ExpiresAt)
 	}
 	rows, err := s.patRows(ctx, pat)
 	if err != nil {

@@ -94,6 +94,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
     const queryClient = useQueryClient();
     const common = useCommon(data);
     const [issued, setIssued] = useState<IssueAccountPATResponse | null>(null);
+    const [newEnd, setNewEnd] = useState<string>();
     // Read once: a later state would take away what is being edited.
     const token = useQuery({
         queryKey: qk.tokenDocument(id),
@@ -103,6 +104,11 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
     });
     if (!token.data) return <StateView state="loading" error={token.error} onRetry={token.refetch} />;
     const { value, etag } = token.data;
+    const end = newEnd ?? value.expires_at;
+    const renewed = (now: IssueAccountPATResponse) => {
+        setIssued(now);
+        setNewEnd(now.expires_at);
+    };
     return (
         <>
             <AccessEditor
@@ -111,13 +117,13 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
                 target={{ token: id }}
                 secret={issued !== null}
                 notice={
-                    endsSoon(value.expires_at) && (
+                    endsSoon(end) && (
                         <Alert tone="warning">
-                            <Trans k="account:tokens.edit.soon" parts={{ time: <RelativeTime value={value.expires_at} /> }} />
+                            <Trans k="account:tokens.edit.soon" parts={{ time: <RelativeTime value={end} /> }} />
                         </Alert>
                     )
                 }
-                extra={() => <SecretCard id={id} old={value.old_secret} onIssued={setIssued} />}
+                extra={() => <SecretCard id={id} old={value.old_secret} end={end} onIssued={renewed} />}
                 before={(doc, change) =>
                     value.scopes_enforced &&
                     value.permission_use && (
@@ -131,7 +137,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
                 }
                 start={writeDocument(value.document as unknown as AccessDocument)}
                 title={t("account:tokens.edit.title", { name: value.name })}
-                subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(value.expires_at)) })}
+                subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(end)) })}
                 saveLabel={t("common:actions.save")}
                 save={async (text) => {
                     await changeToken(id, text, etag).catch(sayOver);

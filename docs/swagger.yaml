@@ -12936,6 +12936,11 @@ definitions:
     type: object
   internal_api.newSecretRequest:
     properties:
+      expires_in_days:
+        description: |-
+          ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+          it the end stays.
+        type: integer
       old_secret_seconds:
         description: |-
           OldSecretSeconds is how long the secret of now works on: 86400 without
@@ -15012,10 +15017,10 @@ paths:
       consumes:
       - application/json
       description: |-
-        The answer has the token with its new secret, only this once. Its ID,
-        permissions and end stay. The old secret works for another day, or as long as
-        old_secret_seconds says; one from before that ends now. Needs a signed-in
-        session.
+        The answer has the token with its new secret, only this once. Its ID
+        and permissions stay, and its end without expires_in_days. The old secret works
+        for another day, or as long as old_secret_seconds says, but not longer than it
+        would have without this; one from before that ends now. Needs a signed-in session.
       operationId: new_pat_secret
       parameters:
       - description: Token ID
@@ -15023,7 +15028,7 @@ paths:
         name: tid
         required: true
         type: string
-      - description: How long the old secret works
+      - description: How long the old secret and the token work
         in: body
         name: body
         schema:
@@ -15036,7 +15041,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueAccountPATResponse'
         "400":
-          description: old_secret_seconds is below 0 or above 604800
+          description: old_secret_seconds is not 0 to 604800, or expires_in_days not
+            1 to 365
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":

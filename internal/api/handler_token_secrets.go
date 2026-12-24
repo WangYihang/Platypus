@@ -31,23 +31,26 @@ type newSecretRequest struct {
 	// OldSecretSeconds is how long the secret of now works on: 86400 without
 	// it, 604800 at most, 0 to end it at once.
 	OldSecretSeconds *int64 `json:"old_secret_seconds,omitempty"`
+	// ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+	// it the end stays.
+	ExpiresInDays *int `json:"expires_in_days,omitempty"`
 }
 
 // NewSecret handles POST /api/v1/account/pat/:tid/secret.
 //
 // @Summary     Give a personal access token a new secret
-// @Description The answer has the token with its new secret, only this once. Its ID,
-// @Description permissions and end stay. The old secret works for another day, or as long as
-// @Description old_secret_seconds says; one from before that ends now. Needs a signed-in
-// @Description session.
+// @Description The answer has the token with its new secret, only this once. Its ID
+// @Description and permissions stay, and its end without expires_in_days. The old secret works
+// @Description for another day, or as long as old_secret_seconds says, but not longer than it
+// @Description would have without this; one from before that ends now. Needs a signed-in session.
 // @ID          new_pat_secret
 // @Tags        account
 // @Accept      json
 // @Produce     json
 // @Param       tid path string true "Token ID"
-// @Param       body body newSecretRequest false "How long the old secret works"
+// @Param       body body newSecretRequest false "How long the old secret and the token work"
 // @Success     200 {object} issueAccountPATResponse
-// @Failure     400 {object} errorJSON "old_secret_seconds is below 0 or above 604800"
+// @Failure     400 {object} errorJSON "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365"
 // @Failure     403 {object} deniedJSON "not a session"
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Failure     409 {object} errorJSON "the token is revoked or expired"
@@ -60,7 +63,7 @@ func (h *AccountPATHandler) NewSecret(c *gin.Context) {
 		writeUnparsed(c, h.ops.NewPATSecret.Check(c.Request.Context(), restCaller(c), req), "invalid body")
 		return
 	}
-	req.OldSeconds = body.OldSecretSeconds
+	req.OldSeconds, req.Days = body.OldSecretSeconds, body.ExpiresInDays
 	res, err := h.ops.NewPATSecret.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)

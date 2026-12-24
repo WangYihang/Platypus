@@ -178,9 +178,12 @@ test("a token gets a new secret, and the old one is ended", async ({ page, reque
     const first = await secret();
     await page.getByRole("link", { name: "Edit renewed" }).click();
     await page.getByRole("button", { name: "New secret" }).click();
+    await page.getByRole("radio", { name: "Another end" }).click();
+    await page.getByLabel("Valid for (days)").fill("5");
     await page.getByRole("alertdialog").getByRole("button", { name: "New secret" }).click();
     const second = await secret();
     expect(second).not.toBe(first);
+    await expect(page.getByText(/This token ends/)).toBeVisible();
     expect([await status(first), await status(second)]).toEqual([200, 200]);
 
     await page.getByRole("button", { name: "End the old secret" }).click();

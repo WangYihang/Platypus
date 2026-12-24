@@ -53,11 +53,11 @@
         },
         "edit": {
             "title": "Token: {{name}}",
-            "subtitle": "The token keeps its secret and its end: {{date}}.",
+            "subtitle": "Saving changes neither the secret nor the end: {{date}}.",
             "one": "Edit {{name}}",
             "saved": "Token changed",
             "over": "This token is revoked or expired, so it cannot be changed.",
-            "soon": "This token ends <time/>. A new secret does not extend it: create another token in time."
+            "soon": "This token ends <time/>. With a new secret you can also give it a later end."
         },
         "projects": "Projects",
         "everyProject": "All",
@@ -115,8 +115,8 @@
             "unused": "It was not used since the new one.",
             "end": "End the old secret",
             "newTitle": "Make a new secret?",
-            "newNote": "What the token can do and when it ends stay the same.",
-            "newAgain": "What the token can do and when it ends stay the same. The secret of now becomes the old one; the old one from before ends at once.",
+            "newNote": "What the token can do stays the same.",
+            "newAgain": "What the token can do stays the same. The secret of now becomes the old one; the old one from before ends at once.",
             "life": "How long the old secret still works",
             "lives": {
                 "now": "It ends at once. Choose this if somebody has it.",
@@ -126,7 +126,10 @@
             },
             "endTitle": "End the old secret now?",
             "endNote": "Programs that still use it get a 401 on their next request, and what they have open ends.",
-            "ended": "The old secret has ended"
+            "ended": "The old secret has ended",
+            "tokenEnds": "When the token ends",
+            "keepEnd": "As now: {{date}}",
+            "changeEnd": "Another end"
         }
     },
     "agents": {

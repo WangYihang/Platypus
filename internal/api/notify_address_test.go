@@ -38,7 +38,7 @@ func TestNotify_OldSecretEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	tokens, any := e.db.AuthTokens(), func(*storage.PAT) error { return nil }
-	if err := tokens.NewPATSecret(t.Context(), id, hash, time.Now().Add(time.Hour), any); err != nil {
+	if err := tokens.NewPATSecret(t.Context(), id, storage.NewSecret{Hash: hash, OldUntil: time.Now().Add(time.Hour)}, any); err != nil {
 		t.Fatal(err)
 	}
 	e.verifier.Invalidate(id)

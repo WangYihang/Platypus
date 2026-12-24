@@ -2,6 +2,7 @@ package access
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -30,8 +31,17 @@ type secretScene struct {
 
 func newSecretScene(t *testing.T) *secretScene {
 	s := newAccessServer(t)
-	token := s.token(t, s.root.ID, "hosts:read")
-	return &secretScene{s, token, "/api/v1/account/pat/" + tokenIDOf(t, token), s.sessionOf(t, s.root.ID)}
+	return s.secretsOf(t, 0)
+}
+
+// secretsOf is a new token of root that works so long, 90 days for 0.
+func (s *accessServer) secretsOf(t *testing.T, seconds int) *secretScene {
+	t.Helper()
+	owner := s.sessionOf(t, s.root.ID)
+	var made newSecret
+	must(t, json.Unmarshal(s.do(http.MethodPost, "/api/v1/account/pat", owner,
+		fmt.Sprintf(`{"name":"renewed","scopes":["hosts:read"],"ttl_seconds":%d}`, seconds)).Body.Bytes(), &made))
+	return &secretScene{s, made.Token, "/api/v1/account/pat/" + made.TokenID, owner}
 }
 
 func (s *secretScene) renew(t *testing.T, body string) (out newSecret) {
@@ -189,4 +199,33 @@ func TestNewSecretIsRecorded(t *testing.T) {
 			t.Errorf("%+v", r)
 		}
 	}
+}
+
+// A new secret can come with a new end, within the bounds of a new token. The
+// old one does not work longer than it would have.
+func TestNewSecretWithANewEnd(t *testing.T) {
+	s := newAccessServer(t).secretsOf(t, 3600)
+	in := func(what string, at time.Time, want time.Duration) {
+		t.Helper()
+		if d := time.Until(at) - want; d < -time.Minute || d > time.Minute {
+			t.Errorf("%s: %s, want in %s", what, at, want)
+		}
+	}
+	for _, days := range []string{"0", "-1", "366", `"30"`} {
+		if w := s.do(http.MethodPost, s.path+"/secret", s.owner, `{"expires_in_days":`+days+`}`); w.Code != http.StatusBadRequest {
+			t.Errorf("%s days: %d %s", days, w.Code, w.Body)
+		}
+	}
+	kept := s.renew(t, "")
+	in("kept end", kept.ExpiresAt, time.Hour)
+	in("old secret of a kept end", kept.OldSecret.Until, time.Hour)
+
+	later := s.renew(t, `{"expires_in_days":365}`)
+	in("later end", later.ExpiresAt, 365*24*time.Hour)
+	in("old secret of a later end", later.OldSecret.Until, time.Hour)
+	s.wantWork(t, "later", map[string]bool{s.token: false, kept.Token: true, later.Token: true})
+
+	sooner := s.renew(t, `{"expires_in_days":1,"old_secret_seconds":604800}`)
+	in("sooner end", sooner.ExpiresAt, 24*time.Hour)
+	in("old secret of a sooner end", sooner.OldSecret.Until, 24*time.Hour)
 }
