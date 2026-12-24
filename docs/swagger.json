@@ -3636,6 +3636,77 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/bulk/connect": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Each host looks the name up, connects to every address it leads to (at most\n8) and, with tls, reads the certificate. It sends no data. The answer is the\nstored bulk task, kind connect_check, at once; the result of each host is in\nconnection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when\nan application could use the connection. Otherwise its code is name_not_found,\nname_lookup_failed, connection_refused, timeout, unreachable, tls_failed or\ncertificate. At most 500 agent_ids, one address and one port. A host takes at\nmost 15 seconds. Needs hosts:exec. Rate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-rpc"
+                ],
+                "summary": "Check whether hosts reach an address and port",
+                "operationId": "bulk_connect",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to connect to",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkConnectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "the stored task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, agent_ids (none, or more than 500), address or port",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project, or missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/bulk/exec": {
             "post": {
                 "security": [
@@ -7861,7 +7932,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade",
                         "name": "kind",
                         "in": "query"
                     },
@@ -28263,8 +28334,16 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
+                },
+                "connection": {
+                    "description": "Connection is what a connection check found.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck"
+                        }
+                    ]
                 },
                 "error": {
                     "type": "string"
@@ -28380,6 +28459,7 @@
                     "type": "string",
                     "enum": [
                         "exec",
+                        "connect_check",
                         "agent_upgrade",
                         "plugin_install",
                         "plugin_upgrade"
@@ -28392,7 +28472,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -28412,6 +28492,120 @@
                 },
                 "title": {
                     "description": "Title says in one line what the task does.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedAddress": {
+            "type": "object",
+            "required": [
+                "address",
+                "ms",
+                "result"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "detail": {
+                    "description": "What the operating system says to unreachable.",
+                    "type": "string"
+                },
+                "ms": {
+                    "type": "integer"
+                },
+                "result": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "connection_refused",
+                        "timeout",
+                        "unreachable"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedCertificate": {
+            "type": "object",
+            "required": [
+                "issuer",
+                "not_after_unix",
+                "not_before_unix",
+                "subject"
+            ],
+            "properties": {
+                "issuer": {
+                    "type": "string"
+                },
+                "more_names": {
+                    "type": "integer"
+                },
+                "names": {
+                    "description": "The names and addresses it is for, at most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "not_after_unix": {
+                    "type": "integer"
+                },
+                "not_before_unix": {
+                    "type": "integer"
+                },
+                "problems": {
+                    "description": "By the clock and the certificate authorities of the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "expired",
+                            "not_yet_valid",
+                            "wrong_name",
+                            "untrusted"
+                        ]
+                    }
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedTLS": {
+            "type": "object",
+            "required": [
+                "address",
+                "ms"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "certificate": {
+                    "description": "Can be there although the handshake failed.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedCertificate"
+                        }
+                    ]
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Absent when the handshake was done.",
+                    "type": "string",
+                    "enum": [
+                        "not_tls",
+                        "closed",
+                        "timeout",
+                        "failed"
+                    ]
+                },
+                "ms": {
+                    "type": "integer"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -28613,6 +28807,49 @@
                 },
                 "values_hidden_by_mcp": {
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ConnectionCheck": {
+            "type": "object",
+            "required": [
+                "addresses",
+                "lookup_ms"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "What the name leads to, each address with its result.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedAddress"
+                    }
+                },
+                "lookup_detail": {
+                    "type": "string"
+                },
+                "lookup_error": {
+                    "description": "LookupError is why the name led to no address.",
+                    "type": "string",
+                    "enum": [
+                        "name_not_found",
+                        "name_lookup_failed"
+                    ]
+                },
+                "lookup_ms": {
+                    "description": "Time to look the name up, 0 for an IP address.",
+                    "type": "integer"
+                },
+                "more_addresses": {
+                    "description": "Addresses of the name that were not tried because there are too many.",
+                    "type": "integer"
+                },
+                "tls": {
+                    "description": "Only when TLS was asked for and a port is open.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedTLS"
+                        }
+                    ]
                 }
             }
         },
@@ -32144,6 +32381,13 @@
                 "install_unix": {
                     "type": "integer"
                 },
+                "methods": {
+                    "description": "Methods are those of the manifest; absent from older agents.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },
@@ -35408,6 +35652,7 @@
                 "kv",
                 "sysinfo",
                 "exec",
+                "commands",
                 "fs.read",
                 "fs.write",
                 "net.http",
@@ -35416,6 +35661,7 @@
                 "net.listen"
             ],
             "x-enum-comments": {
+                "CapCommands": "host_command: whole command lines of Capabilities.Commands; does not include CapExec",
                 "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
                 "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
                 "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
@@ -35429,6 +35675,7 @@
                 "host_kv_get/put under plugin's own namespace",
                 "host_uname: read-only host snapshot (os/arch)",
                 "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "host_command: whole command lines of Capabilities.Commands; does not include CapExec",
                 "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
                 "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
                 "host_http; requires Capabilities.NetHTTP.Hosts",
@@ -35441,6 +35688,7 @@
                 "CapKV",
                 "CapSysInfo",
                 "CapExec",
+                "CapCommands",
                 "CapFSRead",
                 "CapFSWrite",
                 "CapNetHTTP",
@@ -36842,6 +37090,42 @@
                 }
             }
         },
+        "internal_api.BulkConnectRequest": {
+            "type": "object",
+            "required": [
+                "address",
+                "agent_ids",
+                "port"
+            ],
+            "properties": {
+                "address": {
+                    "description": "Address is one DNS name or one IP address, without a range.",
+                    "type": "string",
+                    "example": "db.internal"
+                },
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "port": {
+                    "type": "integer",
+                    "example": 5432
+                },
+                "selector": {
+                    "description": "Selector is how the caller chose agent_ids, for the activity log.",
+                    "type": "string"
+                },
+                "tls": {
+                    "description": "TLS also does a TLS handshake and reads the certificate.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.BulkExecRequest": {
             "type": "object",
             "required": [
@@ -37116,8 +37400,16 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
+                },
+                "connection": {
+                    "description": "Connection is what a connection check found.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck"
+                        }
+                    ]
                 },
                 "error": {
                     "type": "string"

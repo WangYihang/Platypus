@@ -188,6 +188,7 @@
         "network-security": "网络安全",
         "neighbours": "网络邻居",
         "network": "网络",
+        "reachability": "连通性",
         "port-forwarding": "端口转发",
         "firewall": "防火墙",
         "file-caps": "文件 capabilities",

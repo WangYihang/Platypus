@@ -1206,6 +1206,18 @@ type BootstrapRequest struct {
 	Username string `json:"username"`
 }
 
+type BulkConnectRequest struct {
+	// Address is one DNS name or one IP address, without a range.
+	Address        string   `json:"address"`
+	AgentIDs       []string `json:"agent_ids"`
+	MaxConcurrency *int64   `json:"max_concurrency,omitzero"`
+	Port           int64    `json:"port"`
+	// Selector is how the caller chose agent_ids, for the activity log.
+	Selector *string `json:"selector,omitzero"`
+	// TLS also does a TLS handshake and reads the certificate.
+	TLS *bool `json:"tls,omitzero"`
+}
+
 type BulkExecRequest struct {
 	AgentIDs []string `json:"agent_ids"`
 	Args     []string `json:"args,omitzero"`
@@ -1393,11 +1405,14 @@ type BulkTagHostsResult struct {
 type BulkTaskHostResponse struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, busy (another
+	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
-	Code  string `json:"code,omitzero"`
-	Error string `json:"error,omitzero"`
+	Code string `json:"code,omitzero"`
+	// Connection is what a connection check found.
+	Connection *ConnectionCheck `json:"connection,omitzero"`
+	Error      string           `json:"error,omitzero"`
 	// ExitCode and Output are those of a host that ran a command: its exit
 	// code and the start of what it printed, for a list. A command that
 	// failed shows its stderr, if it wrote any.
@@ -1428,11 +1443,14 @@ type BulkTaskHostResponse struct {
 type BulkTaskHostView struct {
 	AgentID string `json:"agent_id"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, busy (another
+	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
-	Code  string `json:"code,omitzero"`
-	Error string `json:"error,omitzero"`
+	Code string `json:"code,omitzero"`
+	// Connection is what a connection check found.
+	Connection *ConnectionCheck `json:"connection,omitzero"`
+	Error      string           `json:"error,omitzero"`
 	// ExitCode and Output are those of a host that ran a command: its exit
 	// code and the start of what it printed, for a list. A command that
 	// failed shows its stderr, if it wrote any.
@@ -1494,13 +1512,14 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, agent_upgrade, plugin_install, plugin_upgrade
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	ProjectID      string `json:"project_id"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms and env_names (the names
-	// of its environment variables; their values are not kept). For an
+	// of its environment variables; their values are not kept). For a
+	// connection check: address, port and tls. For an
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
@@ -1549,6 +1568,7 @@ const (
 	CapabilityIDKv        CapabilityID = "kv"       // host_kv_get/put under plugin's own namespace
 	CapabilityIDSysinfo   CapabilityID = "sysinfo"  // host_uname: read-only host snapshot (os/arch)
 	CapabilityIDExec      CapabilityID = "exec"     // host_exec; requires Capabilities.Exec.Commands allowlist
+	CapabilityIDCommands  CapabilityID = "commands" // host_command: whole command lines of Capabilities.Commands; does not include CapExec
 	CapabilityIDFSRead    CapabilityID = "fs.read"  // host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
 	CapabilityIDFSWrite   CapabilityID = "fs.write" // host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
 	CapabilityIDNetHTTP   CapabilityID = "net.http" // host_http; requires Capabilities.NetHTTP.Hosts
@@ -1603,6 +1623,39 @@ type ChangePasswordRequest struct {
 
 type ChangedFile struct {
 	Path string `json:"path"`
+}
+
+type CheckedAddress struct {
+	Address string `json:"address"`
+	// What the operating system says to unreachable.
+	Detail string `json:"detail,omitzero"`
+	Ms     int64  `json:"ms"`
+	// One of: open, connection_refused, timeout, unreachable
+	Result string `json:"result"`
+}
+
+type CheckedCertificate struct {
+	Issuer    string `json:"issuer"`
+	MoreNames int64  `json:"more_names,omitzero"`
+	// The names and addresses it is for, at most 20.
+	Names         []string `json:"names,omitzero"`
+	NotAfterUnix  int64    `json:"not_after_unix"`
+	NotBeforeUnix int64    `json:"not_before_unix"`
+	// By the clock and the certificate authorities of the host.
+	Problems []string `json:"problems,omitzero"`
+	Subject  string   `json:"subject"`
+}
+
+type CheckedTLS struct {
+	Address string `json:"address"`
+	// Can be there although the handshake failed.
+	Certificate *CheckedCertificate `json:"certificate,omitzero"`
+	Detail      string              `json:"detail,omitzero"`
+	// Absent when the handshake was done.
+	// One of: not_tls, closed, timeout, failed
+	Error   string `json:"error,omitzero"`
+	Ms      int64  `json:"ms"`
+	Version string `json:"version,omitzero"`
 }
 
 type ClientFile struct {
@@ -1789,6 +1842,21 @@ type Config struct {
 	Sshd               SSHD              `json:"sshd"`
 	Truncated          bool              `json:"truncated"`
 	Warnings           []SshauditWarning `json:"warnings"`
+}
+
+type ConnectionCheck struct {
+	// What the name leads to, each address with its result.
+	Addresses    []CheckedAddress `json:"addresses"`
+	LookupDetail string           `json:"lookup_detail,omitzero"`
+	// LookupError is why the name led to no address.
+	// One of: name_not_found, name_lookup_failed
+	LookupError string `json:"lookup_error,omitzero"`
+	// Time to look the name up, 0 for an IP address.
+	LookupMs int64 `json:"lookup_ms"`
+	// Addresses of the name that were not tried because there are too many.
+	MoreAddresses int64 `json:"more_addresses,omitzero"`
+	// Only when TLS was asked for and a port is open.
+	TLS *CheckedTLS `json:"tls,omitzero"`
 }
 
 type Container struct {
@@ -3814,8 +3882,10 @@ type InstalledPlugin struct {
 	GrantedCapabilities []string          `json:"granted_capabilities"`
 	ID                  string            `json:"id"`
 	InstallUnix         int64             `json:"install_unix"`
-	Name                string            `json:"name"`
-	PublisherKeyID      string            `json:"publisher_key_id"`
+	// Methods are those of the manifest; absent from older agents.
+	Methods        []string `json:"methods,omitzero"`
+	Name           string   `json:"name"`
+	PublisherKeyID string   `json:"publisher_key_id"`
 	// PublisherStatus is system, trusted, marketplace (the index lists
 	// the plugin with this key) or unknown.
 	// One of: system, trusted, marketplace, unknown

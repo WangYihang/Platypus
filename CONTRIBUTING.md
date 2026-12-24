@@ -137,7 +137,8 @@ At the top:
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
-- `plugins`: the plugins the product ships, and the crates they share
+- `plugins`: the plugins the product ships (`system`), those one can install
+  (`optional`), and the crates they share
 - `examples`: two plugins to learn from
 - `sdk/python`, `sdk/go`, `sdk/typescript`: the clients, generated from
   `docs/swagger.json`; `sdk/cases.json` says what each does with an answer,

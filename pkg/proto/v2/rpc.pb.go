@@ -44,6 +44,7 @@ type RpcRequest struct {
 	//	*RpcRequest_ConfigAudit
 	//	*RpcRequest_ListConfigAuditors
 	//	*RpcRequest_Neighbours
+	//	*RpcRequest_ConnectCheck
 	//	*RpcRequest_PluginCall
 	Payload       isRpcRequest_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
@@ -213,6 +214,15 @@ func (x *RpcRequest) GetNeighbours() *NeighboursRequest {
 	return nil
 }
 
+func (x *RpcRequest) GetConnectCheck() *ConnectCheckRequest {
+	if x != nil {
+		if x, ok := x.Payload.(*RpcRequest_ConnectCheck); ok {
+			return x.ConnectCheck
+		}
+	}
+	return nil
+}
+
 func (x *RpcRequest) GetPluginCall() *PluginCallRequest {
 	if x != nil {
 		if x, ok := x.Payload.(*RpcRequest_PluginCall); ok {
@@ -282,6 +292,10 @@ type RpcRequest_Neighbours struct {
 	Neighbours *NeighboursRequest `protobuf:"bytes,36,opt,name=neighbours,proto3,oneof"`
 }
 
+type RpcRequest_ConnectCheck struct {
+	ConnectCheck *ConnectCheckRequest `protobuf:"bytes,37,opt,name=connect_check,json=connectCheck,proto3,oneof"`
+}
+
 type RpcRequest_PluginCall struct {
 	// Plugin call: agent looks up plugin_id in its registry and
 	// dispatches to the wasm export named PluginCallRequest.method.
@@ -319,6 +333,8 @@ func (*RpcRequest_ListConfigAuditors) isRpcRequest_Payload() {}
 
 func (*RpcRequest_Neighbours) isRpcRequest_Payload() {}
 
+func (*RpcRequest_ConnectCheck) isRpcRequest_Payload() {}
+
 func (*RpcRequest_PluginCall) isRpcRequest_Payload() {}
 
 type RpcResponse struct {
@@ -343,6 +359,7 @@ type RpcResponse struct {
 	//	*RpcResponse_ConfigAudit
 	//	*RpcResponse_ListConfigAuditors
 	//	*RpcResponse_Neighbours
+	//	*RpcResponse_ConnectCheck
 	//	*RpcResponse_PluginCall
 	Payload       isRpcResponse_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
@@ -519,6 +536,15 @@ func (x *RpcResponse) GetNeighbours() *NeighboursResponse {
 	return nil
 }
 
+func (x *RpcResponse) GetConnectCheck() *ConnectCheckResponse {
+	if x != nil {
+		if x, ok := x.Payload.(*RpcResponse_ConnectCheck); ok {
+			return x.ConnectCheck
+		}
+	}
+	return nil
+}
+
 func (x *RpcResponse) GetPluginCall() *PluginCallResponse {
 	if x != nil {
 		if x, ok := x.Payload.(*RpcResponse_PluginCall); ok {
@@ -588,6 +614,10 @@ type RpcResponse_Neighbours struct {
 	Neighbours *NeighboursResponse `protobuf:"bytes,36,opt,name=neighbours,proto3,oneof"`
 }
 
+type RpcResponse_ConnectCheck struct {
+	ConnectCheck *ConnectCheckResponse `protobuf:"bytes,37,opt,name=connect_check,json=connectCheck,proto3,oneof"`
+}
+
 type RpcResponse_PluginCall struct {
 	PluginCall *PluginCallResponse `protobuf:"bytes,100,opt,name=plugin_call,json=pluginCall,proto3,oneof"`
 }
@@ -619,6 +649,8 @@ func (*RpcResponse_ConfigAudit) isRpcResponse_Payload() {}
 func (*RpcResponse_ListConfigAuditors) isRpcResponse_Payload() {}
 
 func (*RpcResponse_Neighbours) isRpcResponse_Payload() {}
+
+func (*RpcResponse_ConnectCheck) isRpcResponse_Payload() {}
 
 func (*RpcResponse_PluginCall) isRpcResponse_Payload() {}
 
@@ -1692,7 +1724,7 @@ var File_rpc_proto protoreflect.FileDescriptor
 
 const file_rpc_proto_rawDesc = "" +
 	"\n" +
-	"\trpc.proto\x12\vplatypus.v2\x1a\fplugin.proto\x1a\x0esys_info.proto\x1a\x0fsys_procs.proto\x1a\x12sys_security.proto\x1a\x16sys_config_audit.proto\x1a\x10neighbours.proto\"\xcf\a\n" +
+	"\trpc.proto\x12\vplatypus.v2\x1a\fplugin.proto\x1a\x0esys_info.proto\x1a\x0fsys_procs.proto\x1a\x12sys_security.proto\x1a\x16sys_config_audit.proto\x1a\x10neighbours.proto\x1a\x13connect_check.proto\"\x98\b\n" +
 	"\n" +
 	"RpcRequest\x12.\n" +
 	"\x04exec\x18\n" +
@@ -1711,10 +1743,11 @@ const file_rpc_proto_rawDesc = "" +
 	"\x14list_config_auditors\x18# \x01(\v2&.platypus.v2.ListConfigAuditorsRequestH\x00R\x12listConfigAuditors\x12@\n" +
 	"\n" +
 	"neighbours\x18$ \x01(\v2\x1e.platypus.v2.NeighboursRequestH\x00R\n" +
-	"neighbours\x12A\n" +
+	"neighbours\x12G\n" +
+	"\rconnect_check\x18% \x01(\v2 .platypus.v2.ConnectCheckRequestH\x00R\fconnectCheck\x12A\n" +
 	"\vplugin_call\x18d \x01(\v2\x1e.platypus.v2.PluginCallRequestH\x00R\n" +
 	"pluginCallB\t\n" +
-	"\apayload\"\xf5\a\n" +
+	"\apayload\"\xbf\b\n" +
 	"\vRpcResponse\x12\x14\n" +
 	"\x05error\x18\x01 \x01(\tR\x05error\x12/\n" +
 	"\x04exec\x18\n" +
@@ -1733,7 +1766,8 @@ const file_rpc_proto_rawDesc = "" +
 	"\x14list_config_auditors\x18# \x01(\v2'.platypus.v2.ListConfigAuditorsResponseH\x00R\x12listConfigAuditors\x12A\n" +
 	"\n" +
 	"neighbours\x18$ \x01(\v2\x1f.platypus.v2.NeighboursResponseH\x00R\n" +
-	"neighbours\x12B\n" +
+	"neighbours\x12H\n" +
+	"\rconnect_check\x18% \x01(\v2!.platypus.v2.ConnectCheckResponseH\x00R\fconnectCheck\x12B\n" +
 	"\vplugin_call\x18d \x01(\v2\x1f.platypus.v2.PluginCallResponseH\x00R\n" +
 	"pluginCallB\t\n" +
 	"\apayload\"\xeb\x01\n" +
@@ -1861,15 +1895,17 @@ var file_rpc_proto_goTypes = []any{
 	(*ConfigAuditRequest)(nil),         // 22: platypus.v2.ConfigAuditRequest
 	(*ListConfigAuditorsRequest)(nil),  // 23: platypus.v2.ListConfigAuditorsRequest
 	(*NeighboursRequest)(nil),          // 24: platypus.v2.NeighboursRequest
-	(*PluginCallRequest)(nil),          // 25: platypus.v2.PluginCallRequest
-	(*SysInfoResponse)(nil),            // 26: platypus.v2.SysInfoResponse
-	(*ProcessListResponse)(nil),        // 27: platypus.v2.ProcessListResponse
-	(*SecurityScanResponse)(nil),       // 28: platypus.v2.SecurityScanResponse
-	(*ListSecurityChecksResponse)(nil), // 29: platypus.v2.ListSecurityChecksResponse
-	(*ConfigAuditResponse)(nil),        // 30: platypus.v2.ConfigAuditResponse
-	(*ListConfigAuditorsResponse)(nil), // 31: platypus.v2.ListConfigAuditorsResponse
-	(*NeighboursResponse)(nil),         // 32: platypus.v2.NeighboursResponse
-	(*PluginCallResponse)(nil),         // 33: platypus.v2.PluginCallResponse
+	(*ConnectCheckRequest)(nil),        // 25: platypus.v2.ConnectCheckRequest
+	(*PluginCallRequest)(nil),          // 26: platypus.v2.PluginCallRequest
+	(*SysInfoResponse)(nil),            // 27: platypus.v2.SysInfoResponse
+	(*ProcessListResponse)(nil),        // 28: platypus.v2.ProcessListResponse
+	(*SecurityScanResponse)(nil),       // 29: platypus.v2.SecurityScanResponse
+	(*ListSecurityChecksResponse)(nil), // 30: platypus.v2.ListSecurityChecksResponse
+	(*ConfigAuditResponse)(nil),        // 31: platypus.v2.ConfigAuditResponse
+	(*ListConfigAuditorsResponse)(nil), // 32: platypus.v2.ListConfigAuditorsResponse
+	(*NeighboursResponse)(nil),         // 33: platypus.v2.NeighboursResponse
+	(*ConnectCheckResponse)(nil),       // 34: platypus.v2.ConnectCheckResponse
+	(*PluginCallResponse)(nil),         // 35: platypus.v2.PluginCallResponse
 }
 var file_rpc_proto_depIdxs = []int32{
 	2,  // 0: platypus.v2.RpcRequest.exec:type_name -> platypus.v2.ExecRequest
@@ -1886,30 +1922,32 @@ var file_rpc_proto_depIdxs = []int32{
 	22, // 11: platypus.v2.RpcRequest.config_audit:type_name -> platypus.v2.ConfigAuditRequest
 	23, // 12: platypus.v2.RpcRequest.list_config_auditors:type_name -> platypus.v2.ListConfigAuditorsRequest
 	24, // 13: platypus.v2.RpcRequest.neighbours:type_name -> platypus.v2.NeighboursRequest
-	25, // 14: platypus.v2.RpcRequest.plugin_call:type_name -> platypus.v2.PluginCallRequest
-	3,  // 15: platypus.v2.RpcResponse.exec:type_name -> platypus.v2.ExecResponse
-	6,  // 16: platypus.v2.RpcResponse.list_dir:type_name -> platypus.v2.ListDirResponse
-	8,  // 17: platypus.v2.RpcResponse.stat:type_name -> platypus.v2.StatResponse
-	10, // 18: platypus.v2.RpcResponse.delete:type_name -> platypus.v2.DeleteResponse
-	12, // 19: platypus.v2.RpcResponse.rename:type_name -> platypus.v2.RenameResponse
-	14, // 20: platypus.v2.RpcResponse.mkdir:type_name -> platypus.v2.MkdirResponse
-	16, // 21: platypus.v2.RpcResponse.chmod:type_name -> platypus.v2.ChmodResponse
-	26, // 22: platypus.v2.RpcResponse.sys_info:type_name -> platypus.v2.SysInfoResponse
-	27, // 23: platypus.v2.RpcResponse.process_list:type_name -> platypus.v2.ProcessListResponse
-	28, // 24: platypus.v2.RpcResponse.security_scan:type_name -> platypus.v2.SecurityScanResponse
-	29, // 25: platypus.v2.RpcResponse.list_security_checks:type_name -> platypus.v2.ListSecurityChecksResponse
-	30, // 26: platypus.v2.RpcResponse.config_audit:type_name -> platypus.v2.ConfigAuditResponse
-	31, // 27: platypus.v2.RpcResponse.list_config_auditors:type_name -> platypus.v2.ListConfigAuditorsResponse
-	32, // 28: platypus.v2.RpcResponse.neighbours:type_name -> platypus.v2.NeighboursResponse
-	33, // 29: platypus.v2.RpcResponse.plugin_call:type_name -> platypus.v2.PluginCallResponse
-	17, // 30: platypus.v2.ExecRequest.env:type_name -> platypus.v2.ExecRequest.EnvEntry
-	4,  // 31: platypus.v2.ListDirResponse.entries:type_name -> platypus.v2.FileEntry
-	4,  // 32: platypus.v2.StatResponse.entry:type_name -> platypus.v2.FileEntry
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	25, // 14: platypus.v2.RpcRequest.connect_check:type_name -> platypus.v2.ConnectCheckRequest
+	26, // 15: platypus.v2.RpcRequest.plugin_call:type_name -> platypus.v2.PluginCallRequest
+	3,  // 16: platypus.v2.RpcResponse.exec:type_name -> platypus.v2.ExecResponse
+	6,  // 17: platypus.v2.RpcResponse.list_dir:type_name -> platypus.v2.ListDirResponse
+	8,  // 18: platypus.v2.RpcResponse.stat:type_name -> platypus.v2.StatResponse
+	10, // 19: platypus.v2.RpcResponse.delete:type_name -> platypus.v2.DeleteResponse
+	12, // 20: platypus.v2.RpcResponse.rename:type_name -> platypus.v2.RenameResponse
+	14, // 21: platypus.v2.RpcResponse.mkdir:type_name -> platypus.v2.MkdirResponse
+	16, // 22: platypus.v2.RpcResponse.chmod:type_name -> platypus.v2.ChmodResponse
+	27, // 23: platypus.v2.RpcResponse.sys_info:type_name -> platypus.v2.SysInfoResponse
+	28, // 24: platypus.v2.RpcResponse.process_list:type_name -> platypus.v2.ProcessListResponse
+	29, // 25: platypus.v2.RpcResponse.security_scan:type_name -> platypus.v2.SecurityScanResponse
+	30, // 26: platypus.v2.RpcResponse.list_security_checks:type_name -> platypus.v2.ListSecurityChecksResponse
+	31, // 27: platypus.v2.RpcResponse.config_audit:type_name -> platypus.v2.ConfigAuditResponse
+	32, // 28: platypus.v2.RpcResponse.list_config_auditors:type_name -> platypus.v2.ListConfigAuditorsResponse
+	33, // 29: platypus.v2.RpcResponse.neighbours:type_name -> platypus.v2.NeighboursResponse
+	34, // 30: platypus.v2.RpcResponse.connect_check:type_name -> platypus.v2.ConnectCheckResponse
+	35, // 31: platypus.v2.RpcResponse.plugin_call:type_name -> platypus.v2.PluginCallResponse
+	17, // 32: platypus.v2.ExecRequest.env:type_name -> platypus.v2.ExecRequest.EnvEntry
+	4,  // 33: platypus.v2.ListDirResponse.entries:type_name -> platypus.v2.FileEntry
+	4,  // 34: platypus.v2.StatResponse.entry:type_name -> platypus.v2.FileEntry
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_rpc_proto_init() }
@@ -1923,6 +1961,7 @@ func file_rpc_proto_init() {
 	file_sys_security_proto_init()
 	file_sys_config_audit_proto_init()
 	file_neighbours_proto_init()
+	file_connect_check_proto_init()
 	file_rpc_proto_msgTypes[0].OneofWrappers = []any{
 		(*RpcRequest_Exec)(nil),
 		(*RpcRequest_ListDir)(nil),
@@ -1938,6 +1977,7 @@ func file_rpc_proto_init() {
 		(*RpcRequest_ConfigAudit)(nil),
 		(*RpcRequest_ListConfigAuditors)(nil),
 		(*RpcRequest_Neighbours)(nil),
+		(*RpcRequest_ConnectCheck)(nil),
 		(*RpcRequest_PluginCall)(nil),
 	}
 	file_rpc_proto_msgTypes[1].OneofWrappers = []any{
@@ -1955,6 +1995,7 @@ func file_rpc_proto_init() {
 		(*RpcResponse_ConfigAudit)(nil),
 		(*RpcResponse_ListConfigAuditors)(nil),
 		(*RpcResponse_Neighbours)(nil),
+		(*RpcResponse_ConnectCheck)(nil),
 		(*RpcResponse_PluginCall)(nil),
 	}
 	type x struct{}

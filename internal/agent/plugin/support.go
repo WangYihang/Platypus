@@ -83,6 +83,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureAgentEnd,
 		// bridge.securityPluginID.
 		plugincompat.FeatureWindowsSecurity,
+		// ConnectCheckRequest (internal/forward).
+		plugincompat.FeatureConnectCheck,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
@@ -90,6 +92,8 @@ func SupportedFeatures() []string {
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).
 		features = append(features, plugincompat.FeatureNeighbours)
+		// host_command (internal/agent/plugin/host_command.go).
+		features = append(features, plugincompat.FeatureFixedCommands)
 	}
 	return features
 }

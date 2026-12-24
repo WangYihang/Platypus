@@ -201,6 +201,7 @@
         "update": "更新到 v{{version}}",
         "enabled": "启用",
         "logs": "查看日志",
+        "report": "查看报告",
         "changeVersion": "更换版本…"
     },
     "oom": {

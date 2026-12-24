@@ -105,6 +105,13 @@ const (
 	// sys-security-windows. Older ones ask sys-security, which is for
 	// Linux only.
 	FeatureWindowsSecurity = "windows_security"
+	// FeatureConnectCheck: the agent answers a ConnectCheckRequest, whether it
+	// reaches an address and port (#606).
+	FeatureConnectCheck = "connect_check"
+	// FeatureFixedCommands: the agent has the capability `commands`
+	// (docs/design/fixed-commands.md). Linux only. An agent without it skips
+	// the field, so ParseManifest asks every such manifest for this flag.
+	FeatureFixedCommands = "fixed_commands"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

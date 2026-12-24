@@ -17,6 +17,7 @@ for the streaming routes), the transfer operations (`list_transfers`,
 `approve_host`, `reject_host`, `archive_host`, `restore_host`,
 `replace_host`, `stop_agent`, `remove_host`), the live
 and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
+`bulk_connect`,
 `bulk_sysinfo`, `bulk_plugin_call`), the stored bulk tasks
 (`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof

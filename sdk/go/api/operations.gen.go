@@ -95,6 +95,19 @@ func (c *Client) BuildCRL(ctx context.Context, pid string, q *BuildCRLQuery) (*h
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/crl", query: query(q)})
 }
 
+// BulkConnect: Check whether hosts reach an address and port
+// Each host looks the name up, connects to every address it leads to (at most
+// 8) and, with tls, reads the certificate. It sends no data. The answer is the
+// stored bulk task, kind connect_check, at once; the result of each host is in
+// connection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when
+// an application could use the connection. Otherwise its code is name_not_found,
+// name_lookup_failed, connection_refused, timeout, unreachable, tls_failed or
+// certificate. At most 500 agent_ids, one address and one port. A host takes at
+// most 15 seconds. Needs hosts:exec. Rate limited.
+func (c *Client) BulkConnect(ctx context.Context, pid string, body *BulkConnectRequest) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/bulk/connect", body: body})
+}
+
 // BulkExecAnswer has one of its fields set.
 type BulkExecAnswer struct {
 	BulkExecResponse *BulkExecResponse
@@ -260,7 +273,7 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`

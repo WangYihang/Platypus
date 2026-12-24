@@ -59,6 +59,7 @@ func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rba
 	base.Use(rbac.RequireAuth())
 	base.POST("/plugin_call", v2BulkPluginCall(ops))
 	base.POST("/exec", v2BulkExec(ops))
+	base.POST("/connect", v2BulkConnect(ops))
 	base.POST("/sys_info", v2BulkSysInfo(ops))
 	registerV1BulkTaskRoutes(engine, ops, rbac)
 	return tasks

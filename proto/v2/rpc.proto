@@ -13,6 +13,7 @@ import "sys_procs.proto";
 import "sys_security.proto";
 import "sys_config_audit.proto";
 import "neighbours.proto";
+import "connect_check.proto";
 
 // RpcRequest is the StreamHeader.metadata for STREAM_TYPE_RPC.
 // The agent reads exactly one RpcRequest, sends exactly one
@@ -35,6 +36,7 @@ message RpcRequest {
     ConfigAuditRequest config_audit = 34;
     ListConfigAuditorsRequest list_config_auditors = 35;
     NeighboursRequest neighbours = 36;
+    ConnectCheckRequest connect_check = 37;
 
     // Plugin call: agent looks up plugin_id in its registry and
     // dispatches to the wasm export named PluginCallRequest.method.
@@ -66,6 +68,7 @@ message RpcResponse {
     ConfigAuditResponse config_audit = 34;
     ListConfigAuditorsResponse list_config_auditors = 35;
     NeighboursResponse neighbours = 36;
+    ConnectCheckResponse connect_check = 37;
 
     PluginCallResponse  plugin_call  = 100;
   }

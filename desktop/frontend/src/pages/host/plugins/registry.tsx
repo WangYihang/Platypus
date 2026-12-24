@@ -1,4 +1,5 @@
 import type { ComponentType } from "react";
+import { useSearchParams } from "react-router-dom";
 
 import ConfigTab from "../ConfigTab";
 import FilesTab from "../FilesTab";
@@ -38,8 +39,10 @@ import { systemOf } from "@/lib/hostSystem";
 import { withTexts } from "@/i18n";
 
 // The only view with charts, whose library is as large as all the others.
+const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
+const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
 // A large view that few open: not part of every page of a host.
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "plugins", "problems", "security", "services", "system"));
@@ -60,6 +63,12 @@ export interface PluginUIProps {
     active: boolean;
 }
 
+/** The plugins of the host, or what one of them found. */
+function PluginsView(props: PluginUIProps) {
+    const report = useSearchParams()[0].get("report");
+    return report ? <PluginReport projectID={props.projectID} agentID={props.agentID} pluginID={report} /> : <PluginsTab {...props} />;
+}
+
 // HOST_VIEW_COMPONENTS renders the views listed in ../views.
 export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIProps>> = {
     info: InfoTab,
@@ -75,6 +84,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     disks: Filesystems,
     "disk-space": DiskSpaceView,
     mounts: Mounts,
+    reachability: ReachabilityView,
     "port-forwarding": PortForwardingTab,
     environment: EnvActivity,
     security: SecurityTab,
@@ -97,5 +107,5 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     config: ConfigTab,
     logs: LogsTab,
     history: HistoryActivity,
-    plugins: PluginsTab,
+    plugins: PluginsView,
 };

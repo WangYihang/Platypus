@@ -190,6 +190,7 @@
         "network-security": "Network security",
         "neighbours": "Neighbours",
         "network": "Network",
+        "reachability": "Reachability",
         "port-forwarding": "Port forwarding",
         "firewall": "Firewall",
         "file-caps": "File capabilities",

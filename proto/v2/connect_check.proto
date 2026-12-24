@@ -1,0 +1,62 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// ConnectCheckRequest asks whether the host reaches one address and port
+// (#606). The agent connects and closes; it sends nothing but, with tls, a
+// handshake.
+message ConnectCheckRequest {
+  // A DNS name or an IP address.
+  string host = 1;
+  uint32 port = 2;
+  bool   tls  = 3;
+}
+
+message ConnectCheckResponse {
+  // The request cannot be read.
+  string error = 1;
+  // Why the name led to no address: "name_not_found" or
+  // "name_lookup_failed", with the words of the resolver.
+  string lookup_error  = 2;
+  string lookup_detail = 3;
+  uint32 lookup_ms     = 4;
+  repeated ConnectCheckAddress addresses = 5;
+  // Addresses of the name that were not tried because there are too many.
+  uint32 more_addresses = 6;
+  // Set if tls was asked for and an address is open.
+  ConnectCheckTLS tls = 7;
+}
+
+message ConnectCheckAddress {
+  string address = 1;
+  // "open", "connection_refused", "timeout" or "unreachable", with the words
+  // of the operating system.
+  string result = 2;
+  string detail = 3;
+  uint32 ms     = 4;
+}
+
+message ConnectCheckTLS {
+  // The address it was tried with.
+  string address = 1;
+  // Empty if the handshake was done. Otherwise "not_tls", "closed",
+  // "timeout" or "failed".
+  string error   = 2;
+  string detail  = 3;
+  string version = 4;
+  uint32 ms      = 5;
+  // Also set when the handshake failed after the certificate came.
+  ConnectCheckCertificate certificate = 6;
+}
+
+message ConnectCheckCertificate {
+  string subject = 1;
+  string issuer  = 2;
+  // The names and addresses it is for.
+  repeated string names = 3;
+  int64 not_before_unix = 4;
+  int64 not_after_unix  = 5;
+  // "expired", "not_yet_valid", "wrong_name" and "untrusted", by the clock
+  // and the certificate authorities of the host.
+  repeated string problems = 6;
+}

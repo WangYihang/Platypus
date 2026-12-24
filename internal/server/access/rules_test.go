@@ -192,6 +192,7 @@ hosts:enroll
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
+	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel

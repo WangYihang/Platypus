@@ -170,6 +170,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b.hosts.bulk = b
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:          execBulkKind(links),
+		bulkKindConnect:       connectBulkKind(links),
 		bulkKindAgentUpgrade:  b.Upgrades.bulkKind(),
 		bulkKindPluginInstall: b.pluginKind(false),
 		bulkKindPluginUpgrade: b.pluginKind(true),

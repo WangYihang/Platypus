@@ -147,13 +147,7 @@ func (c *Connector) resolve(ctx context.Context, host string) ([]netip.Addr, err
 	if ip, err := netip.ParseAddr(host); err == nil {
 		return []netip.Addr{ip}, nil
 	}
-	lookup := c.lookup
-	if lookup == nil {
-		lookup = func(ctx context.Context, host string) ([]netip.Addr, error) {
-			return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
-		}
-	}
-	ips, err := lookup(ctx, host)
+	ips, err := c.lookupName(ctx, host)
 	if err != nil && ctx.Err() != nil {
 		return nil, &Refusal{CodeTimeout, "the name was not resolved in time"}
 	}
@@ -161,6 +155,13 @@ func (c *Connector) resolve(ctx context.Context, host string) ([]netip.Addr, err
 		return nil, &Refusal{CodeUnresolved, "the host cannot resolve " + host}
 	}
 	return ips, nil
+}
+
+func (c *Connector) lookupName(ctx context.Context, host string) ([]netip.Addr, error) {
+	if c.lookup != nil {
+		return c.lookup(ctx, host)
+	}
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 }
 
 func (c *Connector) ownAddrs() ([]netip.Addr, error) {

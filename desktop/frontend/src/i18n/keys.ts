@@ -24,6 +24,7 @@ interface Texts {
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
     overview: typeof import("./locales/en-US/overview.json");
+    pluginReport: typeof import("./locales/en-US/pluginReport.json");
     plugins: typeof import("./locales/en-US/plugins.json");
     preferences: typeof import("./locales/en-US/preferences.json");
     problems: typeof import("./locales/en-US/problems.json");

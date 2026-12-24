@@ -192,7 +192,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "5baa599cf15f70a1",
+    "hash": "56907c375c749a71",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -244,16 +244,24 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "e83fb56e8b4734e6",
+    "hash": "664cf61ad6e191f9",
+    "date": "2026-12-24"
+  },
+  "docs/zh/plugins/DATABASES.md": {
+    "hash": "b7239bbea3421251",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "1e8efb06d8e9b2e2",
-    "date": "2026-12-23"
+    "hash": "6dde12a489439329",
+    "date": "2026-12-24"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "0a00a0bc2bf3454b",
+    "hash": "448ce2ae244ff461",
     "date": "2026-12-23"
+  },
+  "docs/zh/plugins/WEB_SERVERS.md": {
+    "hash": "9ce8728df8a5a4f4",
+    "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
     "hash": "a4943ca604107a42",

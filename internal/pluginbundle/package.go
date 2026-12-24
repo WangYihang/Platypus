@@ -34,6 +34,9 @@ var (
 	// ErrManifestNotSigned: signed the old way, over the wasm only. The
 	// caller decides; VerifyPackage returns the manifest with it.
 	ErrManifestNotSigned = errors.New("plugin: the signature does not cover plugin.yaml")
+	// ErrCommandsNotSigned: the same, for a manifest with fixed commands.
+	// Nobody signed the command lines, so such a package never runs.
+	ErrCommandsNotSigned = errors.New("plugin: the signature does not cover plugin.yaml, which has fixed commands")
 )
 
 // PackageErrorCode is the install error code of a VerifyPackage error.
@@ -45,7 +48,7 @@ func PackageErrorCode(err error) string {
 		return "signature_mismatch"
 	case errors.Is(err, ErrManifestChanged):
 		return "manifest_changed"
-	case errors.Is(err, ErrManifestNotSigned):
+	case errors.Is(err, ErrManifestNotSigned), errors.Is(err, ErrCommandsNotSigned):
 		return "manifest_not_signed"
 	}
 	return "manifest_invalid"
@@ -84,6 +87,9 @@ func VerifyPackage(pk minisign.PublicKey, manifest, wasm, signature []byte) (*Ma
 	}
 	comment := strings.TrimPrefix(sig.TrustedComment, trustedCommentPrefix)
 	if !strings.HasPrefix(comment, packageCommentPrefix) {
+		if len(m.Capabilities.Commands) > 0 {
+			return nil, ErrCommandsNotSigned
+		}
 		return m, ErrManifestNotSigned
 	}
 	if want := packageComment(m, manifest); comment != want {

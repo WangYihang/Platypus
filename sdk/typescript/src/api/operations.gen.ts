@@ -99,6 +99,21 @@ export class Operations {
     }
 
     /**
+     * Check whether hosts reach an address and port
+     * Each host looks the name up, connects to every address it leads to (at most
+     * 8) and, with tls, reads the certificate. It sends no data. The answer is the
+     * stored bulk task, kind connect_check, at once; the result of each host is in
+     * connection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when
+     * an application could use the connection. Otherwise its code is name_not_found,
+     * name_lookup_failed, connection_refused, timeout, unreachable, tls_failed or
+     * certificate. At most 500 agent_ids, one address and one port. A host takes at
+     * most 15 seconds. Needs hosts:exec. Rate limited.
+     */
+    bulkConnect(pid: string, body: t.BulkConnectRequest): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/connect`, { body });
+    }
+
+    /**
      * Bulk command exec across N agents
      * Runs the same command on every agent_id in parallel: the program
      * command with args or, with "shell": true, the line command through
@@ -2980,7 +2995,7 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;

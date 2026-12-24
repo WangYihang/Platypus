@@ -195,6 +195,16 @@
             "timeout": "超时",
             "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。"
         },
+        "connect": {
+            "menu": "检查连通性…",
+            "title_other": "从 {{count}} 台主机检查连通性",
+            "submit_other": "从 {{count}} 台主机检查",
+            "which": "每台主机连接到这个地址后就关闭，不发送任何数据。",
+            "target": "地址和端口",
+            "targetHint": "一个名称或 IP 地址，例如 db.internal:5432 或 [2001:db8::1]:443",
+            "targetError": "写一个地址和一个端口，例如 db.internal:5432",
+            "tls": "同时检查 TLS 和证书"
+        },
         "tag": {
             "menu": "标签…",
             "removed_other": "已从 {{count}} 台主机上移除标签 {{tag}}",
