@@ -17,11 +17,11 @@ const t = en ? {
   new: "What is new", upgrade: "When you upgrade", breaking: "Breaking changes", full: "Full list",
   guide: "The upgrade guide", one: "Version 1", oneText: "Versions 1.0.0 to 1.5.1 were a different program. They are not part of this list.", oneMore: "About version 1", releases: "All releases on GitHub",
 } : {
-  title: "Platypus 更新日志", h1: "更新日志", description: "Platypus 每个版本的改动，以及升级时要做的事。",
-  lead: "这里列出每个版本的改动，以及升级时要做的事。最新的版本在最上面。",
+  title: "Platypus 更新日志", h1: "更新日志", description: "Platypus 各版本的变更内容和升级须知。",
+  lead: "各版本的变更内容和升级须知，按发布时间由新到旧排列。",
   next: "下个版本，尚未发布", versions: "版本", feed: "Atom 订阅",
-  new: "新增内容", upgrade: "升级时要做的事", breaking: "不兼容的改动", full: "完整列表", fullNote: "完整列表只有英文版。",
-  guide: "升级指南", one: "第 1 版", oneText: "1.0.0 到 1.5.1 是另一个程序，不在这份日志里。", oneMore: "第 1 版的说明", releases: "GitHub 上的所有版本",
+  new: "新增内容", upgrade: "升级须知", breaking: "不兼容变更", full: "完整列表", fullNote: "完整列表仅有英文版。",
+  guide: "升级指南", one: "1.x 版本", oneText: "1.0.0 至 1.5.1 属于另一个程序，不收录在本日志中。", oneMore: "1.x 版本说明", releases: "GitHub 上的所有版本",
 };
 const entries = new Map((await getCollection("changelog")).map((e) => [e.id, e.data]));
 const versions = readLog().map((v) => must(entries.get(v.heading), v.heading));
