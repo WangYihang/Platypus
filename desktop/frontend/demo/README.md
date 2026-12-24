@@ -26,6 +26,11 @@ To add a page: answer its requests in `api/`, and add it to `PAGES` in
 `e2e/browser-demo/demo.spec.ts`. `task e2e:browser-demo` builds the files and
 tests them.
 
+`world/distributions/vulnerabilities/` has the real known vulnerabilities of the
+package versions in the lists beside it. `make/make.py` writes it with the
+comparison of the server; run it after a change to the lists of Debian, Ubuntu
+or Rocky Linux.
+
 `api/catalog/` has the permissions, roles and settings of the server, as its
 migrations and `internal/settings` have them.
 
