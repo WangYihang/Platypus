@@ -86,7 +86,9 @@ Every error is JSON with two fields that are always there:
 | `invalid_argument` | 400 | The request is malformed or a value is not allowed. | no |
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
+| `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
+| `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |
@@ -169,6 +171,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. |
 | Wrong current passwords when changing the password | 5 a minute per session |
+| Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works. |
 | Hosts in one bulk call | 500 |
 | A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
@@ -176,7 +179,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |
 | Output kept per host of a bulk command | 16 KiB of `stdout` and of `stderr` |
 
-Past the first three the answer is 429 `rate_limited`, with the seconds to wait in
+Past the first four the answer is 429 `rate_limited`, with the seconds to wait in
 `Retry-After`. Ordinary reads are not limited. Do not ask for a list more often
 than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 `If-None-Match` when nothing changed.

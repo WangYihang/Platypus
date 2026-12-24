@@ -1,9 +1,9 @@
 # A second factor at sign-in (#610)
 
-**Status: proposed.** Nothing is built. This is the first step: the codes of
-an authenticator app (TOTP). Passkeys come later. The text assumes the
-recommended answers to the [questions](#questions-for-the-owner). Drawings, in
-Chinese, at 1440 and 390 px: branch `claude/610-second-factor-shots`.
+**Status: being built.** This is the first step: the codes of an authenticator
+app (TOTP). Passkeys come later. What was decided is in
+[Decisions](#decisions). Drawings, in Chinese, at 1440 and 390 px: branch
+`claude/610-second-factor-shots`.
 
 **In short.** A user scans a QR code with an authenticator app. From then on
 signing in takes the password and a code of six digits. Ten recovery codes
@@ -23,7 +23,7 @@ dependency, the web UI a small one for the QR code.
 * [Threats](#threats)
 * [Tests](#tests)
 * [Order of work](#order-of-work)
-* [Questions for the owner](#questions-for-the-owner)
+* [Decisions](#decisions)
 
 ## What a person sees
 
@@ -152,10 +152,10 @@ choose everybody.
 
 **Where it is checked.** `TokenVerifier` puts `MustSetUp` on the principal of
 a browser session when it reads the user's role, and again at each re-check.
-`authz.Authorize`, which stays the one place that decides, then refuses every
-action but two: setting up and signing out. So a new route is closed without
-anybody thinking of it. The answer is 403 `second_factor_setup_required`. A
-changed role clears the cache of sessions on every replica today; a change of
+`authz.Authorize` then refuses every action but two: setting up and signing out.
+Authentication (`admit`) refuses it too, for the few routes without an
+operation. So a new route is closed without anybody thinking of it. The answer
+is 403 `second_factor_setup_required`. A changed role clears the cache of sessions on every replica today; a change of
 this setting will too.
 
 ## Sessions, tokens and other ways in
@@ -163,7 +163,7 @@ this setting will too.
 | Way in | With this |
 |---|---|
 | Browser sessions | As today: 24 hours without use, 30 days at most. Turning it on ends the user's other sessions, which were made with the password alone |
-| "Do not ask again on this computer" | Not offered (question 4) |
+| "Do not ask again on this computer" | Not offered ([decision 4](#decisions)) |
 | Access tokens (REST, scripts) | Not affected, also where it is required: a program has no phone. Making one takes a session, so a code was given. The tokens of a user stay when it is turned on; the page links to them |
 | MCP | A token, so the same |
 | CLI | The sign-in through the browser ([#627](https://github.com/WangYihang/Platypus/issues/627)) gives its code only to a signed-in session. The CLI never asks for the six digits |
@@ -180,7 +180,7 @@ follows #609, where tokens no longer change the account.
 another phone, turning it off, new recovery codes. Not before terminals,
 deleting or making a token. Who has stolen a signed-in browser can already run
 commands on the hosts, and one more question at a few buttons does not change
-that; it only teaches people to type codes without thinking (question 3).
+that; it only teaches people to type codes without thinking ([decision 3](#decisions)).
 
 ## Storage
 
@@ -229,13 +229,14 @@ so.
 
 | Call | |
 |---|---|
-| `POST /auth/login` | `code` added. The session comes with `must_set_up_second_factor`, `wrong_codes` and `recovery_codes_left`; the refusal with `methods` |
+| `POST /auth/login` | `code` added. The session comes with `must_set_up_second_factor`, `wrong_codes` and `recovery_codes_left`; the refusal with `reason`, `methods` and `server_time` |
 | `GET /account/second-factor` | On or off, since when, recovery codes left, required or not |
 | `POST /account/second-factor/new` | A new secret, as text and as `otpauth://` URI. Stores nothing |
 | `PUT /account/second-factor` | `secret`, `code` from the app, and the password or a current code. Turns it on or changes the phone; answers the recovery codes |
 | `POST /account/second-factor/recovery-codes` | `code`. New ones |
 | `POST /account/second-factor/remove` | `code` |
 | `DELETE /users/{id}/second-factor` | For administrators |
+| `GET /admin/second-factor` | How many administrators and users there are, and how many have none |
 
 New error codes: `second_factor_required` (401) and
 `second_factor_setup_required` (403). Both texts say what is missing and that
@@ -296,8 +297,7 @@ service may draw it.
   ends with a right code or a new password. A recovery code works during it.
 - A recovery code works once; new ones end the old ones.
 - `internal/server/access`: every route, WebSocket and MCP tool with a session
-  that must set up first is refused, but for setup and signing out. Routes
-  without an operation, such as `/ipinfo`, are named in the test. A token of
+  that must set up first is refused, but for setup and signing out. A token of
   the same user works, and is refused for the second factor itself.
 - Turning on the setting ends a running terminal and a tunnel of a session
   without one, and not of a session with one; also when a role changes to
@@ -315,7 +315,6 @@ service may draw it.
 
 1. **Server**: migration, codes, sign-in, account, setting, administrator,
    command, tests; API, hardening and upgrade guides in English and Chinese.
-   The setting is hidden until step 2.
 2. **Web UI**: sign-in, account, users, setting.
 3. **Later, passkeys**: a table of their own beside `user_totp`. The page, the
    recovery codes, the setting and `second_factor_required` stay; its
@@ -324,30 +323,17 @@ service may draw it.
 #609 and #627 can be built before or after: they touch the same page and
 `Authorize`, but no table or rule of this.
 
-## Questions for the owner
+## Decisions
 
-1. **Who has to use it after the upgrade?** Example: you upgrade tonight.
-   Either all sign in tomorrow as always, and you turn it on when you are
-   ready; or every administrator has to take out the phone first.
-   *Recommendation: nobody. You choose "administrators" yourself once you have
-   set up your own.*
-2. **When you require it, does it apply at once?** Example: you choose
-   "everybody" at 3 pm while Li has a terminal open and no second factor. At
-   once means that Li's terminal closes and Li sees the setup page. The other
-   way is a date, such as "from Monday". *Recommendation: at once. The page
-   says before you save how many people that is, so you can tell them first.*
-3. **Ask for a code again before dangerous things?** Example: you are signed
-   in and make a token that lives for a year. We could ask for a new code
-   there, or before deleting a project. *Recommendation: no, only when you
-   change the second factor itself. Who sits at your open browser can already
-   run commands on the hosts.*
-4. **"Do not ask again on this computer for 30 days"?** Example: you close the
-   laptop on Friday and open it on Monday. The sign-in has ended, as today,
-   and you type password and code. With that option, only the password.
-   *Recommendation: not now. It is easy to add if it annoys people.*
-5. **Is it enough that an administrator removes the second factor of somebody
-   who lost the phone?** Example: Li calls you, you press the button, Li signs
-   in with the password and sets up the new phone. Stricter: you also have to
-   give Li a new password, which would end Li's tokens and scripts too.
-   *Recommendation: the button is enough, and says that you should make sure
-   it is really Li.*
+1. **Nobody has to use it after the upgrade.** Who runs the server turns the
+   setting on when they are ready.
+2. **A requirement applies at once.** Before saving, the page says how many
+   people it sends to the setup.
+3. **A code is asked for again only to change the second factor itself**, not
+   before other dangerous things: who sits at an open browser can already run
+   commands on the hosts.
+4. **No "do not ask again on this computer"** in the first version. It is easy
+   to add.
+5. **An administrator's button is enough** for somebody who lost the phone,
+   with the reminder to make sure who is asking. A new password would end the
+   user's tokens and scripts too.

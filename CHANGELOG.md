@@ -18,6 +18,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   enrolls the host anew when the server refuses the certificate that is there.
   *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+- (sign-in) **A second factor** (#610): signing in can take a code of an
+  authenticator app besides the password. Ten recovery codes help when the
+  phone is gone, then an administrator. The setting `auth.require_second_factor`
+  asks nobody (the default), administrators or everybody for it. Access tokens
+  work as before. For a user who has one, `POST /auth/login` without `code`
+  answers the new `second_factor_required`; an older desktop app then says that
+  the password is wrong, so upgrade it first. See
+  [hardening](docs/hardening.md#a-second-factor).
 - (alerts) **A webhook can send the details of a host**, so another system
   can take in a host by itself when it comes online: IP addresses, MAC address,
   tags, operating system, hardware and agent version, in `details` of a host

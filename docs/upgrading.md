@@ -234,7 +234,10 @@ while an old replica runs, nothing it cannot read is written. Once the
 rollout has finished, rows in the new format exist; going back to the
 older release after that means restoring the backup. Formats switched
 this way so far: compressed environment snapshots
-([host inventory](host-inventory.md#storage-lifecycle)).
+([host inventory](host-inventory.md#storage-lifecycle)), and the
+[second factor](hardening.md#a-second-factor): nobody can set one up while a
+replica of a release without it runs. After going back to such a release, the
+password alone is enough to sign in, also for users who have one.
 
 ## Version skew
 
