@@ -20,9 +20,10 @@ type Result struct {
 	OK       bool
 	ExitCode int
 	// Stdout and Stderr are text: a byte that is none is lost. Use Download
-	// for the contents of a file.
+	// for the contents of a file, or API().Exec with Raw for every byte.
 	Stdout, Stderr string
-	// Truncated: the output was longer. A task keeps 16 KiB of each.
+	// Truncated: the output was longer, and its end is missing. A host sends at
+	// most 900 KiB of stdout and 100 KiB of stderr, and a task keeps 16 KiB of each.
 	Truncated bool
 	// Error says why it did not run, or what else went wrong.
 	Error string
@@ -47,6 +48,7 @@ func (h *Host) Exec(ctx context.Context, command string, args ...string) (*Resul
 	out := &Result{
 		Host: h.Name, HostID: h.ID, State: "succeeded", OK: r.ExitCode == 0,
 		ExitCode: int(r.ExitCode), Stdout: r.Stdout, Stderr: r.Stderr,
+		Truncated: r.StdoutTruncated || r.StderrTruncated,
 	}
 	if !out.OK {
 		out.State = "failed"

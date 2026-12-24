@@ -3162,7 +3162,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text. timeout_ms is 30000 by default and at most\n300000. Needs hosts:exec.",
+                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3226,6 +3226,12 @@
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "raw, and the agent is too old for it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -37139,8 +37145,24 @@
                 "stderr": {
                     "type": "string"
                 },
+                "stderr_base64": {
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stderr_truncated": {
+                    "type": "boolean"
+                },
                 "stdout": {
                     "type": "string"
+                },
+                "stdout_base64": {
+                    "description": "StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw.",
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stdout_truncated": {
+                    "description": "The end of the output is missing: a host sends at most 900 KiB of stdout and\n100 KiB of stderr.",
+                    "type": "boolean"
                 }
             }
         },
@@ -40486,6 +40508,10 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "raw": {
+                    "description": "Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.",
+                    "type": "boolean"
                 },
                 "timeout_ms": {
                     "type": "integer"

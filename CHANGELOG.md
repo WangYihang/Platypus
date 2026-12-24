@@ -52,6 +52,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
   with a tag or on all, and `task` lists, follows, cancels and repeats what runs
   on many (#629).
+- (api, agents, cli) **The output of a command byte by byte**, with `raw` in the
+  `exec` call and `platypus-cli exec --raw`. Before, a byte that is no text was
+  lost. It needs an agent of this version; an older one is refused before the
+  command runs (#629).
 - (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
   ends with its exit code (#629).
 - (cli) **`platypus-cli cp`** copies files and directories to a host, and from
@@ -102,6 +106,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (agents, api) **A command with much output** no longer ends in an error of the
+  plugin. The host sends the first 900 KiB of the output and 100 KiB of the
+  errors, and `stdout_truncated` or `stderr_truncated` says that there was more
+  (#629).
 - (users) The last global admin can no longer be deleted or get another role,
   and a role can no longer lose `projects:settings` while a project has its
   admins through that role alone. Both answer 409 and change nothing.

@@ -570,8 +570,10 @@ export class Operations {
      * Run a command on a host
      * Runs one command and waits for it. Answers 200 when the agent answered:
      * exit_code is that of the command, and error says why one could not be
-     * started. The output is text. timeout_ms is 30000 by default and at most
-     * 300000. Needs hosts:exec.
+     * started. The output is text: a byte that is none is lost, unless raw asks for
+     * all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
+     * more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
+     * 30000 by default and at most 300000. Needs hosts:exec.
      */
     exec(pid: string, agentId: string, body: t.V2RPCExecBody): Promise<t.ExecResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/exec`, { body });

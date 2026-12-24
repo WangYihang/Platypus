@@ -85,7 +85,7 @@ web-2 | offline, nothing was sent
 1 succeeded, 1 offline. To try the others again: platypus-cli task retry 5aae2c54-…
 ```
 
-- **在指定的一台主机上**，输出和退出码就是该命令的。125 表示命令没能运行。
+- **在指定的一台主机上**，输出和退出码就是该命令的。125 表示命令没能运行，或输出太长。
 - **在多台主机上**，写出它们的名称，或使用 `--tag KEY=VALUE` 或 `--all`。使用标签或 `--all`
   时会先询问，`--yes` 表示同意。值为空时，例如变量没有设置而写成 `--tag role=`，会报错，
   而不是选中所有主机。尚未批准的主机不包括在内。
@@ -94,8 +94,17 @@ web-2 | offline, nothing was sent
 - `--detach` 不等待结果。之后用 `platypus-cli task follow ID` 查看。
 - **Ctrl+C 只是不再等待。** 已经在主机上运行的命令会继续。
 
-命令运行超过 5 分钟会被停止。**输出按文本处理**，在多台主机上运行时，每台最多 16 KiB。
-不要用 `exec … cat` 读取非文本文件，它的内容会改变：请用 `cp`。
+命令运行超过 5 分钟会被停止。一台主机最多发送 900 KiB 的标准输出和 100 KiB 的标准错误；
+在多台主机上运行时，每台各 16 KiB。超出时 `exec` 会说明：可以把输出写到主机上的文件，再用 `cp` 取回，
+或者使用 `terminal`。
+
+**输出按文本处理**，不是文本的内容会丢失。如果要得到一台主机输出的每个字节，请加上 `--raw`：
+
+```bash
+platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz
+```
+
+这需要主机上的 agent 也是这个版本。在 Windows 上，`--raw` 不会转换旧程序使用的字符编码。
 
 ## 复制文件
 

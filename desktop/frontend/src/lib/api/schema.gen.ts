@@ -2277,7 +2277,16 @@ export interface ExecResponse {
     error: string;
     exit_code: number;
     stderr: string;
+    stderr_base64?: string;
+    stderr_truncated?: boolean;
     stdout: string;
+    /** StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw. */
+    stdout_base64?: string;
+    /**
+     * The end of the output is missing: a host sends at most 900 KiB of stdout and
+     * 100 KiB of stderr.
+     */
+    stdout_truncated?: boolean;
 }
 
 export interface ExpectProblemRequest {
@@ -6740,6 +6749,8 @@ export interface V2RPCExecBody {
     command: string;
     cwd?: string;
     env?: Record<string, string>;
+    /** Raw asks for the output byte by byte, in stdout_base64 and stderr_base64. */
+    raw?: boolean;
     timeout_ms?: number;
 }
 

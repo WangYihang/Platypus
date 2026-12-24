@@ -2197,10 +2197,17 @@ type ExchangeCLICodeResponse struct {
 
 type ExecResponse struct {
 	// Error says why the command could not be started, else "".
-	Error    string `json:"error"`
-	ExitCode int64  `json:"exit_code"`
-	Stderr   string `json:"stderr"`
-	Stdout   string `json:"stdout"`
+	Error           string `json:"error"`
+	ExitCode        int64  `json:"exit_code"`
+	Stderr          string `json:"stderr"`
+	StderrBase64    []byte `json:"stderr_base64,omitzero"`
+	StderrTruncated bool   `json:"stderr_truncated,omitzero"`
+	Stdout          string `json:"stdout"`
+	// StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw.
+	StdoutBase64 []byte `json:"stdout_base64,omitzero"`
+	// The end of the output is missing: a host sends at most 900 KiB of stdout and
+	// 100 KiB of stderr.
+	StdoutTruncated bool `json:"stdout_truncated,omitzero"`
 }
 
 type ExpectProblemRequest struct {
@@ -6460,11 +6467,13 @@ type UserSession struct {
 }
 
 type V2RPCExecBody struct {
-	Args      []string          `json:"args,omitzero"`
-	Command   string            `json:"command"`
-	Cwd       *string           `json:"cwd,omitzero"`
-	Env       map[string]string `json:"env,omitzero"`
-	TimeoutMs *int64            `json:"timeout_ms,omitzero"`
+	Args    []string          `json:"args,omitzero"`
+	Command string            `json:"command"`
+	Cwd     *string           `json:"cwd,omitzero"`
+	Env     map[string]string `json:"env,omitzero"`
+	// Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.
+	Raw       *bool  `json:"raw,omitzero"`
+	TimeoutMs *int64 `json:"timeout_ms,omitzero"`
 }
 
 type VersionResponse struct {

@@ -253,6 +253,8 @@ func TestServerExec(t *testing.T) {
 		"no host has it":    {[]string{"--tag", "no-such-tag", "--yes", "--", "true"}, exitNotFound, "", "none matches"},
 		"an empty tag":      {[]string{"--tag", "role=", "--yes", "--", "true"}, exitUsage, "", "no value"},
 		"no command":        {[]string{name}, exitUsage, "", "two dashes"},
+		"raw of many":       {[]string{"--all", "--raw", "--", "true"}, exitUsage, "", "--raw is for"},
+		"raw as JSON":       {[]string{name, "--json", "--raw", "--", "true"}, exitUsage, "", "--raw is for"},
 		"no hosts":          {[]string{"--", "true"}, exitUsage, "", "no hosts"},
 		"hosts and a tag":   {[]string{name, "--all", "--", "true"}, exitUsage, "", "either"},
 		"the same host two": {[]string{name, s.host.ID, "--", "echo", "\x1b[31mred"}, 0, name + " | [31mred\n", "1 succeeded."},
@@ -260,6 +262,18 @@ func TestServerExec(t *testing.T) {
 		r := cli(t, "", append([]string{"exec"}, c.args...)...)
 		if r.code != c.code || !strings.Contains(r.out, c.out) || c.out == "" && r.out != "" || !strings.Contains(r.errOut, c.errOut) {
 			t.Errorf("%s: %+v", what, r)
+		}
+	}
+	if out := ok(t, "exec", name, "--raw", "--shell", "--", `printf 'a\000\377\n'`); out != "a\x00\xff\n" {
+		t.Errorf("every byte: %q", out)
+	}
+	if r := cli(t, "", "exec", name, "--shell", "--", `printf 'a\377\n'`); r.code != 0 || !strings.Contains(r.errOut, "--raw") {
+		t.Errorf("bytes that are no text: %+v", r)
+	}
+	for _, raw := range [][]string{nil, {"--raw"}} {
+		r := cli(t, "", append(append([]string{"exec", name}, raw...), "--shell", "--", "head -c 3000000 /dev/zero | tr '\\0' a")...)
+		if r.code != exitNotRun || len(r.out) != 900<<10 || !strings.Contains(r.errOut, "900 KiB") || !strings.Contains(r.errOut, "cp") {
+			t.Errorf("too long: %d, %d bytes, %s", r.code, len(r.out), r.errOut)
 		}
 	}
 	got := decode[[]execResult](t, ok(t, "exec", name, "--json", "--", "echo", "hi"))

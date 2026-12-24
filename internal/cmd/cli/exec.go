@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
@@ -25,6 +26,7 @@ type execCmd struct {
 	Shell  bool     `help:"The command is a line for the shell of the host: sh, or cmd on Windows."`
 	Yes    bool     `short:"y" help:"Do not ask before a command for --tag or --all."`
 	Detach bool     `help:"Do not wait for the hosts: print the ID of the task."`
+	Raw    bool     `help:"Write the output of one host byte by byte, for output that is no text."`
 	jsonFlag
 	connection
 }
@@ -35,9 +37,9 @@ func (*execCmd) Help() string {
   platypus-cli exec web-1 -- systemctl status nginx
   platypus-cli exec --tag role=web --shell -- 'df -h | tail -1'
 
-On one host that you name, the exit code is that of the command, or 125 if it could not be run. On several it is 0 if all succeeded and 5 if not.
+On one host that you name, the exit code is that of the command, or 125 if it could not be run or its output is too long. On several it is 0 if all succeeded and 5 if not.
 
-A command is stopped after 5 minutes. Its output is text, and at most 16 KiB from each of several hosts; for files, and all that is no text, use cp.`
+A command is stopped after 5 minutes. Its output is text, unless you add --raw. One host sends at most 900 KiB of output and 100 KiB of errors, several 16 KiB each; for more, use cp or terminal.`
 }
 
 func (c *execCmd) Run(rc *runContext) error {
@@ -68,6 +70,8 @@ func (c *execCmd) check(command []string) error {
 		return usagef("no hosts: name them, or use --tag or --all")
 	case chosen > 1:
 		return usagef("either name hosts, or use --tag, or --all")
+	case c.Raw && (len(c.Hosts) != 1 || c.Detach || c.JSON):
+		return usagef("--raw is for the output of one host that you name, without --json and --detach")
 	}
 	return nil
 }
@@ -89,7 +93,11 @@ func (c *execCmd) onOne(rc *runContext) error {
 		}
 		command = append(shell, strings.Join(command, " "))
 	}
-	r, err := host.Exec(rc, command[0], command[1:]...)
+	run := host.Exec
+	if c.Raw {
+		run = c.raw(client, host)
+	}
+	r, err := run(rc, command[0], command[1:]...)
 	if errors.Is(err, context.Canceled) {
 		return &explained{"interrupted; the command may go on, on the host", err}
 	}
@@ -102,10 +110,46 @@ func (c *execCmd) onOne(rc *runContext) error {
 		_, err = fmt.Fprint(rc.out, r.Stdout)
 		_, _ = fmt.Fprint(rc.errOut, r.Stderr)
 	}
-	if err != nil || r.ExitCode == 0 {
+	switch {
+	case err != nil:
 		return err
+	case r.Truncated:
+		return errOutputCut
+	case !c.Raw && strings.ContainsRune(r.Stdout, utf8.RuneError):
+		rc.say("Some of the output is no text and was lost. To get every byte, add --raw.")
+	}
+	if r.ExitCode == 0 {
+		return nil
 	}
 	return &exitError{code: exitOf(r.ExitCode)}
+}
+
+// errOutputCut: the output is there, but not all of it, so a script must not
+// take the command for done.
+var errOutputCut = errors.New("the end of the output is missing: a host sends at most 900 KiB of output and 100 KiB of errors. " +
+	"Write it to a file on the host and get that with platypus-cli cp, or use platypus-cli terminal")
+
+// raw is host.Exec with every byte of the output.
+func (c *execCmd) raw(client *platypus.Client, host *platypus.Host) func(context.Context, string, ...string) (*platypus.Result, error) {
+	return func(ctx context.Context, command string, args ...string) (*platypus.Result, error) {
+		project, err := client.ProjectID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		r, err := client.API().Exec(ctx, project, host.AgentID, &api.V2RPCExecBody{
+			Command: command, Args: args, TimeoutMs: new(int64(execTimeout)), Raw: new(true),
+		})
+		if err != nil {
+			return nil, err
+		}
+		if r.Error != "" {
+			return nil, fmt.Errorf("%s: %w: %s", host.Name, platypus.ErrNotRun, r.Error)
+		}
+		return &platypus.Result{
+			ExitCode: int(r.ExitCode), Stdout: string(r.StdoutBase64), Stderr: string(r.StderrBase64),
+			Truncated: r.StdoutTruncated || r.StderrTruncated,
+		}, nil
+	}
 }
 
 func (c *execCmd) onMany(rc *runContext) error {

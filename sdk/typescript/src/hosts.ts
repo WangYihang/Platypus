@@ -68,7 +68,8 @@ export class Host {
         const exitCode = r.exit_code ?? 0;
         return {
             host: this.name, hostId: this.id, state: exitCode === 0 ? "succeeded" : "failed", ok: exitCode === 0, exitCode,
-            stdout: r.stdout ?? "", stderr: r.stderr ?? "", truncated: false, error: "",
+            stdout: r.stdout ?? "", stderr: r.stderr ?? "",
+            truncated: Boolean(r.stdout_truncated || r.stderr_truncated), error: "",
         };
     }
 

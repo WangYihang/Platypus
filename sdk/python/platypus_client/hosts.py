@@ -74,6 +74,7 @@ class Host:
         return Result(
             host=self.name, host_id=self.id, state="failed" if r.exit_code else "succeeded",
             exit_code=r.exit_code or 0, stdout=r.stdout or "", stderr=r.stderr or "",
+            truncated=bool(r.stdout_truncated or r.stderr_truncated),
         )
 
     def terminal(self, columns: int, rows: int, *, shell: str = "") -> Terminal:

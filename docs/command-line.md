@@ -94,7 +94,7 @@ web-2 | offline, nothing was sent
 ```
 
 - **On one host** that you name, the output and the exit code are those of the
-  command. 125 means that it could not be run.
+  command. 125 means that it could not be run, or that its output is too long.
 - **On many**, name them, or use `--tag KEY=VALUE` or `--all`. With a tag or
   `--all` it asks first; `--yes` answers. An empty value, such as `--tag role=`
   from a variable that is not set, is an error and not every host. Hosts that
@@ -104,9 +104,19 @@ web-2 | offline, nothing was sent
 - `--detach` does not wait. `platypus-cli task follow ID` shows the results later.
 - **Ctrl+C only stops waiting.** A command that runs goes on, on the host.
 
-A command is stopped after 5 minutes. **Its output is text**, and at most 16 KiB
-from each of several hosts. Do not use `exec … cat` for a file that is no text,
-as its bytes would change: use `cp`.
+A command is stopped after 5 minutes. A host sends at most 900 KiB of its output
+and 100 KiB of its errors; several hosts 16 KiB each. If there is more, `exec` says
+so: write it to a file on the host and get that with `cp`, or use `terminal`.
+
+**The output is text**, and what is no text gets lost. For every byte, from one
+host, add `--raw`:
+
+```bash
+platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz
+```
+
+The host needs an agent of this version for that. On Windows, `--raw` does not
+translate the characters of older programs.
 
 ## Copy files
 

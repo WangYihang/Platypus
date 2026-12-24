@@ -172,11 +172,12 @@ client, and what is missing is added there. Three small changes:
    size and date of the file; a changed file is a 409. A `Range` without an
    id stays what it is, the read of a viewer. Built: see [transfers](../transfers.md#downloads-that-go-on). A
    download that somebody canceled in the list does not go on either: also a 409.
-3. **`exec` for programs**: output byte by byte when asked for. Base64 in the server's answer is
-   not enough: the agent hands the output to its `sys-process` plugin as text, so a byte that is
-   no UTF-8 is lost on the host already, in bulk tasks too. It takes a field in the protocol, a new
-   version of the plugin, and an answer for older agents. It comes after the CLI (step D2). Until then
-   the help of `exec` and the guide say that output is text, and point to `cp` for everything else.
+3. **`exec` for programs**: output byte by byte when asked for, with `raw`. The `sys-process` plugin
+   decides whether a command may run, but the output no longer goes through it: there it became text, so
+   a byte that is no UTF-8 was lost on the host already. The agent keeps the output itself, so the plugin
+   needed no new version. An agent without the feature `exec_raw` is refused before the command runs. One
+   answer is one frame of 1 MiB, so the agent keeps 900 KiB of the output and 100 KiB of the errors and
+   says when there was more. Built (step D2).
 
 **`terminal`.** The local terminal goes to raw mode and is restored on every way out. The size is sent first and on
 each change. The close codes 4001 to 4004 and 1012 get the texts of the web UI; the
@@ -343,7 +344,7 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | B | Python: the shared cases. **Done**, with [the calls](client-front-door.md). Its codes stay a list by hand, which a test compares with the description | S | A |
 | C | Server: code for signing in, and the page *Account → Command line* | M | – |
 | D | Server: end of a terminal with its exit code, its description, test for routes without one | S | – |
-| D2 | Agent, plugin and server: `exec` byte by byte | M | after the CLI, F to K |
+| D2 | Agent and server: `exec` byte by byte. **Done** | M | after the CLI, F to K |
 | E | Server: downloads that go on as one transfer. **Done** | M | – |
 | F | CLI: `forward` and `plugin install` use `sdk/go`, one error output, exit codes | S | A, **#594 step 9b** |
 | G | CLI: profiles, key store, `login`, `project`, `host`, `alert`, `problem`, `--json`, completion | L, in two merges | F, C for the browser |
