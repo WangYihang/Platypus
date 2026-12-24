@@ -201,6 +201,8 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 
 		bootstrap := bootstrapOptions(opts, identityDir)
 		bootstrap.ReenrollExpired, bootstrap.OnEnrolled = expiry.reenroll, expiry.enrolled
+		// Only the install command starts the agent with --self-delete.
+		bootstrap.ReenrollRefused = opts.SelfDelete && expiry.reenroll
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
 		expiry.attempted(err)
 		if err != nil {

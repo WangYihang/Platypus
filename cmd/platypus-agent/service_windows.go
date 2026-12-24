@@ -162,6 +162,7 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 	defer cancel()
 	bootstrap := bootstrapOptions(opts, data)
 	bootstrap.ReenrollExpired, bootstrap.OnEnrolled = true, enrolled
+	bootstrap.ReenrollRefused = true
 	sess, err := agent.BootstrapV2(ctx, bootstrap)
 	if pending = errors.Is(err, link.ErrPendingApproval); err != nil && !pending {
 		return false, err
