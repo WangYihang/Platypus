@@ -9,6 +9,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
+	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -24,13 +27,22 @@ func TestAnAgentGetsNothingFromAnEndedSession(t *testing.T) {
 			asked.Add(1)
 			_ = s.Close()
 		}))
-		l.use(New(Deps{DB: db, Links: links}))
+		l.use(New(Deps{DB: db, Links: links, Desktops: NewDesktops(db, links, settings.New(db, nil), nil, nil)}))
 		s := l.svc
 		for _, register := range []func(){
-			s.registerExec, s.registerSessions, s.registerFileRPCs, s.registerFileStreams, s.registerTerminal, s.registerPlugins,
+			s.registerExec, s.registerSessions, s.registerFileRPCs, s.registerFileStreams, s.registerTerminal, s.registerDesktops, s.registerPlugins,
 			s.registerUpgrades, s.registerControlProof, s.registerHostEnd, s.registerAgentRPCs,
 		} {
 			register()
+		}
+		if err := db.Projects().SetDesktopPolicy(ctx, "A", &storage.DesktopPolicy{Enabled: true, Ports: []string{"vnc:5900"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Hosts().SetAgentSupport(ctx, "ag-web-a", &plugincompat.Advertisement{Features: []string{plugincompat.FeatureTCPConnect}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.AdminSettings().Upsert(ctx, settings.KeyDesktopsEnabled, "true", l.callers["global-admin"].UserID, time.Now()); err != nil {
+			t.Fatal(err)
 		}
 		host := HostTarget{Host: l.hostA.ID, Project: "A"}
 		publisher, signed := signedBuild(t, 0)
@@ -56,6 +68,10 @@ func TestAnAgentGetsNothingFromAnEndedSession(t *testing.T) {
 			},
 			"terminal": func(c *Caller) error {
 				_, err := s.OpenTerminal.Do(ctx, c, &TerminalRequest{HostTarget: host})
+				return err
+			},
+			"desktop": func(c *Caller) error {
+				_, err := s.OpenDesktop.Do(ctx, c, &DesktopRequest{HostTarget: host, Protocol: "vnc", Port: "5900"})
 				return err
 			},
 			"install": func(c *Caller) error {
