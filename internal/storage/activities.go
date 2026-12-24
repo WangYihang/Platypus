@@ -168,7 +168,23 @@ func normalizeActivity(e *Activity) error {
 	if e.Action == "" {
 		return errors.New("activities: action required")
 	}
+	if e.ProjectID != nil {
+		id := storableText(*e.ProjectID)
+		e.ProjectID = &id
+	}
+	for _, s := range []*string{
+		&e.ActorUser, &e.ActorIP, &e.ActorUA, &e.ActorTokenID, &e.Action, &e.TargetType, &e.TargetID,
+		&e.TargetLabel, &e.Error, &e.RequestID, &e.SessionID, &e.Meta,
+	} {
+		*s = storableText(*s)
+	}
 	return nil
+}
+
+// storableText is s with a mark for what PostgreSQL does not take as text, so
+// that no row is lost for it. SQLite takes all, but the log is to be the same.
+func storableText(s string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "\uFFFD")
 }
 
 // queryRower is the subset of *sql.DB / *sql.Tx insertActivity needs.
@@ -232,7 +248,7 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 // after it was recorded.
 func (r *ActivityRepo) Complete(ctx context.Context, id int64, outcome, meta string, duration time.Duration) error {
 	res, err := r.db.ExecContext(ctx, `UPDATE activities SET outcome = ?, meta = ?, duration_ms = ? WHERE id = ?`,
-		outcome, meta, duration.Milliseconds(), id)
+		outcome, storableText(meta), duration.Milliseconds(), id)
 	if err != nil {
 		return err
 	}

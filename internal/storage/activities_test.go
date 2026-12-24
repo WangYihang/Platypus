@@ -337,3 +337,43 @@ func TestActivities_Count(t *testing.T) {
 		t.Fatalf("Count = %d; want 7", n)
 	}
 }
+
+// Text from outside can hold what PostgreSQL refuses. The row is kept, the same
+// on both databases.
+func TestActivities_KeepAnyText(t *testing.T) {
+	db := newTestDB(t)
+	ctx := t.Context()
+	const odd, want = "a\x00b\xffc", "a\uFFFDb\uFFFDc"
+	pid := odd
+	a := &storage.Activity{
+		ProjectID: &pid, ActorUser: odd, ActorIP: odd, ActorUA: odd, ActorTokenID: odd, Category: storage.CategoryAuth, Action: "x.y",
+		TargetType: odd, TargetID: odd, TargetLabel: odd, Error: odd, RequestID: odd, SessionID: odd, Meta: odd,
+	}
+	if err := db.Activities().Record(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{})
+		if err != nil || len(rows) != 1 {
+			t.Fatalf("%d rows, %v", len(rows), err)
+		}
+		r := rows[0]
+		for i, got := range []string{
+			*r.ProjectID, r.ActorUser, r.ActorIP, r.ActorUA, r.ActorTokenID, r.TargetType, r.TargetID, r.TargetLabel,
+			r.Error, r.RequestID, r.SessionID, r.Meta,
+		} {
+			if got != want {
+				t.Errorf("text %d is %q, want %q", i, got, want)
+			}
+		}
+	}
+	check()
+	if pid != odd {
+		t.Error("changed the project id of the caller")
+	}
+	if err := db.Activities().Complete(ctx, a.ID, storage.OutcomeSuccess, odd, time.Second); err != nil {
+		t.Fatal(err)
+	}
+	check()
+}
