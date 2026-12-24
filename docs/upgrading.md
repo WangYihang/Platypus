@@ -25,8 +25,9 @@ setup needs PostgreSQL and S3 object storage
 Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
-   new one; coming from v2.0.0-rc.1, start with
-   [what is new](whats-new.md#before-you-upgrade).
+   new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
+   from v2.0.0-rc.1, start with
+   [what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
 2. Back up the database and the KEK
    ([Compose](deploy-compose.md#backup-and-restore),
    [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
@@ -93,6 +94,23 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.0.0-rc.2 to v2.0.0-rc.3
+
+The [usual steps](#upgrading-the-server) are enough: back up, replace the
+server, then use **Upgrade…** on one host, and on the others when it is fine.
+No setting has to change. Look at your scripts first:
+[what is new](whats-new.md#before-you-upgrade) names what they may no longer do.
+
+**The database**: migration 000112 adds one empty column to the hosts. It
+takes a moment, also with many hosts, and several replicas can be updated one
+after the other.
+
+**Back to v2.0.0-rc.2**: stop the server, restore the backup, and start the old
+version. What happened since the backup is lost, and a host that was added since then has
+to be installed again. If you have no backup, v2.0.0-rc.2 also starts on the
+changed database, as the new column does not disturb it. Agents that were
+upgraded stay as they are and work with the older server.
 
 ## Migrations that take long
 

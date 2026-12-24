@@ -6,7 +6,7 @@
 # Old versions in running text ("agents of v2.0.0-rc.1") stay. Needs helm, and
 # `pnpm install` in website/.
 #
-#   scripts/set-release.sh v2.0.0-rc.2
+#   scripts/set-release.sh v2.0.0-rc.3
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

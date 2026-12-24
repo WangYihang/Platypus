@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "a511715cd1793b7b",
   "docs/zh/quickstart.md": "44d6644f6e9b111a",
-  "website/data/changelog.yaml#zh": "46eb0bce6949da57",
+  "website/data/changelog.yaml#zh": "5dcb9f65d1a5f11d",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -144,12 +144,12 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "368f901d0e68c084",
+    "hash": "f9c601e323df0ba8",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "47a057cb1b425b48",
-    "date": "2026-12-23"
+    "hash": "2692c7986f8f3e0c",
+    "date": "2026-12-24"
   },
   "docs/zh/database.md": {
     "hash": "0c86bf2ca544de9f",
@@ -232,7 +232,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "08d901320ba0eece",
+    "hash": "b59da218b228eb30",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
@@ -252,15 +252,15 @@
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {
-    "hash": "a5447ac6e1f410a9",
-    "date": "2026-12-23"
+    "hash": "cf9653eae3991f70",
+    "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "6ca6463976016cbf",
+    "hash": "425a033261a145d7",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "c76ec0327cd94966",
+    "hash": "53a6a46031ad9d26",
     "date": "2026-12-24"
   }
 }
