@@ -13,7 +13,7 @@ sponsors:
   past: Past sponsors
   years: "[from] to [to]"
   year: "[from]"
-  unnamed: No name given
+  unnamed: Anonymous
   people: "[n] people"
 # The levels are worked out in scripts/sponsors.ts.
 levels:

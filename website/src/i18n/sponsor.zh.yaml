@@ -13,7 +13,7 @@ sponsors:
   past: 曾经的赞助者
   years: "[from] 年到 [to] 年"
   year: "[from] 年"
-  unnamed: 没有留名
+  unnamed: 匿名
   people: "[n] 位"
 # 等级由 scripts/sponsors.ts 计算。
 levels:
