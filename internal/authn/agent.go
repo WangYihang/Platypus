@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -66,7 +67,7 @@ func (v *AgentVerifier) Verify(ctx context.Context, cert, static []byte) (authz.
 	if err := matchHandshakeKey(leaf, static); err != nil {
 		return ag, err
 	}
-	return ag, v.checkIssued(ctx, projectID, leaf)
+	return ag, v.checkIssued(ctx, ag, leaf)
 }
 
 // verifyChain requires leaf to chain to projectID's CA for usage.
@@ -107,24 +108,42 @@ func matchHandshakeKey(leaf *x509.Certificate, static []byte) error {
 
 // checkIssued requires the certificate to be one this server issued
 // and has not revoked.
-func (v *AgentVerifier) checkIssued(ctx context.Context, projectID string, leaf *x509.Certificate) error {
+func (v *AgentVerifier) checkIssued(ctx context.Context, ag authz.Agent, leaf *x509.Certificate) error {
 	if v.db == nil {
 		return nil
 	}
 	if !leaf.SerialNumber.IsInt64() {
 		return denyf("certificate serial out of range")
 	}
-	row, err := v.db.IssuedCerts().Get(ctx, projectID, leaf.SerialNumber.Int64())
-	if errors.Is(err, storage.ErrNotFound) {
-		return denyf("certificate serial %s was not issued by this server", leaf.SerialNumber)
-	}
+	key, err := pki.PublicKeyPEM(leaf.PublicKey)
 	if err != nil {
-		return fmt.Errorf("look up issued certificate: %w", err)
+		return denyf("%v", err)
 	}
-	if row.RevokedAt != nil {
-		return denyf("certificate serial %s is revoked", leaf.SerialNumber)
+	_, err = KnownCert(ctx, v.db, ag, leaf.SerialNumber.Int64(), key)
+	return err
+}
+
+// KnownCert returns the record that lets in ag with a certificate of its
+// project's CA that has this serial and key (as pki.PublicKeyPEM writes it).
+// Without a record of its own, the newest unrevoked certificate of the same
+// agent and key counts: a server restored from a backup has forgotten the
+// renewals since, and the agent could use the older one as well. A serial that
+// belongs to another agent or key is not its own. Refusals are ErrAgentDenied.
+func KnownCert(ctx context.Context, db *storage.DB, ag authz.Agent, serial int64, key string) (*storage.IssuedCert, error) {
+	row, err := db.IssuedCerts().Get(ctx, ag.ProjectID, serial)
+	if errors.Is(err, storage.ErrNotFound) ||
+		err == nil && (row.AgentID != ag.AgentID || row.PubKeyPEM != "" && row.PubKeyPEM != key) {
+		row, err = db.IssuedCerts().LatestActiveForKey(ctx, ag.ProjectID, ag.AgentID, key)
 	}
-	return nil
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return nil, denyf("certificate serial %d was not issued by this server", serial)
+	case err != nil:
+		return nil, fmt.Errorf("look up issued certificate: %w", err)
+	case row.RevokedAt != nil:
+		return nil, denyf("certificate serial %d is revoked", serial)
+	}
+	return row, nil
 }
 
 // ParseAgentSANs returns the agent and project ids an agent
