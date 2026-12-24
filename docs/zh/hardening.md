@@ -7,7 +7,7 @@
 
 1. **立刻创建第一个管理员**，使用很长的随机密码。在此之前，任何拿到首次登录用的密钥（数据目录里的 `bootstrap.secret`）的人，
    都能抢先创建。有了管理员以后，这个密钥会被删除。
-2. **不要把 KEK 和数据放在一起**，备份时也一样：同时拿到两者的人，能解开所有 CA 私钥。
+2. **不要把 KEK 和数据放在一起**：同时拿到两者的人，能解开所有 CA 私钥。[备份](backup.md)里两者都有，用密码加密。
    `platypus-server install`、Compose 和 Helm 已经分开存放；直接运行 `platypus-server` 时，`ca.kek` 在数据目录里，
    日志里会有警告（`ca_kek_in_data_dir`）。见 [KEK](configuration.md#ca-的密钥加密密钥kek)。
 3. **开启第二步验证**：先给自己设置，再要求所有管理员使用（见[下文](#第二步验证)）。
@@ -88,5 +88,4 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 - 关注仓库的新版本和[安全公告](https://github.com/WangYihang/Platypus/security/advisories)。只有
   [最新的次版本](../../SECURITY.md#supported-versions)会得到修复。
 - 核对你下载的文件（见[方法](quickstart.md#1-获取程序)）。每个版本都附有组件清单（`sbom.cdx.json`）。
-- 把数据和 KEK 备份到不同的地方，并试着恢复一次（[Compose](deploy-compose.md#备份和恢复)、
-  [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
+- 每晚把[服务端的备份](backup.md)存到另一台机器，备份的密码另外保存，并试着恢复一次。

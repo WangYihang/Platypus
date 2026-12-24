@@ -9,8 +9,8 @@ commands on every host, so treat it like a jump host.
 1. **Create the first admin at once**, with a long random password. Until
    then anyone who has the one-time secret (`bootstrap.secret` in the data
    directory) can do it. The secret is removed once an admin exists.
-2. **Keep the KEK apart from the data**, in backups too: together they
-   decrypt every CA private key. `platypus-server install`, Compose and Helm
+2. **Keep the KEK apart from the data**: together they decrypt every CA
+   private key. [A backup](backup.md) has both, encrypted with a password. `platypus-server install`, Compose and Helm
    do this; a bare `platypus-server` keeps `ca.kek` in the data directory
    and warns (`ca_kek_in_data_dir`). See
    [the KEK](configuration.md#the-ca-key-encryption-key).
@@ -131,6 +131,5 @@ network you trust.
   fixes.
 - Check what you download: [how](quickstart.md#1-get-the-binary). Each
   release has a list of what is inside (`sbom.cdx.json`).
-- Back up the data and the KEK, in different places, and try a restore
-  ([Compose](deploy-compose.md#backup-and-restore),
-  [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+- [Back up the server](backup.md) every night to another machine, keep the password
+  of the backup elsewhere, and try a restore.

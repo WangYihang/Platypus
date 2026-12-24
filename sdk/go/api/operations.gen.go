@@ -1441,6 +1441,14 @@ func (c *Client) GetInventoryStatus(ctx context.Context, pid string, hid string)
 	return call[InventoryStatusResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/inventory/status"})
 }
 
+// GetNewVersion: Get the newer version of the server, if one is out
+// The server asks GitHub once a day, unless the setting updates.notice is off.
+// The version is empty when there is none or it was hidden. security says that this
+// server has a known security problem that is fixed. Needs admin:settings.
+func (c *Client) GetNewVersion(ctx context.Context) (*NewVersionJSON, error) {
+	return call[NewVersionJSON](ctx, c, request{method: "GET", path: "/api/v1/admin/new-version"})
+}
+
 // GetPAT: Get one of your personal access tokens
 // Its document is what a change starts from; the ETag says which state of it.
 // permission_use says when it last used each permission, and which it lacked.
@@ -1499,6 +1507,13 @@ func (c *Client) GetSecurityScan(ctx context.Context, pid string, hid string, q 
 	return call[ScanResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", query: query(q)})
 }
 
+// GetServerBackup: Get the last backup of the server
+// When platypus-server backup last wrote an encrypted backup, and whether
+// that is longer ago than the setting backup.warn_days. Needs admin:settings.
+func (c *Client) GetServerBackup(ctx context.Context) (*ServerBackupJSON, error) {
+	return call[ServerBackupJSON](ctx, c, request{method: "GET", path: "/api/v1/admin/backup"})
+}
+
 // GetServerInfo: Get server info
 // Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
@@ -1527,6 +1542,12 @@ func (c *Client) GetUser(ctx context.Context, id string) (*UserBody, error) {
 // Returns the server's build version, commit, and date. Public — no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated callers.
 func (c *Client) GetVersion(ctx context.Context) (*VersionResponse, error) {
 	return call[VersionResponse](ctx, c, request{method: "GET", path: "/api/v1/version"})
+}
+
+// HideNewVersion: Hide the notice of a new version
+// For all administrators, until the version after it is out. Needs admin:settings.
+func (c *Client) HideNewVersion(ctx context.Context, version string) error {
+	return c.none(ctx, request{method: "POST", path: "/api/v1/admin/new-version/" + url.PathEscape(version) + "/hide"})
 }
 
 // HostLogsQuery is what HostLogs can be asked for.

@@ -33,10 +33,11 @@ const demo = checked(Demo, load(read(DEMO), { schema: YAML11_SCHEMA }), DEMO); /
 
 // One version everywhere. rc.2 is named as the one to come.
 const full = readYaml(Compose, FULL).services["platypus-server"], quick = readYaml(Compose, QUICK).services["platypus-server"];
-const image = full.image.replace(/\$\{\w+:-([^}]*)\}/g, "$1");
+const defaults = (s: string) => s.replace(/\$\{\w+:-([^}]*)\}/g, "$1");
+const image = defaults(full.image), quickImage = defaults(quick.image);
 const versions: Record<string, string | undefined> = {
     [`${FULL} (image)`]: image.split(":")[1],
-    [`${QUICK} (image)`]: quick.image.split(":")[1],
+    [`${QUICK} (image)`]: quickImage.split(":")[1],
     [`${DEMO} (image)`]: demo.services.server.image.split(":")[1],
     "deploy/helm/platypus/Chart.yaml (appVersion)": readYaml(z.object({ appVersion: z.string() }), "deploy/helm/platypus/Chart.yaml").appVersion,
 };
@@ -45,7 +46,7 @@ for (const [where, v] of Object.entries(versions)) if (v !== RELEASE) wrong.push
 for (const f of ["docs/install.md", "docs/zh/install.md"]) if (!read(f).split("\n## ")[0]?.includes(RELEASE.slice(1))) wrong.push(`${f}: the note above the ways does not name ${RELEASE.slice(1)}`);
 
 // The quick file is the full one with fewer choices.
-if (quick.image !== image) wrong.push(`${QUICK}: image is ${quick.image}, ${FULL} has ${image}`);
+if (quickImage !== image) wrong.push(`${QUICK}: image is ${quickImage}, ${FULL} has ${image}`);
 for (const key of ["restart", "user", "read_only", "tmpfs", "cap_drop", "security_opt", "stop_grace_period", "healthcheck", "logging"])
     if (!isDeepStrictEqual(quick[key], full[key])) wrong.push(`${QUICK}: ${key} differs from ${FULL}`);
 
@@ -76,7 +77,7 @@ for (const [, f = ""] of page.matchAll(/(?<=[\s])Platypus\/(deploy\/[\w./-]+)/g)
 if (!page.includes(`  ${image}\n`)) wrong.push(`docs/install.md: docker run does not use ${image}`);
 if (!page.includes(`--stop-timeout ${parseInt(full.stop_grace_period)} `)) wrong.push(`docs/install.md: --stop-timeout is not the stop_grace_period of ${FULL}`);
 const options = read("internal/utils/config/config.go") + read("pkg/options/options.go");
-for (const [name] of `${page}${read(QUICK)}${read(DEMO)}`.matchAll(/\bPLATYPUS_[A-Z_]+/g)) if (!options.includes(`env:"${name}"`)) wrong.push(`${name} is no setting of the server`);
+for (const [name] of `${page}${defaults(read(QUICK))}${read(DEMO)}`.matchAll(/\bPLATYPUS_[A-Z_]+/g)) if (!options.includes(`env:"${name}"`)) wrong.push(`${name} is no setting of the server`);
 
 // The quick start shows the same commands: the first ones of each way and the
 // one for the secret, one by one when they start the single file.

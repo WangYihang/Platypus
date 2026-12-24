@@ -87,6 +87,41 @@ func TestSignManifest(t *testing.T) {
 	}
 }
 
+func TestDescribeRelease(t *testing.T) {
+	dir := t.TempDir()
+	secret, pub := filepath.Join(dir, "s"), filepath.Join(dir, "p")
+	if err := keygen(secret, pub, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	digest := "sha256:" + strings.Repeat("0a", 32)
+	for name, text := range map[string]string{"server.json": `{"containerimage.digest":"` + digest + `"}`, "none.json": `{}`} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	describe := func(version, metadata string) error {
+		return run([]string{"describe", "-secret", secret, "-dir", dir, "-version", version, "-secure-from", "../secure-from", "-images", "server=" + filepath.Join(dir, metadata)})
+	}
+	if describe("v9.0.0", "none.json") == nil || describe("v1.0.0", "server.json") == nil {
+		t.Error("an image without a digest, or a version older than secure-from, is accepted")
+	}
+	if err := describe("v9.0.0", "server.json"); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadPub(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := verifiedFile(key, filepath.Join(dir, releases.ReleaseAsset))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := releases.ParseRelease(raw, "v9.0.0")
+	if err != nil || r.Images["server"] != digest || r.SchemaRequires < 49 || r.Schema < r.SchemaRequires {
+		t.Fatalf("%+v, %v", r, err)
+	}
+}
+
 func TestParseAgentAsset(t *testing.T) {
 	cases := map[string][2]string{
 		"platypus-agent_linux_amd64":       {"linux", "amd64"},

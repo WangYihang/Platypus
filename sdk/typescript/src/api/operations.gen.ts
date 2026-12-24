@@ -1184,6 +1184,16 @@ export class Operations {
     }
 
     /**
+     * Get the newer version of the server, if one is out
+     * The server asks GitHub once a day, unless the setting updates.notice is off.
+     * The version is empty when there is none or it was hidden. security says that this
+     * server has a known security problem that is fixed. Needs admin:settings.
+     */
+    getNewVersion(): Promise<t.NewVersionJSON> {
+        return this.#http.json("GET", `/api/v1/admin/new-version`);
+    }
+
+    /**
      * Get one of your personal access tokens
      * Its document is what a change starts from; the ETag says which state of it.
      * permission_use says when it last used each permission, and which it lacked.
@@ -1252,6 +1262,15 @@ export class Operations {
     }
 
     /**
+     * Get the last backup of the server
+     * When platypus-server backup last wrote an encrypted backup, and whether
+     * that is longer ago than the setting backup.warn_days. Needs admin:settings.
+     */
+    getServerBackup(): Promise<t.ServerBackupJSON> {
+        return this.#http.json("GET", `/api/v1/admin/backup`);
+    }
+
+    /**
      * Get server info
      * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
      */
@@ -1287,6 +1306,14 @@ export class Operations {
      */
     getVersion(): Promise<t.VersionResponse> {
         return this.#http.json("GET", `/api/v1/version`);
+    }
+
+    /**
+     * Hide the notice of a new version
+     * For all administrators, until the version after it is out. Needs admin:settings.
+     */
+    hideNewVersion(version: string): Promise<void> {
+        return this.#http.none("POST", `/api/v1/admin/new-version/${encodeURIComponent(version)}/hide`);
     }
 
     /**

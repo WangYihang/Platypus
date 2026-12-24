@@ -4710,6 +4710,13 @@ export interface NewSecretRequest {
     old_secret_seconds?: number;
 }
 
+export interface NewVersionJSON {
+    /** Security: this server has a known security problem that is fixed. */
+    security: boolean;
+    /** Version is empty when there is nothing to tell. */
+    version: string;
+}
+
 export interface NewestFile {
     mtime_unix: number;
     path: string;
@@ -6105,6 +6112,13 @@ export interface SecondFactorStatus {
 export interface Sentence {
     code: string;
     values?: Record<string, string>;
+}
+
+export interface ServerBackupJSON {
+    bytes: number;
+    last_at: string | null;
+    overdue: boolean;
+    warn_days: number;
 }
 
 export interface ServerInfoResponse {

@@ -1219,6 +1219,126 @@
                 }
             }
         },
+        "/api/v1/admin/backup": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the last backup of the server",
+                "operationId": "get_server_backup",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.serverBackupJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/new-version": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server asks GitHub once a day, unless the setting updates.notice is off.\nThe version is empty when there is none or it was hidden. security says that this\nserver has a known security problem that is fixed. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the newer version of the server, if one is out",
+                "operationId": "get_new_version",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newVersionJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/new-version/{version}/hide": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For all administrators, until the version after it is out. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Hide the notice of a new version",
+                "operationId": "hide_new_version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The version to hide, as v2.1.0",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "not a version",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/permissions": {
             "get": {
                 "security": [
@@ -40102,6 +40222,23 @@
                 }
             }
         },
+        "internal_api.newVersionJSON": {
+            "type": "object",
+            "required": [
+                "security",
+                "version"
+            ],
+            "properties": {
+                "security": {
+                    "description": "Security: this server has a known security problem that is fixed.",
+                    "type": "boolean"
+                },
+                "version": {
+                    "description": "Version is empty when there is nothing to tell.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.oldSecretJSON": {
             "type": "object",
             "required": [
@@ -40980,6 +41117,30 @@
                 "server_time": {
                     "description": "ServerTime is to compare the clock of the phone with.",
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.serverBackupJSON": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "last_at",
+                "overdue",
+                "warn_days"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "last_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "overdue": {
+                    "type": "boolean"
+                },
+                "warn_days": {
+                    "type": "integer"
                 }
             }
         },

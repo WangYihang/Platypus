@@ -68,6 +68,7 @@
 | `platypus_resumable_segments_total` | `outcome` = `ok`、`agent_offline`、`plugin_error`、`transient_error`、`refused` | 这些任务的各个分段。`refused` 表示请升级 agent。 |
 | `platypus_resumable_jobs_failed_total` | | 失败的任务。 |
 | `platypus_db_schema_version` | | 数据库结构的版本。 |
+| `platypus_last_backup_timestamp_seconds` | | 上次[备份](backup.md)服务端的时间。第一次备份之前没有这个指标。 |
 | `platypus_db_file_size_bytes` | `file` = `db`、`wal` | SQLite 文件的大小。 |
 | `platypus_db_query_duration_seconds` | `query` | 服务端自己的小查询用了多久，可以大致看出数据库有多快。 |
 | `platypus_log_ingest_lines_total` | `level`、`source` = `agent`、`plugin` | 从 agent 收到的[日志行数](#agent-日志转发)。 |

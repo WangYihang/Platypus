@@ -40,6 +40,10 @@ gh auth status                              # "Logged in to github.com", scope r
    `snapshot v2.0.0-rc.3 done`.
 4. **Read the release notes** in `build/release/notes.md`. They are made from
    [what is new](whats-new.md): first what an operator must do.
+   **If this release fixes a security problem**, write its version into
+   `scripts/secure-from`: servers with an older one then tell their administrators
+   so. Otherwise leave the file as it is. It says v2.0.0 now; look at it with the
+   first release that has a `release.json`, as it must name v2.0.0-rc.3 or later.
 5. **An upgrade from the release before works**, server and agent, with a copy
    of real data ([upgrading](upgrading.md)).
 6. **Name the version** everywhere, then look at the difference:

@@ -297,6 +297,7 @@ terminal, files and what the plugins collect.
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
 * [Third-party notices](./THIRD_PARTY_NOTICES.md): artwork and data that ship with it, and their licences
+* [Backing up and restoring the server](./docs/backup.md): one command, one encrypted file ([中文](./docs/zh/backup.md))
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas
 * Clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md): list hosts, run a command on a tagged group, copy files
 

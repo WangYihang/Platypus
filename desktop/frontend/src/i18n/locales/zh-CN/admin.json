@@ -126,6 +126,22 @@
         "webCommit": "网页界面的提交",
         "ingress": "接入地址"
     },
+    "newVersion": {
+        "title": "{{version}} 已发布",
+        "security": "请尽快升级：当前版本有已知的安全问题，新版本已经修复。",
+        "links": "<news>有什么变化</news> · <guide>如何升级服务端</guide>",
+        "hide": "不再提示这个版本",
+        "hideFailed": "无法隐藏提示：{{error}}"
+    },
+    "backup": {
+        "title": "备份",
+        "failed": "无法加载上次备份的信息",
+        "last": "上次备份",
+        "never": "还没有备份过",
+        "size": "大小",
+        "old_other": "上次备份已经是 {{count}} 天多以前了。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。",
+        "none": "这个服务端还没有备份过。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。"
+    },
     "publishers": {
         "trust": {
             "notAKey": "这不是 minisign 公钥。",
@@ -202,7 +218,9 @@
             "inspections": "巡检",
             "uploads": "上传",
             "metrics": "用量",
-            "tunnels": "端口转发"
+            "tunnels": "端口转发",
+            "backup": "备份",
+            "updates": "新版本"
         },
         "what": "设置",
         "option": {
@@ -224,6 +242,7 @@
             "distributor.presigned_ttl": "预签名 URL 的有效期",
             "audit.retention_days": "保留时间（天）",
             "bulk_tasks.retention_days": "已结束的批量任务保留时间（天）",
+            "backup.warn_days": "多久没有备份就提醒（天）",
             "alerts.retention_days": "已结束的告警保留时间（天）",
             "resumable.retention_days": "已结束的任务保留时间（天）",
             "sessions.retention_days": "已关闭的会话保留时间（天）",
@@ -257,7 +276,8 @@
             "tunnels.max_per_server": "隧道总数",
             "tunnels.connection_idle_minutes": "空闲连接的断开时间（分钟）",
             "tunnels.idle_minutes": "空闲隧道的结束时间（分钟）",
-            "tunnels.max_hours": "隧道的最长时间（小时）"
+            "tunnels.max_hours": "隧道的最长时间（小时）",
+            "updates.notice": "有新版本时提醒管理员"
         },
         "description": {
             "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
@@ -268,6 +288,7 @@
             "distributor.presigned_ttl": "S3 预签名下载链接的有效期，单位是秒。只在配置了对象存储后起作用；自带的文件系统存储直接传输文件，用不到它。",
             "audit.retention_days": "删除早于这么多天的审计记录。0 = 永久保留。",
             "bulk_tasks.retention_days": "删除结束超过这么多天的批量任务，连同命令的输出。0 = 永久保留。",
+            "backup.warn_days": "超过这么多天没有用备份命令备份服务端时，提醒管理员。0 = 从不提醒。",
             "alerts.retention_days": "删除早于这么多天的已恢复告警，以及已确认的事件类告警。0 = 永久保留。",
             "resumable.retention_days": "删除结束（完成、失败或取消）超过这么多天的可续传任务。0 = 永久保留。",
             "sessions.retention_days": "删除关闭（断开）超过这么多天的会话。0 = 永久保留。",
@@ -301,7 +322,8 @@
             "tunnels.max_per_server": "整个服务端最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.connection_idle_minutes": "转发的连接在两个方向上这么久都没有数据，就断开。0 = 从不。",
             "tunnels.idle_minutes": "隧道这么久没有连接，就结束。0 = 从不。",
-            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。"
+            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。",
+            "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 有哪些版本。请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。"
         }
     }
 }

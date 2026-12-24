@@ -301,7 +301,12 @@ func (u *factorUser) unlock() {
 
 func newFactorUser(t *testing.T) *factorUser {
 	t.Helper()
-	u := &factorUser{accessServer: newAccessServer(t), t: t, name: "li", pw: "li-has-a-Passw0rd"}
+	return newFactorUserOn(t, newAccessServer(t))
+}
+
+func newFactorUserOn(t *testing.T, s *accessServer) *factorUser {
+	t.Helper()
+	u := &factorUser{accessServer: s, t: t, name: "li", pw: "li-has-a-Passw0rd"}
 	a := u.send(http.MethodPost, "/users", u.sessionOf(t, u.root.ID), map[string]any{"username": u.name, "password": u.pw, "role": "viewer"})
 	if a.Status != http.StatusCreated {
 		t.Fatal(a)

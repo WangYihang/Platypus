@@ -562,6 +562,13 @@ type Service struct {
 	ExportInspectionResults *Op[InspectionResultsRequest, InspectionExport]
 
 	ListSettings *Op[SettingsRequest, Settings]
+
+	// ops_server_backup.go.
+	GetServerBackup *Op[SettingsRequest, ServerBackup]
+	// ops_new_version.go.
+	GetNewVersion  *Op[SettingsRequest, NewVersion]
+	HideNewVersion *Op[HideNewVersionRequest, Done]
+
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
 

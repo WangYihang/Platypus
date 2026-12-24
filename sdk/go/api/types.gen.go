@@ -4479,6 +4479,13 @@ type NewSecretRequest struct {
 	OldSecretSeconds *int64 `json:"old_secret_seconds,omitzero"`
 }
 
+type NewVersionJSON struct {
+	// Security: this server has a known security problem that is fixed.
+	Security bool `json:"security"`
+	// Version is empty when there is nothing to tell.
+	Version string `json:"version"`
+}
+
 type NewestFile struct {
 	MtimeUnix int64  `json:"mtime_unix"`
 	Path      string `json:"path"`
@@ -5829,6 +5836,13 @@ type SecondFactorStatus struct {
 type Sentence struct {
 	Code   string            `json:"code"`
 	Values map[string]string `json:"values,omitzero"`
+}
+
+type ServerBackupJSON struct {
+	Bytes    int64   `json:"bytes"`
+	LastAt   *string `json:"last_at"`
+	Overdue  bool    `json:"overdue"`
+	WarnDays int64   `json:"warn_days"`
 }
 
 type ServerInfoResponse struct {

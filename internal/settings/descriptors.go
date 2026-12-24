@@ -96,6 +96,20 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete audit entries older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyNewVersionNotice,
+		Type:        typeBool,
+		Section:     "updates",
+		Label:       "Tell administrators about new versions",
+		Description: "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from.",
+	},
+	{
+		Key:         KeyBackupWarnDays,
+		Type:        typeInt,
+		Section:     "backup",
+		Label:       "Warn when the last backup is older than (days)",
+		Description: "Administrators see a warning when platypus-server backup did not run for this many days, or never. 0 = no warning, for example when you back up the whole disk.",
+	},
+	{
 		Key:         KeyBulkTaskRetentionDays,
 		Type:        typeInt,
 		Section:     "bulk_tasks",
@@ -415,6 +429,7 @@ var intDefaults = map[string]int{
 	KeyRecordingsRetentionDays:           DefaultRecordingsRetentionDays,
 	KeyBulkTaskRetentionDays:             DefaultBulkTaskRetentionDays,
 	KeyAlertRetentionDays:                DefaultAlertRetentionDays,
+	KeyBackupWarnDays:                    DefaultBackupWarnDays,
 	KeyReportRetentionDays:               DefaultReportRetentionDays,
 	KeyInspectionRetentionDays:           DefaultInspectionRetentionDays,
 	KeyUploadKeepDays:                    DefaultUploadKeepDays,
@@ -436,6 +451,7 @@ var boolDefaults = map[string]bool{
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
 	KeyPluginsOfficialIndex:          DefaultPluginsOfficialIndex,
+	KeyNewVersionNotice:              DefaultNewVersionNotice,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 }

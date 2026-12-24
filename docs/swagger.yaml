@@ -13179,6 +13179,18 @@ definitions:
           it, 604800 at most, 0 to end it at once.
         type: integer
     type: object
+  internal_api.newVersionJSON:
+    properties:
+      security:
+        description: 'Security: this server has a known security problem that is fixed.'
+        type: boolean
+      version:
+        description: Version is empty when there is nothing to tell.
+        type: string
+    required:
+    - security
+    - version
+    type: object
   internal_api.oldSecretJSON:
     properties:
       last_used_at:
@@ -13820,6 +13832,23 @@ definitions:
     - methods
     - reason
     - server_time
+    type: object
+  internal_api.serverBackupJSON:
+    properties:
+      bytes:
+        type: integer
+      last_at:
+        type: string
+        x-nullable: true
+      overdue:
+        type: boolean
+      warn_days:
+        type: integer
+    required:
+    - bytes
+    - last_at
+    - overdue
+    - warn_days
     type: object
   internal_api.serverInfoResponse:
     properties:
@@ -15830,6 +15859,88 @@ paths:
       summary: Export the activity of the server
       tags:
       - activities
+  /api/v1/admin/backup:
+    get:
+      description: |-
+        When platypus-server backup last wrote an encrypted backup, and whether
+        that is longer ago than the setting backup.warn_days. Needs admin:settings.
+      operationId: get_server_backup
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.serverBackupJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the last backup of the server
+      tags:
+      - settings
+  /api/v1/admin/new-version:
+    get:
+      description: |-
+        The server asks GitHub once a day, unless the setting updates.notice is off.
+        The version is empty when there is none or it was hidden. security says that this
+        server has a known security problem that is fixed. Needs admin:settings.
+      operationId: get_new_version
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.newVersionJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the newer version of the server, if one is out
+      tags:
+      - settings
+  /api/v1/admin/new-version/{version}/hide:
+    post:
+      description: For all administrators, until the version after it is out. Needs
+        admin:settings.
+      operationId: hide_new_version
+      parameters:
+      - description: The version to hide, as v2.1.0
+        in: path
+        name: version
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: not a version
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Hide the notice of a new version
+      tags:
+      - settings
   /api/v1/admin/permissions:
     get:
       description: Every permission a role can have. Needs admin:roles.

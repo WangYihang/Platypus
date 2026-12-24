@@ -164,14 +164,15 @@ In `internal`, besides `agent`:
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
-  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each
+  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
+  `hardwareid` tells whether two hosts are one machine
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
+- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent

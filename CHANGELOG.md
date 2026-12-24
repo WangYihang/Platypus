@@ -155,6 +155,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   alert rule for it, off by default. Seeing and searching the values takes
   `inventory:secrets`. See
   [how a machine is recognised](docs/agent-link.md#how-a-machine-is-recognised).
+- (server) **Back up and restore the server with one command** (#620):
+  `platypus-server backup` writes the database, the files and the keys into one
+  file while the server runs, and `platypus-server restore` checks it and puts it back.
+  The file is encrypted with a password; **without the password the backup is
+  worthless**. Administrators see a warning when the last backup is more than 7 days
+  old (`backup.warn_days`, 0 = never), and there is the metric
+  `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
+  [backing up and restoring](docs/backup.md).
+- (server) **Upgrade the server with one command** (#640), with Docker Compose or
+  systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
+  starts it, and goes back by itself when it does not start. `--dry-run` says
+  what would happen. It needs v2.1.0 or later as the version that runs. See
+  [upgrading](docs/upgrading.md#with-one-command). Releases have a signed
+  `release.json` for it, with the digests of the images.
+- (server, web) **Administrators hear of new versions** (#639), and whether the
+  version that runs has a known security problem. **The server now asks GitHub once
+  a day** for the list of releases; it sends nothing about itself. The setting
+  `updates.notice` or `--release-url off` switches it off. See
+  [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
 
 ### Changed (v2.1.0)
 

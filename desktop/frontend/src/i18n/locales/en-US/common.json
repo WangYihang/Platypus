@@ -402,7 +402,10 @@
         "lost": "Cannot reach {{server}}",
         "connecting": "Connecting to {{server}}",
         "connected": "Connected<to> to {{server}}</to>",
-        "answerTime": "The server's answer time"
+        "answerTime": "The server's answer time",
+        "backupDue": "Time for a server backup",
+        "newVersion": "{{version}} is out",
+        "securityFix": "{{version}}: security update"
     },
     "missingPart": {
         "title": "Part of the page could not be loaded",

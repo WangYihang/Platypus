@@ -6,6 +6,7 @@ toolchain go1.27.5
 
 require (
 	charm.land/huh/v2 v2.0.3
+	filippo.io/age v1.4.0
 	filippo.io/edwards25519 v1.2.0
 	github.com/WangYihang/Platypus/sdk/go/v2 v2.0.0
 	github.com/XSAM/otelsql v0.44.0
@@ -64,6 +65,7 @@ require (
 	charm.land/bubbles/v2 v2.0.0 // indirect
 	charm.land/bubbletea/v2 v2.0.2 // indirect
 	charm.land/lipgloss/v2 v2.0.6 // indirect
+	filippo.io/hpke v0.4.0 // indirect
 	github.com/KyleBanks/depth v1.2.1 // indirect
 	github.com/atotto/clipboard v0.1.4 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect

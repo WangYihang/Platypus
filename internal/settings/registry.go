@@ -151,6 +151,10 @@ func (r *Registry) BulkTaskRetentionDays() int {
 	return r.intSetting(KeyBulkTaskRetentionDays)
 }
 
+// BackupWarnDays is the age of the last backup from which on the web UI warns.
+// 0 = never.
+func (r *Registry) BackupWarnDays() int { return r.intSetting(KeyBackupWarnDays) }
+
 // AlertRetentionDays is the number of days finished alerts are kept
 // before the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) AlertRetentionDays() int {
@@ -286,6 +290,11 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	return r.getBool(KeyPluginsAllowUnknownPublishers, func() bool {
 		return DefaultPluginsAllowUnknownPublishers
 	})
+}
+
+// NewVersionNotice reports whether administrators hear of new versions.
+func (r *Registry) NewVersionNotice() bool {
+	return r.getBool(KeyNewVersionNotice, func() bool { return DefaultNewVersionNotice })
 }
 
 // PluginsOfficialIndex reports whether the server uses the official plugin

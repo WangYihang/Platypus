@@ -59,9 +59,15 @@ func TestRegisterExposesFamilies(t *testing.T) {
 	ObserveAgentRPC("", &v2pb.PluginCallRequest{PluginId: "p", Method: "m"}, RPCOK, time.Millisecond)
 	ObserveDBQuery("ping", time.Now())
 
+	if gather(t, reg)["platypus_last_backup_timestamp_seconds"] != nil {
+		t.Error("a last backup before the first one")
+	}
+	if err := db.SetState(t.Context(), storage.StateLastBackup, storage.LastBackup{At: time.Unix(5, 0)}); err != nil {
+		t.Fatal(err)
+	}
 	fams := gather(t, reg)
 	for _, name := range []string{
-		"platypus_build_info", "platypus_agents_connected", "platypus_db_schema_version",
+		"platypus_last_backup_timestamp_seconds", "platypus_build_info", "platypus_agents_connected", "platypus_db_schema_version",
 		"platypus_resumable_jobs", "platypus_http_requests_total", "platypus_http_request_duration_seconds",
 		"platypus_http_requests_in_flight", "platypus_agent_link_connects_total",
 		"platypus_agent_link_disconnects_total", "platypus_agent_link_displaced_total",

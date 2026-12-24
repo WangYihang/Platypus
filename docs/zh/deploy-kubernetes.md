@@ -375,44 +375,52 @@ StatefulSet 会替换 pod。只有一个服务端时，新 pod 启动期间会�
 
 ## 备份和恢复
 
-完整的备份有两部分，要放在**不同**的地方：
+备份是一个加密的文件，里面有数据和 KEK，在服务端运行时生成。把密码写进文件 `password` 并保存好：
+没有密码，备份就毫无用处。详见[备份和恢复服务端](backup.md)。
 
-* 数据卷（数据库、录像、TLS 密钥、agent 连接用的密钥）；
-* KEK。
+```bash
+kubectl -n platypus exec -i platypus-0 -- \
+  platypus-server backup --password-file /dev/stdin < password > platypus.tar.gz.age
+```
 
-备份 KEK：
+也可以给 `data-platypus-0` 做 VolumeSnapshot。快照里没有 KEK，要另外备份：
 
 ```bash
 kubectl -n platypus get secret platypus-kek -o jsonpath='{.data.ca\.kek}' | base64 -d > ca.kek
 ```
 
-备份数据卷。如果 CSI 驱动支持快照，给 `data-platypus-0` 做一个 VolumeSnapshot。否则先停止服务端，
-这样 SQLite 的副本才是一致的，再用一个辅助 pod 把文件导出来：
+**恢复到新的集群**时，先从备份里取出 KEK，用作[安装](#安装)第 1 步的 Secret，再安装 chart：
 
 ```bash
+age -d platypus.tar.gz.age | tar xzO keys/ca.kek > ca.kek
+kubectl -n platypus create secret generic platypus-kek --from-file=ca.kek
+```
+
+接下来（在原来的集群里恢复时从这里开始），停止服务端，用一个挂载了数据卷的 pod 读入备份：
+
+```bash
+image=ghcr.io/wangyihang/platypus-server:<version>
+kubectl -n platypus create secret generic platypus-backup --from-file=password
 kubectl -n platypus scale statefulset/platypus --replicas=0
 kubectl -n platypus wait --for=delete pod/platypus-0
-kubectl -n platypus run platypus-backup --image=busybox:1.37 --restart=Never --overrides='
+kubectl -n platypus run platypus-restore -i --rm --restart=Never --image="$image" --overrides='
   {"apiVersion": "v1", "spec": {
-     "securityContext": {"runAsUser": 65532, "runAsGroup": 65532},
-     "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-platypus-0"}}],
-     "containers": [{"name": "backup", "image": "busybox:1.37", "command": ["sleep", "3600"],
-                     "volumeMounts": [{"name": "data", "mountPath": "/data"}]}]}}'
-kubectl -n platypus wait --for=condition=Ready pod/platypus-backup
-kubectl -n platypus exec platypus-backup -- tar czf - -C /data . > platypus-data-$(date +%F).tar.gz
-kubectl -n platypus delete pod platypus-backup
+     "securityContext": {"runAsUser": 65532, "runAsGroup": 65532, "fsGroup": 65532},
+     "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-platypus-0"}},
+                 {"name": "kek", "secret": {"secretName": "platypus-kek"}},
+                 {"name": "password", "secret": {"secretName": "platypus-backup"}}],
+     "containers": [{"name": "platypus-restore", "image": "'"$image"'", "stdin": true, "stdinOnce": true,
+                     "args": ["restore", "--replace", "--data-dir", "/app/data",
+                              "--ca-kek-file", "/kek/ca.kek", "--password-file", "/password/password"],
+                     "volumeMounts": [{"name": "data", "mountPath": "/app/data"},
+                                      {"name": "kek", "mountPath": "/kek"},
+                                      {"name": "password", "mountPath": "/password"}]}]}}' < platypus.tar.gz.age
+kubectl -n platypus delete secret platypus-backup
 kubectl -n platypus scale statefulset/platypus --replicas=1
 ```
 
-如果 Argo CD 开启了 self-heal，请先暂停这个 Application，否则它会把服务端重新启动。
-
-恢复时使用同样的辅助 pod，只把 `tar czf` 那一行换成下面的命令：
-
-```bash
-kubectl -n platypus exec -i platypus-backup -- sh -c 'rm -rf /data/* && tar xzf - -C /data' < platypus-data-<date>.tar.gz
-```
-
-用来恢复的 release，KEK Secret 里必须是做这份备份时使用的密钥。
+原来的数据会移到数据卷的 `before-restore-<time>` 文件夹里。如果 Argo CD 开启了 self-heal，请先暂停这个
+Application，否则它会把服务端重新启动。多副本的[数据在 PostgreSQL 和 S3 里](backup.md#postgresql-和-s3)。
 
 ## 可观测性
 
