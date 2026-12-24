@@ -805,6 +805,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (agents) The install command for Linux, macOS and BSD works when `TMPDIR`
+  contains spaces, backslashes or line breaks. The download failed, or the
+  script said that the checksum of the agent was wrong.
 - (agent) **Cancelling one request no longer disconnects the host.** If a
   request was cancelled at the moment it was sent, for example by closing the
   page, the agent dropped its whole connection: open terminals and transfers of
