@@ -1,10 +1,9 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/accounts";
+import { logins, uidOf } from "../world/accounts";
 import { cronOf } from "../world/cron";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
-import { PROJECT } from "../world/world";
 import { collected } from "./audits";
 import { type Found, countSeverities, finding } from "./findings";
 import { has, lets, page } from "./pages";
@@ -21,7 +20,7 @@ const linesOf = (h: Host, path: string) => {
 export function entriesOf(h: Host): Entry[] {
     const entry = (path: string, more: Pick<Entry, "kind" | "name" | "trigger"> & Partial<Entry>): Omit<Entry, "seq"> => {
         const node = h.files.find(path);
-        const uid = UIDS[node?.owner ?? "root"] ?? 0;
+        const uid = uidOf(node?.owner ?? "root");
         return { path, user: "root", scope: "system", enabled: true, commands: [], mode: node?.mode ?? 0o644, size: node?.kind === "file" ? node.size : 412, mtime_unix: node?.mtime ?? h.facts.installedAt + 611, uid, gid: uid, flags: [], ...more };
     };
     const units = h.services.map((s) => {
@@ -38,7 +37,7 @@ export function entriesOf(h: Host): Entry[] {
         const flag = /NOPASSWD:\s*ALL/.test(command) ? ({ flag: "sudo_all_without_password", severity: "medium" } as const) : ({ flag: "sudo_command_without_password", severity: "low" } as const);
         return [entry(path, { kind: "sudo", name: user, trigger: "sudo", user, line: i + 1, commands: [{ directive: "", command }], flags: [flag] })];
     }));
-    const shells = ["root", "ada", "deploy"].flatMap((user) => {
+    const shells = ["root", ...logins()].flatMap((user) => {
         const path = `${user === "root" ? "/root" : `/home/${user}`}/.bashrc`;
         return h.files.find(path) ? [entry(path, { kind: "shell", name: ".bashrc", trigger: "login", scope: "user", user })] : [];
     });
@@ -52,7 +51,7 @@ async function summary(h: Host): Promise<api.HostAutostart> {
     const all = entriesOf(h);
     const kinds = Object.fromEntries([...Map.groupBy(all, (e) => e.kind)].map(([kind, of]) => [kind, of.length]));
     return {
-        ...collected(h), project_id: PROJECT, policy_mode: "full", entries_total: all.length, kinds, users: [...new Set(all.map((e) => e.user))].sort(), counts: { systemd_units_not_started: 38 + (h.seed % 5) * 3 }, warnings: [],
+        ...collected(h), project_id: h.project.id, policy_mode: "full", entries_total: all.length, kinds, users: [...new Set(all.map((e) => e.user))].sort(), counts: { systemd_units_not_started: 38 + (h.seed % 5) * 3 }, warnings: [],
         findings: await Promise.all(found(h).map(finding)),
     };
 }

@@ -6,6 +6,7 @@ import { useLanguage } from "@/i18n";
 
 import { texts } from "../texts";
 import { onChange } from "../world/changes";
+import { world } from "../world/current";
 import { STORY, install, website } from "./addresses";
 
 const LINK = "underline underline-offset-2 hover:text-text-primary";
@@ -19,7 +20,7 @@ function DemoBar() {
             <span className="hidden md:inline">{text.bar}</span>
             <span className="md:hidden">{text.barShort}</span>
             <Link to={STORY} className={LINK}>
-                {text.try}
+                {world.begin.text[lang.startsWith("zh") ? "zh" : "en"]}
             </Link>
             <span className="flex gap-4 md:ml-auto">
                 <a href={install(lang)} target="_blank" rel="noreferrer" className={LINK}>

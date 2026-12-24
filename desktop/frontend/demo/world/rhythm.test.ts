@@ -11,8 +11,8 @@ const mean = (read: (at: number) => number, from: number, to: number) => {
 };
 
 describe("rhythm", () => {
-    const office = rhythm(8, "files", "UTC").visits;
-    const shop = rhythm(1, "web", "UTC").visits;
+    const office = rhythm(8, "office", "UTC").visits;
+    const shop = rhythm(1, "shop", "UTC").visits;
 
     it("is about 1 on average", () => {
         expect(mean(shop, MONDAY, MONDAY + 28 * DAY)).toBeCloseTo(1, 0);
@@ -24,7 +24,7 @@ describe("rhythm", () => {
         expect(work!).toBeGreaterThan(5 * sunday!);
     });
     it("has the evening of the place", () => {
-        const singapore = rhythm(1, "web", "Asia/Singapore").visits;
+        const singapore = rhythm(1, "shop", "Asia/Singapore").visits;
         expect(singapore(MONDAY + 12 * HOUR)).toBeCloseTo(shop(MONDAY + 20 * HOUR), -1);
         expect(mean(singapore, MONDAY + 11 * HOUR, MONDAY + 14 * HOUR)).toBeGreaterThan(4 * mean(singapore, MONDAY + 18 * HOUR, MONDAY + 21 * HOUR));
     });

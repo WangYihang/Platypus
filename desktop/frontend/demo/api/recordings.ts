@@ -2,13 +2,13 @@ import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
 import type { Person } from "../world/people";
-import { ADA } from "../world/people";
+import { world } from "../world/current";
 import { hashOf } from "../world/random";
 import { iso, now } from "../world/time";
 import type { Visit } from "../world/visits";
-import { PROJECT, fleet } from "../world/world";
+import { fleet } from "../world/world";
 import { has, lets, page } from "./pages";
-import { P, type Routes, notFound } from "./server";
+import { type Call, P, type Routes, notFound } from "./server";
 
 /** What the screen showed, and when, as in an asciinema cast. */
 type Frame = [seconds: number, kind: "o", text: string];
@@ -26,7 +26,7 @@ const recordings: Recording[] = [];
 
 function begin(id: string, host: Host, who: Person, at: number, cols: number, rows: number): Recording {
     const view: api.RecordingView = {
-        id, project_id: PROJECT, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: "/bin/bash",
+        id, project_id: host.project.id, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: "/bin/bash",
         started_at: iso(at), status: "recording", duration_ms: 0, frame_count: 0, size_bytes: 0,
     };
     const recording = { view, frames: [] };
@@ -66,17 +66,17 @@ for (const host of fleet) for (const visit of host.visits) if (visit.via === "pl
 export function record(host: Host, columns: number, rows: number) {
     const start = performance.now();
     const seconds = () => Math.round(performance.now() - start) / 1000;
-    const recording = begin(`rec-${host.facts.name}-${now()}-${recordings.length}`, host, ADA, now(), columns, rows);
+    const recording = begin(`rec-${host.facts.name}-${now()}-${recordings.length}`, host, world.visitor, now(), columns, rows);
     return { output: (text: string) => void recording.frames.push([seconds(), "o", text]), end: () => finish(recording, seconds()) };
 }
 
 const SORTS: Record<string, (v: api.RecordingView) => number | string> = { duration: (v) => v.duration_ms, size: (v) => v.size_bytes, started_at: (v) => v.started_at };
 
-function list(query: URLSearchParams): api.RecordingPage {
+function list({ at, query }: Call): api.RecordingPage {
     const by = SORTS[query.get("sort") ?? ""] ?? SORTS.started_at!;
     const down = query.get("sort") && query.get("desc") !== "true" ? -1 : 1;
     const all = recordings.map((r) => r.view).filter(
-        (v) => lets(query, "status", v.status) && lets(query, "host_id", v.host_id) && lets(query, "user_id", v.user_id) && has(query, v.title, v.shell, v.username, v.host_hostname),
+        (v) => v.project_id === at.project && lets(query, "status", v.status) && lets(query, "host_id", v.host_id) && lets(query, "user_id", v.user_id) && has(query, v.title, v.shell, v.username, v.host_hostname),
     );
     return { ...page(all.sort((a, b) => (by(a) < by(b) ? down : by(a) > by(b) ? -down : 0)), query), recording_enabled: true, retention_days: 90 };
 }
@@ -90,7 +90,7 @@ function recordingOf(id = ""): Recording {
 const ONE = `${P}/recordings/:recording`;
 
 export const recordingRoutes: Routes = {
-    [`GET ${P}/recordings`]: ({ query }) => list(query),
+    [`GET ${P}/recordings`]: list,
     [`GET ${ONE}`]: ({ at }) => recordingOf(at.recording).view,
     [`GET ${ONE}/cast`]: ({ at }) => new Response(cast(recordingOf(at.recording)), { headers: { "Content-Type": "application/x-asciicast" } }),
     // The server would have no address of a bucket either: the page takes the cast.

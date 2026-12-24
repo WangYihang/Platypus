@@ -19,8 +19,8 @@ export function usage(h: Host, since: number, until: number): api.HostMetrics {
     const used = h.files.disks.map((disk) => ({ disk, now: h.files.used(disk) }));
     const last = Math.min(until, h.lastSeen());
     const traffic = h.processes().reduce((sum, p) => sum + p.cpu, 0) * 0.02 * MB;
-    // The copy of a database goes to another host; files-01 keeps its own.
-    const copied = h.facts.role === "db" ? 22 * MB : 0;
+    // The copy of a database goes to another host, a file server keeps its own.
+    const copied = h.role.nightly === "works" ? 22 * MB : 0;
     const points: api.HostMetricsPoint[] = [];
     for (let at = Math.max(Math.ceil(since / step) * step, h.facts.bootedAt); at <= last; at += step) {
         // The last point is what is true at this moment.

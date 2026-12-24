@@ -1,4 +1,4 @@
-import { UIDS, groupsOf, usersOf } from "../world/accounts";
+import { groupsOf, usersOf } from "../world/accounts";
 import { stamp } from "../world/base";
 import type { Process } from "../world/host";
 import { DAY, HOUR, MINUTE, now } from "../world/time";
@@ -95,9 +95,9 @@ const id: Command = {
     help: "say who you are, or another user is",
     run(c) {
         const user = c.args[0] ?? c.env.get("USER")!;
-        const uid = UIDS[user];
-        if (uid === undefined) throw new Failure(`'${user}': no such user`);
-        const { groups, gid } = usersOf(c.host).find((u) => u.username === user) ?? { groups: [user], gid: uid };
+        const found = usersOf(c.host).find((u) => u.username === user);
+        if (!found) throw new Failure(`'${user}': no such user`);
+        const { uid, groups, gid } = found;
         const known = new Map(groupsOf(c.host).map((g) => [g.name, g.gid]));
         const named = groups.map((g) => `${known.get(g) ?? uid}(${g})`);
         c.out(`uid=${uid}(${user}) gid=${gid}(${groups[0] ?? user}) groups=${named.join(",")}\n`);

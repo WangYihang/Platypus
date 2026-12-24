@@ -1,6 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { ADA } from "../world/people";
+import { world } from "../world/current";
 import { DAY, HOUR, MINUTE, ago, iso, now } from "../world/time";
 import { HELD, PERMISSIONS } from "./permissions";
 import { type Routes, notFound, SERVER } from "./server";
@@ -18,12 +18,12 @@ const setup = (): api.McpInfoResponse => ({
 });
 
 const token = (n: number, name: string, scopes: string[], made: number, days: number, more: Partial<api.AccountPATListItem> = {}): api.AccountPATListItem => ({ token_id: `pat-${n}`, name, scopes, created_at: iso(made), expires_at: iso(made + days * DAY), revoked: false, ...more });
-const used = (at: number) => ({ last_used_at: iso(at), last_used_ip: ADA.ip });
+const used = (at: number) => ({ last_used_at: iso(at), last_used_ip: world.visitor.ip });
 
 const tokens: api.AccountPATListItem[] = [
-    token(3, "Assistant on the laptop", READ, ago(23 * DAY + 4 * HOUR + 917), 90, { mcp_client: "assistant/1.8.2", ...used(ago(2 * HOUR + 11 * MINUTE)) }),
-    token(2, "Weekly list of the hosts", ["hosts:read"], ago(102 * DAY + 7 * HOUR + 2114), 365, used(ago(3 * DAY + 9 * HOUR))),
-    token(1, "Assistant, first try", ["hosts:read"], ago(31 * DAY + 2 * HOUR + 433), 7, { mcp_client: "assistant/1.7.0", ...used(ago(30 * DAY + 5 * HOUR)), revoked: true, revoked_at: iso(ago(23 * DAY + 4 * HOUR + 1204)) }),
+    token(3, world.tokens[0], READ, ago(23 * DAY + 4 * HOUR + 917), 90, { mcp_client: "assistant/1.8.2", ...used(ago(2 * HOUR + 11 * MINUTE)) }),
+    token(2, world.tokens[1], ["hosts:read"], ago(102 * DAY + 7 * HOUR + 2114), 365, used(ago(3 * DAY + 9 * HOUR))),
+    token(1, world.tokens[2], ["hosts:read"], ago(31 * DAY + 2 * HOUR + 433), 7, { mcp_client: "assistant/1.7.0", ...used(ago(30 * DAY + 5 * HOUR)), revoked: true, revoked_at: iso(ago(23 * DAY + 4 * HOUR + 1204)) }),
 ];
 
 function tokenOf(id = "") {

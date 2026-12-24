@@ -1,6 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/accounts";
+import { uidOf } from "../world/accounts";
 import { type File, parentOf } from "../world/files";
 import type { Host } from "../world/host";
 import { type Audit, auditRoutes } from "./audits";
@@ -21,7 +21,7 @@ function fileOf(h: Host, path: string, node: File, kind: string): api.Credential
     let above = parentOf(path);
     while (above !== "/" && h.files.dir(above).mode & 0o055) above = parentOf(above);
     const closed_by = above === "/" ? undefined : above;
-    const uid = UIDS[node.owner] ?? 0;
+    const uid = uidOf(node.owner);
     return {
         path, kind, certain: kind !== "env_file", owner: node.owner, user: /^\/home\/(\w+)/.exec(path)?.[1] ?? (path.startsWith("/root/") ? "root" : ""), uid, gid: uid, mode: node.mode, mtime_unix: node.mtime, size: node.size,
         ...(closed_by && { closed_by }), flags: flagsOf(node.mode, closed_by),

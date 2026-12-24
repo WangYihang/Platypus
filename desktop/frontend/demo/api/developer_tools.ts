@@ -3,7 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import type { Host } from "../world/host";
 import { packagesOf } from "../world/packages";
 import { repositoriesOf } from "../world/git";
-import { UIDS } from "../world/accounts";
+import { uidOf } from "../world/accounts";
 import { type Audit, auditRoutes } from "./audits";
 
 /** The tools that are looked for, by the package that brings them. */
@@ -30,7 +30,7 @@ export const gitRepositories: Audit<api.GitreposRepository> = {
     name: "git_repositories", path: "git-repositories", list: "items", type: (r) => r.type, evidence: (r) => `${r.path}, remote origin`,
     items: (h) =>
         repositoriesOf(h).map((r) => ({
-            type: "normal", path: r.path, branch: r.branch, commit: r.commit, owner: r.owner, uid: UIDS[r.owner], user: /^\/home\/(\w+)/.exec(r.path)?.[1] ?? "", mode: r.mode, changed_unix: r.changed, fetched_unix: r.fetched, upstream: r.upstream, in_sync: r.inSync, remotes: r.remotes, traits: [],
+            type: "normal", path: r.path, branch: r.branch, commit: r.commit, owner: r.owner, uid: uidOf(r.owner), user: /^\/home\/(\w+)/.exec(r.path)?.[1] ?? "", mode: r.mode, changed_unix: r.changed, fetched_unix: r.fetched, upstream: r.upstream, in_sync: r.inSync, remotes: r.remotes, traits: [],
             flags: r.remotes.some((x) => x.credential) ? [{ flag: "credential_in_config", severity: "high" }] : [],
         })),
 };

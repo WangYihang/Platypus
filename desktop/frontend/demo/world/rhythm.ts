@@ -12,7 +12,6 @@ const HOURS = {
 };
 /** From Sunday on. */
 const DAYS = { shop: [1.16, 0.98, 0.94, 0.96, 0.99, 1.02, 1.12], office: [0.12, 1, 1.05, 1.04, 1, 0.86, 0.16] };
-const OFFICE = new Set(["files", "mail", "ci", "pickup"]);
 
 export const BACKUP_AT = 2.5 * HOUR;
 export const BACKUP_TAKES = 1900;
@@ -24,8 +23,7 @@ export interface Rhythm {
     hourly: (at: number) => number;
 }
 
-export function rhythm(seed: number, role: string, timezone: string): Rhythm {
-    const kind = OFFICE.has(role) ? "office" : "shop";
+export function rhythm(seed: number, kind: keyof typeof HOURS, timezone: string): Rhythm {
     const offset = ahead(timezone);
     /** A line through random points, so many minutes apart. */
     const noise = (minute: number, step: number) => {

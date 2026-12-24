@@ -1,11 +1,11 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/accounts";
+import { logins as accountsOfPeople } from "../world/accounts";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
-import { PEOPLE } from "../world/people";
+import { world } from "../world/current";
 import { hex } from "../world/random";
-import { PROJECT, fleet } from "../world/world";
+import { hostsIn } from "../world/world";
 import { collected } from "./audits";
 import { type Found, countSeverities, finding } from "./findings";
 import { logins } from "./logins";
@@ -48,17 +48,17 @@ export function sshFindings(h: Host): Found[] {
 
 const print = (text: string) => `SHA256:${btoa(hex(text, 64).replace(/../g, (h) => String.fromCharCode(parseInt(h, 16)))).slice(0, 43)}`;
 
-/** The keys that open an account; those of ada and ben are the ones they come with. */
+/** The keys that open an account; those of people are the ones they come with. */
 function keysOf(h: Host): api.SSHKeyView[] {
-    const authorized = ["root", "ada", "deploy"].flatMap((user) => {
+    const authorized = ["root", ...accountsOfPeople()].flatMap((user) => {
         const path = `${user === "root" ? "/root" : `/home/${user}`}/.ssh/authorized_keys`;
         return read(h, path).split("\n").flatMap((text, i): api.SSHKeyView[] => {
             const [, key_type, body, comment] = /(ssh-\w+|ecdsa-\S+)\s+(\S+)\s*(.*)$/.exec(text) ?? [];
             if (!key_type || !body) return [];
-            const fingerprint = PEOPLE.find((p) => p.account && comment?.startsWith(`${p.name}@`))?.key ?? print(body);
+            const fingerprint = world.people.find((p) => p.account && comment?.startsWith(`${p.name}@`))?.key ?? print(body);
             const last = (hosts: Host[]) => hosts.flatMap(logins).filter((l) => l.kind === "login" && l.key_fingerprint === fingerprint && l.user === user).reduce((most, l) => Math.max(most, l.ts_us), 0) || undefined;
             return [{
-                host_id: h.id, hostname: h.facts.name, kind: "authorized", user, path, line: i + 1, key_type, bits: key_type === "ssh-rsa" ? 3072 : 256, fingerprint, comment, options: [], last_login: { host_us: last([h]), project_us: last(fleet) },
+                host_id: h.id, hostname: h.facts.name, kind: "authorized", user, path, line: i + 1, key_type, bits: key_type === "ssh-rsa" ? 3072 : 256, fingerprint, comment, options: [], last_login: { host_us: last([h]), project_us: last(hostsIn(h.project.id)) },
             }];
         });
     });
@@ -82,9 +82,9 @@ async function audit(h: Host): Promise<api.HostSSHAudit> {
     const keys = keysOf(h);
     const own = settings(h);
     const effective = Object.keys({ ...USUAL_SSH, ...Object.fromEntries(own.map((s) => [s.keyword, ""])) }).map((keyword): api.EffectiveSetting => ({ keyword, value: sshSetting(h, keyword), origin: "sshd" }));
-    const mode = (path: string): api.SshauditFile => ({ path, mode: h.files.find(path)?.mode ?? 0o600, uid: UIDS.root, gid: UIDS.root });
+    const mode = (path: string): api.SshauditFile => ({ path, mode: h.files.find(path)?.mode ?? 0o600, uid: 0, gid: 0 });
     return {
-        ...collected(h), project_id: PROJECT, policy_mode: "full", redaction: "none", users_total: all.length, accounts: all, authorized_keys: keys.filter((k) => k.kind === "authorized").length, warnings: [], findings: await Promise.all(sshFindings(h).map(finding)),
+        ...collected(h), project_id: h.project.id, policy_mode: "full", redaction: "none", users_total: all.length, accounts: all, authorized_keys: keys.filter((k) => k.kind === "authorized").length, warnings: [], findings: await Promise.all(sshFindings(h).map(finding)),
         config: {
             sshd: { config_present: true, installed: true, path: "/usr/sbin/sshd", version: VERSIONS[h.facts.system.platform] ?? null }, effective: { source: "sshd", settings: effective }, effective_root: { source: "sshd", settings: [] },
             settings: own, files: [mode(CONFIG)], match_blocks: [], external_key_sources: [], private_host_keys: [mode("/etc/ssh/ssh_host_ed25519_key")], truncated: false, warnings: [],
@@ -102,8 +102,8 @@ export const sshRoutes: Routes = {
         const authorized = keys.filter((k) => k.kind === "authorized").length;
         return { ...collected(h), accounts: accounts(h).length, authorized_keys: authorized, host_keys: keys.length - authorized, findings: countSeverities(sshFindings(h)) };
     },
-    [`GET ${P}/inventory/ssh-keys/search`]: ({ query }): api.SSHKeySearchResult => {
-        const found = chosenHosts(query).flatMap(keysOf).filter((k) => has(query, k.comment, k.fingerprint, k.user) && lets(query, "kind", k.kind) && lets(query, "user", k.user) && lets(query, "fingerprint", k.fingerprint) && lets(query, "key_type", k.key_type));
+    [`GET ${P}/inventory/ssh-keys/search`]: ({ at, query }): api.SSHKeySearchResult => {
+        const found = chosenHosts({ at, query }).flatMap(keysOf).filter((k) => has(query, k.comment, k.fingerprint, k.user) && lets(query, "kind", k.kind) && lets(query, "user", k.user) && lets(query, "fingerprint", k.fingerprint) && lets(query, "key_type", k.key_type));
         const { items, next_cursor } = page(found, query);
         return { keys: items, next_cursor, redaction: "none" };
     },

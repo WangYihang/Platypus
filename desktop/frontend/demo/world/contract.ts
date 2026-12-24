@@ -1,0 +1,104 @@
+// What a world consists of. The engine knows no name, host or event; a world is only data
+// and the few functions that lay out its files.
+
+import type { Account } from "./accounts";
+import type { WorldClock } from "./clock";
+import type { Facts, Host } from "./host";
+import type { Machine } from "./machines";
+import type { Person } from "./people";
+import type { Visit } from "./visits";
+import type { Weight } from "./watched";
+
+/** What a kind of host does. */
+export interface Role {
+    /** Puts its services, containers and files there. */
+    build: (host: Host) => void;
+    /** Commands that somebody types there on a working day. */
+    looks: string[];
+    /** Who mostly looks after it, if not the visitor. */
+    by?: Person;
+    /** Busy when an office works, and not when people shop. */
+    office?: boolean;
+    docker?: boolean;
+    /** Everybody on the internet reaches it. */
+    open?: boolean;
+    /** Whether its backup of last night worked. */
+    nightly?: "works" | "failed";
+    /** Accounts that its packages bring. */
+    accounts?: Account[];
+    certificate?: { path: string; name: string; daysLeft: number };
+    /** What its services say, by port and path. */
+    answers?: Record<number, Record<string, (host: Host) => string>>;
+}
+
+export type HostRow = Omit<Facts, "memory" | "bootedAt" | "installedAt"> & {
+    role: string;
+    memoryGB: number;
+    /** So many days before today, and at which time of the place. */
+    installed: [days: number, time: string];
+    booted: [days: number, time: string] | number;
+    /** The size of / in GB, and a second disk with its mount point, size and daily growth. */
+    rootGB: number;
+    data?: [mountpoint: string, gb: number, dailyGB: number];
+};
+
+export interface BackupCheck {
+    id: string;
+    name: string;
+    path: string;
+    tag: string;
+    max_age_sec: number;
+    min_size: number;
+}
+
+export interface ProjectData {
+    id: string;
+    name: string;
+    /** Who belongs to it, the visitor first. */
+    people: Person[];
+    hosts: HostRow[];
+    /** Its name servers and who may use what is not for everybody. */
+    network: { dns: string; office: string; servers: string };
+    /** What people did, by the name of the host. */
+    visits: Record<string, () => Visit[]>;
+    /** Files it watches beside the usual ones, and what those of the story were before. */
+    watched: { path: string; severity: Weight }[];
+    former: Record<string, (text: string) => string>;
+    backups: BackupCheck[];
+    /** A rule of its own about busy hosts, and where messages go. */
+    busyRule: { name: string; tag: string };
+    channel: string;
+    inspection: string;
+    /** Machines in its networks without an agent. */
+    machines: Machine[];
+    /** Commands that ran on many hosts, the oldest first. */
+    tasks: { who: Person; at: number; command: string; tag?: string }[];
+    tunnel: { targets: [host: string, port: number][]; open?: { who: Person; through: string } };
+    archived?: { name: string; ip: string; like: string; reason: string };
+    /** A host whose command to install waits. */
+    awaited?: { name: string; arch: string };
+}
+
+export interface IndexPlugin {
+    id: string;
+    name: string;
+    version: string;
+    entry: string;
+    description: string;
+    capabilities: ({ family: string } & Record<string, unknown>)[];
+}
+
+export interface World {
+    clock: WorldClock;
+    people: Person[];
+    /** An administrator, so that every page can be seen. */
+    visitor: Person;
+    roles: Record<string, Role>;
+    projects: ProjectData[];
+    /** The plugins of its own index, and who made them. */
+    index: { author: string; plugins: IndexPlugin[] };
+    /** The names of the tokens of the visitor. */
+    tokens: [assistant: string, report: string, firstTry: string];
+    /** Where the first story begins, and how the line at the top says it. */
+    begin: { project: string; at: string; text: Record<"en" | "zh", string> };
+}

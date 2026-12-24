@@ -1,27 +1,23 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { NIGHTLY } from "../world/backup";
 import { changed } from "../world/changes";
 import type { File } from "../world/files";
 import type { Host } from "../world/host";
-import { ADA } from "../world/people";
 import { DAY, GB, HOUR, KB, OPENED, iso, now } from "../world/time";
-import { fleet } from "../world/world";
+import { hostsIn, perProject } from "../world/world";
 import { USER } from "./about";
 import { collectedAt } from "./audits";
 import { textsOf } from "./findings";
 import { hasTag } from "./host_tags";
 import { page } from "./pages";
-import { HOST, P, type Routes, hostOf, notFound } from "./server";
+import { type Call, HOST, P, type Routes, hostOf, notFound } from "./server";
 
 type Check = api.BackupCheck;
 
-const checks: Check[] = [
-    { id: "nightly-share", name: "Nightly copy of the share", path: `${NIGHTLY}/share-*.tar.gz`, tag: "role=files", max_age_sec: DAY, min_size: GB, updated_at_unix: OPENED - 171 * DAY - 4211, updated_by: ADA.id },
-    { id: "shop-dump", name: "Dump of the shop database", path: "/var/lib/postgresql/backup/shop-*.dump", tag: "role=db", max_age_sec: 26 * HOUR, min_size: GB, updated_at_unix: OPENED - 171 * DAY - 3907, updated_by: ADA.id },
-];
+const checksIn = perProject(({ backups }): Check[] => backups.map((b, i) => ({ ...b, updated_at_unix: OPENED - 171 * DAY - 4211 + 304 * i, updated_by: USER.id })));
 
-const hostsOf = (tag?: string) => fleet.filter((h) => !tag || hasTag(h, tag));
+const hostsOf = (project?: string, tag?: string) => hostsIn(project).filter((h) => !tag || hasTag(h, tag));
+const checksOf = (h: Host) => checksIn(h.project.id).filter((c) => !c.tag || hasTag(h, c.tag));
 
 /** The files that a pattern with * means, the newest first. */
 function matching(h: Host, pattern: string): { path: string; file: File }[] {
@@ -76,11 +72,11 @@ export interface BackupProblem {
     since: number;
 }
 export const backupProblems = (h: Host): BackupProblem[] =>
-    checks.filter((c) => hostsOf(c.tag).includes(h)).map((check) => ({ check, result: look(h, check) })).filter(({ result }) => result.state === "problem")
+    checksOf(h).map((check) => ({ check, result: look(h, check) })).filter(({ result }) => result.state === "problem")
         .map((p) => ({ ...p, since: p.result.problem === "backup_old" ? Math.min(now(), p.result.newest_unix! + p.check.max_age_sec) : now() }));
 
 async function ofHost(h: Host): Promise<api.HostBackups> {
-    const mine = checks.filter((c) => hostsOf(c.tag).includes(h));
+    const mine = checksOf(h);
     const backups = await Promise.all(mine.map(async (check): Promise<api.HostBackup> => {
         const result = await resultOf(h, check);
         return { check, result, state: result.state };
@@ -88,13 +84,13 @@ async function ofHost(h: Host): Promise<api.HostBackups> {
     return { host_id: h.id, collected: true, collected_at_unix: collectedAt(h), incomplete: false, policy_mode: "full", backups };
 }
 
-const view = (check: Check): api.BackupCheckView => {
-    const states = hostsOf(check.tag).map((h) => look(h, check).state);
+const view = (check: Check, project?: string): api.BackupCheckView => {
+    const states = hostsOf(project, check.tag).map((h) => look(h, check).state);
     return { ...check, hosts: states.length, states: Object.fromEntries([...Map.groupBy(states, (s) => s)].map(([s, all]) => [s, all.length])) };
 };
 
-function checkOf(id = ""): Check {
-    const check = checks.find((c) => c.id === id);
+function checkOf({ at }: Call): Check {
+    const check = checksIn(at.project).find((c) => c.id === at.check);
     if (!check) throw notFound("backup check");
     return check;
 }
@@ -104,32 +100,34 @@ export const backupRoutes: Routes = {
     [`GET ${HOST}/backups`]: (c) => ofHost(hostOf(c)),
     [`POST ${HOST}/backups/refresh`]: (c) => ofHost(hostOf(c)),
     [`GET ${HOST}/backups/:check`]: (c): api.BackupFiles => {
-        const check = checkOf(c.at.check);
+        const check = checkOf(c);
         const { items, next_cursor } = page(matching(hostOf(c), check.path ?? "").map(({ path, file }) => ({ path, size: file.size, made_at_unix: file.mtime })), c.query);
         return { check, files: items, next_cursor };
     },
-    [`GET ${P}/inventory/backup-checks`]: (): api.BackupChecks => ({ checks: checks.map(view), max_checks: 50, can_edit: true }),
+    [`GET ${P}/inventory/backup-checks`]: ({ at }): api.BackupChecks => ({ checks: checksIn(at.project).map((check) => view(check, at.project)), max_checks: 50, can_edit: true }),
     [`POST ${P}/inventory/backup-checks`]: async (c) => {
         const check = { id: `check-${now()}`, ...saved(await c.json<api.SaveBackupCheckRequest>()) };
-        checks.push(check);
+        checksIn(c.at.project).push(check);
         changed();
         return check;
     },
     [`PUT ${P}/inventory/backup-checks/:check`]: async (c) => {
-        const old = checkOf(c.at.check);
+        const old = checkOf(c);
         const check = { id: old.id, ...saved(await c.json<api.SaveBackupCheckRequest>()) };
+        const checks = checksIn(c.at.project);
         checks.splice(checks.indexOf(old), 1, check);
         changed();
         return check;
     },
-    [`DELETE ${P}/inventory/backup-checks/:check`]: ({ at }) => {
-        checks.splice(checks.indexOf(checkOf(at.check)), 1);
+    [`DELETE ${P}/inventory/backup-checks/:check`]: (c) => {
+        const checks = checksIn(c.at.project);
+        checks.splice(checks.indexOf(checkOf(c)), 1);
         changed();
         return { deleted: true };
     },
-    [`GET ${P}/inventory/backup-checks/:check/hosts`]: async ({ at, query }): Promise<api.BackupCheckHosts> => {
-        const check = checkOf(at.check);
-        const { items, next_cursor } = page(hostsOf(check.tag), query);
+    [`GET ${P}/inventory/backup-checks/:check/hosts`]: async (c): Promise<api.BackupCheckHosts> => {
+        const check = checkOf(c);
+        const { items, next_cursor } = page(hostsOf(c.at.project, check.tag), c.query);
         return {
             next_cursor,
             hosts: await Promise.all(items.map(async (h) => {
@@ -138,8 +136,8 @@ export const backupRoutes: Routes = {
             })),
         };
     },
-    [`GET ${P}/inventory/backup-check-preview`]: ({ query }): api.BackupCheckPreview => {
-        const hosts = hostsOf(query.get("tag") ?? undefined);
+    [`GET ${P}/inventory/backup-check-preview`]: ({ at, query }): api.BackupCheckPreview => {
+        const hosts = hostsOf(at.project, query.get("tag") ?? undefined);
         return { hosts_total: hosts.length, hosts: hosts.slice(0, 20).map((h) => ({ host_id: h.id, hostname: h.facts.name })) };
     },
 };

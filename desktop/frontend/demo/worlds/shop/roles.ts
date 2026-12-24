@@ -1,14 +1,16 @@
 // What each kind of host does: its services, containers and files.
 
-import { NIGHTLY, failed, nightlyFile } from "./backup";
-import { newDir } from "./files";
-import { plantRepo } from "./git";
-import type { Host } from "./host";
-import { hash } from "./random";
-import { plant, withMeta } from "./spec";
-import { BACKUP_TAKES } from "./rhythm";
-import { CI_LOST, DEPLOYED, DEPLOYED_API, DISK_FAILED, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, shopConf } from "./story";
-import { DAY, GB, HOUR, MB, ago, iso } from "./time";
+import { NIGHTLY, failed, nightlyFile } from "../../world/backup";
+import type { Role } from "../../world/contract";
+import { plantRepo } from "../../world/git";
+import type { Host } from "../../world/host";
+import { hash } from "../../world/random";
+import { BACKUP_TAKES } from "../../world/rhythm";
+import { plant, withMeta } from "../../world/spec";
+import { DAY, GB, HOUR, MB, ago, iso } from "../../world/time";
+import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION } from "./events";
+import { BEN } from "./people";
+import { shopConf } from "./visits";
 
 /** The copy that nobody needs any more: 148 GB of the disk of files-01. */
 export const OLD_BACKUP = "/srv/backup/old/share-before-migration-2025-03.tar.gz";
@@ -36,8 +38,8 @@ function web(host: Host) {
     const created = isNew ? DEPLOYED + 33 : DEPLOYED - 19 * DAY - 2117;
     const image = `registry.example.com/shop/web:${isNew ? NEW_VERSION : OLD_VERSION}`;
     const since = Math.max(created, host.facts.bootedAt + 21) + 4;
-    host.run({ name: "shop", image, state: "running", created, since, program: { command: "node server.js --port 3000", user: "deploy", cpu: 88, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 } });
-    host.run({ name: "shop-migrate", image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: "deploy", cpu: 0, memory: 0 } });
+    host.run({ name: "shop", image, state: "running", created, since, program: { command: "node server.js --port 3000", user: "deploy", cpu: 88, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder: "/srv/shop" });
+    host.run({ name: "shop-migrate", image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: "deploy", cpu: 0, memory: 0 }, folder: "/srv/shop" });
     plant(host.files, "/etc/nginx", { "nginx.conf": "worker_processes auto;\nevents { worker_connections 4096; }\nhttp { include /etc/nginx/conf.d/*.conf; }\n", "conf.d": { "shop.conf": isNew ? withMeta({ at: NGINX_CHANGED }, shopConf(true)) : shopConf(false) }, ssl: { "shop.pem": CERTIFICATE, "shop.key": withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
     plant(host.files, "/srv/shop", withMeta({ owner: "deploy", at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: shop\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, "NODE_ENV=production\nAPI_URL=http://192.0.2.21:8080\nSESSION_SECRET=not-a-real-secret\n") }));
     plantRepo(host, "/srv/shop", { owner: "deploy", at: DEPLOYED - 141 * DAY + 5113, fetched: DEPLOYED - 141 * DAY + 5113, remote: "git@git.example.com:shop/deploy.git" });
@@ -47,13 +49,13 @@ function web(host: Host) {
 }
 
 /** With the password of the database in it, for everybody on the host to read. */
-export const DATABASE_URL = "postgres://shop:bolts-and-nuts-4411@192.0.2.31:5432/shop";
+const DATABASE_URL = "postgres://shop:bolts-and-nuts-4411@192.0.2.31:5432/shop";
 const composeOfApi = `services:\n${["orders", "stock", "worker"].map((s) => `  ${s}:\n    image: registry.example.com/shop/${s}:${NEW_VERSION}\n    environment:\n      DATABASE_URL: ${DATABASE_URL}\n`).join("")}`;
 
 function api(host: Host) {
     const created = DEPLOYED_API + 27;
     const run = (name: string, cpu: number, memory: number, port?: number) =>
-        host.run({ name, image: `registry.example.com/shop/${name}:${NEW_VERSION}`, state: "running", created, since: Math.max(created, host.facts.bootedAt) + 6 + Math.floor(3 * hash(host.seed, memory * 10)), program: { command: `/app/${name}${port ? ` --listen :${port}` : ""}`, user: "deploy", cpu, memory: memory * GB, threads: 18 }, port: port ? { host: port, container: port } : undefined });
+        host.run({ name, image: `registry.example.com/shop/${name}:${NEW_VERSION}`, state: "running", created, since: Math.max(created, host.facts.bootedAt) + 6 + Math.floor(3 * hash(host.seed, memory * 10)), program: { command: `/app/${name}${port ? ` --listen :${port}` : ""}`, user: "deploy", cpu, memory: memory * GB, threads: 18 }, port: port ? { host: port, container: port } : undefined, folder: "/srv/api" });
     run("orders", 64, 1.1, 8080);
     run("stock", 41, 0.8, 8081);
     run("worker", 72, 1.6);
@@ -73,22 +75,12 @@ function db(host: Host) {
     }
     plant(host.files, "/etc/cron.d", { "backup-shop": "# Dumps the database of the shop, and keeps the last three.\n30 2 * * * postgres /usr/local/bin/backup-shop /var/lib/postgresql/backup\n" });
     plant(host.files, "/usr/local/bin", { "backup-shop": withMeta({ mode: 0o755 }, "#!/bin/sh\nset -e\npg_dump --format=custom --file=\"$1/shop-$(date -u +%F).dump\" shop\nls -1t \"$1\"/shop-*.dump | tail -n +4 | xargs -r rm --\n") });
-    if (host.facts.hardware) {
-        host.log("kernel", "nvme nvme1: Device not ready; aborting reset, CSTS=0x1", 3, DISK_FAILED - 4);
-        host.log("kernel", "md/raid1:md0: Disk failure on nvme1n1p2, disabling device.", 2, DISK_FAILED);
-        host.log("kernel", "md/raid1:md0: Operation continuing on 1 devices.", 2, DISK_FAILED);
+    const { diskFailed } = host.facts.hardware ?? {};
+    if (diskFailed) {
+        host.log("kernel", "nvme nvme1: Device not ready; aborting reset, CSTS=0x1", 3, diskFailed - 4);
+        host.log("kernel", "md/raid1:md0: Disk failure on nvme1n1p2, disabling device.", 2, diskFailed);
+        host.log("kernel", "md/raid1:md0: Operation continuing on 1 devices.", 2, diskFailed);
     }
-}
-
-function cache(host: Host) {
-    host.add({ name: "valkey-server.service", description: "Advanced key-value store", program: { command: "/usr/bin/valkey-server 0.0.0.0:6379", user: "valkey", cpu: 21, memory: 5.7 * GB, threads: 5 }, ports: [{ port: 6379 }] });
-    plant(host.files, "/var/lib/valkey", withMeta({ owner: "valkey", days: 0 }, { "dump.rdb": 2.9 * GB }));
-}
-
-function queue(host: Host) {
-    host.add({ name: "nats-server.service", description: "NATS messaging server", program: { command: "/usr/bin/nats-server -c /etc/nats/nats.conf", user: "nats", cpu: 37, memory: 0.6 * GB, threads: 12 }, ports: [{ port: 4222 }, { port: 8222, local: true }] });
-    plant(host.files, "/etc/nats", { "nats.conf": "port: 4222\nhttp: 127.0.0.1:8222\njetstream { store_dir: /var/lib/nats }\n" });
-    plant(host.files, "/var/lib/nats", withMeta({ owner: "nats", days: 0 }, { jetstream: { orders: 7.4 * GB, mail: 0.3 * GB } }));
 }
 
 function files(host: Host) {
@@ -151,7 +143,37 @@ function pickup(host: Host) {
     plantRepo(host, "/opt/labels", { owner: "deploy", at: ago(47 * DAY + 3 * HOUR + 517), fetched: ago(5 * DAY + 2 * HOUR + 91), remote: "https://pickup:not-a-real-token@git.example.com/shop/labels.git" });
 }
 
-export const ROLES: Record<string, (host: Host) => void> = { web, api, db, cache, queue, files, ci, mail, metrics, edge, pickup };
+const versionOf = (h: Host, container: string) => h.containers.find((c) => c.name === container)!.image.split(":").pop()!;
 
-/** The mount points have to be there before something is put into them. */
-export const mountPoint = (host: Host, path: string) => host.files.find(path) ?? host.files.put(path, newDir(host.facts.bootedAt));
+export const ROLES: Record<string, Role> = {
+    web: {
+        build: web, by: BEN, docker: true, open: true, certificate: { path: "/etc/nginx/ssl/shop.pem", name: "shop.example.com", daysLeft: 61 },
+        looks: ["docker ps", "docker logs --tail 50 shop", "sudo nginx -t", "tail -n 40 /var/log/nginx/error.log", "curl -sI http://127.0.0.1:3000/", "sudo systemctl reload nginx"],
+        answers: { 3000: { "/version": (h) => `{"version":"${versionOf(h, "shop")}"}\n`, "/": () => "<!doctype html><title>Bicycle parts</title>\n" } },
+    },
+    api: {
+        build: api, by: BEN, docker: true, answers: { 8080: { "/health": () => '{"status":"ok"}\n' } },
+        looks: ["docker ps", "docker logs --since 10m orders", "docker logs --tail 100 worker", "docker stats --no-stream", "cat /srv/api/compose.yaml", "curl -s http://127.0.0.1:8080/health"],
+    },
+    db: {
+        build: db, nightly: "works", accounts: [["postgres", 107, 114, "PostgreSQL administrator", "/var/lib/postgresql", "/bin/bash"]],
+        looks: ["sudo -u postgres psql -c 'select count(*) from pg_stat_activity'", "sudo -u postgres psql -l", "df -h /var/lib/postgresql", "sudo tail -n 50 /var/log/postgresql/postgresql-17-main.log"],
+    },
+    files: {
+        build: files, office: true, nightly: "failed", accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
+        looks: ["sudo smbstatus -b", "ls -l /srv/share/projects", "df -h /srv", "ls /srv/backup/nightly"],
+    },
+    mail: {
+        build: mail, office: true, open: true, certificate: { path: "/etc/pki/tls/certs/mail.pem", name: "mail.example.com", daysLeft: 43 },
+        accounts: [["postfix", 89, 89, "", "/var/spool/postfix"], ["dovecot", 97, 97, "Dovecot IMAP server", "/usr/libexec/dovecot"], ["dovenull", 996, 994, "Dovecot - unauthorized user", "/usr/libexec/dovecot"]],
+        looks: ["mailq", "sudo tail -n 60 /var/log/maillog", "sudo postqueue -p", "sudo doveadm who"],
+    },
+    metrics: { build: metrics, accounts: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]], looks: ["promtool check config /etc/prometheus/prometheus.yml", "du -sh /var/lib/prometheus", "sudo systemctl reload prometheus"] },
+    ci: { build: ci, by: BEN, office: true, docker: true, looks: ["ls -lt builds", "sudo systemctl status ci-runner", "docker system df", "du -sh builds/cache"] },
+    // Its certificate was not renewed.
+    edge: {
+        build: edge, open: true, accounts: [["haproxy", 112, 118, "", "/var/lib/haproxy"]], certificate: { path: "/etc/haproxy/certs/shop.pem", name: "shop.example.com", daysLeft: 12 },
+        looks: ["sudo haproxy -c -f /etc/haproxy/haproxy.cfg", "echo 'show stat' | sudo socat stdio /run/haproxy/admin.sock", "sudo systemctl reload haproxy"],
+    },
+    pickup: { build: pickup, by: BEN, office: true, looks: ["lpstat -p", "sudo systemctl restart cups", "vcgencmd measure_temp"] },
+};

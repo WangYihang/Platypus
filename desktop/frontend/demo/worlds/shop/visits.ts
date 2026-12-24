@@ -1,29 +1,9 @@
-// What happened before the visitor came: docs/design/browser-demo.md tells it. The times
-// are here, so that files, containers, logins and recordings have the same.
+// What ada and ben did in the terminal, command by command.
 
-import { nightlyFile } from "./backup";
-import { clock, workday } from "./clock";
-import type { Host } from "./host";
+import { nightlyFile } from "../../world/backup";
+import { type Visit, visit } from "../../world/visits";
+import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, PASSWORDS_ALLOWED, office } from "./events";
 import { ADA, BEN } from "./people";
-import { ago } from "./time";
-import { type Visit, visit } from "./visits";
-
-/** Two disks of db-02 as one, of which one is missing. */
-export const RAID = "/dev/md0";
-
-export const NEW_VERSION = "2.14.0";
-export const OLD_VERSION = "2.13.2";
-
-/** ben brings the new version to web-01, then to api-01, while web-02 starts again. */
-export const DEPLOYED = workday(6, "10:42:17");
-export const DEPLOYED_API = DEPLOYED + 11 * 60 + 38;
-export const RESTARTED_WEB_02 = DEPLOYED - 211;
-/** ada lets mail-01 accept passwords, for a phone that cannot use a key. */
-export const PASSWORDS_ALLOWED = workday(4, "17:31:08");
-/** ben lets the shop take larger files. */
-export const NGINX_CHANGED = workday(2, "15:12:40");
-export const DISK_FAILED = clock(26, "04:17:52");
-export const CI_LOST = ago(3 * 3600 + 7 * 60 + 41);
 
 const SHOP_BEFORE = "    client_max_body_size 8m;";
 const SHOP_AFTER = "    client_max_body_size 20m;";
@@ -44,7 +24,7 @@ const deploy = (host: string, at: number, folder: string, services: string[], he
         [12, "exit"],
     ], { title: `Deploy ${NEW_VERSION} to ${host}` });
 
-const STORY: Record<string, () => Visit[]> = {
+export const VISITS: Record<string, () => Visit[]> = {
     "web-01": () => [
         deploy("web-01", DEPLOYED, "/srv/shop", ["web"], ["curl -s http://127.0.0.1:3000/version", `{"version":"${NEW_VERSION}"}\n`]),
         visit("web-01", BEN, NGINX_CHANGED - 74, "platypus", [
@@ -71,7 +51,7 @@ const STORY: Record<string, () => Visit[]> = {
         visit("mail-01", ADA, PASSWORDS_ALLOWED + 22, "ssh", [[4, "ls Maildir"]], { password: true }),
     ],
     "db-02": () => [
-        visit("db-02", ADA, workday(17, "09:06:51"), "platypus", [
+        visit("db-02", ADA, office.workday(17, "09:06:51"), "platypus", [
             [8, "cat /proc/mdstat", "Personalities : [raid1]\nmd0 : active raid1 nvme0n1p2[0]\n      488253440 blocks super 1.2 [2/1] [U_]\n      bitmap: 3/4 pages [12KB], 65536KB chunk\n\nunused devices: <none>\n"],
             [19, "mdadm --detail /dev/md0 | grep -E 'State|Devices'", "      Raid Devices : 2\n     Total Devices : 1\n             State : clean, degraded\n    Active Devices : 1\n"],
             [35, "echo 'New disk ordered, comes in about four weeks' >> /root/notes.txt"],
@@ -79,9 +59,9 @@ const STORY: Record<string, () => Visit[]> = {
         ]),
     ],
     "files-01": () => [
-        visit("files-01", ADA, workday(1, "16:48:22"), "platypus", [
+        visit("files-01", ADA, office.workday(1, "16:48:22"), "platypus", [
             [6, "systemctl list-timers backup.timer --no-pager", "NEXT                 UNIT          ACTIVATES\nevery day 02:30 UTC  backup.timer  backup.service\n"],
-            [16, "ls /srv/backup/nightly | tail -n 1", `${nightlyFile(workday(1, "16:48:22"))}\n`],
+            [16, "ls /srv/backup/nightly | tail -n 1", `${nightlyFile(office.workday(1, "16:48:22"))}\n`],
             [13, "ls /srv/backup", "README.txt  nightly  old\n"],
             [21, "exit"],
         ]),
@@ -94,5 +74,3 @@ const STORY: Record<string, () => Visit[]> = {
         ], { broken: "agent disconnected" }),
     ],
 };
-
-export const storyOf = (host: Host): Visit[] => STORY[host.facts.name]?.() ?? [];

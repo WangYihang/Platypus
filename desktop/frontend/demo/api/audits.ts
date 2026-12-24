@@ -5,7 +5,6 @@ import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
 import { now } from "../world/time";
-import { PROJECT } from "../world/world";
 import { type Found, bySeverity, countSeverities, finding } from "./findings";
 import { lets, page } from "./pages";
 import { HOST, type Routes, hostOf, liveHost } from "./server";
@@ -57,7 +56,7 @@ export function auditRoutes<T extends Item>(audit: Audit<T>): Routes {
             const all = items(h);
             const types = Object.fromEntries([...Map.groupBy(all, type)].map(([t, of]) => [t, of.length]));
             const users = [...new Set(all.flatMap((i) => i.user || []))].sort();
-            return { ...collected(h), project_id: PROJECT, policy_mode: "full", items_total: all.length, types, users, warnings: [], counts: audit.counts ?? {}, findings: await Promise.all(foundBy(audit, h).map(finding)) };
+            return { ...collected(h), project_id: h.project.id, policy_mode: "full", items_total: all.length, types, users, warnings: [], counts: audit.counts ?? {}, findings: await Promise.all(foundBy(audit, h).map(finding)) };
         },
         [`GET ${base}/${audit.list}`]: (c) => {
             const { query } = c;

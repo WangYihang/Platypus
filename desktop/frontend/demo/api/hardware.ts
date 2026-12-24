@@ -3,7 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import type { Host } from "../world/host";
 import { hash, hex } from "../world/random";
 import { installedKernels, waitsForRestart } from "../world/packages";
-import { DISK_FAILED, RAID } from "../world/story";
+import { RAID } from "../world/fleet";
 import { DAY, GB, HOUR, KB, now } from "../world/time";
 import { type Audit, auditRoutes, foundBy } from "./audits";
 import { cpuModel, joined, physicalCores } from "./hosts";
@@ -12,7 +12,7 @@ type Part = api.Part;
 
 export const MDS = "Vulnerable: Clear CPU buffers attempted, no microcode; SMT Host state unknown";
 /** As a virtual machine sees it when its provider hides the microcode. */
-export const openToMDS = (h: Host) => ["mail", "files"].includes(h.facts.role);
+export const openToMDS = (h: Host) => !!h.facts.mds;
 
 const GUEST = { gather_data_sampling: "Unknown: Dependent on hypervisor status", meltdown: "Mitigation: PTI", spec_store_bypass: "Mitigation: Speculative Store Bypass disabled via prctl", spectre_v1: "Mitigation: usercopy/swapgs barriers and __user pointer sanitization", spectre_v2: "Mitigation: Retpolines; IBPB: conditional; IBRS_FW; STIBP: disabled; RSB filling" };
 const METAL = { gather_data_sampling: "Mitigation: Microcode", mds: "Not affected", meltdown: "Not affected", mmio_stale_data: "Mitigation: Clear CPU buffers; SMT vulnerable", spec_store_bypass: "Mitigation: Speculative Store Bypass disabled via prctl", spectre_v1: GUEST.spectre_v1, spectre_v2: "Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; RSB filling; PBRSB-eIBRS: SW sequence" };
@@ -46,7 +46,7 @@ function general(h: Host): Part[] {
 }
 
 /** Only the server in the rack says what is in its slots. */
-const hasSlots = (h: Host) => h.facts.hardware?.vendor === "Example Computers";
+const hasSlots = (h: Host) => !!h.facts.hardware?.rack;
 
 const slots = (h: Host): Part[] =>
     [1, 2, 3, 4].map((n) => {
@@ -66,12 +66,13 @@ function disks(h: Host): Part[] {
             return disk({ name: partition.replace(name, ""), ...more, size_bytes: d.total + (d.mountpoint === "/" ? 0.5 * GB : 0), rotational: false, health: { missing: hardware ? "unsupported" : "virtual" }, partitions: [{ name: partition, size_bytes: d.total }] });
         });
     }
+    const missing = hardware!.diskFailed ? 1 : 0;
     const hours = Math.floor((now() - h.facts.installedAt) / HOUR);
     const [root, raid] = h.files.disks;
     const size = Math.round(476.94 * GB);
     return [
-        { type: "array", flags: [], array: { name: "md0", kind: "md", level: "raid1", state: "clean", devices: 2, missing: 1, uuid: "8d1f0c5e:4be7a92f:63c01d7a:90b3e41c", members: [{ name: "nvme0n1p2", state: "in_sync" }] } },
-        disk({ name: "md0", kind: "raid", raid_level: "raid1", raid_missing: 1, size_bytes: 488_253_440 * KB, partitions: [] }, flagged(raid?.device === RAID, "raid_degraded", "high")),
+        { type: "array", flags: [], array: { name: "md0", kind: "md", level: "raid1", state: "clean", devices: 2, missing, uuid: "8d1f0c5e:4be7a92f:63c01d7a:90b3e41c", members: [{ name: "nvme0n1p2", state: "in_sync" }] } },
+        disk({ name: "md0", kind: "raid", raid_level: "raid1", raid_missing: missing, size_bytes: 488_253_440 * KB, partitions: [] }, flagged(missing > 0 && raid?.device === RAID, "raid_degraded", "high")),
         disk({ name: "nvme0n1", model: "Example NVMe 512", serial: "EN5120A7719", size_bytes: size, state: "live", rotational: false, health: { passed: true, read_at_unix: now() - 2 * HOUR, temperature_c: TEMPERATURE + Math.round(6 * hash(h.seed, 97)), temperature_limit_c: 80, wear_percent: 23, spare_percent: 100, spare_limit_percent: 10, media_errors: 0, power_on_hours: hours + 41 }, partitions: [{ name: "nvme0n1p1", size_bytes: size - 488_253_440 * KB }, { name: "nvme0n1p2", size_bytes: 488_253_440 * KB }] }),
         disk({ name: "sda", model: "Example SSD 64", serial: "ES0640B1183", size_bytes: Math.round(59.6 * GB), state: "running", rotational: false, health: { passed: true, read_at_unix: now() - 2 * HOUR, temperature_c: TEMPERATURE - 3, wear_percent: 6, reallocated_sectors: 0, pending_sectors: 0, power_on_hours: hours + 39 }, partitions: [{ name: "sda1", size_bytes: 0.5 * GB }, { name: "sda2", size_bytes: root!.total }] }),
     ];
@@ -93,7 +94,7 @@ function modules(h: Host): Part[] {
     else all.push(module("virtio_net", 98_304), module("virtio_blk", 32_768), module("virtio_balloon", 28_672));
     if (h.containers.length > 0) all.push(module("overlay", 196_608), module("br_netfilter", 32_768), module("nf_nat", 61_440));
     if (h.files.disks.some((d) => d.fstype === "xfs")) all.push(module("xfs", 2_101_248));
-    if (h.facts.role === "files") all.push(module("nfsd", 819_200), module("lockd", 143_360, ["nfsd"]));
+    if (h.service("nfs-server")) all.push(module("nfsd", 819_200), module("lockd", 143_360, ["nfsd"]));
     return all.sort((a, b) => (a.module!.name < b.module!.name ? -1 : 1));
 }
 
@@ -108,7 +109,7 @@ function evidence({ boot, cpu, disk: d, type }: Part): string {
 export const hardware: Audit<Part & { user?: string }> = { name: "hardware", path: "hardware", list: "items", items: partsOf, type: (p) => p.type, evidence };
 export const hardwareRoutes = auditRoutes(hardware);
 
-const SINCE: Record<string, (h: Host) => number> = { raid_degraded: () => DISK_FAILED, cpu_vulnerable: (h) => joined(h) + 1400, reboot_pending: (h) => h.files.find("/run/reboot-required")?.mtime ?? now() };
+const SINCE: Record<string, (h: Host) => number> = { raid_degraded: (h) => h.facts.hardware!.diskFailed!, cpu_vulnerable: (h) => joined(h) + 1400, reboot_pending: (h) => h.files.find("/run/reboot-required")?.mtime ?? now() };
 const TITLES: Record<string, string> = { raid_degraded: "A RAID is missing a disk", cpu_vulnerable: "A weakness of the processor is not mitigated", reboot_pending: "The host waits for a reboot" };
 
 /** What is wrong with the parts, with the time since when it is so. */

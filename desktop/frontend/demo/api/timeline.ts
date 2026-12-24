@@ -38,7 +38,7 @@ function entries(h: Host): Entry[] {
             const connection = (online: boolean, at: string) => ({ row: row("connections", microseconds(at), { connection: { online, session } }), text: session.remote_addr ?? "" });
             return [connection(true, session.connected_at), ...(session.disconnected_at ? [connection(false, session.disconnected_at)] : [])];
         }),
-        ...current().filter((a) => a.host_id === h.id).map((alert): Entry => ({ row: row("alerts", alert.opened_at_ms * 1000, { alert }), text: alert.title, severity: alert.severity })),
+        ...current(h.project.id).filter((a) => a.host_id === h.id).map((alert): Entry => ({ row: row("alerts", alert.opened_at_ms * 1000, { alert }), text: alert.title, severity: alert.severity })),
         ...activitiesOn(h).map((activity): Entry => ({ row: row("platypus", microseconds(activity.at), { activity }), text: `${activity.action} ${JSON.stringify(activity.meta)}`, user: activity.actor_name })),
     ];
 }

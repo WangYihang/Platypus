@@ -1,3 +1,4 @@
+import type { ProjectData, Role } from "./contract";
 import { runBackup } from "./backup";
 import { changed } from "./changes";
 import { hash, hashOf, hex } from "./random";
@@ -45,6 +46,8 @@ export interface Container {
     program: Program;
     pid?: number;
     port?: { host: number; container: number };
+    /** Where its compose file is. */
+    folder: string;
 }
 
 export interface Process extends Program {
@@ -97,15 +100,24 @@ export interface Facts {
     latency: number;
     installedAt: number;
     bootedAt: number;
-    /** A machine of its own, and its model. */
-    hardware?: { vendor: string; model: string; cpu: string };
+    /** A machine of its own, and its model. In a rack it has a RAID, of which a disk may be missing. */
+    hardware?: { vendor: string; model: string; cpu: string; rack?: boolean; diskFailed?: number };
     /** Since when nothing was heard of it. */
     offlineSince?: number;
+    /** sshd takes passwords since then, and somebody guesses them. */
+    passwordsSince?: number;
+    /** Its processor has a weakness; perhaps somebody said why that is all right. */
+    mds?: { accepted?: string };
+    /** Somebody went through its settings by hand. */
+    hardened?: boolean;
+    updatesByHand?: boolean;
+    /** The line of the place failed for a while. */
+    lineFailed?: boolean;
+    /** Containers that got a new version. */
+    deployed?: { at: number; containers: string[]; from: string; to: string };
 }
 
 const KERNEL_MEMORY = 310 * MB;
-
-const NIGHTLY_JOB = new Set(["files", "db"]);
 
 export class Host {
     readonly files: Tree;
@@ -127,8 +139,10 @@ export class Host {
         readonly facts: Facts,
         disks: Disk[],
         readonly seed: number,
+        readonly role: Role,
+        readonly project: ProjectData,
     ) {
-        this.rhythm = rhythm(seed, facts.role, facts.place.timezone);
+        this.rhythm = rhythm(seed, role.office ? "office" : "shop", facts.place.timezone);
         this.files = new Tree(disks, facts.installedAt);
         this.tags = [
             { key: "env", value: facts.env },
@@ -266,9 +280,8 @@ export class Host {
     /** From 0 to 1, how hard the nightly backup is at work. The one that failed ended at once. */
     backingUp(at = now()): number {
         const since = (at % DAY) - BACKUP_AT;
-        if (!NIGHTLY_JOB.has(this.facts.role) || since < 0 || since > BACKUP_TAKES) return 0;
-        const failed = this.facts.role === "files" && OPENED - at < DAY;
-        return failed ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
+        if (!this.role.nightly || since < 0 || since > BACKUP_TAKES) return 0;
+        return this.role.nightly === "failed" && OPENED - at < DAY ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
     }
 
     /** In percent of all cores. */

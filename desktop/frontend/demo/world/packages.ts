@@ -27,9 +27,7 @@ const KERNELS: Record<string, [running: string, version: string, next: string, n
 };
 const ARCH: Record<string, Record<string, string>> = { rhel: { amd64: "x86_64", arm64: "aarch64", all: "noarch" } };
 
-/** Nobody turned the automatic updates on where ada wants to be there when a service starts again. */
-const BY_HAND = new Set(["files-01", "db-02", "mail-01"]);
-export const updatesItself = (h: Host) => !BY_HAND.has(h.facts.name);
+export const updatesItself = (h: Host) => !h.facts.updatesByHand;
 
 const sectionOf = (list: string, name: string) => list.split(/^\[/m).find((s) => s.startsWith(`${name}]`))?.split("\n").slice(1).filter(Boolean) ?? [];
 

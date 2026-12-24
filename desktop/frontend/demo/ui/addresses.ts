@@ -1,8 +1,9 @@
-import { PROJECT } from "../world/world";
+import { world } from "../world/current";
 
-export const HOME = `/projects/${PROJECT}/overview`;
+const { project, at } = world.begin;
+export const HOME = `/projects/${project}/overview`;
 /** Where the story begins. */
-export const STORY = `/projects/${PROJECT}/hosts/host-files-01/usage`;
+export const STORY = `/projects/${project}/${at}`;
 
 const WEBSITE = "https://platypus.execve.workers.dev";
 export const website = (lang: string) => `${WEBSITE}/${lang.startsWith("zh") ? "zh/" : ""}`;

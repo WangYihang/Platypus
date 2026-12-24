@@ -1,7 +1,9 @@
 import { Terminal } from "@xterm/xterm";
 import { describe, expect, it, vi } from "vitest";
 
-import { newFleet } from "../world/fleet";
+import "../worlds/shop/open";
+
+import { newFleet } from "../world/world";
 import { Session } from "./session";
 
 /** A session at the terminal that the pages use, without its screen. */

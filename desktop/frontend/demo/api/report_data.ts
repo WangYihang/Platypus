@@ -5,7 +5,6 @@ import type * as api from "@/lib/api/schema.gen";
 import type { Host } from "../world/host";
 import { packagesOf } from "../world/packages";
 import { now } from "../world/time";
-import { PROJECT } from "../world/world";
 import { USER } from "./about";
 import { collectedAt } from "./audits";
 import { current } from "./alerts";
@@ -38,7 +37,7 @@ const uses = <T>(all: T[], key: (item: T) => string) => [...Map.groupBy(all, key
 async function asker(h: Host) {
     const { routes } = await import("./routes");
     const answer = serve(routes);
-    return async <T>(path: string): Promise<T> => (await answer(`${SERVER}${P.replace(":project", PROJECT)}/hosts/${h.id}/${path}`)).json() as Promise<T>;
+    return async <T>(path: string): Promise<T> => (await answer(`${SERVER}${P.replace(":project", h.project.id)}/hosts/${h.id}/${path}`)).json() as Promise<T>;
 }
 
 function environment(h: Host, values: boolean): api.ReportEnvVar[] {
@@ -60,7 +59,7 @@ export async function reportOn(h: Host, { sections: chosen, commands, values }: 
     const { listeners } = await import("./listeners");
     const all: Partial<api.HostReport> = {
         findings: { ...list(scan.findings.map((f) => ({ category: f.category, check_id: f.finding_id, description: f.description, evidence: f.evidence, remediation: f.remediation, severity: f.severity, title: f.title })), "the worst first"), counts: scan.severity_counts },
-        alerts: list(current().filter((a) => a.host_id === h.id && a.state !== "resolved"), "the newest first"),
+        alerts: list(current(h.project.id).filter((a) => a.host_id === h.id && a.state !== "resolved"), "the newest first"),
         config: list(audit.leaks.map(({ category, location, remediation, risk, title }) => ({ category, location, remediation, risk, title }))),
         ssh: {
             version: ssh.config!.sshd.version ?? undefined, keys: list(keys.keys), settings: list((ssh.config!.effective.settings ?? []).map(({ keyword, value }) => ({ keyword, value }))),
@@ -87,7 +86,7 @@ export async function reportOn(h: Host, { sections: chosen, commands, values }: 
     return {
         ...included, commands, values, sections, generated_at_unix: now(), generated_by: USER.username, masked_values: values ? variablesOf(h).filter((v) => masked(v.name) !== "").length : 0, redaction: "none", schema_version: 1,
         host: {
-            id: h.id, hostname: h.facts.name, online: h.online, project: "Office", project_id: PROJECT, tags: h.tags, note: h.note, facts: factsOf(h).filter((f) => f.value).map(({ name, value }) => ({ name, value })),
+            id: h.id, hostname: h.facts.name, online: h.online, project: h.project.name, project_id: h.project.id, tags: h.tags, note: h.note, facts: factsOf(h).filter((f) => f.value).map(({ name, value }) => ({ name, value })),
             boot_time_unix: h.facts.bootedAt, first_seen_at_unix: joined(h), last_seen_at_unix: h.lastSeen(),
         },
     };

@@ -41,7 +41,6 @@ function rowsOf({ facts: { system, role } }: Host): Row[] {
         ["bookworm main", "https://deb.debian.org/debian", LIST, KEYS.debian], ["bookworm-updates main", "https://deb.debian.org/debian", LIST, KEYS.debian],
         ["bookworm-security main", "https://security.debian.org/debian-security", LIST, KEYS.debianSecurity],
     ];
-    if (role === "cache") rows.push(["bookworm-backports main", "https://deb.debian.org/debian", LIST, KEYS.debian]);
     if (role === "db") rows.push(["bookworm-pgdg main", "https://apt.postgresql.org/pub/repos/apt", `${LIST}.d/pgdg.list`, KEYS.postgres]);
     if (role === "pickup") rows.push(["bookworm main", "http://archive.raspberrypi.com/debian", `${LIST}.d/raspi.list`, KEYS.raspberry]);
     return rows;

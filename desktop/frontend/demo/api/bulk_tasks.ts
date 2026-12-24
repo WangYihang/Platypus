@@ -4,18 +4,18 @@ import type * as api from "@/lib/api/schema.gen";
 
 import { Shell } from "../shell/shell";
 import { changed } from "../world/changes";
-import { clock, workday } from "../world/clock";
+import { world } from "../world/current";
 import type { Host } from "../world/host";
-import { ADA, BEN, type Person } from "../world/people";
+import type { Person } from "../world/people";
 import { hash } from "../world/random";
-import { PROJECT, fleet } from "../world/world";
+import { fleet, hostsIn } from "../world/world";
 import { VERSION } from "./about";
 import { hasTag } from "./host_tags";
 import { lets, page, valuesOf } from "./pages";
 import { P, type Routes, notFound } from "./server";
 
 type OnHost = api.BulkTaskHostResponse;
-type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of"> & { who: Person; hosts: OnHost[] };
+type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of"> & { project_id: string; who: Person; hosts: OnHost[] };
 
 const tasks: Task[] = [];
 const encode = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
@@ -36,7 +36,7 @@ const queued = (hosts: Host[]) => hosts.map((h, seq): OnHost => ({ seq, host_id:
 const hostOfRow = (row: OnHost) => fleet.find((h) => h.id === row.host_id)!;
 
 function add(who: Person, at: number, hosts: Host[], more: Pick<Task, "kind" | "title" | "request" | "selector" | "retry_of">): Task {
-    const task = { id: `task-${tasks.length + 1}`, who, created_at_ms: at, hosts: queued(hosts), ...more };
+    const task = { id: `task-${tasks.length + 1}`, project_id: hosts[0]?.project.id ?? "", who, created_at_ms: at, hosts: queued(hosts), ...more };
     tasks.unshift(task);
     return task;
 }
@@ -62,15 +62,16 @@ function before(who: Person, at: number, hosts: Host[], command: string, selecto
     }
 }
 
-const upgraded = clock(27, "19:12:44") * 1000;
-const upgrade = add(ADA, upgraded, fleet, { kind: "agent_upgrade", title: `${VERSION} (stable)`, request: { target_version: VERSION, channel: "stable" } });
-for (const row of upgrade.hosts) {
-    const start = upgraded + 60 + Math.floor(row.seq / 4) * 9400;
-    Object.assign(row, { state: "succeeded", upgrade: { phase: "", status: "exited", resolved_version: VERSION }, started_at_ms: start, finished_at_ms: start + 6100 + Math.floor(hash(row.seq, 52) * 5200) } satisfies Partial<OnHost>);
+const upgraded = world.clock.at(27, "19:12:44") * 1000;
+for (const project of world.projects) {
+    const hosts = hostsIn(project.id);
+    const upgrade = add(world.visitor, upgraded, hosts, { kind: "agent_upgrade", title: `${VERSION} (stable)`, request: { target_version: VERSION, channel: "stable" } });
+    for (const row of upgrade.hosts) {
+        const start = upgraded + 60 + Math.floor(row.seq / 4) * 9400;
+        Object.assign(row, { state: "succeeded", upgrade: { phase: "", status: "exited", resolved_version: VERSION }, started_at_ms: start, finished_at_ms: start + 6100 + Math.floor(hash(row.seq, 52) * 5200) } satisfies Partial<OnHost>);
+    }
+    for (const { who, at, command, tag } of project.tasks) before(who, at, hosts.filter((h) => !tag || hasTag(h, tag)), command, tag && `tag:${tag}`);
 }
-before(ADA, workday(6, "08:51:33"), fleet.filter((h) => hasTag(h, "env=prod")), "ls -l /run/reboot-required", "tag:env=prod");
-before(ADA, workday(3, "09:14:06"), fleet, "grep PasswordAuthentication /etc/ssh/sshd_config");
-before(BEN, workday(1, "13:27:51"), fleet.filter((h) => h.containers.length > 0), "docker ps");
 
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
@@ -78,7 +79,7 @@ const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntrie
 function view({ who, hosts, ...task }: Task): api.BulkTaskView {
     const finished = hosts.every(isDone);
     return {
-        ...task, project_id: PROJECT, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
+        ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
         counts: countBy(hosts, (r) => r.state), codes: countBy(hosts.filter((r) => r.code), (r) => `${r.state}:${r.code}`), ...(finished && { finished_at_ms: Math.max(task.created_at_ms, ...hosts.map((r) => r.finished_at_ms ?? 0)) }),
     };
 }
@@ -99,7 +100,7 @@ function fits(row: OnHost, query: URLSearchParams): boolean {
 }
 
 function start(agents: string[], more: Parameters<typeof add>[3]): api.BulkTaskView {
-    const task = add(ADA, Date.now(), agents.flatMap((id) => fleet.find((h) => h.agentID === id) ?? []), more);
+    const task = add(world.visitor, Date.now(), agents.flatMap((id) => fleet.find((h) => h.agentID === id) ?? []), more);
     void Promise.all(task.hosts.map((row) => run(task, row))).then(changed);
     return view(task);
 }
@@ -109,8 +110,8 @@ export const bulkTaskRoutes: Routes = {
         const { agent_ids: agents, selector, async: _, ...request } = await c.json<api.BulkExecRequest>();
         return start(agents, { kind: "exec", title: [request.command, ...(request.args ?? [])].join(" "), request, selector });
     },
-    [`GET ${P}/bulk_tasks`]: ({ query }): api.BulkTasksResponse => {
-        const { items, next_cursor } = page(tasks.map(view).filter((t) => lets(query, "kind", t.kind) && (!query.has("active") || t.state === "running")), query);
+    [`GET ${P}/bulk_tasks`]: ({ at, query }): api.BulkTasksResponse => {
+        const { items, next_cursor } = page(tasks.filter((t) => t.project_id === at.project).map(view).filter((t) => lets(query, "kind", t.kind) && (!query.has("active") || t.state === "running")), query);
         return { tasks: items, next_cursor };
     },
     [`GET ${P}/bulk_tasks/:task`]: ({ at }) => view(taskOf(at.task)),

@@ -3,10 +3,10 @@
 
 import type * as api from "@/lib/api/schema.gen";
 
-import { PEOPLE } from "../world/people";
+import { world } from "../world/current";
 import { iso } from "../world/time";
-import { PROJECT } from "../world/world";
-import { SHOP_KEY } from "./marketplace";
+import { projectOf } from "../world/world";
+import { INDEX_KEY } from "./marketplace";
 import { PERMISSIONS, ROLES } from "./permissions";
 import { STARTED } from "./project";
 import { P, type Routes, notFound } from "./server";
@@ -16,9 +16,9 @@ const choices = (): { roles: api.RoleChoice[] } => ({ roles: ROLES.map(({ slug, 
 /** Somebody is an administrator of the server, the others only have a role in the project. */
 const everywhere = (r: string) => (r === "admin" ? r : "viewer");
 
-const users = (): api.UserListing[] => PEOPLE.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), other_projects: 0, projects: [{ id: PROJECT, name: "Office", role: p.role }] }));
+const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
 
-/** ada turned port forwarding on, and keeps recordings for a quarter. */
+/** The visitor turned port forwarding on, and keeps recordings for a quarter. */
 const CHANGED: Record<string, unknown> = { "tunnels.enabled": true, "recordings.retention_days": 90 };
 
 async function settings(): Promise<{ settings: api.SettingDescriptor[] }> {
@@ -30,7 +30,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/users": () => ({ users: users() }),
     "GET /api/v1/users/roles": choices,
     [`GET ${P}/roles`]: choices,
-    [`GET ${P}/members`]: () => ({ members: PEOPLE.map((p): api.MemberResponse => ({ user_id: p.id, username: p.name, role: p.role })) }),
+    [`GET ${P}/members`]: ({ at }) => ({ members: projectOf(at.project).people.map((p): api.MemberResponse => ({ user_id: p.id, username: p.name, role: p.role })) }),
     "GET /api/v1/admin/permissions": () => ({ permissions: PERMISSIONS }),
     "GET /api/v1/admin/roles": () => ({ roles: ROLES.map(role) }),
     "GET /api/v1/admin/roles/:role": ({ at }) => {
@@ -42,7 +42,7 @@ export const adminRoutes: Routes = {
     "GET /api/v1/plugins/publishers": (): { publishers: api.PluginPublisherView[] } => ({
         publishers: [
             { key_id: "5C9C41AD529D87AC", name: "Platypus", pubkey: "RWT2xBw2Z+4g+0/yV1fZ1ZS+g7n4wUqs2k1q8Z5W/QomyMfyDJIhv43V", status: "system" },
-            { key_id: SHOP_KEY, name: "The shop", pubkey: "", status: "marketplace", marketplace_plugins: ["com.example.label-printer", "com.example.shop-orders"] },
+            { key_id: INDEX_KEY, name: world.index.author, pubkey: "", status: "marketplace", marketplace_plugins: world.index.plugins.map((p) => p.id) },
         ],
     }),
 };

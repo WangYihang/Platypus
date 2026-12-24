@@ -1,5 +1,6 @@
 import type { Host } from "../world/host";
-import { fleet } from "../world/world";
+import { hostsIn } from "../world/world";
+import type { Call } from "./server";
 
 /** The values of a filter: given more than once, or with commas between them. */
 export const valuesOf = (query: URLSearchParams, name: string) => query.getAll(name).flatMap((v) => v.split(",")).filter(Boolean);
@@ -23,8 +24,8 @@ export function page<T>(all: T[], query: URLSearchParams, usual = 50): { items: 
     return { items: all.slice(from, to), total: all.length, ...(to < all.length && { next_cursor: String(to) }) };
 }
 
-/** The hosts that a search asks for: all without a choice. */
-export const chosenHosts = (query: URLSearchParams): Host[] => fleet.filter((h) => !query.has("host") || query.getAll("host").includes(h.id));
+/** The hosts of the project that a search asks for: all without a choice. */
+export const chosenHosts = ({ at, query }: Pick<Call, "at" | "query">): Host[] => hostsIn(at.project).filter((h) => !query.has("host") || query.getAll("host").includes(h.id));
 
 /** Whether a time in Unix seconds is within since and until. */
 export const within = (query: URLSearchParams, at: number) => at >= (Number(query.get("since")) || 0) && at <= (Number(query.get("until")) || Infinity);

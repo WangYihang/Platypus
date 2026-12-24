@@ -1,21 +1,21 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import { baseMAC } from "../world/address";
+import type { ProjectData } from "../world/contract";
 import type { Host } from "../world/host";
-import { ADA } from "../world/people";
 import { hash, hex } from "../world/random";
 import { DAY, HOUR, OPENED, iso, now } from "../world/time";
-import { PROJECT, fleet } from "../world/world";
+import { fleet, hostsIn, projectOf } from "../world/world";
 import { USER, VERSION } from "./about";
 import { collectedAt } from "./audits";
 import { placeID } from "./places";
-import { HOST, P, type Routes, hostOf, liveHost, notFound } from "./server";
+import { type Call, HOST, P, type Routes, hostOf, liveHost, notFound } from "./server";
 
 const CPU = { amd64: "Virtual CPU 2.6 GHz", arm64: "Virtual CPU (Arm) 2.8 GHz" } as Record<string, string>;
 
 export const cpuModel = (h: Host) => h.facts.hardware?.cpu ?? CPU[h.facts.system.arch]!;
 /** The processor of the server in the rack runs two threads on a core. */
-export const physicalCores = (h: Host) => (h.facts.hardware?.vendor === "Example Computers" ? h.facts.cores / 2 : h.facts.cores);
+export const physicalCores = (h: Host) => (h.facts.hardware?.rack ? h.facts.cores / 2 : h.facts.cores);
 
 const publicIP = (h: Host) => h.facts.publicIP ?? h.facts.ip;
 const info = (h: Host, ip = publicIP(h), { place } = h.facts): api.Info => ({ ip, version: 4, country: place.country, country_code: place.code, province: place.province, city: place.city });
@@ -37,7 +37,7 @@ const system = (h: Host) => ({
 export function hostView(h: Host): api.HostResponse {
     const { disk, percent } = h.fullest();
     return {
-        ...system(h), id: h.id, agent_id: h.agentID, project_id: PROJECT, approval_status: "approved", approval_decided_by: USER.id,
+        ...system(h), id: h.id, agent_id: h.agentID, project_id: h.project.id, approval_status: "approved", approval_decided_by: USER.id,
         approval_decided_at: iso(joined(h)), first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()), online: h.online,
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
@@ -46,11 +46,12 @@ export function hostView(h: Host): api.HostResponse {
     };
 }
 
-/** The host before web-01: replaced, and kept for its recordings. */
-function archived(): api.HostResponse {
+/** A host that was replaced, and is kept for its recordings. */
+function archived({ archived: old }: ProjectData): api.HostResponse[] {
+    if (!old) return [];
     const at = OPENED - 96 * DAY - 5 * HOUR - 1342;
-    const { usage: _usage, latency_ms: _latency, ...web } = hostView(fleet.find((h) => h.facts.name === "web-01")!);
-    return { ...web, id: "host-web-old", agent_id: "agent-web-old", hostname: "web-old", primary_ip: "192.0.2.10", egress_ip: "192.0.2.10", online: false, last_seen_at: iso(at - 3 * HOUR - 517), archived_at: iso(at), archived_by: ADA.id, archived_reason: "Replaced by web-01 and web-02" };
+    const { usage: _usage, latency_ms: _latency, ...like } = hostView(fleet.find((h) => h.facts.name === old.like)!);
+    return [{ ...like, id: `host-${old.name}`, agent_id: `agent-${old.name}`, hostname: old.name, primary_ip: old.ip, egress_ip: old.ip, online: false, last_seen_at: iso(at - 3 * HOUR - 517), archived_at: iso(at), archived_by: USER.id, archived_reason: old.reason }];
 }
 
 const SORTS: Record<string, (h: api.HostResponse) => string | number> = {
@@ -74,19 +75,19 @@ function matches(h: Host, query: URLSearchParams): boolean {
     );
 }
 
-function list(query: URLSearchParams): api.HostListResponse {
+function list({ at, query }: Call): api.HostListResponse {
     const by = SORTS[query.get("sort") ?? ""] ?? SORTS.hostname!;
     const down = ["true", "1"].includes(query.get("desc") ?? "") ? -1 : 1;
-    const hosts = fleet.filter((h) => matches(h, query)).map(hostView);
+    const hosts = hostsIn(at.project).filter((h) => matches(h, query)).map(hostView);
     hosts.sort((a, b) => (by(a) < by(b) ? -down : by(a) > by(b) ? down : 0));
     return { hosts, total: hosts.length };
 }
 
-function facets(): api.HostFacets {
+function facets(hosts: Host[]): api.HostFacets {
     const count = (values: string[]): api.HostFacet[] => [...Map.groupBy(values, (v) => v)].map(([value, all]) => ({ value, count: all.length })).sort((a, b) => (a.value < b.value ? -1 : 1));
     return {
-        status: count(fleet.map((h) => (h.online ? "online" : "offline"))), os: count(fleet.map(() => "linux")), machine_type: count(fleet.map(machineType)),
-        tag: count(fleet.flatMap((h) => h.tags.map(tagText))),
+        status: count(hosts.map((h) => (h.online ? "online" : "offline"))), os: count(hosts.map(() => "linux")), machine_type: count(hosts.map(machineType)),
+        tag: count(hosts.flatMap((h) => h.tags.map(tagText))),
     };
 }
 
@@ -135,12 +136,12 @@ function inventoryStatus(h: Host): api.InventoryStatusResult {
     return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, kinds: KINDS.map(([name, plugin]) => kind(name, plugin)) };
 }
 
-const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: PROJECT, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });
+const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: h.project.id, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });
 
 export const hostRoutes: Routes = {
-    [`GET ${P}/hosts`]: ({ query }) => list(query),
-    [`GET ${P}/hosts/archived`]: () => ({ hosts: [archived()] }),
-    [`GET ${P}/hosts/filters`]: facets,
+    [`GET ${P}/hosts`]: list,
+    [`GET ${P}/hosts/archived`]: ({ at }) => ({ hosts: archived(projectOf(at.project)) }),
+    [`GET ${P}/hosts/filters`]: ({ at }) => facets(hostsIn(at.project)),
     [`GET ${HOST}`]: (c) => hostView(hostOf(c)),
     [`GET ${HOST}/sysinfo`]: (c) => sysinfo(liveHost(c)),
     [`GET ${HOST}/processes`]: (c) => processes(liveHost(c), c.query),

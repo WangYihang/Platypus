@@ -7,10 +7,8 @@ import type { Severity } from "@/lib/api";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { hash } from "../world/random";
-import { DATABASE_URL } from "../world/roles";
-import { DEPLOYED_API, PASSWORDS_ALLOWED } from "../world/story";
 import { DAY, HOUR, OPENED, now } from "../world/time";
-import { PROJECT, fleet } from "../world/world";
+import { fleet, hostsIn } from "../world/world";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
 import { has, lets, page } from "./pages";
@@ -40,22 +38,22 @@ const sysctl = (key: string, value: number, severity: Severity): Hit => ({ id: `
 function insecure(h: Host): Hit[] {
     const { platform } = h.facts.system;
     const hits: Hit[] = [];
-    // The servers of the shop were hardened by hand, the others are as they came.
-    if (h.facts.env !== "prod") hits.push(sysctl("kernel.kptr_restrict", platform === "debian" ? 0 : 1, "medium"));
-    if (h.facts.env !== "prod" || h.facts.role === "queue") hits.push(sysctl("net.ipv4.conf.all.send_redirects", 1, "low"));
+    if (!h.facts.hardened) hits.push(sysctl("kernel.kptr_restrict", platform === "debian" ? 0 : 1, "medium"));
+    if (!h.facts.hardened) hits.push(sysctl("net.ipv4.conf.all.send_redirects", 1, "low"));
     if (platform === "rocky") hits.push(sysctl("kernel.dmesg_restrict", 0, "low"));
-    if (sshSetting(h, "passwordauthentication") === "yes") hits.push({ id: "ssh.password_authentication", check: "ssh.config", severity: "medium", evidence: "/etc/ssh/sshd_config: PasswordAuthentication yes", since: h.facts.role === "mail" ? PASSWORDS_ALLOWED : undefined });
+    if (sshSetting(h, "passwordauthentication") === "yes") hits.push({ id: "ssh.password_authentication", check: "ssh.config", severity: "medium", evidence: "/etc/ssh/sshd_config: PasswordAuthentication yes", since: h.facts.passwordsSince });
     if (openToMDS(h)) hits.push({ id: "kernel.mitigations.mds", check: "kernel.mitigations", severity: "high", evidence: `/sys/devices/system/cpu/vulnerabilities/mds = ${MDS}` });
     return hits;
 }
 
-/** The password in the compose file, for as long as it is there. */
+/** A password in the address of a database, for as long as the compose file has it. */
 function leaks(h: Host): Hit[] {
-    const path = "/srv/api/compose.yaml";
-    const file = h.files.find(path);
-    if (file?.kind !== "file") return [];
-    const line = textOf(file).split("\n").findIndex((l) => l.includes(DATABASE_URL));
-    return line < 0 ? [] : [{ id: "webapp.config.gitleaks.basic-auth-url", check: "webapp.config", severity: "high", evidence: `${path}:${line + 1}`, since: DEPLOYED_API }];
+    return [...new Set(h.containers.map((c) => `${c.folder}/compose.yaml`))].flatMap((path): Hit[] => {
+        const file = h.files.find(path);
+        if (file?.kind !== "file") return [];
+        const line = textOf(file).split("\n").findIndex((l) => /\/\/\w+:[^@]+@/.test(l));
+        return line < 0 ? [] : [{ id: "webapp.config.gitleaks.basic-auth-url", check: "webapp.config", severity: "high", evidence: `${path}:${line + 1}`, since: h.facts.deployed?.at }];
+    });
 }
 
 /** Scans of one kind, the newest first: one each night, and those that somebody asks for. */
@@ -99,15 +97,15 @@ const checksOf = ({ hits, took }: Scan, ids: string[], count: string) =>
     ids.map((id, i) => ({ id, category: categoryOf(id), status: "ok", elapsed_ms: Math.round((took / ids.length) * (0.3 + 1.4 * hash(took, i))), [count]: hits.filter((f) => f.check === id).length, ...(count === "leak_count" && { coverage: { complete: true } }) }));
 
 const scanView = async (h: Host, s: Scan): Promise<api.ScanResponse> => ({
-    id: s.id, host_id: h.id, project_id: PROJECT, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits), checks: checksOf(s, SCAN_CHECKS, "finding_count"), findings: await Promise.all(s.hits.map((f) => findingOf(h, s, f))),
+    id: s.id, host_id: h.id, project_id: h.project.id, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits), checks: checksOf(s, SCAN_CHECKS, "finding_count"), findings: await Promise.all(s.hits.map((f) => findingOf(h, s, f))),
 });
 
 const risks = (s: Scan): api.RiskCounts => ({ high: s.hits.length, medium: 0, low: 0, info: 0 });
 
 const auditView = async (h: Host, s: Scan): Promise<api.AuditResponse> => ({
-    id: s.id, host_id: h.id, project_id: PROJECT, started_at_unix: s.at, elapsed_ms: s.took, risk_counts: risks(s), auditors: checksOf(s, AUDITORS, "leak_count"),
+    id: s.id, host_id: h.id, project_id: h.project.id, started_at_unix: s.at, elapsed_ms: s.took, risk_counts: risks(s), auditors: checksOf(s, AUDITORS, "leak_count"),
     leaks: await Promise.all(s.hits.map(async (f): Promise<api.LeakResponse> => ({
-        id: `${s.id}-${f.id}`, leak_id: f.id, auditor_id: f.check, category: categoryOf(f.check), risk: "high", location: f.evidence, match: "post…shop", pattern: "basic-auth-url", host_id: h.id, scanned_at_unix: s.at, ...(await textsOf(f.id)),
+        id: `${s.id}-${f.id}`, leak_id: f.id, auditor_id: f.check, category: categoryOf(f.check), risk: "high", location: f.evidence, match: "post…", pattern: "basic-auth-url", host_id: h.id, scanned_at_unix: s.at, ...(await textsOf(f.id)),
     }))),
 });
 
@@ -116,19 +114,19 @@ const available = async (ids: string[]) => {
     return ids.map((id): api.AvailableCheckResponse => ({ id, category: categoryOf(id), applicable: true, ...(check as Record<string, { title: string; description: string }>)[id] }));
 };
 
-const newest = () => fleet.map((h) => ({ h, scan: security.of(h)[0]! }));
+const newest = (project?: string) => hostsIn(project).map((h) => ({ h, scan: security.of(h)[0]! }));
 
-function summary(): api.FindingsSummary {
-    const bad = newest().flatMap(({ h, scan }) => scan.hits.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => ({ host: h.id, ...f })));
+function summary(project?: string): api.FindingsSummary {
+    const bad = newest(project).flatMap(({ h, scan }) => scan.hits.filter((f) => ["critical", "high"].includes(f.severity)).map((f) => ({ host: h.id, ...f })));
     const { critical, high } = countSeverities(bad);
     return {
-        critical, high, hosts: new Set(bad.map((f) => f.host)).size, scanned_hosts: fleet.length,
+        critical, high, hosts: new Set(bad.map((f) => f.host)).size, scanned_hosts: hostsIn(project).length,
         categories: [...Map.groupBy(bad, (f) => categoryOf(f.check))].map(([category, all]) => ({ category, count: all.length })),
     };
 }
 
-async function findings(query: URLSearchParams): Promise<api.FindingsPageResponse> {
-    const all = await Promise.all(newest().flatMap(({ h, scan }) => scan.hits.map((f) => findingOf(h, scan, f))));
+async function findings({ at, query }: Call): Promise<api.FindingsPageResponse> {
+    const all = await Promise.all(newest(at.project).flatMap(({ h, scan }) => scan.hits.map((f) => findingOf(h, scan, f))));
     const ids = (query.get("finding_id") ?? "").split(",");
     const found = all.filter((f) => lets(query, "severity", f.severity) && lets(query, "category", f.category) && lets(query, "host_id", f.host_id) && (has(query, f.title, f.evidence, f.host_name, f.finding_id) || ids.includes(f.finding_id)));
     const { items, ...more } = page(found.sort(bySeverity), query);
@@ -138,8 +136,8 @@ async function findings(query: URLSearchParams): Promise<api.FindingsPageRespons
 export const scanRoutes: Routes = {
     [`GET ${P}/resumable-jobs`]: () => ({ jobs: [] }),
     [`GET ${P}/resumable-job-schedules`]: () => ({ schedules: [] }),
-    [`GET ${P}/security-findings/summary`]: summary,
-    [`GET ${P}/security-findings`]: ({ query }) => findings(query),
+    [`GET ${P}/security-findings/summary`]: ({ at }) => summary(at.project),
+    [`GET ${P}/security-findings`]: findings,
     [`GET ${HOST}/security-checks`]: async (c) => (liveHost(c), { checks: await available(SCAN_CHECKS) }),
     [`GET ${HOST}/security-scan`]: (c) => scanView(hostOf(c), security.asked(c, c.query.get("scan_id"))),
     [`POST ${HOST}/security-scan`]: (c) => scanView(liveHost(c), security.again(hostOf(c))),

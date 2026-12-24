@@ -2,7 +2,6 @@
 
 import { type File, type Node, isWithin, newFile, textOf } from "./files";
 import type { Host } from "./host";
-import { shopConf } from "./story";
 import { DAY, OPENED } from "./time";
 
 export type Weight = "high" | "medium";
@@ -12,9 +11,6 @@ export const DEFAULTS: { path: string; severity: Weight }[] = [
     { path: "/etc/ssh/sshd_config", severity: "high" }, { path: "/root/.ssh/authorized_keys", severity: "high" }, { path: "/etc/shadow", severity: "medium" }, { path: "/etc/crontab", severity: "medium" },
     { path: "/etc/systemd/system", severity: "medium" },
 ];
-
-/** What this project watches beside those. */
-export const OWN: { path: string; severity: Weight }[] = [{ path: "/etc/nginx/conf.d", severity: "medium" }, { path: "/etc/haproxy", severity: "medium" }];
 
 export interface Change {
     path: string;
@@ -26,11 +22,8 @@ export interface Change {
     seen: number;
 }
 
-/** What a file was before the story changed it. */
-const FORMER: Record<string, (text: string) => string> = {
-    "web-01:/etc/nginx/conf.d/shop.conf": () => shopConf(false),
-    "mail-01:/etc/ssh/sshd_config": (text) => text.replace("PasswordAuthentication yes", "PasswordAuthentication no"),
-};
+/** What the settings of ssh were before somebody let passwords in. */
+const withoutPasswords = (text: string) => text.replace("PasswordAuthentication yes", "PasswordAuthentication no");
 
 /** How long after a change it was looked at, for one of the story. */
 const LOOKED_AFTER = 23 * 60 + 17;
@@ -42,14 +35,14 @@ export class Watched {
     constructor(private readonly host: Host) {
         this.since = Math.max(host.facts.installedAt + 2 * DAY, OPENED - 176 * DAY - host.seed * 5411);
         for (const { path, file } of this.now()) {
-            const former = FORMER[`${host.facts.name}:${path}`];
+            const former = host.facts.passwordsSince && path === "/etc/ssh/sshd_config" ? withoutPasswords : host.project.former[`${host.facts.name}:${path}`];
             this.agreed.set(path, former ? newFile(former(textOf(file)), this.since, file.owner, file.mode) : file);
         }
     }
 
     now(): { path: string; file: File; severity: Weight }[] {
         const { files } = this.host;
-        return [...DEFAULTS, ...OWN].flatMap(({ path: root, severity }) =>
+        return [...DEFAULTS, ...this.host.project.watched].flatMap(({ path: root, severity }) =>
             files.find(root) ? [...files.walk(root)].filter((f): f is [string, File] => isFile(f[1])).map(([path, file]) => ({ path, file, severity })) : [],
         );
     }
@@ -63,7 +56,7 @@ export class Watched {
             if (before && now && same(before, now.file)) return [];
             const changedAt = now?.file.mtime ?? this.host.files.dir(nearest(this.host, path)).mtime;
             const seen = Math.min(changedAt + (changedAt < OPENED ? LOOKED_AFTER : 0), this.host.lastSeen() + 2);
-            return [{ path, severity: now?.severity ?? weightOf(path), before, after: now?.file, from: seen - 3600, seen }];
+            return [{ path, severity: now?.severity ?? weightOf(this.host, path), before, after: now?.file, from: seen - 3600, seen }];
         }).sort((a, b) => b.seen - a.seen);
     }
 
@@ -75,7 +68,7 @@ export class Watched {
 }
 
 const isFile = (node: Node): node is File => node.kind === "file";
-const weightOf = (path: string) => [...DEFAULTS, ...OWN].find((w) => isWithin(path, w.path))?.severity ?? "medium";
+const weightOf = (host: Host, path: string) => [...DEFAULTS, ...host.project.watched].find((w) => isWithin(path, w.path))?.severity ?? "medium";
 const same = (a: File, b: File) => a === b || (a.mode === b.mode && a.owner === b.owner && a.size === b.size && textOf(a) === textOf(b));
 
 function nearest(host: Host, path: string): string {

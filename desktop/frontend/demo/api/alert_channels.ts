@@ -2,21 +2,21 @@ import type * as api from "@/lib/api/schema.gen";
 
 import { texts } from "../texts";
 import { language } from "@/i18n";
-import { ADA } from "../world/people";
 import { DAY } from "../world/time";
-import { PROJECT } from "../world/world";
+import { perProject } from "../world/world";
+import { USER } from "./about";
 import { current } from "./alerts";
 import { STARTED } from "./project";
 import { P, Refusal, type Routes } from "./server";
 
 const made = (STARTED + 3 * DAY + 512) * 1000;
-const phone: api.AlertChannelView = {
-    id: "channel-phone", project_id: PROJECT, kind: "ntfy", name: "Phone of ada", enabled: true, events: ["host.pending"], host_events: false, settings: ["server", "topic"], target: "ntfy.example.com", created_at_ms: made, updated_at_ms: made,
-    updated_by: ADA.id, updated_by_name: ADA.name,
-};
+const phones = perProject(({ id, channel }): api.AlertChannelView => ({
+    id: "channel-phone", project_id: id, kind: "ntfy", name: channel, enabled: true, events: ["host.pending"], host_events: false, settings: ["server", "topic"], target: "ntfy.example.com", created_at_ms: made, updated_at_ms: made,
+    updated_by: USER.id, updated_by_name: USER.username,
+}));
 
-function deliveries(): api.AlertChannelDelivery[] {
-    return current().filter((a) => a.deliveries?.length).map((a) => ({ id: a.deliveries![0]!.id!, attempts: 1, created_at_ms: a.opened_at_ms, finished_at_ms: a.opened_at_ms + 1840, state: "sent", opened: 1, resolved: 0, events: 0, hosts_offline: 0, hosts_online: 0 }));
+function deliveries(project?: string): api.AlertChannelDelivery[] {
+    return current(project).filter((a) => a.deliveries?.length).map((a) => ({ id: a.deliveries![0]!.id!, attempts: 1, created_at_ms: a.opened_at_ms, finished_at_ms: a.opened_at_ms + 1840, state: "sent", opened: 1, resolved: 0, events: 0, hosts_offline: 0, hosts_online: 0 }));
 }
 
 const nothingIsSent = () => {
@@ -24,10 +24,11 @@ const nothingIsSent = () => {
 };
 
 export const alertChannelRoutes: Routes = {
-    [`GET ${P}/alert_channels`]: (): api.AlertChannelsPage => ({ channels: [{ ...phone, last_ok_at_ms: deliveries()[0]?.finished_at_ms }], server_bot: false, unavailable: {} }),
-    [`GET ${P}/alert_channels/:channel/deliveries`]: (): api.AlertChannelDeliveriesPage => ({ deliveries: deliveries() }),
+    [`GET ${P}/alert_channels`]: ({ at }): api.AlertChannelsPage => ({ channels: [{ ...phones(at.project), last_ok_at_ms: deliveries(at.project)[0]?.finished_at_ms }], server_bot: false, unavailable: {} }),
+    [`GET ${P}/alert_channels/:channel/deliveries`]: ({ at }): api.AlertChannelDeliveriesPage => ({ deliveries: deliveries(at.project) }),
     [`PATCH ${P}/alert_channels/:channel`]: async (c) => {
         const { enabled, name, events } = await c.json<api.AlertChannelFields>();
+        const phone = phones(c.at.project);
         return Object.assign(phone, { enabled: enabled ?? phone.enabled, name: name ?? phone.name, events: events ?? phone.events });
     },
     [`POST ${P}/alert_channels`]: nothingIsSent,

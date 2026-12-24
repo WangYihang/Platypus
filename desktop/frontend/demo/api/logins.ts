@@ -81,7 +81,7 @@ export const loginRoutes: Routes = {
     [`GET ${HOST}/auth-events`]: (c): api.HostAuthEvents => ({ host_id: hostOf(c).id, coverage: coverage(hostOf(c)), ...search(logins(hostOf(c)), c.query) }),
     [`GET ${HOST}/auth-events/summary`]: (c) => summary(hostOf(c)),
     [`POST ${HOST}/auth-events/refresh`]: () => ({ new_events: 0 }),
-    [`GET ${P}/inventory/auth-events/search`]: ({ query }): api.AuthEventSearchResult => {
-        return search(chosenHosts(query).flatMap(logins).sort((a, b) => b.ts_us - a.ts_us), query);
+    [`GET ${P}/inventory/auth-events/search`]: ({ at, query }): api.AuthEventSearchResult => {
+        return search(chosenHosts({ at, query }).flatMap(logins).sort((a, b) => b.ts_us - a.ts_us), query);
     },
 };

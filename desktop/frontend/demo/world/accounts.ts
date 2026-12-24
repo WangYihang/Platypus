@@ -1,12 +1,17 @@
 // The accounts and groups of a host, as /etc/passwd and /etc/group have them.
 
+import { world } from "./current";
 import { textOf } from "./files";
 import type { Host } from "./host";
 
-type Account = [name: string, uid: number, gid: number, text: string, home: string, shell?: string];
+export type Account = [name: string, uid: number, gid: number, text: string, home: string, shell?: string];
 
 const NOLOGIN = "/usr/sbin/nologin";
-const PEOPLE: Account[] = [["ada", 1000, 1000, "Ada", "/home/ada", "/bin/bash"], ["deploy", 1001, 1001, "", "/home/deploy", "/bin/bash"]];
+/** The account that everybody who deploys shares. */
+export const DEPLOY = "deploy";
+/** The accounts that people have: the visitor's own, and the shared one. */
+export const logins = () => [world.visitor.account, DEPLOY];
+const people = (): Account[] => [[world.visitor.account, 1000, 1000, world.visitor.fullName, `/home/${world.visitor.account}`, "/bin/bash"], [DEPLOY, 1001, 1001, "", `/home/${DEPLOY}`, "/bin/bash"]];
 const ROOT: Account = ["root", 0, 0, "root", "/root", "/bin/bash"];
 
 const DEBIAN: Account[] = [
@@ -20,20 +25,10 @@ const ROCKY: Account[] = [
     ["mail", 8, 12, "mail", "/var/spool/mail"], ["operator", 11, 0, "operator", "/root"], ["games", 12, 100, "games", "/usr/games"], ["ftp", 14, 50, "FTP User", "/var/ftp"], ["nobody", 65534, 65534, "Kernel Overflow User", "/"], ["systemd-coredump", 999, 997, "systemd Core Dumper", "/"],
     ["dbus", 81, 81, "System message bus", "/"], ["polkitd", 998, 996, "User for polkitd", "/"], ["tss", 59, 59, "Account used for TPM access", "/"], ["sshd", 74, 74, "Privilege-separated SSH", "/usr/share/empty.sshd"], ["chrony", 997, 995, "chrony system user", "/var/lib/chrony"],
 ];
-/** Those that the packages of a role bring. */
-const SERVICES: Record<string, Account[]> = {
-    db: [["postgres", 107, 114, "PostgreSQL administrator", "/var/lib/postgresql", "/bin/bash"]],
-    cache: [["valkey", 108, 115, "", "/var/lib/valkey"]],
-    queue: [["nats", 109, 116, "NATS server", "/var/lib/nats"]],
-    files: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
-    edge: [["haproxy", 112, 118, "", "/var/lib/haproxy"]],
-    metrics: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]],
-    mail: [["postfix", 89, 89, "", "/var/spool/postfix"], ["dovecot", 97, 97, "Dovecot IMAP server", "/usr/libexec/dovecot"], ["dovenull", 996, 994, "Dovecot - unauthorized user", "/usr/libexec/dovecot"]],
-};
+const accountsOf = ({ facts: { system }, role }: Host): Account[] => [...(system.family === "rhel" ? ROCKY : DEBIAN), ...(role.accounts ?? []), ...people()];
 
-const accountsOf = ({ facts: { system, role } }: Host): Account[] => [...(system.family === "rhel" ? ROCKY : DEBIAN), ...(SERVICES[role] ?? []), ...PEOPLE];
-
-export const UIDS: Record<string, number> = Object.fromEntries([...ROCKY, ...DEBIAN, ...Object.values(SERVICES).flat(), ...PEOPLE].map(([name, uid]) => [name, uid]));
+/** The number of an account that is known by its name only. */
+export const uidOf = (name: string): number => [...ROCKY, ...DEBIAN, ...Object.values(world.roles).flatMap((r) => r.accounts ?? []), ...people()].find(([n]) => n === name)?.[1] ?? 0;
 
 const lines = (all: string[]) => `${all.join("\n")}\n`;
 
@@ -41,12 +36,11 @@ export const passwd = (h: Host) => lines(accountsOf(h).map(([name, uid, gid, tex
 
 /** The group whose members may do everything with sudo. */
 export const admins = (h: Host) => (h.facts.system.family === "rhel" ? "wheel" : "sudo");
-export const HAS_DOCKER = new Set(["web", "api", "ci"]);
 
 export function group(h: Host): string {
     const own = accountsOf(h).filter(([name, , gid]) => !["nobody", "sync", "shutdown", "halt", "operator", "sshd", "_apt", "_rpc", "statd"].includes(name) && gid !== 100).map(([name, , gid]) => `${name}:x:${gid}:`);
     const rhel = admins(h) === "wheel";
-    return lines([...own, ...(rhel ? ["wheel:x:10:ada", "users:x:100:", "nobody:x:65534:"] : ["adm:x:4:ada", "sudo:x:27:ada", "users:x:100:", "nogroup:x:65534:"]), ...(HAS_DOCKER.has(h.facts.role) ? ["docker:x:988:deploy"] : [])]);
+    return lines([...own, ...(rhel ? [`wheel:x:10:${world.visitor.account}`, "users:x:100:", "nobody:x:65534:"] : [`adm:x:4:${world.visitor.account}`, `sudo:x:27:${world.visitor.account}`, "users:x:100:", "nogroup:x:65534:"]), ...(h.role.docker ? [`docker:x:988:${DEPLOY}`] : [])]);
 }
 
 const rows = ({ files }: Host, path: string): string[][] => {

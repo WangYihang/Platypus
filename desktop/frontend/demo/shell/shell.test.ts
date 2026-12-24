@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { newFleet } from "../world/fleet";
-import { OLD_BACKUP } from "../world/roles";
+import "../worlds/shop/open";
+
+import { newFleet } from "../world/world";
+import { OLD_BACKUP } from "../worlds/shop/roles";
 import { complete } from "./complete";
 import { Shell } from "./shell";
 

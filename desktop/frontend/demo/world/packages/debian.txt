@@ -293,13 +293,6 @@ xfsprogs 6.1.0-1
 [metal]
 mdadm 4.2-5
 smartmontools 7.3-1+b1
-[cache]
-libatomic1 12.2.0-14+deb12u1
-liblzf1 3.6-3
-valkey-server 8.0.1+dfsg1-1~bpo12+1
-valkey-tools 8.0.1+dfsg1-1~bpo12+1
-[queue]
-nats-server 2.9.10-1+b3
 [files]
 keyutils 1.6.3-2
 libavahi-client3 0.8-10+deb12u1

@@ -1,18 +1,17 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/accounts";
+import { uidOf } from "../world/accounts";
 import { type File, textOf } from "../world/files";
 import type { Host } from "../world/host";
-import { ADA } from "../world/people";
 import { hex } from "../world/random";
 import { now } from "../world/time";
-import { type Change, DEFAULTS, OWN, Watched } from "../world/watched";
-import { fleet } from "../world/world";
+import { type Change, DEFAULTS, Watched } from "../world/watched";
+import { fleet, hostsIn, projectOf } from "../world/world";
 import { USER } from "./about";
 import { collected } from "./audits";
 import { countSeverities } from "./findings";
 import { has, lets, page } from "./pages";
-import { HOST, P, type Routes, hostOf, notFound } from "./server";
+import { type Call, HOST, P, type Routes, hostOf, notFound } from "./server";
 
 const watched = new Map(fleet.map((h) => [h.id, new Watched(h)]));
 /** Changes that somebody agreed to, for the history of a file. */
@@ -22,7 +21,7 @@ const closed = (file: File) => (file.mode & 0o004) === 0;
 
 function state(file: File | undefined): api.FileState {
     if (!file) return { type: "missing" };
-    const uid = UIDS[file.owner] ?? 0;
+    const uid = uidOf(file.owner);
     return { type: "file", size: file.size, mode: file.mode, uid, gid: uid, mtime_unix: file.mtime, ...(closed(file) ? { private: "path" } : { sha256: hex(textOf(file), 64) }) };
 }
 
@@ -86,8 +85,8 @@ function accept(h: Host, changes: api.FileVersionView[], note?: string): number 
 
 const hashOfState = (v: api.FileVersionView) => hex(`${v.state.sha256} ${v.state.mode} ${v.state.type}`, 16);
 
-function groups(query: URLSearchParams): { groups: api.FileGroup[]; total: number } {
-    const open = fleet.flatMap((h) => changesOf(h).map((v) => ({ h, v }))).filter(({ v }) => has(query, v.path));
+function groups({ at, query }: Call): { groups: api.FileGroup[]; total: number } {
+    const open = hostsIn(at.project).flatMap((h) => changesOf(h).map((v) => ({ h, v }))).filter(({ v }) => has(query, v.path));
     const all = [...Map.groupBy(open, ({ v }) => `${v.path} ${hashOfState(v)}`).values()].map((same): api.FileGroup => {
         const { v } = same[0]!;
         const seen = same.map((s) => s.v.seen_at_unix);
@@ -100,7 +99,7 @@ function groups(query: URLSearchParams): { groups: api.FileGroup[]; total: numbe
 }
 
 const BASE = `${HOST}/file-integrity`;
-const watch = (): api.FileWatchView => ({ defaults: DEFAULTS, entries: OWN, disabled: [], max_entries: 50, updated_at_unix: watched.get(fleet[0]!.id)!.since, updated_by: ADA.name });
+const watch = ({ at }: Call): api.FileWatchView => ({ defaults: DEFAULTS, entries: projectOf(at.project).watched, disabled: [], max_entries: 50, updated_at_unix: watched.get(hostsIn(at.project)[0]!.id)!.since, updated_by: USER.username });
 
 export const fileIntegrityRoutes: Routes = {
     [`GET ${BASE}`]: (c) => summary(hostOf(c)),
@@ -117,10 +116,10 @@ export const fileIntegrityRoutes: Routes = {
         const { ids = [], note } = await c.json<{ ids?: string[]; note?: string }>();
         return { accepted: accept(hostOf(c), changesOf(hostOf(c)).filter((v) => ids.includes(v.id)), note) };
     },
-    [`GET ${P}/inventory/file-changes`]: ({ query }) => groups(query),
+    [`GET ${P}/inventory/file-changes`]: groups,
     [`POST ${P}/inventory/file-changes/accept`]: async (c) => {
         const { path, state_hash, note } = await c.json<{ path: string; state_hash: string; note?: string }>();
-        const done = fleet.reduce((sum, h) => sum + accept(h, changesOf(h).filter((v) => v.path === path && hashOfState(v) === state_hash), note), 0);
+        const done = hostsIn(c.at.project).reduce((sum, h) => sum + accept(h, changesOf(h).filter((v) => v.path === path && hashOfState(v) === state_hash), note), 0);
         if (done === 0) throw notFound("change");
         return { accepted: done };
     },

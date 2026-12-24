@@ -1,15 +1,15 @@
 import type * as api from "@/lib/api/schema.gen";
 
+import { logins } from "../world/accounts";
 import type { Host } from "../world/host";
-import { PROJECT } from "../world/world";
 import { chosenHosts, has, lets, page, within } from "./pages";
 import { HOST, P, type Routes, hostOf } from "./server";
 
 /** What the files of the shells have, the newest first. */
 export function typedOn(h: Host): api.HistoryMatch[] {
-    return ["root", "ada", "deploy"].flatMap((username) =>
+    return ["root", ...logins()].flatMap((username) =>
         h.typed(username).map(({ at, command }, i): api.HistoryMatch => ({
-            id: `command-${h.facts.name}-${username}-${i}`, project_id: PROJECT, host_id: h.id, hostname: h.facts.name, command, username, shell: "bash", source_path: `${username === "root" ? "/root" : `/home/${username}`}/.bash_history`,
+            id: `command-${h.facts.name}-${username}-${i}`, project_id: h.project.id, host_id: h.id, hostname: h.facts.name, command, username, shell: "bash", source_path: `${username === "root" ? "/root" : `/home/${username}`}/.bash_history`,
             entry_index: i, line_no: 2 * i + 2, occurred_at_unix: at, first_seen_at_unix: at + 1700, last_seen_at_unix: h.lastSeen() - 30,
         })),
     ).sort((a, b) => b.occurred_at_unix! - a.occurred_at_unix!);
@@ -24,5 +24,5 @@ function search(hosts: Host[], query: URLSearchParams): api.HistorySearchResult 
 export const historyRoutes: Routes = {
     [`GET ${HOST}/command-history`]: (c) => search([hostOf(c)], c.query),
     [`POST ${HOST}/command-history/refresh`]: (c) => ({ recorded: typedOn(hostOf(c)).length }),
-    [`GET ${P}/inventory/command-history/search`]: ({ query }) => search(chosenHosts(query), query),
+    [`GET ${P}/inventory/command-history/search`]: (c) => search(chosenHosts(c), c.query),
 };

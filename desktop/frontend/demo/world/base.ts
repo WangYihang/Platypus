@@ -1,10 +1,11 @@
 // What every host has: the files of a small Linux and its first services.
 
-import { HAS_DOCKER, admins, group, passwd } from "./accounts";
+import { DEPLOY, admins, group, passwd } from "./accounts";
+import { world } from "./current";
 import type { Host } from "./host";
+import type { Person } from "./people";
 import { hash, hex } from "./random";
 import { type Spec, plant, withMeta } from "./spec";
-import { PASSWORDS_ALLOWED } from "./story";
 import { MB, MINUTE, ago } from "./time";
 
 const lines = (...all: string[]) => `${all.join("\n")}\n`;
@@ -17,10 +18,9 @@ const osRelease = ({ facts: { system } }: Host) =>
 const fstab = (host: Host) =>
     lines("# <file system> <mount point> <type> <options> <dump> <pass>", ...host.files.disks.map((d) => `${d.device} ${d.mountpoint} ${d.fstype} defaults 0 ${d.mountpoint === "/" ? 1 : 2}`));
 
-/** Of mail-01 it accepts passwords, since ada changed it. */
 const sshd = (host: Host) => {
     const text = (passwords: string) => lines("Port 22", "PermitRootLogin prohibit-password", `PasswordAuthentication ${passwords}`, "X11Forwarding no");
-    return host.facts.role === "mail" ? withMeta({ at: PASSWORDS_ALLOWED }, text("yes")) : text("no");
+    return host.facts.passwordsSince ? withMeta({ at: host.facts.passwordsSince }, text("yes")) : text("no");
 };
 
 const cron = (host: Host): Record<string, Spec> =>
@@ -39,10 +39,10 @@ const etc = (host: Host) => ({
     fstab: fstab(host),
     passwd: passwd(host),
     "machine-id": lines(hex(host.id, 32)),
-    "resolv.conf": lines("search example.com", "nameserver 192.0.2.53"),
+    "resolv.conf": lines("search example.com", `nameserver ${host.project.network.dns}`),
     ...cron(host),
     group: group(host),
-    shadow: withMeta({ mode: 0o640 }, lines("root:*:20012:0:99999:7:::", "ada:!:20012:0:99999:7:::", "deploy:!:20012:0:99999:7:::")),
+    shadow: withMeta({ mode: 0o640 }, lines("root:*:20012:0:99999:7:::", `${world.visitor.account}:!:20012:0:99999:7:::`, "deploy:!:20012:0:99999:7:::")),
     sudoers: withMeta({ mode: 0o440 }, lines("Defaults env_reset", "root ALL=(ALL:ALL) ALL", `%${admins(host)} ALL=(ALL:ALL) ALL`, "@includedir /etc/sudoers.d")),
     "sudoers.d": { "90-deploy": withMeta({ mode: 0o440 }, lines("deploy ALL=(root) NOPASSWD: /usr/bin/systemctl, /usr/bin/journalctl, /usr/bin/docker")) },
     ssh: { sshd_config: sshd(host), ssh_host_ed25519_key: withMeta({ mode: 0o600 }, 411), "ssh_host_ed25519_key.pub": lines(`ssh-ed25519 ${hex(`${host.id} host key`, 60)} root@${host.facts.name}`) },
@@ -76,13 +76,17 @@ const packageFiles = (host: Host): Record<string, Spec> =>
         ? { cache: { dnf: { "baseos.solv": 31 * MB, "appstream.solv": 74 * MB } }, lib: { rpm: { "rpmdb.sqlite": 118 * MB }, systemd: {} } }
         : { cache: { apt: { archives: { "old-packages.deb": about(host, 164 * MB, 91) } } }, lib: { dpkg: { status: 3.2 * MB }, systemd: {} } };
 
+/** The folder of somebody who comes with a key; the end of the key makes it another one. */
+const home = (owner: string, profile: string, end: string, who?: Person) =>
+    withMeta({ owner }, { ".bashrc": lines(profile), ".ssh": withMeta({ mode: 0o700 }, { authorized_keys: withMeta({ mode: 0o600 }, lines(`ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOfNobody${end} ${who?.name}@${who?.computer}`)) }) });
+
 export function baseFiles(host: Host) {
     plant(host.files, "/", {
         boot: { [`vmlinuz-${host.facts.system.kernel}`]: 14.2 * MB, [`initrd.img-${host.facts.system.kernel}`]: 68 * MB },
         etc: etc(host),
         home: {
-            ada: withMeta({ owner: "ada" }, { ".bashrc": lines("alias ll='ls -l'"), ".ssh": withMeta({ mode: 0o700 }, { authorized_keys: withMeta({ mode: 0o600 }, lines("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOfNobody ada@laptop")) }) }),
-            deploy: withMeta({ owner: "deploy" }, { ".bashrc": lines("umask 022"), ".ssh": withMeta({ mode: 0o700 }, { authorized_keys: withMeta({ mode: 0o600 }, lines("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKeyOfNobodyEither ben@desk")) }) }),
+            [world.visitor.account]: home(world.visitor.account, "alias ll='ls -l'", "", world.visitor),
+            [DEPLOY]: home(DEPLOY, "umask 022", "Either", world.people.find((p) => p.account === DEPLOY)),
         },
         opt: { platypus: { "platypus-agent": 24.6 * MB } },
         root: withMeta({ mode: 0o700 }, { ".bashrc": lines("alias ll='ls -l'"), ".profile": lines(". ~/.bashrc") }),
@@ -116,7 +120,7 @@ export function baseServices(host: Host) {
     const [cron, ssh] = rhel(host) ? ["crond.service", "OpenSSH server daemon"] : ["cron.service", "OpenBSD Secure Shell server"];
     host.add({ name: cron, description: "Regular background program processing daemon", program: root(`/usr/sbin/${cron.split(".")[0]} ${rhel(host) ? "-n" : "-f"}`, 0, 3) });
     host.add({ name: host.sshd, description: ssh, program: root("sshd: /usr/sbin/sshd -D [listener]", 0, 8), ports: [{ port: 22 }] });
-    if (HAS_DOCKER.has(host.facts.role)) {
+    if (host.role.docker) {
         host.add({ name: "containerd.service", description: "containerd container runtime", program: root("/usr/bin/containerd", 0.4, 52, 13) });
         host.add({ name: "docker.service", description: "Docker Application Container Engine", program: root("/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock", 0.6, 94, 17) });
     }

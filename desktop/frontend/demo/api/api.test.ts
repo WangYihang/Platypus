@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+import "../worlds/shop/open";
+
 import type * as api from "@/lib/api/schema.gen";
 
 import { Shell } from "../shell/shell";
@@ -66,7 +68,7 @@ describe("one command on many hosts", () => {
 
     it("runs in the shell of each, and says which have no such command or do not answer", async () => {
         const { id } = await run(fleet, "docker ps -q");
-        expect(await finished(id)).toMatchObject({ hosts: 13, counts: { succeeded: 3, failed: 9, offline: 1 }, codes: { "failed:exit_nonzero": 9 } });
+        expect(await finished(id)).toMatchObject({ hosts: 11, counts: { succeeded: 3, failed: 7, offline: 1 }, codes: { "failed:exit_nonzero": 7 } });
         const { hosts } = await get<api.BulkTaskHostsResponse>(`/bulk_tasks/${id}/hosts?state=succeeded`);
         expect(hosts.map((h) => h.hostname)).toEqual(["web-01", "web-02", "api-01"]);
     });

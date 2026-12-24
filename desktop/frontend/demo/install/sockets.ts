@@ -3,7 +3,7 @@ import { record } from "../api/recordings";
 import { SERVER } from "../api/server";
 import { Session } from "../shell/session";
 import type { Host } from "../world/host";
-import { ADA } from "../world/people";
+import { world } from "../world/current";
 import { now } from "../world/time";
 import { hostByID } from "../world/world";
 
@@ -29,7 +29,7 @@ function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void
     const resize = (columns: number, rows: number) => {
         if (session) return session.resize(columns);
         frame(SHELL, "/bin/bash");
-        const [recording, closed] = [record(host, columns, rows), shellOpened(host, ADA, now())];
+        const [recording, closed] = [record(host, columns, rows), shellOpened(host, world.visitor, now())];
         ended = () => {
             recording.end();
             closed(now());
