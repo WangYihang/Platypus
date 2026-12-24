@@ -508,7 +508,7 @@
     "roleDescriptions": {
         "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.",
         "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.",
-        "Full access including user / role management and server settings.": "Full access including user / role management and server settings."
+        "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server.": "Everything in its scope: in a project its hosts, members and settings; as global role also users, roles and the server."
     },
     "tasks": {
         "running": "running",
