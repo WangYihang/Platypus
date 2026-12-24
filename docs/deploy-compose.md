@@ -200,6 +200,11 @@ refuses to start with a shorter one.
 
 ## Upgrading
 
+The short way is [one command](upgrading.md#with-one-command), in this folder:
+it backs up, upgrades, and goes back if the new version does not start. It changes
+only `PLATYPUS_VERSION` in `.env`, so do step 2 as well when the changelog
+says that the Compose file has changed. By hand:
+
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, and [back up](backup.md) the server.
 2. Take the `deploy/` directory of the new release (configuration and

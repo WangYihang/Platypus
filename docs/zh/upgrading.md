@@ -27,6 +27,45 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 数据库迁移不能撤销。要退回旧版本，只能恢复升级前的备份。
 
+## 用一条命令升级
+
+适用于 Docker Compose（在 Compose 文件所在的目录里运行），以及用 `platypus-server install` 安装的 systemd 服务（用 root 运行）：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+第一次运行只说明会做什么，不做任何改动：新旧版本、退回旧版本会不会丢数据、备份放在哪里。第二次运行会先问你，然后：
+
+1. 检查新版本的签名，并在旧版本仍在运行时下载新版本；
+2. 在当前目录做一份备份。这个文件只留在本机，所以没有密码（[这意味着什么](backup.md#做一次备份)）。确认一切正常以后，请把它删掉；
+3. 启动新版本，等它完成数据库迁移；
+4. **如果新版本启动不了，自动退回旧版本。** 如果数据库已经被新版本改得旧版本用不了，脚本会恢复刚才的备份。
+   备份之后几分钟里服务端保存的数据会丢失，脚本会明确告诉你。
+
+不写版本号时升级到最新版本，也可以指定，例如 `sh upgrade.sh v2.2.0`。只有当前运行的是候选版本时，才会升级到候选版本。
+加上 `--yes` 就不再询问。使用 Compose 时，脚本只把版本号和镜像的摘要写进 `.env` 的 `PLATYPUS_VERSION`，不改别的；
+使用 systemd 时，旧程序保留为 `platypus-server.old`。
+
+当前运行的版本必须是 v2.1.0 或更新，并且能访问 GitHub；也可以用 `--release-url` 指定镜像站，这时要写明版本号。
+Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手动替换](install.md)。
+
+**PostgreSQL：** 请先用 `pg_dump` 导出数据库；脚本既不导出，也不恢复它。
+
+### 升级失败时
+
+脚本最后会说明正在运行的是哪个版本。有三种情况它会停下来，剩下的需要你处理：
+
+- **新版本还在运行，但 30 分钟后仍未就绪。** 它可能在执行[耗时较长的迁移](#耗时较长的迁移)，所以脚本不会停止它。
+  请查看日志：`docker compose logs -f platypus-server` 或 `journalctl -fu platypus-server`。
+- **两个版本都启动不了。** 原因在日志里。使用 PostgreSQL 时，把你导出的数据恢复到一个空数据库，再启动旧版本。
+- **恢复备份失败**，例如磁盘满了。备份文件还在：腾出空间，然后加上 `--replace` [恢复它](backup.md#恢复)。
+
+要手动换回旧版本：把 `.env` 里的 `PLATYPUS_VERSION` 改成旧版本，然后运行 `docker compose up -d --wait`；
+使用 systemd 时，用 `platypus-server.old` 覆盖 `platypus-server`，再重启服务。
+
 ## 服务端收到 SIGTERM 后做什么
 
 每种部署方式都用 SIGTERM 停止服务端（systemd、`docker compose`、kubelet）。服务端不会立刻退出，而是先收尾：
@@ -52,7 +91,7 @@ Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSe
 
 ## 单个文件
 
-先[备份](backup.md)。然后用
+systemd 服务可以用[脚本](#用一条命令升级)升级。手动升级时，先[备份](backup.md)，然后用
 [快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
 
 ```bash
@@ -78,7 +117,7 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 
 ## Docker Compose
 
-步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
+最简单的是用[脚本](#用一条命令升级)。手动升级的步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
 然后运行 `docker compose up -d --wait`。健康检查使用 `/readyz`，所以迁移完成、服务端就绪以后，`--wait` 才会返回，
 最多给迁移 30 分钟。如果你复制过旧的 compose 文件，请把其中的 `start_period` 从 `30s` 改成 `30m`；
 否则 `--wait` 大约 75 秒后就会放弃，而服务端仍在继续。

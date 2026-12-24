@@ -1,0 +1,204 @@
+#!/bin/sh
+# Upgrade a Platypus server that runs with Docker Compose or systemd.
+#
+#   curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+#   sh upgrade.sh --dry-run      # what would happen; changes nothing
+#   sh upgrade.sh                # to the newest version, or: sh upgrade.sh v2.2.0
+#
+# With Compose run it in the folder of the Compose file, with systemd as root.
+# It backs up, starts the new version, and goes back by itself when that one
+# does not start. docs/upgrading.md
+#
+#   --dry-run   say what would happen, and stop
+#   --yes       do not ask
+
+set -eu
+umask 077
+
+SERVICE=platypus-server
+GUIDE="https://github.com/WangYihang/Platypus/blob/main/docs/upgrading.md"
+DRY_RUN=0
+YES=0
+TO=""
+
+say() { printf '%s\n' "$*" >&2; }
+step() { printf '\n==> %s\n' "$*" >&2; }
+die() { say "upgrade.sh: $*"; exit 1; }
+
+# What Compose and systemd do differently. Each has:
+#   prepare        checks that the script can work here
+#   server ARGS    runs platypus-server ARGS with the settings of the server
+#   check          upgrade-check, and that the new version can be set
+#   fetch          gets the new version while the old one runs
+#   switch new|old sets the version for the next start
+#   start          starts it and waits until it is ready
+#   starting       is it still at it, with migrations perhaps?
+#   logs, restore
+
+# ---------- Docker Compose ----------
+
+compose_prepare() {
+  # In .env it is ours to set, and the shell would win over it.
+  unset PLATYPUS_VERSION
+  CONTAINER=$(docker compose ps -q "$SERVICE") || die "docker compose does not work here"
+  [ -n "$CONTAINER" ] || die "$SERVICE does not run; start it first: docker compose up -d --wait"
+  image=$(docker compose config --images "$SERVICE")
+  image=${image%@*}
+  REPOSITORY=${image%:*}
+  OLD=${image##*:}
+  # By digest, as a tag can move. An image that was built here has none.
+  id=$(docker inspect -f '{{.Image}}' "$CONTAINER")
+  digest=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$id" | sed -n "s|^$REPOSITORY@||p" | head -n 1)
+  OLD="$OLD${digest:+@$digest}"
+}
+# </dev/null: with `curl | sh` standard input is this script.
+compose_server() { docker compose exec -T "$SERVICE" platypus-server "$@" </dev/null; }
+compose_check() {
+  PLAN=$(compose_server upgrade-check ${TO:+"$TO"}) || exit 1
+  NEW="$(value to)@$(value image)"
+  [ "$NEW" != "$(value to)@" ] || die "the release has no image"
+  [ "$(PLATYPUS_VERSION="$NEW" docker compose config --images "$SERVICE")" = "$REPOSITORY:$NEW" ] \
+    || die "the Compose file has a fixed version. Change its line to
+    image: $REPOSITORY:\${PLATYPUS_VERSION:-${OLD%@*}}"
+}
+compose_fetch() { docker pull "$REPOSITORY:$NEW" >&2; }
+compose_switch() {
+  version=$NEW
+  [ "$1" = new ] || version=$OLD
+  touch .env
+  { awk '!/^PLATYPUS_VERSION=/' .env; echo "PLATYPUS_VERSION=$version"; } >.env.new
+  cat .env.new >.env # keeps the owner and the mode
+  rm .env.new
+  [ "$(docker compose config --images "$SERVICE")" = "$REPOSITORY:$version" ] || die "PLATYPUS_VERSION=$version in .env has no effect"
+}
+compose_start() { docker compose up -d --wait "$SERVICE" >&2; }
+compose_starting() {
+  [ "$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$(docker compose ps -aq "$SERVICE")")" = "running 0" ]
+}
+compose_logs() { docker compose logs --no-log-prefix --tail 5 "$SERVICE" >&2; }
+compose_restore() {
+  docker compose stop "$SERVICE" >&2
+  docker compose run --rm -T --no-deps "$SERVICE" restore --replace <"$1"
+}
+
+# ---------- systemd, as platypus-server install sets it up ----------
+
+systemd_prepare() {
+  [ "$(id -u)" = 0 ] || die "run it as root"
+  systemctl -q is-active "$SERVICE" || die "$SERVICE does not run; start it first: systemctl start $SERVICE"
+  BIN=$(systemctl show -p ExecStart --value "$SERVICE" | sed -n 's/^{ path=\([^ ;]*\).*/\1/p')
+  [ -x "$BIN" ] || die "cannot find the program of $SERVICE"
+}
+# systemd-run, as it reads the settings in platypus.env like the service.
+systemd_server() {
+  systemd-run --quiet --pipe --wait --collect -p EnvironmentFile=-/etc/platypus/platypus.env \
+    "$BIN" "$@" --data-dir /var/lib/platypus --ca-kek-file /etc/platypus/ca.kek </dev/null
+}
+systemd_check() { PLAN=$(systemd_server upgrade-check ${TO:+"$TO"}) || exit 1; }
+systemd_fetch() { said=$(systemd_server upgrade-check "$(value to)" --save "$BIN.new" 2>&1) || die "$said"; }
+systemd_switch() {
+  if [ "$1" = new ]; then
+    cp -p "$BIN" "$BIN.old"
+    mv -f "$BIN.new" "$BIN"
+  else
+    mv -f "$BIN.old" "$BIN"
+  fi
+}
+systemd_start() {
+  systemctl reset-failed "$SERVICE"
+  systemctl restart "$SERVICE" || return 1
+  tries=900 # with the pause 30 minutes, as in the Compose file
+  while [ "$tries" -gt 0 ]; do
+    systemd_starting || return 1
+    systemd_server healthcheck 2>/dev/null && return 0
+    tries=$((tries - 1))
+    sleep 2
+  done
+  return 1
+}
+systemd_starting() { [ "$(systemctl show -p ActiveState -p NRestarts --value "$SERVICE" | sort | xargs)" = "0 active" ]; }
+systemd_logs() { journalctl -u "$SERVICE" -n 5 -o cat --no-pager >&2; }
+systemd_restore() {
+  systemctl stop "$SERVICE"
+  systemd_server restore --replace "$1"
+}
+
+# ---------- The same for both ----------
+
+value() { printf '%s\n' "$PLAN" | sed -n "s/^$1=//p"; }
+
+ask() {
+  [ "$YES" = 0 ] || return 0
+  # In a subshell: without a terminal the redirection ends the shell.
+  answer=$( (printf '\nUpgrade now? [y/N] ' >/dev/tty && read -r a </dev/tty && printf '%s' "$a") 2>/dev/null) \
+    || die "there is no terminal to ask on; look at --dry-run, then use --yes"
+  case "$answer" in y | Y | yes) ;; *) die "stopped; nothing was changed" ;; esac
+}
+
+go_back() {
+  step "$(value to) does not start"
+  "${KIND}_logs"
+  if "${KIND}_starting"; then
+    die "it still runs, perhaps with a long migration, and is not stopped. Look at its log. $GUIDE#when-an-upgrade-fails"
+  fi
+  step "Going back to $(value from)"
+  "${KIND}_switch" old
+  if "${KIND}_start"; then
+    die "$(value to) did not start. $(value from) runs again, and nothing is lost"
+  fi
+  [ "$(value back)" = backup ] || { "${KIND}_logs"; die "$(value from) does not start either. $GUIDE#when-an-upgrade-fails"; }
+  step "The database is changed already: restoring the backup of $TAKEN"
+  "${KIND}_restore" "$BACKUP" || die "that failed; the backup is $BACKUP. $GUIDE#when-an-upgrade-fails"
+  "${KIND}_start" || { "${KIND}_logs"; die "$(value from) does not start. $GUIDE#when-an-upgrade-fails"; }
+  die "$(value to) did not start. $(value from) runs again, with the data of $TAKEN"
+}
+
+main() {
+  for arg in "$@"; do
+    case "$arg" in
+      --dry-run) DRY_RUN=1 ;;
+      --yes) YES=1 ;;
+      -h | --help) say "usage: upgrade.sh [--dry-run] [--yes] [version]   $GUIDE"; exit 0 ;;
+      -*) die "unknown argument $arg" ;;
+      *) TO=$arg ;;
+    esac
+  done
+  if docker compose config --services 2>/dev/null | grep -qx "$SERVICE"; then
+    KIND=compose
+  elif systemctl cat "$SERVICE" >/dev/null 2>&1; then
+    KIND=systemd
+  else
+    die "no Compose file with $SERVICE in this folder, and no service $SERVICE. For docker run and Kubernetes see $GUIDE"
+  fi
+
+  "${KIND}_prepare"
+  "${KIND}_server" upgrade-check --help >/dev/null 2>&1 \
+    || die "$("${KIND}_server" --version) is too old for this script. Upgrade it by hand once: $GUIDE"
+  "${KIND}_check"
+  if [ "$(value back)" != dump ]; then
+    BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
+    say "Backup        $BACKUP, up to $(value need_mb) MB, not encrypted"
+    [ "$(df -Pk . | awk 'NR == 2 { print int($4 / 1024) }')" -gt "$(value need_mb)" ] || die "there is not enough space for the backup here"
+  fi
+  say "Away          from the restart until the migrations are done, usually for seconds"
+  [ "$DRY_RUN" = 0 ] || { step "Nothing was changed"; exit 0; }
+  ask
+
+  step "Getting $(value to), while $(value from) runs"
+  "${KIND}_fetch"
+  if [ -n "${BACKUP:-}" ]; then
+    step "Backing up"
+    TAKEN=$(date '+%Y-%m-%d %H:%M:%S')
+    "${KIND}_server" backup --no-encryption >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
+    mv "$BACKUP.part" "$BACKUP"
+  fi
+  step "Starting $(value to)"
+  "${KIND}_switch" new
+  "${KIND}_start" || go_back
+
+  step "$("${KIND}_server" --version) runs"
+  [ -z "${BACKUP:-}" ] || say "Delete the backup when everything works; it is not encrypted: $BACKUP"
+  say "Next, upgrade the agents: $GUIDE#upgrading-agents"
+}
+
+main "$@"

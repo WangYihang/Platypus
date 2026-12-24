@@ -172,6 +172,9 @@ secrets:
 
 ## 升级
 
+最简单的是在这个目录里运行[一条命令](upgrading.md#用一条命令升级)：它会备份、升级，新版本启动不了时自动退回。
+它只修改 `.env` 里的 `PLATYPUS_VERSION`，所以更新日志说明 Compose 文件有变化时，还要做第 2 步。手动升级的步骤：
+
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，并[备份](backup.md)服务端。
 2. 换成新版本的 `deploy/` 目录，因为配置和仪表盘可能有变化。`.env`、`secrets/` 和你自己的
    `docker-compose.override.yml` 不在 Git 里，会原样保留：

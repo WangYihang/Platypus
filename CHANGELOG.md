@@ -15,6 +15,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   old (`backup.warn_days`, 0 = never), and there is the metric
   `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
   [backing up and restoring](docs/backup.md).
+- (server) **Upgrade the server with one command** (#640), with Docker Compose or
+  systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
+  starts it, and goes back by itself when it does not start. `--dry-run` says
+  what would happen. It needs v2.1.0 or later as the version that runs. See
+  [upgrading](docs/upgrading.md#with-one-command). Releases have a signed
+  `release.json` for it, with the digests of the images.
 - (agents, web) **Stop an agent, or remove a host with its agent** (#608), in
   the menu of the host's page, or with `POST …/hosts/:hid/stop` and
   `…/remove`. It takes `hosts:manage`. A stopped agent stays stopped after a

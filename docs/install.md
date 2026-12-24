@@ -125,12 +125,13 @@ key they are lost, so keep a copy of it somewhere else:
 docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
 
-**Upgrade.** [Back up](upgrading.md) first. The file names the newest release,
-so fetch it again and start it:
+**Upgrade.** This says what will happen, and then backs up, upgrades, and goes back if
+the new version does not start ([more](upgrading.md#with-one-command)):
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
-docker compose up -d --wait
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
 ```
 
 **Remove**, all data and the key included:

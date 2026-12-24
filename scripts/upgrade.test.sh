@@ -1,0 +1,70 @@
+#!/bin/sh
+# Runs upgrade.sh against a stand-in for docker: which steps it takes when the
+# new version starts, when it does not, and when the old one needs the backup.
+set -eu
+
+SCRIPT=$(cd "$(dirname "$0")" && pwd)/upgrade.sh
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir "$T/bin" "$T/srv"
+
+# BROKEN is the version that does not start; with CONTRACT=1 the old one does
+# not either once the new one ran, until the backup is restored.
+cat >"$T/bin/docker" <<'STUB'
+#!/bin/sh
+version=${PLATYPUS_VERSION:-$(sed -n 's/^PLATYPUS_VERSION=//p' .env)}
+case "$*" in
+  "compose config --services") echo platypus-server ;;
+  "compose config --images platypus-server") echo "repo/server:${FIXED:-$version}" ;;
+  "compose ps "*) echo container ;;
+  "inspect -f {{.Image}} container") echo image ;;
+  "image inspect "*) echo repo/server@sha256:old ;;
+  "inspect -f {{.State"*) echo "${STATE:-restarting 3}" ;;
+  *"upgrade-check --help") ;;
+  *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
+  *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data ;;
+  *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
+  "compose up "*)
+    echo "up $version" >>log
+    case "$version" in
+      v2*) [ -z "${CONTRACT:-}" ] || touch changed; [ -z "${BROKEN:-}" ] ;;
+      *) [ ! -e changed ] ;;
+    esac ;;
+  *--version) echo "$version" ;;
+esac
+STUB
+chmod +x "$T/bin/docker"
+export PATH="$T/bin:$PATH"
+cd "$T/srv"
+
+# expect NAME EXIT STEPS VERSION: after a run with the arguments in ARGS.
+failed=0
+expect() {
+  rm -f log changed platypus-*
+  printf 'A=1\nPLATYPUS_VERSION=v1\nB=2' >.env
+  code=0
+  # shellcheck disable=SC2086 # several arguments
+  sh "$SCRIPT" $ARGS >out 2>&1 || code=$?
+  steps=$(paste -sd, log 2>/dev/null || true)
+  if [ "$code $steps $(cat .env)" = "$2 $3 $(printf %b "$4")" ]; then
+    echo "ok    $1"
+  else
+    echo "FAIL  $1: exit $code, steps $steps"
+    cat .env out
+    failed=1
+  fi
+}
+same='A=1\nPLATYPUS_VERSION=v1\nB=2'
+new='A=1\nB=2\nPLATYPUS_VERSION=v2@sha256:new'
+old='A=1\nB=2\nPLATYPUS_VERSION=v1@sha256:old'
+
+ARGS=--dry-run expect "dry run changes nothing" 0 "" "$same"
+ARGS="--yes v2" expect "good version" 0 "backup,up v2@sha256:new" "$new"
+ARGS=--yes BROKEN=1 expect "broken version" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
+ARGS=--yes BROKEN=1 CONTRACT=1 BACK=backup \
+  expect "broken after a contract migration" 1 "backup,up v2@sha256:new,up v1@sha256:old,restore data,up v1@sha256:old" "$old"
+ARGS=--yes BROKEN=1 CONTRACT=1 BACK=dump expect "PostgreSQL is never restored" 1 "up v2@sha256:new,up v1@sha256:old" "$old"
+ARGS=--yes BROKEN=1 STATE="running 0" expect "a long migration is not stopped" 1 "backup,up v2@sha256:new" "$new"
+ARGS=--yes NO_BACKUP=1 expect "no backup, no upgrade" 1 "backup" "$same"
+ARGS=--yes FIXED=v1 expect "fixed version in the Compose file" 1 "" "$same"
+exit "$failed"

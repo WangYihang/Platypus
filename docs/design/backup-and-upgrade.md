@@ -115,7 +115,7 @@ We take the script and keep it thin. What needs thought is a Go command of the *
 3. Say what will happen: the versions, the size and place of the backup, how long the server is away, the link to "Before you upgrade" of the release, whether going back loses data. Then ask, on the terminal. `--yes` is for people who have read `--dry-run`.
 4. Pull by digest while the old server runs.
 5. Back up with `--no-encryption`, since the KEK does not move. No password is needed.
-6. Change the version, `docker compose up -d --wait`, and compare `/api/v1/version`.
+6. Change the version, `docker compose up -d --wait`, until it is healthy.
 7. Say what is left to do: upgrade the agents.
 
 **Going back**, when 6 fails:
@@ -128,8 +128,8 @@ One small loss remains: rows that the new version wrote in a new format in that 
 - **PostgreSQL.** The script cannot restore it. It asks for a dump of your own, and never restores: if the old version refuses, it stops and says so.
 - **Long migrations.** `--wait` follows `start_period`, 30 minutes. The script does not stop a server that still migrates.
 - **Agents of a `main` build.** A tree in `/data/releases` whose version is not a release always wins, without a line in the log (tried with `main-9daf17f9`). `upgrade-check` names it and the command that deletes it. The script does not delete it.
-- **Compose files.** The script changes `.env` only. `quick/compose.yaml` has a fixed version today and gets `${PLATYPUS_VERSION:-…}`. For an older copy, `docker compose config --images` still shows the old version, and the script stops with the line to change. A checkout is not touched; if the new release changes the Compose file, the script says so.
-- **systemd.** Same steps: `install.sh` with `PLATYPUS_REQUIRE_SIGNATURE=1`, the old binary kept beside the new one, `systemctl restart`, wait for `/readyz`.
+- **Compose files.** The script changes `.env` only. `quick/compose.yaml` has a fixed version today and gets `${PLATYPUS_VERSION:-…}`. For an older copy, `docker compose config --images` still shows the old version, and the script stops with the line to change. A checkout is not touched; the guide says when to fetch the new Compose file too.
+- **systemd.** Same steps: the running server downloads the new program and checks it (`upgrade-check --save`), so OpenSSL is not needed; the old one is kept beside it, `systemctl restart`, wait for `/readyz`.
 - **Kubernetes** stays with Helm. **From v2.0.0** the first upgrade is by hand, as the old server lacks the commands.
 
 ## Notice of a new version
