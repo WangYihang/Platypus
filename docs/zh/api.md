@@ -50,10 +50,11 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 * 它能做的事，必须在它的权限范围（*scopes*）内，**并且**你在那个项目里的角色也允许。只给脚本需要的权限，
   见[所有权限](permissions.md#内置角色)。
 * 有效期是 90 天，可以另外选择，最长一年。令牌只显示一次。
+* 它不能改动你的账号：不能改密码、不能结束你的会话，也不能创建令牌或吊销别的令牌。这样的调用返回 `session_required`。
+* 它可以让自己失效，方便脚本在结束时清理：`POST /api/v1/auth/logout`。
 * 你随时可以在**账号 → 令牌**里吊销它。
 
-也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话，
-令牌不能用来创建另一个令牌。
+也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话。
 
 用户电脑上的程序也可以取得令牌，而不接触密码或会话：用户在网页界面打开**账号 → 命令行**，选择程序可以做什么，
 然后复制代码。程序在一分钟内把代码发送到 `POST /api/v1/auth/cli-codes/exchange`，请求体是 `{"code": "…"}`，
@@ -79,6 +80,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 | `manifest_not_signed` | 400 | 插件的签名没有包括 `plugin.yaml`。 | 重新给插件签名后 |
 | `unauthenticated` | 401 | 没有有效的会话或访问令牌。 | 登录后 |
 | `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
+| `session_required` | 403 | 访问令牌不能这样做，因为这会改动令牌所有者的账号。 | 登录后 |
 | `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
 | `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |
 | `canceled` | 408 | 有人取消了传输。 | 否 |
@@ -155,6 +157,7 @@ done
 | 登录失败 | 每个用户名加地址每分钟 5 次。连续失败 10 次后，这个用户名会被锁定，开始是 30 秒，最长 15 分钟。同一个地址对所有用户名合计每分钟 60 次。 |
 | 修改密码时输错当前密码 | 每个会话每分钟 5 次 |
 | 一次批量调用的主机数 | 500 |
+| 新密码 | 至少 8 个字符，否则返回 400 `invalid_argument`。以前设置的密码仍然可以使用。 |
 | 请求体的大小 | 1 MiB，或运维人员用 `--max-request-size` 设置的值；登录是 16 KiB，插件是 96 MiB，写入主机的文件没有限制。超过时返回 413 `too_large`。 |
 | 发送请求体的时间 | 30 秒，插件和文件除外。超过时返回 408 `request_timeout`。 |
 | 一条命令的运行时间 | 30 秒，可以用 `timeout_ms` 修改，最长 5 分钟 |

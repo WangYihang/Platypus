@@ -64,13 +64,14 @@ func newTestHost(t *testing.T, sup supervisor) *testHost {
 	t.Helper()
 	h := &testHost{root: t.TempDir()}
 	h.Ender = &Ender{
-		Data:         h.path("root/.platypus/agent"),
-		Program:      h.path("root/.platypus/agent/bin/platypus-agent"),
-		StartArgs:    []string{"--detach"},
-		HoldUpgrades: func() (func(), bool) { return func() {}, true },
-		DropUploads:  func() []string { return nil },
-		CloseFiles:   func() {},
-		End:          func() { h.ended = true },
+		Data:          h.path("root/.platypus/agent"),
+		Program:       h.path("root/.platypus/agent/bin/platypus-agent"),
+		StartArgs:     []string{"--detach"},
+		HoldUpgrades:  func() (func(), bool) { return func() {}, true },
+		DropUploads:   func() []string { return nil },
+		FreezePlugins: func() {},
+		CloseFiles:    func() {},
+		End:           func() { h.ended = true },
 	}
 	h.host = host{
 		home: h.path("root"), cronDir: h.path("etc/cron.d"), unitDir: h.path("etc/systemd/system"),

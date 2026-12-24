@@ -36,7 +36,7 @@ func (h *UsersHandler) WithUserChangeHook(fn func(userID string)) *UsersHandler 
 
 type createUserRequest struct {
 	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required" minLength:"8"`
 	Role     string `json:"role" binding:"required"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
@@ -167,7 +167,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Summary     Change the role or password of a user
 // @Description A new password signs the user out everywhere and revokes their tokens. The
 // @Description caller must hold every permission of the roles involved. Needs
-// @Description admin:users.
+// @Description admin:users. A personal access token cannot change its owner.
 // @ID          update_user
 // @Tags        users
 // @Accept      json
@@ -178,6 +178,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body, role or password"
 // @Failure     403 {object} deniedJSON "missing admin:users"
 // @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "the user is the last global admin"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [patch]
 func (h *UsersHandler) Update(c *gin.Context) {
@@ -200,7 +201,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 //
 // @Summary     Delete a user
 // @Description The caller must hold every permission of the roles the user has. Needs
-// @Description admin:users.
+// @Description admin:users. A personal access token cannot delete its owner.
 // @ID          delete_user
 // @Tags        users
 // @Produce     json
@@ -208,7 +209,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing admin:users"
 // @Failure     404 {object} errorJSON
-// @Failure     409 {object} errorJSON "the user is the last admin of a project"
+// @Failure     409 {object} errorJSON "the user is the last global admin, or the last admin of a project"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [delete]
 func (h *UsersHandler) Delete(c *gin.Context) {

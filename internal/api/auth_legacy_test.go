@@ -115,12 +115,12 @@ func TestBootstrap_RunsBootstrappedHook(t *testing.T) {
 	eng := gin.New()
 	eng.POST("/api/v1/auth/bootstrap", h.Bootstrap)
 	if w := jsonReq(t, eng, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
-		"secret": "wrong", "username": "alice", "password": "hunter2",
+		"secret": "wrong", "username": "alice", "password": "correct-horse",
 	}); w.Code == http.StatusOK || calls != 0 {
 		t.Fatalf("refused bootstrap: code %d, hook calls %d", w.Code, calls)
 	}
 	if w := jsonReq(t, eng, http.MethodPost, "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	}); w.Code != http.StatusOK {
 		t.Fatalf("bootstrap: %d %s", w.Code, w.Body.String())
 	}

@@ -104,7 +104,7 @@ func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Man
 	if len(perms) > 0 {
 		token = shellUserToken(t, f, perms)
 		tt.revoke = func(keep ...string) {
-			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, keep); err != nil {
+			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, keep, "projects:settings"); err != nil {
 				t.Error(err)
 			}
 		}

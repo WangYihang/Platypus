@@ -12,7 +12,7 @@ import (
 // The only admin of a project cannot be deleted, one of several and a member
 // can. Somebody else creates the project, as the foreign key on created_by
 // would stop the delete too.
-func TestDeleteKeepProjectAdmins(t *testing.T) {
+func TestDeleteKeepAdmins(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()
 	repo := db.Users()
@@ -30,7 +30,7 @@ func TestDeleteKeepProjectAdmins(t *testing.T) {
 
 	// alice is the project's only admin member: the delete is refused and
 	// she still exists.
-	if err := repo.DeleteKeepProjectAdmins(ctx, a.ID, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
 		t.Fatalf("delete last admin: got %v, want ErrLastProjectAdmin", err)
 	}
 	if _, err := repo.GetByID(ctx, a.ID); err != nil {
@@ -38,7 +38,7 @@ func TestDeleteKeepProjectAdmins(t *testing.T) {
 	}
 
 	// A non-admin member is deletable.
-	if err := repo.DeleteKeepProjectAdmins(ctx, b.ID, adminPerm); err != nil {
+	if err := repo.DeleteKeepAdmins(ctx, b.ID, adminPerm); err != nil {
 		t.Fatalf("delete non-admin member: %v", err)
 	}
 
@@ -47,20 +47,20 @@ func TestDeleteKeepProjectAdmins(t *testing.T) {
 	if err := db.Projects().AddMember(ctx, p.ID, c.ID, user.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.DeleteKeepProjectAdmins(ctx, a.ID, adminPerm); err != nil {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); err != nil {
 		t.Fatalf("delete one of two admins: %v", err)
 	}
 
 	// Deleting a user who was never there is ErrNotFound.
-	if err := repo.DeleteKeepProjectAdmins(ctx, "nope", adminPerm); !errors.Is(err, storage.ErrNotFound) {
+	if err := repo.DeleteKeepAdmins(ctx, "nope", adminPerm); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("delete missing user: got %v, want ErrNotFound", err)
 	}
 }
 
-// TestDeleteKeepProjectAdmins_AcrossProjects: a user who admins several
+// TestDeleteKeepAdmins_AcrossProjects: a user who admins several
 // projects is refused while they are the sole admin of any one of them,
 // and deletable once every such project has another admin.
-func TestDeleteKeepProjectAdmins_AcrossProjects(t *testing.T) {
+func TestDeleteKeepAdmins_AcrossProjects(t *testing.T) {
 	db := newTestDB(t)
 	ctx := context.Background()
 	repo := db.Users()
@@ -82,7 +82,7 @@ func TestDeleteKeepProjectAdmins_AcrossProjects(t *testing.T) {
 	}
 
 	// alice is still the sole admin of solo: refused.
-	if err := repo.DeleteKeepProjectAdmins(ctx, a.ID, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); !errors.Is(err, storage.ErrLastProjectAdmin) {
 		t.Fatalf("sole admin of one project: got %v, want ErrLastProjectAdmin", err)
 	}
 
@@ -90,7 +90,7 @@ func TestDeleteKeepProjectAdmins_AcrossProjects(t *testing.T) {
 	if err := db.Projects().AddMember(ctx, solo.ID, b.ID, user.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
-	if err := repo.DeleteKeepProjectAdmins(ctx, a.ID, adminPerm); err != nil {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); err != nil {
 		t.Fatalf("co-admin of every project: %v", err)
 	}
 }

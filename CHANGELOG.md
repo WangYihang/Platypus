@@ -18,6 +18,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   enrolls the host anew when the server refuses the certificate that is there.
   *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+- (agents, web) **A host whose agent was installed again can replace the old
+  one** (#624). The page of the new host offers it while a host with the same
+  machine id is offline or archived, and you choose: replace that one, which
+  keeps its id, name, tags and history, or keep both. Copies of a machine that
+  are online together are left alone. Before, the new host stayed beside the
+  old one, marked *Weak identity*. That mark now says whose machine id it is.
 - (alerts) **A webhook can send the details of a host**, so another system
   can take in a host by itself when it comes online: IP addresses, MAC address,
   tags, operating system, hardware and agent version, in `details` of a host
@@ -55,6 +61,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (security) **An access token no longer changes the account of its owner**,
+  whatever its scopes and its age: it cannot change the password, end sessions,
+  or revoke other tokens, and with `admin:users` it cannot change or delete
+  its owner. Such a call answers 403 with the new code `session_required`. Tokens
+  could never make other tokens; that answers the same code now, no longer
+  `forbidden`. Reading the lists of sessions and tokens still works, and a
+  token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
+  /api/v1/account/pat/{id}` with its own id.
+- (server) **A new password has at least 8 characters**, also when it is set
+  through the API: for a new user, a reset, a change of one's own, and the
+  first admin. A shorter one is a 400 `invalid_argument`. Passwords set before
+  go on working. A first start with a shorter
+  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` stops and says so; a server that has a
+  user starts as before.
 - (api) 29 operations that only serve pages of the web UI, such as
   `host_summary` and `preview_alert_rule`, have the mark `x-web-ui` in the API
   description. They are not among
@@ -65,6 +85,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (users) The last global admin can no longer be deleted or get another role,
+  and a role can no longer lose `projects:settings` while a project has its
+  admins through that role alone. Both answer 409 and change nothing.
 - (inventory) When a plugin was installed without a permission that it asks
   for, for example through the API without `granted_capabilities`, the pages
   with its data and the host report name the missing permission. The data
@@ -2816,7 +2839,7 @@ What to do before you upgrade, and what is new, in short:
 ### Added
 
 - **#440** MCP server for AI agents at `/api/v1/mcp`
-  ([docs/mcp.md](docs/mcp.md)). Streamable HTTP, stateless (any
+  ([docs/mcp.md](https://github.com/WangYihang/Platypus/blob/main/docs/mcp.md)). Streamable HTTP, stateless (any
   replica), authenticated with a personal access token; the token
   owner's project roles and the token's scopes apply (a token's scopes
   are capped by its owner's global role, so a global viewer's token
@@ -2830,7 +2853,7 @@ What to do before you upgrade, and what is new, in short:
   - New operation layer (`internal/operations`) with its own
     authorization layer (`internal/authz`): the REST handlers for
     these seven operations and the MCP tools call the same code. See
-    [docs/contributing/operations.md](docs/contributing/operations.md).
+    [docs/contributing/operations.md](https://github.com/WangYihang/Platypus/blob/main/docs/contributing/operations.md).
   - Behaviour changes on the REST routes moved to it (list projects,
     list/get hosts, host processes, `list_dir` and `exec` RPCs):
     calls made with a PAT are audited as the token (with its owner)

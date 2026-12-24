@@ -139,13 +139,27 @@ func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) erro
 	return expectOneRow(res)
 }
 
+// UpdateRole gives the user another role on the server, unless that
+// demotes the last global admin (ErrLastGlobalAdmin).
 func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role) error {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET role = ? WHERE id = ?`, string(role), id)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	return expectOneRow(res)
+	defer func() { _ = tx.Rollback() }()
+	if role != user.RoleAdmin {
+		if err := keepGlobalAdmin(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = ?`, string(role), id)
+	if err != nil {
+		return err
+	}
+	if err := expectOneRow(res); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (r *UserRepo) TouchLastLogin(ctx context.Context, id string) error {
@@ -165,17 +179,20 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	return expectOneRow(res)
 }
 
-// DeleteKeepProjectAdmins deletes the user, or returns ErrLastProjectAdmin
-// when some project would have nobody left with adminPerm: the memberships go
-// with the user. Check and delete are one write transaction, so that no other
+// DeleteKeepAdmins deletes the user, or returns ErrLastGlobalAdmin for the
+// server's last global admin, and ErrLastProjectAdmin when some project would
+// have nobody left with adminPerm: the memberships go with the user. Check and delete are one write transaction, so that no other
 // change comes between. ErrNotFound when there is no such user.
-func (r *UserRepo) DeleteKeepProjectAdmins(ctx context.Context, id, adminPerm string) error {
+func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if err := keepGlobalAdmin(ctx, tx, id); err != nil {
+		return err
+	}
 	// Count the projects the user is the sole admin of: they hold
 	// adminPerm there and no other member does.
 	orphaned, err := txCount(ctx, tx, `

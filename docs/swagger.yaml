@@ -133,6 +133,7 @@ definitions:
     - unavailable
     - not_configured
     - timeout
+    - session_required
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -170,6 +171,7 @@ definitions:
       CodeRateLimited: Too many requests.
       CodeRequestTimeout: The request body did not arrive in time.
       CodeScopeChangeNeedsApproval: The plugin asks for more than before (scope_change).
+      CodeSessionRequired: An access token cannot do this. Sign in with a password.
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
       CodeUnauthenticated: No valid session or access token.
@@ -197,6 +199,7 @@ definitions:
     - The server is too busy or is stopping.
     - The server is not set up for this.
     - No answer in time.
+    - An access token cannot do this. Sign in with a password.
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -228,6 +231,7 @@ definitions:
     - CodeUnavailable
     - CodeNotConfigured
     - CodeTimeout
+    - CodeSessionRequired
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -11056,6 +11060,7 @@ definitions:
   internal_api.bootstrapRequest:
     properties:
       password:
+        minLength: 8
         type: string
       secret:
         type: string
@@ -11219,6 +11224,7 @@ definitions:
   internal_api.changePasswordRequest:
     properties:
       new_password:
+        minLength: 8
         type: string
       old_password:
         type: string
@@ -11278,6 +11284,7 @@ definitions:
   internal_api.createUserRequest:
     properties:
       password:
+        minLength: 8
         type: string
       projects:
         description: |-
@@ -11705,10 +11712,11 @@ definitions:
         type: string
       conflict_host_id:
         description: |-
-          Identity conflict: set on a pending host whose agent reported the
-          machine id or fingerprint (conflict_field) of another host
+          Identity conflict: set on a host whose agent reported the machine
+          id or fingerprint (conflict_field) of another host
           (conflict_host_id) bound to a different agent. Approve makes it a
-          new host; POST .../replace lets it take that host over.
+          new host; POST .../replace lets it take that host over. A host
+          that is approved already has it only while the other is offline.
         type: string
       cpu_model:
         type: string
@@ -11756,6 +11764,11 @@ definitions:
           most about two minutes old.
         type: integer
       machine_id:
+        type: string
+      machine_id_holder:
+        description: |-
+          MachineIDHolder is the host that has the machine id which the agent of
+          this one reported. Then machine_id is absent here.
         type: string
       machine_type:
         type: string
@@ -14489,7 +14502,9 @@ paths:
       - account
   /api/v1/account/pat/{tid}:
     delete:
-      description: Also answers 204 when there is no such token.
+      description: |-
+        Also answers 204 when there is no such token. Needs a signed-in session: a
+        token can revoke only itself.
       operationId: revoke_pat
       parameters:
       - description: Token ID
@@ -14502,6 +14517,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session, nor this token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: Revoke one of your personal access tokens
@@ -14931,6 +14950,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a project would be left without an admin
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Change a role
@@ -15181,7 +15204,9 @@ paths:
       - auth
   /api/v1/auth/logout:
     post:
-      description: Revokes the token the request was made with.
+      description: |-
+        Ends the session or the personal access token the request was made with, and
+        nothing else.
       operationId: logout
       produces:
       - application/json
@@ -15197,7 +15222,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Signs out all other sessions of the caller.
+      description: Signs out all other sessions of the caller. Needs a signed-in session.
       operationId: change_password
       parameters:
       - description: The old and the new password
@@ -15216,7 +15241,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the current password is wrong
+          description: the current password is wrong, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "429":
@@ -15252,6 +15277,7 @@ paths:
       x-web-ui: true
   /api/v1/auth/sessions/{sid}:
     delete:
+      description: 'Needs a signed-in session: a personal access token cannot do this.'
       operationId: revoke_auth_session
       parameters:
       - description: token_id of the session
@@ -15264,6 +15290,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such session of the caller
           schema:
@@ -23560,10 +23590,12 @@ paths:
       consumes:
       - application/json
       description: |-
-        For a waiting host that is marked as conflicting with replace_host_id: its
-        agent takes over the id, name, tags and history of that host, the
-        certificates of the old agent are revoked, and the waiting entry goes
-        away. To keep both, approve the host. Needs hosts:manage.
+        For a host that is marked as conflicting with replace_host_id: its agent
+        takes over the id, name, tags and history of that host, the certificates
+        of the old agent are revoked, and the entry of the new host goes away.
+        If the new host works already, its sessions, recordings, transfers and jobs
+        move along, and the rest of its data is deleted; its connection closes
+        once. To keep both, approve the host. Needs hosts:manage.
       operationId: replace_host
       parameters:
       - description: Project ID
@@ -23609,7 +23641,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the hosts are not marked as conflicting
+          description: the hosts are not marked as conflicting, the host to take over
+            is online, or a bulk task is not finished
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -29236,7 +29269,7 @@ paths:
     delete:
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users.
+        admin:users. A personal access token cannot delete its owner.
       operationId: delete_user
       parameters:
       - description: User ID
@@ -29258,7 +29291,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the user is the last admin of a project
+          description: the user is the last global admin, or the last admin of a project
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -29301,7 +29334,7 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users.
+        admin:users. A personal access token cannot change its owner.
       operationId: update_user
       parameters:
       - description: User ID
@@ -29332,6 +29365,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the user is the last global admin
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

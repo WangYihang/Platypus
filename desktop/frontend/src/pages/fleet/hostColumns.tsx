@@ -109,7 +109,16 @@ export function hostColumns({
             id: "status",
             header: t("common:status.label"),
             phone: "beside",
-            cell: (h) => <HostStatus host={h} />,
+            cell: (h) => (
+                <span className="flex flex-wrap items-center gap-1">
+                    <HostStatus host={h} />
+                    {h.conflict_host_id && (
+                        <Badge tone="warning" title={t("hosts:reinstalled.badgeHint")}>
+                            {t("hosts:reinstalled.badge")}
+                        </Badge>
+                    )}
+                </span>
+            ),
             filter: { options: statusOptions(t, values?.status) },
         },
         {

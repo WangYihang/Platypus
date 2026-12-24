@@ -68,7 +68,7 @@ func publicCaller(c *gin.Context) *operations.Caller {
 type bootstrapRequest struct {
 	Secret   string `json:"secret" binding:"required"`
 	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required" minLength:"8"`
 }
 
 type loginRequest struct {
@@ -78,7 +78,7 @@ type loginRequest struct {
 
 type changePasswordRequest struct {
 	OldPassword string `json:"old_password" binding:"required"`
-	NewPassword string `json:"new_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required" minLength:"8"`
 	// RevokeTokens also revokes the caller's personal access tokens.
 	RevokeTokens bool `json:"revoke_tokens,omitempty"`
 }
@@ -206,7 +206,8 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 // Logout revokes the token the request came with. Idempotent.
 //
 // @Summary     Sign out
-// @Description Revokes the token the request was made with.
+// @Description Ends the session or the personal access token the request was made with, and
+// @Description nothing else.
 // @ID          logout
 // @Tags        auth
 // @Produce     json
@@ -226,7 +227,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // revokes the caller's personal access tokens.
 //
 // @Summary     Change your password
-// @Description Signs out all other sessions of the caller.
+// @Description Signs out all other sessions of the caller. Needs a signed-in session.
 // @ID          change_password
 // @x-web-ui    true
 // @Tags        auth
@@ -235,17 +236,18 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // @Param       body body changePasswordRequest true "The old and the new password"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or new password"
-// @Failure     403 {object} deniedJSON "the current password is wrong"
+// @Failure     403 {object} deniedJSON "the current password is wrong, or not a session"
 // @Failure     429 {object} errorJSON "too many wrong passwords; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/password [patch]
 func (h *AuthHandler) ChangePassword(c *gin.Context) {
+	caller := restCaller(c)
 	var req changePasswordRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, "%s", err)
+		writeUnparsed(c, h.ops.ChangePassword.Check(c.Request.Context(), caller, &operations.ChangePasswordRequest{}), "%s", err)
 		return
 	}
-	_, err := h.ops.ChangePassword.Do(c.Request.Context(), restCaller(c), &operations.ChangePasswordRequest{
+	_, err := h.ops.ChangePassword.Do(c.Request.Context(), caller, &operations.ChangePasswordRequest{
 		OldPassword: req.OldPassword, NewPassword: req.NewPassword, RevokeTokens: req.RevokeTokens,
 	})
 	if err != nil {
@@ -298,12 +300,14 @@ func (h *AuthHandler) ListSessions(c *gin.Context) {
 // is "not found", like a missing one.
 //
 // @Summary     Sign out one of your sessions
+// @Description Needs a signed-in session: a personal access token cannot do this.
 // @ID          revoke_auth_session
 // @x-web-ui    true
 // @Tags        auth
 // @Produce     json
 // @Param       sid path string true "token_id of the session"
 // @Success     204
+// @Failure     403 {object} deniedJSON "not a session"
 // @Failure     404 {object} errorJSON "no such session of the caller"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/sessions/{sid} [delete]

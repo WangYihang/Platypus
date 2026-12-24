@@ -167,7 +167,7 @@ func TestRoles_Update_ReplacesPermissions(t *testing.T) {
 	r, _ := db.Roles().Get(ctx, "viewer")
 	r.Description = "Edited description"
 	newPerms := []string{"hosts:read"} // shrink
-	if err := db.Roles().Update(ctx, r, newPerms); err != nil {
+	if err := db.Roles().Update(ctx, r, newPerms, "projects:settings"); err != nil {
 		t.Fatalf("Update: %v", err)
 	}
 	got, _ := db.Roles().Get(ctx, "viewer")
@@ -189,7 +189,7 @@ func TestRoles_Update_AdminRoleProtect(t *testing.T) {
 	// UPDATE — Update is implemented as a permission-set replace,
 	// which means deleting the missing rows; the trigger fires.
 	stripped := []string{"hosts:read", "hosts:exec"}
-	err := db.Roles().Update(ctx, r, stripped)
+	err := db.Roles().Update(ctx, r, stripped, "projects:settings")
 	if err == nil {
 		t.Fatal("Update admin role without admin:* succeeded; want trigger to abort")
 	}

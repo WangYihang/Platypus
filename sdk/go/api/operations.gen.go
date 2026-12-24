@@ -536,7 +536,7 @@ func (c *Client) DeleteRole(ctx context.Context, slug string) error {
 
 // DeleteUser: Delete a user
 // The caller must hold every permission of the roles the user has. Needs
-// admin:users.
+// admin:users. A personal access token cannot delete its owner.
 func (c *Client) DeleteUser(ctx context.Context, id string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id)})
 }
@@ -3087,7 +3087,8 @@ func (c *Client) Login(ctx context.Context, body *LoginRequest) (*LoginResponse,
 }
 
 // Logout: Sign out
-// Revokes the token the request was made with.
+// Ends the session or the personal access token the request was made with, and
+// nothing else.
 func (c *Client) Logout(ctx context.Context) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/auth/logout"})
 }
@@ -3363,10 +3364,12 @@ type ReplaceHostAnswer struct {
 }
 
 // ReplaceHost: Let a new host take over an old one
-// For a waiting host that is marked as conflicting with replace_host_id: its
-// agent takes over the id, name, tags and history of that host, the
-// certificates of the old agent are revoked, and the waiting entry goes
-// away. To keep both, approve the host. Needs hosts:manage.
+// For a host that is marked as conflicting with replace_host_id: its agent
+// takes over the id, name, tags and history of that host, the certificates
+// of the old agent are revoked, and the entry of the new host goes away.
+// If the new host works already, its sessions, recordings, transfers and jobs
+// move along, and the rest of its data is deleted; its connection closes
+// once. To keep both, approve the host. Needs hosts:manage.
 func (c *Client) ReplaceHost(ctx context.Context, pid string, hid string, body *ReplaceHostRequest) (*ReplaceHostAnswer, error) {
 	return call[ReplaceHostAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/replace", body: body})
 }
@@ -3434,7 +3437,8 @@ func (c *Client) RevokeIssuedCert(ctx context.Context, pid string, serial string
 }
 
 // RevokePAT: Revoke one of your personal access tokens
-// Also answers 204 when there is no such token.
+// Also answers 204 when there is no such token. Needs a signed-in session: a
+// token can revoke only itself.
 func (c *Client) RevokePAT(ctx context.Context, tid string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account/pat/" + url.PathEscape(tid)})
 }
@@ -3807,7 +3811,7 @@ func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRe
 // UpdateUser: Change the role or password of a user
 // A new password signs the user out everywhere and revokes their tokens. The
 // caller must hold every permission of the roles involved. Needs
-// admin:users.
+// admin:users. A personal access token cannot change its owner.
 func (c *Client) UpdateUser(ctx context.Context, id string, body *UpdateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "PATCH", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

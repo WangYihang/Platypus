@@ -273,7 +273,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Also answers 204 when there is no such token.",
+                "description": "Also answers 204 when there is no such token. Needs a signed-in session: a\ntoken can revoke only itself.",
                 "produces": [
                     "application/json"
                 ],
@@ -294,6 +294,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session, nor this token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -908,6 +914,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "409": {
+                        "description": "a project would be left without an admin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -1271,7 +1283,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Revokes the token the request was made with.",
+                "description": "Ends the session or the personal access token the request was made with, and\nnothing else.",
                 "produces": [
                     "application/json"
                 ],
@@ -1294,7 +1306,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Signs out all other sessions of the caller.",
+                "description": "Signs out all other sessions of the caller. Needs a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1328,7 +1340,7 @@
                         }
                     },
                     "403": {
-                        "description": "the current password is wrong",
+                        "description": "the current password is wrong, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1384,6 +1396,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Needs a signed-in session: a personal access token cannot do this.",
                 "produces": [
                     "application/json"
                 ],
@@ -1404,6 +1417,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     },
                     "404": {
                         "description": "no such session of the caller",
@@ -13751,7 +13770,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "For a waiting host that is marked as conflicting with replace_host_id: its\nagent takes over the id, name, tags and history of that host, the\ncertificates of the old agent are revoked, and the waiting entry goes\naway. To keep both, approve the host. Needs hosts:manage.",
+                "description": "For a host that is marked as conflicting with replace_host_id: its agent\ntakes over the id, name, tags and history of that host, the certificates\nof the old agent are revoked, and the entry of the new host goes away.\nIf the new host works already, its sessions, recordings, transfers and jobs\nmove along, and the rest of its data is deleted; its connection closes\nonce. To keep both, approve the host. Needs hosts:manage.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13825,7 +13844,7 @@
                         }
                     },
                     "409": {
-                        "description": "the hosts are not marked as conflicting",
+                        "description": "the hosts are not marked as conflicting, the host to take over is online, or a bulk task is not finished",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21600,7 +21619,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users.",
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner.",
                 "produces": [
                     "application/json"
                 ],
@@ -21635,7 +21654,7 @@
                         }
                     },
                     "409": {
-                        "description": "the user is the last admin of a project",
+                        "description": "the user is the last global admin, or the last admin of a project",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21648,7 +21667,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users.",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -21699,6 +21718,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user is the last global admin",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21926,6 +21951,7 @@
                 "unavailable",
                 "not_configured",
                 "timeout",
+                "session_required",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -21962,6 +21988,7 @@
                 "CodeRateLimited": "Too many requests.",
                 "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
                 "CodeUnauthenticated": "No valid session or access token.",
@@ -21990,6 +22017,7 @@
                 "The server is too busy or is stopping.",
                 "The server is not set up for this.",
                 "No answer in time.",
+                "An access token cannot do this. Sign in with a password.",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -22022,6 +22050,7 @@
                 "CodeUnavailable",
                 "CodeNotConfigured",
                 "CodeTimeout",
+                "CodeSessionRequired",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",
@@ -36492,7 +36521,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "secret": {
                     "type": "string"
@@ -36701,7 +36731,8 @@
             ],
             "properties": {
                 "new_password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "old_password": {
                     "type": "string"
@@ -36785,7 +36816,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "projects": {
                     "description": "Projects are the user's roles in single projects. The user is\ncreated with all of them or not at all.",
@@ -37389,7 +37421,7 @@
                     ]
                 },
                 "conflict_host_id": {
-                    "description": "Identity conflict: set on a pending host whose agent reported the\nmachine id or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over.",
+                    "description": "Identity conflict: set on a host whose agent reported the machine\nid or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
                     "type": "string"
                 },
                 "cpu_model": {
@@ -37442,6 +37474,10 @@
                     "type": "integer"
                 },
                 "machine_id": {
+                    "type": "string"
+                },
+                "machine_id_holder": {
+                    "description": "MachineIDHolder is the host that has the machine id which the agent of\nthis one reported. Then machine_id is absent here.",
                     "type": "string"
                 },
                 "machine_type": {

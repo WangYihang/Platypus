@@ -149,10 +149,11 @@ const (
 	// token) or asks for nothing secret. It is still an explicit
 	// action, declared by the operation, never a default.
 	Public Action = "public"
-	// IssueToken mints a personal access token for oneself. Only a
-	// signed-in user may (a browser session): a token cannot mint
-	// further tokens.
-	IssueToken Action = "account:issue_token"
+	// ChangeAccount changes the caller's own account: the password, the
+	// sessions, the personal access tokens. It needs no permission, but a
+	// browser session: whoever finds a token must not be able to make
+	// another one, or to lock its owner out.
+	ChangeAccount Action = "account:change"
 	// HostsEnroll issues, lists and revokes a project's enrollment
 	// tokens and install links, and manages its enrollment presets.
 	HostsEnroll Action = "hosts:enroll"
@@ -338,6 +339,9 @@ type Resource struct {
 	// global admin. As one passes every project check, only a global
 	// admin may do it.
 	OverGlobalAdmin bool
+	// Account is the user whose account a Server action changes. A token
+	// may not change its owner's this way either (ChangeAccount).
+	Account string
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -367,7 +371,14 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
+	// ErrSessionRequired is the ErrForbidden of a token that would change
+	// its owner's account.
+	ErrSessionRequired = fmt.Errorf("%w: needs a browser session", ErrForbidden)
 )
+
+func denyAccount() error {
+	return deny(ErrSessionRequired, "an access token cannot change the account of its owner: sign in to do this")
+}
 
 // Denied is the error Authorize returns: one of the sentinel errors
 // above plus a message for the client.
@@ -420,7 +431,7 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if err := ownsPersonal(p, res); err != nil {
 		return err
 	}
-	if action == Authenticated || action == IssueToken {
+	if action == Authenticated || action == ChangeAccount {
 		return nil
 	}
 	return a.userAllows(ctx, p, action, res)
@@ -435,6 +446,9 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 	if res.Server {
 		if err := a.serverAllows(ctx, p, action); err != nil {
 			return err
+		}
+		if p.Token && res.Account == p.UserID {
+			return denyAccount()
 		}
 		return a.holdsServerGrants(ctx, p, res)
 	}
@@ -646,8 +660,8 @@ func CheckScope(p *Principal, action Action) error {
 	if agentAction(action) {
 		return deny(ErrForbidden, "only agents may %s", action)
 	}
-	if action == IssueToken && (p.Token || p.Grant != nil) {
-		return deny(ErrForbidden, "PAT issuance requires a human session")
+	if action == ChangeAccount && p.Token {
+		return denyAccount()
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -664,7 +678,7 @@ func CheckScope(p *Principal, action Action) error {
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
 func scoped(action Action) bool {
-	return action != Authenticated && action != Public && action != IssueToken
+	return action != Authenticated && action != Public && action != ChangeAccount
 }
 
 // Can is Authorize as a yes/no answer for decisions that shape a

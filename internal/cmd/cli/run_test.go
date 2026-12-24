@@ -72,6 +72,7 @@ func TestExitCodes(t *testing.T) {
 		"wrong value":     {"http://localhost", []string{"-D", "x"}, exitUsage, "usage", "no port"},
 		"server":          {"http://example.com", []string{"-D", "0"}, exitUsage, "usage", "https://"},
 		"unauthenticated": {refused(401, "unauthenticated"), []string{"-D", "0"}, exitRefused, "unauthenticated", "platypus-cli login"},
+		"account":         {refused(403, "session_required"), []string{"-D", "0"}, exitRefused, "session_required", "because"},
 		"forbidden":       {refused(403, "forbidden"), []string{"-D", "0"}, exitRefused, "forbidden", "no ?[31mbecause"},
 		"not found":       {refused(404, "not_found"), []string{"-D", "0"}, exitNotFound, "not_found", "because"},
 		"no project":      {refused(404, "not_found"), []string{"-D", "0", "--project", "x"}, exitNotFound, "not_found", `"x"`},

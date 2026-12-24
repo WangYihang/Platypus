@@ -12,11 +12,26 @@ import (
 // host it was asked to replace.
 var ErrNoHostConflict = errors.New("host does not conflict with that host")
 
+// Why a working host cannot replace another one now.
+var (
+	ErrReplacedOnline = errors.New("the host to replace is online")
+	ErrHostInTask     = errors.New("a bulk task is not finished on the host")
+)
+
+// HostReplace asks for ReplaceWithConflicting.
+type HostReplace struct {
+	ConflictingID, TargetID string
+	ByUser, Reason          string
+	At                      time.Time
+	// OnlineSince: a host seen after it is online.
+	OnlineSince time.Time
+}
+
 // HostReplacement is the outcome of ReplaceWithConflicting.
 type HostReplacement struct {
 	// Host is the replaced host as it is now, bound to the new agent.
 	Host *Host
-	// RemovedHostID is the conflicting pending row, now deleted.
+	// RemovedHostID is the conflicting row, now deleted.
 	RemovedHostID string
 	// OldAgentID is the agent the host was bound to ("" for none);
 	// NewAgentID the one it is bound to now.
@@ -32,21 +47,27 @@ type HostReplacement struct {
 // approved and un-archived and keeps the rest, and the old agent's live
 // certificates are revoked.
 //
-// The caller closes the old agent's link. ErrNotFound when either row is
+// The caller closes the links of both agents. ErrNotFound when either row is
 // missing or they are in different projects; ErrNoHostConflict when
-// conflictingID is not marked as conflicting with targetID.
-func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, conflictingID, targetID, byUser, reason string, at time.Time) (*HostReplacement, error) {
+// conflictingID is not marked as conflicting with targetID; for a conflicting
+// host that works already, also ErrReplacedOnline and ErrHostInTask.
+func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) (*HostReplacement, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	pending, target, err := conflictPair(ctx, tx, conflictingID, targetID)
+	pending, target, err := conflictPair(ctx, tx, req.ConflictingID, req.TargetID)
 	if err != nil {
 		return nil, err
 	}
-	at = at.UTC()
+	if pending.ApprovalStatus == HostApprovalApproved {
+		if err := handOver(ctx, tx, pending, target, req.OnlineSince); err != nil {
+			return nil, err
+		}
+	}
+	at := req.At.UTC()
 	// Delete first: agent_id is unique.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM hosts WHERE id = ?`, pending.ID); err != nil {
 		return nil, err
@@ -65,10 +86,10 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, conflictingID, ta
 		nullIfEmpty(pending.BuildVersion), nullIfEmpty(pending.BuildCommit),
 		nullIfEmpty(pending.BuildDate), nullIfUint32(pending.ProtocolVersion),
 		laterOf(pending.LastSeenAt, target.LastSeenAt),
-		at, byUser, nullIfEmpty(reason), target.ID); err != nil {
+		at, req.ByUser, nullIfEmpty(req.Reason), target.ID); err != nil {
 		return nil, err
 	}
-	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, byUser, "host replaced by a newly enrolled agent", at)
+	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, req.ByUser, "host replaced by a newly enrolled agent", at)
 	if err != nil {
 		return nil, err
 	}
@@ -83,6 +104,34 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, conflictingID, ta
 		Host: after, RemovedHostID: pending.ID,
 		OldAgentID: target.AgentID, NewAgentID: pending.AgentID, RevokedCerts: revoked,
 	}, nil
+}
+
+// handOver gives target what people did on h, which works already: sessions,
+// recordings, transfers and jobs, which go on under target. What the agent
+// collected goes with h.
+func handOver(ctx context.Context, tx *sql.Tx, h, target *Host, onlineSince time.Time) error {
+	if target.OnlineSince(onlineSince) {
+		return ErrReplacedOnline
+	}
+	var tasks int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM bulk_task_hosts
+		WHERE agent_id = ? AND state IN (`+activeBulkStates+`)`, h.AgentID).Scan(&tasks); err != nil {
+		return err
+	}
+	if tasks > 0 {
+		return ErrHostInTask
+	}
+	for _, move := range []string{
+		`UPDATE sessions SET host_id = ? WHERE host_id = ?`,
+		`UPDATE terminal_recordings SET host_id = ? WHERE host_id = ?`,
+		`UPDATE file_transfers SET host_id = ? WHERE host_id = ?`,
+		`UPDATE resumable_jobs SET host_id = ? WHERE host_id = ?`,
+	} {
+		if _, err := tx.ExecContext(ctx, move, target.ID, h.ID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // conflictPair loads the conflicting row and the host it names.

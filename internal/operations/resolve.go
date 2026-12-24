@@ -351,6 +351,7 @@ func (s *Service) resolveGrants(ctx context.Context, res *authz.Resource, g *Gra
 		return nil
 	}
 	res.OverGlobalAdmin = g.EditedRole == "" && slices.Contains(roles, string(user.RoleAdmin))
+	res.Account = g.UserRole
 	res.ProjectGrants, err = s.projectGrants(ctx, res.Grants, g)
 	return err
 }

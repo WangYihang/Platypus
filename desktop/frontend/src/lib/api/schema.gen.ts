@@ -1656,7 +1656,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -3169,10 +3169,11 @@ export interface HostResponse {
     chassis_type?: string;
     conflict_field?: "machine_id" | "fingerprint";
     /**
-     * Identity conflict: set on a pending host whose agent reported the
-     * machine id or fingerprint (conflict_field) of another host
+     * Identity conflict: set on a host whose agent reported the machine
+     * id or fingerprint (conflict_field) of another host
      * (conflict_host_id) bound to a different agent. Approve makes it a
-     * new host; POST .../replace lets it take that host over.
+     * new host; POST .../replace lets it take that host over. A host
+     * that is approved already has it only while the other is offline.
      */
     conflict_host_id?: string;
     cpu_model?: string;
@@ -3210,6 +3211,11 @@ export interface HostResponse {
      */
     latency_ms?: number;
     machine_id?: string;
+    /**
+     * MachineIDHolder is the host that has the machine id which the agent of
+     * this one reported. Then machine_id is absent here.
+     */
+    machine_id_holder?: string;
     machine_type?: string;
     mem_total_bytes?: number;
     num_cpu?: number;

@@ -1566,6 +1566,7 @@ const (
 	CodeUnavailable              Code = "unavailable"                 // The server is too busy or is stopping.
 	CodeNotConfigured            Code = "not_configured"              // The server is not set up for this.
 	CodeTimeout                  Code = "timeout"                     // No answer in time.
+	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
 	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
 	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
 	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
@@ -3067,10 +3068,11 @@ type HostResponse struct {
 	ChassisType    string `json:"chassis_type,omitzero"`
 	// One of: machine_id, fingerprint
 	ConflictField string `json:"conflict_field,omitzero"`
-	// Identity conflict: set on a pending host whose agent reported the
-	// machine id or fingerprint (conflict_field) of another host
+	// Identity conflict: set on a host whose agent reported the machine
+	// id or fingerprint (conflict_field) of another host
 	// (conflict_host_id) bound to a different agent. Approve makes it a
-	// new host; POST .../replace lets it take that host over.
+	// new host; POST .../replace lets it take that host over. A host
+	// that is approved already has it only while the other is offline.
 	ConflictHostID string `json:"conflict_host_id,omitzero"`
 	CPUModel       string `json:"cpu_model,omitzero"`
 	CurrentUser    string `json:"current_user,omitzero"`
@@ -3097,11 +3099,14 @@ type HostResponse struct {
 	// milliseconds, measured on the link with every heartbeat. Absent
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
-	LatencyMs     int64  `json:"latency_ms,omitzero"`
-	MachineID     string `json:"machine_id,omitzero"`
-	MachineType   string `json:"machine_type,omitzero"`
-	MemTotalBytes int64  `json:"mem_total_bytes,omitzero"`
-	NumCPU        int64  `json:"num_cpu,omitzero"`
+	LatencyMs int64  `json:"latency_ms,omitzero"`
+	MachineID string `json:"machine_id,omitzero"`
+	// MachineIDHolder is the host that has the machine id which the agent of
+	// this one reported. Then machine_id is absent here.
+	MachineIDHolder string `json:"machine_id_holder,omitzero"`
+	MachineType     string `json:"machine_type,omitzero"`
+	MemTotalBytes   int64  `json:"mem_total_bytes,omitzero"`
+	NumCPU          int64  `json:"num_cpu,omitzero"`
 	// Online: approved, seen within hostOnlineWindow and with a link of
 	// its agent open (operations.HostOnline), when the
 	// response was made.

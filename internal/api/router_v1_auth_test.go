@@ -33,7 +33,7 @@ func TestRegisterV1AuthRoutes_BootstrapLoginList(t *testing.T) {
 	RegisterV1AuthRoutes(engine, authH, usersH, rbac)
 
 	w := probeReqWithPath(engine, "POST", "/api/v1/auth/bootstrap", "", map[string]string{
-		"secret": "seekret", "username": "root", "password": "pw",
+		"secret": "seekret", "username": "root", "password": "correct-horse",
 	})
 	if w.Code != http.StatusOK {
 		t.Fatalf("bootstrap: status=%d body=%s", w.Code, w.Body.String())

@@ -132,7 +132,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "2617d97c0d1d66a9",
+    "hash": "ae62df432cdb7a81",
     "date": "2026-12-24"
   },
   "docs/zh/alert-webhook.md": {
@@ -144,7 +144,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "84516e3e86d78963",
+    "hash": "a20af0e6638c1515",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
@@ -184,7 +184,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {
-    "hash": "01c7e74040a9811b",
+    "hash": "265426c40f8ef783",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -264,7 +264,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "fa5826ed3f493deb",
+    "hash": "c76ec0327cd94966",
     "date": "2026-12-24"
   }
 }

@@ -59,11 +59,13 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
   [all permissions](permissions.md#built-in-roles).
 * It is valid for 90 days unless you choose otherwise, at most a year. It is
   shown once.
+* It cannot change your account: not the password, not your sessions, and it
+  cannot make or revoke another token. Such a call answers `session_required`.
+* It can end itself, for a script that cleans up: `POST /api/v1/auth/logout`.
 * You can revoke it at any time under **Account → Tokens**.
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
-`scopes` and `ttl_seconds`. That takes the session of a signed-in user: a token
-cannot make another one.
+`scopes` and `ttl_seconds`. That takes the session of a signed-in user.
 
 A program on the user's computer gets a token without seeing the password or the
 session: the user opens **Account → Command line** in the web UI, chooses what
@@ -95,6 +97,7 @@ Every error is JSON with two fields that are always there:
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner. | after signing in |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |
@@ -178,6 +181,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Hosts in one bulk call | 500 |
+| A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
 | Time to send a request body | 30 seconds, except for a plugin or a file. Then the answer is a 408 `request_timeout`. |
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |

@@ -398,7 +398,8 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
-		if k := KindOf(err); k == apierror.CodeForbidden || k == apierror.CodeUnauthenticated {
+		switch KindOf(err) {
+		case apierror.CodeForbidden, apierror.CodeSessionRequired, apierror.CodeUnauthenticated:
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()

@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import Mono from "../../components/Mono";
+import RelativeTime from "../../components/RelativeTime";
 import { Host, getHost, replaceHost } from "../../lib/api";
 import { qk } from "../../lib/queryKeys";
 import {
@@ -14,34 +16,58 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Badge } from "@/components/ui/badge";
+import { useCurrentProject } from "@/layout/ProjectShell";
+import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
 import { type T, useT, word } from "@/i18n";
 import Trans from "@/i18n/Trans";
+
+import { useApprovalMutations } from "./useApprovalMutations";
 
 // An identity conflict: the agent of a pending host reported the
 // machine id or fingerprint of another host that is bound to a
 // different agent. The server never moves that host to the new agent
 // on its own (anyone holding an enrollment token could claim it); the
 // admin decides, approving the pending host as a new host or letting it
-// replace the existing one (the machine reinstalled its agent).
+// replace the existing one (the machine reinstalled its agent). A host
+// that works already is asked about too, while the other one is offline.
 
 const fieldLabel = (t: T, host: Host) =>
     word("hosts:conflict.field", host.conflict_field ?? "", t("hosts:conflict.identity"));
 
 // useConflictTarget loads the host a pending host conflicts with, for
 // its name. Disabled (and so harmless) for hosts without a conflict.
-function useConflictTarget(host: Host) {
-    const id = host.conflict_host_id ?? "";
+const useConflictTarget = (host: Host) => useHost(host.project_id, host.conflict_host_id ?? "");
+
+function useHost(projectID: string, id: string) {
     return useQuery({
-        queryKey: qk.host(host.project_id, id),
-        queryFn: () => getHost(host.project_id, id),
+        queryKey: qk.host(projectID, id),
+        queryFn: () => getHost(projectID, id),
         enabled: id !== "",
         staleTime: 30_000,
     });
+}
+
+// MachineIDHolder says that the agent did report a machine id, and which host
+// has it. Undefined name: the reader may not see that host.
+export function MachineIDHolder({ host }: { host: Host }) {
+    const t = useT();
+    const { slug } = useCurrentProject();
+    const id = host.machine_id_holder ?? "";
+    const holder = useHost(host.project_id, id);
+    if (!holder.data) return <>{t("hosts:reinstalled.idOfAnother")}</>;
+    return (
+        <Trans
+            k="hosts:reinstalled.idOfHost"
+            values={{ host: hostName(holder.data) }}
+            parts={{ name: <Link to={hostHref(slug, id)} className="underline underline-offset-2" /> }}
+        />
+    );
 }
 
 // ConflictBadge is the "machine id matches host X" marker on a pending
@@ -70,19 +96,21 @@ interface DecisionProps {
     onOpenChange: (open: boolean) => void;
     // onApproveNew approves the pending host as a host of its own.
     onApproveNew: () => void;
+    onReplaced?: () => void;
     reason?: string;
 }
 
 // ConflictDecisionDialog is what Approve opens for a conflicting
 // host: approve it as a new host, or replace the host it conflicts
 // with. A choice of two, so it is not a ConfirmDialog.
-export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew, reason = "" }: DecisionProps) {
+export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew, onReplaced, reason = "" }: DecisionProps) {
     const t = useT();
     const qc = useQueryClient();
     const target = useConflictTarget(host);
     const targetID = host.conflict_host_id ?? "";
     const name = target.data ? hostName(target.data) : targetID.slice(0, 8);
     const field = fieldLabel(t, host);
+    const works = host.approval_status === "approved";
     const replaceMu = useMutation({
         mutationFn: () => replaceHost(host.project_id, host.id, targetID, reason),
         onSuccess: () => {
@@ -92,6 +120,7 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
             void qc.invalidateQueries({ queryKey: qk.pendingHostsCount(host.project_id) });
             void qc.invalidateQueries({ queryKey: qk.host(host.project_id, targetID) });
             onOpenChange(false);
+            onReplaced?.();
         },
     });
 
@@ -100,14 +129,21 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
             <DialogContent data-testid="host-conflict-dialog">
                 <DialogHeader>
                     <DialogTitle>
-                        {host.hostname
+                        {works
+                            ? t("hosts:reinstalled.title")
+                            : host.hostname
                             ? t("hosts:conflict.title", { host: host.hostname, field, other: name })
                             : t("hosts:conflict.titleUnnamed", { field, other: name })}
                     </DialogTitle>
-                    <DialogDescription>
-                        <Trans k="hosts:conflict.why" values={{ host: name, field }} parts={{ name: <Mono /> }} />
+                    <DialogDescription className={works ? "text-left" : undefined}>
+                        <Trans
+                            k={works ? "hosts:reinstalled.again" : "hosts:conflict.why"}
+                            values={{ host: name, field }}
+                            parts={{ name: <Mono />, strong: <strong className="font-medium text-text-primary" /> }}
+                        />
                     </DialogDescription>
                 </DialogHeader>
+                {works && <Consequences host={host} />}
                 <InlineError error={replaceMu.error} />
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -121,7 +157,7 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
                             onApproveNew();
                         }}
                     >
-                        {t("hosts:conflict.approveNew")}
+                        {t(works ? "hosts:reinstalled.keep" : "hosts:conflict.approveNew")}
                     </Button>
                     <Button
                         variant="destructive"
@@ -129,11 +165,71 @@ export function ConflictDecisionDialog({ host, open, onOpenChange, onApproveNew,
                         loading={replaceMu.isPending}
                         onClick={() => replaceMu.mutate()}
                     >
-                        {t("hosts:conflict.replace", { host: name })}
+                        {works ? t("hosts:reinstalled.replace") : t("hosts:conflict.replace", { host: name })}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+    );
+}
+
+function Consequences({ host }: { host: Host }) {
+    const t = useT();
+    const parts = {
+        strong: <strong className="font-medium text-text-primary" />,
+        time: <RelativeTime value={host.first_seen_at} />,
+    };
+    return (
+        <div className="space-y-3 text-sm text-text-secondary">
+            <p>
+                <Trans k="hosts:reinstalled.copy" parts={parts} />
+            </p>
+            <p>
+                <Trans k="hosts:reinstalled.lost" parts={parts} />
+            </p>
+            <p>{t("hosts:reinstalled.claim")}</p>
+        </div>
+    );
+}
+
+// Reinstalled is the notice on the page of a working host that may be another
+// one, installed again. The server sends the mark only while that one is
+// offline.
+export function Reinstalled({ host, canDecide }: { host: Host; canDecide: boolean }) {
+    const t = useT();
+    const navigate = useNavigate();
+    const project = useCurrentProject();
+    const target = useConflictTarget(host);
+    const { approveMu } = useApprovalMutations(host.project_id);
+    const [choosing, setChoosing] = useState(false);
+    if (!target.data) return null;
+    const other = target.data;
+    return (
+        <Alert
+            tone="warning"
+            data-testid="host-reinstalled"
+            title={t("hosts:reinstalled.banner", { host: hostName(other) })}
+            action={
+                canDecide && (
+                    <Button size="sm" variant="outline" loading={approveMu.isPending} onClick={() => setChoosing(true)}>
+                        {t("hosts:reinstalled.choose")}
+                    </Button>
+                )
+            }
+        >
+            <Trans
+                k={canDecide ? "hosts:reinstalled.bannerYours" : "hosts:reinstalled.bannerWhy"}
+                values={{ host: hostName(other) }}
+                parts={{ name: <Mono />, time: <RelativeTime value={other.last_seen_at} /> }}
+            />
+            <ConflictDecisionDialog
+                host={host}
+                open={choosing}
+                onOpenChange={setChoosing}
+                onApproveNew={() => approveMu.mutate({ hid: host.id, reason: "", kept: true })}
+                onReplaced={() => navigate(hostHref(project.slug, other.id), { replace: true })}
+            />
+        </Alert>
     );
 }
 

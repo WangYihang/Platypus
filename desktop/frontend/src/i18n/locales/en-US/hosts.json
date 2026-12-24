@@ -147,6 +147,24 @@
         "approveNew": "Approve as a new host",
         "replace": "Replace {{host}}"
     },
+    "reinstalled": {
+        "idOfHost": "Reported, but it is that of host <name>{{host}}</name>",
+        "idOfAnother": "Reported, but it is that of another host",
+        "badge": "Installed again?",
+        "badgeHint": "It has the machine id of a host that is offline. Open it to decide.",
+        "banner": "This may be your host {{host}}, installed again",
+        "bannerWhy": "Both have the same machine id, and the old host <name>{{host}}</name> was last seen <time/>. Someone who manages hosts can let this one replace it, or keep both.",
+        "bannerYours": "Both have the same machine id, and the old host <name>{{host}}</name> was last seen <time/>. Let this one replace it, or keep both.",
+        "choose": "Choose…",
+        "title": "Was the agent installed again, or is this a copy?",
+        "again": "<strong>The same machine, with the agent installed again:</strong> replace the old host <name>{{host}}</name>. The old host keeps its id, name, tags and history and gets this agent.",
+        "copy": "<strong>A copy of that machine</strong>, such as a cloned virtual machine or a restored image: keep both. You are not asked again.",
+        "lost": "If you replace the old host, the sessions, recordings and transfers of this one move to it. The tags and notes of this one, and what was collected since it was added (<time/>), are deleted. Open terminals and transfers end.",
+        "claim": "Whoever has an enrollment token can claim any machine id. Replace only a machine that you know was installed again.",
+        "keep": "Keep both",
+        "kept": "Both hosts stay",
+        "replace": "Replace the old host"
+    },
     "pending": {
         "enrolled": "Enrolled <time/>",
         "more": "{{n}} more waiting for approval",

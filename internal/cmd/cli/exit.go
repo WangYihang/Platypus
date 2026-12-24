@@ -112,7 +112,7 @@ func classify(err error) (exit int, code string) {
 
 func apiExit(code api.Code) int {
 	switch code {
-	case api.CodeUnauthenticated, api.CodeForbidden:
+	case api.CodeUnauthenticated, api.CodeForbidden, api.CodeSessionRequired:
 		return exitRefused
 	case api.CodeNotFound:
 		return exitNotFound

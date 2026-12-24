@@ -16,8 +16,14 @@ role's permissions under *Admin → Access control*.
   password of a user or a user needs every permission of the roles
   involved, in each project concerned. Only a global admin makes or
   changes a global admin.
+- **The last admin stays.** The last global admin cannot be deleted or get
+  another role. A project keeps at least one member with
+  `projects:settings`: the last one cannot be removed, get another role or
+  be deleted, and their role cannot lose that permission.
 - A **personal access token** can do only what its scopes list, and
-  only where its owner's role allows it.
+  only where its owner's role allows it. It never changes its owner's
+  account: password, sessions, tokens, role. That needs a browser session
+  (403, `session_required`). It can only end itself.
 - A refused call answers 403 and names the missing permission
   (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
   unless the caller is not in the project at all.
@@ -138,8 +144,8 @@ example `command.exec.bulk`, `service.control.bulk` or
 A new user:
 
 1. Open *Admin → Users* and choose **New user**.
-2. Enter a name and a first password. Leave the global role at **Viewer**:
-   by itself it shows no project.
+2. Enter a name and a first password of at least 8 characters. Leave the
+   global role at **Viewer**: by itself it shows no project.
 3. Under *Projects* choose **Add project**, then the project and the role
    in it. Repeat for more projects.
 4. **Create**. The user and all of their projects are saved together, or

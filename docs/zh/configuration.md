@@ -135,7 +135,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--dev` | `PLATYPUS_DEV` |  | 开发模式：接受跨域的 WebSocket 连接（Vite 开发服务器），CA 的密钥使用 &lt;data-dir&gt;/ca.kek，并自动查找 &lt;data-dir&gt;/plugin-marketplace/index.json。绝不要在生产环境里开启。 |
 | `--system-plugins-custom-key` | `PLATYPUS_SYSTEM_PLUGINS_CUSTOM_KEY` |  | &lt;data-dir&gt;/system-plugins/ 里可以放替换用的系统插件。如果其中的 publisher.pub 和服务端、agent 内置的系统发布者密钥不同，设置这一项才会接受。没有设置时，服务端遇到这样的替换会拒绝启动，这样，别人放到数据卷上的密钥就不会悄悄变成所有 agent 安装系统插件时信任的密钥。用这份源码构建的 agent 固定了内置密钥的 ID，所以自定义的密钥要有自己的 key id。用内置密钥签名的替换不需要设置这一项。 |
 | `--bootstrap-admin-username` | `PLATYPUS_BOOTSTRAP_ADMIN_USERNAME` |  | 还没有任何真人用户时，在启动时创建的第一个管理员的用户名。要和 --bootstrap-admin-password（或 -file）一起设置。这样就不用在网页界面里创建第一个管理员；已有的管理员不会被修改。 |
-| `--bootstrap-admin-password` | `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` |  | **机密信息** 启动时创建的第一个管理员的密码。只有用户表里还没有真人账号时才会用到；之后重启不会重置已有用户的密码。 |
+| `--bootstrap-admin-password` | `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` |  | **机密信息** 启动时创建的第一个管理员的密码，至少 8 个字符。只有用户表里还没有真人账号时才会用到；之后重启不会重置已有用户的密码。 |
 | `--bootstrap-admin-password-file` | `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE` |  | 从这个文件读取 --bootstrap-admin-password（去掉末尾的换行），例如 Docker 或 Kubernetes 的 secret。不能和 --bootstrap-admin-password 同时设置。 |
 | `--bootstrap-project` | `PLATYPUS_BOOTSTRAP_PROJECT` |  | 启动时创建的项目的 slug，不存在时才创建；已有相同 slug 的项目时，直接使用它。留空时，启动时注册的注册令牌使用内置的默认项目（id 是 "default"）。 |
 | `--bootstrap-project-name` | `PLATYPUS_BOOTSTRAP_PROJECT_NAME` |  | --bootstrap-project 创建的项目的显示名称。默认与 slug 相同。项目已经存在时忽略。 |
