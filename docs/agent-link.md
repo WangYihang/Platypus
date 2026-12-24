@@ -216,6 +216,7 @@ activity log.
 for an agent of the install command it deletes the file `stopped` in the data
 directory and starts the agent, for a service it is
 `systemctl enable --now` or `Start-Service`. A new install command does it too.
+While the file `stopped` is there, the service fails to start.
 
 **What the agent deletes**: its program, identity, settings, plugins and logs in
 its data directory; its job in `/etc/cron.d`; `~/.platypus/proof.json`; and its
