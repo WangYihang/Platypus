@@ -90,6 +90,16 @@ type HostContainerImages struct {
 	Cut        *InventoryCut             `json:"cut,omitempty"`
 }
 
+// ContainersRefreshRequest asks for a collection of a host's containers.
+type ContainersRefreshRequest struct {
+	HostTarget
+	// Opened: a page that was opened asks, not the person. Not for MCP, which
+	// has no pages.
+	Opened bool `json:"-"`
+}
+
+func (r *ContainersRefreshRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
+
 // ContainersRefreshed sums up a collection.
 type ContainersRefreshed struct {
 	InventoryHead
@@ -261,7 +271,10 @@ func (s *Service) listHostContainerImages(ctx context.Context, c *Call, req *Con
 	return out, nil
 }
 
-func (s *Service) refreshHostContainers(ctx context.Context, c *Call, _ *RefreshRequest) (*ContainersRefreshed, error) {
+func (s *Service) refreshHostContainers(ctx context.Context, c *Call, req *ContainersRefreshRequest) (*ContainersRefreshed, error) {
+	if req.Opened {
+		c.skipAudit() // Looking at a page is no action of the person.
+	}
 	if err := s.collectTarget(ctx, c); err != nil {
 		return nil, err
 	}

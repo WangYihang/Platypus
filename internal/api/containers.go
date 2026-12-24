@@ -13,6 +13,10 @@ func registerContainersRoutes(g *gin.RouterGroup, h *HostsHandler) {
 	g.GET("/hosts/:hid/containers/list", h.ListHostContainers)
 	g.GET("/hosts/:hid/containers/images", h.ListHostContainerImages)
 	g.POST("/hosts/:hid/containers/refresh", h.RefreshHostContainers)
+	g.GET("/hosts/:hid/containers/:cid/logs", h.GetContainerLogs)
+	g.POST("/hosts/:hid/containers/:cid/start", h.StartContainer)
+	g.POST("/hosts/:hid/containers/:cid/stop", h.StopContainer)
+	g.POST("/hosts/:hid/containers/:cid/restart", h.RestartContainer)
 }
 
 // GetHostContainers handles GET /projects/:pid/hosts/:hid/containers.
@@ -109,8 +113,9 @@ func (h *HostsHandler) ListHostContainerImages(c *gin.Context) {
 // @ID          refresh_host_containers
 // @Tags        inventory
 // @Produce     json
-// @Param       pid path string true "Project ID"
-// @Param       hid path string true "Host ID"
+// @Param       pid    path  string true  "Project ID"
+// @Param       hid    path  string true  "Host ID"
+// @Param       opened query bool   false "A page that was opened asks: no row in the activity log"
 // @Success     200 {object} operations.ContainersRefreshed
 // @Failure     403 {object} deniedJSON "missing inventory:refresh"
 // @Failure     404 {object} errorJSON
@@ -120,6 +125,6 @@ func (h *HostsHandler) ListHostContainerImages(c *gin.Context) {
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/containers/refresh [post]
 func (h *HostsHandler) RefreshHostContainers(c *gin.Context) {
 	res, err := h.ops.RefreshHostContainers.Do(c.Request.Context(), restCaller(c),
-		&operations.RefreshRequest{HostTarget: restHostTarget(c)})
+		&operations.ContainersRefreshRequest{HostTarget: restHostTarget(c), Opened: c.Query("opened") == "true"})
 	writeInventoryResult(c, res, err)
 }

@@ -342,13 +342,13 @@ func (s *Service) askDiskSpace(ctx context.Context, c *Call, mountpoint string, 
 	defer silent.Stop()
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_DISK_SPACE, meta, "disk-space")
 	if err != nil {
-		return nil, diskSpaceCut(ctx, err)
+		return nil, streamCut(ctx, err)
 	}
 	defer func() { _ = stream.Close() }()
 	for {
 		var reply v2pb.DiskSpaceReply
 		if err := link.ReadFrame(stream, &reply); err != nil {
-			return nil, diskSpaceCut(ctx, err)
+			return nil, streamCut(ctx, err)
 		}
 		silent.Reset(diskSpaceSilence)
 		p := reply.GetProgress()
@@ -365,8 +365,8 @@ func diskSpaceNeedsUpgrade() *Error {
 	return Errorf(apierror.CodeNeedsAgentUpgrade, "the agent on this host is too old to search what uses the space: upgrade the agent")
 }
 
-// diskSpaceCut is the error for a stream that broke off.
-func diskSpaceCut(ctx context.Context, err error) error {
+// streamCut is the error for an agent's stream that broke off.
+func streamCut(ctx context.Context, err error) error {
 	switch cause := context.Cause(ctx); {
 	case cause == nil:
 		return &Error{Kind: apierror.CodeUpstream, Msg: "the connection to the agent broke off: " + err.Error(), Err: err}
@@ -375,7 +375,7 @@ func diskSpaceCut(ctx context.Context, err error) error {
 	case errors.Is(cause, ErrAccessEnded):
 		return &Error{Kind: apierror.CodeCanceled, Msg: cause.Error(), Err: cause}
 	default:
-		return &Error{Kind: apierror.CodeCanceled, Msg: "the search was cancelled", Err: cause}
+		return &Error{Kind: apierror.CodeCanceled, Msg: "cancelled", Err: cause}
 	}
 }
 

@@ -183,6 +183,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (reports) **Reports are in the language of the reader**, English or Chinese:
   the page, the PDF and the HTML, and the sections in the list. In the API it
   is `lang=zh-CN`. Notes and most findings of older reports stay English.
+- (ui, server) **Logs, start, stop and restart of containers** (#617), for Docker and
+  Podman, in the list *Containers* of a host. Logs need `files:read` and show the last lines, or new
+  ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
+  that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
+  See [containers](docs/inventory/software.md#container-logs).
 
 ### Changed (v2.1.0)
 
@@ -202,6 +207,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   refused** with 400 and the names of the fields; they were ignored. Send only
   those of the [API guide](docs/api.md). Without `scopes` a token still gets every
   permission you have.
+- (ui) Opening *Containers* of a host collects them again when the last time is over
+  a minute ago, for those with `inventory:refresh`. The state says since when.
 
 ### Fixed (v2.1.0)
 
