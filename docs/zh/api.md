@@ -50,7 +50,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 * 它能做的事，必须在它的权限范围（*scopes*）内，**并且**你在那个项目里的角色也允许。只给脚本需要的权限，
   见[所有权限](permissions.md#内置角色)。
 * 有效期是 90 天，可以另外选择，最长一年。令牌只显示一次。
-* 它不能改动你的账号：不能改密码、不能结束你的会话，也不能创建或吊销令牌。这样的调用返回 `session_required`。
+* 它不能改动你的账号：不能改密码、不能结束你的会话，也不能创建令牌或吊销别的令牌。这样的调用返回 `session_required`。
+* 它可以让自己失效，方便脚本在结束时清理：`POST /api/v1/auth/logout`。
 * 你随时可以在**账号 → 令牌**里吊销它。
 
 也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话。

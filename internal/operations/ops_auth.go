@@ -22,7 +22,8 @@ import (
 // own credential (a password, the bootstrap secret) or asks for
 // nothing secret. The others act on the caller's own sessions only:
 // another user's session is "not found". Those that change something are
-// ChangeAccount, which an access token may not do.
+// ChangeAccount, which an access token may not do; it may only end itself,
+// with logout.
 
 // SessionHardTTL is the absolute upper bound on a browser session's
 // lifetime; the sliding idle window (authn.SessionIdleWindow) signs
@@ -138,7 +139,7 @@ func (s *Service) registerAuth() {
 		Name: "login", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
 	s.Logout = define(s, Spec{
-		Name: "logout", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.logout"),
+		Name: "logout", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
 		Name: "change_password", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.password_change"),
@@ -289,14 +290,21 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
 }
 
-// logout revokes the token the call came with. Idempotent.
+// logout ends the session or the access token the call came with, and only
+// that. Idempotent.
 func (s *Service) logout(ctx context.Context, c *Call, _ *AuthRequest) (*Done, error) {
 	tokenID := c.Caller.TokenID
 	c.setTarget("user", c.Caller.UserID, "")
+	if c.Caller.Token {
+		c.setTarget("user_pat", tokenID, tokenID)
+	}
 	if tokenID == "" {
 		return &Done{}, nil
 	}
-	_ = s.db.AuthTokens().Revoke(ctx, tokenID, c.Caller.UserID, "logout", time.Now().UTC())
+	err := s.db.AuthTokens().Revoke(ctx, tokenID, c.Caller.UserID, "logout", time.Now().UTC())
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "end the session", Err: err}
+	}
 	s.tokenRevoked(tokenID)
 	return &Done{}, nil
 }

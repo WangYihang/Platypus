@@ -12,7 +12,7 @@ import (
 )
 
 // No access token of any kind changes its owner's account, not even with
-// admin:users. It may still look, and manage other users.
+// admin:users. It may still look, manage other users, and end itself.
 func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	f := newAdminFixture(t)
 	ctx, s := context.Background(), f.svc
@@ -31,13 +31,11 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	}
 	pw, admin := "correct-horse-battery", string(user.RoleAdmin)
 	changes := map[string]func(c *Caller) error{
-		"logout": func(c *Caller) error { _, err := s.Logout.Do(ctx, c, nil); return err },
 		"revoke_auth_session": func(c *Caller) error {
 			_, err := s.RevokeAuthSession.Do(ctx, c, &AuthSessionRequest{SessionID: "s1"})
 			return err
 		},
 		"revoke_pat":     func(c *Caller) error { _, err := s.RevokePAT.Do(ctx, c, &PATRequest{TokenID: "p1"}); return err },
-		"revoke itself":  func(c *Caller) error { _, err := s.RevokePAT.Do(ctx, c, &PATRequest{TokenID: "tok-1"}); return err },
 		"revoke nothing": func(c *Caller) error { _, err := s.RevokePAT.Do(ctx, c, &PATRequest{TokenID: "nope"}); return err },
 		"issue_pat":      func(c *Caller) error { _, err := s.IssuePAT.Do(ctx, c, &IssuePATRequest{Name: "n"}); return err },
 		"change_password": func(c *Caller) error {
@@ -90,6 +88,34 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	for _, name := range []string{"revoke_auth_session", "revoke_pat", "issue_pat"} {
 		if err := changes[name](root); err != nil {
 			t.Errorf("%s in a session: %v", name, err)
+		}
+	}
+}
+
+// Logout with an access token ends that token and nothing else.
+func TestATokenEndsItself(t *testing.T) {
+	for _, mode := range []authz.ScopeMode{authz.ScopesEverywhere, authz.ScopesMCPOnly, authz.ScopesNone} {
+		f := newAdminFixture(t)
+		ctx, now := context.Background(), time.Now().UTC()
+		root, tokens := f.callers["global-admin"], f.db.AuthTokens()
+		if err := tokens.CreateSession(ctx, &storage.UserSession{TokenID: "s1", SecretHash: []byte("x"), UserID: root.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour)}); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{"p1", "tok-1"} {
+			if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"hosts:read"}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := f.svc.Logout.Do(ctx, patCaller(root, mode, OriginREST), nil); err != nil {
+			t.Fatalf("mode %v: %v", mode, err)
+		}
+		for id, ended := range map[string]bool{"p1": false, "tok-1": true} {
+			if p, err := tokens.GetPAT(ctx, id); err != nil || p.Revoked != ended {
+				t.Errorf("mode %v: %s: %+v, %v", mode, id, p, err)
+			}
+		}
+		if sess, err := tokens.GetSession(ctx, "s1"); err != nil || sess.Revoked {
+			t.Errorf("mode %v: the session: %+v, %v", mode, sess, err)
 		}
 	}
 }

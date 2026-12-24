@@ -60,7 +60,8 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 * It is valid for 90 days unless you choose otherwise, at most a year. It is
   shown once.
 * It cannot change your account: not the password, not your sessions, and it
-  cannot make or revoke a token. Such a call answers `session_required`.
+  cannot make or revoke another token. Such a call answers `session_required`.
+* It can end itself, for a script that cleans up: `POST /api/v1/auth/logout`.
 * You can revoke it at any time under **Account → Tokens**.
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,

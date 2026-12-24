@@ -219,7 +219,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Also answers 204 when there is no such token. Needs a signed-in session: a\ntoken cannot revoke one, not even itself.",
+                "description": "Also answers 204 when there is no such token. Needs a signed-in session: a\ntoken can revoke only itself.",
                 "produces": [
                     "application/json"
                 ],
@@ -242,7 +242,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "not a session",
+                        "description": "not a session, nor this token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1169,7 +1169,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Ends the session the request was made with. A personal access token cannot\ndo this: revoke it in a signed-in session.",
+                "description": "Ends the session or the personal access token the request was made with, and\nnothing else.",
                 "produces": [
                     "application/json"
                 ],
@@ -1181,12 +1181,6 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
-                    },
-                    "403": {
-                        "description": "not a session",
-                        "schema": {
-                            "$ref": "#/definitions/internal_api.deniedJSON"
-                        }
                     }
                 }
             }
