@@ -53,7 +53,8 @@ RUN ./scripts/fetch-ip2region.sh --v6 \
 
 # Release builds pass the tag, commit, date and the release signing
 # public key (scripts/release.sh); a plain `docker build` reports the
-# dev version derived from the VCS stamp.
+# dev version derived from the VCS stamp. The agents of a release are, byte for
+# byte, those of goreleaser: the flags are the same, and there is no stamp.
 ARG TARGETOS=linux
 ARG TARGETARCH
 ARG VERSION=
@@ -67,9 +68,10 @@ ARG RELEASE_SIGNED=0
 # more of the goreleaser matrix (or trim the image).
 ARG AGENT_TARGETS="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64"
 RUN set -eu; \
-    ld="-s -w"; \
+    ld="-s -w"; vcs=auto; \
     if [ -n "$VERSION" ]; then \
       ld="$ld -X github.com/WangYihang/Platypus/pkg/version.Version=$VERSION -X github.com/WangYihang/Platypus/pkg/version.Commit=$COMMIT -X github.com/WangYihang/Platypus/pkg/version.Date=$DATE"; \
+      vcs=false; \
     fi; \
     srv="$ld"; agt="$ld"; \
     if [ -n "$RELEASE_PUBKEY_B64" ]; then \
@@ -78,7 +80,7 @@ RUN set -eu; \
     fi; \
     export CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH"; \
     go build -trimpath -ldflags="$srv" -o /out/platypus-server ./cmd/platypus-server; \
-    go build -trimpath -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent; \
+    go build -trimpath -buildvcs=$vcs -ldflags="$agt" -o /out/platypus-agent ./cmd/platypus-agent; \
     for target in $AGENT_TARGETS; do \
       os="${target%%/*}"; arch="${target##*/}"; \
       if [ -z "$os" ] || [ -z "$arch" ] || [ "$os" = "$arch" ]; then \
@@ -86,7 +88,7 @@ RUN set -eu; \
       fi; \
       ext=""; if [ "$os" = "windows" ]; then ext=".exe"; fi; \
       mkdir -p "/out/agents/$os/$arch"; \
-      GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags="$agt" \
+      GOOS="$os" GOARCH="$arch" go build -trimpath -buildvcs=$vcs -ldflags="$agt" \
         -o "/out/agents/$os/$arch/platypus-agent$ext" ./cmd/platypus-agent; \
     done
 

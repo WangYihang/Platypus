@@ -8,6 +8,8 @@
 //	go run ./scripts/release_tool archives -version vX.Y.Z -date RFC3339 -chart CHART.tgz -out DIR
 //	go run ./scripts/release_tool packages -checksums dist/checksums.txt -version vX.Y.Z -out DIR
 //	go run ./scripts/release_tool describe -secret PATH -version vX.Y.Z -dir dist [-images server=PATH,agent=PATH]
+//	go run ./scripts/release_tool latest -version vX.Y.Z < TAGS
+//	go run ./scripts/release_tool image-agents -checksums dist/checksums.txt -dir DIR
 //	go run ./scripts/release_tool verify   [-pub PATH] -dir dist [-extra internal/ipinfo/data,build/release]
 //
 // keygen mints the dedicated Ed25519 release key: the secret (PKCS#8
@@ -34,6 +36,10 @@
 // schema, the oldest secure version (scripts/secure-from) and the digests of the
 // images, from the metadata files of buildx.
 //
+// latest prints whether the version is final and no final one of the tags is
+// higher. image-agents checks that the agents in DIR, as the server image has
+// them (<os>/<arch>/platypus-agent[.exe]), are those of the release.
+//
 // verify checks both signatures and that a file with each sha256 listed
 // in checksums.txt exists (goreleaser keeps binaries in per-build
 // directories and names them only at upload).
@@ -43,6 +49,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -62,7 +69,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: release_tool keygen|check|sign-release|sign-manifest|describe|archives|packages|verify [flags]")
+		return errors.New("usage: release_tool keygen|check|sign-release|sign-manifest|describe|archives|packages|latest|image-agents|verify [flags]")
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	secret := fs.String("secret", defaultSecret, "release signing secret (PKCS#8 PEM)")
@@ -100,6 +107,15 @@ func run(args []string) error {
 		return errors.Join(writeCompose("deploy", *version, *out, at), repack(*chart, at))
 	case "describe":
 		return describeRelease(*secret, *dir, *version, *secureFrom, *images)
+	case "latest":
+		tags, err := io.ReadAll(os.Stdin)
+		if err != nil {
+			return err
+		}
+		fmt.Println(isLatest(*version, strings.Fields(string(tags))))
+		return nil
+	case "image-agents":
+		return checkImageAgents(*dir, *checksums, os.Stdout)
 	case "verify":
 		return verifyRelease(*pub, *dir, os.Stdout, strings.Split(*extra, ",")...)
 	}

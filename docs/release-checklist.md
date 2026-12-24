@@ -109,7 +109,8 @@ a version cannot be made again.
 
    The first says `signature on checksums.txt verified` and
    `installed /tmp/platypus-server (v2.0.0)`, both images say `v2.0.0`, and
-   the last line names it too. If a pull is refused, the package is private: on its page, **Package settings → Change visibility →
+   the last line names it too; after a repair of an older version it names the
+   highest one. If a pull is refused, the package is private: on its page, **Package settings → Change visibility →
    Public**. That is needed once for a new package.
 10. **Desktop packages.** `gh run list --workflow desktop.yaml --limit 1` ends as
     `success`; then the release has five more files. If it fails:

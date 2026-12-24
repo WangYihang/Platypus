@@ -84,7 +84,8 @@ builds:
   - id: platypus-agent
     main: ./cmd/platypus-agent
     binary: platypus-agent
-    flags: [-trimpath]
+    # The Dockerfile builds the same files: no stamp, as its tree is another one.
+    flags: [-trimpath, -buildvcs=false]
     targets:
       - linux_amd64
       - linux_arm64

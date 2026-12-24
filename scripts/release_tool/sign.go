@@ -170,6 +170,36 @@ func verifyRelease(pubPath, dir string, out io.Writer, extraDirs ...string) erro
 	return nil
 }
 
+// checkImageAgents compares the agents of a server image, in dir as
+// <os>/<arch>/platypus-agent[.exe], with checksums.txt of the release.
+func checkImageAgents(dir, checksumsPath string, out io.Writer) error {
+	sums, err := os.ReadFile(checksumsPath) //nolint:gosec // G304: release dir
+	if err != nil {
+		return err
+	}
+	listed := releases.ParseChecksums(sums)
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*", "platypus-agent*"))
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no agents in %s", dir)
+	}
+	for _, file := range files {
+		arch := filepath.Dir(file)
+		name := agentPrefix + filepath.Base(filepath.Dir(arch)) + "_" + filepath.Base(arch) + filepath.Ext(file)
+		sum, err := fileSHA256(file)
+		if err != nil {
+			return err
+		}
+		if listed[name] != sum {
+			return fmt.Errorf("%s in the image is not the one of the release: compare both with go version -m", name)
+		}
+	}
+	_, _ = fmt.Fprintf(out, "%d agents in the server image are those of the release\n", len(files))
+	return nil
+}
+
 func verifiedFile(pub ed25519.PublicKey, path string) ([]byte, error) {
 	data, err := os.ReadFile(path) //nolint:gosec // G304: release dir
 	if err != nil {
