@@ -6,7 +6,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { fakeAlerts } from "../fixtures/alerts";
 import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
-import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, ADMIN_USERNAME, BASELINE_HOST_ID, backendURL } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/test";
 
@@ -87,6 +87,11 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     await expect(page).toHaveURL(/q=/);
     await keys(page).press("ArrowDown");
     await expect(page.locator("[data-row]:focus")).toContainText(os.hostname());
+    // Other specs may have left agents of the same name, and offline.
+    const host = page.locator(`[data-row="${BASELINE_HOST_ID}"]`);
+    await expect(host).toBeVisible();
+    for (let i = 0; i < 20 && !(await host.evaluate((e) => e === document.activeElement)); i++) await keys(page).press("ArrowDown");
+    await expect(host).toBeFocused();
     await keys(page).press("Enter");
     await expect(page).toHaveURL(/\/hosts\/[\w-]+/);
 
