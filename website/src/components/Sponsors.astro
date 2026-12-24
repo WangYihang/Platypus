@@ -1,5 +1,6 @@
 ---
-// The present sponsors: large logos, medium ones, small pictures. The links are
+// The present sponsors: large logos, medium ones, small pictures, and at the end
+// of each level an empty place that leads to `to`. The links are
 // "sponsored", as search engines ask for links that came with money.
 import People from "./People.astro";
 import type { Sponsor } from "../lib/data.ts";
@@ -7,13 +8,15 @@ import { shownAs } from "../lib/sponsors.ts";
 import { initial } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Props { sponsors: Sponsor[]; t: Words<"sponsor">["sponsors"] }
-const { sponsors, t } = Astro.props;
+interface Props { sponsors: Sponsor[]; t: Words<"sponsor">; to: string }
+const { sponsors, t, to } = Astro.props;
+// The texts have the levels in the order of LEVELS in scripts/sponsors.ts.
+const [large, medium, little] = t.levels.items.map((x) => x.h);
 const on = (level: number) => sponsors.filter((s) => s.level === level && s.name);
-const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 || !s.name)), t);
+const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 || !s.name)), t.sponsors);
 ---
 <div class="levels">
-  {[{ size: "large", list: on(100) }, { size: "medium", list: on(25) }].map(({ size, list }) => list.length > 0 && (
+  {[{ size: "large", list: on(100), amount: large }, { size: "medium", list: on(25), amount: medium }].map(({ size, list, amount }) => (
     <ul class={size}>
       {list.map((s) => {
         const Tag = s.link ? "a" : "div";
@@ -24,9 +27,13 @@ const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 |
           <span class="name">{s.name}</span>
         </Tag></li>;
       })}
+      <li><a class="sponsor" href={to}>
+        <span class="picture free">{t.sponsors.logo}</span>
+        <span class="name">{amount}</span>
+      </a></li>
     </ul>
   ))}
-  {small.length > 0 && <People people={small} rel="sponsored" logos />}
+  <People people={small} rel="sponsored" logos free={{ href: to, name: t.sponsors.name, note: little }} />
 </div>
 <style>
   .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -39,6 +46,9 @@ const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 |
   a.sponsor:hover .name { text-decoration: underline; }
   .picture { display: grid; place-items: center; height: 96px; padding: 16px; font-size: 32px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .large .picture { height: 152px; padding: 24px; font-size: 48px; }
+  .levels .free { font-size: 15px; font-weight: 400; background: none; border: 1px dashed var(--color-text-secondary); }
+  .levels .free + .name { font-size: 14px; font-weight: 400; color: var(--color-text-secondary); }
+  a:hover .free { color: var(--color-text-primary); border-color: currentColor; }
   .light { background: #f5f5f5; }
   img { width: auto; height: auto; max-width: 100%; max-height: 62px; object-fit: contain; }
   .large img { max-width: min(100%, 260px); max-height: 96px; }

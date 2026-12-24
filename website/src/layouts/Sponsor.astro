@@ -9,6 +9,7 @@ import { shownAs } from "../lib/sponsors.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
+const GIVE = "https://opencollective.com/platypus";
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
 const { sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
@@ -19,14 +20,12 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
       <p class="use">{t.use}</p>
-      <p><a class="btn primary" href="https://opencollective.com/platypus">{t.button}</a></p>
+      <p><a class="btn primary" href={GIVE}>{t.button}</a></p>
     </div>
-    {now.length > 0 && (
-      <section>
-        <h2>{t.sponsors.h}</h2>
-        <Sponsors sponsors={sponsors} t={t.sponsors} />
-      </section>
-    )}
+    <section>
+      <h2>{t.sponsors.h}</h2>
+      <Sponsors sponsors={now} t={t} to={GIVE} />
+    </section>
     <section>
       <h2>{t.levels.h}</h2>
       <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
@@ -38,7 +37,7 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
         <People people={shownAs(past, t.sponsors)} />
       </section>
     )}
-    <section>
+    <section id="other">
       <h2>{t.other.h}</h2>
       <dl>{t.other.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>
     </section>

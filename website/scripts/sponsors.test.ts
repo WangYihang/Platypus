@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Payment, addMonths, backers, levelOn, ranked, yearsOf } from "./sponsors.ts";
+import { load } from "js-yaml";
+import { read } from "../src/lib/data.ts";
+import { LEVELS, type Payment, addMonths, backers, levelOn, ranked, yearsOf } from "./sponsors.ts";
 
 let id = 0;
 const pay = (slug: string, day: string, dollars: number, frequency = "MONTHLY", status = frequency === "ONETIME" ? "PAID" : "ACTIVE", more: Partial<Payment> = {}): Payment => ({
@@ -14,6 +16,13 @@ test("months end where the calendar says", () => {
     assert.equal(addMonths("2027-01-31", 1), "2027-02-28");
     assert.equal(addMonths("2028-02-29", 12), "2029-02-28");
     assert.equal(addMonths("2027-12-15", 1), "2028-01-15");
+});
+
+test("the texts have the levels in the same order", () => {
+    for (const lang of ["en", "zh"]) {
+        const { levels } = load(read(`website/src/i18n/sponsor.${lang}.yaml`)) as { levels: { items: { h: string }[] } };
+        assert.deepEqual(levels.items.slice(0, LEVELS.length).map((x) => Number(/\d+/.exec(x.h)?.[0])), LEVELS);
+    }
 });
 
 test("the three levels, and less", () => {

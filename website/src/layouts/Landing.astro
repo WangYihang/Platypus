@@ -19,7 +19,7 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
-const { sponsors: of } = words("sponsor", lang, { repository: REPOSITORY });
+const sponsor = words("sponsor", lang, { repository: REPOSITORY });
 const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1) });
 ---
 <Base title={t.title} description={t.description}>
@@ -46,21 +46,19 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
 
   <section class="wrap people">
     <h2>{t.people.contributors}</h2>
-    <People people={contributors} />
+    <People people={contributors} free={{ href: inLang(lang, "/sponsor/#other"), name: t.people.next }} />
   </section>
-  {sponsors.length > 0 && (
-    <section class="wrap people sponsors">
-      <div>
-        <h2>{now.length > 0 ? of.h : of.past}</h2>
-        <p class="small soft"><a href={inLang(lang, "/sponsor/")}>{t.people.become}</a></p>
-      </div>
-      <div>
-        {now.length > 0 && <Sponsors sponsors={sponsors} t={of} />}
-        {now.length > 0 && past.length > 0 && <h3>{of.past}</h3>}
-        {past.length > 0 && <People people={shownAs(past, of)} />}
-      </div>
-    </section>
-  )}
+  <section class="wrap people sponsors">
+    <div>
+      <h2>{sponsor.sponsors.h}</h2>
+      <p class="small soft"><a href={inLang(lang, "/sponsor/")}>{t.people.become}</a></p>
+    </div>
+    <div>
+      <Sponsors sponsors={now} t={sponsor} to={inLang(lang, "/sponsor/")} />
+      {past.length > 0 && <h3>{sponsor.sponsors.past}</h3>}
+      {past.length > 0 && <People people={shownAs(past, sponsor.sponsors)} />}
+    </div>
+  </section>
 </Base>
 <style>
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: start; padding-block: 48px 72px; }
@@ -76,7 +74,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .people > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .people > div:first-child { gap: 8px; }
   .sponsors { margin-top: 72px; }
-  h3 { font-size: 16px; font-weight: 500; }
+  h3 { margin-top: 16px; font-size: 16px; font-weight: 500; }
   .people:last-child { margin-bottom: 112px; }
   .people :global(p a) { color: var(--color-text-primary); }
   @media (max-width: 900px) {

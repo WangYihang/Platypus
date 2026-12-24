@@ -15,6 +15,9 @@ sponsors:
   year: "[from] 年"
   unnamed: 匿名
   people: "[n] 位"
+  # 空位上的文字。
+  logo: 你的 Logo
+  name: 你的名字
 # 等级由 scripts/sponsors.ts 计算。
 levels:
   h: 赞助等级
@@ -32,6 +35,8 @@ levels:
 other:
   h: 其他帮助方式
   items:
+    - h: 修改代码
+      p: '如何编译、测试和提交修改，见 <a href="{repository}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>（英文）。待解决的问题在 <a href="{repository}/issues">issues</a> 里。'
     - h: 报告问题
       p: '请写明你做了什么、出现了什么结果，以及使用的版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试

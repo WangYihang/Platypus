@@ -15,6 +15,9 @@ sponsors:
   year: "[from]"
   unnamed: Anonymous
   people: "[n] people"
+  # In the empty places.
+  logo: Your logo
+  name: Your name
 # The levels are worked out in scripts/sponsors.ts.
 levels:
   h: What is shown
@@ -32,6 +35,8 @@ levels:
 other:
   h: Other ways to help
   items:
+    - h: Change the code
+      p: '<a href="{repository}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how to build Platypus, how to test a change and how to send it. What is open is in the <a href="{repository}/issues">issues</a>.'
     - h: Report bugs
       p: 'Write down what you did, what happened and which version you use. <a href="{repository}/issues/new/choose">Report a bug on GitHub</a>. Please report security problems <a href="{repository}/blob/main/SECURITY.md">in private</a>.'
     - h: Test on Windows and macOS
