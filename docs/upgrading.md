@@ -37,8 +37,8 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From v2.1.0
-[to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
+**Going back.** Always make the backup: a migration cannot be undone. From v2.2.0
+[to v2.1.0](#from-v210-to-v220), from v2.1.0 [to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup. The version to start is the
@@ -181,10 +181,24 @@ the upgrade is closed with the "connection moved" message; reopen it.
 
 ## From v2.1.0 to v2.2.0
 
+The [usual steps](#upgrading-the-server) are enough, and [one command](#with-one-command) does
+them. No setting has to change, and the agents need no upgrade.
+
 **The Swagger UI is gone.** `/swagger/index.html` leads to the API reference under *Help*,
 which needs a sign-in. In place of *Try it out*, every route has a `curl` command to copy;
 it takes an [access token](api.md#tokens). Programs still read the description at `/swagger/doc.json`,
 without a sign-in.
+
+**Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
+server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
+
+**The database**: migrations 000127 and 000128 add columns, a table and indexes and change no data
+that is there. Several replicas can be updated one after the other. Set the language of a channel
+and scripts for new hosts only when all of them are upgraded.
+
+**Back to v2.1.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is
+lost. Until the next upgrade the old version sends all channels English messages and runs no
+scripts on new hosts; hosts that you approve meanwhile get them after that upgrade.
 
 ## From v2.0.0 to v2.1.0
 
