@@ -59,6 +59,9 @@ func (c *connection) account() (*account, error) {
 	if c.Token != "" && c.Server == "" {
 		return nil, usagef("there is a token (PLATYPUS_TOKEN), but no server for it: set PLATYPUS_SERVER too")
 	}
+	if c.Token != "" && c.Profile != "" && string(c.Profile) != os.Getenv("PLATYPUS_PROFILE") {
+		return nil, usagef("--profile %s would not be used, as there is a token (PLATYPUS_TOKEN or --token): leave out one of them", c.Profile)
+	}
 	a := &account{server: string(c.Server), token: string(c.Token), project: string(c.Project)}
 	var ca []byte
 	if c.Token == "" {
@@ -101,7 +104,7 @@ func (a *account) fromProfile(store *profile.Store, name string) (ca []byte, err
 	}
 	if a.server != "" && !sameServer(a.server, p.Server) {
 		if named {
-			return nil, usagef("the profile %q is for %s, not for %s", name, p.Server, a.server)
+			return nil, usagef("the profile %q is for %s, not for %s (PLATYPUS_SERVER or --server): leave out one of them", name, p.Server, a.server)
 		}
 		return nil, nil
 	}

@@ -162,3 +162,35 @@ func TestConnection(t *testing.T) {
 		}
 	}
 }
+
+// A sign-in that is named is used, or the command says why not.
+func TestProfileWithATokenOrAnotherServer(t *testing.T) {
+	home(t)
+	store, err := profile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := apiServer(t, http.StatusOK, `{"hosts":[]}`)
+	if _, err := store.SignIn("work", profile.Profile{Server: server}, "pat_work"); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		server, token, profile string
+		args                   []string
+		exit                   int
+		text                   string
+	}{
+		"nothing else":              {"", "", "", []string{"--profile", "work"}, 0, ""},
+		"its own server":            {server, "", "", []string{"--profile", "work"}, 0, ""},
+		"a token":                   {server, "pat_x", "", []string{"--profile", "work"}, exitUsage, "PLATYPUS_TOKEN"},
+		"another server":            {"https://b.example", "", "", []string{"--profile", "work"}, exitUsage, "PLATYPUS_SERVER"},
+		"a token, all of it in env": {server, "pat_x", "work", nil, 0, ""},
+	} {
+		t.Setenv("PLATYPUS_SERVER", c.server)
+		t.Setenv("PLATYPUS_TOKEN", c.token)
+		t.Setenv("PLATYPUS_PROFILE", c.profile)
+		if r := cli(t, "", append([]string{"host", "list"}, c.args...)...); r.code != c.exit || !strings.Contains(r.errOut, c.text) {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+}

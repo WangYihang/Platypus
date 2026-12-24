@@ -119,7 +119,11 @@ func (c *execCmd) onMany(rc *runContext) error {
 	}
 	line := strings.Join(rc.command, " ")
 	if len(c.Hosts) == 0 && !c.Yes {
-		if err := rc.confirm(fmt.Sprintf("Run on %s: %s?", count(len(agents), "host"), line)); err != nil {
+		where, err := c.where(rc, client, project)
+		if err != nil {
+			return err
+		}
+		if err := rc.confirm(fmt.Sprintf("Run on %s of %s: %s?", count(len(agents), "host"), where, line)); err != nil {
 			return err
 		}
 	}
@@ -138,6 +142,24 @@ func (c *execCmd) onMany(rc *runContext) error {
 		return fmt.Errorf("%w: no task", api.ErrNotPlatypus)
 	}
 	return startedTask(rc, client, started.BulkTaskView, c.Detach)
+}
+
+// where names the project and its server, so that nobody runs a command in
+// another place than they think.
+func (c *execCmd) where(ctx context.Context, client *platypus.Client, project string) (string, error) {
+	a, err := c.account()
+	if err != nil {
+		return "", err
+	}
+	all, err := client.API().ListProjects(ctx) // get_project takes a permission that login does not ask for
+	if err != nil {
+		return "", err
+	}
+	name := project
+	if i := slices.IndexFunc(all.Projects, func(p api.ProjectResponse) bool { return p.ID == project }); i >= 0 {
+		name = all.Projects[i].Name
+	}
+	return fmt.Sprintf("%s (%s)", name, hostOf(a.server)), nil
 }
 
 // agents are those of the hosts that get the command.

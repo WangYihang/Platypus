@@ -23,7 +23,7 @@ func (p *progress) show(done, total int64) {
 	p.shown = time.Now()
 	how := bytesText(done)
 	if total > 0 {
-		how = fmt.Sprintf("%3d%% of %s", done*100/total, bytesText(total))
+		how = fmt.Sprintf("%s of %s (%d%%)", bytesText(done), bytesText(total), done*100/total)
 	}
 	_, _ = fmt.Fprintf(p.out, "\r\x1b[K%s  %s", printable(p.name), how)
 }
