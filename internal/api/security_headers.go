@@ -26,7 +26,7 @@ const ContentSecurityPolicy = "default-src 'self'; " +
 	"font-src 'self' data:; " +
 	"media-src 'self' blob:; " +
 	"worker-src 'self' blob:; " +
-	"connect-src 'self'; " +
+	"connect-src 'self' data:; " + // PROTOTYPE (#645): IronRDP has its WebAssembly in a data: URL
 	"object-src 'none'; " +
 	"base-uri 'none'; " +
 	"form-action 'self'; " +

@@ -475,6 +475,7 @@ type Service struct {
 	ListHostSessions *Op[ListHostSessionsRequest, Sessions]
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
+	OpenDesktop      *Op[DesktopRequest, Desktop]
 
 	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
 	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
@@ -650,6 +651,7 @@ func New(d Deps) *Service {
 	s.registerRoles()
 	s.registerSessions()
 	s.registerTerminal()
+	s.registerDesktop()
 	s.registerTunnels()
 	s.registerRelay()
 	s.registerRecordings()
