@@ -22,7 +22,8 @@ func nameFits(what, name string) error {
 }
 
 // NewUserName is the name that a new user gets, or why there can be none: with
-// a line break or another control character it could look like more than one.
+// a line break it could look like more than one, and with a character that
+// nobody sees like that of somebody else. Whoever has an invitation chooses it.
 func NewUserName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -31,9 +32,11 @@ func NewUserName(name string) (string, error) {
 	if name == storage.SystemUserID {
 		return "", Errorf(apierror.CodeInvalidArgument, "%q is the name of the server itself", name)
 	}
-	control := func(r rune) bool { return unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp) }
-	if strings.ContainsFunc(name, control) {
-		return "", Errorf(apierror.CodeInvalidArgument, "a user name cannot have line breaks or other control characters")
+	unseen := func(r rune) bool {
+		return !unicode.IsPrint(r) || unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
+	}
+	if strings.ContainsFunc(name, unseen) {
+		return "", Errorf(apierror.CodeInvalidArgument, "a user name cannot have line breaks, control characters or others that nobody sees")
 	}
 	return name, nameFits("user name", name)
 }

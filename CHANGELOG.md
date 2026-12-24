@@ -13,6 +13,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   what its maker may still give when it is used. *Admin → Users* lists the open ones.
   Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
   `/api/v1/auth/link`. Migration 000133.
+- (users) A new user name cannot have characters that nobody sees, such as a
+  zero-width space: it would look like the name of somebody else.
 - (projects) **Access that ends by itself** (#653): a member of a project can have an
   end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
   then on they and their tokens are refused in this project, and what they have
