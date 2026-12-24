@@ -62,7 +62,7 @@
         "title": "Remove {{host}}?",
         "confirm": "Remove host",
         "what": "The agent deletes its program, its settings, its keys, its plugins and its start at boot from the host, and ends. To add the host again, you need a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
-        "whatOffline": "The agent is not connected, so its files stay on the host, and you get the command that deletes them. From now on the server refuses this agent. To add the host again, delete the files first, then run a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
+        "whatOffline": "The agent is not connected, so its files stay on the host, and you get the command that deletes them. From now on the server refuses this agent. To add the host again, you need a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
         "type": "Type {{host}} to confirm",
         "done": "{{host}} is removed",
         "clean": "The agent has deleted all its files and ended.",
