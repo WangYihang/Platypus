@@ -1,6 +1,6 @@
 # Muting alerts for a while (#614)
 
-**Status: proposed.** Tonight web-01 is under maintenance: for 2 hours nobody is
+**Status: accepted and built.** Tonight web-01 is under maintenance: for 2 hours nobody is
 woken, and it ends by itself. Today somebody switches a rule off, which also ends its
 alerts, and has to remember to switch it on again.
 
@@ -23,7 +23,8 @@ end as always and are in the list at once.
 - A tag counts as it is when a message is due, so a host tagged later is muted too.
 - **Login after failed attempts** is sent all the same, unless the mute names that rule:
   maintenance does not cause it, and an intruder may.
-- A mute can be ended early, and its end moved. For anything else, make another. Where
+- A mute can be ended early, and its end moved. One that has not begun is
+  deleted instead. For anything else, make another. Where
   several cover an alert, it is quiet until the last one ends.
 
 ## What is sent
@@ -47,8 +48,7 @@ end as always and are in the list at once.
 ## Who, and what is recorded
 
 - `alerts:ack` may mute: operators and admins, the same who may mark a problem as
-  expected. Whoever may read alerts sees the mutes. No new permission; the text of this
-  one changes.
+  expected. Whoever may read alerts sees the mutes. No new permission.
 - A mute keeps who made it, when and why, and who ended it early. Making, moving and
   ending are in the activity log.
 - Ended mutes stay in the list for 90 days.
@@ -56,7 +56,8 @@ end as always and are in the list at once.
 ## How it is built
 
 - **Table `alert_mutes`** (migration 000124): project, host or tag or neither, rule or none,
-  start, end, reason, made by and at, ended by. It goes with its host or rule.
+  start, end, reason, made by and at, ended by. It stays when its
+  host or rule is deleted, as a record. A project may have 100 that are not over.
 - **Sending looks at it, not the engine.** Notices already wait in `alert_notices` and
   `host_notices` until a channel's next message. A notice that a running mute covers is not
   due. No job has to run at the end: the notices are due again, also after a restart or
@@ -64,14 +65,14 @@ end as always and are in the list at once.
 - When a notice is due after a mute that covered it, and its alert is no longer open, it is
   dropped with its "is over".
 - The server's bot keeps the last state it told of a muted host, and compares again after.
-- **API:** `GET` and `POST …/alerts/mutes`, `PATCH …/alerts/mutes/{id}` for the end, now
-  or later. An alert has `muted_until_ms` while it is muted.
+- **API:** `GET` and `POST …/alert_mutes`, `PATCH …/alert_mutes/{id}` for another end, `DELETE` to
+  end it now. An alert has `muted_until_ms` while it is muted.
 - **MCP:** no tool.
 
 ## Pictures
 
 A tab *Mutes*, a line over the alerts while something is muted, a mark on each muted alert,
-and a line on the host's page.
+and a line on the host's page. The data is made up.
 
 ![1440 wide: the alerts with a line about what is muted, the list of mutes, and the form](alert-mutes/desktop.webp)
 
@@ -93,13 +94,24 @@ and a line on the host's page.
 Mutes that repeat, by severity or by channel, several hosts without a common tag, and a mute from
 the list of hosts.
 
-## Open questions
+## Decisions
 
-| # | Question | Recommended |
-|---|---|---|
-| 1 | May the whole project be muted? | Yes, by the same people, with the line over the alerts |
-| 2 | Is *Login after failed attempts* sent in spite of a mute? | Yes, unless the mute names the rule |
-| 3 | The longest time? | 30 days |
-| 4 | Does a mute also hold back the bot of the whole server? | Yes, for its hosts |
-| 5 | Mutes that repeat, such as every Sunday at 02:00? | Later, when somebody asks |
-| 6 | Must there be a reason? | No, as with expected problems |
+1. The whole project may be muted, by the same people, with the line over the alerts.
+2. *Login after failed attempts* is sent in spite of a mute, unless the mute names the rule.
+3. The longest time is 30 days.
+4. A mute also holds back the bot of the whole server, for its hosts.
+5. Mutes that repeat, such as every Sunday at 02:00, come later, when somebody asks.
+6. A reason is not needed, as with expected problems.
+
+## Before the merge
+
+- The migration is 000124. `TestMigrationLint` is red until 000114 to 000123 are there.
+- Generate `docs/swagger.*` and `schema.gen.ts` again after the merge (`task gen -- swagger`) instead of merging
+  them by hand.
+- `alerts:ack` is as it was, also its description, *Acknowledge alerts*. When the texts of permissions change next,
+  it can say *Acknowledge and mute alerts*, also in `docs/permissions.md`.
+- `internal/server/access/rules_test.go` (routes and operations) and `internal/mcpserver/tools_test.go` (what is no
+  MCP tool) have new lines in their lists; keep both sides.
+- `desktop/frontend/vite/sizeLimits.json`: the image and media viewers of a host were 0.5 kB over their limit, which
+  is 226 kB now. Build the web UI after the merge, as others add to the same page.
+- `task e2e:screenshots` takes `alert-mutes.webp` for the guides, in English and Chinese.

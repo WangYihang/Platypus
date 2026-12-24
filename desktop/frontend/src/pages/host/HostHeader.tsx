@@ -1,4 +1,4 @@
-import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2 } from "lucide-react";
+import { Archive, BellOff, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ import { qk } from "@/lib/queryKeys";
 import type { Access, Permission } from "@/lib/permissions";
 import { usePageTitle } from "@/lib/pageTitle";
 import { hostState } from "@/lib/time";
+import { MuteDialog } from "@/pages/alerts/mutes/later";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
@@ -36,6 +37,7 @@ import { useT } from "@/i18n";
 
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
+    "alerts:ack",
     "files:delete",
     "files:write",
     "hosts:annotate",
@@ -159,18 +161,19 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {access.can("hosts:manage") && <MoreMenu host={host} live={live} />}
+            {access.can("alerts:ack", "hosts:manage") && <MoreMenu host={host} access={access} live={live} />}
         </div>
     );
 }
 
-// MoreMenu has what only those who manage the hosts may do.
-function MoreMenu({ host, live }: { host: Host; live: boolean }) {
+// MoreMenu has what is seldom done to a host as a whole.
+function MoreMenu({ host, access, live }: Omit<Props, "view">) {
     const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [asking, setAsking] = useState<"archive" | "stop" | "remove">();
+    const manages = access.can("hosts:manage");
+    const [asking, setAsking] = useState<"mute" | "archive" | "stop" | "remove">();
     const asks = (what: typeof asking) => ({
         open: asking === what,
         onOpenChange: (open: boolean) => setAsking(open ? what : undefined),
@@ -204,24 +207,33 @@ function MoreMenu({ host, live }: { host: Host; live: boolean }) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    {live && (
+                    {access.can("alerts:ack") && (
+                        <DropdownMenuItem onSelect={() => setAsking("mute")}>
+                            <BellOff />
+                            {t("alerts:mute.openAlerts")}
+                        </DropdownMenuItem>
+                    )}
+                    {manages && live && (
                         <DropdownMenuItem onSelect={() => setAsking("stop")}>
                             <Power />
                             {t("host:stop.do")}
                         </DropdownMenuItem>
                     )}
-                    {!live && !host.archived_at && (
+                    {manages && !live && !host.archived_at && (
                         <DropdownMenuItem onSelect={() => setAsking("archive")}>
                             <Archive />
                             {t("host:archive.do")}
                         </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem onSelect={() => setAsking("remove")}>
-                        <Trash2 />
-                        {t("host:remove.do")}
-                    </DropdownMenuItem>
+                    {manages && (
+                        <DropdownMenuItem onSelect={() => setAsking("remove")}>
+                            <Trash2 />
+                            {t("host:remove.do")}
+                        </DropdownMenuItem>
+                    )}
                 </DropdownMenuContent>
             </DropdownMenu>
+            {asking === "mute" && <MuteDialog projectID={project.id} hostID={host.id} onClose={() => setAsking(undefined)} />}
             <ConfirmDialog
                 {...asks("archive")}
                 title={t("host:archive.title", { host: hostName(host) })}

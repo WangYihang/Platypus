@@ -12,6 +12,8 @@ This is one bot for the whole server. To have a project's
 Slack, Feishu or a service of your own, add a channel in the project. If it
 tells the same group as this bot, an outage is reported twice.
 
+While a host is [muted](alerts.md#mutes) in its project, the bot says nothing about it.
+
 The bot uses `HTTPS_PROXY` if it is set, not `--alert-channel-proxy`.
 
 ## Configuration

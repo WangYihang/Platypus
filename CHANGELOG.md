@@ -12,6 +12,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (ui, server) The projects page names the server and has **New project**, and each project
   shows how many hosts it has and how many are online. The list of projects of the API has
   them as `host_count` and `online_count`, where you have `hosts:read`.
+- (ui, server) **Mute alerts for a while** (#614), such as during maintenance: of a host, of
+  hosts with a tag or of the project, for one rule or all, now or planned. Alerts are
+  recorded as always, but nobody gets a message. The mute ends by itself, and what is still
+  open is sent then. Whoever may acknowledge alerts may mute them. The bot for the whole server
+  (`--feishu-webhook`) is quiet about muted hosts too. In the API: `alert_mutes`. See
+  [mutes](docs/alerts.md#mutes).
 
 ### Changed
 

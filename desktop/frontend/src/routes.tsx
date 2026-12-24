@@ -45,6 +45,7 @@ const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities",
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
+const MutesPage = page(() => import("./pages/alerts/mutes/MutesPage"), "alerts", "findings", "inventory");
 const AlertChannelsPage = page(() => import("./pages/alerts/AlertChannelsPage"), "alerts");
 const ActivityShell = page(() => import("./pages/ActivityShell"), "activities");
 const SessionsPanel = page(() => import("./pages/fleet/SessionsPanel"), "hosts");
@@ -211,6 +212,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "list", ...AlertsPage },
                                     { path: "rules", ...AlertRulesPage },
                                     { path: "channels", ...AlertChannelsPage },
+                                    { path: "mutes", ...MutesPage },
                                 ],
                             },
                             {

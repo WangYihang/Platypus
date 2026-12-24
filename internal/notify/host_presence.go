@@ -74,6 +74,18 @@ func (m *HostPresenceMonitor) Run(ctx context.Context) {
 	}
 }
 
+// holdMuted keeps muted hosts in the state that was told last, so that they
+// are compared with it after the mute.
+func (m *HostPresenceMonitor) holdMuted(ctx context.Context, now time.Time, next map[string]bool) error {
+	muted, err := m.db.Alerts().MutedHosts(ctx, now)
+	for id := range muted {
+		if _, ok := next[id]; ok {
+			next[id] = m.online[id]
+		}
+	}
+	return err
+}
+
 func (m *HostPresenceMonitor) poll(ctx context.Context) error {
 	hosts, err := m.db.Hosts().ListApprovedPresence(ctx)
 	if err != nil {
@@ -94,6 +106,9 @@ func (m *HostPresenceMonitor) poll(ctx context.Context) error {
 	type transition struct {
 		host   storage.HostPresence
 		online bool
+	}
+	if err := m.holdMuted(ctx, now, next); err != nil {
+		return err
 	}
 	var transitions []transition
 	for id, h := range cur {
