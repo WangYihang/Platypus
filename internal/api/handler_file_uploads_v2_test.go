@@ -743,10 +743,9 @@ func TestFileUploads_AccessEndsDuringPart(t *testing.T) {
 	st := e.mustStart("f", data)
 	pr, pw := io.Pipe()
 	defer func() { _ = pw.Close() }()
-	go func() {
-		_, _ = pw.Write(data[:10]) // then nothing
-		e.loseAccess()
-	}()
+	go func() { _, _ = pw.Write(data[:10]) }() // then nothing
+	before := func(*v2pb.FileUploadRequest) { e.loseAccess() }
+	e.before.Store(&before)
 	req, _ := http.NewRequest(http.MethodPut, e.servers[0].URL+e.URL(partURL(st)), pr)
 	req.Header.Set("Authorization", "Bearer "+e.Token)
 	req.ContentLength = int64(len(data))

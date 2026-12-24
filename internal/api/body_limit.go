@@ -95,6 +95,10 @@ func limitBodies(timeout time.Duration) gin.HandlerFunc {
 			return
 		}
 		if rule.streamed {
+			c.Next()
+			// The server sends the answer to a refusal only after the rest of
+			// the body, which may never come.
+			_ = http.NewResponseController(c.Writer).SetReadDeadline(time.Now().Add(timeout))
 			return
 		}
 		body := &limitedBody{ReadCloser: http.MaxBytesReader(c.Writer, req.Body, rule.limit), left: req.ContentLength, sealed: rule.sealed}
