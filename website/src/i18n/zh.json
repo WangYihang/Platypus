@@ -8,7 +8,7 @@
   "website/src/i18n/plugins.zh.yaml": "39931f6cc0002178",
   "website/src/i18n/pages.zh.yaml": "23ed40fda5a466cc",
   "website/src/i18n/compatibility.zh.yaml": "0bfea0f1fb80a6ad",
-  "docs/zh/install.md": "3209a1accb355e84",
+  "docs/zh/install.md": "8b370c93f4107640",
   "docs/zh/quickstart.md": "542bde20866ae03f",
   "website/data/changelog.yaml#zh": "43d167f305c991d4",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
@@ -148,7 +148,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "01a7db2f946e44ee",
+    "hash": "58990cd0629d98b0",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
@@ -280,7 +280,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "9772929bafbd88d8",
+    "hash": "dba32613ce06ab59",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {

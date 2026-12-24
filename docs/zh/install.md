@@ -39,7 +39,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-**升级。** 先[备份](upgrading.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
+**升级。** 先[备份](backup.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
 如果是系统服务，运行 `sudo systemctl restart platypus-server`。
 
 **卸载。** 停止服务端，删除程序和数据：
@@ -76,7 +76,7 @@ docker cp platypus:/app/data/bootstrap.secret - | tar -xO
 **数据和密钥。** 都在 `platypus_data` 这个卷里。拿到这个卷的副本，也就拿到了能解开服务端 CA 私钥的
 `ca.kek`。如果你在意这一点，请用 [Docker Compose](#docker-compose)，它把两者分开存放。
 
-**升级。** 先[备份](upgrading.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
+**升级。** 先[备份](backup.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
 
 ```bash
 docker stop platypus && docker rm platypus
@@ -158,7 +158,7 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 **数据和密钥。** 数据在卷里，密钥在名为 `platypus-kek` 的 Secret 里。密钥丢了，服务端 CA 的私钥也就没了，
 所以请另外保存一份。
 
-**升级。** 先[备份](upgrading.md)。然后使用新版本的 chart：
+**升级。** 先[备份](backup.md)。然后使用新版本的 chart：
 
 ```bash
 helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \

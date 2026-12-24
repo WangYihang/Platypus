@@ -44,7 +44,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-**Upgrade.** [Back up](upgrading.md) first. Run the `curl` command again, then
+**Upgrade.** [Back up](backup.md) first. Run the `curl` command again, then
 start the server again; as a service with
 `sudo systemctl restart platypus-server`.
 
@@ -85,7 +85,7 @@ that volume also has the key, `ca.kek`, which decrypts the keys of the server's
 CA. If that matters, take [Docker Compose](#docker-compose), which keeps them
 apart.
 
-**Upgrade.** [Back up](upgrading.md) first. Then remove the container, which
+**Upgrade.** [Back up](backup.md) first. Then remove the container, which
 keeps the volume, and run the first command with the new version:
 
 ```bash
@@ -176,7 +176,7 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 Without the key the keys of the server's CA are lost, so keep a copy of it
 somewhere else.
 
-**Upgrade.** [Back up](upgrading.md) first. Then:
+**Upgrade.** [Back up](backup.md) first. Then:
 
 ```bash
 helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \
