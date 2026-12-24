@@ -190,6 +190,24 @@ func TestTokenWithoutScopesInTheList(t *testing.T) {
 	}
 }
 
+// The page of the tokens takes no role, and the check says so.
+func TestCheckOfOneKind(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	text := roleText("x", `["hosts:read"]`)
+	for kind, want := range map[string]string{"": "", "role": "", "token": "wrong_kind token"} {
+		w := s.do(http.MethodPost, "/api/v1/access/check?kind="+kind, root, text)
+		var answer checkAnswer
+		must(t, json.Unmarshal(w.Body.Bytes(), &answer))
+		if w.Code != http.StatusOK || answer.codes() != want {
+			t.Errorf("%q: %d %s", kind, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/access/check?kind=host", root, text); w.Code != http.StatusBadRequest {
+		t.Errorf("no such kind: %d %s", w.Code, w.Body)
+	}
+}
+
 // The slug of a new role cannot look like another one; a role that has such a
 // slug already can still be changed.
 func TestRoleSlugs(t *testing.T) {

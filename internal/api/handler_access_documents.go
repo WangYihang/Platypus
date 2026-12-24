@@ -139,20 +139,26 @@ func orEmpty[T any](list []T) []T {
 // @Tags        account
 // @Accept      json
 // @Produce     json
+// @Param       kind  query string false "What a new one must be" Enums(role, token)
 // @Param       role  query string false "Slug of the role to change"
 // @Param       token query string false "ID of the token to change"
 // @Param       body  body  object true  "The document"
 // @Success     200 {object} accessCheckJSON
+// @Failure     400 {object} errorJSON "another kind"
 // @Failure     403 {object} deniedJSON "the caller could not save any such document"
 // @Failure     404 {object} errorJSON "no such role, or no such token of the caller"
 // @Failure     409 {object} errorJSON "the token is revoked or expired"
 // @Security    BearerAuth
 // @Router      /api/v1/access/check [post]
 func (h *AccessDocumentsHandler) Check(c *gin.Context) {
-	req := &operations.CheckAccessRequest{Role: c.Query("role"), TokenID: c.Query("token")}
+	req := &operations.CheckAccessRequest{Role: c.Query("role"), TokenID: c.Query("token"), Kind: c.Query("kind")}
 	body, err := c.GetRawData()
 	if err != nil {
 		writeUnparsed(c, h.ops.CheckAccess.Check(c.Request.Context(), restCaller(c), req), "invalid body")
+		return
+	}
+	if !slices.Contains([]string{"", accessdoc.KindRole, accessdoc.KindToken}, req.Kind) {
+		writeUnparsed(c, h.ops.CheckAccess.Check(c.Request.Context(), restCaller(c), req), "kind must be role or token")
 		return
 	}
 	req.Text = body

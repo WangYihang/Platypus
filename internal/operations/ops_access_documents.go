@@ -62,6 +62,8 @@ type CheckAccessRequest struct {
 	Text    []byte
 	Role    string
 	TokenID string
+	// Kind is what a new one must be, "" for either.
+	Kind string
 }
 
 func (r *CheckAccessRequest) scope() Scope {
@@ -89,7 +91,7 @@ func (s *Service) registerAccessDocuments() {
 }
 
 func (s *Service) checkAccess(ctx context.Context, c *Call, req *CheckAccessRequest) (*AccessCheck, error) {
-	kind := ""
+	kind := req.Kind
 	switch {
 	case req.Role != "":
 		kind = accessdoc.KindRole

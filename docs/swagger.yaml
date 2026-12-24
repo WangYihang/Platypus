@@ -14539,6 +14539,13 @@ paths:
         token a signed-in session.
       operationId: check_access_document
       parameters:
+      - description: What a new one must be
+        enum:
+        - role
+        - token
+        in: query
+        name: kind
+        type: string
       - description: Slug of the role to change
         in: query
         name: role
@@ -14560,6 +14567,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/internal_api.accessCheckJSON'
+        "400":
+          description: another kind
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "403":
           description: the caller could not save any such document
           schema:

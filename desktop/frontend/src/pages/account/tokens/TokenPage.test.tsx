@@ -74,7 +74,7 @@ describe("a new token", () => {
 
         const doc = { version: 1, kind: "token", name: "ci", projects: ["shop"], permissions: ["hosts:annotate", "hosts:read"], expires_in_days: 90 };
         const text = JSON.stringify(doc, null, 2);
-        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(text, undefined));
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(text, { kind: "token" }));
         api.createToken.mockResolvedValue({ token_id: "pat_a", token: "pat_a.SECRET", name: "ci", scopes: doc.permissions, expires_at: "2099-01-01T00:00:00Z" });
         const create = screen.getByRole("button", { name: "Issue token" });
         await waitFor(() => expect(create).toBeEnabled());
@@ -133,7 +133,7 @@ it("cannot be made from a text that has no summary", async () => {
         await user.clear(text);
         await user.click(text);
         await user.paste(`{"version":1,"kind":"${kind}","name":"ci","projects":"all","permissions":["hosts:read"]}`);
-        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(expect.stringContaining(`"kind":"${kind}"`), undefined));
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(expect.stringContaining(`"kind":"${kind}"`), { kind: "token" }));
     };
     const create = screen.getByRole("button", { name: "Issue token" });
     await paste("token");

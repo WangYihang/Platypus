@@ -29,6 +29,16 @@
                 "operationId": "check_access_document",
                 "parameters": [
                     {
+                        "enum": [
+                            "role",
+                            "token"
+                        ],
+                        "type": "string",
+                        "description": "What a new one must be",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Slug of the role to change",
                         "name": "role",
@@ -55,6 +65,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.accessCheckJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "another kind",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
