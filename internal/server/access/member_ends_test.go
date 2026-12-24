@@ -58,6 +58,7 @@ func TestNobodyOutlivesTheirOwnEnd(t *testing.T) {
 	s.session(t, "new", "viewer", "", "")
 	s.role(t, "reader", "projects:read")
 	s.session(t, "reads", "viewer", s.here.id, "reader")
+	s.role(t, "nothing")
 	users, invite := "/api/v1/users", "/api/v1/account-links"
 	project := func(rest string) string {
 		return `"role":"viewer","projects":[{"project_id":"` + s.here.id + `","role":"viewer"` + rest + `}]}`
@@ -68,6 +69,7 @@ func TestNobodyOutlivesTheirOwnEnd(t *testing.T) {
 	}{
 		{"add for ever", "POST", s.members, `{"username":"new","role":"viewer"}`, 403},
 		{"add for longer", "POST", s.members, `{"username":"new","role":"viewer"` + after + `}`, 403},
+		{"add for ever without a permission", "POST", s.members, `{"username":"new","role":"nothing"}`, 403},
 		{"add until then", "POST", s.members, `{"username":"new","role":"viewer"` + at(s.until) + `}`, 204},
 		{"own end away", "POST", s.members, `{"user_id":"u-temp","role":"admin","no_end":true}`, 403},
 		{"own end later", "POST", s.members, `{"user_id":"u-temp","role":"admin"` + after + `}`, 403},
