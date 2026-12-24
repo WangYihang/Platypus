@@ -29,8 +29,8 @@ func (r *CommandHistoryRepo) scans(ctx context.Context, f CommandHistorySearch) 
 	// The rowids count the entries, and too many where some were deleted: the
 	// index is taken then. This reads no more than that part of the index.
 	var found int
-	err := r.db.QueryRowContext(ctx, `SELECT 1 FROM host_command_history WHERE project_id = ? LIMIT 1 OFFSET (
-		(SELECT MAX(rowid) FROM host_command_history) - (SELECT MIN(rowid) FROM host_command_history)) / ?`,
+	err := r.db.QueryRowContext(ctx, `SELECT 1 FROM host_command_history WHERE project_id = ? LIMIT 1 OFFSET COALESCE(
+		(SELECT MAX(rowid) FROM host_command_history) - (SELECT MIN(rowid) FROM host_command_history), 0) / ?`,
 		f.ProjectID, scanGain).Scan(&found)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
