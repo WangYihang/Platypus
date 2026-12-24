@@ -1,7 +1,7 @@
 # Remote desktop in the browser (#645)
 
-**Status: decided, to be built for v2.2.0:** VNC and RDP, recorded, with a
-player. The trial asked: can the desktop that a host already has
+**Status: decided, to be built for v2.2.0:** VNC and RDP, recorded with
+all input, and a player. The trial asked: can the desktop that a host already has
 (RDP on Windows, VNC on Linux and macOS) be opened in the web UI, with open
 source clients and through the agent's connection? Its prototype is in the
 history of this branch and is not to be merged.
@@ -143,16 +143,17 @@ so and link to port forwarding.
 ## Recording
 
 As with asciinema, the server keeps what it passes on, with times, and the same
-client plays it. Each hard part was tried once, with
-`scripts/desktop_lab/record` and `play.mjs`.
+client plays it. Each hard part was tried once, with `record`, `input` and
+`play.mjs` in `scripts/desktop_lab`.
 
-**What is in it.** Only what goes from host to browser: pictures, sizes, the
-shape of the pointer. Not keys, clipboard, sound or sign-in, which the server
-recognises and leaves out. So a password that is typed is in it only if the
-screen shows it. (Terminal recordings do hold what is typed.) The *place* of the
-pointer goes from browser to host, so it is missing as well: see "Open".
+**What is in it.** Everything on the screen, and **all input**: keys, pointer,
+clicks, wheel, and text pasted into the desktop. So **typed passwords are in
+it**, also those that the screen shows as dots, and what is typed at the login
+screen of the host. *Not* in it: the password typed into our own dialog
+to open the desktop, sound, files, and what the host puts in the clipboard.
+See [The input](#the-input).
 
-**One format for both: RFB, the protocol of VNC** (RFC 6143). A recording is an
+**One format for both pictures: RFB, the protocol of VNC** (RFC 6143). A recording is an
 RFB stream from the host, which noVNC plays unchanged over a connection that is
 only an object in the page.
 
@@ -223,9 +224,11 @@ player asks for the index and then only for the blocks it needs, with HTTP
 `Range`: from the server, or from the presigned address, for which the bucket's
 CORS rules must allow `Range`. Download gives the file; a video is not made.
 
-**Keeping.** As terminal recordings: spool file, then the object store (local or
-S3), a row in the same table with a new column for the kind, one list,
-`recordings:read` and `recordings:manage`, `recordings.retention_days`. A block is
+**Keeping.** As terminal recordings: spool files, then the object store (local or
+S3), a row in the same table with a new column for the kind, one list, the same
+retention (`recordings.retention_days`), `recordings:read` to see and
+`recordings:manage` to delete. The input is a second file of the same recording,
+deleted with it, because it has a permission of its own (below). A block is
 written at the latest after 10 s, so a crash costs 10 s. After it the server
 adds the index and keeps the file, marked as cut off; terminals call it failed.
 
@@ -233,7 +236,8 @@ adds the index and keeps the file, marked as cut off; terminals call it failed.
 first, changed only by admins and written to the activity log. An open desktop
 keeps the value it began with. If a recording cannot start, the desktop does
 not open. Before connecting, and all the time beside the picture, the page says:
-"This desktop is recorded: everything on the screen, not your keys." **Somebody
+"The screen and everything you type and click are recorded, passwords too."
+It must be confirmed with Connect, not hidden in a hint. **Somebody
 who sits at the host is told nothing by Platypus.** With RDP, Windows locks the
 screen there. With VNC they see only that the pointer moves, so the project's
 switch for desktops says that telling them is up to the project.
@@ -245,9 +249,65 @@ IronRDP can be told to ask for plain bitmaps, which the decoder read. But with
 FreeRDP's server that mode smeared the text, live as well as recorded, and it
 doubled the data from xrdp. So it is only the second choice for Windows.
 
-**Open:** should the recording have the *place* of the pointer? Without it one sees
-menus open but not where the click was. Recommended: yes, the place only, no
-buttons and no keys, and the page says so.
+### The input
+
+One line of JSON for each event, in a file beside the pictures, by the same clock:
+
+```
+[5235, 0, "down", "0x78", "x"]        ms, who, kind, key, text if it is known
+[3757, 0, "buttons", 200, 48, 1]      place and which buttons are down
+```
+
+- **Read by the server** from the bytes that it passes on, not reported by the page:
+  a changed page could leave things out. Tried with VNC and xrdp: all 96 keys and
+  both clicks of the test were there, and neither desktop's password was. The sign-in
+  is a part of the stream of its own, which the reader skips: for VNC everything
+  before the first message, for RDP all but the input messages.
+- **Key and text.** VNC sends the character, so the text is right. RDP sends the place
+  on the keyboard, so the text is worked out from the layout that the client
+  announced: right for the common layouts, a guess for dead keys and for input
+  methods on the host. The key is always kept as well. Characters
+  from the text box come as text in both. The test knew only the US layout.
+- **Pointer.** Clicks and wheel complete, with the exact place. Moves at most 10 a second
+  and the last one before a rest; the player draws a line between them.
+- **Size:** 1.2 kB packed for half a minute of work, 130 kB an hour. So the input is never
+  thinned out by the limit on pictures.
+- **Playing.** The player draws the pointer, a ring at each click, and the last keys
+  pressed in a strip below (Ctrl+C as such, not over the picture). **Search:** the
+  file is small, so the page loads it whole and looks in the typed text; each hit
+  jumps to 2 s before its first key. Tried: `x86` was found at its three moments. Text corrected
+  with Backspace is searched both as typed and as corrected.
+  Not tried: drawing the pointer and the keys, the wheel, search with corrections.
+- **Clipboard.** Text pasted into the desktop is input and is recorded, up to 64 kB for each
+  paste; beyond that its length and SHA-256. Files and pictures: name, kind and size
+  only. What this costs:
+  - *Only a real paste may count.* The prototype sends the clipboard whenever the
+    desktop gets the focus, as the test showed. Then a password copied for something
+    else would be recorded without ever being pasted. So the page sends it only
+    on Ctrl+V, Cmd+V or a Paste button. For RDP the host asks for the content when
+    something is pasted there, and only this answer is recorded.
+  - *Work:* VNC is one message, and one more kind packed with zlib. RDP needs a parser for the
+    clipboard's channel (CLIPRDR, in pieces), the largest part of the input's work. The
+    switch for the clipboard needs the same parser to refuse it, so it is written once.
+- **Who.** Each event has the number of a person, named in the first line of the file; 0
+  is who opened the desktop. The server sets it from the connection that the event
+  came by, never from the page. A shared desktop (#619) then only adds people,
+  with the time at which each came and went. Two at the same time stay apart, also
+  half-pressed keys. Terminal recordings have no such field yet; #619 needs it there too.
+
+**Is one permission enough? No: `recordings:read` for pictures, pointer and clicks, and a new
+`recordings:read-input` for keys, pasted text and the search**, at first only for
+admins. `recordings:read` belongs to viewers too, who may otherwise change nothing: with the
+keys they would get passwords, and so more rights than they have. Without the
+new right the player shows "keys hidden", and the server gives out only the
+pointer and clicks from the file; the keys are not sent. Whoever opens the keys or
+downloads them leaves a row in the activity log (`recording.input_read`).
+The input is never sent to the language model that summarises terminal recordings,
+and a backup with recordings contains it.
+
+**The same gap exists today in terminals:** their recordings contain what is typed, also
+passwords without an echo, for everybody with `recordings:read`. The new right could later
+cover that as well; it is not part of this.
 
 ## The RDP password
 
@@ -265,7 +325,8 @@ cannot be recorded by the server. (a) costs little more than (c), because the
 decoder for recordings needs a build of IronRDP anyway. Take #2462 if it is
 merged by then, else carry the patch. If Windows refuses, (c) stays.
 
-What (a) is worth: the password is then in no memory, dump or trace of the server.
+What (a) is worth: the recording of input leaves this password out in every case. With
+(a) it is also in no memory, dump or trace of the server.
 It does not protect from who has taken over the server: they have the page that
 asks for the password, and they see the screen, as any server that can record.
 
@@ -287,7 +348,7 @@ ports, as it does for tunnels.
 
 **Has:** VNC and RDP, a page beside the terminal, full screen, Ctrl+Alt+Del,
 size that follows the window, the text box for input methods, a choice of
-quality for slow lines (VNC), recording and its player, permission, switches,
+quality for slow lines (VNC), recording with all input and its player, permission, switches,
 ports, activity log, ending at once.
 
 **Leaves out:** files, sound, printers, several screens, sharing or
@@ -303,11 +364,11 @@ Each is a pull request that can be merged by itself; the switches stay off until
 | 1 | Ending at once: one list of open sessions; terminals join | nothing |
 | 2 | Server: permission, switches, ports, clipboard switch, operation, limits, activity rows; parser of VNC in both directions, fuzzed | 1, a migration |
 | 3 | Web UI with VNC: page, text box, both languages; noVNC bundled on its own | 2 |
-| 4 | Recording of VNC, player, list, retention | 2, 3; a migration, `fzstd` |
+| 4 | Recording of VNC with its input, `recordings:read-input`, player with pointer, keys and search, list, retention | 2, 3; a migration, `fzstd` |
 | 5 | **The list below, on real machines** | the prototype of this branch is enough; best before 6, and possible today |
 | 6 | IronRDP built by us in CI (Rust; checked-in result or an artefact with its hash), with (a) | 5 |
 | 7 | RDP: RDCleanPath with tests and fuzzing, the desktop's certificate, web UI | 2, 6 |
-| 8 | Recording of RDP: decoder in wazero, with EGFX | 4, 6, 7 |
+| 8 | Recording of RDP: decoder in wazero, with EGFX; keys by layout; the clipboard's channel | 4, 6, 7 |
 | 9 | Docs, licence notices, e2e with TigerVNC and xrdp in containers | all |
 
 If Windows fails in 5, 1 to 4 and 9 are still a whole: VNC only.
@@ -333,7 +394,8 @@ most of this. Whether RDP and Screen Sharing can be used on them is not checked.
 3. Keep the raw bytes of 5 minutes of work and 1 minute of scrolling and video in
    each mode: with them the decoder is written and tested **without** the machine.
 4. Delay, pictures a second, Mbit/s and CPU, as in the tables above.
-5. Unicode keys (中, é) from the text box; clipboard both ways; a new size;
+5. Unicode keys (中, é) from the text box; keep the raw input of a German and a
+   Chinese keyboard, and of pasting text and files; clipboard both ways; a new size;
    Ctrl+Alt+Del; the UAC question, the lock screen, signing out.
 6. The agent as a service connects to `127.0.0.1:3389`; what somebody at the
    machine sees; a second user (Windows 11 has one session only).
@@ -354,7 +416,7 @@ most of this. Whether RDP and Screen Sharing can be used on them is not checked.
 `scripts/desktop_lab`: `lab.py` starts everything (how is in its first lines),
 `measure.mjs`, `probe.mjs`, `access.mjs`, `work.mjs` and `idle.mjs` are the
 tables above. The desktops there have passwords of the test, on loopback only.
-`record` makes a recording from a tap of the raw bytes, `play.mjs` plays and
+`record` makes a recording from a tap of the raw bytes, `input` the list of keys and clicks, `play.mjs` plays and
 checks it, `record/torfb.rs` is the RDP decoder (an example of IronRDP's crate
 `ironrdp-web-replay` at the commit named in the patch). The tap itself, a few lines
 around the two copies in `handler_desktop.go`, is not kept.
