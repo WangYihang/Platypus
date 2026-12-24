@@ -17,6 +17,7 @@ cd /
 
 NOT_ROOT=77 BUSY=75 NO_TOOL=69
 CHANGED=3 UNREADABLE=4
+PATIENCE=60 # seconds for what runs as a user
 TAB=$(printf '\t')
 NL='
 '
@@ -46,11 +47,13 @@ tight() (
 
 # Prints each key of standard input: its line, whether it opens a session from
 # anywhere, its type and itself. As sshd does, it looks for the key at the start
-# of the line, else behind the options, which may have spaces in quotes.
+# of the line, else behind the options, which may have spaces in quotes. It skips
+# these characters in a key, and a line ends for it at a NUL.
 key_lines() {
-    awk '
-        function key(s) { return s ~ /^(ssh-|ecdsa-|sk-)[-a-z0-9@.]*[ \t]+[A-Za-z0-9+\/]+=*([ \t\r]|$)/ }
+    tr -d '\r\v\f' | tr '\000' '\001' | awk '
+        function key(s) { return s ~ /^(ssh-|ecdsa-|sk-)[-a-z0-9@.]*[ \t]+[A-Za-z0-9+\/]+=*([ \t]|$)/ }
         {
+            sub(/\001.*/, "")
             s = $0; sub(/^[ \t]+/, "", s); plain = 1
             if (s == "" || s ~ /^#/) next
             if (!key(s)) {
@@ -66,7 +69,7 @@ key_lines() {
                 s = substr(s, i); sub(/^[ \t]+/, "", s)
                 if (!key(s)) next
             }
-            sub(/\r$/, "", s); split(s, field, /[ \t]+/)
+            split(s, field, /[ \t]+/)
             if (field[1] == "ssh-dss") plain = 0
             print NR, plain, field[1], field[2]
         }'
@@ -77,7 +80,8 @@ key_lines() {
 look() {
     path=$1 uid=$2 home=$3
     shift 3
-    cat -- "$path" >/dev/null || return $UNREADABLE
+    # As sshd, which opens no FIFO: reading one would never end.
+    [ -f "$path" ] && cat -- "$path" >/dev/null || return $UNREADABLE
     way=way
     tight "$(readlink -f -- "$path")" "$uid" "$(readlink -f -- "$home")" || way=other
     sum <"$path"
@@ -94,6 +98,8 @@ look() {
 # a dot and end in ~, so nothing takes them for the file.
 names() {
     path=$(readlink -f -- "$1") && [ -n "$path" ] || return 1
+    # The answer is a line with tabs.
+    case $path in *[$TAB$NL]*) echo "a folder has a tab or a line break in its name" >&2; return 1 ;; esac
     new=${path%/*}/.${path##*/}.platypus-new~
     copy=${path%/*}/.${path##*/}.platypus-$2~
 }
@@ -119,7 +125,7 @@ swap() {
     sync "$new" $copy 2>/dev/null
     [ "$(sum <"$path")" = "$was" ] || return $CHANGED
     mv -f -- "$new" "$path" || return 1
-    report "$path" "$copy" "$now" "${owner% *}" "${owner#* }"
+    report "$now" "${owner% *}" "${owner#* }" "$copy"
 }
 
 # without EXPRESSION...: standard input without some of its lines.
@@ -140,7 +146,7 @@ change() {
     names "$2" "$3" || return $UNREADABLE
     was=$4
     # Without it, two failures to read would look like the same content.
-    [ -n "$was" ] && cat -- "$path" >/dev/null || return $UNREADABLE
+    [ -n "$was" ] && [ -f "$path" ] && cat -- "$path" >/dev/null || return $UNREADABLE
     case $verb in
     drop)
         shift 4
@@ -176,7 +182,7 @@ make() {
         ln "$new" "$path" || { rm -f "$new"; return 1; }
     now=$(sum <"$path")
     rm -f "$new"
-    report "$path" "" "$now" "$(id -u)" "$(id -g)"
+    report "$now" "$(id -u)" "$(id -g)"
 }
 
 # ---- what root does
@@ -192,17 +198,18 @@ END
 
 # as_owner COMMAND...: a function of this script, run as $user. setpriv leaves no
 # trace in the log of sign-ins; busybox has only su, which takes an argument that
-# begins with a dash for its own.
+# begins with a dash for its own. The user can halt what runs as them, so it has
+# an end, and it does not get the lock.
 # shellcheck disable=SC2016 # for the other shell
 as_owner() {
     set -- 'script=$1; shift; eval "$script"' platypus-keys "$script" "$@"
     if [ -n "$setpriv" ]; then
-        setpriv --reuid "$uid" --regid "$gid" --init-groups sh -c "$@"
+        timeout -s KILL $PATIENCE setpriv --reuid "$uid" --regid "$gid" --init-groups sh -c "$@"
     else
         code=$1
         shift
-        su -s /bin/sh "$user" -c "$code" "$@"
-    fi </dev/null
+        timeout -s KILL $PATIENCE su -s /bin/sh "$user" -c "$code" "$@"
+    fi </dev/null 9>&-
 }
 
 # Only root can change what is on the way to PATH, or where it leads. A link of
@@ -245,10 +252,13 @@ setting() { printf '%s\n' "$settings" | sed -n "s/^$1 //p"; }
 # The settings of sshd for $user, and the files it reads their keys from.
 ask_sshd() {
     settings=
-    [ -z "$sshd" ] || settings=$("$sshd" -T -C "user=$user,host=localhost,addr=127.0.0.1" 2>/dev/null)
+    # Newer ones write PermitRootLogin, older ones permitrootlogin.
+    [ -z "$sshd" ] || settings=$("$sshd" -T -C "user=$user,host=localhost,addr=127.0.0.1" 2>/dev/null |
+        awk '{ print tolower($1) substr($0, length($1) + 1) }')
     files=
     patterns=$(setting authorizedkeysfile)
-    [ -n "$settings" ] || patterns='.ssh/authorized_keys .ssh/authorized_keys2'
+    known_files=$patterns
+    [ -n "$patterns" ] || patterns='.ssh/authorized_keys .ssh/authorized_keys2'
     for pattern in $patterns; do
         [ "$pattern" != none ] || continue
         out=
@@ -321,12 +331,13 @@ may_sign_in() {
         [ "$(setting kbdinteractiveauthentication)$(setting challengeresponseauthentication)$(setting usepam)" = yesyes ]
 }
 
-# The accounts, with those that only their home is known of, as from LDAP.
+# The accounts, with those that only their home is known of, as from LDAP:
+# /home/ada or /home/example.com/ada.
 accounts() {
     {
         getent passwd 2>/dev/null || cat /etc/passwd
         set +f
-        stat -c %U /home/* 2>/dev/null | sort -u | while read -r name; do getent passwd "$name" 2>/dev/null; done
+        { stat -c %U /home/*; stat -c %U /home/*/*/.ssh; } 2>/dev/null | sort -u | while read -r name; do getent passwd "$name" 2>/dev/null; done
         set -f
     } | awk -F: '!seen[$1]++'
 }
@@ -338,16 +349,17 @@ changed() {
     $CHANGED) report failed changed_since "$user" "$file"; return ;;
     *) report failed not_writable "$user" "$file" "$(printf %s "$said" | tail -n 1 | tr '\t' ' ')"; return ;;
     esac
-    IFS=$TAB read -r path copy now owner group <<END
-$(printf '%s\n' "$said" | tail -n 1 | sed "s/$TAB$TAB/$TAB-$TAB/")
+    # These may be the words of the user, so root takes no path to change from them.
+    IFS=$TAB read -r now owner group copy <<END
+$(printf '%s\n' "$said" | tail -n 1)
 END
+    path=$(readlink -f -- "$file" 2>/dev/null)
     # Where the user replaced a file of root it is theirs now. Root gives it back
     # only in a folder of theirs, which cannot be swapped under it.
     (cd -P -- "${path%/*}" && [ "$(stat -c %u .)" = "$uid" ] && [ "$uid" != 0 ] || exit
         [ "$(stat -c %g "${path##*/}")" = "$group" ] || chgrp -h "$group" "${path##*/}"
         [ "$owner" != 0 ] || chown -h 0 "${path##*/}") 2>/dev/null
-    [ "$copy" != - ] || copy=
-    report file "$user" "$path" "$1" "$copy" "$now"
+    report file "$user" "$file" "$1" "$copy" "$now"
 }
 
 add() {
@@ -399,7 +411,7 @@ there() { [ -e "$1" ]; }
 remove() {
     how=$1
     shift
-    found='' in='' last='' unseen='' shared=''
+    found='' in='' last='' unseen='' shared='' unread=''
     OLD=$IFS
     IFS=$NL
     for entry in $(accounts); do
@@ -411,8 +423,13 @@ remove() {
         for file in $files; do
             IFS=$OLD
             ! absent "$file" || continue
-            # Else it is not there, or sshd cannot read it as the user either.
-            seen=$(at "$file" look "$file" "$uid" "$home" "$@" 2>/dev/null) || continue
+            seen=$(at "$file" look "$file" "$uid" "$home" "$@" 2>/dev/null) || {
+                # sshd cannot read it as the user either, until they change its mode.
+                case $(user=root uid=0 gid=0; as_owner look "$file" 0 "$home" "$@" 2>/dev/null) in
+                *"${NL}wanted "*) unread=$unread$user$TAB$file$NL ;;
+                esac
+                continue
+            }
             case $seen in *"${NL}way"*) ways="$ways key" ;; esac
             lines=$(printf '%s\n' "$seen" | sed -n 's/^wanted //p' | tr '\n' ' ')
             [ -n "$lines" ] || continue
@@ -425,6 +442,8 @@ remove() {
         done
         case $had$ways in yespassword) last="$last$user$NL" ;; esac
         ! may_sign_in || in=$user
+        # Then the files are only those that it reads when nothing is set.
+        [ -z "$sshd" ] || [ -n "$known_files" ] || case $unseen in *authorizedkeysfile*) ;; *) unseen=${unseen}authorizedkeysfile$NL ;; esac
         for source in authorizedkeyscommand trustedusercakeys; do
             value=$(setting $source)
             # Only its name: the command may hold a secret.
@@ -435,9 +454,9 @@ remove() {
     for line in $unseen; do report unseen "$line"; done
     if [ -n "$found" ] && [ -z "$in" ] && [ "$how" = ask ] && { [ -n "$sshd" ] || have dropbear; }; then
         for line in $found; do report ask "${line%%:*}" "$(echo "$line" | cut -f2)"; done
-        IFS=$OLD
-        return
+        found='' last=''
     fi
+    for line in $unread; do report failed not_writable "${line%%"$TAB"*}" "${line#*"$TAB"}" "the user cannot read it"; done
     for line in $last; do report last "$line"; done
     for line in $found; do
         IFS=$OLD
@@ -475,7 +494,7 @@ case $verb in
 look | change | make | everything | read_sum | there) "$verb" "$@" ;;
 add | remove | restore)
     [ "$(id -u)" = 0 ] || exit $NOT_ROOT
-    for tool in awk base64 sha256sum stat readlink flock; do have $tool || { echo "$tool is missing" >&2; exit $NO_TOOL; }; done
+    for tool in awk base64 sha256sum stat readlink flock timeout; do have $tool || { echo "$tool is missing" >&2; exit $NO_TOOL; }; done
     exec 9>"${PLATYPUS_KEYS_LOCK:-/run/platypus-ssh-keys.lock}"
     flock -n 9 || exit $BUSY
     setpriv=

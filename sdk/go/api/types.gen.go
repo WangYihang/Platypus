@@ -6151,8 +6151,9 @@ type SSHKeyChanges struct {
 	Files []SSHKeyFile `json:"files,omitzero"`
 	// LastKey are the users who have no key left.
 	LastKey []string `json:"last_key,omitzero"`
-	// Unseen are the settings by which sshd takes keys that are in no file, so
-	// that nobody looked at them: authorizedkeyscommand, trustedusercakeys.
+	// Unseen are the settings by which sshd may take keys that nobody looked at:
+	// authorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd
+	// does not say what it is.
 	Unseen []string `json:"unseen,omitzero"`
 }
 

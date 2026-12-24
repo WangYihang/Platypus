@@ -315,7 +315,7 @@
         },
         "lastKey": "已没有公钥的用户：{{users}}",
         "unseenShort": "有公钥来源未检查",
-        "unseen": "sshd 还接受不在文件中的公钥，这些来源未检查：{{names}}。",
+        "unseen": "sshd 可能还接受来自以下来源的公钥，这些来源未检查：{{names}}。",
         "code": {
             "unsupported": "只能修改 Linux 主机上的 SSH 公钥，且主机需要有常用的系统工具。",
             "busy": "另一个任务正在修改这台主机的 SSH 公钥，请重试。",

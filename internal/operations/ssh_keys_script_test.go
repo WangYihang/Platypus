@@ -154,6 +154,141 @@ func TestSSHKeysScriptLastWayIn(t *testing.T) {
 	}
 }
 
+// sshd skips some characters in a key and stops at a NUL, so such a key signs in.
+func TestSSHKeysScriptReadsKeysAsSSHD(t *testing.T) {
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	at := strings.Index(h.leaver, " ") + 20
+	for name, line := range map[string]string{
+		"carriage return": h.leaver[:at] + "\r" + h.leaver[at:],
+		"vertical tab":    h.leaver[:at] + "\v" + h.leaver[at:],
+		"form feed":       h.leaver[:at] + "\f" + h.leaver[at:],
+		"NUL":             strings.Replace(h.leaver, " leaver", "\x00leaver", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			h.lay(t, "# mine\n"+line+"\n"+h.stays+"\r\n")
+			if copies, _ := filepath.Glob(filepath.Join(filepath.Dir(h.file), ".*~")); len(copies) > 0 {
+				_ = os.Remove(copies[0])
+			}
+			if out, code := h.run(t, "remove", "always", h.sum); code != 0 || h.has(t) != "# mine\n"+h.stays+"\r\n" {
+				t.Fatalf("exit %d: %s: %q", code, out, h.has(t))
+			}
+		})
+	}
+}
+
+// The home belongs to a user who may not want the change.
+func TestSSHKeysScriptInAHostileHome(t *testing.T) {
+	remove := func(t *testing.T, h *keyHome) *SSHKeyChanges {
+		t.Helper()
+		out, code := h.run(t, "remove", "always", h.sum)
+		if code != 0 {
+			t.Fatalf("exit %d: %s", code, out)
+		}
+		return parseSSHKeyChanges(out)
+	}
+	newHome := func(t *testing.T) *keyHome {
+		h := newKeyHome(t)
+		h.host(t, "*", "")
+		return h
+	}
+	t.Run("a folder named like an answer", func(t *testing.T) {
+		h := newHome(t)
+		dir := filepath.Dir(h.file)
+		real := filepath.Join(filepath.Dir(dir), "d\n", "etc", "passwd\t0\t0\t0\t")
+		if err := os.MkdirAll(filepath.Dir(real), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(dir, real); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, dir); err != nil {
+			t.Fatal(err)
+		}
+		c := remove(t, h)
+		if len(c.Files) != 1 || c.Files[0].State != "failed" || c.Files[0].Path != h.file {
+			t.Fatalf("%+v", c.Files)
+		}
+	})
+	t.Run("a link", func(t *testing.T) {
+		h := newHome(t)
+		real := filepath.Join(filepath.Dir(h.file), "real")
+		if err := os.Rename(h.file, real); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, h.file); err != nil {
+			t.Fatal(err)
+		}
+		// The name that sshd knows, as the user chooses where the link leads.
+		c := remove(t, h)
+		if len(c.Files) != 1 || c.Files[0].State != "changed" || c.Files[0].Path != h.file || h.has(t) != "" {
+			t.Fatalf("%+v: %q", c.Files, h.has(t))
+		}
+		f := c.Files[0]
+		if out, code := h.run(t, "restore", f.User, f.Path, f.Copy, f.SHA256); code != 0 || h.has(t) != h.leaver+"\n" {
+			t.Fatalf("restore: exit %d: %s", code, out)
+		}
+	})
+	t.Run("a FIFO", func(t *testing.T) {
+		h := newHome(t)
+		if err := os.Remove(h.file); err != nil {
+			t.Fatal(err)
+		}
+		if err := exec.Command("mkfifo", h.file).Run(); err != nil {
+			t.Skip(err)
+		}
+		if c := remove(t, h); len(c.Files) != 0 {
+			t.Fatalf("%+v", c.Files)
+		}
+	})
+	t.Run("a file they made unreadable", func(t *testing.T) {
+		h := newHome(t)
+		h.tool(t, "setpriv", `AS=$2; export AS; while [ "$1" != sh ] && [ "$1" != true ]; do shift; done; exec "$@"`)
+		h.tool(t, "cat", `[ "${AS:-0}" = 0 ] || exit 1; exec /bin/cat "$@"`)
+		if c := remove(t, h); len(c.Files) != 1 || c.Files[0].State != "failed" || c.Files[0].Path != h.file {
+			t.Fatalf("%+v", c.Files)
+		}
+	})
+	t.Run("the lock", func(t *testing.T) {
+		h := newHome(t)
+		seen := filepath.Join(h.bin, "seen")
+		h.tool(t, "setpriv", `[ "$2" = 0 ] || [ ! -e /proc/self/fd/9 ] || echo >'`+seen+`'; while [ "$1" != sh ] && [ "$1" != true ]; do shift; done; exec "$@"`)
+		remove(t, h)
+		if _, err := os.Stat(seen); err == nil {
+			t.Fatal("what runs as the user has the lock")
+		}
+	})
+}
+
+// OpenSSH 10.6 writes the settings so.
+func TestSSHKeysScriptSettingsInCapitals(t *testing.T) {
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	h.tool(t, "sshd", "echo 'PubkeyAuthentication yes\nPasswordAuthentication no\nAuthorizedKeysFile .ssh/authorized_keys\nAuthorizedKeysCommand /bin/keys'")
+	h.lay(t, h.leaver+"\n"+h.stays+"\n")
+	out, _ := h.run(t, "remove", "ask", h.sum)
+	if c := parseSSHKeyChanges(out); h.has(t) != h.stays+"\n" || len(c.Unseen) != 1 || c.Unseen[0] != "authorizedkeyscommand" {
+		t.Fatalf("%s: %q", out, h.has(t))
+	}
+}
+
+func TestSSHKeysScriptWhenSSHDDoesNotSay(t *testing.T) {
+	h := newKeyHome(t)
+	h.host(t, "*", "")
+	for _, says := range []string{"exit 255", "echo 'pubkeyauthentication yes'"} {
+		h.lay(t, h.leaver+"\n")
+		h.tool(t, "sshd", says)
+		out, _ := h.run(t, "remove", "always", h.sum)
+		if c := parseSSHKeyChanges(out); len(c.Unseen) != 1 || c.Unseen[0] != "authorizedkeysfile" || h.has(t) != "" {
+			t.Fatalf("%s: %s: %q", says, out, h.has(t))
+		}
+		copies, _ := filepath.Glob(filepath.Join(filepath.Dir(h.file), ".*~"))
+		for _, path := range copies {
+			_ = os.Remove(path)
+		}
+	}
+}
+
 func TestSSHKeysScriptAdd(t *testing.T) {
 	h := newKeyHome(t)
 	h.host(t, "*", "")

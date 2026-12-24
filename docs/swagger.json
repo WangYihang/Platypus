@@ -40551,7 +40551,7 @@
                     }
                 },
                 "unseen": {
-                    "description": "Unseen are the settings by which sshd takes keys that are in no file, so\nthat nobody looked at them: authorizedkeyscommand, trustedusercakeys.",
+                    "description": "Unseen are the settings by which sshd may take keys that nobody looked at:\nauthorizedkeyscommand, trustedusercakeys, and authorizedkeysfile where sshd\ndoes not say what it is.",
                     "type": "array",
                     "items": {
                         "type": "string"

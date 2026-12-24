@@ -77,12 +77,13 @@
 - 原文件保留在新文件旁边，名称如 `.authorized_keys.platypus-20261224-201500~`。任务页的**恢复…**会把它放回去，
   除非文件在此之后又被改过。这些副本不会自动删除。
 - sshd 通过 `AuthorizedKeysCommand` 得到的公钥，以及 `TrustedUserCAKeys` 的证书，不在任何文件里。结果会说明这些来源未检查。
+  `sshd -T` 失败时，结果对 `AuthorizedKeysFile` 也会这样说明；此时只查找了 `~/.ssh/authorized_keys` 和 `authorized_keys2`。
 - cloud-init、Ansible 或云厂商的 agent 可能会再次写入公钥，请在那里也移除。公钥重新出现时，[*新的 SSH 密钥*](../alerts.md)告警会通知你。
 - 带选项（`from=`、`command=`）的公钥、证书、DSA 密钥和不足 2048 位的 RSA 密钥不能添加。
 
 | 代码 | 怎么办 |
 |---|---|
-| `not_writable` | 文件保持原样，旁边写明原因：磁盘已满或只读，或者链接指向该用户无权写入的文件 |
+| `not_writable` | 文件保持原样，旁边写明原因：磁盘已满或只读，链接指向该用户无权写入的文件，或者该用户把含有该公钥的文件设成了不可读 |
 | `changed_since` | 文件在此期间被改过。请先查看，再重试 |
 | `still_there` | 随后的采集在列出的文件里又发现了该公钥，可能是某个工具写入的 |
 | `no_user`、`no_key_file` | 先创建该用户；sshd 设置为不为该用户读取公钥文件 |

@@ -348,7 +348,7 @@
         },
         "lastKey": "No key left for: {{users}}",
         "unseenShort": "Not every source of keys was looked at",
-        "unseen": "sshd also accepts keys that are in no file. They were not looked at: {{names}}.",
+        "unseen": "sshd may also accept keys from places that were not looked at: {{names}}.",
         "code": {
             "unsupported": "SSH keys can be changed only on Linux hosts that have the usual tools.",
             "busy": "Another task was changing SSH keys on this host. Try again.",

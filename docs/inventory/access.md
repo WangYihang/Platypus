@@ -88,14 +88,15 @@ task lists each file. For Linux hosts whose agent runs as root.
 - The old file stays beside the new one, as `.authorized_keys.platypus-20261224-201500~`. **Restore…** on the page of the
   task puts it back, unless the file was changed since. Nothing deletes these copies.
 - Keys that sshd gets from an `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are in no file. The
-  result says that they were not looked at.
+  result says that they were not looked at. It says the same of `AuthorizedKeysFile` where `sshd -T` fails; then only
+  `~/.ssh/authorized_keys` and `authorized_keys2` were searched.
 - cloud-init, Ansible or the agent of a cloud may write a key again. Remove it there too. The alert
   [*New SSH key*](../alerts.md) reports a key that comes back.
 - A key with options (`from=`, `command=`), a certificate, a DSA key and RSA under 2048 bits cannot be added.
 
 | Code | What to do |
 |---|---|
-| `not_writable` | The file is as it was. The reason is beside it: a disk that is full or read-only, or a link to a file that the user may not write |
+| `not_writable` | The file is as it was. The reason is beside it: a disk that is full or read-only, a link to a file that the user may not write, or a file with the key that the user has made unreadable |
 | `changed_since` | Somebody changed the file meanwhile. Look at it, then retry |
 | `still_there` | The next collection found the key again, in the named file. A tool may have written it |
 | `no_user`, `no_key_file` | Make the user first; sshd is set to read no key file for them |
