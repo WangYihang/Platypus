@@ -27,6 +27,8 @@ func CreateRESTfulAPIServer() *gin.Engine {
 	// nil cannot fail: it only clears gin's trust-everyone default.
 	_ = engine.SetTrustedProxies(nil)
 
+	engine.Use(oneClientHeader)
+
 	// First, so every request (including CORS preflights and the
 	// NoRoute fallback) is counted under its route template.
 	engine.Use(metrics.GinMiddleware())
@@ -56,6 +58,14 @@ func RegisterProbeRoutes(engine *gin.Engine, probes *ops.Probes) {
 	engine.GET(ops.PathLivez, live)
 	engine.GET(ops.PathHealthz, live)
 	engine.GET(ops.PathReadyz, gin.WrapH(probes))
+}
+
+// oneClientHeader drops X-Real-IP beside X-Forwarded-For. The proxy wrote one
+// of them, and gin takes the other when it cannot read that one.
+func oneClientHeader(c *gin.Context) {
+	if len(c.Request.Header.Values("X-Forwarded-For")) > 0 {
+		c.Request.Header.Del("X-Real-Ip")
+	}
 }
 
 // SetTrustedProxies makes c.ClientIP() read the client address from

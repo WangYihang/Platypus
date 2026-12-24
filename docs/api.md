@@ -95,8 +95,12 @@ send a document in place of the fields above; the page has the same under *JSON*
 * With `"addresses": ["203.0.113.0/24", "2001:db8::7"]` the token works only from there,
   up to 50 addresses and ranges. Elsewhere the answer is 403 with the address the
   server saw. Behind a proxy that is not in `--trusted-proxy`, that is the address of
-  the proxy, for everyone. Work that has started goes on: a bulk task, a schedule,
-  an open tunnel.
+  the proxy, for everyone. Whoever connects from an address in `--trusted-proxy` can
+  claim to be at any other, so name only your proxies there: the Helm chart trusts
+  all private addresses unless you
+  [narrow it](deploy-kubernetes.md#client-addresses).
+* New addresses do not end what is open or has started: a terminal, a tunnel, live
+  events, a bulk task. If the token was stolen, revoke it.
 * Ending a token does not end what it scheduled. A
   [schedule or job](plugins/RESUMABLE_JOBS.md#schedules) belongs to you, and each time a
   schedule starts its jobs, your own permissions count. The list of schedules shows

@@ -25,6 +25,13 @@ func ParseAddress(s string) (netip.Prefix, bool) {
 	return p, true
 }
 
+// ClientAddress is the address of a client as ParseAddress takes it: a proxy
+// may write an IPv4 address as IPv6.
+func ClientAddress(client string) (netip.Addr, bool) {
+	a, err := netip.ParseAddr(client)
+	return a.Unmap().WithZone(""), err == nil
+}
+
 // AllowsFrom says whether a token with these addresses may be used from
 // client: without any from anywhere, otherwise only from one of them, so not
 // from a client whose address is not known.
@@ -32,11 +39,10 @@ func AllowsFrom(addresses []string, client string) bool {
 	if len(addresses) == 0 {
 		return true
 	}
-	from, err := netip.ParseAddr(client)
-	if err != nil {
+	from, ok := ClientAddress(client)
+	if !ok {
 		return false
 	}
-	from = from.Unmap().WithZone("")
 	for _, a := range addresses {
 		if p, ok := ParseAddress(a); ok && p.Contains(from) {
 			return true

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
+	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
 // from is do, by a client at the address.
@@ -110,6 +112,56 @@ func TestTokenFromSomeAddresses(t *testing.T) {
 	s.allowFrom(t, token)
 	if read(elsewhere) != http.StatusOK {
 		t.Error("the limit was taken off")
+	}
+}
+
+// Behind a proxy the header that it wrote counts, and nothing else.
+func TestTokenAddressBehindProxy(t *testing.T) {
+	const proxy, mine, other = "10.1.1.1", "203.0.113.9", "198.51.100.1"
+	s := newAccessServerOn(t, storagetest.OpenDB(t), t.TempDir(), &config.Options{TrustedProxies: []string{proxy}})
+	token := s.token(t, s.root.ID, "hosts:read", "projects:read")
+	s.allowFrom(t, token, "203.0.113.0/24")
+	for _, c := range []struct {
+		forwarded []string
+		real      string
+		code      int
+	}{
+		{[]string{mine}, "", http.StatusOK},
+		{[]string{"::ffff:" + mine}, "", http.StatusOK},
+		{nil, mine, http.StatusOK},
+		{nil, "", http.StatusForbidden},
+		{[]string{mine + ", " + other}, "", http.StatusForbidden},
+		{[]string{mine, other}, "", http.StatusForbidden},
+		{[]string{other + ":5555"}, mine, http.StatusForbidden},
+	} {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/projects", nil)
+		r.RemoteAddr = proxy + ":4000"
+		r.Header.Set("Authorization", "Bearer "+token)
+		for _, f := range c.forwarded {
+			r.Header.Add("X-Forwarded-For", f)
+		}
+		if c.real != "" {
+			r.Header.Set("X-Real-IP", c.real)
+		}
+		w := httptest.NewRecorder()
+		if s.engine.ServeHTTP(w, r); w.Code != c.code {
+			t.Errorf("%+v: %d %s", c, w.Code, w.Body)
+		}
+	}
+}
+
+// The form offers the address that the server sees: a document can have it.
+func TestSeenAddressCanBeUsed(t *testing.T) {
+	s := newAccessServerOn(t, storagetest.OpenDB(t), t.TempDir(), &config.Options{TrustedProxies: []string{"10.1.1.1"}})
+	for forwarded, want := range map[string]string{"::ffff:203.0.113.9": "203.0.113.9", "2001:DB8:0::7": "2001:db8::7"} {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/access/check", strings.NewReader(`{}`))
+		r.RemoteAddr = "10.1.1.1:4000"
+		r.Header.Set("Authorization", "Bearer "+s.sessionOf(t, s.root.ID))
+		r.Header.Set("X-Forwarded-For", forwarded)
+		w := httptest.NewRecorder()
+		if s.engine.ServeHTTP(w, r); !strings.Contains(w.Body.String(), `"seen_address":"`+want+`"`) {
+			t.Errorf("%s: %d %s", forwarded, w.Code, w.Body)
+		}
 	}
 }
 
