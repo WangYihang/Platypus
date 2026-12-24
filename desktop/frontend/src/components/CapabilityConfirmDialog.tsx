@@ -285,7 +285,6 @@ function CapabilityRow({
 }) {
     const t = useT();
     const meta = capabilityMeta(cap.family);
-    const scopeLines = scopeFor(cap);
 
     return (
         <li className="flex gap-3 rounded-md border border-border p-3">
@@ -304,20 +303,25 @@ function CapabilityRow({
                     </span>
                 </div>
                 <p className="text-xs text-muted-foreground">{meta.summary}</p>
-                {scopeLines.length > 0 && (
-                    <ul className="flex flex-col gap-1.5 mt-1">
-                        {scopeLines.map((line, i) => (
-                            <li
-                                key={i}
-                                className="text-xs font-mono text-foreground/80 whitespace-pre-wrap wrap-anywhere"
-                            >
-                                {line === "*" ? t("plugins:grant.anything") : line}
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <ScopeLines cap={cap} />
             </div>
         </li>
+    );
+}
+
+// ScopeLines is every path, command and host that a capability reaches.
+export function ScopeLines({ cap }: { cap: DeclaredCapability }) {
+    const t = useT();
+    const lines = scopeFor(cap);
+    if (lines.length === 0) return null;
+    return (
+        <ul className="mt-1 flex flex-col gap-1.5">
+            {lines.map((line, i) => (
+                <li key={i} className="font-mono text-xs wrap-anywhere whitespace-pre-wrap text-foreground/80">
+                    {line === "*" ? t("plugins:grant.anything") : line}
+                </li>
+            ))}
+        </ul>
     );
 }
 

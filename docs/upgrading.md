@@ -219,7 +219,8 @@ you upgrade them:
 
 - check whether a host reaches an address and port;
 - connect through another host, or carry others;
-- run the plugins *Web servers* and *Databases*;
+- run the plugins *Web servers* and *Databases*, which come with the server and are
+  [installed where you want them](plugins/USERS.md#included-with-the-server);
 - send files at the higher speed;
 - report the hardware by which a machine is recognised;
 - give the output of a command byte by byte (`platypus-cli exec --raw`).

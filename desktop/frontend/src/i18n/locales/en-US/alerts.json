@@ -404,8 +404,6 @@
         "oneHost": "One host",
         "tagged": "Hosts with a tag",
         "allHosts": "All hosts",
-        "chooseHost": "Choose a host",
-        "findHost": "Find a host",
         "tag": "Tag",
         "tagHint": "A key, or key=value. Hosts tagged later are muted too.",
         "rule": "Which rule",

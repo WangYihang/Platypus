@@ -15,7 +15,7 @@ import (
 // An install over a plugin that the agent has is an upgrade, whatever route it
 // takes. What the new build may do is compared with the installed one, over
 // the families granted afterwards; if it is more, the operator must approve,
-// unless the system publisher signed it.
+// unless it is a plugin that every host has (MandatorySystemPlugins).
 
 // CodeScopeChangeNeedsApproval: the build widens what the installed
 // plugin may do and the request did not approve that change.

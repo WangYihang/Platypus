@@ -148,6 +148,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	add(map[string]pluginRule{"list_firewall_rules": list, "firewall_state": list}, "firewall-linux")
 	add(map[string]pluginRule{"list_firewall_rules": list}, "firewall-darwin", "firewall-windows")
 	add(map[string]pluginRule{"list_file_caps": list}, "file-caps-linux")
+	add(map[string]pluginRule{"report": list}, "databases-linux", "web-servers-linux")
 	// What cron, scheduled tasks and sudo may run is what the autostart
 	// inventory masks.
 	add(map[string]pluginRule{"list_users": {commands: []string{"how"}}}, perOS("users")...)

@@ -2,14 +2,14 @@ import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { FilterMenu } from "@/components/DataTableToolbar";
 import Field from "@/components/Field";
 import FormDialog from "@/components/FormDialog";
+import HostPicker from "@/components/HostPicker";
 import OptionSelect from "@/components/OptionSelect";
 import { Input } from "@/components/ui/input";
 import { createAlertMute } from "@/lib/api";
 import { useAlertRules } from "@/lib/queries/alerts";
-import { useHostFilter, useHostFilters } from "@/lib/queries/hosts";
+import { useHostFilters } from "@/lib/queries/hosts";
 import { qk } from "@/lib/queryKeys";
 import { ruleName } from "@/lib/sentence";
 import { useT } from "@/i18n";
@@ -106,24 +106,6 @@ export default function MuteDialog({ projectID, hostID = "", ruleID = "", onClos
                 <Input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
             </Field>
         </FormDialog>
-    );
-}
-
-// HostPicker finds the host by its name, as the filters of the lists do.
-function HostPicker({ projectID, host, onChange }: { projectID: string; host: string; onChange: (id: string) => void }) {
-    const t = useT();
-    const on = host ? [host] : [];
-    const picker = useHostFilter(projectID, on);
-    return (
-        <div>
-            <FilterMenu
-                // A new one closes the list when a host is chosen.
-                key={host}
-                filter={{ ...picker, id: "host", label: String(picker.options?.[0]?.label ?? t("alerts:mute.chooseHost")), text: t("alerts:mute.findHost") }}
-                on={on}
-                set={([id = ""]) => onChange(id)}
-            />
-        </div>
     );
 }
 

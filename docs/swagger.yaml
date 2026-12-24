@@ -7999,8 +7999,9 @@ definitions:
         type: array
       latest_version:
         description: |-
-          LatestVersion is the newest version the marketplace index lists
-          signed by PublisherKeyID; empty when it lists none.
+          LatestVersion is the newest version signed by PublisherKeyID that the
+          marketplace index lists, or that comes with the server for a plugin
+          that not every host has; empty when there is none.
         type: string
       online_hosts_behind:
         description: |-
@@ -8070,7 +8071,7 @@ definitions:
       needs_approval:
         description: |-
           NeedsApproval: the upgrade must send confirm_scope_change (the
-          change widens the scope and the publisher is not the system).
+          change widens the scope, and it is no plugin that every host has).
         type: boolean
       plugin_id:
         type: string
@@ -13628,11 +13629,20 @@ definitions:
     type: object
   internal_api.installSystemRequest:
     properties:
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
+        type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
         type: string
       version:
         type: string
@@ -15184,6 +15194,9 @@ definitions:
         type: string
       name:
         type: string
+      optional:
+        description: 'Optional: a host has it only if somebody chose it.'
+        type: boolean
       os_targets:
         description: |-
           OSTargets / ArchTargets mirror manifest.runtime.os_targets /
@@ -15193,6 +15206,11 @@ definitions:
           to skip incompatible plugins for an already-enrolled agent.
         items:
           type: string
+        type: array
+      scopes:
+        description: 'Scopes says what each of them reaches: paths, commands, hosts.'
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       streams:
         description: |-
@@ -15209,6 +15227,8 @@ definitions:
     - capabilities
     - id
     - name
+    - optional
+    - scopes
     - version
     type: object
   internal_api.systemPluginsResponse:
@@ -20517,7 +20537,7 @@ paths:
       consumes:
       - application/json
       description: |-
-        Fetches the version from the marketplace and compares it with the plugin
+        Fetches the version from the marketplace, or from the server for a plugin that comes with it, and compares it with the plugin
         the agent runs now (a live list): the scope change over the grant the
         upgrade would keep (granted families the new version still requests, plus
         granted_capabilities), whether it needs approval, the publisher key's status
@@ -20684,8 +20704,9 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the agent cannot run this build (code needs_agent_upgrade or
-            unsupported_plugin), or the publisher key is refused (publisherRefusedJSON;
-            a bundle signed with a custom key that is not trusted)
+            unsupported_plugin), the publisher key is refused (publisherRefusedJSON;
+            a bundle signed with a custom key that is not trusted), or the agent has
+            the plugin, not every host gets it, and the build widens its scope (scopeChangeJSON)
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
         "503":

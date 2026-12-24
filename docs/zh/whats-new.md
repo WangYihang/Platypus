@@ -54,7 +54,7 @@
 ### 插件
 
 - [Web 服务器](plugins/WEB_SERVERS.md)插件检查 Nginx 和 Caddy，[数据库](plugins/DATABASES.md)插件检查 PostgreSQL、MySQL、MariaDB 和 Redis。
-  两个都是可选的，用于 Linux，不会改动主机上的任何内容（需要新版 agent）。
+  两个都随服务端提供，[由你决定安装到哪些主机](plugins/USERS.md#服务端自带的插件)。它们用于 Linux，不会改动主机上的任何内容（需要新版 agent）。
 
 ### 用户、角色和令牌
 

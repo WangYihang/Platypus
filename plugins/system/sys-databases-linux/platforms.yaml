@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: databases
+optional: true
+reads: What psql, mysql and redis-cli print for the fixed queries of its manifest, and /proc.

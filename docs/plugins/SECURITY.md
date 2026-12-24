@@ -206,7 +206,7 @@ from its own list of the host's disks, but **the permission covers the program,
 not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
 others start a test or change its settings.
 
-The optional plugin for [web servers](WEB_SERVERS.md) reads
+The plugin for [web servers](WEB_SERVERS.md) reads
 `/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
 them. It and the one for [databases](DATABASES.md) have no `exec`: they ask for fixed commands.
 
@@ -394,8 +394,7 @@ what the agent runs now, from a live list (#475):
   signed by another key than the installed plugin, or the agent does
   not report the installed plugin's declared scope (agents built before
   #475; the change is then unknown and treated as widening).
-- A widening change for a plugin not signed by the system key is
-  refused with 409 `scope_change_needs_approval` (carrying the change)
+- A widening change is refused with 409 `scope_change_needs_approval` (carrying the change)
   until the request sets `confirm_scope_change`. The approval can be
   bound to the change that was reviewed: `scope_digest`, a hash of the
   versions, keys, granted families and added entries, must then match
@@ -404,11 +403,14 @@ what the agent runs now, from a live list (#475):
   widen a host whose change differs; those hosts report
   `needs_approval` and get nothing.
 - The publisher check above runs first, for every upgrade.
-- **System plugins are exempt**: reconcile upgrades them without
-  approval (the operator trusts them by trusting the build). When a
+- **The system plugins that every host has are exempt**: reconcile upgrades
+  them without approval (the operator trusts them by trusting the build). When a
   reconcile upgrade widens a system plugin's scope, the server logs a
   warning and records an activity row `plugin.system.scope_widened`
   (actor `system:reconcile`) with the change.
+- [Those that somebody chose](USERS.md#included-with-the-server) for a host are not
+  exempt. Reconcile upgrades one only if the new version declares nothing more, with the
+  capabilities it was given. Everything else waits for an approval, as above.
 
 The web UI never sends `confirm_scope_change` on its own: its upgrade,
 install and bulk dialogs show the change from the server and send the
