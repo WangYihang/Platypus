@@ -98,7 +98,7 @@ const columnsOf = (t: T): ServerColumn<Entry>[] => [
         id: "what",
         header: t("host:timeline.column.what"),
         primary: true,
-        className: "min-w-60 md:whitespace-normal",
+        className: "min-w-60 whitespace-normal",
         cell: (row) => (
             <span className={row.events[0].command ? "line-clamp-3 font-mono wrap-anywhere" : "line-clamp-3 wrap-anywhere"}>
                 {entryTitle(row)}

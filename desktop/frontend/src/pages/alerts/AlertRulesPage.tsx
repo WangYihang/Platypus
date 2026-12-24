@@ -196,7 +196,7 @@ function ruleColumns(
             header: t("alerts:column.sentTo"),
             phone: "below",
             className: `${secondary} whitespace-normal`,
-            cell: (r) => r.channels.map((w) => w.name).join(t("common:listComma")) || t("alerts:rules.notSent"),
+            cell: (r) => r.channels.map((w) => w.name).join(t("common:listComma")) || <span className="whitespace-nowrap">{t("alerts:rules.notSent")}</span>,
         },
         {
             id: "last_alert",
