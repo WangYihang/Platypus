@@ -244,7 +244,9 @@ that the agent ran as:
 systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus-agent; rm -rf ~/.platypus/agent ~/.platypus/proof.json /etc/cron.d/platypus-agent /etc/systemd/system/platypus-agent.service
 ```
 
-With `--data-dir`, delete that directory instead. For Windows, see
+Do it also before you install the agent there again: a new install command would
+use the old, revoked certificate. With `--data-dir`, delete that directory
+instead. For Windows, see
 [As a Windows service](#as-a-windows-service).
 
 ## Running behind a TLS-terminating proxy
