@@ -3,15 +3,8 @@ import { type ReactNode, useState } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyBlock from "@/components/CopyBlock";
 import Field from "@/components/Field";
+import FormDialog from "@/components/FormDialog";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
     type AgentSupervisor,
@@ -201,20 +194,9 @@ function SupervisorCommand({ supervisor }: { supervisor: AgentSupervisor }) {
 }
 
 function Outcome({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-    const t = useT();
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-xl" aria-describedby={undefined}>
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
-                </DialogHeader>
-                <div className="grid min-w-0 gap-4">{children}</div>
-                <DialogFooter>
-                    <Button type="button" onClick={onClose}>
-                        {t("common:actions.close")}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <FormDialog open onOpenChange={(open) => !open && onClose()} title={title}>
+            {children}
+        </FormDialog>
     );
 }
