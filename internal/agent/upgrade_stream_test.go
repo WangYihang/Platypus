@@ -79,7 +79,32 @@ func (f *fakeDistributor) handler() http.Handler {
 // returns what the runner needs for an upgrade.
 func buildFakeRelease(t *testing.T, version string) (*fakeDistributor, string, ed25519.PrivateKey) {
 	t.Helper()
-	return buildRelease(t, version, []byte("#!/bin/sh\necho fake-agent-"+version+"\n"))
+	return buildRelease(t, version, fakeAgent(t, "fake-agent-"+version))
+}
+
+// fakeAgent is a program that starts, with name in it. Windows runs no
+// scripts: there it is this test, which ends in TestMain.
+func fakeAgent(t *testing.T, name string) []byte {
+	t.Helper()
+	if runtime.GOOS != "windows" {
+		return []byte("#!/bin/sh\necho " + name + "\n")
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(self) //nolint:gosec // G304: this test
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(b, name...)
+}
+
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		os.Exit(0) // as a fakeAgent
+	}
+	os.Exit(m.Run())
 }
 
 // buildRelease is buildFakeRelease with the given agent.
@@ -551,8 +576,8 @@ func TestUpgradeRunner_KeepsTheOldAgent(t *testing.T) {
 	}{
 		"new one does not start":   {"#!/bin/sh\necho no such library >&2; exit 127\n", restarts, "install_failed", false},
 		"not for this system":      {"\x7fELF of another one", restarts, "install_failed", false},
-		"platform without restart": {"#!/bin/sh\n", nil, "restart_unsupported", false},
-		"restart fails":            {"#!/bin/sh\n", func() error { return errors.New("exec: permission denied") }, "restart_failed", true},
+		"platform without restart": {string(fakeAgent(t, "")), nil, "restart_unsupported", false},
+		"restart fails":            {string(fakeAgent(t, "")), func() error { return errors.New("exec: permission denied") }, "restart_failed", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fd, pub, _ := buildRelease(t, "1.6.0", []byte(tc.binary))
