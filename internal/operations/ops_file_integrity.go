@@ -270,7 +270,7 @@ func severityCounts(n map[string]int) storage.SeverityCounts {
 
 // fileViews are versions of the call's host as the caller may see them.
 func (s *Service) fileViews(ctx context.Context, c *Call, list []*storage.FileVersion) ([]FileVersionView, error) {
-	sums, err := s.mayRead(ctx, c, authz.FilesRead)
+	sums, err := s.allowed(ctx, c, authz.FilesRead)
 	if err != nil {
 		return nil, err
 	}

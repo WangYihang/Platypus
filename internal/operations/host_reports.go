@@ -163,9 +163,9 @@ func (s *Service) listHostReports(ctx context.Context, c *Call, req *ListHostRep
 	if err != nil {
 		return nil, listError("list reports", err)
 	}
-	manages, err := s.allowed(ctx, c, authz.HostsManage)
+	manages, err := s.authz.Can(ctx, &c.Caller.Principal, authz.HostsManage, c.Resource)
 	if err != nil {
-		return nil, err
+		return nil, fromAuthz(err)
 	}
 	out := &HostReportsPage{Reports: make([]HostReportRow, len(reports)), NextCursor: next, Total: total}
 	if s.settings != nil {
@@ -177,17 +177,14 @@ func (s *Service) listHostReports(ctx context.Context, c *Call, req *ListHostRep
 	return out, nil
 }
 
-// allowed reports whether the caller may do action in the call's project.
+// allowed reports whether the caller may do action in the call's project, for a
+// result that has more in it then: a no refuses nothing.
 func (s *Service) allowed(ctx context.Context, c *Call, action authz.Action) (bool, error) {
-	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
-	var denied *authz.Denied
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.As(err, &denied):
-		return false, nil
+	ok, err := s.authz.Uses(ctx, &c.Caller.Principal, action, authz.Resource{ProjectID: c.Resource.ProjectID})
+	if err != nil {
+		return false, fromAuthz(err)
 	}
-	return false, fromAuthz(err)
+	return ok, nil
 }
 
 func (s *Service) storedHostReport(ctx context.Context, c *Call, id string) (*storage.HostReport, error) {

@@ -221,6 +221,9 @@ type Principal struct {
 	// with BindScopes from the token's ScopeMode and the surface the
 	// call came through; never set it by hand.
 	EnforceScopes bool
+	// Asking says that p only asks what it might do, to show it: no answer
+	// is noted as a use of a permission or a refusal.
+	Asking bool
 	// Limits are the projects a token works in. Without them it is
 	// refused, so that nothing which makes a principal of a token can
 	// forget its limit. Set with SetToken.
@@ -436,10 +439,12 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	return err
 }
 
+func noted(p *Principal) bool { return p != nil && p.Token && p.TokenID != "" && !p.Asking }
+
 // noteUse notes that p used action, and the permissions it had to hold itself
 // to give them to someone.
 func (a *Authorizer) noteUse(p *Principal, action Action, res Resource) {
-	if p == nil || !p.Token || p.TokenID == "" || !scoped(action) {
+	if !noted(p) || !scoped(action) {
 		return
 	}
 	perms := append([]string{string(action)}, res.Grants...)
@@ -456,7 +461,7 @@ func (a *Authorizer) noteUse(p *Principal, action Action, res Resource) {
 // noteRefusal notes a denial that names the permission p lacks. Another
 // reason, such as a project outside the limits, says nothing of permissions.
 func (a *Authorizer) noteRefusal(p *Principal, err error) {
-	if perm := string(PermissionOf(err)); knownPermissions[perm] && p != nil && p.Token && p.TokenID != "" {
+	if perm := string(PermissionOf(err)); knownPermissions[perm] && noted(p) {
 		a.db.PermissionUses().Refused(p.TokenID, perm)
 	}
 }
