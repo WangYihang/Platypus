@@ -1,5 +1,5 @@
 {
-  "website/src/i18n/landing.zh.yaml": "cc39e933744cc4a8",
+  "website/src/i18n/landing.zh.yaml": "0d325dd1cefba882",
   "website/src/i18n/features.zh.yaml": "6f155d462bcbb311",
   "website/src/i18n/download.zh.yaml": "5ffe0e8ba6d3bfff",
   "website/src/i18n/quickstart.zh.yaml": "d6cd8c159823153b",
@@ -180,7 +180,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "159f941302745802",
+    "hash": "a617710060064fe1",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {

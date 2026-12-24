@@ -198,7 +198,7 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
     await page.route(/\/api\/v1\/info$/, async (route) => {
         // Only the browser knows the name the server has in the images.
         const info = (await (await route.fetch({ url: `${backendURL}/api/v1/info` })).json()) as object;
-        return reply(route, { ...info, public_addr: "hub.example.com:7332" });
+        return reply(route, { ...info, public_addr: "platypus.example.com:9443" });
     });
     return { asked, broken, release };
 }

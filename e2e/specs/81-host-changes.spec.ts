@@ -40,7 +40,7 @@ test("the sessions are one click away: each apart, and which is live", async ({ 
     await expect(view.getByRole("button", { name: "Details" })).toHaveCount(3);
     await expect(view.getByText("live", { exact: true })).toHaveCount(1);
     await view.getByText("Agent connected from 192.0.2.10:41112").first().click();
-    for (const text of ["hub.example.com:7332", "2.6.0", "s2"]) await expect(view.getByText(text, { exact: true })).toBeVisible();
+    for (const text of ["platypus.example.com:9443", "2.6.0", "s2"]) await expect(view.getByText(text, { exact: true })).toBeVisible();
 
     await page.goto(`${HOST}/sessions?user=root&q=2.6`);
     await expect(page).toHaveURL(`${HOST}/timeline?q=2.6&source=connections`);

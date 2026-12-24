@@ -37,7 +37,7 @@ test("each problem has a count, a sentence and one way on", async ({ page }) => 
 
     const fleet = page.getByRole("region", { name: "Fleet" });
     await expect(fleet).toContainText("15 of 18 hosts");
-    await expect(fleet).toContainText("hub.example.com:7332");
+    await expect(fleet).toContainText("platypus.example.com:9443");
     await expect(page.getByRole("img", { name: /Busiest at \d\d:00 with 12 sessions, 131 in total/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "Top hosts" }).getByRole("listitem")).toHaveCount(5);
     await expect(page.getByRole("region", { name: "Recent activity" }).getByRole("listitem").nth(2)).toContainText(

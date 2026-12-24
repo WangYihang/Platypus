@@ -23,7 +23,7 @@ const HOST = `${PROJECT}/hosts/host-web`;
 
 test.beforeEach(async ({ page }) => {
     await stopClock(page);
-    await fakeFleet(page, { more: 20 });
+    await fakeFleet(page, { project: true });
     await loginWithForm(page, "https://platypus.example.com");
 });
 
