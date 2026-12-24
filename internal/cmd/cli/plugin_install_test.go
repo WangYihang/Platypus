@@ -168,6 +168,14 @@ func TestPluginInstallFilesNoGrant(t *testing.T) {
 	}
 }
 
+func TestDescribeInstallIsPrintable(t *testing.T) {
+	var out bytes.Buffer
+	describeInstall(&out, &pluginBundle{Info: &pluginbundle.BundleInfo{Name: "a\x1b[8m"}}, nil)
+	if strings.Contains(out.String(), "\x1b") {
+		t.Errorf("%q", out.String())
+	}
+}
+
 func TestPluginInstallGrantList(t *testing.T) {
 	fs := newFakeServer(t, http.StatusOK, installedReply)
 	if _, err := runInstall(t, fs, "fs.read, log", signedPluginDir(t)); err != nil {
