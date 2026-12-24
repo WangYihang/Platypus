@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"gopkg.in/olahol/melody.v1"
 
+	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -169,6 +170,11 @@ func (h *NotifyHub) Len() int { return h.ws.Len() }
 func (h *NotifyHub) handle(c *gin.Context) {
 	var keys map[string]interface{}
 	if p, ok := PrincipalFromContext(c); ok && p != nil {
+		// Its ticket may be older than what ended the access.
+		if _, ok := h.current(c.Request.Context(), p); !ok {
+			writeCode(c, apierror.CodeUnauthenticated, "sign in again")
+			return
+		}
 		keys = map[string]interface{}{notifyPrincipalKey: p}
 	}
 	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, keys)
@@ -305,6 +311,7 @@ func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool
 	ok := false
 	if h.refresh != nil && p.TokenID != "" {
 		cur, ok = h.refresh(ctx, p)
+		ok = ok && !cur.MustSetUp // like every other way in, see admit
 	}
 	if !ok {
 		cur = nil

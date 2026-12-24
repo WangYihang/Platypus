@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -104,6 +106,8 @@ type notifyEnv struct {
 	projB    *storage.Project
 	clockMu  sync.Mutex
 	clockNow time.Time
+	// require asks everybody for a second factor.
+	require atomic.Bool
 }
 
 func newNotifyEnv(t *testing.T) *notifyEnv {
@@ -120,6 +124,12 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	e.addMember(e.projB, e.bob)
 
 	verifier := NewTokenVerifier(db, optoken.NewCache(64, 30*time.Second))
+	verifier.RequireSecondFactor(func(context.Context) (string, error) {
+		if e.require.Load() {
+			return secondfactor.RequireEverybody, nil
+		}
+		return secondfactor.RequireNobody, nil
+	})
 	rbac := NewRBAC(db, verifier)
 	e.auth = NewAuth()
 	e.auth.SetOpaqueVerifier(verifier)
@@ -216,6 +226,34 @@ func (e *notifyEnv) do(method, path, bearer, body string) *httptest.ResponseReco
 	}
 	e.r.ServeHTTP(w, req)
 	return w
+}
+
+// Once a second factor is required, the sockets of a session without one end,
+// and a ticket from before opens none. A user with one keeps theirs.
+func TestNotify_RequiredSecondFactorEndsSockets(t *testing.T) {
+	e := newNotifyEnv(t)
+	err := e.db.SecondFactors().Change(t.Context(), e.bob.ID, func(f *storage.SecondFactorTx) error {
+		return f.Set(secondfactor.NewSecret(), 0, nil, time.Now())
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := e.session(e.alice)
+	alice, bob := e.dial("alice", session, true), e.dial("bob", e.session(e.bob), true)
+	ticket := e.ticketFor(session)
+	e.require.Store(true)
+	e.advance()
+	e.hub.sweep(t.Context())
+	alice.wantClosed()
+	c, resp, err := websocket.Dial(t.Context(), e.wsURL+"?ticket="+ticket, nil)
+	if err == nil {
+		_ = c.CloseNow()
+		t.Error("a ticket from before opened a socket")
+	} else if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("a ticket from before: %v", err)
+	}
+	notifyProducers(e.db, e.hub)[AlertsNotifyEvent](e.projB.ID)
+	bob.want(AlertsNotifyEvent, e.projB.ID)
 }
 
 // tokenID returns the id part of a raw session token.

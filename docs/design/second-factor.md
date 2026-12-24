@@ -145,7 +145,8 @@ choose everybody.
 - **Somebody without one signs in with the password** and sees one page: set
   it up, or sign out. The session can do nothing else.
 - **People who are signed in** see that page at their next click. Their
-  terminals and tunnels end within 15 seconds, as after any lost permission.
+  terminals and tunnels end within 15 seconds, as after any lost permission,
+  and their live events at the next check.
   Before saving, the page says how many people that is.
 - **Whoever turns it on must have one**, so they have seen that it works. No
   one is locked out by the setting: setting one up is always possible.
