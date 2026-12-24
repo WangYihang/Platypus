@@ -302,3 +302,23 @@ func TestGuessingLinksIsLimited(t *testing.T) {
 		t.Errorf("from elsewhere: %d", w.Code)
 	}
 }
+
+// A request that was let in before a reset ended its session makes no link
+// after the reset deleted them.
+func TestNoLinkFromASessionThatEnded(t *testing.T) {
+	s := newLinkScene(t)
+	s.session(t, "lee", "viewer", "", "")
+	s.invite(t, s.maker, "viewer") // the server remembers the session for a while
+	_, err := s.db.AuthTokens().RevokeAllSessionsForUser(t.Context(), "u-maker", "", "reset", time.Now())
+	must(t, err)
+	_, err = s.db.AuthTokens().RevokeAllPATsForUser(t.Context(), "u-maker", "", "reset", time.Now())
+	must(t, err)
+	for path, body := range map[string]string{"/account-links": `{"recipient":"Ann","role":"viewer"}`, "/users/u-lee/password-link": ""} {
+		if w := s.do(http.MethodPost, "/api/v1"+path, s.maker, body); w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "you were signed out") {
+			t.Errorf("%s: %d %s", path, w.Code, w.Body)
+		}
+	}
+	if links := s.links(t); len(links) != 0 {
+		t.Errorf("links after the reset: %v", links)
+	}
+}

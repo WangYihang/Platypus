@@ -184,9 +184,11 @@ func (s *Service) storeLink(ctx context.Context, c *Call, l *storage.AccountLink
 	}
 	l.CreatedAt = s.now().UTC()
 	l.ExpiresAt = l.CreatedAt.Add(ttl)
-	switch err := s.db.AccountLinks().Create(ctx, l, check); {
+	switch err := s.db.AccountLinks().Create(ctx, l, c.Caller.TokenID, check); {
 	case errors.Is(err, errUnconfirmed):
 		return "", err
+	case errors.Is(err, storage.ErrSignedOut):
+		return "", Errorf(apierror.CodeUnauthenticated, "you were signed out")
 	case errors.Is(err, storage.ErrTooManyAccountLinks):
 		return "", Errorf(apierror.CodeConflict, "there are %d open links: take back those that nobody needs", storage.MaxAccountLinks)
 	case err != nil:
