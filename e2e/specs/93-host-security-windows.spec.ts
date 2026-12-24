@@ -26,6 +26,17 @@ test("a Windows host shows its findings and the check that could not run", async
     await expect(view).toContainText("Defender is not running.");
 });
 
+test("on a phone each check can be run again", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    const view = await open(page);
+    const again = view.getByRole("button", { name: "Re-run this check" });
+    await expect(again).toHaveCount(5);
+    for (const button of await again.all()) {
+        await button.scrollIntoViewIfNeeded();
+        await expect(button).toBeInViewport({ ratio: 1 });
+    }
+});
+
 test("the findings are in Chinese for who reads Chinese", async ({ page }) => {
     const view = await open(page);
     await page.evaluate(() => localStorage.setItem("platypus.lang", "zh-CN"));

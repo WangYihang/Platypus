@@ -38,7 +38,7 @@ import {
     windowsUpdateColumns,
 } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
-import { locale, t, type TextKey, useT, withTexts } from "@/i18n";
+import { locale, t, type TextKey, translated, useT, withTexts } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 const FILTERS = ["flags"] as const;
@@ -235,7 +235,7 @@ function Summary({ packages, ...props }: HostProps & { packages: boolean }) {
                         label: t("system:packageAudit.restart.label"),
                         value: (
                             <State label={t(restartLabel)} tone={restartTone}>
-                                {restart?.reason}
+                                {restart && translated("system:packageAudit.restart.reason", restart.reason, restart.reason)}
                                 {restart?.running && ` ${t("system:packageAudit.restart.running", { kernel: restart.running })}`}
                             </State>
                         ),
