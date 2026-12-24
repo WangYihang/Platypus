@@ -30,7 +30,7 @@
     "test": "node --test tests/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "^22.20.4",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
     "@xterm/xterm": "^6.0.0",
     "typescript": "^7.1.2"
