@@ -11,7 +11,7 @@ import { plant, withMeta } from "../spec";
 import { DAY, GB, MB, OPENED } from "../time";
 import { type Visit, visit } from "../visits";
 import { deploy } from "./deploy";
-import { NGINX_CONF, haproxy, nginx, webUser } from "./programs";
+import { NGINX_LOGGED, haproxy, nginx, webUser } from "./programs";
 
 export interface OnlineShop {
     /** Of the container, its folder and its images. */
@@ -68,7 +68,7 @@ function web(shop: OnlineShop, host: Host) {
     const since = Math.max(created, host.facts.bootedAt + 21) + 4;
     host.run({ name, image, state: "running", created, since, program: { command: "node server.js --port 3000", user: owner, cpu: 31, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder, says: { start: `${name} web listens on :3000`, stop: "SIGTERM: closing 4 connections, bye" } });
     host.run({ name: `${name}-migrate`, image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: owner, cpu: 0, memory: 0 }, folder, log: MIGRATED.map(([after, message]) => ({ at: created + after, unit: "", message, priority: 6 })) });
-    plant(host.files, "/etc/nginx", { "nginx.conf": NGINX_CONF, "conf.d": { [config]: isNew ? withMeta({ at: shop.nginxChanged }, nginxConf(shop, true)) : nginxConf(shop, false) }, ssl: { [`${name}.pem`]: CERTIFICATE, [`${name}.key`]: withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
+    plant(host.files, "/etc/nginx", { "nginx.conf": NGINX_LOGGED, "conf.d": { [config]: isNew ? withMeta({ at: shop.nginxChanged }, nginxConf(shop, true)) : nginxConf(shop, false) }, ssl: { [`${name}.pem`]: CERTIFICATE, [`${name}.key`]: withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
     plant(host.files, folder, withMeta({ owner, at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: ${name}\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, `NODE_ENV=production\nAPI_URL=http://${shop.api}:8080\nSESSION_SECRET=not-a-real-secret\n`) }));
     plantRepo(host, folder, { owner, at: deployed - 141 * DAY + 5113, fetched: deployed - 141 * DAY + 5113, remote: `git@git.example.com:${name}/deploy.git` });
     plant(host.files, "/var/www", { [name]: { "index.html": `<!doctype html>\n<title>${title}</title>\n`, assets: { "app.js": 0.8 * MB, "app.css": 96_000 } } });
@@ -103,7 +103,7 @@ export function onlineShop(shop: OnlineShop): Record<"web" | "api" | "edge", Rol
     const { name, title, domain, by, order } = shop;
     return {
         web: {
-            build: (h) => web(shop, h), by, docker: true, open: true, certificate: { path: `/etc/nginx/ssl/${name}.pem`, name: domain, daysLeft: 61 },
+            build: (h) => web(shop, h), by, plugins: ["web-servers-linux"], docker: true, open: true, certificate: { path: `/etc/nginx/ssl/${name}.pem`, name: domain, daysLeft: 61 },
             looks: ["docker ps", `docker logs --tail 50 ${name}`, "sudo nginx -t", "tail -n 40 /var/log/nginx/error.log", "curl -sI http://127.0.0.1:3000/", "sudo systemctl reload nginx"],
             answers: { 3000: { "/version": (h) => `{"version":"${versionOf(h, name)}"}\n`, "/": () => `<!doctype html><title>${title}</title>\n` } },
             talks: [

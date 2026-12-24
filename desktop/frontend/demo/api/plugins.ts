@@ -9,11 +9,12 @@ import { DAY, OPENED, now } from "../world/time";
 import { hostByID } from "../world/world";
 import { listeners } from "./listeners";
 import { caps, cronJobs, firewall, installedPackages, upgradable, users } from "./plugin_lists";
+import { databases, webServers } from "./plugin_reports";
 import { AGENT, P, type Routes, hostOf } from "./server";
 
 const id = (name: string) => `com.platypus.sys-${name}`;
 /** All that the views of a host may need: then none of them asks to install one. */
-const idsOf = ({ os }: Host) => new Set(HOST_VIEWS.flatMap((view) => viewPlugins(view, os) ?? []));
+const idsOf = ({ os, role }: Host) => new Set([...HOST_VIEWS.flatMap((view) => viewPlugins(view, os) ?? []), ...(role.plugins ?? []).map(id)]);
 
 const installed = async (h: Host, ids = idsOf(h)): Promise<api.InstalledPlugin[]> =>
     (await import("./plugin_catalog")).CATALOG.filter((p) => ids.has(p.id)).map((p) => ({
@@ -97,6 +98,8 @@ const METHODS: Record<string, Method> = {
     [`${id("cron-linux")} list_cron_jobs`]: cronJobs,
     [`${id("firewall-linux")} list_firewall_rules`]: firewall,
     [`${id("file-caps-linux")} list_file_caps`]: caps,
+    [`${id("databases-linux")} report`]: databases,
+    [`${id("web-servers-linux")} report`]: webServers,
     [`${id("process")} kill`]: (h, { pid }) => (h.kill(Number(pid)) ? {} : { error: "Operation not permitted" }),
 };
 
@@ -121,7 +124,10 @@ async function call(agent: string, body: api.BulkPluginCallRequest): Promise<api
 export const pluginRoutes: Routes = {
     [`GET ${AGENT}/plugins`]: async (c) => ({ plugins: await installed(hostOf(c)) }),
     [`GET ${AGENT}/plugin_compat`]: (): api.PluginCompatJSON => ({ agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] }),
-    [`GET ${AGENT}/plugin_reports`]: (): api.PluginReports => ({ plugins: [] }),
+    [`GET ${AGENT}/plugin_reports`]: async (c): Promise<api.PluginReports> => {
+        const h = hostOf(c);
+        return { plugins: h.role.plugins ? (await installed(h, new Set(h.role.plugins.map(id)))).map((p) => ({ id: p.id, name: p.name })) : [] };
+    },
     [`GET ${P}/plugins/updates`]: () => ({ updates: [] }),
     "GET /api/v1/system-plugins": (): api.SystemPluginsResponse => ({ plugins: [] }),
     [`POST ${P}/agents/bulk/plugin_call`]: async (c) => {

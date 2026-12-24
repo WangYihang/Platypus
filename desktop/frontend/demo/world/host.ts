@@ -43,6 +43,8 @@ export interface Service {
     pid?: number;
     ports?: Port[];
     exitCode?: number;
+    /** What keeps it from starting, as it says it itself. */
+    check?: (h: Host) => string | undefined;
     /** As Windows has it. */
     starts?: "automatic" | "manual" | "disabled";
     /** A job that a timer starts, and that ends by itself. */
@@ -305,6 +307,14 @@ export class Host {
         this.tell(service, 0);
         service.since = now();
         if (service.job) return runBackup(this, service);
+        const wrong = service.check?.(this);
+        if (wrong) {
+            this.log(service.name, wrong, 3);
+            Object.assign(service, { state: "failed", exitCode: 1 });
+            changed();
+            return false;
+        }
+        service.exitCode = undefined;
         service.state = "active";
         service.pid = this.newPid(now(), service.program);
         this.tell(service, 1);

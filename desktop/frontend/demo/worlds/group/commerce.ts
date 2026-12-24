@@ -27,6 +27,6 @@ const shop = onlineShop(MALL);
 export const COMMERCE_ROLES: Record<string, Role> = {
     ...shop,
     web: { ...shop.web, accounts: [["nginx", 994, 992, "Nginx web server", "/var/lib/nginx"]] },
-    db: { build: (h) => postgres(h, PGDG, { name: "mall", from: "198.51.100.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 127 * GB, dump: 8.42 }), ...postgresRole(PGDG, "mall", [107, 114]) },
+    db: { plugins: ["databases-linux"], build: (h) => postgres(h, PGDG, { name: "mall", from: "198.51.100.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 127 * GB, dump: 8.42 }), ...postgresRole(PGDG, "mall", [107, 114]) },
     pictures: { talks: [], build: pictures, hours: "office", looks: [], users: [{ name: "linnan", fullName: "林楠" }] },
 };

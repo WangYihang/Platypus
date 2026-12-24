@@ -50,6 +50,8 @@ export interface Role {
     /** On Windows: its own scheduled tasks, and the accounts beside those of the people. */
     tasks?: ScheduledTask[];
     users?: { name: string; fullName: string }[];
+    /** Plugins that somebody installed there for their report, without the prefix that all have. */
+    plugins?: string[];
     /** Its programs with where the list has them from, its variables, and the ports that the firewall lets in. */
     programs?: [name: string, version: string, from: string, next?: string][];
     variables?: Record<string, string>;

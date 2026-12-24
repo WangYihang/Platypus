@@ -27,12 +27,20 @@ interface Database {
     size: number;
     /** Of one dump. */
     dump: number;
+    /** The address of its replica, or of the server that it is a replica of. */
+    replica?: string;
+    primary?: string;
 }
 
-export function postgres(host: Host, { program, home, data, log }: Paths, { name, from, clients, size, dump }: Database) {
+/** The file of the log that a replica applies. */
+const WAL = "000000010000004B0000001C";
+
+export function postgres(host: Host, { program, home, data, log }: Paths, { name, from, clients, size, dump, replica, primary }: Database) {
     const process = (what: string, cpu: number, memory: number) => ({ command: `postgres: ${what}`, user: "postgres", cpu, memory, threads: 1 });
-    const workers = [
+    // Their address is where the page Databases reads the replication from.
+    const workers = primary ? [process("checkpointer", 0.9, 2.8 * GB), process("background writer", 0.4, 2.2 * GB), process(`startup recovering ${WAL}`, 1.9, 1.7 * GB), process(`walreceiver streaming from ${primary}`, 0.7, 14 * MB)] : [
         process("checkpointer", 1.4, 3.1 * GB), process("background writer", 0.6, 2.4 * GB), process("walwriter", 0.8, 21 * MB), process("autovacuum launcher", 0.02, 9 * MB), process("logical replication launcher", 0.01, 8 * MB),
+        ...(replica ? [process(`walsender replicator ${replica}(48122) streaming`, 0.6, 12 * MB)] : []),
         ...clients.map((port, i) => process(`${name} ${name} ${from}(${port}) idle`, 9.5 - i, (0.61 - 0.03 * i) * GB)),
     ];
     const version = data === "data" ? "15" : "17";

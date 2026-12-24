@@ -1,6 +1,8 @@
 import { type LogLine, type Service, asText } from "../world/host";
 import { local, zone } from "../world/host_clock";
 import { catchUp } from "../world/live";
+import { NGINX, complaint, nginxOf } from "../world/nginx";
+import { packageOf } from "../world/packages";
 import { DAY, HOUR, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options, pause } from "./command";
 
@@ -47,12 +49,21 @@ function change(c: Context, action: string, name: string) {
     }
 }
 
+/** It goes on as it was when its configuration is wrong. */
+function reload(c: Context, name: string) {
+    const service = serviceOf(c, name);
+    if (service.state !== "active") throw new Failure(`${service.name} is not active, cannot reload.`);
+    const wrong = service.check?.(c.host);
+    c.host.log(service.name, wrong ?? `Reloaded ${service.name} - ${service.description}.`, wrong ? 3 : 6);
+    if (wrong) throw new Failure(`Job for ${service.name} failed because the control process exited with error code.\nSee "systemctl status ${service.name}" and "journalctl -u ${service.name}" for details.`);
+}
+
 function reset(c: Context, names: string[]) {
     for (const s of names.length > 0 ? names.map((n) => serviceOf(c, n)) : c.host.services) if (s.state === "failed") c.host.forget(s);
 }
 
 const systemctl: Command = {
-    help: "services: status, start, stop, restart, list-units, --failed, cat",
+    help: "services: status, start, stop, restart, reload, list-units, --failed, cat",
     run(c) {
         const { has, rest } = options(c.args, "failed no-pager all a l full type: state: t: now");
         const [action = "list-units", ...names] = rest;
@@ -61,6 +72,7 @@ const systemctl: Command = {
         if (action === "list-timers") return c.out(c.host.service("backup") ? `NEXT                 UNIT          ACTIVATES\nevery day 02:30 ${zone()}  backup.timer  backup.service\n` : "0 timers listed.\n");
         if (names.length === 0) throw new Failure("Too few arguments.");
         if (["start", "stop", "restart"].includes(action)) return report(c, names, (n) => change(c, action, n));
+        if (action === "reload") return report(c, names, (n) => reload(c, n));
         if (action === "is-active") return report(c, names, (n) => c.out(`${serviceOf(c, n).state}\n`));
         if (action === "cat") return report(c, names, (n) => c.out(source(c, serviceOf(c, n))));
         if (action !== "status") throw new Failure(`Unknown command verb '${action}', or not part of the demo.`);
@@ -105,4 +117,21 @@ const journalctl: Command = {
     },
 };
 
-export const serviceCommands: Commands = { systemctl, journalctl };
+const nginx: Command = {
+    help: "test the configuration (-t), say the version (-v), or read it again (-s reload)",
+    run(c) {
+        const version = packageOf(c.host, "nginx")?.version.replace(/^\d+:|-.*$/g, "");
+        if (!version) throw new Failure("command not found", 127);
+        const [asked, what] = c.args;
+        if (asked === "-v") return c.err(`nginx version: nginx/${version}\n`);
+        if (asked === "-s" && what === "reload") return reload(c, "nginx");
+        if (asked !== "-t") throw new Failure(`${asked ?? "to start it without systemd"} is not part of the demo`);
+        const { problem } = nginxOf(c.host);
+        if (problem) c.err(complaint(problem));
+        else c.err(`nginx: the configuration file ${NGINX} syntax is ok\n`);
+        c.err(`nginx: configuration file ${NGINX} test ${problem ? "failed" : "is successful"}\n`);
+        return problem ? 1 : 0;
+    },
+};
+
+export const serviceCommands: Commands = { systemctl, journalctl, nginx };

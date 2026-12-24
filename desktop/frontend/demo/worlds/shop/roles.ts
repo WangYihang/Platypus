@@ -37,7 +37,8 @@ const TALKS: Record<string, Talk[]> = {
 };
 
 function db(host: Host) {
-    postgres(host, PGDG, { name: "shop", from: "192.0.2.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 141 * GB, dump: 9.31 });
+    const link = host.facts.name === "db-01" ? { replica: "198.51.100.31" } : { primary: "192.0.2.31" };
+    postgres(host, PGDG, { ...link, name: "shop", from: "192.0.2.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 141 * GB, dump: 9.31 });
 }
 
 function files(host: Host) {
@@ -117,7 +118,7 @@ function pictures(host: Host) {
 
 export const ROLES: Record<string, Role> = {
     ...onlineShop(SHOP),
-    db: { build: db, ...postgresRole(PGDG, "shop", [107, 114]) },
+    db: { build: db, plugins: ["databases-linux"], ...postgresRole(PGDG, "shop", [107, 114]) },
     files: {
         talks: TALKS.files, build: files, hours: "office", nightly: { command: "tar --create --gzip --file=/srv/backup/nightly/share.tar.gz /srv/share", user: "root", failed: true }, accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
         looks: ["sudo smbstatus -b", "ls -l /srv/share/projects", "df -h /srv", "ls /srv/backup/nightly"],

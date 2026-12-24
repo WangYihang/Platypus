@@ -117,6 +117,20 @@ test("installs security updates, which repairs what was known to be wrong", asyn
     await expect(page.locator("#main")).toContainText("No known vulnerability");
 });
 
+test("sees a mistake in the configuration of nginx, in the terminal and in the report", async ({ page, demo }) => {
+    await demo.open("hosts/host-web-01/info");
+    await page.getByRole("link", { name: /^Web servers/ }).click();
+    const servers = page.getByRole("row", { name: /1\.24\.0/ });
+    await expect(servers).toContainText("Valid");
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("root@web-01:~#");
+    await command(page, "sed -i 's/listen/lisen/' /etc/nginx/conf.d/shop.conf; nginx -t");
+    await expect(page.locator(".xterm-rows")).toContainText('unknown directive "lisen"');
+    await page.getByRole("button", { name: "Look again" }).click();
+    await expect(servers).toContainText("Invalid");
+    await expect(servers).toContainText("/etc/nginx/conf.d/shop.conf:2");
+});
+
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
     await demo.open("alerts/rules");
     const badge = page.getByRole("link", { name: /^Alerts/ }).first();
