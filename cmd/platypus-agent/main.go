@@ -181,6 +181,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin)
 	end := newEnder(opts, identityDir, installedBin, stop)
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
+	end.FreezePlugins = pluginRegistry.Freeze
 	end.Lock = lock.info()
 	end.CloseFiles = func() { lock.close(); closeLogs(logTo) }
 

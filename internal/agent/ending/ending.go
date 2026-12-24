@@ -76,6 +76,8 @@ type Ender struct {
 
 	// HoldUpgrades keeps upgrades from starting; it fails while one runs.
 	HoldUpgrades func() (release func(), ok bool)
+	// FreezePlugins waits for a running install of a plugin and refuses more.
+	FreezePlugins func()
 	// DropUploads deletes the part files of unfinished uploads and returns
 	// those that are still there.
 	DropUploads func() []string
@@ -269,6 +271,7 @@ func (e *Ender) removeAgent() *v2pb.AgentEndReply {
 	if err := e.writeStopped(); err != nil {
 		left.failed(e.Data, err)
 	}
+	e.FreezePlugins()
 	if e.sup.kind == kindSystemd && e.sup.ours {
 		e.removeUnit(left)
 	}

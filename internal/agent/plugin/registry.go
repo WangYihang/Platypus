@@ -27,6 +27,10 @@ type Registry struct {
 	mu      sync.RWMutex
 	plugins map[string]*loaded
 
+	// changes is held for reading by what writes the files of plugins, and
+	// for good by Freeze.
+	changes sync.RWMutex
+
 	// writers has the streams working on file uploads (upload.go).
 	writers uploadWriters
 }
