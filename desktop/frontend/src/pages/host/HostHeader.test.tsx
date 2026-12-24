@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "x", name: "X" }) }));
 vi.mock("./HostTags", () => ({ default: () => null }));
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    getRelayPolicy: async () => ({ enabled: false, server_enabled: false, never_hosts: [], refusing_hosts: [] }),
+}));
 
 import type { Host } from "@/lib/api";
 import type { Permission } from "@/lib/permissions";
@@ -36,6 +40,7 @@ const menu = async () => {
     const more = screen.queryByRole("button", { name: "More actions" });
     if (!more) return [];
     await userEvent.click(more);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
     return screen.getAllByRole("menuitem").map((item) => item.textContent);
 };
 
@@ -43,21 +48,21 @@ describe("<HostHeader>", () => {
     it("offers an admin the terminal, and to stop or remove what is online", async () => {
         show("admin");
         expect(terminal()).toBeEnabled();
-        expect(await menu()).toEqual(["Stop agent…", "Remove host…"]);
+        expect(await menu()).toEqual(["Mute alerts…", "Stop agent…", "Remove host…"]);
     });
 
     it("offers an admin to archive or remove what is offline", async () => {
         show("admin", false);
-        expect(await menu()).toEqual(["Archive host…", "Remove host…"]);
+        expect(await menu()).toEqual(["Mute alerts…", "Archive host…", "Remove host…"]);
     });
 
-    it.each<[string, string | Permission[]]>([
-        ["an operator", "operator"],
-        ["a custom role with hosts:exec", ["hosts:exec"]],
-    ])("offers %s the terminal only", async (_, role) => {
+    it.each<[string, string | Permission[], string[]]>([
+        ["an operator the terminal and to mute", "operator", ["Mute alerts…"]],
+        ["a custom role with hosts:exec the terminal only", ["hosts:exec"], []],
+    ])("offers %s", async (_, role, more) => {
         show(role);
         expect(terminal()).toBeEnabled();
-        expect(await menu()).toEqual([]);
+        expect(await menu()).toEqual(more);
     });
 
     it("tells a viewer that there is nothing to change", () => {

@@ -7,7 +7,7 @@ many failed ones, a failing disk. You find them under *Alerts*, and they can be
 
 ## Rules
 
-A rule says what opens an alert. Every project has these twelve, under *Alerts → Rules*:
+A rule says what opens an alert. Every project has these sixteen, under *Alerts → Rules*:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -16,15 +16,23 @@ A rule says what opens an alert. Every project has these twelve, under *Alerts �
 | New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](inventory/software.md#autostart), [containers](inventory/software.md#containers), [credential files](inventory/access.md#credential-files), [network security](inventory/network.md#network-security), [updates and package trust](inventory/software.md#updates-and-package-trust) or [Git repositories](inventory/software.md#git-repositories) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
+| Host connected through another (`host_indirect`) | a host has not reached the server directly for 10 minutes, but [through another host](hosts-behind-hosts.md) | low | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
 | Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
 | Backup problem (`backup_problem`) | a [backup check](inventory/health.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
+| New vulnerability (`vulnerability_new`) | an installed package has a new [known vulnerability](inventory/software.md#known-vulnerabilities) that is high or worse and has a repair, or the repair is new. Needs the comparison, which is off by default | the vulnerability's | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
+| Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
+| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or the schedule stops because who saved the script last may no longer run commands | medium | yes |
 
-Four are off, because on many hosts they would alert every day.
+Six are off: four because on many hosts they would alert every day, *Different machine* because VMs that are
+moved or restored can change their hardware on purpose, and *Host connected through another* as that is how it is meant to work.
+
+**Host offline** (`host_offline`) opens one alert for a host that other hosts are connected through and that
+they went offline with. It says how many. If it comes back and they do not, each gets its own.
 
 **High usage** (`usage_high`) can also watch the memory, the CPU, or how much of the time programs
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;
@@ -42,8 +50,17 @@ does not end by itself.
 **Watched file changed** (`file_changed`) ends when the change is accepted or undone. It names the file, not
 its content.
 
+**Different machine** (`machine_changed`) names the host, not its hardware ID or serial number. It does not end by itself.
+
 **Host health, failed services and backups** open one alert for each thing. It ends when the thing is well again, or when
 somebody marks the problem as expected under *Inventory → Problems*.
+
+**New vulnerability** (`vulnerability_new`) opens one alert for each package of a host. It ends when the package is
+updated, or its vulnerabilities are marked as expected.
+
+**Scheduled script failed** (`script_failed`) opens one alert for each script, not for each host, and names up to 10 of the
+hosts. It ends with the next scheduled run without failures. The rule is for all scripts, so it has no hosts to
+choose. Reading it takes `hosts:exec`.
 
 When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.
 
@@ -53,7 +70,7 @@ Admins can change each rule, switch it off, and add up to 50 of the same kinds. 
 cannot be deleted.
 
 - **Hosts:** a rule is for all hosts, or for those with a tag, or without one. To keep one host quiet,
-  tag it `alerts=off` and leave out that tag in the rules.
+  tag it `alerts=off` and leave out that tag in the rules. For a while, [mute it](#mutes).
 - **Preview** shows what a rule would find in the data of the server. For logins and memory that is the
   last 7 days.
 - **When you switch a rule off, its alerts end.** Any other change leaves open alerts as they are.
@@ -116,6 +133,35 @@ more, [use a webhook](alert-webhook.md).
 Alerts are kept for ever. To delete finished ones after some days, set `alerts.retention_days` under
 *Admin → Settings*.
 
+## Mutes
+
+Before maintenance, mute the alerts of a host for two hours: **nobody is woken, and it ends by itself.** Alerts are
+recorded as always and are in the list at once, only messages are held back.
+
+Choose *Mute…* on an alert or a rule, *Mute alerts…* in the menu of a host, or *Alerts → Mutes*:
+
+- **Hosts:** one, those with a tag, or all of the project. A host that gets the tag later is muted too.
+- **Rule:** one, or all. **Login after failed attempts is sent all the same**, unless you choose that rule:
+  maintenance does not cause it, and an intruder may.
+- **Time:** from now or a later time, at most 30 days ahead and 30 days long.
+
+![The mutes of a project: two that are running, one that is planned and one that somebody ended early](screenshots/alert-mutes.webp)
+
+When the mute ends:
+
+| What happened meanwhile | Message |
+|---|---|
+| An alert opened and is still open | one, with all others |
+| It opened and is over or was acknowledged | none |
+| An alert that you were told of before is over | "is over" |
+| A host went offline and is back | none |
+
+- To stop a rule for good, switch it off instead. That also ends its alerts.
+- You can end a mute early or move its end. When several are for an alert, it is quiet until the last one ends.
+- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline), also those that the
+  [bot for the whole server](notifications.md) tells of. Tests and [other events](#other-events) are always sent.
+- Mutes stay in the list for 90 days after their end. A project can have 100 that are not over.
+
 ## Channels
 
 1. Add a channel under *Alerts → Channels* and send a test. You need to be an admin of the project.
@@ -133,8 +179,10 @@ key fingerprints.** When messages do not arrive, a red note over the alerts tell
 
 - One message when an alert opens, and one when it has been over for 10 minutes. Nothing when somebody
   acknowledges it.
-- At most one message in 30 seconds, with everything since the last one. It lists up to 50 alerts and
-  says how many there are.
+- At most one message in 30 seconds, with everything since the last one, the most severe first. It has
+  up to 50 lines and says how many alerts there are.
+- The same on three or more hosts is one line: `12 hosts offline: web-01, web-02, web-03 and 9 more`. The same means one
+  rule, severity and subject, such as a disk or a service. JSON messages list each alert, up to 50.
 - If the receiver does not answer, or answers 408, 429 or 5xx, the server tries 8 times in about 12 hours. Any other error ends it at
   once. The alert shows what became of its messages, and an admin can send a failed one again there.
 - A message can arrive twice if the server stops at the wrong moment.
@@ -306,11 +354,11 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | Permission | Allows | Held by |
 |---|---|---|
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
-| `alerts:ack` | acknowledge alerts | operator, admin |
+| `alerts:ack` | acknowledge and mute alerts | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
 
-You see only alerts about data that you may read: keys, health, services, backups, new things and
+You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who
-acknowledged an alert or changed a rule or channel.
+acknowledged or muted an alert or changed a rule or channel.
 
 Scripts can use the [REST API](api.md), and AI agents can read alerts and rules ([MCP](mcp.md#tools)).

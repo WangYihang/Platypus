@@ -31,8 +31,9 @@ interface Props extends BulkDialogProps {
     description?: ReactNode;
     disabled?: boolean;
     // Asked before it starts: the number of hosts, typed in when there is
-    // more than one, or a question in a dialog of its own.
-    confirm: "count" | { title: (count: number) => string; label: string; description: ReactNode };
+    // more than one, or a question in a dialog of its own. Nothing for an
+    // action that changes nothing.
+    confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode };
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -100,7 +101,7 @@ export default function BulkStartDialog({
                 submitDisabled={disabled || n === 0 || tooMany > 0 || (byCount && !countTyped(n, typed))}
                 destructive={byCount}
                 wide
-                onSubmit={byCount ? go : () => setAsking(true)}
+                onSubmit={typeof confirm === "object" ? () => setAsking(true) : go}
                 extraActions={extraActions}
                 data-testid={testID}
             >
@@ -113,7 +114,7 @@ export default function BulkStartDialog({
                 )}
                 {byCount && <TypedCount n={n} typed={typed} onChange={setTyped} />}
             </FormDialog>
-            {!byCount && (
+            {typeof confirm === "object" && (
                 <ConfirmDialog
                     open={asking}
                     onOpenChange={setAsking}

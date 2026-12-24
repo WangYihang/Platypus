@@ -22,17 +22,187 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 不管用哪种方式：
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，或者较短的[新版本有什么变化](whats-new.md#升级之前)。
-   如果从 v2.0.0-rc.1 或 v2.0.0-rc.2 升级，还要看那里为你的版本列出的链接。
-2. [备份](#备份和恢复)数据和密钥。
+   如果从候选版本升级，还要看那里为你的版本列出的链接。
+2. [备份服务端](backup.md)：一条命令，不用停止服务端。v2.0.0 和更早的版本要[手动备份](#手动备份-v200)。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
-**退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.0.0 [退回 v2.0.0-rc.3](#从-v200-rc3-升级到-v200)，
+**退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.1.0 [退回 v2.0.0](#从-v200-升级到-v210)，从 v2.0.0 [退回 v2.0.0-rc.3](#从-v200-rc3-升级到-v200)，
 或者从 v2.0.0-rc.3 [退回 v2.0.0-rc.2](#从-v200-rc2-升级到-v200-rc3)时，只要数据没有损坏，就用不到备份：直接用原来的数据库启动旧版本，不会丢失数据。
-在其他版本之间退回，要恢复备份。启动哪个版本，写在命令里（脚本的 `PLATYPUS_VERSION=`、`docker run` 的镜像、Helm 的 `--version`），
-或者写在单个文件 `compose.yaml` 的 `image:` 一行，完整的 Compose 配置则写在 `.env` 里。
+在其他版本之间退回，要恢复备份。启动哪个版本，写在命令里（脚本的 `PLATYPUS_VERSION=`、`docker run` 的镜像、Helm 的 `--version`）；
+使用 Compose 时写在 `.env` 的 `PLATYPUS_VERSION` 里，v2.0.0 的单个 `compose.yaml` 则写在 `image:` 一行。
 
-## 备份和恢复
+## 用一条命令升级
+
+适用于 Docker Compose（在 Compose 文件所在的目录里运行），以及用 `platypus-server install` 安装的 systemd 服务（用 root 运行）：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+第一次运行只说明会做什么，不做任何改动：新旧版本、退回旧版本会不会丢数据、备份放在哪里。第二次运行会先问你，然后：
+
+1. 检查新版本的签名，并在旧版本仍在运行时下载新版本；
+2. 在当前目录做一份备份。这个文件只留在本机，所以没有密码（[这意味着什么](backup.md#做一次备份)）。确认一切正常以后，请把它删掉；
+3. 启动新版本，等它完成数据库迁移。然后用 [agent 识别服务端的密钥](agent-link.md)确认这还是同一台服务端，而不是一个空数据库；
+4. **如果新版本启动不了，或者没有原来的数据，自动退回旧版本。** 如果数据库已经被新版本改得旧版本用不了，脚本会恢复刚才的备份。
+   备份之后几分钟里服务端保存的数据会丢失，脚本会明确告诉你。
+
+不写版本号时升级到最新版本，也可以指定，例如 `sh upgrade.sh v2.2.0`。只有当前运行的是候选版本时，才会升级到候选版本。
+加上 `--yes` 就不再询问。使用 Compose 时，脚本只把版本号和镜像的摘要写进 `.env` 的 `PLATYPUS_VERSION`，不改别的；
+使用 systemd 时，旧程序保留为 `platypus-server.old`。
+
+当前运行的版本必须是 v2.1.0 或更新，并且能访问 GitHub；也可以用 `--release-url` 指定镜像站，这时要写明版本号。
+Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手动替换](install.md)。
+
+使用 systemd 时，请把 `PLATYPUS_` 开头的设置写在 `/etc/platypus/platypus.env` 里：如果写在 drop-in 里，或者改了数据目录，
+脚本会停下来，因为它可能备份错服务端。
+
+**PostgreSQL：** 请先用 `pg_dump` 导出数据库；脚本既不导出，也不恢复它。
+
+### 升级失败时
+
+脚本最后会说明正在运行的是哪个版本。有四种情况它会停下来，剩下的需要你处理：
+
+- **新版本还在运行，但 30 分钟后仍未就绪。** 它可能在执行[耗时较长的迁移](#耗时较长的迁移)，所以脚本不会停止它。
+  请查看日志：`docker compose logs -f platypus-server` 或 `journalctl -fu platypus-server`。
+- **脚本被中断**，例如按了 Ctrl-C，或者 SSH 连接断了。用 `docker compose ps` 或
+  `systemctl status platypus-server` 查看是否有服务端在运行。如果没有，按下文手动恢复旧版本。
+  通过 SSH 操作时，请在 `tmux` 或 `screen` 里运行脚本。
+- **两个版本都启动不了。** 原因在日志里。使用 PostgreSQL 时，把你导出的数据恢复到一个空数据库，再启动旧版本。
+- **恢复备份失败**，例如磁盘满了。备份文件还在：腾出空间，然后加上 `--replace` [恢复它](backup.md#恢复)。
+
+要手动换回旧版本：把 `.env` 里的 `PLATYPUS_VERSION` 改成旧版本，然后运行 `docker compose up -d --wait`；
+使用 systemd 时，用 `platypus-server.old` 覆盖 `platypus-server`，再重启服务。
+
+## 新版本提醒
+
+有新版本时，管理员会在状态栏和 *管理 → 服务端状态* 里看到提醒，并有链接指向更新内容和本指南。
+如果正在运行的版本有已知的、已经修复的安全问题，提醒里会说明。管理员可以隐藏某个版本的提醒，
+这对所有管理员生效，直到下一个版本发布。
+
+为此，服务端每天向 `api.github.com` 查询一次版本列表；有新版本时，再从 `github.com` 下载它带签名的 `release.json`。
+请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。只有运行候选版本的服务端才会收到候选版本的提醒，
+`main` 分支的构建不会查询。
+
+要关闭提醒，请在 *管理 → 服务端设置* 里关掉*有新版本时提醒管理员*（`updates.notice`）。
+`--release-url off` 也会关闭它，同时关闭所有下载。
+
+## 服务端收到 SIGTERM 后做什么
+
+每种部署方式都用 SIGTERM 停止服务端（systemd、`docker compose`、kubelet）。服务端不会立刻退出，而是先收尾：
+
+1. `/readyz` 立刻返回 503，负载均衡器不再发来新请求。
+2. 拒绝新的 agent 连接（`503 Retry-After: 1`）。有多个副本时，还会交出 leader 角色，后台任务随即转到另一个副本。
+3. 交出自己的 agent。每条连接不再接受新的流，等已经打开的流（RPC、终端、文件传输）结束，
+   然后通知 agent 在 3 秒内重新连接，再关闭连接。具体延迟是随机的，避免一个副本的 agent 全部同时重连。
+   前面有负载均衡器时，agent 会连到另一个副本。这期间发给该 agent 的请求会等它重新连上，不会失败。
+4. 正在处理的 HTTP 请求和长时间打开的流，最多有 `--shutdown-grace`（`PLATYPUS_SHUTDOWN_GRACE`，默认 20 秒）的时间完成。
+5. 到时间还没结束的，会被关闭，并注明原因：
+   - 终端以 WebSocket 代码 1012 和原因 `connection_moved` 关闭，网页界面显示 “connection moved: the
+     server is restarting for an upgrade. Reopen the terminal to continue.”。重新打开终端就行，不管 agent 已经连到哪里。
+   - 被中断的文件传输标记为失败，并带有 “connection moved” 消息，请重新开始。
+   - [批量任务](hosts.md#批量任务)（运行命令、升级 agent、安装插件）里还在执行的主机，状态变为 `unknown`，
+     重试这个任务会再对它们执行一次。还没开始的主机，会由另一个副本执行，或在重启后执行
+     （命令只有以 `async` 方式启动时才会这样）。
+6. 等录像摘要生成完，退出集群，然后退出进程。
+
+整个收尾和清理过程最多需要 `--shutdown-grace` 再加大约 15 秒。进程管理器强制结束服务端之前，至少要留出这么多时间：
+Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSeconds` 是 45 秒，systemd 默认的
+`TimeoutStopSec` 是 90 秒。
+
+## 单个文件
+
+systemd 服务可以用[脚本](#用一条命令升级)升级。手动升级时，先[备份](backup.md)，然后用
+[快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
+
+```bash
+sudo systemctl stop platypus-server
+curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sudo PLATYPUS_VERSION=<new version> sh
+sudo systemctl start platypus-server
+```
+
+数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接，旧版 agent 在一分钟内。
+升级时打开着的终端会关闭，并显示 “connection moved” 消息，重新打开即可。
+
+## 从 v2.0.0 升级到 v2.1.0
+
+按[通常的步骤](#升级服务端)做就可以，不需要修改任何设置。这一次要手动升级：[一条命令的脚本](#用一条命令升级)要求正在运行的已经是 v2.1.0。
+
+**备份也要手动做。** v2.0.0 没有 `backup` 命令，各种安装方式的备份命令见[手动备份 v2.0.0](#手动备份-v200)。
+使用 PostgreSQL 时，请用 `pg_dump` 导出数据库，并保存一份 KEK：`--without-database` 也是 v2.1.0 才有的。
+
+**使用[单个 Compose 文件](install.md#docker-compose)时**，版本写在这个文件里，`.env` 里的 `PLATYPUS_VERSION` 还不起作用，
+所以只运行 `docker compose pull` 得到的仍然是 v2.0.0。备份以后，请下载新的文件：
+
+```bash
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/download/v2.1.0/compose.yaml
+docker compose pull
+docker compose up -d --wait
+```
+
+如果你改过这个文件，就只修改 `image:` 那一行里的版本。换成新文件以后，`PLATYPUS_VERSION` 才起作用。
+
+**检查你的脚本。** [新版本有什么变化](whats-new.md#升级之前)列出了有改动的调用。最重要的有两处：访问令牌不能再创建、修改或删除管理员；
+没有专门的权限，就不能再从录像里得到输入的内容。
+
+**服务端每天向 GitHub 查询一次新版本。** 关闭的方法见[新版本提醒](#新版本提醒)。
+
+**数据库：** 迁移 000114 到 000126 只增加表、列和索引，不改动已有的数据。多个副本可以逐个更新。
+等所有副本都升级后，再使用令牌和登录方面的新功能：旧副本会拒绝有限制的令牌和更换过的旧密钥，而且在那之前谁都不能设置第二步验证。
+
+**v2.0.0 的 agent** 可以继续配合新的服务端工作。升级 agent 之前，不能做这些事：
+
+- 检查主机能否连上某个地址和端口；
+- 经由其他主机连接，或者让别的主机经由它连接；
+- 运行 *Web 服务器*和*数据库*插件，它们随服务端提供，[由你决定安装到哪些主机](plugins/USERS.md#服务端自带的插件)；
+- 以更快的速度下载文件；
+- 上报用来识别机器的硬件信息；
+- 逐字节返回命令的输出（`platypus-cli exec --raw`）。
+
+**退回 v2.0.0：** 如果用了[经由其他主机连接](hosts-behind-hosts.md)，先把它关闭，等主机都收到这个改动。然后用原来的数据库启动旧版本，
+SQLite 和 PostgreSQL 都可以。使用新的 Compose 文件时，在 `.env` 里写 `PLATYPUS_VERSION=v2.0.0`，再运行
+`docker compose up -d --wait`；如果改的是 `image:` 那一行，就把它改回去。不会丢失数据，再次升级后新功能的内容都还在。在这期间，旧版本：
+
+- 只用密码就能登录，设置了第二步验证的用户也一样；
+- 拒绝限制了项目或地址的令牌，其他令牌照常可用；
+- 会让所有能看录像的人看到输入的内容；
+- 不运行定时脚本，静音的告警也会发送消息。
+
+已经升级的 agent 不用动。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
+
+## 从 v2.0.0-rc.3 升级到 v2.0.0
+
+按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
+不需要修改任何设置。活动日志从此会记录完整的命令，谁能看到见[活动日志里的命令](permissions.md#活动日志里的命令)。
+
+**数据库：** 迁移 000113 给活动日志增加一个保存完整命令的列，以及搜索它的索引。有一百万条活动时也只要一瞬间，SQLite 和 PostgreSQL 都一样。
+多个副本可以逐个更新。升级之前的命令仍然只有缩短后的内容。
+
+**用较早的备份恢复过服务端时：** 新版本会重新接受旧版本拒绝过的主机。作为服务运行的 agent 会自己连回来；
+不是作为服务运行的已经停止，需要重新启动。
+
+**退回 v2.0.0-rc.3：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。不会丢失数据，但旧版本只显示缩短后的命令，新的命令也只记录缩短后的内容。
+已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
+
+**从 v2.0.0-rc.2 升级**可以直接升到 v2.0.0，下一节的内容也要看。
+
+## 从 v2.0.0-rc.2 升级到 v2.0.0-rc.3
+
+按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
+不需要修改 Platypus 的设置。如果你的反向代理只设置了 `X-Real-IP`，请先看[安全加固](hardening.md#tls)。
+也请先检查你的脚本：[当时的更新说明](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/zh/whats-new.md#升级之前)列出了脚本可能不能再做的事。
+
+**数据库：** 迁移 000112 给主机表增加一个空的列。主机很多时也只要一瞬间，多个副本可以逐个更新。
+
+**退回 v2.0.0-rc.2：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。新的列不影响它，不会丢失数据。
+已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
+
+## 手动备份 v2.0.0
+
+v2.0.0 和更早的版本没有 `backup` 命令。从 v2.1.0 开始，请[用这条命令](backup.md#做一次备份)：只有一个文件，也不用停止服务端。
 
 备份有两部分：
 
@@ -41,7 +211,7 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 两部分必须放在**不同**的地方：同时拿到两者的人，能解开所有 CA 私钥；丢了密钥，这些私钥就没了：
 服务端仍然能启动，但会拒绝所有已经接入的 agent。请先停止服务端，否则数据库的副本可能是坏的。下面每条检查命令都必须打印出带有
-`platypus.db` 或 `ca.kek` 的一行。放在 PostgreSQL 数据库或存储桶里的数据不在这些文件里，要在那边另外备份。
+`platypus.db` 或 `ca.kek` 的一行。放在 PostgreSQL 数据库或存储桶里的数据不在这些文件里：数据库用 `pg_dump` 导出，存储桶在它所在的地方备份。
 
 恢复时，要用同一份备份里的密钥，以及做备份时的那个版本。如果换了新机器，先[安装](install.md)那个版本。
 
@@ -141,67 +311,7 @@ docker compose up -d --wait
 
 ### 备份：Kubernetes
 
-见 [Kubernetes 部署：备份和恢复](deploy-kubernetes.md#备份和恢复)。
-
-## 服务端收到 SIGTERM 后做什么
-
-每种部署方式都用 SIGTERM 停止服务端（systemd、`docker compose`、kubelet）。服务端不会立刻退出，而是先收尾：
-
-1. `/readyz` 立刻返回 503，负载均衡器不再发来新请求。
-2. 拒绝新的 agent 连接（`503 Retry-After: 1`）。有多个副本时，还会交出 leader 角色，后台任务随即转到另一个副本。
-3. 交出自己的 agent。每条连接不再接受新的流，等已经打开的流（RPC、终端、文件传输）结束，
-   然后通知 agent 在 3 秒内重新连接，再关闭连接。具体延迟是随机的，避免一个副本的 agent 全部同时重连。
-   前面有负载均衡器时，agent 会连到另一个副本。这期间发给该 agent 的请求会等它重新连上，不会失败。
-4. 正在处理的 HTTP 请求和长时间打开的流，最多有 `--shutdown-grace`（`PLATYPUS_SHUTDOWN_GRACE`，默认 20 秒）的时间完成。
-5. 到时间还没结束的，会被关闭，并注明原因：
-   - 终端以 WebSocket 代码 1012 和原因 `connection_moved` 关闭，网页界面显示 “connection moved: the
-     server is restarting for an upgrade. Reopen the terminal to continue.”。重新打开终端就行，不管 agent 已经连到哪里。
-   - 被中断的文件传输标记为失败，并带有 “connection moved” 消息，请重新开始。
-   - [批量任务](hosts.md#批量任务)（运行命令、升级 agent、安装插件）里还在执行的主机，状态变为 `unknown`，
-     重试这个任务会再对它们执行一次。还没开始的主机，会由另一个副本执行，或在重启后执行
-     （命令只有以 `async` 方式启动时才会这样）。
-6. 等录像摘要生成完，退出集群，然后退出进程。
-
-整个收尾和清理过程最多需要 `--shutdown-grace` 再加大约 15 秒。进程管理器强制结束服务端之前，至少要留出这么多时间：
-Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSeconds` 是 45 秒，systemd 默认的
-`TimeoutStopSec` 是 90 秒。
-
-## 单个文件
-
-先[备份](#备份系统服务)。然后用[快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
-
-```bash
-sudo systemctl stop platypus-server
-curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sudo PLATYPUS_VERSION=<new version> sh
-sudo systemctl start platypus-server
-```
-
-数据库迁移在启动时执行。服务端恢复响应后，agent 会在 20 秒内重新连接，旧版 agent 在一分钟内。
-升级时打开着的终端会关闭，并显示 “connection moved” 消息，重新打开即可。
-
-## 从 v2.0.0-rc.3 升级到 v2.0.0
-
-按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
-不需要修改任何设置。活动日志从此会记录完整的命令，谁能看到见[新版本有什么变化](whats-new.md#升级之前)。
-
-**数据库：** 迁移 000113 给活动日志增加一个保存完整命令的列，以及搜索它的索引。有一百万条活动时也只要一瞬间，SQLite 和 PostgreSQL 都一样。
-多个副本可以逐个更新。升级之前的命令仍然只有缩短后的内容。
-
-**退回 v2.0.0-rc.3：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。不会丢失数据，但旧版本只显示缩短后的命令，新的命令也只记录缩短后的内容。
-已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
-
-**从 v2.0.0-rc.2 升级**可以直接升到 v2.0.0，下一节的内容也要看。
-
-## 从 v2.0.0-rc.2 升级到 v2.0.0-rc.3
-
-按[通常的步骤](#升级服务端)做就可以：先备份，再更换服务端，然后在一台主机上点击**升级…**，没有问题再升级其他主机。
-不需要修改 Platypus 的设置。如果你的反向代理只设置了 `X-Real-IP`，请先看[安全加固](hardening.md#tls)。
-也请先检查你的脚本：[新版本有什么变化](whats-new.md#升级之前)列出了脚本可能不能再做的事。
-
-**数据库：** 迁移 000112 给主机表增加一个空的列。主机很多时也只要一瞬间，多个副本可以逐个更新。
-
-**退回 v2.0.0-rc.2：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。新的列不影响它，不会丢失数据。
-已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
+见 [v2.0.0 的 Helm 说明](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/zh/deploy-kubernetes.md#备份和恢复)。
 
 ## 耗时较长的迁移
 
@@ -217,7 +327,7 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 
 ## Docker Compose
 
-步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
+最简单的是用[脚本](#用一条命令升级)。手动升级的步骤见 [Docker Compose：升级](deploy-compose.md#升级)，其中也包括换成新版本的 Compose 文件。先拉取镜像（`docker compose pull`）可以缩短中断时间，
 然后运行 `docker compose up -d --wait`。健康检查使用 `/readyz`，所以迁移完成、服务端就绪以后，`--wait` 才会返回，
 最多给迁移 30 分钟。如果你复制过旧的 compose 文件，请把其中的 `start_period` 从 `30s` 改成 `30m`；
 否则 `--wait` 大约 75 秒后就会放弃，而服务端仍在继续。
@@ -299,7 +409,9 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 
 因此，先升级的那部分副本可以像其他只含扩展迁移的版本一样退回：只要还有旧副本在运行，就不会写入它读不了的内容。
 更新全部完成后，数据库里就有了新格式的记录，这时要退回旧版本只能恢复备份。
-到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)）。
+到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)），
+以及[第二步验证](hardening.md#第二步验证)：只要还有不支持它的旧版本副本在运行，就不能设置。退回这样的旧版本后，
+只用密码就能登录，已经设置了第二步验证的用户也一样。
 
 ## 新旧版本同时运行
 
@@ -308,6 +420,8 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 * **副本之间。** 副本之间的通道会为每个连接协商协议版本。旧副本不认识的操作，会返回 `unsupported_op`，
   调用方改用旧的做法。总线事件带有版本号，不认识的字段和主题会被忽略。
   这一点用模拟的旧版副本测试过（`internal/cluster/skew_test.go`）。
+* **访问令牌。** 等所有副本都升级后，再把已有的令牌限制到[指定的项目或地址](api.md#只用于指定项目的令牌)：
+  旧副本上已经打开的连接不受这个限制。
 * **网页界面和 REST API。** 在同一个主版本内，JSON 只会增加：只有新字段和新接口。字段不会被删除、重命名或改变含义，
   所以从新副本加载的页面能配合旧副本使用，反过来也一样。要去掉的字段会先标记为弃用（并写进更新日志），
   在之后的主版本里才删除。完整的承诺见[使用 REST API](api.md#哪些内容保持不变)。

@@ -6,6 +6,10 @@ export type HostOs = Pick<Host, "os" | "platform" | "platform_version">;
 
 const OS_NAMES: Record<string, string> = { linux: "Linux", darwin: "macOS", windows: "Windows" };
 
+/** Whether a plugin for these systems runs on os. A host that has not said
+ *  what it runs may be any, and no systems are all of them. */
+export const runsOn = (targets: readonly string[] | undefined, os: string) => !os || !targets?.length || targets.includes(os);
+
 // osName is "Ubuntu 24.04", or as much of it as the agent reported. A Mac
 // calls its platform "darwin" too, with the version of macOS, not that of
 // the Darwin kernel, which is kernel_version.

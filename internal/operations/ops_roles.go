@@ -3,11 +3,14 @@ package operations
 import (
 	"context"
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -74,6 +77,10 @@ type UpdateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	// IfMatch, when set, is the ETag of the document the change was made
+	// from.
+	IfMatch string `json:"-"`
+	Proof
 }
 
 func (r *UpdateRoleRequest) scope() Scope {
@@ -169,12 +176,18 @@ func (s *Service) validatePermissions(ctx context.Context, perms []string) error
 	return nil
 }
 
+// newRoleSlug is what the slug of a new role can be: a letter of another
+// alphabet would look like that of a built-in role.
+var newRoleSlug = regexp.MustCompile(`^[a-z0-9-]+$`)
+
 func validateNewRole(req *CreateRoleRequest) error {
 	req.Slug = strings.TrimSpace(req.Slug)
 	req.Name = strings.TrimSpace(req.Name)
 	switch {
 	case req.Slug == "":
 		return Errorf(apierror.CodeInvalidArgument, "slug required")
+	case !newRoleSlug.MatchString(req.Slug):
+		return Errorf(apierror.CodeInvalidArgument, "a slug has lowercase letters, digits and hyphens only")
 	case req.Name == "":
 		return Errorf(apierror.CodeInvalidArgument, "name required")
 	case !req.IsGlobal && !req.IsProject:
@@ -213,31 +226,17 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 	return &RoleRow{Role: role}, nil
 }
 
-func renameRole(role *storage.Role, name string) error {
-	if role.IsBuiltin {
-		return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
-	}
-	if name != role.Name { // a longer one from before may stay
-		if err := nameFits("name", name); err != nil {
-			return err
-		}
-	}
-	role.Name = name
-	return nil
-}
-
 // applyRoleEdits applies the non-permission edits of req to role. A
 // builtin role keeps its name and slot affinity.
 func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
-	if req.Name != nil {
-		if err := renameRole(role, strings.TrimSpace(*req.Name)); err != nil {
-			return err
-		}
+	if err := renameRole(role, req.Name); err != nil {
+		return err
 	}
 	if req.Description != nil {
 		role.Description = *req.Description
 	}
-	if (req.IsGlobal != nil || req.IsProject != nil) && role.IsBuiltin {
+	moved := req.IsGlobal != nil && *req.IsGlobal != role.IsGlobal || req.IsProject != nil && *req.IsProject != role.IsProject
+	if moved && role.IsBuiltin {
 		return Errorf(apierror.CodeInvalidArgument, "builtin role slot affinity cannot be changed")
 	}
 	if req.IsGlobal != nil {
@@ -252,38 +251,100 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 	return nil
 }
 
+// renameRole checks a name that changes; a longer one from before may stay.
+func renameRole(role *storage.Role, to *string) error {
+	if to == nil || strings.TrimSpace(*to) == role.Name {
+		return nil
+	}
+	if role.IsBuiltin {
+		return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
+	}
+	role.Name = strings.TrimSpace(*to)
+	return nameFits("name", role.Name)
+}
+
 func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleRequest) (*RoleRow, error) {
 	c.setTarget("role", req.Slug, req.Slug)
-	role, err := s.loadRole(ctx, req.Slug)
+	var before, role *storage.Role
+	err := s.withConfirmation(ctx, c, req.Proof, insteadOfEdit, func(confirmed bool) (err error) {
+		before, role, err = s.editRole(ctx, req, roleEdit{confirmed: confirmed})
+		return err
+	})
 	if err != nil {
 		return nil, err
-	}
-	if err := applyRoleEdits(role, req); err != nil {
-		return nil, err
-	}
-	perms := role.Permissions
-	if req.Permissions != nil {
-		perms = *req.Permissions
-		if err := s.validatePermissions(ctx, perms); err != nil {
-			return nil, err
-		}
-	}
-	if err := s.db.Roles().Update(ctx, role, perms, string(authz.ProjectsSettings)); err != nil {
-		if errors.Is(err, storage.ErrLastProjectAdmin) {
-			return nil, Errorf(apierror.CodeConflict, "without %s in this role a project would have no admin: give one of its members another role that has it first", authz.ProjectsSettings)
-		}
-		// The admin-protect trigger surfaces as a generic SQL error.
-		if strings.Contains(err.Error(), "admin role cannot lose admin:*") {
-			return nil, Errorf(apierror.CodeInvalidArgument, "admin role cannot have its admin:* permissions removed")
-		}
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update role", Err: err}
 	}
 	if s.hooks.RoleChanged != nil {
 		s.hooks.RoleChanged(req.Slug)
 	}
-	c.setMeta("permissions", perms)
-	role.Permissions = perms
+	c.setMeta("permissions", role.Permissions)
+	c.setChange("", before.Permissions, role.Permissions)
 	return &RoleRow{Role: role}, nil
+}
+
+// roleEdit is how editRole works. A dry run finds every refusal and keeps
+// nothing.
+type roleEdit struct{ dryRun, confirmed bool }
+
+// editRole changes a role and returns it as it was and as it is. Without
+// confirmed it is errUnconfirmed to add an admin permission to one in use, or to
+// take one out.
+func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how roleEdit) (before, after *storage.Role, err error) {
+	if req.Permissions != nil {
+		if err := s.validatePermissions(ctx, *req.Permissions); err != nil {
+			return nil, nil, err
+		}
+	}
+	err = s.db.Roles().Edit(ctx, storage.RoleEdit{
+		Slug: req.Slug, AdminPerm: string(authz.ProjectsSettings), DryRun: how.dryRun,
+		Held: func(before, after *storage.Role) error {
+			differs := slices.ContainsFunc(after.Permissions, adminPermissionNotIn(before)) || slices.ContainsFunc(before.Permissions, adminPermissionNotIn(after))
+			if !how.confirmed && differs {
+				return errUnconfirmed
+			}
+			return nil
+		},
+		Change: func(role *storage.Role) error {
+			was := *role
+			before, after = &was, role
+			if req.IfMatch != "" && req.IfMatch != RoleDocument(role).ETag() {
+				return errChangedMeanwhile()
+			}
+			if err := applyRoleEdits(role, req); err != nil {
+				return err
+			}
+			if req.Permissions != nil {
+				role.Permissions = *req.Permissions
+			}
+			return nil
+		},
+	})
+	return before, after, roleEditError(err)
+}
+
+func adminPermissionNotIn(role *storage.Role) func(string) bool {
+	return func(p string) bool { return secondfactor.AdminPermission(p) && !slices.Contains(role.Permissions, p) }
+}
+
+func errChangedMeanwhile() *Error {
+	return Errorf(apierror.CodeChangedMeanwhile, "somebody saved a change in between: read it again")
+}
+
+// roleEditError is the refusal of a role's change.
+func roleEditError(err error) error {
+	var refused *Error
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &refused), errors.Is(err, errUnconfirmed):
+		return err
+	case errors.Is(err, storage.ErrNotFound):
+		return Errorf(apierror.CodeNotFound, "role not found")
+	case errors.Is(err, storage.ErrLastProjectAdmin):
+		return Errorf(apierror.CodeConflict, "without %s in this role a project would have no admin: give one of its members another role that has it first", authz.ProjectsSettings)
+	case strings.Contains(err.Error(), "admin role cannot lose admin:*"): // a trigger of the database
+		return Errorf(apierror.CodeInvalidArgument, "admin role cannot have its admin:* permissions removed")
+	}
+	return &Error{Kind: apierror.CodeInternal, Msg: "update role", Err: err}
 }
 
 func (s *Service) deleteRole(ctx context.Context, c *Call, req *DeleteRoleRequest) (*Done, error) {

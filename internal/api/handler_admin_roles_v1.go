@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/accessdoc"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -30,6 +31,14 @@ func NewAdminRolesHandler(db *storage.DB) *AdminRolesHandler {
 // pick up the new permission set at once.
 func (h *AdminRolesHandler) WithRoleChangeHook(fn func(slug string)) *AdminRolesHandler {
 	h.deps.Hooks.RoleChanged = fn
+	h.ops = operations.New(h.deps)
+	return h
+}
+
+// WithPasswords sets the throttle for the password of the caller, the one that
+// a change of it uses too.
+func (h *AdminRolesHandler) WithPasswords(t operations.LoginThrottle) *AdminRolesHandler {
+	h.deps.PasswordThrottle = t
 	h.ops = operations.New(h.deps)
 	return h
 }
@@ -68,6 +77,20 @@ func toRoleDTO(r *storage.Role) roleDTO {
 	}
 }
 
+// roleDetail is a role with its permissions, also as the document that PUT
+// takes.
+type roleDetail struct {
+	roleDTO
+	Document accessdoc.Document `json:"document" swaggertype:"object"`
+}
+
+// describeRole is the answer about one role. It sets its ETag.
+func describeRole(c *gin.Context, r *storage.Role) roleDetail {
+	doc := operations.RoleDocument(r)
+	c.Header("ETag", doc.ETag())
+	return roleDetail{roleDTO: toRoleDTO(r), Document: doc}
+}
+
 type createRoleRequest struct {
 	Slug        string   `json:"slug"`
 	Name        string   `json:"name"`
@@ -86,6 +109,7 @@ type updateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	proofBody
 }
 
 // --- Permissions ----------------------------------------------------------
@@ -164,12 +188,14 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 // GetRole handles GET /admin/roles/{slug}.
 //
 // @Summary     Get a role with its permissions
+// @Description Its document is what a change starts from; the ETag says which state of it.
 // @Description Needs admin:roles.
 // @ID          get_role
 // @Tags        roles
 // @Produce     json
 // @Param       slug path string true "Role slug"
-// @Success     200 {object} roleDTO
+// @Success     200 {object} roleDetail
+// @Header      200 {string} ETag "for If-Match"
 // @Failure     403 {object} deniedJSON "missing admin:roles"
 // @Failure     404 {object} errorJSON
 // @Security    BearerAuth
@@ -180,74 +206,140 @@ func (h *AdminRolesHandler) GetRole(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toRoleDTO(res.Role))
+	c.JSON(http.StatusOK, describeRole(c, res.Role))
 }
 
 // CreateRole handles POST /admin/roles.
 //
 // @Summary     Create a role
-// @Description The caller must hold every permission they put into it. Needs admin:roles.
+// @Description The caller must hold every permission they put into it. The body can also be a
+// @Description document of kind role: see /api/v1/access/schema.json. A mistake in it is
+// @Description answered with problems. Needs admin:roles.
 // @ID          create_role
 // @Tags        roles
 // @Accept      json
 // @Produce     json
 // @Param       body body createRoleRequest true "The role"
-// @Success     201 {object} roleDTO
-// @Failure     400 {object} errorJSON "invalid body or unknown permission"
+// @Success     201 {object} roleDetail
+// @Failure     400 {object} problemsJSON "invalid body, unknown permission or problems in the document"
 // @Failure     403 {object} deniedJSON "missing admin:roles"
 // @Failure     409 {object} errorJSON "the slug is taken"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/roles [post]
 func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
-	var req createRoleRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	var body createRoleRequest
+	doc, err := readAccessBody(c, accessdoc.KindRole, &body)
+	if err != nil {
 		writeUnparsed(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
-	res, err := h.ops.CreateRole.Do(c.Request.Context(), restCaller(c), &operations.CreateRoleRequest{
-		Slug: req.Slug, Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
-	})
+	req := &operations.CreateRoleRequest{
+		Slug: body.Slug, Name: body.Name, Description: body.Description,
+		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions,
+	}
+	if doc != nil {
+		req = operations.NewRoleFromDocument(doc)
+		if doc.Err() != nil {
+			writeProblems(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), doc)
+			return
+		}
+	}
+	res, err := h.ops.CreateRole.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, toRoleDTO(res.Role))
+	c.JSON(http.StatusCreated, describeRole(c, res.Role))
 }
 
 // UpdateRole handles PATCH /admin/roles/{slug}.
 //
 // @Summary     Change a role
 // @Description permissions, if given, replaces all of them. A built-in role keeps its
-// @Description name and where it can be given. Needs admin:roles.
+// @Description name and where it can be given. To add an admin permission to a role that
+// @Description somebody has on the server, or take one out, it takes a signed-in session, with account_password
+// @Description (and code). Needs admin:roles.
 // @ID          update_role
 // @Tags        roles
 // @Accept      json
 // @Produce     json
 // @Param       slug path string true "Role slug"
 // @Param       body body updateRoleRequest true "What changes"
-// @Success     200 {object} roleDTO
+// @Success     200 {object} roleDetail
 // @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
-// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:roles"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "a project would be left without an admin"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/roles/{slug} [patch]
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "invalid body")
+	doc, err := readAccessBody(c, accessdoc.KindRole, &req)
+	if err != nil || doc != nil {
+		msg := "invalid body"
+		if doc != nil { // read as fields, its limits would be ignored
+			msg = "a document replaces the role: send it with PUT"
+		}
+		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "%s", msg)
 		return
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
 		Slug: c.Param("slug"), Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toRoleDTO(res.Role))
+	c.JSON(http.StatusOK, describeRole(c, res.Role))
+}
+
+// ReplaceRole handles PUT /admin/roles/{slug}.
+//
+// @Summary     Replace a role
+// @Description The body is a document of kind role (/api/v1/access/schema.json) with the slug
+// @Description of this role. A built-in role keeps its name and where it can be given. Needs
+// @Description admin:roles. To add an admin permission to a role that somebody has on the
+// @Description server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
+// @ID          replace_role
+// @Tags        roles
+// @Accept      json
+// @Produce     json
+// @Param       slug path string true "Role slug"
+// @Param       If-Match header string false "ETag of the role the change was made from"
+// @Param       body body object true "The document"
+// @Success     200 {object} roleDetail
+// @Header      200 {string} ETag "for If-Match"
+// @Failure     400 {object} problemsJSON "problems in the document, or not allowed for a built-in role"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, missing admin:roles, or a permission the caller does not hold"
+// @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "changed_meanwhile, or a project would be left without an admin"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/roles/{slug} [put]
+func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
+	slug := c.Param("slug")
+	check := func() error {
+		return h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: slug})
+	}
+	body, err := c.GetRawData()
+	if err != nil {
+		writeUnparsed(c, check(), "invalid body")
+		return
+	}
+	body, proof := unwrapDocument(body)
+	doc := operations.ParseAccessDocument(body, accessdoc.KindRole)
+	req := operations.EditRoleFromDocument(slug, doc)
+	if doc.Err() != nil {
+		writeProblems(c, check(), doc)
+		return
+	}
+	req.IfMatch, req.Proof = ifMatch(c), proof
+	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, describeRole(c, res.Role))
 }
 
 // DeleteRole handles DELETE /admin/roles/{slug}.
@@ -282,6 +374,7 @@ func RegisterV1AdminRolesRoutes(engine *gin.Engine, h *AdminRolesHandler, rbac *
 		g.GET("/roles", h.ListRoles)
 		g.POST("/roles", h.CreateRole)
 		g.GET("/roles/:slug", h.GetRole)
+		g.PUT("/roles/:slug", h.ReplaceRole)
 		g.PATCH("/roles/:slug", h.UpdateRole)
 		g.DELETE("/roles/:slug", h.DeleteRole)
 	}

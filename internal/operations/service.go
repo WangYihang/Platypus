@@ -11,7 +11,9 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -19,6 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -58,6 +61,9 @@ type Deps struct {
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
+	// Included is the version of a plugin that comes with the server, "" for
+	// none. Nil: no plugins come with it.
+	Included func(pluginID string) string
 	// Resumable drives resumable plugin jobs. Nil disables starting,
 	// cancelling and scheduling them.
 	Resumable ResumableRunner
@@ -85,8 +91,9 @@ type Deps struct {
 	BootstrapSecret string
 	// Refresh re-reads a signed-in caller for streams that outlive their
 	// authorization: an *authz.Denied once their session or token is no
-	// longer valid. Nil keeps the caller as they were.
-	Refresh func(context.Context, *authz.Principal) (*authz.Principal, error)
+	// longer valid, or may no longer be used from ip. Nil keeps the caller
+	// as they were.
+	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -95,10 +102,18 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// SetupLimiter limits refused attempts to set the server up, by address.
+	// Nil disables it.
+	SetupLimiter Limiter
 	// FirstRefusal says whether an address was not refused in this way for a
 	// while. Only then a refusal that anybody can cause gets an activity row.
 	// Nil records all.
 	FirstRefusal func(kind, ip string) bool
+	// Codes keeps the codes that sign a command line in. Nil disables them.
+	Codes authn.Codes
+	// SecondFactorRequired says whether a user must have a second factor
+	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
+	SecondFactorRequired func(context.Context, *user.User) (bool, error)
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -114,6 +129,12 @@ type Deps struct {
 	Settings *settings.Registry
 	// AgentLinks configures serving agent links.
 	AgentLinks AgentLinkDeps
+	// Backups makes backups of the server from the web UI. Nil makes those
+	// operations unavailable.
+	Backups *ServerBackups
+	// Restores takes a backup that a new server restores. Nil refuses those
+	// operations.
+	Restores *backup.Incoming
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -150,10 +171,12 @@ type Hooks struct {
 // Service holds every registered operation. Construct it with New;
 // adapters call the exported Op fields.
 type Service struct {
-	db          *storage.DB
-	links       *core.AgentLinkService
-	authz       *authz.Authorizer
-	limiter     Limiter
+	db      *storage.DB
+	links   *core.AgentLinkService
+	authz   *authz.Authorizer
+	limiter Limiter
+	// logReads says which reads of a container's log have an activity row.
+	logReads    partReads
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -162,10 +185,12 @@ type Service struct {
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
 	market      MarketplaceIndex
+	included    func(pluginID string) string
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
+	relays                 relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -179,17 +204,23 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
-	firstRefusal     func(kind, ip string) bool
+	codes            authn.Codes
 	passwordThrottle LoginThrottle
-	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
-	accessRecheck    time.Duration
-	enrollment       *enrollment.Service
-	pki              *pki.Service
-	agentHostAllowed func(string) bool
-	settings         *settings.Registry
-	agentLinks       AgentLinkDeps
-	chain            []Interceptor
-	specs            []Spec
+	setupLimiter     Limiter
+	firstRefusal     func(kind, ip string) bool
+	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+
+	secondFactorRequired func(context.Context, *user.User) (bool, error)
+	accessRecheck        time.Duration
+	enrollment           *enrollment.Service
+	pki                  *pki.Service
+	agentHostAllowed     func(string) bool
+	settings             *settings.Registry
+	agentLinks           AgentLinkDeps
+	backups              *ServerBackups
+	restores             *backup.Incoming
+	chain                []Interceptor
+	specs                []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
@@ -227,6 +258,7 @@ type Service struct {
 	AgentSysInfo   *Op[SysInfoRequest, SysInfoResult]
 	HostSysInfo    *Op[SysInfoRequest, SysInfoResult]
 	BulkExec       *Op[BulkExecRequest, BulkResult]
+	BulkConnect    *Op[BulkConnectRequest, BulkTaskView]
 	BulkSysInfo    *Op[BulkSysInfoRequest, BulkResult]
 	BulkPluginCall *Op[BulkPluginCallRequest, BulkResult]
 
@@ -315,7 +347,11 @@ type Service struct {
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
-	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
+	RefreshHostContainers   *Op[ContainersRefreshRequest, ContainersRefreshed]
+	StartContainer          *Op[ContainerActionRequest, ContainerActionResult]
+	StopContainer           *Op[ContainerActionRequest, ContainerActionResult]
+	RestartContainer        *Op[ContainerActionRequest, ContainerActionResult]
+	ContainerLogs           *Op[ContainerLogsRequest, ContainerLogs]
 
 	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
 	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]
@@ -370,18 +406,22 @@ type Service struct {
 	PutFileWatch             *Op[PutFileWatchRequest, FileWatchView]
 
 	// Machines on the networks of the hosts.
-	GetHostNeighbours     *Op[HostAuditRequest, HostAudit]
-	ListHostNeighbours    *Op[AuditItemsRequest, HostNeighbours]
-	RefreshHostNeighbours *Op[RefreshRequest, AuditRefreshed]
-	ListNetworkMachines   *Op[NetworkMachinesRequest, NetworkMachines]
-	MarkNetworkMachine    *Op[MarkNetworkMachineRequest, Done]
-	ListProblems          *Op[ProblemsRequest, Problems]
-	ExpectProblem         *Op[ExpectProblemRequest, Done]
-	UnexpectProblem       *Op[UnexpectProblemRequest, Done]
+	GetHostNeighbours          *Op[HostAuditRequest, HostAudit]
+	ListHostNeighbours         *Op[AuditItemsRequest, HostNeighbours]
+	RefreshHostNeighbours      *Op[RefreshRequest, AuditRefreshed]
+	ListNetworkMachines        *Op[NetworkMachinesRequest, NetworkMachines]
+	MarkNetworkMachine         *Op[MarkNetworkMachineRequest, Done]
+	ListProblems               *Op[ProblemsRequest, Problems]
+	ListVulnerabilities        *Op[VulnerabilitiesRequest, Vulnerabilities]
+	ListVulnerabilityHosts     *Op[VulnerabilityHostsRequest, VulnerableHosts]
+	RefreshHostVulnerabilities *Op[RefreshRequest, HostVulnerabilityCheck]
+	ExpectProblem              *Op[ExpectProblemRequest, Done]
+	UnexpectProblem            *Op[UnexpectProblemRequest, Done]
 
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]
+	PluginReports   *Op[PluginsRequest, PluginReports]
 	UninstallPlugin *Op[UninstallPluginRequest, Done]
 	EnablePlugin    *Op[EnablePluginRequest, Done]
 	InstallPlugin   *Op[InstallPluginRequest, PluginInstallOutcome]
@@ -450,6 +490,9 @@ type Service struct {
 	UpdateUser *Op[UpdateUserRequest, UserRow]
 	DeleteUser *Op[DeleteUserRequest, Done]
 
+	RemoveSecondFactor   *Op[RemoveSecondFactorRequest, Done]
+	SecondFactorCoverage *Op[SettingsRequest, SecondFactorCoverage]
+
 	ListPermissions  *Op[ListPermissionsRequest, Permissions]
 	ListRoles        *Op[ListRolesRequest, Roles]
 	GetRole          *Op[RoleRequest, RoleRow]
@@ -469,12 +512,17 @@ type Service struct {
 	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
 	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
-	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
-	GetRecording         *Op[RecordingRequest, RecordingView]
-	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
-	RecordingDownloadURL *Op[RecordingRequest, RecordingURL]
-	UpdateRecording      *Op[UpdateRecordingRequest, RecordingView]
-	DeleteRecording      *Op[RecordingRequest, Done]
+	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
+	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
+	SetHostRelay   *Op[SetHostRelayRequest, Done]
+
+	ListRecordings             *Op[ListRecordingsRequest, RecordingPage]
+	GetRecording               *Op[RecordingRequest, RecordingView]
+	OpenRecordingCast          *Op[RecordingRequest, RecordingCast]
+	OpenRecordingCastWithInput *Op[RecordingRequest, RecordingCastWithInput]
+	RecordingDownloadURL       *Op[RecordingRequest, RecordingURL]
+	UpdateRecording            *Op[UpdateRecordingRequest, RecordingView]
+	DeleteRecording            *Op[RecordingRequest, Done]
 
 	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
 	Bootstrap         *Op[BootstrapRequest, NewSession]
@@ -484,10 +532,22 @@ type Service struct {
 	ListAuthSessions  *Op[AuthRequest, AuthSessions]
 	RevokeAuthSession *Op[AuthSessionRequest, Done]
 
+	GetSecondFactor     *Op[AuthRequest, SecondFactorStatus]
+	NewSecondFactor     *Op[NewSecondFactorRequest, NewSecondFactor]
+	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
+	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
+	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
+
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
+	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
+	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
 	ListPATs          *Op[ListPATsRequest, PATs]
-	GetPAT            *Op[PATRequest, storage.PAT]
+	GetPAT            *Op[PATRequest, PATDetail]
 	RevokePAT         *Op[PATRequest, Done]
+	UpdatePAT         *Op[UpdatePATRequest, PATRow]
+	NewPATSecret      *Op[NewPATSecretRequest, NewPAT]
+	EndOldPATSecret   *Op[PATRequest, Done]
+	CheckAccess       *Op[CheckAccessRequest, AccessCheck]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
 	GetAccess         *Op[AccessRequest, Access]
 
@@ -520,6 +580,10 @@ type Service struct {
 	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
 	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
+	ListAlertMutes    *Op[ListAlertMutesRequest, AlertMutesPage]
+	CreateAlertMute   *Op[CreateAlertMuteRequest, AlertMuteView]
+	MoveAlertMuteEnd  *Op[MoveAlertMuteEndRequest, AlertMuteView]
+	EndAlertMute      *Op[AlertMuteRequest, Done]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
@@ -529,6 +593,17 @@ type Service struct {
 	DeleteAlertChannel         *Op[AlertChannelRequest, DeletedAlertChannel]
 	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
+	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
+	GetScript    *Op[ScriptRequest, ScriptView]
+	ScriptHosts  *Op[ScriptHostsRequest, ScriptHosts]
+	CreateScript *Op[CreateScriptRequest, ScriptView]
+	UpdateScript *Op[UpdateScriptRequest, ScriptView]
+	DeleteScript *Op[ScriptRequest, DeletedScript]
+	RunScript    *Op[RunScriptRequest, BulkTaskView]
+
+	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
+	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
 
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
@@ -541,6 +616,26 @@ type Service struct {
 	ExportInspectionResults *Op[InspectionResultsRequest, InspectionExport]
 
 	ListSettings *Op[SettingsRequest, Settings]
+
+	// ops_server_backup.go.
+	GetServerBackup *Op[SettingsRequest, ServerBackup]
+
+	GetBackupJob       *Op[BackupJobRequest, BackupJob]
+	StartBackup        *Op[StartBackupRequest, BackupJob]
+	DeleteBackup       *Op[BackupJobRequest, Done]
+	LinkBackup         *Op[LinkBackupRequest, BackupLink]
+	OpenBackupDownload *Op[BackupDownloadRequest, BackupDownload]
+	// ops_restore.go.
+	StartRestore      *Op[StartRestoreRequest, RestoreKey]
+	GetRestore        *Op[RestoreRequest, backup.IncomingStatus]
+	UploadRestorePart *Op[RestorePartRequest, backup.IncomingStatus]
+	UnlockRestore     *Op[UnlockRestoreRequest, backup.IncomingStatus]
+	ConfirmRestore    *Op[RestoreRequest, backup.IncomingStatus]
+	CancelRestore     *Op[RestoreRequest, Done]
+	// ops_new_version.go.
+	GetNewVersion  *Op[SettingsRequest, NewVersion]
+	HideNewVersion *Op[HideNewVersionRequest, Done]
+
 	SetSetting   *Op[SetSettingRequest, Done]
 	ResetSetting *Op[SetSettingRequest, Done]
 
@@ -553,13 +648,14 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
-		refresh: d.Refresh, accessRecheck: d.AccessRecheck, firstRefusal: d.FirstRefusal,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
+		secondFactorRequired: d.SecondFactorRequired,
+		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -599,8 +695,11 @@ func New(d Deps) *Service {
 	s.registerSecurity()
 	s.registerConfigAudit()
 	s.registerAlerts()
+	s.registerAlertMutes()
 	s.registerAlertChannels()
 	s.registerInspections()
+	s.registerScripts()
+	s.registerPackageUpdates()
 
 	s.registerResumable()
 	s.registerActivities()
@@ -611,12 +710,18 @@ func New(d Deps) *Service {
 	s.registerUsers()
 	s.registerRoles()
 	s.registerSessions()
+	s.registerServerBackups()
+	s.registerRestore()
 	s.registerTerminal()
 	s.registerTunnels()
+	s.registerRelay()
 	s.registerRecordings()
 
 	s.registerAuth()
+	s.registerSecondFactor()
 	s.registerAccountTokens()
+	s.registerCLICodes()
+	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()

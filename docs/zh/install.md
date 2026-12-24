@@ -39,7 +39,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-**升级。** 先[备份](upgrading.md#备份系统服务)。重新运行上面的 `curl` 命令，再重新启动服务端；
+**升级。** 先[备份](backup.md)。重新运行上面的 `curl` 命令，再重新启动服务端；
 如果是系统服务，运行 `sudo systemctl restart platypus-server`。
 
 **卸载。** 停止服务端，删除程序和数据：
@@ -76,7 +76,7 @@ docker cp platypus:/app/data/bootstrap.secret - | tar -xO
 **数据和密钥。** 都在 `platypus_data` 这个卷里。拿到这个卷的副本，也就拿到了能解开服务端 CA 私钥的
 `ca.kek`。如果你在意这一点，请用 [Docker Compose](#docker-compose)，它把两者分开存放。
 
-**升级。** 先[备份](upgrading.md#备份单个容器)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
+**升级。** 先[备份](backup.md)。然后删除容器（卷会保留），再用新版本号重新运行第一条命令：
 
 ```bash
 docker stop platypus && docker rm platypus
@@ -94,10 +94,13 @@ docker volume rm platypus_data
 在一个空目录里运行：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml
 echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
 docker compose up -d --wait
 ```
+
+这个文件来自最新的版本，里面写明了版本号。从 v2.1.0 开始，每个版本都有自己的文件，地址是
+`https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`。
 
 **创建管理员。** 打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
 
@@ -107,15 +110,21 @@ docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 
 **数据和密钥。** 服务端会自己生成密钥，放在单独的卷 `platypus_platypus_key` 里，数据在
 `platypus_platypus_data` 里。这样只拿到数据的人解不开服务端 CA 的私钥。密钥丢了，这些私钥也就没了，
-所以[两个都要备份](upgrading.md#备份docker-compose)。
-
-**升级。** 先[备份](upgrading.md#备份docker-compose)。这个文件里写的总是最新版本，所以重新下载再启动即可。
-如果你改过这个文件，或者要[退回旧版本](upgrading.md)，就不要下载，而是改 `image:` 一行里的版本：
+所以请另外保存一份：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
-docker compose up -d --wait
+docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
+
+**升级。** 下面的命令先说明会做什么，再备份并升级；新版本启动不了时自动退回（[详细说明](upgrading.md#用一条命令升级)）：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+脚本不会改动 `compose.yaml`。如果更新日志说明这个文件有变化，请在升级后重新下载它，再运行 `docker compose up -d --wait`。
 
 **卸载**，所有数据和密钥也会一起删除：
 
@@ -149,7 +158,7 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 **数据和密钥。** 数据在卷里，密钥在名为 `platypus-kek` 的 Secret 里。密钥丢了，服务端 CA 的私钥也就没了，
 所以请另外保存一份。
 
-**升级。** 先[备份](upgrading.md#备份kubernetes)。然后使用新版本的 chart：
+**升级。** 先[备份](backup.md)。然后使用新版本的 chart：
 
 ```bash
 helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \

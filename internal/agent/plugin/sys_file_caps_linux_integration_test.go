@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -80,16 +79,16 @@ func TestSysFileCapsLinux_Manifest(t *testing.T) {
 
 // FileCapsList goes through the staged plugin. Without getcap on this machine
 // the answer is `getcap_not_installed`, which is fine here.
-func TestSysFileCapsLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysFileCapsLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-file-caps-linux is linux-only")
 	}
 	reg := installSysFileCapsLinux(t)
 
-	resp := bridge.FileCapsList(reg)(context.Background(),
+	resp := callPlugin[v2pb.FileCapsListResponse](t, reg, "com.platypus.sys-file-caps-linux", "list_file_caps",
 		&v2pb.FileCapsListRequest{IncludeAllowlisted: true})
 	if got := resp.GetError(); got != "" && got != "getcap_not_installed" {
-		t.Fatalf("typed bridge unexpected error: %s", got)
+		t.Fatalf("error: %s", got)
 	}
 	if resp.GetError() == "getcap_not_installed" {
 		t.Skip("getcap not installed in test environment (apt install libcap2-bin)")
@@ -118,13 +117,13 @@ func TestSysFileCapsLinux_FiltersOutAllowlistedByDefault(t *testing.T) {
 	}
 	reg := installSysFileCapsLinux(t)
 
-	resp := bridge.FileCapsList(reg)(context.Background(),
+	resp := callPlugin[v2pb.FileCapsListResponse](t, reg, "com.platypus.sys-file-caps-linux", "list_file_caps",
 		&v2pb.FileCapsListRequest{})
 	if resp.GetError() == "getcap_not_installed" {
 		t.Skip("getcap not installed in test environment")
 	}
 	if resp.GetError() != "" {
-		t.Fatalf("typed bridge: %s", resp.GetError())
+		t.Fatalf("error: %s", resp.GetError())
 	}
 	for i, e := range resp.GetEntries() {
 		if e.GetAllowlisted() {

@@ -26,9 +26,11 @@ const RULES = [
     ["host_health", "Host health", "high", true, { min_severity: "high" }, undefined],
     ["service_failed", "Failed service", "high", true, { min_severity: "medium" }, undefined],
     ["backup_problem", "Backup problem", "high", true, { min_severity: "medium" }, undefined],
+    ["vulnerability_new", "New vulnerability", "high", true, { min_severity: "high" }, undefined],
     ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
     ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
     ["file_changed", "Watched file changed", "high", true, { min_severity: "high" }, undefined],
+    ["machine_changed", "Different machine", "medium", false, {}, undefined],
 ] as const;
 
 function rules() {
@@ -107,6 +109,34 @@ function alerts(): FakeAlert[] {
     ];
 }
 
+interface FakeMute {
+    id: string;
+    starts_at_ms: number;
+    ends_at_ms: number;
+    host_id?: string;
+    rule_id?: string;
+    [more: string]: unknown;
+}
+
+function mutes([memory, power, index]: readonly [string, string, string]): FakeMute[] {
+    const mute = (id: string, from: number, to: number, over: object): FakeMute => ({
+        id,
+        starts_at_ms: Date.now() + from,
+        ends_at_ms: Date.now() + to,
+        created_at_ms: Date.now() + from,
+        created_by: "u1",
+        created_by_name: "ada",
+        ...over,
+    });
+    const rule = (kind: string) => ({ rule_id: `rule-${kind}`, rule_kind: kind, rule_name: RULES.find((r) => r[0] === kind)![1], default_name: true });
+    return [
+        mute("mute-host", -40 * MIN, 80 * MIN, { host_id: "host-web", hostname: "web-fra-01", reason: memory }),
+        mute("mute-tag", -2 * HOUR, 50 * MIN, { tag: "env=staging", ...rule("host_offline"), created_by_name: "omar" }),
+        mute("mute-power", 3 * DAY, 3 * DAY + 2 * HOUR, { reason: power }),
+        mute("mute-over", -2 * DAY, -2 * DAY + 35 * MIN, { host_id: "host-cache", hostname: "cache-fra-01", ...rule("usage_high"), reason: index, ended_by: "u1", ended_by_name: "ada" }),
+    ];
+}
+
 function channels() {
     const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], settings: ["url"], ...over });
     return [
@@ -167,19 +197,26 @@ export interface AlertOptions {
     none?: boolean;
     // More open alerts than fit a page.
     more?: number;
+    // What is muted: the reasons of the mute of one host, of a planned one and of one that is over.
+    mutes?: readonly [string, string, string];
 }
 
 // fakeAlerts answers the alert routes of every project on this page.
-export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOptions = {}) {
+export async function fakeAlerts(page: Page, { none = false, more = 0, mutes: reasons }: AlertOptions = {}) {
     const all = none ? [] : alerts();
     for (let i = 0; i < more; i++) {
         all.push({ ...all[0], id: `more-${i}`, title: `New SSH key for user-${i}` });
+    }
+    const allMutes = reasons ? mutes(reasons) : [];
+    for (const a of all) {
+        const mute = allMutes.find((m) => m.host_id === a.host_id && !m.rule_id && m.ends_at_ms > Date.now());
+        if (mute && a.state !== "resolved" && a.kind !== "login_after_failures") a.muted_until_ms = mute.ends_at_ms;
     }
     const allRules = rules();
     const allChannels = none ? [] : channels();
     const sent = deliveries();
     const calls: string[] = [];
-    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules|alert_channels|alert_deliveries)(\/|\?|$)/, (route) => {
+    await page.route(/\/api\/v1\/projects\/[^/]+\/(alerts|alert_rules|alert_channels|alert_deliveries|alert_mutes)(\/|\?|$)/, (route) => {
         const url = new URL(route.request().url());
         const path = url.pathname.replace(/.*\/projects\/[^/]+/, "");
         if (route.request().method() !== "GET") calls.push(`${route.request().method()} ${path} ${route.request().postData()}`);
@@ -212,6 +249,10 @@ export async function fakeAlerts(page: Page, { none = false, more = 0 }: AlertOp
         if (path === "/alert_deliveries/d2/retry") {
             Object.assign(sent[1], { state: "pending", attempts: 0, error: undefined, next_attempt_at_ms: Date.now() });
             return route.fulfill({ json: { pending: true } });
+        }
+        if (path.startsWith("/alert_mutes")) {
+            const host = url.searchParams.get("host_id");
+            return route.fulfill({ json: { mutes: allMutes.filter((m) => !host || m.host_id === host) } });
         }
         if (path.startsWith("/alert_channels")) return channelRoute(route, path, allChannels);
         if (path === "/alert_rules/preview") return route.fulfill({ json: preview() });

@@ -47,7 +47,7 @@ Before you start:
 - There are no new agents for MIPS and 32-bit FreeBSD. Installed ones keep running.
 - Scripts with an access token can no longer change the account of its owner, such as the password. New passwords need at least 8 characters.
 
-The [upgrade guide](../../docs/upgrading.md) has the steps. If you use v2.0.0-rc.2 or v2.0.0-rc.3, less has changed for you. [What is new](../../docs/whats-new.md#before-you-upgrade) says what to look at from each version.
+The [upgrade guide](../../docs/upgrading.md) has the steps. If you use v2.0.0-rc.2 or v2.0.0-rc.3, less has changed for you. [What is new](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/whats-new.md#before-you-upgrade) says what to look at from each version.
 
 ## What is missing or not tested
 

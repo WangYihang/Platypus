@@ -14,6 +14,7 @@
 *.wasm   binary
 *.minisig binary
 *.xdb    binary
+*.gz     binary
 
 # Windows-native files that genuinely want CRLF.
 *.bat    text eol=crlf
@@ -21,6 +22,7 @@
 
 # Generated — collapse them in diffs and exclude from language stats.
 pkg/proto/**/*.pb.go        linguist-generated=true
+sdk/go/api/*.gen.go          linguist-generated=true
 desktop/frontend/pnpm-lock.yaml   linguist-generated=true -diff
 e2e/pnpm-lock.yaml                linguist-generated=true -diff
 website/pnpm-lock.yaml            linguist-generated=true -diff

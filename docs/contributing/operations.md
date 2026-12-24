@@ -17,6 +17,7 @@ for the streaming routes), the transfer operations (`list_transfers`,
 `approve_host`, `reject_host`, `archive_host`, `restore_host`,
 `replace_host`, `stop_agent`, `remove_host`), the live
 and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
+`bulk_connect`,
 `bulk_sysinfo`, `bulk_plugin_call`), the stored bulk tasks
 (`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,
 `bulk_task_host`, `bulk_task_cancel`, `bulk_task_retry`), the host control proof
@@ -24,7 +25,7 @@ and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `link_history`), the usage of a host over time (`host_metrics`), what uses its disk space
 (`get_host_disk_space`, `search_host_disk_space`) and agent upgrades (`upgrade_agent`,
 `upgrade_summary`, `start_upgrade_batch`, `get_upgrade_batch`), agent
-plugins (`list_plugins`, `plugin_logs`, `plugin_compat`,
+plugins (`list_plugins`, `plugin_logs`, `plugin_compat`, `plugin_reports`,
 `install_plugin`, `uninstall_plugin`, `enable_plugin`), the plugin
 marketplace (`search_marketplace`, `marketplace_versions`,
 `marketplace_status`, `refresh_marketplace`), security scans
@@ -41,7 +42,8 @@ log (`list_activities`, `list_all_activities`, `export_activities`,
 collection status, the fleet search and export, and the host
 comparison `compare_hosts`, `export_host_comparison` and
 `read_host_lists`, see
-docs/host-inventory.md), project administration (`create_project`,
+docs/host-inventory.md), containers (`container_logs`, `start_container`,
+`stop_container`, `restart_container`), project administration (`create_project`,
 `get_project`, `delete_project`, `set_project_ai_summaries`,
 `set_project_log_forward_level`, `list_project_members`,
 `add_project_member`, `remove_project_member`), project secrets
@@ -56,13 +58,19 @@ docs/host-inventory.md), project administration (`create_project`,
 `update_recording`, `delete_recording`), sign-in and the caller's own
 account (`auth_info`, `bootstrap`, `login`, `logout`,
 `change_password`, `list_auth_sessions`, `revoke_auth_session`,
-`issue_pat`, `list_pats`, `get_pat`, `revoke_pat`,
+`issue_pat`, `issue_cli_code`, `exchange_cli_code`, `list_pats`, `get_pat`,
+`new_pat_secret`, `end_old_pat_secret`, `revoke_pat`,
 `list_my_permissions`), enrollment (`issue_enrollment_token`,
 `list_enrollment_tokens`, `get_enrollment_token`,
 `revoke_enrollment_token`, the install artifacts and enrollment
 presets), the project PKI (`get_project_ca`, `init_project_ca`,
 `list_issued_certs`, `revoke_issued_cert`, `build_crl`), server
-settings (`list_settings`, `set_setting`, `reset_setting`) and what
+settings (`list_settings`, `set_setting`, `reset_setting`, `get_server_backup`,
+`get_new_version`, `hide_new_version`), backups of the server from the web UI
+(`get_backup_job`, `start_backup`, `delete_backup`, `link_backup`,
+`open_backup_download`), a backup that a new server restores (`start_restore`,
+`get_restore`, `upload_restore_part`, `unlock_restore`, `confirm_restore`,
+`cancel_restore`) and what
 agents themselves do (`enroll_agent`, `accept_agent_link`,
 `renew_agent_cert`).
 

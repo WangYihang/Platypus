@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -116,6 +117,7 @@ func TestAddMemberByNameIsLimited(t *testing.T) {
 func TestCustomRolesCanBeGiven(t *testing.T) {
 	onProjectAccess(t, func(t *testing.T, e *projectAccess) {
 		members := "/api/v1/projects/" + e.p + "/members"
+		proof := `"account_password":"` + storagetest.Password + `"`
 		e.check(t, []routeCase{
 			{role: "lead", method: "POST", path: members, body: `{"user_id":"u-plain","role":"Ops"}`, status: http.StatusNoContent},
 			// A custom role is written exactly; a builtin one in any case.
@@ -129,10 +131,10 @@ func TestCustomRolesCanBeGiven(t *testing.T) {
 			// Each role only where it applies.
 			{role: "root", method: "POST", path: members, body: `{"user_id":"u-plain","role":"manager"}`, status: http.StatusBadRequest},
 			{role: "root", method: "PATCH", path: "/api/v1/users/u-plain", body: `{"role":"Ops"}`, status: http.StatusBadRequest},
-			{role: "root", method: "PATCH", path: "/api/v1/users/u-plain", body: `{"role":"manager"}`, status: http.StatusOK},
+			{role: "root", method: "PATCH", path: "/api/v1/users/u-plain", body: `{"role":"manager",` + proof + `}`, status: http.StatusOK},
 			{role: "manager", method: "PATCH", path: "/api/v1/users/u-plain", body: `{"role":"super"}`, status: http.StatusForbidden},
 			{role: "manager", method: "POST", path: "/api/v1/users", body: `{"username":"n","password":"correct-horse","role":"super"}`, status: http.StatusForbidden},
-			{role: "manager", method: "POST", path: "/api/v1/users", body: `{"username":"n","password":"correct-horse","role":"manager"}`, status: http.StatusCreated},
+			{role: "manager", method: "POST", path: "/api/v1/users", body: `{"username":"n","password":"correct-horse","role":"manager",` + proof + `}`, status: http.StatusCreated},
 		})
 		if got := e.role(t, e.p, "u-plain"); got != "Ops" {
 			t.Fatalf("plain has role %q", got)

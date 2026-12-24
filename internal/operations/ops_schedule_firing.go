@@ -9,6 +9,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/resumable"
+	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -76,8 +77,24 @@ func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, o
 	if err != nil || pat.Revoked || pat.UserID != userID || (!pat.ExpiresAt.IsZero() && !time.Now().Before(pat.ExpiresAt)) {
 		return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: "the access token is revoked or expired"}
 	}
-	c.Token, c.TokenID, c.Scopes = true, tokenID, pat.Scopes
-	c.ScopeMode = authz.TokenScopeMode(pat.Scopes, pat.ScopesEnforced)
+	c.SetToken(tokenID, pat.Scopes, pat.ScopesEnforced, pat.Projects)
 	c.BindScopes(origin == OriginREST)
 	return c, nil
+}
+
+// nextRun checks a schedule that a user chose and returns it with when it is
+// due next, 0 for never.
+func nextRun(wanted storage.Schedule, now time.Time) (storage.Schedule, int64, error) {
+	s, err := schedule.Normalize(wanted)
+	if err != nil {
+		return s, 0, Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
+	next, err := schedule.Next(s, now)
+	if err != nil {
+		return s, 0, Errorf(apierror.CodeInvalidArgument, "%v", err)
+	}
+	if next.IsZero() {
+		return s, 0, nil
+	}
+	return s, next.UnixMilli(), nil
 }

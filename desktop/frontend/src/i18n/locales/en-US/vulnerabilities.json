@@ -1,0 +1,93 @@
+{
+    "search": "Search CVE or package",
+    "column": {
+        "severity": "Severity",
+        "vulnerability": "Vulnerability",
+        "package": "Package",
+        "hosts": "Hosts",
+        "installed": "Installed",
+        "fixed": "Repaired in",
+        "since": "Known since",
+        "actions": "Actions"
+    },
+    "unrated": "Not rated",
+    "unfixed": "No repair yet",
+    "pro": "{{version}}, only with Ubuntu Pro",
+    "more": "{{version}} and {{others}} more",
+    "before": "before the first comparison",
+    "show": {
+        "unrepaired": "Also without a repair",
+        "kernel": "Also the Linux kernel",
+        "all": "Show also those without a repair and the kernel"
+    },
+    "expectedOn_one": "Expected on {{count}} host",
+    "expectedOn_other": "Expected on {{count}} hosts",
+    "detail": {
+        "unfixedHosts": "Hosts without a repair",
+        "unfixedPro": "{{n}}, of which {{pro}} have one with Ubuntu Pro",
+        "about": "About it",
+        "open": "Open {{id}} on osv.dev",
+        "remedy": "What to do",
+        "update": "Update the package with the package manager of the host, then restart what uses it.",
+        "wait": "The distribution has no repair yet. See its page on what else helps.",
+        "hosts": "Hosts",
+        "loadMore": "Show more hosts"
+    },
+    "example": "The service is not reachable",
+    "coverage": {
+        "old_plugin_one": "On {{count}} host the packages plugin is too old to say which source packages are installed, so only a part could be compared. Update the plugin.",
+        "old_plugin_other": "On {{count}} hosts the packages plugin is too old to say which source packages are installed, so only a part could be compared. Update the plugin.",
+        "no_data_one": "Of the system of {{count}} host no data is known, so nothing is known there.",
+        "no_data_other": "Of the system of {{count}} hosts no data is known, so nothing is known there.",
+        "not_loaded_one": "The data for {{count}} host is not there yet.",
+        "not_loaded_other": "The data for {{count}} hosts is not there yet.",
+        "never_one": "The packages of {{count}} host were never read, so nothing is known there.",
+        "never_other": "The packages of {{count}} hosts were never read, so nothing is known there.",
+        "off_one": "The collection policy leaves out {{count}} host.",
+        "off_other": "The collection policy leaves out {{count}} hosts.",
+        "unknown_one": "{{count}} of {{all}} packages is not from the distribution or has no known source, and was not compared.",
+        "unknown_other": "{{count}} of {{all}} packages are not from the distribution or have no known source, and were not compared."
+    },
+    "source": {
+        "all": "Data: {{sources}}",
+        "read": "{{name}}, read {{when}}",
+        "never": "{{name}}, not there yet",
+        "failed": "The data of {{name}} could not be updated, so the list may be old.",
+        "none": "No host has a system that data is known for."
+    },
+    "off": {
+        "title": "Known vulnerabilities are turned off",
+        "why": "The server can compare the installed packages with what the distributions publish about vulnerabilities. The lists of packages stay on the server.",
+        "ask": "An administrator of the server can turn it on in the server settings.",
+        "open": "Open server settings"
+    },
+    "empty": {
+        "none": "No known vulnerability",
+        "compared_one": "{{count}} host was compared. Only packages of the distribution are.",
+        "compared_other": "{{count}} hosts were compared. Only packages of the distribution are.",
+        "hidden": "Those without a repair and those of the Linux kernel are not shown.",
+        "unchecked": "No host was compared yet"
+    },
+    "host": {
+        "state": {
+            "compared": "Compared",
+            "old_plugin": "Only a part could be compared",
+            "no_data": "No data is known for this system",
+            "not_loaded": "The data for this system is not there yet",
+            "off": "Turned off by the collection policy",
+            "never": "Not compared yet"
+        },
+        "why": {
+            "compared": "The packages of this host were compared.",
+            "old_plugin": "The packages plugin of this host is too old to say which source packages are installed. Update it to compare all packages.",
+            "no_data": "There is no public data for the system or release of this host, so nothing is known about its packages.",
+            "not_loaded": "The server compares the packages as soon as it has the file.",
+            "off": "The packages of this host are not compared.",
+            "never": "The server compares the packages within a minute after they were read."
+        },
+        "read": "Read packages now",
+        "done": "The packages were read. The server compares them within a minute.",
+        "compared": "Compared {{when}}, with the list of packages of {{list}}",
+        "all": "All hosts"
+    }
+}

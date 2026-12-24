@@ -22,7 +22,8 @@ interface Message {
 type Props =
     // No answer yet. Pass the query's error as well and the spinner gives
     // way to it. `what` completes "Loading …" and "Could not load …" in both languages.
-    | { state: "loading"; what?: string; error?: unknown; onRetry?: () => unknown }
+    // `text` says it in place of "Loading …".
+    | { state: "loading"; what?: string; text?: string; error?: unknown; onRetry?: () => unknown }
     // There is nothing yet.
     | ({ state: "empty" } & Message)
     // There is something, but the search and filters hide all of it.
@@ -52,7 +53,7 @@ export default function StateView(props: Props) {
                     className="flex items-center justify-center gap-2 p-8 text-sm text-text-muted"
                 >
                     <Spinner />
-                    {props.what ? t("common:state.loading", { what: spaced(props.what) }) : t("common:state.loadingSomething")}
+                    {props.text ?? (props.what ? t("common:state.loading", { what: spaced(props.what) }) : t("common:state.loadingSomething"))}
                 </div>
             );
         case "empty":

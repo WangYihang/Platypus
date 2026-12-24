@@ -18,27 +18,49 @@ import (
 // reinstalled.
 //
 // Agents of today report the machine id only once they work. Then the host
-// works on and is marked too, and the same two decide (#624).
+// works on and is marked too, and the same two decide (#624). The hardware that
+// an agent reports only marks: whether the host waits for approval is as
+// without it, and the agent does not learn of the mark (#634).
 
-// dropClones takes the mark off working hosts whose other host is online: two
-// machines have one id then, and nothing was installed again.
+// dropClones takes the mark off hosts whose other host turns out to be another
+// machine: both are online, or were at a time. An older agent that waits for
+// approval because of a machine id keeps its mark.
 func (s *Service) dropClones(ctx context.Context, hosts []*storage.Host, now time.Time) error {
 	for _, h := range hosts {
-		if h.ConflictHostID == "" || h.ApprovalStatus != storage.HostApprovalApproved {
-			continue
+		var err error
+		switch {
+		case h.ConflictHostID == "":
+		case h.HardwareConflict():
+			err = s.checkTwin(ctx, h, now)
+		case h.ApprovalStatus == storage.HostApprovalApproved:
+			err = s.checkHolder(ctx, h, now)
 		}
-		other, err := s.db.Hosts().GetByID(ctx, h.ConflictHostID)
-		if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		if err != nil {
 			return &Error{Kind: apierror.CodeInternal, Msg: "look up the conflicting host", Err: err}
-		}
-		if err != nil || HostOnline(other, now) {
-			h.ConflictHostID, h.ConflictField = "", ""
-			if err == nil {
-				h.ConflictKeptHostID = other.ID
-			}
 		}
 	}
 	return nil
+}
+
+func (s *Service) checkTwin(ctx context.Context, h *storage.Host, now time.Time) error {
+	twin, err := s.db.Hosts().HardwareTwin(ctx, h, now.Add(-HostOnlineWindow))
+	if err == nil && (twin == nil || twin.ID != h.ConflictHostID) {
+		h.ConflictHostID, h.ConflictField = "", ""
+	}
+	return err
+}
+
+func (s *Service) checkHolder(ctx context.Context, h *storage.Host, now time.Time) error {
+	other, err := s.db.Hosts().GetByID(ctx, h.ConflictHostID)
+	if errors.Is(err, storage.ErrNotFound) {
+		h.ConflictHostID, h.ConflictField = "", ""
+		return nil
+	}
+	if err == nil && HostOnline(other, now) {
+		h.ConflictHostID, h.ConflictField = "", ""
+		h.ConflictKeptHostID, h.ConflictKeptField = other.ID, ""
+	}
+	return err
 }
 
 // ReplaceHostRequest names a host marked as conflicting with another
@@ -87,7 +109,7 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 	case errors.Is(err, storage.ErrNoHostConflict):
 		return nil, Errorf(apierror.CodeConflict, "host %s is not marked as conflicting with host %s", c.Host.ID, req.ReplaceHostID)
 	case errors.Is(err, storage.ErrReplacedOnline):
-		return nil, Errorf(apierror.CodeConflict, "host %s is online: these are two machines with one machine id, so it cannot be replaced", req.ReplaceHostID)
+		return nil, Errorf(apierror.CodeConflict, "host %s is online, or was after the new one came: these are two machines, so it cannot be replaced", req.ReplaceHostID)
 	case errors.Is(err, storage.ErrHostInTask):
 		return nil, Errorf(apierror.CodeConflict, "a bulk task is not finished on host %s: wait for it or cancel it, then try again", c.Host.ID)
 	case err != nil:
@@ -103,5 +125,6 @@ func (s *Service) replaceHost(ctx context.Context, c *Call, req *ReplaceHostRequ
 		s.links.RevokeAgent(res.OldAgentID)
 		s.links.RevokeAgent(res.NewAgentID)
 	}
+	s.db.Relay().Notify()
 	return &HostReplaced{Host: res.Host, RemovedHostID: res.RemovedHostID, RevokedCerts: res.RevokedCerts}, nil
 }

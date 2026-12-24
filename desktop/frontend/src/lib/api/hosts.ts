@@ -47,6 +47,8 @@ export interface HostQuery {
     machine_type?: readonly string[];
     /** "outdated": what agent_upgrades/summary lists. */
     agent?: readonly string[];
+    /** "shared": those whose machine has several hosts. */
+    machine?: readonly string[];
     tag?: readonly string[];
     /** The id of a HostPlace, "no_address" or "unknown". */
     place?: string;

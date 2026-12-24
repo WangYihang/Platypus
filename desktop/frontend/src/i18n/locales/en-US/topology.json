@@ -58,7 +58,8 @@
     "link": {
         "up": "connected",
         "down": "disconnected",
-        "rtt": "{{time}} round trip"
+        "rtt": "{{time}} round trip",
+        "rttServer": "{{time}} from {{host}} to the server and back"
     },
     "machine": {
         "sessions": "Terminal sessions",
@@ -70,6 +71,8 @@
         "open": "Open host",
         "links": "Connections",
         "noLinks": "Not connected.",
+        "behind_one": "{{count}} host is connected through this one.",
+        "behind_other": "{{count}} hosts are connected through this one.",
         "toHost": "To the host",
         "fromHost": "From the host",
         "memoryUsed": "Memory used",

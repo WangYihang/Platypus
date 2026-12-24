@@ -24,11 +24,12 @@ import (
 )
 
 // TestMain hashes passwords at bcrypt's minimum cost (internal/user tests
-// the real one), removes the MinIO and PostgreSQL containers the S3 and
+// the real one), sets the log, removes the MinIO and PostgreSQL containers the S3 and
 // multi-replica tests may have started, and fails when an answer was not as
 // the API description says.
 func TestMain(m *testing.M) {
 	user.PasswordHashCost = bcrypt.MinCost
+	setTestLog()
 	answers := checkAnswers()
 	code := m.Run()
 	answers.report()
@@ -40,7 +41,10 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
-const testCast = "{\"version\":2,\"width\":80,\"height\":24}\n[0.1, \"o\", \"hello\"]\n"
+const (
+	testCastShown = "{\"version\":2,\"width\":80,\"height\":24}\n[0.1, \"o\", \"hello\"]\n"
+	testCast      = testCastShown + "[0.2, \"i\", \"typed\"]\n"
+)
 
 // recordingsServer serves the recording routes over a recording
 // stored in store, and returns the server and an admin's session
@@ -108,8 +112,17 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 	srv, tok := recordingsServer(t, store, 0)
 	auth := map[string]string{"Authorization": "Bearer " + tok}
 	resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast"), auth)
-	if resp.StatusCode != http.StatusOK || body != testCast {
+	if resp.StatusCode != http.StatusOK || body != testCastShown {
 		t.Fatalf("cast = %d %q", resp.StatusCode, body)
+	}
+	// A range is of the file without the input, so it is not given.
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast"),
+		map[string]string{"Authorization": "Bearer " + tok, "Range": "bytes=5-11"}); resp.StatusCode != http.StatusOK || body != testCastShown {
+		t.Errorf("cast with a range = %d %q", resp.StatusCode, body)
+	}
+	if resp, body := fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast_with_input"), auth); resp.StatusCode != http.StatusOK ||
+		body != testCast || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Errorf("cast with input = %d %q, %q", resp.StatusCode, body, resp.Header.Get("Cache-Control"))
 	}
 	// The list says whether new sessions are recorded and for how
 	// long recordings are kept.
@@ -117,7 +130,7 @@ func testRecordingDownloads(t *testing.T, store objstore.Store) {
 		!strings.Contains(body, `"recording_enabled":true`) || !strings.Contains(body, `"retention_days":0`) {
 		t.Errorf("list = %d %s", resp.StatusCode, body)
 	}
-	resp, body = fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast?download=1"),
+	resp, body = fetch(t, http.MethodGet, recordingURL(srv, "p1", "r1", "/cast_with_input"),
 		map[string]string{"Authorization": "Bearer " + tok, "Range": "bytes=5-11"})
 	if resp.StatusCode != http.StatusPartialContent || body != testCast[5:12] ||
 		!strings.HasPrefix(resp.Header.Get("Content-Disposition"), "attachment") {

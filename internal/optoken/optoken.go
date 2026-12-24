@@ -6,6 +6,7 @@
 package optoken
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -40,27 +41,30 @@ var ErrMalformed = errors.New("optoken: malformed token")
 // once.
 func Generate(prefix string) (id string, secret, hash []byte, plaintext string, err error) {
 	idRaw := make([]byte, rawLen)
-	secretRaw := make([]byte, rawLen)
 	if _, err = rand.Read(idRaw); err != nil {
 		return "", nil, nil, "", fmt.Errorf("optoken: read id entropy: %w", err)
 	}
-	if _, err = rand.Read(secretRaw); err != nil {
-		return "", nil, nil, "", fmt.Errorf("optoken: read secret entropy: %w", err)
-	}
 	idPart := strings.ToLower(enc.EncodeToString(idRaw))[:idLen]
-	secretPart := strings.ToLower(enc.EncodeToString(secretRaw))[:secretLen]
 	id = prefix + idPart
+	secret, hash, plaintext, err = NewSecret(id)
+	return id, secret, hash, plaintext, err
+}
 
+// NewSecret is Generate for a token that has its id already.
+func NewSecret(id string) (secret, hash []byte, plaintext string, err error) {
+	secretRaw := make([]byte, rawLen)
+	if _, err = rand.Read(secretRaw); err != nil {
+		return nil, nil, "", fmt.Errorf("optoken: read secret entropy: %w", err)
+	}
+	secretPart := strings.ToLower(enc.EncodeToString(secretRaw))[:secretLen]
 	// The hash is over the *decoded* secret bytes so it round-trips with
 	// what Parse returns. Re-decoding our own emit is the simplest way
 	// to guarantee that contract.
 	secret, err = enc.DecodeString(strings.ToUpper(secretPart))
 	if err != nil {
-		return "", nil, nil, "", fmt.Errorf("optoken: decode fresh secret: %w", err)
+		return nil, nil, "", fmt.Errorf("optoken: decode fresh secret: %w", err)
 	}
-	hash = Hash(secret)
-	plaintext = id + "." + secretPart
-	return id, secret, hash, plaintext, nil
+	return secret, Hash(secret), id + "." + secretPart, nil
 }
 
 // Parse splits a presented token into (id, secret) using the supplied
@@ -90,6 +94,55 @@ func Parse(raw, expectedPrefix string) (id string, secret []byte, err error) {
 func Hash(secret []byte) []byte {
 	sum := sha256.Sum256(secret)
 	return sum[:]
+}
+
+// Mark is put in front of the Hash of a token with limits. A server that does
+// not know the limit compares the marked hash with a plain one, finds them
+// different and refuses the token, where it would ignore the limit.
+type Mark string
+
+const (
+	unmarked Mark = ""
+	// inProjects: the token works only in chosen projects.
+	inProjects Mark = "L"
+	// fromAddresses: it works only from some addresses, and perhaps only in
+	// chosen projects. Its own mark, as the one above is older.
+	fromAddresses Mark = "A"
+)
+
+// MarkFor is the mark of a token that works in all projects or not, and
+// from these addresses.
+func MarkFor(allProjects bool, addresses []string) Mark {
+	switch {
+	case len(addresses) > 0:
+		return fromAddresses
+	case !allProjects:
+		return inProjects
+	}
+	return unmarked
+}
+
+// Put marks a Hash, and Off takes the mark off again.
+func (m Mark) Put(hash []byte) []byte { return append([]byte(m), hash...) }
+
+// Off is the Hash that Put marked.
+func (m Mark) Off(marked []byte) []byte { return bytes.TrimPrefix(marked, []byte(m)) }
+
+// Unmark takes off any mark that this server knows, from what cannot begin
+// with the letter of one itself.
+func Unmark(marked []byte) []byte {
+	for _, m := range []Mark{inProjects, fromAddresses} {
+		if bytes.HasPrefix(marked, []byte(m)) {
+			return m.Off(marked)
+		}
+	}
+	return marked
+}
+
+// Matches compares a presented secret with the stored hash of a token that
+// has the mark.
+func Matches(secret, stored []byte, mark Mark) bool {
+	return Equal(mark.Put(Hash(secret)), stored)
 }
 
 // Equal compares two byte slices in constant time. Returns true iff the

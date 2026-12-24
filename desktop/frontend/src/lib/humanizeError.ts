@@ -2,6 +2,8 @@
 // What it does not know keeps its own message, cleaned; never empty.
 
 import { ApiError, deniedPermission } from "./apiError";
+import { codeRefused, codeRefusedText } from "./codeRefused";
+import { formatSeconds } from "./time";
 import { t, translated } from "@/i18n";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
@@ -92,6 +94,7 @@ export function humanizeError(e: unknown): string {
 // status. The text of the others is written for people.
 const BY_CODE: Record<string, (e: ApiError) => string> = {
     offline: () => t("common:error.hostOffline"),
+    confirmation_required: () => t("common:confirmIdentity.wrong"),
     not_configured: (e) => t("common:error.notConfigured", { why: e.message }),
     upstream: (e) => capitalise(e.message),
     unsupported: (e) => capitalise(e.message),
@@ -100,6 +103,7 @@ const BY_CODE: Record<string, (e: ApiError) => string> = {
 };
 
 function apiErrorText(e: ApiError): string {
+    if (codeRefused(e)) return codeRefusedText(e);
     const byCode = e.code ? BY_CODE[e.code] : undefined;
     if (byCode) return byCode(e);
     // In English the server's own text says more, such as which job it is.
@@ -117,7 +121,9 @@ function apiErrorText(e: ApiError): string {
                 ? t("common:error.conflictWith", { why: e.body.error })
                 : t("common:error.conflict");
         case 429:
-            return t("common:error.tooMany");
+            return e.retryAfter
+                ? t("common:error.tooManyWait", { wait: formatSeconds(e.retryAfter) })
+                : t("common:error.tooMany");
     }
     if (e.status >= 500) return t("common:error.server", { status: e.status });
     // Another 4xx with a text: it is written for the user.

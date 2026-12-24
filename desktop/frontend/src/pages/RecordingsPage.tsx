@@ -25,6 +25,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
+import { useAccess } from "@/lib/useAccess";
 import { sortOf, useTableState } from "@/lib/useTableState";
 
 import PreviewOverlay from "./recordings/PreviewOverlay";
@@ -49,12 +50,11 @@ export default function RecordingsPage() {
     const state = useTableState(RECORDING_FILTERS, NEWEST);
     const { q, filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
-    // <a download> cannot send an Authorization header, so the browser gets
-    // the fetched bytes, or a presigned bucket URL where there is one.
+    const readsInput = useAccess(project.id).can("recordings:read-input");
     const download = useCallback(
-        async (rec: TerminalRecording) => {
+        async (rec: TerminalRecording, withInput = false) => {
             try {
-                await saveRecording(project.id, rec);
+                await saveRecording(project.id, rec, withInput);
             } catch (e) {
                 toast.error(t("recordings:downloadFailed", { error: humanizeError(e) }));
             }
@@ -67,13 +67,14 @@ export default function RecordingsPage() {
                 host,
                 onPreview: setPreviewing,
                 onDownload: (rec) => void download(rec),
+                onDownloadWithInput: readsInput ? (rec) => void download(rec, true) : undefined,
                 onRename: (rec) => {
                     setRenameDraft(rec.title || "");
                     setRenaming(rec);
                 },
                 onDelete: setDeleting,
             }),
-        [t, host, download],
+        [t, host, download, readsInput],
     );
     const sort = sortOf(state, columns, NEWEST);
     const query = {
@@ -135,6 +136,7 @@ export default function RecordingsPage() {
                     projectId={project.id}
                     onClose={() => setPreviewing(null)}
                     onDownload={() => void download(previewing)}
+                    onDownloadWithInput={readsInput ? () => void download(previewing, true) : undefined}
                 />
             )}
 
@@ -169,16 +171,19 @@ export default function RecordingsPage() {
     );
 }
 
-async function saveRecording(projectID: string, rec: TerminalRecording) {
+// <a download> cannot send an Authorization header, so the browser gets the
+// fetched bytes. A presigned bucket URL, where there is one, is only for the
+// complete file.
+async function saveRecording(projectID: string, rec: TerminalRecording, withInput: boolean) {
     const a = document.createElement("a");
-    const presigned = await getRecordingDownloadURL(projectID, rec.id);
+    const presigned = withInput && (await getRecordingDownloadURL(projectID, rec.id));
     if (presigned) {
         a.href = presigned;
         a.rel = "noopener";
         a.click();
         return;
     }
-    const url = URL.createObjectURL(await fetchRecordingCastBlob(projectID, rec.id));
+    const url = URL.createObjectURL(await fetchRecordingCastBlob(projectID, rec.id, withInput));
     a.href = url;
     a.download = `${rec.title || rec.id}.cast`;
     a.click();

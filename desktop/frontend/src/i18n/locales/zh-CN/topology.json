@@ -51,7 +51,8 @@
     "link": {
         "up": "已连接",
         "down": "已断开",
-        "rtt": "往返 {{time}}"
+        "rtt": "往返 {{time}}",
+        "rttServer": "从 {{host}} 到服务端往返 {{time}}"
     },
     "machine": {
         "sessions": "会话",
@@ -63,6 +64,7 @@
         "open": "打开主机",
         "links": "连接",
         "noLinks": "没有连接。",
+        "behind_other": "有 {{count}} 台主机经由它连接。",
         "toHost": "发往主机",
         "fromHost": "来自主机",
         "memoryUsed": "内存使用率",

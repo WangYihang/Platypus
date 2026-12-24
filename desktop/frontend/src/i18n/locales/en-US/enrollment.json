@@ -123,6 +123,12 @@
         "skipTlsWhy": "Skip TLS verification on the install endpoint. Default ON because most Platypus servers first-boot with a self-signed cert. Turn off when the server has a real, system-trusted cert.",
         "skipTls": "Skip TLS verification"
     },
+    "through": {
+        "title": "The host cannot reach the server?",
+        "what": "Run this command instead. It installs the agent through a host of this project that can, so choose one that the new host reaches. It needs curl.",
+        "until": "It works until <time></time>.",
+        "host": "Through host"
+    },
     "token": {
         "issued": "Enrollment token issued",
         "once": "The server keeps only a hash and cannot show the token again.",
@@ -237,15 +243,25 @@
         "what": "system plugins",
         "none": "No system plugins available",
         "noneWhy": "The server hasn't been seeded with system plugins yet. In dev, the agent-publisher sidecar populates this on the first `docker compose up`. In production, your operator needs to stage signed bundles under <data-dir>/system-plugins/.",
-        "hint": "Plugins to auto-install on first boot. Pick a preset that matches the host's role, or fine-tune the individual plugins below. Anything you skip can still be added later from the host's Plugins tab.",
-        "noneSelected": "No extra baseline plugins selected — mandatory system plugins are still installed.",
+        "hint": "Plugins that the agent installs when it first connects. Every host gets the required ones. Tick what it shall have beside them; you can also install it later on the host's Plugins page.",
+        "noneSelected": "Nothing chosen: only the required plugins are installed.",
         "selected_one": "{{count}} plugin selected.",
         "selected_other": "{{count}} plugins selected.",
         "presets": "baseline plugin presets",
-        "empty": "Empty selection",
-        "available": "{{n}} of {{all}} plugins available",
-        "count_one": "{{count}} plugin",
-        "count_other": "{{count}} plugins",
+        "required": {
+            "title": "Required plugins only",
+            "what": "What every host gets in any case: files, terminal, processes, inventory and checks."
+        },
+        "all": {
+            "title": "All",
+            "what": "The required plugins, and also: {{plugins}}. A host gets those that fit its system."
+        },
+        "everyHost": "On every host",
         "configure": "Configure"
+    },
+    "seed": {
+        "linux-amd64": "Default for Linux servers and containers.",
+        "windows-amd64": "Default for Windows hosts.",
+        "darwin-arm64": "Default for Macs with Apple silicon."
     }
 }

@@ -213,7 +213,8 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	}, nil
 }
 
-// timelineRange is the time that req asks for, in Unix seconds.
+// timelineRange is the time that req asks for. A search without a beginning
+// goes back timelineSearchDays.
 func (s *Service) timelineRange(req *HostTimelineRequest) (since, until int64, err error) {
 	since, until = req.SinceUnix, req.UntilUnix
 	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
@@ -248,7 +249,7 @@ func (s *Service) timelineAccess(ctx context.Context, c *Call, req *HostTimeline
 	out := make([]TimelineSource, len(timelineSources))
 	for i, src := range timelineSources {
 		asked := slices.Contains(req.Sources, src.name)
-		ok, err := s.mayRead(ctx, c, src.needs)
+		ok, err := s.allowed(ctx, c, src.needs)
 		if err != nil {
 			return nil, err
 		}

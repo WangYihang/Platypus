@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -20,24 +22,16 @@ import (
 
 // authzPrincipal is the authz view of an authenticated principal.
 func authzPrincipal(p *Principal) authz.Principal {
-	return authz.Principal{
-		UserID:    p.UserID,
-		Username:  p.Username,
-		Role:      p.Role,
-		TokenID:   p.TokenID,
-		Token:     p.Kind == PrincipalPATKind,
-		Scopes:    append([]string(nil), p.Scopes...),
-		ScopeMode: scopeMode(p),
+	out := authz.Principal{
+		UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID, MustSetUp: p.MustSetUp,
 	}
-}
-
-// scopeMode says where p's scopes bind: a token's as authz says, a
-// browser session's everywhere.
-func scopeMode(p *Principal) authz.ScopeMode {
-	if p.Kind != PrincipalPATKind {
-		return authz.ScopesEverywhere
+	if p.Kind == PrincipalPATKind {
+		out.SetToken(p.TokenID, p.Scopes, p.ScopesEnforced, p.Projects)
+		out.Secret = p.Secret
+		return out
 	}
-	return authz.TokenScopeMode(p.Scopes, p.ScopesEnforced)
+	out.Scopes = slices.Clone(p.Scopes)
+	return out
 }
 
 // restCaller is the operation caller of an authenticated HTTP request,
@@ -105,19 +99,18 @@ func restGrantCaller(c *gin.Context) *operations.Caller {
 // newRESTOperations builds the operation layer for a group of REST
 // routes.
 func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operations.TransferCanceler) *operations.Service {
-	return operations.New(operations.Deps{
-		DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels, Marketplace: marketplaceCache(rbac.storage),
-		Refresh: refreshPrincipal(rbac.verifier), AccessRecheck: rbac.accessRecheck,
-	})
+	deps := rbac.deps(links)
+	deps.Cancels = cancels
+	return operations.New(deps)
 }
 
 // refreshPrincipal is operations.Deps.Refresh over v.
-func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) (*authz.Principal, error) {
+func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal, string) (*authz.Principal, error) {
 	if v == nil {
 		return nil
 	}
-	return func(ctx context.Context, p *authz.Principal) (*authz.Principal, error) {
-		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID}
+	return func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error) {
+		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID, Secret: p.Secret}
 		if p.Token {
 			was.Kind = PrincipalPATKind
 		}
@@ -127,6 +120,9 @@ func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) 
 		}
 		if err != nil {
 			return nil, err
+		}
+		if !optoken.AllowsFrom(now.Addresses, ip) {
+			return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: "the token may no longer be used from " + ip}
 		}
 		cur := authzPrincipal(now)
 		return &cur, nil

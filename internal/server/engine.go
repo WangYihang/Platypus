@@ -15,6 +15,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/changes"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepluginpkg "github.com/WangYihang/Platypus/internal/core/plugin"
@@ -134,7 +135,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false, and
 // what the page that connects AI agents asks for.
-func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
@@ -147,7 +148,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 	api.RegisterMCPInfoRoute(rest, rbac, offer)
 	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, links, rbac, reg, opts)
+		api.RegisterMCPRoutes(rest, links, rbac, opts)
 	}
 }
 
@@ -161,7 +162,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster, restores *backup.Incoming) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -176,15 +177,19 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier := api.NewTokenVerifier(db, authTokenCache)
 	cl.sharedTickets(auth, db)
 	auth.SetOpaqueVerifier(tokenVerifier)
+	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
-		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
+		WithRestores(restores).
+		WithCodes(auth.Codes())
 	cl.sharedLogins(authH, db)
+	backups := operations.NewServerBackups(backup.NewJobs(cfg, db))
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out.
-	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser)
+	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser).WithPasswords(authH.PasswordThrottle())
 	// Agent log forwarding: agents' and plugins' lines land in
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
@@ -208,7 +213,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
-	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
+	accessDocumentsH := api.NewAccessDocumentsHandler(db)
+	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
 
 	// /api/v1/install/<token> and /v1/manifest/* now live on the same
 	// gin engine — no dedicated distributor port. distributorBase is
@@ -216,7 +222,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -241,6 +247,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// because SessionsV2Handler also depends on it for
 	// project-dispatch.
 	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, caPool.ProjectCAFn(), linkKeys.Resolve).
+		WithSettings(settingsReg).
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
@@ -251,7 +258,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
-	rbac := api.NewRBAC(db, tokenVerifier)
+	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle)
 
 	activityRec := activity.New(db)
 	activity.SetRecorder(activityRec)
@@ -265,6 +272,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
+	go db.PermissionUses().Run(ctx, func(err error) {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	})
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
 		notifyHub.CloseMoved()
@@ -272,6 +282,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterWebSocketRoutes(rest, auth, notifyHub)
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
+	api.RegisterV1ServerBackupRoutes(rest, backups, authH.PasswordThrottle(), rbac)
+	api.RegisterV1RestoreRoutes(rest, authH)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
 	hostLogsH := api.NewHostLogsHandler(db, logHub)
@@ -303,7 +315,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	channels := newAlertChannels(cfg, db)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
-	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
+	api.RegisterV1AlertRoutes(rest, rbac, alertsChanged, channels)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
@@ -313,12 +325,13 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	inspectionRunner := inspections.NewRunner(db, log.L)
 	inspectionRunner.OnChange = inspectionsChanged
 	cl.elector.Add("inspections", inspectionRunner.Run)
-	api.RegisterV1InspectionRoutes(rest, db, rbac, inspectionsChanged)
+	api.RegisterV1InspectionRoutes(rest, rbac, inspectionsChanged)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)
 	api.RegisterV1ProjectSecretRoutes(rest, projectSecretsH, rbac)
 	api.RegisterV1AccountPATRoutes(rest, accountPATH, rbac)
+	api.RegisterV1AccessDocumentRoutes(rest, accessDocumentsH, rbac)
 	api.RegisterV1AdminRolesRoutes(rest, adminRolesH, rbac)
 	api.RegisterV1InstallTokenRoutes(rest, installH, rbac)
 	api.RegisterV1SystemPluginsRoutes(rest, api.NewSystemPluginsHandler(systemBundle), rbac)
@@ -328,6 +341,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Bulk commands, agent upgrades and bulk plugin installs share one
 	// runner.
 	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
+	cl.elector.Add("scripts", api.RegisterV1ScriptRoutes(rest, agentLinkSvc, rbac, bulkTasks).RunScriptSchedules)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
 	pluginIndexURL := resolvePluginIndex(cfg)
@@ -433,6 +447,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
+	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -443,11 +458,12 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
+			Hosts: db.Relay(),
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	registerMCP(rest, cfg, agentLinkSvc, settingsReg, rbac)
+	registerMCP(rest, cfg, agentLinkSvc, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)

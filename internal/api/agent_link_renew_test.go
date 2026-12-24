@@ -7,7 +7,9 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"math/big"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -426,4 +428,32 @@ func waitTrackedSerials(t *testing.T, svc *core.AgentLinkService, serial int64) 
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("tracked links %+v, want one with serial %d", svc.Tracked(), serial)
+}
+
+// Until its certificate is checked, an agent can be anybody.
+func TestRefusedLinkIsLoggedShort(t *testing.T) {
+	e := newRenewEnv(t, true)
+	a := e.enroll(t, "agent-known", 0)
+	id := strings.Repeat("x", 9000)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), URIs: []*url.URL{
+		{Scheme: "platypus", Host: "agent", Path: "/" + id}, {Scheme: "platypus", Host: "project", Path: "/" + id},
+	}}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, a.key.Public(), a.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := e.tls.dialOptions(t, e.srv.URL)
+	if opts.Static, err = link.StaticKeyFromEd25519(a.key); err != nil {
+		t.Fatal(err)
+	}
+	opts.Cert = der
+	logged := captureLog(t)
+	if _, err := link.Dial(dialCtx(t), opts); !errors.Is(err, link.ErrLinkDenied) {
+		t.Fatal(err)
+	}
+	// Links of the tests before may still write other lines.
+	_, line, found := strings.Cut(logged(), "msg=link.refused")
+	if line, _, _ = strings.Cut(line, "\n"); !found || len(line) > 2048 {
+		t.Errorf("%d bytes: %.300s", len(line), line)
+	}
 }

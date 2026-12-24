@@ -70,7 +70,7 @@ func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTra
 func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
 	if errors.Is(err, storage.ErrNotFound) {
-		if c.Caller.IsGlobalAdmin() {
+		if c.Caller.IsGlobalAdmin() && !c.Caller.Limited() {
 			return nil, Errorf(apierror.CodeNotFound, "agent not found")
 		}
 		return nil, Errorf(apierror.CodeForbidden, "agent not in project")
@@ -171,9 +171,11 @@ const (
 	ObjectAlertRule       = "alert rule"
 	ObjectAlertChannel    = "channel"
 	ObjectAlertDelivery   = "delivery"
+	ObjectAlertMute       = "mute"
 	ObjectInspection      = "inspection"
 	ObjectInspectionRun   = "inspection run"
 	ObjectTunnel          = "tunnel"
+	ObjectScript          = "script"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -213,10 +215,16 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return rec.ProjectID, rec, nil
 	}
 	switch ref.Kind {
-	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
+	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery, ObjectAlertMute:
 		return s.alertObjectByID(ctx, ref)
 	case ObjectInspection, ObjectInspectionRun:
 		return s.inspectionObjectByID(ctx, ref)
+	case ObjectScript:
+		v, err := s.db.Scripts().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load script")
+		}
+		return v.ProjectID, v, nil
 	case ObjectTunnel:
 		t, err := s.db.Tunnels().Get(ctx, ref.ID)
 		if err != nil {
@@ -243,8 +251,8 @@ func (s *Service) inspectionObjectByID(ctx context.Context, ref *ObjectRef) (str
 	return i.ProjectID, i, nil
 }
 
-// alertObjectByID is objectByID for alerts, their rules, channels and
-// deliveries.
+// alertObjectByID is objectByID for alerts, their rules, channels,
+// deliveries and mutes.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
 	switch ref.Kind {
 	case ObjectAlertRule:
@@ -265,6 +273,12 @@ func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, 
 			return "", nil, lookupError(err, ref.Kind, "load delivery")
 		}
 		return projectID, d, nil
+	case ObjectAlertMute:
+		m, err := s.db.Alerts().Mute(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load mute")
+		}
+		return m.ProjectID, m, nil
 	}
 	a, err := s.db.Alerts().Get(ctx, ref.ID)
 	if err != nil {

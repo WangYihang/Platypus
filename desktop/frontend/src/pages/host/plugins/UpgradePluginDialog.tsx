@@ -55,6 +55,26 @@ export function usePluginLatest(projectID: string, enabled: boolean) {
 }
 
 
+const LISTED = { description: "plugins:upgrade.description", none: "plugins:upgrade.none", noneWhy: "plugins:upgrade.noneWhy" } as const;
+const OWN = { description: "plugins:upgrade.ownDescription", none: "plugins:upgrade.ownNone", noneWhy: "plugins:upgrade.ownNoneWhy" } as const;
+
+// useVersions are the versions to choose from, newest first. Of a plugin that comes with
+// the server there is only the one that the server has.
+function useVersions(plugin: InstalledPlugin | null, latest?: string) {
+    const own = plugin?.publisher_status === "system";
+    const versions = useQuery({
+        queryKey: ["marketplace", "versions", plugin?.id],
+        queryFn: () => pluginVersions(plugin?.id ?? ""),
+        enabled: !!plugin && !own,
+        refetchOnWindowFocus: false,
+    });
+    const choices = useMemo(
+        () => (own ? [latest ?? []].flat() : (versions.data ?? []).map((v) => v.version).sort((a, b) => compareVersions(b, a))),
+        [own, latest, versions.data],
+    );
+    return { versions, choices, texts: own ? OWN : LISTED };
+}
+
 // UpgradePluginDialog moves one host's plugin to another marketplace
 // version (#475): newer is an upgrade, older a rollback. It previews
 // the version on the agent (publisher, compatibility and the scope
@@ -83,17 +103,7 @@ export default function UpgradePluginDialog({
     const [picked, setPicked] = useState<string | null>(null);
     useResetOnOpen(open, () => setPicked(null));
     const pluginID = plugin?.id ?? "";
-
-    const versions = useQuery({
-        queryKey: ["marketplace", "versions", pluginID],
-        queryFn: () => pluginVersions(pluginID),
-        enabled: open && !!plugin,
-        refetchOnWindowFocus: false,
-    });
-    const choices = useMemo(
-        () => (versions.data ?? []).map((v) => v.version).sort((a, b) => compareVersions(b, a)),
-        [versions.data],
-    );
+    const { versions, choices, texts } = useVersions(open ? plugin : null, latest);
     const target = picked ?? latest ?? choices.find((v) => v !== plugin?.version) ?? null;
 
     const preview = useQuery({
@@ -134,11 +144,12 @@ export default function UpgradePluginDialog({
                 <DialogHeader>
                     <DialogTitle>{t("plugins:upgrade.title", { plugin: plugin?.name ?? "" })}</DialogTitle>
                     <DialogDescription>
-                        {t("plugins:upgrade.description", { version: plugin?.version ?? "" })}
+                        {t(texts.description, { version: plugin?.version ?? "" })}
                     </DialogDescription>
                 </DialogHeader>
                 <VersionPicker
                     choices={choices}
+                    texts={texts}
                     installed={plugin?.version ?? ""}
                     value={target}
                     loading={versions.isLoading}
@@ -185,6 +196,7 @@ function PreviewSection({
 
 function VersionPicker({
     choices,
+    texts,
     installed,
     value,
     loading,
@@ -193,6 +205,7 @@ function VersionPicker({
     onChange,
 }: {
     choices: string[];
+    texts: typeof LISTED | typeof OWN;
     installed: string;
     value: string | null;
     loading: boolean;
@@ -205,7 +218,7 @@ function VersionPicker({
         return <StateView state="loading" what={nameOf(t, "version")} error={error} onRetry={onRetry} />;
     }
     if (choices.length === 0) {
-        return <StateView state="empty" title={t("plugins:upgrade.none")} description={t("plugins:upgrade.noneWhy")} />;
+        return <StateView state="empty" title={t(texts.none)} description={t(texts.noneWhy)} />;
     }
     return (
         <Field label={t("plugins:version")}>

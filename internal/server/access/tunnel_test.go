@@ -76,6 +76,29 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 		{"token revoked", true, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodDelete, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"), "")
 		}, 4004, "access_ended"},
+		{"token limited to another project", true, func(t *testing.T, s *tunnelScene) {
+			must(t, s.changeAt.db.Projects().AddMember(t.Context(), s.agentAt.there.id, "u-member", "viewer"))
+			s.do(t, http.MethodPut, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"),
+				`{"version":1,"kind":"token","name":"n","projects":["there"],"permissions":["projects:read"]}`)
+		}, 4004, "access_ended"},
+		{"new secret, the old one ends at once", true, func(t *testing.T, s *tunnelScene) {
+			s.do(t, http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, s.member)+"/secret", s.changeAt.sessionOf(t, "u-member"),
+				`{"old_secret_seconds":0}`)
+		}, 4004, "access_ended"},
+		{"old secret ended", true, func(t *testing.T, s *tunnelScene) {
+			path, session := "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member")
+			s.do(t, http.MethodPost, path+"/secret", session, "")
+			select {
+			case <-s.closed:
+				t.Error("closed while the old secret works")
+			case <-time.After(time.Second):
+			}
+			s.do(t, http.MethodDelete, path+"/old_secret", session, "")
+		}, 4004, "access_ended"},
+		{"token limited to another address", true, func(t *testing.T, s *tunnelScene) {
+			s.do(t, http.MethodPut, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"),
+				`{"version":1,"kind":"token","name":"n","projects":"all","permissions":["tunnels:open"],"addresses":["203.0.113.0/24"]}`)
+		}, 4004, "access_ended"},
 		{"password set by an admin", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"password":"another-Passw0rd-9"}`)
 		}, 4004, "access_ended"},
@@ -90,6 +113,19 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 		}, 4004, "access_ended"},
 		{"removed from the project", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodDelete, project(s)+"/members/u-member", s.root, "")
+		}, 4004, "access_ended"},
+		{"second factor required", false, func(t *testing.T, s *tunnelScene) {
+			s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+			s.do(t, http.MethodPut, "/api/v1/admin/settings/auth.require_second_factor", s.root, `{"value":"everybody"}`)
+		}, 4004, "access_ended"},
+		{"administrator without a second factor", false, func(t *testing.T, s *tunnelScene) {
+			key := s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+			s.changeAt.requireSecondFactor(t, "administrators")
+			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"role":"admin",`+proof(accountPassword, codeOf(t, key, 0))+`}`)
+		}, 4004, "access_ended"},
+		{"second factor removed by an admin", false, func(t *testing.T, s *tunnelScene) {
+			s.changeAt.giveSecondFactor(t, "u-member")
+			s.do(t, http.MethodPost, "/api/v1/users/u-member/second-factor/remove", s.root, "{}")
 		}, 4004, "access_ended"},
 		{"turned off in the project", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPut, project(s)+"/tunnel_policy", s.root, `{"enabled":false,"targets":[]}`)
@@ -141,6 +177,9 @@ func TestTunnelStaysOpen(t *testing.T) {
 		s.changeAt.session(t, "somebody", "viewer", s.agentAt.here.id, "operator")
 		s.do(t, http.MethodDelete, "/api/v1/projects/"+s.agentAt.here.id+"/members/u-somebody", s.root, "")
 		s.do(t, http.MethodPut, "/api/v1/admin/settings/tunnels.max_per_user", s.root, `{"value":1}`)
+		s.changeAt.giveSecondFactor(t, "u-member")
+		s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+		s.do(t, http.MethodPut, "/api/v1/admin/settings/auth.require_second_factor", s.root, `{"value":"everybody"}`)
 		select {
 		case <-s.cut:
 			t.Error("the connection was cut")

@@ -1,0 +1,4 @@
+# See docs/design/website.md for the format.
+feature: web-servers
+optional: true
+reads: The configuration and logs of Nginx and Caddy, and the output of their own check of it.

@@ -92,6 +92,10 @@ message EnrollRequest {
   // Agents leave machine_id empty: a server marks a host that reports the
   // one of another host as a conflict, and clones would wait for approval.
   string token_machine_id = 51;
+
+  // Sent at enrollment too: whoever approves the host sees whether the
+  // machine is known. It changes nothing about the approval.
+  MachineHardware hardware = 52;
 }
 
 message EnrollResponse {

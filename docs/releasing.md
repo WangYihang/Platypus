@@ -14,8 +14,8 @@ explains what stands behind it.
 
 | Where | What |
 | --- | --- |
-| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
-| `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
+| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `compose.yaml`, the quick Compose setup, and `platypus-compose.tar.gz`, the [full one](deploy-compose.md), both naming this version; `platypus-X.Y.Z[-rc.N].tgz`, the Helm chart, the same file as in the registry; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release.json` + `release.json.sig`, what a server reads before an upgrade: the digests of the images, the database schema, and the oldest version without a known security problem; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
+| `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only when no higher final version is published, as for the *Latest* mark of the GitHub Release. The agents in the server image are, byte for byte, those of the GitHub Release. |
 | `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
 Binaries are static (`CGO_ENABLED=0`). Every binary reports the tag as
@@ -25,7 +25,7 @@ not given one reports `v0.0.0-dev+<commit>`.
 
 ### Build a release again
 
-The binaries depend on the commit and the tag only: `task release` uses
+The binaries, the Compose files and the chart depend on the commit and the tag only: `task release` uses
 the Go of `go.mod`'s `toolchain` line, strips paths, takes the dates from
 the commit, and the `Dockerfile` pins its base images by digest. To
 compare one with what was published, check out the tag and run
@@ -98,7 +98,8 @@ accept manifests signed with the key they were built with.
    notes name it, and that the secret key matches `scripts/release-signing.pub`;
 2. packages the chart with its dependencies from `Chart.lock`
    (`deploy/helm/deps.sh`), with version `X.Y.Z[-rc.N]` and appVersion
-   `vX.Y.Z[-rc.N]`;
+   `vX.Y.Z[-rc.N]`, and writes the Compose files with this version in them
+   (`scripts/release_tool archives`);
 3. runs goreleaser: builds the web UI bundle the server embeds, fetches
    the ip2region data, cross-compiles every binary with the version and
    the release public key linked in, writes the bill of materials
@@ -108,22 +109,31 @@ accept manifests signed with the key they were built with.
    (`scripts/release_tool sign-release`), and uploads everything to a GitHub
    Release that is a **draft**: only the maintainers see it. Its text is
    [what is new](whats-new.md);
-4. re-verifies the signed assets in `dist/`;
+4. re-verifies the signed assets in `dist/`, and writes the files for
+   [Homebrew and Scoop](#homebrew-and-scoop);
 5. builds and pushes the server and agent images for linux/amd64 and
    linux/arm64 with `docker buildx`, tagged `VERSION` (plus `latest`
-   for a final release);
-6. pushes the chart;
-7. makes the GitHub Release public. That starts `desktop.yaml`, if Actions runs.
+   if no higher final version is published), and compares the agents in the
+   server image with those of step 3;
+6. writes and signs `release.json` with the digests of these images
+   (`scripts/release_tool describe`), and adds it to the draft;
+7. pushes the chart;
+8. pushes the tag `sdk/go/VERSION` on the same commit. It is the version of the
+   [Go client](../sdk/go/README.md), which has a `go.mod` of its own;
+9. makes the GitHub Release public, marked *Latest* by the same rule. That starts `desktop.yaml`, if Actions runs.
 
-When a step fails, fix the cause and run the same command again. Until step 7
+When a step fails, fix the cause and run the same command again. Until step 8
 it replaces what the attempt before has left: the draft, the images and the
-chart. After step 7 it refuses, as people may have downloaded the files. The
-images and the chart are on `ghcr.io` for everybody from steps 5 and 6 on, though
+chart. After step 9 it refuses, as people may have downloaded the files. The tag of
+step 8 stays: Go remembers for ever what a version was, so once it is pushed, a
+change needs a new version. The
+images and the chart are on `ghcr.io` for everybody from steps 5 and 7 on, though
 nothing names them yet.
 
 The version is named in many files: Compose files, chart, kustomize base,
 install commands, website. `scripts/set-release.sh VERSION` changes all of
-them, and gives "Unreleased" in the changelog its version. The website's
+them, gives "Unreleased" in the changelog its version, and has the website
+publish the docs of the release, to which its web UI links. The website's
 `pnpm check` fails when they differ.
 
 ### The Python client
@@ -149,6 +159,61 @@ anywhere. Once, before the first time:
 
 A pending publisher does not reserve the name: that happens with the first
 upload.
+
+**While Actions does not run**, upload by hand, from a checkout of the release's tag. This needs Python 3.11, Java 11,
+Go and Node.js:
+
+```bash
+scripts/task check -- python
+scripts/task build VERSION=v2.1.0 -- python
+python3 -m venv /tmp/publish
+/tmp/publish/bin/pip install --require-hashes -r sdk/python/requirements-publish.txt
+/tmp/publish/bin/pip install twine
+/tmp/publish/bin/twine check --strict build/python/*
+python3 -m venv /tmp/try && /tmp/try/bin/pip install build/python/*.whl
+/tmp/try/bin/python -c 'import platypus_client'
+/tmp/publish/bin/uv publish build/python/*
+```
+
+The last command asks for a user name, which is `__token__`, and a password: an API token from the account
+settings of PyPI. It is not shown and not stored. For the first upload its scope has to be the *entire account*, as the
+project does not exist yet; delete the token right after. Then add the trusted publisher in the project,
+**Manage → Publishing**, with the values of step 3, and delete the pending one. All but the upload to PyPI was tried.
+
+### The TypeScript client
+
+`platypus-client` goes to npm in the same way, with **Actions → Publish the
+TypeScript client**: [`sdk/typescript`](../sdk/typescript/README.md) with the version of the tag. A pre-release
+gets the tag `next`, so that `npm install` does not take it.
+
+npm trusts the workflow only for a package that exists. So the first version goes there by hand:
+
+1. On [npmjs.com](https://www.npmjs.com), make an account with two-factor
+   authentication.
+2. In a checkout of the release's tag:
+
+   ```bash
+   scripts/task check -- sdk-ts
+   scripts/task build VERSION=v2.1.0 -- sdk-ts
+   npm install --prefix /tmp/try-npm build/sdk-ts/platypus-client-2.1.0.tgz
+   (cd /tmp/try-npm && node -e 'import("platypus-client")')
+   npm login
+   npm publish --access public build/sdk-ts/platypus-client-2.1.0.tgz
+   npm logout
+   ```
+3. In the settings of the package, under **Trusted publisher**, choose GitHub Actions: owner `WangYihang`,
+   repository `Platypus`, workflow `npm.yaml`, environment `npm`. Forbid publishing with tokens there.
+4. On GitHub, make the environment `npm` like `pypi` above.
+
+All but `npm login`, the upload and the workflow was tried.
+
+### Homebrew and Scoop
+
+`build/release/packages/` has a Homebrew formula and a Scoop manifest for
+`platypus-cli`, with the sha256 of the release. After a final release, commit
+`platypus-cli.rb` to the folder `Formula` of the tap, and `platypus-cli.json` to
+the folder `bucket` of the bucket. Each is a repository of its own, which **does
+not exist yet**; `docs/command-line.md` names neither until they do.
 
 ### Snapshots
 

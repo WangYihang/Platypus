@@ -2,7 +2,7 @@ name: Desktop
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
     paths:
       - "desktop/**"
       - ".github/workflows/desktop.yaml"

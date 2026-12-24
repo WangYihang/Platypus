@@ -1,11 +1,9 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -18,17 +16,18 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/enrollment"
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/resumable"
 	"github.com/WangYihang/Platypus/internal/settings"
+	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
 // isAnswer reports whether body answers status as want says. want is the
@@ -89,13 +88,15 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1ConfigAuditRoutes(r, hosts, rbac)
 	RegisterV1ResumableJobRoutes(r, NewResumableJobsHandler(db, runner), rbac)
 	RegisterV1SecurityFindingsRoutes(r, NewSecurityFindingsHandler(db), rbac)
-	RegisterV1InspectionRoutes(r, db, rbac, func(string) {})
-	RegisterV1AlertRoutes(r, db, rbac, func(string) {}, alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
+	RegisterV1ScriptRoutes(r, links, rbac, nil)
+	RegisterV1InspectionRoutes(r, rbac, func(string) {})
+	RegisterV1AlertRoutes(r, rbac, func(string) {}, alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(links), rbac)
 	RegisterV1EnrollmentTokenRoutes(r, NewEnrollmentTokensHandler(db, enroll), rbac)
 	RegisterV1EnrollmentPresetRoutes(r, NewEnrollmentPresetsHandler(db, nil), rbac)
 	RegisterV1ProjectSecretRoutes(r, NewProjectSecretsHandler(db), rbac)
 	RegisterV1AccountPATRoutes(r, NewAccountPATHandler(db, rbac.verifier), rbac)
+	RegisterV1AccessDocumentRoutes(r, NewAccessDocumentsHandler(db), rbac)
 	RegisterV1AdminRolesRoutes(r, NewAdminRolesHandler(db), rbac)
 	RegisterV1InstallTokenRoutes(r, NewInstallTokensHandler(db, enroll, "https://dist.test", nil), rbac)
 	RegisterV1SystemPluginsRoutes(r, NewSystemPluginsHandler(nil), rbac)
@@ -107,6 +108,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(catalog), rbac)
 	RegisterV2TerminalRoute(r, links, rbac, nil)
 	RegisterV1TunnelRoutes(r, rbac, operations.NewTunnels(db, links, settings.New(db, nil)))
+	RegisterV1RelayRoutes(r, rbac, nil)
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac, nil)
 	cancels := NewTransferCancelRegistry()
@@ -118,6 +120,8 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), rbac)
 	RegisterV1IPInfoRoutes(r, NewIPInfoHandler(), rbac)
 	RegisterV1AdminSettingsRoutes(r, NewAdminSettingsHandler(reg), rbac)
+	RegisterV1RestoreRoutes(r, NewAuthHandler(db, rbac.verifier, "boot").WithRestores(backup.NewIncoming(&config.Options{DataDir: t.TempDir()})))
+	RegisterV1ServerBackupRoutes(r, operations.NewServerBackups(backup.NewJobs(&config.Options{DataDir: t.TempDir()}, db)), nil, rbac)
 	RegisterMCPInfoRoute(r, rbac, MCPOffer{})
 	return r, f
 }
@@ -201,11 +205,6 @@ func TestErrorsHaveOneShape(t *testing.T) {
 // TestInternalErrorsStayInside: what failed inside goes to the log, and
 // the client gets a fixed text.
 func TestInternalErrorsStayInside(t *testing.T) {
-	var logged bytes.Buffer
-	before := log.L
-	log.L = slog.New(slog.NewTextHandler(&logged, nil))
-	t.Cleanup(func() { log.L = before })
-
 	cause := errors.New("open /var/lib/platypus/x.db: SELECT secret FROM t")
 	r := CreateRESTfulAPIServer()
 	r.GET("/wrapped", func(c *gin.Context) {
@@ -215,13 +214,13 @@ func TestInternalErrorsStayInside(t *testing.T) {
 	r.GET("/panic", func(*gin.Context) { panic(cause) })
 	for _, path := range []string{"/wrapped", "/plain", "/panic"} {
 		w := httptest.NewRecorder()
-		logged.Reset()
+		logged := captureLog(t)
 		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
 		if b, ok := errorOf(w.Code, w.Body.String()); !ok || b != (apierror.Body{Error: apierror.InternalText, Code: apierror.CodeInternal}) {
 			t.Errorf("%s: %d %s", path, w.Code, w.Body.String())
 		}
-		if path != "/panic" && !strings.Contains(logged.String(), "SELECT secret") {
-			t.Errorf("%s: the log lacks the cause: %s", path, logged.String())
+		if path != "/panic" && !strings.Contains(logged(), "SELECT secret") {
+			t.Errorf("%s: the log lacks the cause: %s", path, logged())
 		}
 	}
 }

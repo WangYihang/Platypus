@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,6 +88,41 @@ func TestSignManifest(t *testing.T) {
 	}
 }
 
+func TestDescribeRelease(t *testing.T) {
+	dir := t.TempDir()
+	secret, pub := filepath.Join(dir, "s"), filepath.Join(dir, "p")
+	if err := keygen(secret, pub, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	digest := "sha256:" + strings.Repeat("0a", 32)
+	for name, text := range map[string]string{"server.json": `{"containerimage.digest":"` + digest + `"}`, "none.json": `{}`} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	describe := func(version, metadata string) error {
+		return run([]string{"describe", "-secret", secret, "-dir", dir, "-version", version, "-secure-from", "../secure-from", "-images", "server=" + filepath.Join(dir, metadata)})
+	}
+	if describe("v9.0.0", "none.json") == nil || describe("v1.0.0", "server.json") == nil {
+		t.Error("an image without a digest, or a version older than secure-from, is accepted")
+	}
+	if err := describe("v9.0.0", "server.json"); err != nil {
+		t.Fatal(err)
+	}
+	key, err := loadPub(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := verifiedFile(key, filepath.Join(dir, releases.ReleaseAsset))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := releases.ParseRelease(raw, "v9.0.0")
+	if err != nil || r.Images["server"] != digest || r.SchemaRequires < 49 || r.Schema < r.SchemaRequires {
+		t.Fatalf("%+v, %v", r, err)
+	}
+}
+
 func TestParseAgentAsset(t *testing.T) {
 	cases := map[string][2]string{
 		"platypus-agent_linux_amd64":       {"linux", "amd64"},
@@ -161,5 +197,35 @@ func TestSignReleaseRoundTrip(t *testing.T) {
 	_ = keygen(filepath.Join(other, "s"), filepath.Join(other, "p"), &bytes.Buffer{})
 	if err := verifyRelease(filepath.Join(other, "p"), dist, &bytes.Buffer{}); !errors.Is(err, releases.ErrSignature) {
 		t.Fatalf("unknown key: %v", err)
+	}
+}
+
+func TestCheckImageAgents(t *testing.T) {
+	dir := t.TempDir()
+	checksums := filepath.Join(dir, "checksums.txt")
+	image := filepath.Join(dir, "image")
+	if err := checkImageAgents(image, checksums, io.Discard); err == nil {
+		t.Error("nothing to compare passes")
+	}
+	sums := ""
+	for _, name := range []string{"linux/arm64/platypus-agent", "windows/amd64/platypus-agent.exe"} {
+		file := filepath.Join(image, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o750), os.WriteFile(file, []byte(name), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(name))
+		sums += hex.EncodeToString(sum[:]) + "  platypus-agent_" + strings.NewReplacer("/platypus-agent", "", "/", "_").Replace(name) + "\n"
+	}
+	if err := os.WriteFile(checksums, []byte(sums), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImageAgents(image, checksums, io.Discard); err != nil {
+		t.Error(err)
+	}
+	if err := os.WriteFile(filepath.Join(image, "windows/amd64/platypus-agent.exe"), []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImageAgents(image, checksums, io.Discard); err == nil || !strings.Contains(err.Error(), "platypus-agent_windows_amd64.exe") {
+		t.Errorf("another agent: %v", err)
 	}
 }

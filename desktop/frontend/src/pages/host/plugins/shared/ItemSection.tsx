@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
@@ -19,7 +19,8 @@ type Props<R extends object> = Omit<ComponentProps<typeof AuditTable<R>>, "audit
     type: string;
     id: string;
     title: string;
-    aside: string;
+    /** A remark, or a control too. */
+    aside: ReactNode;
     /** Says that there are none. */
     none: string;
     flags?: readonly string[];

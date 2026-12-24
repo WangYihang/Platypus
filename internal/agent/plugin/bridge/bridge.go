@@ -9,7 +9,6 @@ import (
 	"fmt"
 
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -37,28 +36,6 @@ func invokeJSON(ctx context.Context, reg *plugin.Registry, pluginID, method stri
 	return "", nil
 }
 
-// invokeProto is invokeJSON for proto messages. The request has snake_case
-// names, as the Rust plugins expect; the answer may have either form.
-var (
-	protoMarshalSnakeCase = protojson.MarshalOptions{UseProtoNames: true}
-	protoUnmarshalLenient = protojson.UnmarshalOptions{DiscardUnknown: true}
-)
-
-func invokeProto(ctx context.Context, reg *plugin.Registry, pluginID, method string, req, resp proto.Message) (string, error) {
-	payload, err := protoMarshalSnakeCase.Marshal(req)
-	if err != nil {
-		return "", fmt.Errorf("bridge: marshal protojson request: %w", err)
-	}
-	r := reg.Invoke(ctx, &v2pb.PluginCallRequest{
-		PluginId: pluginID,
-		Method:   method,
-		Payload:  payload,
-	})
-	if errStr := r.GetError(); errStr != "" {
-		return errStr, nil
-	}
-	if err := protoUnmarshalLenient.Unmarshal(r.GetPayload(), resp); err != nil {
-		return "", fmt.Errorf("bridge: unmarshal protojson response: %w", err)
-	}
-	return "", nil
-}
+// protoUnmarshalLenient reads the answer of a newer plugin, which may have
+// fields this agent does not know.
+var protoUnmarshalLenient = protojson.UnmarshalOptions{DiscardUnknown: true}

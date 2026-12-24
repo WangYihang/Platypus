@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Container as ContainerIcon } from "lucide-react";
 
@@ -30,8 +30,12 @@ import AuditFindings, { Unread } from "../shared/AuditFindings";
 import AuditHead from "../shared/AuditHead";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { ShowFlagged, flagQuery } from "../shared/flags";
+import ContainerButtons from "./ContainerButtons";
 import ContainerDetails, { ImageDetails } from "./ContainerDetails";
 import { RUNTIME_LABEL, containerColumns, flagLabels, imageColumns } from "./containerColumns";
+import ContainerSheet from "./ContainerSheet";
+import { useCollectWhenOpened } from "./useCollectWhenOpened";
+import { useContainerActions } from "./useContainerActions";
 import { useT, word } from "@/i18n";
 
 const FILTERS = ["state", "flags", "runtime"] as const;
@@ -47,6 +51,7 @@ export default function ContainersView({ projectID, hostID, active }: PluginUIPr
     const query = useQuery({ queryKey: key, queryFn: () => getHostContainers(projectID, hostID), enabled: active });
     const state = useTableState(FILTERS);
     const audit = query.data;
+    useCollectWhenOpened(projectID, hostID, active, audit);
     if (!audit) return <StateView state="loading" what={t("collected:containers.what")} error={query.error} onRetry={query.refetch} />;
     const host = { projectID, hostID, active };
     const none = audit.runtimes.every((r) => r.status === "missing");
@@ -155,7 +160,13 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
         (cursor) => listHostContainers(projectID, hostID, filter, cursor),
         { enabled: active, keepPrevious: true },
     );
-    const columns = useMemo(() => containerColumns(t, Object.keys(audit.states).sort()), [t, audit.states]);
+    // The container whose log is open.
+    const [shown, setShown] = useState<Container | null>(null);
+    // A filter by state may take it off the list.
+    const actions = useContainerActions(projectID, hostID, (done, now) => setShown((c) => (c?.id === done.id ? { ...c, state: now || "unknown" } : c)));
+    const columns = containerColumns(t, Object.keys(audit.states).sort(), (c) => (
+        <ContainerButtons container={c} actions={actions} showLogs={() => setShown(c)} />
+    ));
     const first = containers.first;
     return (
         <div id="containers-list">
@@ -187,6 +198,17 @@ function Containers({ projectID, hostID, active, audit, state }: ViewProps & { a
                     />
                 </div>
             </Section>
+            {shown && (
+                <ContainerSheet
+                    key={shown.id}
+                    projectID={projectID}
+                    hostID={hostID}
+                    container={containers.items?.find((c) => c.id === shown.id) ?? shown}
+                    actions={actions}
+                    close={() => setShown(null)}
+                />
+            )}
+            {actions.dialog}
         </div>
     );
 }

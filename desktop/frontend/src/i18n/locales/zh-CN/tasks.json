@@ -27,15 +27,23 @@
     },
     "kind": {
         "exec": "命令",
+        "connect_check": "连通性检查",
         "agent_upgrade": "agent 升级",
         "plugin_install": "插件安装",
-        "plugin_upgrade": "插件升级"
+        "plugin_upgrade": "插件升级",
+        "package_check": "检查更新",
+        "package_install": "安装更新"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
+        "connectCheck": "连接到 {{target}}",
         "agentUpgrade": "把 agent 升级到 {{version}}",
         "pluginInstall": "安装 {{plugin}}",
-        "pluginUpgrade": "升级到 {{plugin}}"
+        "pluginUpgrade": "升级到 {{plugin}}",
+        "checkSecurity": "将要安装的安全更新",
+        "checkAll": "将要安装的更新",
+        "installSecurity": "安装安全更新",
+        "installAll": "安装全部更新"
     },
     "unknown": {
         "command": "不知道命令有没有运行。",
@@ -44,7 +52,8 @@
         "connectionBroke": "还没收到结果，连接就断了。",
         "title_other": "{{count}} 台主机的结果未知",
         "lostTouch": "请求可能已经发出，但随后和主机断开了连接。",
-        "check": "重试前先检查一下。"
+        "check": "重试前先检查一下。",
+        "checkHarmless": "检查不会改变任何东西，再查一次即可。"
     },
     "code": {
         "not_sent": "请求没能发出，什么都没有运行。",
@@ -56,7 +65,9 @@
         "host_not_in_project": "没有开始：主机已不在这个项目里。",
         "host_archived": "没有开始：主机已归档。",
         "host_rejected": "没有开始：主机已被拒绝。",
-        "plugin_not_installed": "这台主机没有安装该插件。"
+        "plugin_not_installed": "这台主机没有安装该插件。",
+        "stopped": "没有开始，因为其他主机失败了。",
+        "needs_agent_upgrade": "这台主机的 agent 版本太旧，请先升级。"
     },
     "offline": "agent 没有连接，什么都没有发出。",
     "installedVersion": "已安装 {{version}}，agent 会重启并使用新版本。",
@@ -120,6 +131,7 @@
         "title": "请求内容",
         "command": "命令",
         "through": "执行方式",
+        "target": "目标",
         "shell": "sh -c，Windows 上为 cmd /c",
         "directory": "目录",
         "timeout": "时间限制",
@@ -134,7 +146,12 @@
         "granted": "授予的权限",
         "selector": "主机选择条件",
         "concurrency": "并发数",
-        "upTo_other": "最多 {{count}} 台主机"
+        "upTo_other": "最多 {{count}} 台主机",
+        "updates": "更新",
+        "securityOnly": "只要安全更新",
+        "allUpdates": "全部更新",
+        "restart": "重启",
+        "restartIfNeeded": "主机需要时重启"
     },
     "column": {
         "output": "输出",
@@ -156,5 +173,124 @@
         "plugin": "安装插件",
         "title": "还没有任务",
         "description": "在“主机”页选中主机后，可以{{ways}}。每台主机的结果会保留在这里。"
+    },
+    "script": "脚本",
+    "scheduled": "定时运行",
+    "stopped": {
+        "title_other": "{{count}} 台主机没有开始",
+        "why": "有其他主机失败，任务已停止。没有开始的主机没有任何改动。"
+    },
+    "updates": {
+        "found_other": "{{count}} 个更新",
+        "none": "没有更新",
+        "done_other": "更新了 {{count}} 个软件包",
+        "nothing": "已经没有要更新的了",
+        "added_other": "新装 {{count}} 个软件包",
+        "removed_other": "删除了 {{count}} 个软件包",
+        "willRemove_other": "会删除 {{count}} 个软件包",
+        "held": "被保留：{{names}}",
+        "heldLabel": "被保留",
+        "kept_other": "保留了 {{count}} 个改过的配置文件",
+        "keptLabel": "保留的配置文件",
+        "keptHint": "这些文件在主机上被改过，所以保持不变。新版本放在旁边，后缀是 .dpkg-dist 或 .rpmnew。",
+        "listsFailed": "有软件源没有响应，可能少了一些更新",
+        "restart": {
+            "needed": "主机需要重启",
+            "done": "主机已重启",
+            "not_needed": "不需要重启",
+            "not_known": "不知道是否需要重启"
+        },
+        "phase": {
+            "starting": "正在开始",
+            "refreshing": "正在刷新软件包列表",
+            "waiting": "正在等另一个程序装完软件包",
+            "checking": "正在计算会有哪些改动",
+            "installing": "正在安装",
+            "collecting": "正在重新读取软件包",
+            "restarting": "正在重启主机"
+        },
+        "code": {
+            "unsupported": "这里只能更新使用 apt 或 dnf 的 Linux 主机。",
+            "busy": "主机上有另一个程序正在安装软件包，稍后再试。",
+            "not_root": "agent 不是以 root 运行，不能安装软件包。",
+            "no_security_list": "这台主机的软件源没有说明哪些是安全更新，请对它选择全部更新。",
+            "interrupted": "安装到一半就结束了，比如主机重启了。重试时会先修复。",
+            "not_back": "更新已装好，但主机重启后 10 分钟内没有回来。"
+        },
+        "unknown": "主机会自己继续，不需要服务端。重试会找到同一次运行，不会再启动一次。",
+        "packages": "软件包",
+        "package": "软件包",
+        "from": "从",
+        "to": "到",
+        "newPackage": "新装",
+        "removedPackage": "删除",
+        "log": "日志",
+        "logHint": "软件包管理器输出的最后一部分。",
+        "install": {
+            "open": "安装…",
+            "title_other": "在 {{count}} 台主机上安装更新",
+            "submit_other": "在 {{count}} 台主机上安装",
+            "how": "同时最多 5 台主机。有一台失败后，不再开始其他主机。主机上改过的配置文件会保留。",
+            "restart": "主机需要时重启",
+            "restartHint": "不勾选就不会重启任何主机。",
+            "old": "这次检查已超过一天。请重新检查后再安装。",
+            "noneFound": "这次检查没有找到要安装的更新。",
+            "loading": "有更新的主机"
+        }
+    },
+    "connection": {
+        "open": "可以连接到 {{address}}，用时 {{time}}。",
+        "openTLS": "可以连接到 {{address}}，证书有效，{{end}} 到期。",
+        "name_not_found": "这台主机查不到这个名称：DNS 服务器和 hosts 文件里都没有。",
+        "name_lookup_failed": "无法解析这个名称：这台主机的 DNS 服务器没有给出可用的答复。",
+        "connection_refused": "{{address}} 拒绝了连接。对方机器有响应，但这个端口上没有服务在监听，或者被防火墙拒绝。",
+        "timeout": "{{address}} 在 {{time}} 内没有响应。可能是防火墙丢弃了数据包，或者没有机器使用这个地址。",
+        "unreachable": "无法到达 {{address}}：{{detail}}。",
+        "unreachableQuiet": "无法到达 {{address}}。",
+        "tls_not_tls": "端口是开放的，但服务不是一开始就用 TLS。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
+        "tls_closed": "端口是开放的，但 TLS 一开始，服务就断开了连接。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
+        "tls_timeout": "端口是开放的，但服务没有及时响应 TLS 握手。",
+        "tls_failed": "端口是开放的，但 TLS 失败：{{detail}}。",
+        "cert_expired": "端口是开放的，但证书已在 {{end}} 过期。",
+        "cert_not_yet_valid": "端口是开放的，但证书从 {{start}} 起才有效。主机的时钟准吗？",
+        "cert_wrong_name": "端口是开放的，但证书是给另一个名称的。",
+        "cert_untrusted": "端口是开放的，但这台主机不信任证书的签发者。如果应用自己信任签发者，仍然可以连接。",
+        "lookup": "名称解析",
+        "lookupTook": "用时 {{time}}",
+        "addresses": "地址",
+        "more_other": "还有 {{count}} 个地址没有尝试。",
+        "result": {
+            "open": "开放",
+            "connection_refused": "拒绝连接",
+            "timeout": "没有响应",
+            "unreachable": "无法到达"
+        },
+        "tls": "TLS",
+        "certificate": "证书",
+        "issuer": "签发者",
+        "names": "适用的名称",
+        "moreNames": "{{names}}，还有 {{n}} 个",
+        "validity": "有效期",
+        "validFromTo": "{{from}} 至 {{to}}",
+        "problems": "问题",
+        "problem": {
+            "expired": "已过期",
+            "not_yet_valid": "尚未生效",
+            "wrong_name": "名称不符",
+            "untrusted": "这台主机不信任"
+        },
+        "ms": "{{n}} 毫秒",
+        "instant": "不到 1 毫秒",
+        "mixed": "这个名称的地址并非都能连接：{{addresses}}。应用如果选中这些地址，会等待或失败。"
+    },
+    "reach": {
+        "what": "这台主机能不能连接到某个地址和端口？主机会解析名称、建立连接，然后关闭，不发送任何数据。",
+        "submit": "检查",
+        "running": "正在检查 {{target}}，最多 15 秒。",
+        "failed": "无法开始检查",
+        "recorded": "每次检查都有记录。<to>以前的检查</to>",
+        "yes": "{{host}} 可以连接到 {{target}}",
+        "no": "{{host}} 无法使用 {{target}}",
+        "unsure": "{{target}} 没有结果"
     }
 }

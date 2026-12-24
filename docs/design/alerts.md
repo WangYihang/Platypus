@@ -66,12 +66,15 @@ are.
 | `finding_new` | A finding of at least severity S appears, or an existing one becomes more severe | S (high) | the finding's | **yes** |
 | `login_failures` | At least N logins fail on a host within W minutes, over all addresses | N (50), W (10) | medium | no |
 | `host_offline` | An approved host has not been seen for T minutes | T (15) | medium | no |
+| `host_indirect` (#595, later) | A host has not reached the server directly for 10 minutes, but through another one | none | low | no |
 | `usage_high` (#553, later) | A disk, the memory or the CPU of a host is at P % or more for T minutes | metric (disk), P (90), T (15) | medium | no |
 | `host_health` | A thing on a host gets a problem of at least severity S that the collection of `hardware` finds, one alert for each thing (#581) | S (high) | the problem's | **yes** |
 | `service_failed` (#583) | A service or timed job fails, or restarts by itself 3 times within 15 minutes, of at least severity S, one alert for each | S (medium) | the problem's | **yes** |
 | `backup_problem` (#585) | A backup check finds that a backup is missing, too old, empty or much smaller, of at least severity S, one alert for each check and host, also at its first look | S (medium) | the problem's | **yes** |
+| `vulnerability_new` (#603) | The server learns of a vulnerability of at least severity S in an installed package, or of its repair; only with a repair, one alert for each package and host ([design](known-vulnerabilities.md#alerts)) | S (high) | the vulnerability's | **yes**, while the comparison is on |
 | `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 | `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
+| `machine_changed` (#634, later) | A host reports other hardware than before ([design](machine-identity.md)) | none | medium | no |
 
 - **Why some are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
@@ -105,7 +108,7 @@ for the other two.
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
-- **Events** (`ssh_key_added`, the two login kinds, `item_new`) cannot be undone, so
+- **Events** (`ssh_key_added`, the two login kinds, `item_new`, `machine_changed`) cannot be undone, so
   they never resolve by themselves. Acknowledging closes them. Removing the
   key does not: an intruder may remove it too.
 - **Deduplication.** `active_key` holds the subject while the alert is
@@ -548,6 +551,7 @@ examples.
 |---|---|
 | Login kinds | The last 7 days. It reads at most 200,000 events and says so when it stops there |
 | `host_offline` | Hosts that are offline that long now |
+| `host_indirect` | Hosts that are connected through another one now |
 | `finding_new`, `host_health` | Findings or problems of that severity now. It says that only later ones would alert |
 | `ssh_key_added` | The number of keys and hosts in scope. Older states are not stored, so the past cannot be replayed, and it says so |
 

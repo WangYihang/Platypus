@@ -1,85 +1,112 @@
-# What is new in 2.0.0
+# What is new in 2.1.0
 
-What v2.0.0 has for you depends on the version that you have now:
+What v2.1.0 has for you, if you come from v2.0.0. Every change, with its routes and
+settings, is in the [changelog](../CHANGELOG.md).
 
-- **v2.0.0-rc.3**: some repairs and a few changes. This page has them.
-- **v2.0.0-rc.1 or v2.0.0-rc.2**: also what the versions in between brought. The
-  links are below.
-- **Version 1**: version 2 is a different program, and there is no upgrade. The
+- **From a release candidate** of 2.0.0: read
+  [what v2.0.0 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/whats-new.md#before-you-upgrade)
+  as well.
+- **From version 1**: version 2 is a different program, and there is no upgrade. The
   last part of this page is for you.
-
-Every change, with its routes and settings, is in the
-[changelog](../CHANGELOG.md).
 
 ## Before you upgrade
 
-[Upgrading](upgrading.md) has the steps for each deployment.
+[Upgrading](upgrading.md#from-v200-to-v210) has the steps, and how to go back.
 
-### From v2.0.0-rc.3
+- **Back up first**, always. This time you upgrade the server by hand; from v2.1.0 on,
+  [one command](upgrading.md#with-one-command) does it.
+- **Access tokens cannot make, change or remove administrators any more.** In a script, use
+  [`platypus-server user`](hardening.md#administrators-from-a-script) on the server.
+- **A change to an administrator asks for your own password again**, and for a code if you
+  have a second factor. A program that uses a session gets 403, `confirmation_required`.
+- **What was typed in a terminal** has a permission of its own, `recordings:read-input`.
+  Only Admin has it. Others see and download what was on the screen. If a
+  role of yours needs it, add it. In the API, `.../cast` is without input, and takes no
+  ranges. See [what was typed](terminal.md#what-was-typed).
+- **The server asks GitHub once a day for new versions**, and sends nothing about itself.
+  You can [switch it off](upgrading.md#hearing-of-new-versions).
+- **An alert rule is new and on**: *Scheduled script failed*.
+- **The Python client** has shorter calls. Every operation of the API is now a method of
+  `client.api`, and `wait_for_task` is gone: use `task.results()`.
+- **Slugs of new roles** have only lowercase letters, digits and hyphens. A request for a
+  new token with a field that the server does not know is refused.
+- **Upgrade the desktop app and `platypus-cli` with the server.** Older ones do not know
+  the second factor and the new sign-in codes.
+- **Upgrade the agents after the server**, with **Upgrade…** in the web UI. What needs the
+  new agent is marked below with **(updated agent)**.
 
-- **Back up first**, always. The change of the database takes a moment. To go
-  back to v2.0.0-rc.3, start it on the same database; restore the backup only if
-  the data is damaged. See
-  [from rc.3 to v2.0.0](upgrading.md#from-v200-rc3-to-v200).
-- **The activity log now keeps complete commands**, up to 64 KiB each. A
-  command can hold a password. Whoever has the permission
-  `inventory:history` sees all of it, by default operators and admins; everyone
-  else sees it shortened, as before. If you have roles of your own, look which
-  of them have this permission. See
-  [commands in the activity log](permissions.md#commands-in-the-activity-log).
-- **Resumable jobs and schedules that run a command** show it shortened, and
-  without the values of its environment variables, to those who lack
-  `inventory:history`. A script that reads them needs a token with this
-  permission to see all of it.
-- **New names** of users, projects, roles and access tokens have 255 characters
-  at most. Longer ones that are there stay usable.
-- **Upgrade the agents after the server**, with **Upgrade…** in the web UI. What
-  needs the new agent is marked below with **(updated agent)**.
+## What is new since v2.0.0
 
-### From v2.0.0-rc.2 or v2.0.0-rc.1
+### Terminals and files
 
-Everything above counts for you too, except the way back: to go back to your
-version you need the backup. Read this first:
+- `platypus-cli` [signs in once](command-line.md#sign-in), and then opens terminals, runs
+  commands and copies files, on one host or on many.
+- Downloads are some eight times faster where the network allows it (updated agent). With
+  `platypus-cli` and the clients for programs they
+  [go on after a broken connection](transfers.md#downloads-that-go-on).
 
-- From v2.0.0-rc.2:
-  [what v2.0.0-rc.3 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/whats-new.md#before-you-upgrade).
-  Look above all at your scripts with access tokens, at the length of new
-  passwords, and at a reverse proxy that sets only `X-Real-IP`.
-- From v2.0.0-rc.1: the same, and before it
-  [what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
-  The first start can take minutes. **Replace the agents within 30 days of
-  their enrollment**, [with one command on each host](upgrading.md#agents-of-v200-rc1):
-  **Upgrade…** fails for most of them.
+### Hosts and their information
 
-### Not there yet
+- [Containers](inventory/software.md#containers) of Docker and Podman: read their logs, and
+  start, stop and restart them.
+- [Known vulnerabilities](inventory/software.md#known-vulnerabilities): which installed
+  packages have one, how serious it is and which version repairs it. An administrator turns
+  it on.
+- [Host reports](host-report.md) as PDF, in English or Chinese, with what needs attention
+  first.
+- When a system was installed again, Platypus
+  [recognises the machine by its hardware](agent-link.md#how-a-machine-is-recognised) and
+  offers to replace the old host (updated agent).
+- On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the newest SSH
+  logins could be missing. Now they are there.
 
-- **No desktop app to download yet.** Use the web UI, or
-  [build the app](../desktop/README.md#build) from the source.
-- **The Python client** comes to PyPI with v2.1.0. Until then
-  [build it from the source](../sdk/python/README.md). Its calls will become fewer
-  and shorter by then, so scripts will need changes.
+### Alerts
 
-## What is new since v2.0.0-rc.3
+- [Mute alerts](alerts.md#mutes) for a while, now or planned: of a host, of hosts with a
+  tag or of a project.
+- The same alert on three or more hosts is one line in a message.
 
-- The search of the activity log finds every word of a complete command, for
-  those who may see it. Commands from before the upgrade stay short.
-- The projects page has **New project**, and shows how many hosts each project
-  has and how many are online.
-- Some things moved. The list of all servers opens with **Manage all…** in the
-  server switcher. **AI agents** is a button in the top bar. **Admin** is in the
-  menu behind your initials, with links to the documentation and to the form to
-  report a problem. On a phone, all three are in that menu.
+### Work on many hosts
 
-## What works now
+- [Scripts](scripts.md): save them, and run them by hand or on a schedule.
+- [Install package updates](inventory/software.md#installing-updates) with apt or dnf. A
+  check shows first what would change.
+- [Check a connection](hosts.md#check-a-connection): do these hosts reach that address and
+  port (updated agent)?
 
-- A server that was restored from an older backup takes its hosts back. It
-  refused every host whose agent had renewed its certificate since the backup.
-  Hosts that were added after the backup still have to be installed again.
-- **Windows**: *Files* opens junctions and folders with a volume in them (updated
-  agent). *File integrity* is no longer collected there: it gave only warnings, as its
-  paths are those of Linux.
-- The mark "Weak identity" on a host is now called "No machine ID", and says what
-  that means.
+### Networks
+
+- [Hosts behind other hosts](hosts-behind-hosts.md): a host that cannot reach the server
+  connects through another one (updated agent). An administrator turns it on.
+- [A whole network as with a VPN](port-forwarding.md#a-whole-network-as-with-a-vpn), with
+  `platypus-cli forward --vpn`. It is for TCP, and was not tried on macOS and Windows yet.
+
+### Plugins
+
+- [Web servers](plugins/WEB_SERVERS.md) looks at Nginx and Caddy, and
+  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both
+  come with the server, and [you choose the hosts](plugins/USERS.md#included-with-the-server).
+  They are for Linux and change nothing on the host (updated agent).
+
+### Users, roles and tokens
+
+- [A second factor](hardening.md#a-second-factor) to sign in, with an authenticator app. An
+  administrator can require it.
+- Access tokens for [chosen projects](api.md#tokens-for-chosen-projects) or addresses, with
+  [a new secret](api.md#a-new-secret-for-a-token) when you want one. The page of a token
+  shows which of its permissions it uses.
+
+### The server
+
+- [Back up and restore](backup.md) with one command or in the web UI, as one encrypted
+  file. This is for SQLite.
+- [Upgrade with one command](upgrading.md#with-one-command), with Docker Compose or
+  systemd. If the new version does not start, the old one comes back.
+- The Compose files and the Helm chart are files of the release, under its signature.
+
+### Programs of your own
+
+- [SDKs for Python, Go and TypeScript](sdk.md) with the same short calls.
 
 ## If you know version 1
 

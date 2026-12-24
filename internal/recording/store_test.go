@@ -60,7 +60,7 @@ func testStoreLifecycle(t *testing.T, store objstore.Store) {
 	if err != nil || info.Size != rec.SizeBytes {
 		t.Fatalf("stored cast = %+v, %v; row size %d", info, err, rec.SizeBytes)
 	}
-	r, _, err := m.Open(ctx, rec)
+	r, err := m.Open(ctx, rec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 		t.Fatalf("spool file gone after a failed upload: %v", err)
 	}
 	close(fs.ok)
-	m.Wait()
+	m.Wait(t.Context())
 	if _, err := l.Stat(ctx, "recordings/"+sess.ID()+".cast"); err != nil {
 		t.Fatalf("retry did not upload: %v", err)
 	}

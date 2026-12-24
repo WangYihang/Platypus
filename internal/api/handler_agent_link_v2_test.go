@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -178,12 +179,25 @@ func (p *agentLinkTestPKI) dialOptions(t *testing.T, srvURL string) link.DialOpt
 	}
 }
 
+// waitForHandlers makes the end of the test wait for its links: closing a
+// server does not, and they would still use the log of the next test.
+func waitForHandlers(t *testing.T) gin.HandlerFunc {
+	var running sync.WaitGroup
+	t.Cleanup(running.Wait)
+	return func(c *gin.Context) {
+		running.Add(1)
+		defer running.Done()
+		c.Next()
+	}
+}
+
 // startLinkServer serves h behind the PKI's TLS certificate. No
 // client certificates: identity lives inside the link.
 func (p *agentLinkTestPKI) startLinkServer(t *testing.T, h *AgentLinkHandler) *httptest.Server {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
+	r.Use(waitForHandlers(t))
 	RegisterV2AgentLinkRoute(r, h)
 	srv := httptest.NewUnstartedServer(r)
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{p.serverTLS}, MinVersion: tls.VersionTLS12}

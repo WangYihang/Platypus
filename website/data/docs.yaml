@@ -1,24 +1,27 @@
 # What of docs/ the website publishes, in the order of the sidebar. A file that
 # is not listed stays on GitHub, and links to it go there. When a file leaves the
 # list, its old addresses go into public/_redirects.
+# From v2.1 on a minor version has one entry, with the tag of its newest release:
+# "- { id: v2.1, path: docs/v2.1, tag: v2.1.3, label: 2.1.3 }". The web UI of each
+# of them links to this path, so it stays. scripts/set-release.sh writes the entry.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
   - { id: v2.0.0, path: docs/v2.0.0, tag: v2.0.0, label: 2.0.0 }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
 # The pages of a release come from its tag and do not change. What turned out to
 # be wrong in them is corrected here: a notice at the top of each page in
-# "pages", in both languages, that leads to a section of the main branch.
+# "pages" that leads to a section of the main branch.
 corrections:
   - version: v2.0.0
     pages: [upgrading.md, install.md, quickstart.md]
     en: The backup described in the docs of 2.0.0 can be incomplete. When the server runs as a service, it can miss the data, as /var/lib/platypus is only a link. With the single compose.yaml it can miss the key ca.kek, which is on a volume of its own. Use the newer text instead, which has the commands for each setup.
     zh: 按 2.0.0 文档中的方法备份，备份可能不完整。服务端作为系统服务运行时，可能漏掉数据，因为 /var/lib/platypus 只是一个链接；使用单个 compose.yaml 部署时，可能漏掉密钥 ca.kek，因为它保存在另一个卷中。请改用新版说明，其中包含各部署方式的命令。
-    link: upgrading.md#back-up-and-restore
+    link: upgrading.md#back-up-v200-by-hand
   - version: v2.0.0
     pages: [deploy-compose.md]
     en: The backup commands on this page copy only the data volume. A server that was started with the single compose.yaml has its key ca.kek on a volume of its own, so the backup misses it, and without the key a restored server refuses every enrolled agent. Use the newer text instead.
     zh: 本页的备份命令只复制数据卷。使用单个 compose.yaml 启动的服务端将密钥 ca.kek 保存在另一个卷中，因此备份会漏掉该密钥；缺少密钥时，恢复后的服务端会拒绝所有已接入的 agent。请改用新版说明。
-    link: upgrading.md#back-up-and-restore
+    link: upgrading.md#back-up-v200-by-hand
   - version: v2.0.0-rc.1
     pages: [quickstart.md, upgrading.md]
     en: For a server that runs as a service, the docs of 2.0.0-rc.1 say to back up /var/lib/platypus. This path is only a link, so the backup can miss the data. They also do not say to stop the service first, without which the copy of the database may be broken. Use the newer text instead.
@@ -27,13 +30,13 @@ corrections:
 sidebar:
   - title: Start
     zh: 入门
-    pages: [install.md, quickstart.md, whats-new.md, configuration.md, upgrading.md]
+    pages: [install.md, quickstart.md, whats-new.md, configuration.md, backup.md, upgrading.md]
   - title: Deploy
     zh: 部署
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, terminal.md, transfers.md, port-forwarding.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, mcp.md, api.md]
+    pages: [hosts.md, scripts.md, terminal.md, transfers.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, sdk.md, api.md]
   - title: Host inventory
     zh: 主机资产
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
@@ -42,7 +45,7 @@ sidebar:
     pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins
     zh: 插件
-    pages: [plugins/USERS.md, plugins/SECURITY.md]
+    pages: [plugins/USERS.md, plugins/WEB_SERVERS.md, plugins/DATABASES.md, plugins/SECURITY.md]
 # "Related" at the end of a guide: what somebody needs next who has read it, 2 to
 # 4 pages or sections that its text does not lead to. A guide may do without when
 # its text has links to at least 3 others (scripts/docs.test.ts).
@@ -59,15 +62,19 @@ related:
   terminal.md: [transfers.md, port-forwarding.md, hosts.md#run-a-command, permissions.md]
   transfers.md: [terminal.md#sending-files-with-rz-and-sz, hosts.md#disk-space, permissions.md#reading-files]
   port-forwarding.md: [terminal.md, inventory/network.md#network, api.md#tokens]
+  hosts-behind-hosts.md: [port-forwarding.md, performance.md, hardening.md]
   host-report.md: [host-timeline.md, inspections.md, permissions.md]
   host-timeline.md: [host-report.md, inspections.md, terminal.md#recordings]
   alert-webhook.md: [inspections.md#telling-channels, notifications.md, permissions.md]
   inspections.md: [inventory/health.md#problems, host-report.md, permissions.md]
   notifications.md: [alert-webhook.md, observability.md#health-checks, configuration.md]
+  sdk.md: [scripts.md, hosts.md#bulk-actions, transfers.md]
   inventory/health.md: [hosts.md#usage, hosts.md#disk-space, inspections.md]
   inventory/access.md: [inventory/changes.md#file-integrity, host-timeline.md, alerts.md, inspections.md]
   inventory/software.md: [inventory/changes.md#changes, alerts.md, inventory/health.md#services]
   inventory/network.md: [port-forwarding.md, inventory/access.md#ssh-audit, inspections.md#checks]
   inventory/environment.md: [inventory/access.md#credential-files, host-timeline.md, permissions.md]
   agent-link.md: [hosts.md, performance.md#one-agent, hardening.md]
+  plugins/WEB_SERVERS.md: [plugins/DATABASES.md, inventory/software.md, inventory/health.md#services]
+  plugins/DATABASES.md: [plugins/WEB_SERVERS.md, inventory/software.md, inventory/health.md#services]
   plugins/SECURITY.md: [permissions.md#calling-a-plugin-by-id-and-method, agent-link.md#keys, hardening.md]

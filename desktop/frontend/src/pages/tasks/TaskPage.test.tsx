@@ -256,12 +256,13 @@ describe("the list and the status bar", () => {
         expect(screen.getByRole("button", { name: /Kind/ })).toBeInTheDocument();
     });
 
-    it("has no kind filter for an operator, who sees commands only", async () => {
+    it("offers an operator the kinds that need the right to run commands", async () => {
         role.value = "operator";
         vi.mocked(listBulkTasks).mockResolvedValue({ items: [exec] });
         show("/projects/shop/activity/tasks?state=running");
         await screen.findByRole("link", { name: "uptime" });
-        expect(screen.queryByRole("button", { name: /Kind/ })).toBeNull();
+        await userEvent.click(screen.getByRole("button", { name: /Kind/ }));
+        expect(screen.getAllByRole("menuitemcheckbox").map((o) => o.textContent)).toEqual(["Command", "Connection check", "Check for updates", "Install updates"]);
         expect(listBulkTasks).toHaveBeenCalledWith("p1", { kinds: [], active: true }, undefined);
     });
 

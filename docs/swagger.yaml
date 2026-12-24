@@ -1,5 +1,29 @@
 basePath: /
 definitions:
+  github_com_WangYihang_Platypus_internal_accessdoc.DocProblem:
+    properties:
+      code:
+        description: Code says what, for programs; Value is what it is about.
+        type: string
+      line:
+        description: Line is the line in the text, from 1; 0 if it has none.
+        type: integer
+      message:
+        description: Message says it in English.
+        type: string
+      path:
+        description: 'Path is where, as a JSON pointer: /permissions/3.'
+        type: string
+      suggestion:
+        description: Suggestion is what was probably meant.
+        type: string
+      value:
+        type: string
+    required:
+    - code
+    - message
+    - path
+    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -62,7 +86,8 @@ definitions:
       hosts:
         description: |-
           Hosts is how many hosts these are on, HostsInScope how many the rule
-          covers.
+          covers. Both are 0 for script_failed, which is about no host: Found
+          counts the scripts that are not well now.
         type: integer
       hosts_checked:
         type: integer
@@ -134,6 +159,8 @@ definitions:
     - not_configured
     - timeout
     - session_required
+    - confirmation_required
+    - changed_meanwhile
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -144,8 +171,11 @@ definitions:
     - build_changed
     - manifest_not_signed
     - plugin_not_installed
+    - would_delete
     - upload_position
     - no_space
+    - second_factor_required
+    - second_factor_setup_required
     type: string
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
@@ -153,6 +183,9 @@ definitions:
       CodeBuildChanged: The marketplace now gives other files than those approved
         (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
+      CodeChangedMeanwhile: Somebody saved it after it was read (If-Match).
+      CodeConfirmationRequired: The password of the account, or a code of its second
+        factor, is missing or wrong (reason).
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
@@ -171,6 +204,10 @@ definitions:
       CodeRateLimited: Too many requests.
       CodeRequestTimeout: The request body did not arrive in time.
       CodeScopeChangeNeedsApproval: The plugin asks for more than before (scope_change).
+      CodeSecondFactorRequired: The password is right; a code of the second factor
+        is needed too (methods, reason).
+      CodeSecondFactorSetup: The user must set up a second factor before anything
+        else.
       CodeSessionRequired: An access token cannot do this. Sign in with a password.
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
@@ -180,6 +217,7 @@ definitions:
       CodeUnsupportedPlugin: No agent can run this plugin (missing).
       CodeUploadPosition: The upload is at another place (upload).
       CodeUpstream: The agent or another service failed or reported an error.
+      CodeWouldDelete: A stop would delete this container. Send it again with delete.
     x-enum-descriptions:
     - The server failed. Its log says why.
     - The request is malformed or a value is not allowed.
@@ -200,6 +238,9 @@ definitions:
     - The server is not set up for this.
     - No answer in time.
     - An access token cannot do this. Sign in with a password.
+    - The password of the account, or a code of its second factor, is missing or wrong
+      (reason).
+    - Somebody saved it after it was read (If-Match).
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -210,8 +251,11 @@ definitions:
     - The marketplace now gives other files than those approved (build_sha256).
     - The plugin's signature does not cover plugin.yaml.
     - The host lacks the plugin that does this (plugin_id).
+    - A stop would delete this container. Send it again with delete.
     - The upload is at another place (upload).
     - The host's disk has no room for it.
+    - The password is right; a code of the second factor is needed too (methods, reason).
+    - The user must set up a second factor before anything else.
     x-enum-varnames:
     - CodeInternal
     - CodeInvalidArgument
@@ -232,6 +276,8 @@ definitions:
     - CodeNotConfigured
     - CodeTimeout
     - CodeSessionRequired
+    - CodeConfirmationRequired
+    - CodeChangedMeanwhile
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -242,8 +288,11 @@ definitions:
     - CodeBuildChanged
     - CodeManifestNotSigned
     - CodePluginNotInstalled
+    - CodeWouldDelete
     - CodeUploadPosition
     - CodeNoSpace
+    - CodeSecondFactorRequired
+    - CodeSecondFactorSetup
   github_com_WangYihang_Platypus_internal_core_plugin.PluginRow:
     properties:
       author:
@@ -2635,6 +2684,7 @@ definitions:
           - neighbours
           - services
           - backups
+          - vulnerabilities
           type: string
         type: array
       until_ms:
@@ -2678,6 +2728,66 @@ definitions:
     - channel_name
     - event
     - state
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertMuteView:
+    properties:
+      created_at_ms:
+        type: integer
+      created_by:
+        type: string
+      created_by_name:
+        type: string
+      default_name:
+        description: 'DefaultName: the rule has the name that its kind gives it.'
+        type: boolean
+      ended_by:
+        description: EndedBy is who ended it early.
+        type: string
+      ended_by_name:
+        type: string
+      ends_at_ms:
+        type: integer
+      host_id:
+        description: |-
+          HostID or Tag, a key or key=value, says which hosts it is for; without
+          both it is for all.
+        type: string
+      hostname:
+        description: Hostname is absent when the host is deleted.
+        type: string
+      id:
+        type: string
+      reason:
+        type: string
+      rule_id:
+        description: RuleID is absent for all rules.
+        type: string
+      rule_kind:
+        type: string
+      rule_name:
+        description: RuleName and RuleKind are absent when the rule is deleted.
+        type: string
+      starts_at_ms:
+        type: integer
+      tag:
+        type: string
+    required:
+    - created_at_ms
+    - created_by
+    - ends_at_ms
+    - id
+    - starts_at_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertMutesPage:
+    properties:
+      mutes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        type: array
+      next_cursor:
+        type: string
+    required:
+    - mutes
     type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel:
     properties:
@@ -2755,13 +2865,17 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
         - backup_problem
+        - vulnerability_new
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
+        - script_failed
         type: string
       last_alert_at_ms:
         description: |-
@@ -2858,6 +2972,7 @@ definitions:
       detail:
         type: string
       host_id:
+        description: HostID is empty for an alert about no host (script_failed).
         type: string
       hostname:
         description: The host's name when the alert opened.
@@ -2871,15 +2986,22 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
         - backup_problem
+        - vulnerability_new
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
+        - script_failed
         type: string
       last_seen_at_ms:
+        type: integer
+      muted_until_ms:
+        description: MutedUntilMs is set while messages about the alert are held back.
         type: integer
       opened_at_ms:
         type: integer
@@ -2893,6 +3015,9 @@ definitions:
         type: string
       rule_name:
         description: RuleName and Hostname are the names when the alert opened.
+        type: string
+      script_id:
+        description: ScriptID is the script that an alert script_failed is about.
         type: string
       severity:
         enum:
@@ -3661,10 +3786,16 @@ definitions:
     properties:
       admin_bootstrapped:
         type: boolean
+      can_restore:
+        description: |-
+          CanRestore is true while the server takes a backup instead of a first
+          administrator.
+        type: boolean
       product:
         type: string
     required:
     - admin_bootstrapped
+    - can_restore
     - product
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuthLogin:
@@ -3968,10 +4099,15 @@ definitions:
       code:
         description: |-
           Code refines state for programs, such as exit_nonzero, not_sent,
-          no_reply, server_stopped, forbidden, host_archived, busy (another
+          no_reply, server_stopped, forbidden, host_archived, those of a
+          connection check, busy (another
           batch is upgrading the agent), needs_approval, incompatible or
           up_to_date.
         type: string
+      connection:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck'
+        description: Connection is what a connection check found.
       error:
         type: string
       exit_code:
@@ -3988,6 +4124,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -4058,9 +4200,12 @@ definitions:
       kind:
         enum:
         - exec
+        - connect_check
         - agent_upgrade
         - plugin_install
         - plugin_upgrade
+        - package_check
+        - package_install
         type: string
       max_concurrency:
         type: integer
@@ -4069,15 +4214,24 @@ definitions:
       request:
         description: |-
           Request is what was asked for, on a single task only. For a
-          command: command, args, cwd, timeout_ms and env_names (the names
-          of its environment variables; their values are not kept). For an
+          command: command, args, cwd, timeout_ms, interpreter (of a script,
+          whose text is the command) and env_names (the names
+          of its environment variables; their values are not kept). For a
+          connection check: address, port and tls. For an
           agent upgrade: target_version and channel. For a plugin install or
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
-          confirm_scope_change and scope_digest.
+          confirm_scope_change and scope_digest. For package updates:
+          security_only, and for an install check_id and restart.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
+        type: string
+      scheduled:
+        type: boolean
+      script_id:
+        description: ScriptID is the script it runs, Scheduled whether its schedule
+          began it.
         type: string
       selector:
         type: string
@@ -4087,6 +4241,11 @@ definitions:
         - running
         - finished
         type: string
+      stop_after:
+        description: |-
+          StopAfter: once that many hosts failed or are unknown, the queued ones
+          are cancelled with the code stopped. Absent: never.
+        type: integer
       title:
         description: Title says in one line what the task does.
         type: string
@@ -4101,6 +4260,86 @@ definitions:
     - project_id
     - state
     - title
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedAddress:
+    properties:
+      address:
+        type: string
+      detail:
+        description: What the operating system says to unreachable.
+        type: string
+      ms:
+        type: integer
+      result:
+        enum:
+        - open
+        - connection_refused
+        - timeout
+        - unreachable
+        type: string
+    required:
+    - address
+    - ms
+    - result
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedCertificate:
+    properties:
+      issuer:
+        type: string
+      more_names:
+        type: integer
+      names:
+        description: The names and addresses it is for, at most 20.
+        items:
+          type: string
+        type: array
+      not_after_unix:
+        type: integer
+      not_before_unix:
+        type: integer
+      problems:
+        description: By the clock and the certificate authorities of the host.
+        items:
+          enum:
+          - expired
+          - not_yet_valid
+          - wrong_name
+          - untrusted
+          type: string
+        type: array
+      subject:
+        type: string
+    required:
+    - issuer
+    - not_after_unix
+    - not_before_unix
+    - subject
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedTLS:
+    properties:
+      address:
+        type: string
+      certificate:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedCertificate'
+        description: Can be there although the handshake failed.
+      detail:
+        type: string
+      error:
+        description: Absent when the handshake was done.
+        enum:
+        - not_tls
+        - closed
+        - timeout
+        - failed
+        type: string
+      ms:
+        type: integer
+      version:
+        type: string
+    required:
+    - address
+    - ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult:
     properties:
@@ -4252,6 +4491,90 @@ definitions:
     - rows
     - section
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ConnectionCheck:
+    properties:
+      addresses:
+        description: What the name leads to, each address with its result.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedAddress'
+        type: array
+      lookup_detail:
+        type: string
+      lookup_error:
+        description: LookupError is why the name led to no address.
+        enum:
+        - name_not_found
+        - name_lookup_failed
+        type: string
+      lookup_ms:
+        description: Time to look the name up, 0 for an IP address.
+        type: integer
+      more_addresses:
+        description: Addresses of the name that were not tried because there are too
+          many.
+        type: integer
+      tls:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedTLS'
+        description: Only when TLS was asked for and a port is open.
+    required:
+    - addresses
+    - lookup_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerActionResult:
+    properties:
+      state:
+        description: |-
+          State is the container's, collected after the action. Empty when it is
+          gone, or could not be collected.
+        type: string
+    required:
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerLogLine:
+    properties:
+      cut:
+        description: 'Cut: it was longer.'
+        type: boolean
+      stderr:
+        description: |-
+          Stderr: it was written to standard error, which says nothing about how
+          bad it is.
+        type: boolean
+      text:
+        type: string
+      time:
+        description: Time is when the runtime got it, RFC 3339.
+        type: string
+    required:
+    - text
+    - time
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerLogs:
+    properties:
+      incomplete:
+        description: |-
+          Incomplete: the host was still sending after 30 seconds, so newer lines
+          are missing.
+        type: boolean
+      lines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogLine'
+        type: array
+      masked_values:
+        description: MaskedValues is how many secrets the inventory policy masked.
+        type: integer
+      too_large:
+        description: |-
+          TooLarge: older lines that were asked for are left out, as together
+          they are too large.
+        type: boolean
+    required:
+    - incomplete
+    - lines
+    - masked_values
+    - too_large
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed:
     properties:
       collected:
@@ -4293,6 +4616,32 @@ definitions:
     - images
     - incomplete
     type: object
+  github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest:
+    properties:
+      ends_at_ms:
+        description: EndsAtMs is at most 30 days after the start.
+        type: integer
+      host_id:
+        description: |-
+          HostID or Tag, a key or key=value, says which hosts; without both it is
+          all of the project.
+        type: string
+      reason:
+        description: Reason says why, at most 500 bytes.
+        type: string
+      rule_id:
+        description: |-
+          RuleID is the only rule to mute. Without it all are, except for a login
+          after failed attempts.
+        type: string
+      starts_at_ms:
+        description: StartsAtMs is now when absent, and at most 30 days ahead.
+        type: integer
+      tag:
+        type: string
+    required:
+    - ends_at_ms
+    type: object
   github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest:
     properties:
       commands:
@@ -4331,6 +4680,13 @@ definitions:
     - deleted
     type: object
   github_com_WangYihang_Platypus_internal_operations.DeletedInspection:
+    properties:
+      deleted:
+        type: boolean
+    required:
+    - deleted
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DeletedScript:
     properties:
       deleted:
         type: boolean
@@ -4693,6 +5049,7 @@ definitions:
         - hardware
         - services
         - backups
+        - vulnerabilities
         type: string
       note:
         description: Note says why, at most 500 bytes.
@@ -5829,6 +6186,25 @@ definitions:
     required:
     - hosts
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMachineView:
+    properties:
+      clone:
+        description: 'Clone: the machine id is that of a host on another machine.'
+        type: boolean
+      hardware_id:
+        type: string
+      hidden:
+        type: boolean
+      missing:
+        enum:
+        - container
+        - no_permission
+        - none
+        - not_reported
+        type: string
+      serial_number:
+        type: string
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostMetrics:
     properties:
       host_id:
@@ -5988,6 +6364,10 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_AlertView'
       autostart:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry'
+      collectors:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCollector'
+        type: array
       commands:
         description: 'Commands: commands are in it, as far as GeneratedBy may see
           them.'
@@ -6008,6 +6388,9 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHistory'
       host:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost'
+      id:
+        description: ID is that of the stored report.
+        type: string
       listeners:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems'
       logins:
@@ -6029,6 +6412,11 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection'
         type: array
+      server_version:
+        description: |-
+          ServerVersion made it, Collectors are the plugins that its data is
+          from; absent in reports of older servers.
+        type: string
       services:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems'
       ssh:
@@ -6082,6 +6470,11 @@ definitions:
         type: string
       id:
         type: string
+      section_ids:
+        description: SectionIDs are their identifiers, for other languages.
+        items:
+          type: string
+        type: array
       sections:
         description: Sections are the titles of those with data.
         items:
@@ -6100,6 +6493,7 @@ definitions:
     - created_by_name
     - host_id
     - id
+    - section_ids
     - sections
     - size_bytes
     - values
@@ -6355,6 +6749,32 @@ definitions:
     required:
     - at
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck:
+    properties:
+      compared_unix:
+        type: integer
+      list_unix:
+        description: ListUnix is when the packages were last read from the host.
+        type: integer
+      packages:
+        description: Packages are installed, of which Unknown could not be compared.
+        type: integer
+      state:
+        enum:
+        - compared
+        - old_plugin
+        - no_data
+        - not_loaded
+        - "off"
+        - never
+        type: string
+      unknown:
+        type: integer
+    required:
+    - packages
+    - state
+    - unknown
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
     properties:
       host_ids:
@@ -6390,7 +6810,7 @@ definitions:
         type: boolean
       schedule:
         allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: Schedule is {} to run it only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
@@ -6759,7 +7179,7 @@ definitions:
         type: string
       schedule:
         allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: Schedule and NextRunAtMs are absent when it runs only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
@@ -6827,6 +7247,11 @@ definitions:
         type: string
       install_unix:
         type: integer
+      methods:
+        description: Methods are those of the manifest; absent from older agents.
+        items:
+          type: string
+        type: array
       name:
         type: string
       publisher_key_id:
@@ -7043,6 +7468,7 @@ definitions:
         - neighbours
         - services
         - backups
+        - vulnerabilities
         type: string
       last_attempt_unix:
         type: integer
@@ -7069,7 +7495,8 @@ definitions:
         description: |-
           NextRunUnix is when the scheduler next collects this kind while
           the host stays online; 0 when it is not scheduled (scheduling
-          off, kind off by policy, collector held back, no backup check applies).
+          off, kind off by policy, collector held back, no backup check applies, comparison with known
+          vulnerabilities turned off).
         type: integer
       plugin_id:
         description: PluginID is the system plugin that collects this kind.
@@ -7212,6 +7639,14 @@ definitions:
     - avg
     - max
     type: object
+  github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest:
+    properties:
+      ends_at_ms:
+        description: EndsAtMs is at most 30 days after the start.
+        type: integer
+    required:
+    - ends_at_ms
+    type: object
   github_com_WangYihang_Platypus_internal_operations.NetworkMachine:
     properties:
       addresses:
@@ -7313,6 +7748,17 @@ definitions:
     - limit
     - machines
     type: object
+  github_com_WangYihang_Platypus_internal_operations.NewSecondFactor:
+    properties:
+      secret:
+        type: string
+      uri:
+        description: URI is what the QR code holds.
+        type: string
+    required:
+    - secret
+    - uri
+    type: object
   github_com_WangYihang_Platypus_internal_operations.OomKill:
     properties:
       at:
@@ -7336,6 +7782,17 @@ definitions:
     - at
     - count
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageChange:
+    properties:
+      from:
+        type: string
+      name:
+        type: string
+      to:
+        type: string
+    required:
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PackageFileCheck:
     properties:
       changed_total:
@@ -7351,6 +7808,75 @@ definitions:
     - checked_at_unix
     - manager
     - not_read
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageUpdates:
+    properties:
+      added:
+        type: integer
+      changes:
+        description: Changes are the packages, on a single host only.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange'
+        type: array
+      held:
+        description: Held are packages held back on the host, which are left as they
+          are.
+        items:
+          type: string
+        type: array
+      kept_files:
+        description: |-
+          KeptFiles are configuration files that were changed on the host and
+          stayed; the package's own version is beside each.
+        items:
+          type: string
+        type: array
+      lists_failed:
+        description: 'ListsFailed: a repository did not answer, so updates may be
+          missing.'
+        type: boolean
+      log:
+        description: Log is the end of what the package manager wrote, on a single
+          host only.
+        type: string
+      manager:
+        description: Manager is the package manager of the host.
+        enum:
+        - apt
+        - dnf
+        type: string
+      phase:
+        description: Phase is what the host does now; absent once it is done.
+        enum:
+        - starting
+        - refreshing
+        - waiting
+        - checking
+        - installing
+        - collecting
+        - restarting
+        type: string
+      removed:
+        type: integer
+      restart:
+        description: Restart says whether the host needs one after an install, or
+          had it.
+        enum:
+        - needed
+        - not_needed
+        - not_known
+        - done
+        type: string
+      run:
+        description: Run names the run on the host, for a retry to find it again.
+        type: string
+      updated:
+        description: Updated, Added and Removed count the packages in Changes.
+        type: integer
+    required:
+    - added
+    - removed
+    - updated
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -7452,6 +7978,15 @@ definitions:
     - pubkey
     - status
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginReports:
+    properties:
+      plugins:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportingPlugin'
+        type: array
+    required:
+    - plugins
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpdate:
     properties:
       behind_agent_ids:
@@ -7473,8 +8008,9 @@ definitions:
         type: array
       latest_version:
         description: |-
-          LatestVersion is the newest version the marketplace index lists
-          signed by PublisherKeyID; empty when it lists none.
+          LatestVersion is the newest version signed by PublisherKeyID that the
+          marketplace index lists, or that comes with the server for a plugin
+          that not every host has; empty when there is none.
         type: string
       online_hosts_behind:
         description: |-
@@ -7544,7 +8080,7 @@ definitions:
       needs_approval:
         description: |-
           NeedsApproval: the upgrade must send confirm_scope_change (the
-          change widens the scope and the publisher is not the system).
+          change widens the scope, and it is no plugin that every host has).
         type: boolean
       plugin_id:
         type: string
@@ -7593,6 +8129,7 @@ definitions:
         - hardware
         - services
         - backups
+        - vulnerabilities
         type: string
       name:
         description: Name is what people call Item; empty when a host has only one.
@@ -7840,6 +8377,15 @@ definitions:
     - started_at
     - status
     type: object
+  github_com_WangYihang_Platypus_internal_operations.RecoveryCodes:
+    properties:
+      recovery_codes:
+        items:
+          type: string
+        type: array
+    required:
+    - recovery_codes
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult:
     properties:
       recorded:
@@ -7853,6 +8399,29 @@ definitions:
         type: array
     required:
     - recorded
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.RelayPolicy:
+    properties:
+      enabled:
+        type: boolean
+      never_hosts:
+        description: NeverHosts are the ids of the hosts marked to carry nobody.
+        items:
+          type: string
+        type: array
+      refusing_hosts:
+        description: RefusingHosts are those whose agent was started with --no-relay.
+        items:
+          type: string
+        type: array
+      server_enabled:
+        description: ServerEnabled is the switch of the server.
+        type: boolean
+    required:
+    - enabled
+    - never_hosts
+    - refusing_hosts
+    - server_enabled
     type: object
   github_com_WangYihang_Platypus_internal_operations.RemovedHost:
     properties:
@@ -7880,6 +8449,21 @@ definitions:
     required:
     - agent
     - left
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ReportCollector:
+    properties:
+      plugin_id:
+        type: string
+      sections:
+        items:
+          type: string
+        type: array
+      version:
+        type: string
+    required:
+    - plugin_id
+    - sections
+    - version
     type: object
   github_com_WangYihang_Platypus_internal_operations.ReportCommand:
     properties:
@@ -8012,6 +8596,9 @@ definitions:
         type: string
       evidence:
         type: string
+      finding_id:
+        description: FindingID names its texts; absent in reports of older servers.
+        type: string
       remediation:
         type: string
       severity:
@@ -8135,6 +8722,9 @@ definitions:
   github_com_WangYihang_Platypus_internal_operations.ReportLeak:
     properties:
       category:
+        type: string
+      leak_id:
+        description: LeakID names its texts; absent in reports of older servers.
         type: string
       location:
         type: string
@@ -8428,6 +9018,15 @@ definitions:
       needs:
         description: Needs is the permission the caller lacks, when not_permitted.
         type: string
+      note_texts:
+        description: |-
+          NoteTexts are the notes by code, for other languages: as many, or
+          none in reports of older servers. Null is a note of the collector.
+        items:
+          items:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence'
+          type: array
+        type: array
       notes:
         description: Notes say what is missing and why.
         items:
@@ -8489,6 +9088,16 @@ definitions:
     - ReportNotPermitted
     - ReportLeftOut
     - ReportFailed
+  github_com_WangYihang_Platypus_internal_operations.ReportingPlugin:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    required:
+    - id
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery:
     properties:
       pending:
@@ -8727,6 +9336,172 @@ definitions:
     - to_version
     - widens
     type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptFields:
+    properties:
+      interpreter:
+        description: |-
+          Interpreter runs it: sh, bash and python3 on all but Windows,
+          powershell on Windows. Default: bash.
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      name:
+        type: string
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: Schedule is {} to run it only by hand.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      text:
+        description: Text is at most 64 KiB, for powershell 12000 characters.
+        type: string
+      timeout_sec:
+        description: 'TimeoutSec is for each host. Default: 300, at most 3600.'
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptHosts:
+    properties:
+      hosts:
+        type: integer
+      left_out:
+        type: integer
+    required:
+    - hosts
+    - left_out
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptView:
+    properties:
+      created_at_ms:
+        type: integer
+      id:
+        type: string
+      interpreter:
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      last_run:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        description: LastRun is absent before the first.
+      name:
+        type: string
+      next_run_at_ms:
+        type: integer
+      project_id:
+        type: string
+      revision:
+        description: Revision goes up with every save; a change names the one it is
+          made on.
+        type: integer
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: |-
+          Schedule is absent when it runs only by hand. It runs with the right of
+          who saved the script last.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      skipped:
+        description: |-
+          Skipped is why the latest run, due at SkippedAtMs, was left out:
+          overlap (the one before had unfinished hosts), late (the server was
+          down), no_hosts or error. Absent when it was not.
+        enum:
+        - overlap
+        - late
+        - no_hosts
+        - error
+        type: string
+      skipped_at_ms:
+        type: integer
+      stopped_at_ms:
+        description: |-
+          StoppedAtMs is when the schedule turned itself off, because who saved
+          the script last may no longer run commands. Saving it starts it again.
+        type: integer
+      text:
+        description: Text is on a single script only.
+        type: string
+      timeout_sec:
+        type: integer
+      unreadable:
+        description: 'Unreadable: the server''s key has changed and cannot open the
+          text.'
+        type: boolean
+      updated_at_ms:
+        type: integer
+      updated_by:
+        type: string
+      updated_by_name:
+        type: string
+    required:
+    - created_at_ms
+    - id
+    - interpreter
+    - name
+    - project_id
+    - revision
+    - scope
+    - timeout_sec
+    - updated_at_ms
+    - updated_by
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptsPage:
+    properties:
+      next_cursor:
+        type: string
+      scripts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        type: array
+    required:
+    - scripts
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SecondFactorCount:
+    properties:
+      users:
+        type: integer
+      without:
+        description: Without have no second factor.
+        type: integer
+    required:
+    - users
+    - without
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage:
+    properties:
+      administrators:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount'
+      everybody:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount'
+    required:
+    - administrators
+    - everybody
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus:
+    properties:
+      created_at:
+        description: CreatedAt is when it was set up.
+        type: string
+      enabled:
+        type: boolean
+      recovery_codes_left:
+        type: integer
+      required:
+        description: 'Required: the server asks for one, so it cannot be turned off.'
+        type: boolean
+    required:
+    - enabled
+    - recovery_codes_left
+    - required
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ServiceUsage:
     properties:
       container:
@@ -8826,7 +9601,7 @@ definitions:
           collection per inventory kind ("environment", "command_history",
           "ssh_audit", "auth_events", "autostart", "containers",
           "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-          "git_repositories", "neighbours", "services", "backups") and of resource usage
+          "git_repositories", "neighbours", "services", "backups", "vulnerabilities") and of resource usage
           ("metrics", #553). An omitted kind is on for the first two (#461)
           and left as it is for the others, which older
           clients do not know.
@@ -9252,6 +10027,188 @@ definitions:
     - modified_at
     - size
     type: object
+  github_com_WangYihang_Platypus_internal_operations.Vulnerabilities:
+    properties:
+      can_mark:
+        type: boolean
+      counts:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+        description: Counts, Total and Packages are over all pages and without what
+          is expected.
+      enabled:
+        description: 'Enabled: an admin turned the comparison on. Else the rest is
+          empty.'
+        type: boolean
+      expected:
+        type: integer
+      host:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck'
+      next_cursor:
+        type: string
+      packages:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerablePackage'
+        type: array
+      sources:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource'
+        type: array
+      states:
+        additionalProperties:
+          type: integer
+        description: States counts all hosts of the project.
+        type: object
+      total:
+        type: integer
+      vulnerabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerability'
+        type: array
+    required:
+    - can_mark
+    - counts
+    - enabled
+    - expected
+    - packages
+    - sources
+    - states
+    - total
+    - vulnerabilities
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.Vulnerability:
+    properties:
+      expected:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected'
+      expected_hosts:
+        description: |-
+          ExpectedHosts have it marked as expected; Expected is the mark for all, or
+          for the host that was asked for.
+        type: integer
+      fixed:
+        type: string
+      fixes:
+        type: integer
+      hosts:
+        type: integer
+      id:
+        type: string
+      installed:
+        description: Installed is one of Versions, Fixed one of Fixes.
+        type: string
+      only_pro:
+        type: integer
+      package:
+        type: string
+      pro:
+        description: Pro is a repair that only customers of Ubuntu Pro get.
+        type: string
+      severity:
+        description: Severity is that of the distribution, the worst when its releases
+          differ.
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        type: string
+      since_unix:
+        description: SinceUnix is when the server learned of it, or of its repair.
+        type: integer
+      unfixed:
+        type: integer
+      versions:
+        type: integer
+    required:
+    - expected_hosts
+    - fixes
+    - hosts
+    - id
+    - installed
+    - package
+    - unfixed
+    - versions
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource:
+    properties:
+      checked_unix:
+        type: integer
+      error:
+        description: Error is for those who can change the settings of the server.
+        type: string
+      failed:
+        type: boolean
+      id:
+        type: string
+      name:
+        type: string
+      read_unix:
+        description: |-
+          ReadUnix is when a new file was last read, CheckedUnix when the server last
+          asked for one.
+        type: integer
+      releases:
+        items:
+          type: string
+        type: array
+    required:
+    - failed
+    - id
+    - name
+    - releases
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.VulnerableHost:
+    properties:
+      expected:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected'
+      fixed:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+      installed:
+        type: string
+      pro:
+        type: string
+      severity:
+        enum:
+        - critical
+        - high
+        - medium
+        - low
+        type: string
+      since_unix:
+        type: integer
+    required:
+    - host_id
+    - hostname
+    - installed
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.VulnerableHosts:
+    properties:
+      hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHost'
+        type: array
+      next_cursor:
+        type: string
+    required:
+    - hosts
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.VulnerablePackage:
+    properties:
+      counts:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts'
+      package:
+        type: string
+      total:
+        type: integer
+    required:
+    - counts
+    - package
+    - total
+    type: object
   github_com_WangYihang_Platypus_internal_operations.WatchedFiles:
     properties:
       files:
@@ -9269,6 +10226,7 @@ definitions:
     - kv
     - sysinfo
     - exec
+    - commands
     - fs.read
     - fs.write
     - net.http
@@ -9277,6 +10235,8 @@ definitions:
     - net.listen
     type: string
     x-enum-comments:
+      CapCommands: 'host_command: whole command lines of Capabilities.Commands; does
+        not include CapExec'
       CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
       CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
       CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
@@ -9289,6 +10249,8 @@ definitions:
     - host_kv_get/put under plugin's own namespace
     - 'host_uname: read-only host snapshot (os/arch)'
     - host_exec; requires Capabilities.Exec.Commands allowlist
+    - 'host_command: whole command lines of Capabilities.Commands; does not include
+      CapExec'
     - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
     - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
     - host_http; requires Capabilities.NetHTTP.Hosts
@@ -9300,6 +10262,7 @@ definitions:
     - CapKV
     - CapSysInfo
     - CapExec
+    - CapCommands
     - CapFSRead
     - CapFSWrite
     - CapNetHTTP
@@ -9347,6 +10310,11 @@ definitions:
         type: string
       label:
         type: string
+      options:
+        description: Options are the values of a choice.
+        items:
+          type: string
+        type: array
       section:
         type: string
       source:
@@ -9363,6 +10331,7 @@ definitions:
         - string
         - int
         - string_list
+        - choice
         type: string
       yaml: {}
     required:
@@ -9929,10 +10898,18 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
         type: array
+      machines:
+        description: |-
+          Machines is how many machines the hosts run on, as far as they are known
+          by their hardware; a container counts for none. SharedMachine is how many
+          hosts are on a machine that has several.
+        type: integer
       os:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
         type: array
+      shared_machine:
+        type: integer
       status:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
@@ -9943,7 +10920,9 @@ definitions:
         type: array
     required:
     - machine_type
+    - machines
     - os
+    - shared_machine
     - status
     - tag
     type: object
@@ -10031,31 +11010,6 @@ definitions:
     - id
     - title
     type: object
-  github_com_WangYihang_Platypus_internal_storage.InspectionSchedule:
-    properties:
-      at:
-        description: At is a time of the day, such as 03:00, in TimeZone.
-        type: string
-      every:
-        enum:
-        - day
-        - week
-        type: string
-      time_zone:
-        description: TimeZone is a name of the IANA database, such as Europe/Berlin.
-        type: string
-      weekday:
-        description: Weekday is for every week.
-        enum:
-        - monday
-        - tuesday
-        - wednesday
-        - thursday
-        - friday
-        - saturday
-        - sunday
-        type: string
-    type: object
   github_com_WangYihang_Platypus_internal_storage.MachineAddress:
     properties:
       address:
@@ -10131,6 +11085,31 @@ definitions:
     required:
     - known
     - name
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.Schedule:
+    properties:
+      at:
+        description: At is a time of the day, such as 03:00, in TimeZone.
+        type: string
+      every:
+        enum:
+        - day
+        - week
+        type: string
+      time_zone:
+        description: TimeZone is a name of the IANA database, such as Europe/Berlin.
+        type: string
+      weekday:
+        description: Weekday is for every week.
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.SessionEvent:
     properties:
@@ -10286,13 +11265,17 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
         - backup_problem
+        - vulnerability_new
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
+        - script_failed
         type: string
       name:
         type: string
@@ -10325,13 +11308,17 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
         - backup_problem
+        - vulnerability_new
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
+        - script_failed
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -10339,6 +11326,33 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
     required:
     - kind
+    type: object
+  internal_api.BulkConnectRequest:
+    properties:
+      address:
+        description: Address is one DNS name or one IP address, without a range.
+        example: db.internal
+        type: string
+      agent_ids:
+        items:
+          type: string
+        type: array
+      max_concurrency:
+        type: integer
+      port:
+        example: 5432
+        type: integer
+      selector:
+        description: Selector is how the caller chose agent_ids, for the activity
+          log.
+        type: string
+      tls:
+        description: TLS also does a TLS handshake and reads the certificate.
+        type: boolean
+    required:
+    - address
+    - agent_ids
+    - port
     type: object
   internal_api.BulkExecRequest:
     properties:
@@ -10532,10 +11546,15 @@ definitions:
       code:
         description: |-
           Code refines state for programs, such as exit_nonzero, not_sent,
-          no_reply, server_stopped, forbidden, host_archived, busy (another
+          no_reply, server_stopped, forbidden, host_archived, those of a
+          connection check, busy (another
           batch is upgrading the agent), needs_approval, incompatible or
           up_to_date.
         type: string
+      connection:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck'
+        description: Connection is what a connection check found.
       error:
         type: string
       exit_code:
@@ -10552,6 +11571,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -10670,6 +11695,42 @@ definitions:
     - every
     - method
     - plugin_id
+    type: object
+  internal_api.PackageCheck:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      security_only:
+        description: SecurityOnly leaves out every update that is not for security.
+        type: boolean
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+    required:
+    - agent_ids
+    type: object
+  internal_api.PackageInstall:
+    properties:
+      agent_ids:
+        description: |-
+          AgentIDs are the hosts of the check to install on. Default: all with
+          updates.
+        items:
+          type: string
+        type: array
+      check_id:
+        description: CheckID is the bulk task of the check, which ended less than
+          a day ago.
+        type: string
+      restart:
+        description: Restart restarts a host that needs it after the install.
+        type: boolean
+    required:
+    - check_id
     type: object
   internal_api.RestFileEntry:
     properties:
@@ -10820,6 +11881,53 @@ definitions:
     - project_id
     - request
     type: object
+  internal_api.ScriptChange:
+    properties:
+      interpreter:
+        description: |-
+          Interpreter runs it: sh, bash and python3 on all but Windows,
+          powershell on Windows. Default: bash.
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      name:
+        type: string
+      revision:
+        description: |-
+          Revision is that of the script the change was made on. When it is not
+          the present one, nothing is changed.
+        type: integer
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: Schedule is {} to run it only by hand.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      text:
+        description: Text is at most 64 KiB, for powershell 12000 characters.
+        type: string
+      timeout_sec:
+        description: 'TimeoutSec is for each host. Default: 300, at most 3600.'
+        type: integer
+    required:
+    - revision
+    type: object
+  internal_api.ScriptRun:
+    properties:
+      agent_ids:
+        description: |-
+          AgentIDs are the hosts to run it on, at most 500. Default: the hosts
+          of the script.
+        items:
+          type: string
+        type: array
+      revision:
+        description: Revision, when given, is the only one to run.
+        type: integer
+    type: object
   internal_api.StartResumableJobRequest:
     properties:
       agent_id:
@@ -10837,8 +11945,205 @@ definitions:
     - method
     - plugin_id
     type: object
+  internal_api.accessCheckJSON:
+    properties:
+      added:
+        description: |-
+          Added and Removed are the permissions that change, for a new role or
+          token all of them.
+        items:
+          type: string
+        type: array
+      addresses_added:
+        description: |-
+          AddressesAdded and AddressesRemoved are where a token may be used
+          from, or "anywhere".
+        items:
+          type: string
+        type: array
+      addresses_removed:
+        items:
+          type: string
+        type: array
+      document:
+        description: |-
+          Document is what would be saved, with files:* and the like written
+          out; absent while there are problems.
+        type: object
+      problems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+      projects_added:
+        description: ProjectsAdded and ProjectsRemoved are slugs, or "all".
+        items:
+          type: string
+        type: array
+      projects_removed:
+        items:
+          type: string
+        type: array
+      removed:
+        items:
+          type: string
+        type: array
+      seen_address:
+        description: |-
+          SeenAddress is where this request came from, as the server sees it:
+          behind a proxy that it does not trust, the address of the proxy.
+        type: string
+      seen_range:
+        description: |-
+          SeenRange is what to allow for it: an IPv6 address changes within its
+          network.
+        type: string
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+    required:
+    - added
+    - addresses_added
+    - addresses_removed
+    - problems
+    - projects_added
+    - projects_removed
+    - removed
+    - seen_address
+    - seen_range
+    - warnings
+    type: object
+  internal_api.accessLevel:
+    properties:
+      change:
+        items:
+          type: string
+        type: array
+      kind:
+        type: string
+      view:
+        items:
+          type: string
+        type: array
+    required:
+    - change
+    - kind
+    - view
+    type: object
+  internal_api.accessLevelsJSON:
+    properties:
+      levels:
+        items:
+          $ref: '#/definitions/internal_api.accessLevel'
+        type: array
+      one_by_one:
+        description: OneByOne are permissions that no level gives.
+        items:
+          type: string
+        type: array
+      server:
+        description: |-
+          Server are permissions for the whole server: only a global role
+          gives them, and no token for chosen projects has them.
+        items:
+          type: string
+        type: array
+      unused:
+        description: Unused permissions are in older roles and allow nothing.
+        items:
+          type: string
+        type: array
+    required:
+    - levels
+    - one_by_one
+    - server
+    - unused
+    type: object
+  internal_api.accountPATDetail:
+    properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: the token works in every project of its owner; else
+          only in Projects, by their slugs.
+        type: boolean
+      created_at:
+        type: string
+      description:
+        type: string
+      document:
+        type: object
+      expires_at:
+        type: string
+      last_used_at:
+        type: string
+      last_used_ip:
+        type: string
+      mcp_client:
+        description: |-
+          MCPClient is the AI client that last connected with the token over
+          MCP: absent for an ordinary token, "" for one made for an AI agent
+          that has not connected yet.
+        type: string
+      name:
+        type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
+      permission_use:
+        allOf:
+        - $ref: '#/definitions/internal_api.permissionUseJSON'
+        description: |-
+          PermissionUse is how the token used its permissions; only in the
+          answer of GET.
+      projects:
+        items:
+          type: string
+        type: array
+      revoked:
+        type: boolean
+      revoked_at:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      scopes_enforced:
+        description: |-
+          ScopesEnforced is false for an older token, whose scopes count over
+          MCP only.
+        type: boolean
+      token_id:
+        type: string
+    required:
+    - all_projects
+    - created_at
+    - document
+    - expires_at
+    - name
+    - revoked
+    - scopes
+    - scopes_enforced
+    - token_id
+    type: object
   internal_api.accountPATListItem:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: the token works in every project of its owner; else
+          only in Projects, by their slugs.
+        type: boolean
       created_at:
         type: string
       description:
@@ -10857,6 +12162,15 @@ definitions:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
       revoked:
         type: boolean
       revoked_at:
@@ -10865,14 +12179,21 @@ definitions:
         items:
           type: string
         type: array
+      scopes_enforced:
+        description: |-
+          ScopesEnforced is false for an older token, whose scopes count over
+          MCP only.
+        type: boolean
       token_id:
         type: string
     required:
+    - all_projects
     - created_at
     - expires_at
     - name
     - revoked
     - scopes
+    - scopes_enforced
     - token_id
     type: object
   internal_api.activeJobJSON:
@@ -11063,6 +12384,88 @@ definitions:
     - applicable
     - category
     - id
+    type: object
+  internal_api.backupFileJSON:
+    properties:
+      job:
+        allOf:
+        - $ref: '#/definitions/internal_api.backupJobJSON'
+        x-nullable: true
+      keep_hours:
+        description: KeepHours is how long the server keeps the file.
+        type: integer
+      min_password:
+        description: MinPassword is how many characters the password of a backup needs.
+        type: integer
+      supported:
+        description: Supported is false with PostgreSQL, which pg_dump backs up.
+        type: boolean
+    required:
+    - job
+    - keep_hours
+    - min_password
+    - supported
+    type: object
+  internal_api.backupJobJSON:
+    properties:
+      bytes:
+        description: Bytes is the size of the file, once it is done.
+        type: integer
+      ended_at:
+        description: |-
+          EndedAt and ExpiresAt are null while it runs. The server forgets it at
+          ExpiresAt.
+        type: string
+        x-nullable: true
+      error:
+        description: Error says why it failed; NoSpace that the disk was full.
+        type: string
+      expires_at:
+        type: string
+        x-nullable: true
+      no_space:
+        type: boolean
+      packed:
+        description: Packed of Total bytes are in the file; 0 while the database is
+          copied.
+        type: integer
+      recordings:
+        type: boolean
+      started_at:
+        type: string
+      state:
+        enum:
+        - running
+        - done
+        - failed
+        - interrupted
+        type: string
+      total:
+        type: integer
+      username:
+        description: Username is who started it.
+        type: string
+    required:
+    - bytes
+    - ended_at
+    - expires_at
+    - no_space
+    - packed
+    - recordings
+    - started_at
+    - state
+    - total
+    - username
+    type: object
+  internal_api.backupLinkJSON:
+    properties:
+      path:
+        description: |-
+          Path downloads the file, without a token, as long as the session that
+          asked for it lasts and it is used every five minutes.
+        type: string
+    required:
+    - path
     type: object
   internal_api.bootstrapRequest:
     properties:
@@ -11290,6 +12693,13 @@ definitions:
     type: object
   internal_api.createUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         minLength: 8
         type: string
@@ -11470,6 +12880,61 @@ definitions:
     - code
     - error
     type: object
+  internal_api.exchangeCLICodeRequest:
+    properties:
+      code:
+        type: string
+    required:
+    - code
+    type: object
+  internal_api.exchangeCLICodeResponse:
+    properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: it works in every project of its owner; else only in
+          Projects, by their slugs.
+        type: boolean
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      name:
+        type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there after a new secret, while the one before works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
+      scopes:
+        items:
+          type: string
+        type: array
+      token:
+        description: pat_<id>.<secret>
+        type: string
+      token_id:
+        type: string
+      username:
+        type: string
+    required:
+    - all_projects
+    - created_at
+    - expires_at
+    - name
+    - scopes
+    - token
+    - token_id
+    - username
+    type: object
   internal_api.execResponse:
     properties:
       error:
@@ -11479,8 +12944,23 @@ definitions:
         type: integer
       stderr:
         type: string
+      stderr_base64:
+        format: base64
+        type: string
+      stderr_truncated:
+        type: boolean
       stdout:
         type: string
+      stdout_base64:
+        description: StdoutBase64 and StderrBase64 take the place of stdout and stderr
+          with raw.
+        format: base64
+        type: string
+      stdout_truncated:
+        description: |-
+          The end of the output is missing: a host sends at most 900 KiB of stdout and
+          100 KiB of stderr.
+        type: boolean
     required:
     - error
     - exit_code
@@ -11632,6 +13112,14 @@ definitions:
     - entries
     - forwarding
     type: object
+  internal_api.hostRelayRequest:
+    properties:
+      never:
+        description: 'Never: the host carries nobody.'
+        type: boolean
+    required:
+    - never
+    type: object
   internal_api.hostResponse:
     properties:
       agent_id:
@@ -11681,12 +13169,14 @@ definitions:
         enum:
         - machine_id
         - fingerprint
+        - hardware_id
+        - serial_number
         type: string
       conflict_host_id:
         description: |-
           Identity conflict: set on a host whose agent reported the machine
-          id or fingerprint (conflict_field) of another host
-          (conflict_host_id) bound to a different agent. Approve makes it a
+          id, fingerprint, hardware ID or serial number (conflict_field) of
+          another host (conflict_host_id) bound to a different agent. Approve makes it a
           new host; POST .../replace lets it take that host over. A host
           that is approved already has it only while the other is offline.
         type: string
@@ -11735,6 +13225,12 @@ definitions:
           while the host is offline or not measured yet. In the list it is at
           most about two minutes old.
         type: integer
+      machine:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMachineView'
+        description: |-
+          Machine is what tells the machine that the host runs on. Single host
+          only, not in the list.
       machine_id:
         type: string
       machine_id_holder:
@@ -12152,17 +13648,43 @@ definitions:
     type: object
   internal_api.installSystemRequest:
     properties:
+      confirm_scope_change:
+        description: ConfirmScopeChange approves the change.
+        type: boolean
       granted_capabilities:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID'
         type: array
       plugin_id:
         type: string
+      scope_digest:
+        description: |-
+          ScopeDigest, when set, approves only the change with this digest
+          (scope_change.digest of the refusal or the preview). Required
+          with confirm_scope_change in bulk calls.
+        type: string
       version:
         type: string
     required:
     - plugin_id
     - version
+    type: object
+  internal_api.installThroughHost:
+    properties:
+      address:
+        description: host:port, to be reached from the new host
+        type: string
+      command:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+    required:
+    - address
+    - command
+    - host_id
+    - hostname
     type: object
   internal_api.installTrustResponse:
     properties:
@@ -12193,12 +13715,31 @@ definitions:
     type: object
   internal_api.issueAccountPATResponse:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: it works in every project of its owner; else only in
+          Projects, by their slugs.
+        type: boolean
       created_at:
         type: string
       expires_at:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there after a new secret, while the one before works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
       scopes:
         items:
           type: string
@@ -12209,12 +13750,37 @@ definitions:
       token_id:
         type: string
     required:
+    - all_projects
     - created_at
     - expires_at
     - name
     - scopes
     - token
     - token_id
+    type: object
+  internal_api.issueCLICodeRequest:
+    properties:
+      name:
+        description: Name is that of the token, for example "platypus-cli on laptop".
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      ttl_seconds:
+        type: integer
+    required:
+    - name
+    type: object
+  internal_api.issueCLICodeResponse:
+    properties:
+      code:
+        type: string
+      expires_at:
+        type: string
+    required:
+    - code
+    - expires_at
     type: object
   internal_api.issueEnrollmentTokenResponse:
     properties:
@@ -12352,6 +13918,19 @@ definitions:
         type: string
       target_os:
         type: string
+      through_expires_at:
+        description: |-
+          ThroughExpiresAt is when the link expires, an hour after it was made at
+          the latest.
+        type: string
+      through_hosts:
+        description: |-
+          ThroughHosts are for a host that does not reach the server itself:
+          one command for each address of a host that carries others. Empty
+          where that is off, and for Windows.
+        items:
+          $ref: '#/definitions/internal_api.installThroughHost'
+        type: array
       uses:
         type: integer
     required:
@@ -12459,6 +14038,16 @@ definitions:
     - risk
     - title
     type: object
+  internal_api.linkBackupRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+    type: object
   internal_api.listActivitiesResponse:
     properties:
       items:
@@ -12513,6 +14102,11 @@ definitions:
     type: object
   internal_api.loginRequest:
     properties:
+      code:
+        description: |-
+          Code is of the second factor, if the user has one: the six digits of the
+          app, or a recovery code.
+        type: string
       password:
         type: string
       username:
@@ -12527,12 +14121,23 @@ definitions:
         type: string
       idle_expires_at:
         type: string
+      must_set_up_second_factor:
+        description: |-
+          MustSetUpSecondFactor: this session can only set up a second factor and
+          sign out.
+        type: boolean
+      recovery_codes_left:
+        description: RecoveryCodesLeft is set after signing in with a recovery code.
+        type: integer
       session_token:
         type: string
       token_id:
         type: string
       user:
         $ref: '#/definitions/internal_api.userBody'
+      wrong_codes:
+        description: WrongCodes were given since the last sign-in with a right one.
+        type: integer
     required:
     - expires_at
     - idle_expires_at
@@ -12680,6 +14285,42 @@ definitions:
     - user_id
     - username
     type: object
+  internal_api.newSecretRequest:
+    properties:
+      expires_in_days:
+        description: |-
+          ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+          it the end stays.
+        type: integer
+      old_secret_seconds:
+        description: |-
+          OldSecretSeconds is how long the secret of now works on: 86400 without
+          it, 604800 at most, 0 to end it at once.
+        type: integer
+    type: object
+  internal_api.newVersionJSON:
+    properties:
+      security:
+        description: 'Security: this server has a known security problem that is fixed.'
+        type: boolean
+      version:
+        description: Version is empty when there is nothing to tell.
+        type: string
+    required:
+    - security
+    - version
+    type: object
+  internal_api.oldSecretJSON:
+    properties:
+      last_used_at:
+        description: LastUsedAt is when it was last used since there is a new one.
+        type: string
+      until:
+        description: it works until then
+        type: string
+    required:
+    - until
+    type: object
   internal_api.openTunnelRequest:
     properties:
       host:
@@ -12732,6 +14373,40 @@ definitions:
     - description
     - resource
     - slug
+    type: object
+  internal_api.permissionUseItem:
+    properties:
+      permission:
+        type: string
+      refused:
+        description: Refused is how many calls failed for that.
+        type: integer
+      refused_at:
+        description: |-
+          RefusedAt is when a call last failed because this permission was
+          missing, in the token or in the role of its owner.
+        type: string
+      used_at:
+        type: string
+    required:
+    - permission
+    - refused
+    type: object
+  internal_api.permissionUseJSON:
+    properties:
+      permissions:
+        description: Permissions has those that were used or refused since then.
+        items:
+          $ref: '#/definitions/internal_api.permissionUseItem'
+        type: array
+      since:
+        description: |-
+          Since is from when on this is known: nothing says what the token did
+          before.
+        type: string
+    required:
+    - permissions
+    - since
     type: object
   internal_api.pluginCompatJSON:
     properties:
@@ -12888,6 +14563,23 @@ definitions:
     - token
     - url
     type: object
+  internal_api.problemsJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      problems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+    required:
+    - code
+    - error
+    type: object
   internal_api.projectResponse:
     properties:
       ai_summaries_enabled:
@@ -12969,6 +14661,16 @@ definitions:
     - revoked
     - secret_id
     type: object
+  internal_api.proofBody:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+    type: object
   internal_api.publisherRefusedJSON:
     properties:
       code:
@@ -13017,6 +14719,13 @@ definitions:
       per_auditor_timeout_ms:
         type: integer
     type: object
+  internal_api.relayPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+    required:
+    - enabled
+    type: object
   internal_api.replaceHostRequest:
     properties:
       reason:
@@ -13038,6 +14747,79 @@ definitions:
         type: array
       per_check_timeout_ms:
         type: integer
+    type: object
+  internal_api.restoreAboutJSON:
+    properties:
+      at:
+        type: string
+      hosts:
+        description: Hosts and Users are 0 until the state is ready.
+        type: integer
+      users:
+        type: integer
+      version:
+        type: string
+    required:
+    - at
+    - hosts
+    - users
+    - version
+    type: object
+  internal_api.restoreJSON:
+    properties:
+      about:
+        allOf:
+        - $ref: '#/definitions/internal_api.restoreAboutJSON'
+        description: About is null until the password was right.
+        x-nullable: true
+      error:
+        type: string
+      problem:
+        description: |-
+          Problem says what is wrong. After wrong_password the state stays, and
+          another password can be tried.
+        enum:
+        - wrong_password
+        - not_a_backup
+        - damaged
+        - newer_version
+        - other_key
+        - no_keys
+        - postgres
+        - no_accounts
+        - no_space
+        - failed
+        type: string
+      received:
+        type: integer
+      size:
+        type: integer
+      state:
+        enum:
+        - uploading
+        - checking
+        - ready
+        - restoring
+        - failed
+        type: string
+    required:
+    - about
+    - received
+    - size
+    - state
+    type: object
+  internal_api.restoreKeyJSON:
+    properties:
+      key:
+        description: Key goes with every other request about this upload, as the bearer
+          token.
+        type: string
+      part_size:
+        description: PartSize is how much of the file goes into one request.
+        type: integer
+    required:
+    - key
+    - part_size
     type: object
   internal_api.roleChoice:
     properties:
@@ -13080,6 +14862,40 @@ definitions:
         type: string
     required:
     - created_at
+    - is_builtin
+    - is_global
+    - is_project
+    - name
+    - slug
+    - updated_at
+    type: object
+  internal_api.roleDetail:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      document:
+        type: object
+      is_builtin:
+        type: boolean
+      is_global:
+        type: boolean
+      is_project:
+        type: boolean
+      name:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      slug:
+        type: string
+      updated_at:
+        type: string
+    required:
+    - created_at
+    - document
     - is_builtin
     - is_global
     - is_project
@@ -13178,6 +14994,63 @@ definitions:
     - scope_change
     - version
     type: object
+  internal_api.secondFactorJSON:
+    properties:
+      clock_difference_seconds:
+        description: |-
+          ClockDifferenceSeconds is how far the phone is ahead, if the first code
+          of a new app tells.
+        type: integer
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      methods:
+        description: 'Methods are the ways the user has: totp, recovery_code.'
+        items:
+          type: string
+        type: array
+      reason:
+        description: |-
+          Reason is missing, wrong, used (wait for the next code), locked
+          (Retry-After) or new_code_wrong (the first code of a new app).
+        enum:
+        - missing
+        - wrong
+        - used
+        - locked
+        - new_code_wrong
+        type: string
+      server_time:
+        description: ServerTime is to compare the clock of the phone with.
+        type: string
+    required:
+    - code
+    - error
+    - methods
+    - reason
+    - server_time
+    type: object
+  internal_api.serverBackupJSON:
+    properties:
+      bytes:
+        type: integer
+      last_at:
+        type: string
+        x-nullable: true
+      overdue:
+        type: boolean
+      warn_days:
+        type: integer
+    required:
+    - bytes
+    - last_at
+    - overdue
+    - warn_days
+    type: object
   internal_api.serverInfoResponse:
     properties:
       commit:
@@ -13205,7 +15078,7 @@ definitions:
         type: string
       session_count:
         description: |-
-          Counts.
+          Counts over all projects, absent for a token for chosen projects.
 
           SessionCount stays as the legacy "live agent count" alias for
           backwards-compat with older clients; new fields are
@@ -13228,15 +15101,10 @@ definitions:
     - date
     - git_repo
     - goroutines
-    - host_count
-    - live_host_count
-    - live_session_count
     - mem_alloc_bytes
     - public_addr
-    - session_count
     - started_at
     - started_at_unix
-    - total_session_count
     - version
     type: object
   internal_api.setHostNoteBody:
@@ -13254,6 +15122,53 @@ definitions:
         type: string
     required:
     - key
+    type: object
+  internal_api.setSecondFactorRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code is what the new app shows.
+        type: string
+      current_code:
+        description: CurrentCode, of the old app or a recovery code, is needed for
+          another app.
+        type: string
+      secret:
+        type: string
+    required:
+    - code
+    - secret
+    type: object
+  internal_api.startBackupRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+      password:
+        description: Password encrypts the backup. The server does not keep it.
+        minLength: 12
+        type: string
+      recordings:
+        type: boolean
+    required:
+    - password
+    type: object
+  internal_api.startRestoreRequest:
+    properties:
+      secret:
+        type: string
+      size:
+        description: Size of the file in bytes.
+        type: integer
+    required:
+    - secret
+    - size
     type: object
   internal_api.supervisedJSON:
     properties:
@@ -13298,6 +15213,9 @@ definitions:
         type: string
       name:
         type: string
+      optional:
+        description: 'Optional: a host has it only if somebody chose it.'
+        type: boolean
       os_targets:
         description: |-
           OSTargets / ArchTargets mirror manifest.runtime.os_targets /
@@ -13307,6 +15225,11 @@ definitions:
           to skip incompatible plugins for an already-enrolled agent.
         items:
           type: string
+        type: array
+      scopes:
+        description: 'Scopes says what each of them reaches: paths, commands, hosts.'
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
         type: array
       streams:
         description: |-
@@ -13323,6 +15246,8 @@ definitions:
     - capabilities
     - id
     - name
+    - optional
+    - scopes
     - version
     type: object
   internal_api.systemPluginsResponse:
@@ -13373,6 +15298,7 @@ definitions:
       b:
         type: string
       rtt_ns:
+        description: RTTNs is from B to the server and back, also if A is a host between.
         type: integer
       up:
         type: boolean
@@ -13720,6 +15646,14 @@ definitions:
       purge_state:
         type: boolean
     type: object
+  internal_api.unlockRestoreRequest:
+    properties:
+      password:
+        description: Password of the backup, empty for one without.
+        type: string
+    required:
+    - password
+    type: object
   internal_api.updateProjectRequest:
     properties:
       ai_summaries_enabled:
@@ -13736,6 +15670,13 @@ definitions:
     type: object
   internal_api.updateRoleRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       description:
         type: string
       is_global:
@@ -13755,7 +15696,15 @@ definitions:
     type: object
   internal_api.updateUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
+        minLength: 8
         type: string
       role:
         type: string
@@ -13898,6 +15847,9 @@ definitions:
         type: array
       role:
         type: string
+      second_factor:
+        description: SecondFactor says whether signing in takes a code too.
+        type: boolean
       username:
         type: string
     required:
@@ -13905,6 +15857,7 @@ definitions:
     - other_projects
     - projects
     - role
+    - second_factor
     - username
     type: object
   internal_api.userProject:
@@ -13944,6 +15897,9 @@ definitions:
         additionalProperties:
           type: string
         type: object
+      raw:
+        description: Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.
+        type: boolean
       timeout_ms:
         type: integer
     required:
@@ -14034,6 +15990,27 @@ definitions:
       vram_used_bytes:
         description: 0 = unknown
         type: integer
+    type: object
+  v2pb.MachineHardware:
+    properties:
+      missing:
+        description: |-
+          Why uuid and serial are empty: "container" (the values would be those of
+          the machine below), "no_permission" or "none".
+        type: string
+      model:
+        type: string
+      serial:
+        type: string
+      uuid:
+        description: SMBIOS UUID, or the IOPlatformUUID of a Mac.
+        type: string
+      vendor:
+        description: The vendor and model that the serial number belongs to.
+        type: string
+      virtual:
+        description: The agent sees that this is a virtual machine.
+        type: boolean
     type: object
   v2pb.NetworkInterface:
     properties:
@@ -14175,6 +16152,10 @@ definitions:
         items:
           $ref: '#/definitions/v2pb.GPUInfo'
         type: array
+      hardware:
+        allOf:
+        - $ref: '#/definitions/v2pb.MachineHardware'
+        description: What tells the machine below the system. Set by the agent itself.
       hostname:
         type: string
       interfaces:
@@ -14306,6 +16287,101 @@ info:
   title: Platypus API
   version: "1.0"
 paths:
+  /api/v1/access/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Changes nothing. The body is the document as somebody wrote it, also one with
+        mistakes. The answer is the one saving would give, with every problem and its
+        line. With role or token it is a change of that one. A role needs admin:roles, a
+        token a signed-in session.
+      operationId: check_access_document
+      parameters:
+      - description: What a new one must be
+        enum:
+        - role
+        - token
+        in: query
+        name: kind
+        type: string
+      - description: Slug of the role to change
+        in: query
+        name: role
+        type: string
+      - description: ID of the token to change
+        in: query
+        name: token
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.accessCheckJSON'
+        "400":
+          description: another kind
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: the caller could not save any such document
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such role, or no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the token is revoked or expired
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check the document of a role or a token
+      tags:
+      - account
+  /api/v1/access/levels:
+    get:
+      description: 'For a form: for each kind of thing, what View gives and what Change
+        adds.'
+      operationId: get_access_levels
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.accessLevelsJSON'
+      security:
+      - BearerAuth: []
+      summary: How the permissions are grouped
+      tags:
+      - account
+  /api/v1/access/schema.json:
+    get:
+      description: |-
+        For an editor: the fields of a role and of a token, and the permissions of this
+        server.
+      operationId: get_access_schema
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+      security:
+      - BearerAuth: []
+      summary: JSON Schema of the documents
+      tags:
+      - account
   /api/v1/account/access:
     get:
       description: |-
@@ -14335,6 +16411,43 @@ paths:
       summary: Say what you may do
       tags:
       - account
+  /api/v1/account/cli-codes:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever sends the code to exchange_cli_code within a minute gets a personal
+        access token with this name, these scopes and this lifetime, once. The rules
+        are those of issue_pat: it needs a signed-in session, and ends with it.
+      operationId: issue_cli_code
+      parameters:
+      - description: The token that the code is for
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.issueCLICodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.issueCLICodeResponse'
+        "400":
+          description: no name, or ttl_seconds too short
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: a scope the caller does not hold, or not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a code that signs a command line in
+      tags:
+      - account
+      x-web-ui: true
   /api/v1/account/mcp:
     get:
       description: The server's MCP settings, the permissions the tools need and whether
@@ -14391,6 +16504,10 @@ paths:
         permissions the caller holds; without any it gets all of them. ttl_seconds
         is 90 days by default and at most a year. Needs a signed-in session: a
         token cannot create another one.
+
+        The body can also be a document of kind token, which can limit it to chosen
+        projects: see /api/v1/access/schema.json. A mistake in it is answered with
+        problems. A field that neither of the two has is refused.
       operationId: issue_pat
       parameters:
       - description: The token
@@ -14407,9 +16524,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueAccountPATResponse'
         "400":
-          description: no name, or ttl_seconds too short
+          description: no name, ttl_seconds too short, an unknown field, or problems
+            in the document
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.problemsJSON'
         "403":
           description: a scope the caller does not hold, or not a session
           schema:
@@ -14446,6 +16564,9 @@ paths:
       tags:
       - account
     get:
+      description: |-
+        Its document is what a change starts from; the ETag says which state of it.
+        permission_use says when it last used each permission, and which it lacked.
       operationId: get_pat
       parameters:
       - description: Token ID
@@ -14458,8 +16579,12 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
           schema:
-            $ref: '#/definitions/internal_api.accountPATListItem'
+            $ref: '#/definitions/internal_api.accountPATDetail'
         "404":
           description: no such token of the caller
           schema:
@@ -14467,6 +16592,143 @@ paths:
       security:
       - BearerAuth: []
       summary: Get one of your personal access tokens
+      tags:
+      - account
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The body is a document of kind token (/api/v1/access/schema.json), without
+        expires_in_days: the token keeps its secret and its end. What it has open is
+        checked again at once. Needs a signed-in session.
+      operationId: update_pat
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: ETag of the token the change was made from
+        in: header
+        name: If-Match
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
+          schema:
+            $ref: '#/definitions/internal_api.accountPATDetail'
+        "400":
+          description: problems in the document
+          schema:
+            $ref: '#/definitions/internal_api.problemsJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: changed_meanwhile, or the token is revoked or expired
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change one of your personal access tokens
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/old_secret:
+    delete:
+      description: |-
+        What was opened with it ends too. Also answers 204 when no old secret works.
+        Needs a signed-in session.
+      operationId: end_old_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End the old secret of a personal access token now
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/secret:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The answer has the token with its new secret, only this once. Its ID
+        and permissions stay, and its end without expires_in_days. The old secret works
+        for another day, or as long as old_secret_seconds says, but not longer than it
+        would have without this; one from before that ends now. Needs a signed-in session.
+      operationId: new_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: How long the old secret and the token work
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.newSecretRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.issueAccountPATResponse'
+        "400":
+          description: old_secret_seconds is not 0 to 604800, or expires_in_days not
+            1 to 365
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the token is revoked or expired, or an older one (scopes_enforced
+            is false) was to get a new end
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Give a personal access token a new secret
       tags:
       - account
   /api/v1/account/permissions:
@@ -14490,6 +16752,189 @@ paths:
       security:
       - BearerAuth: []
       summary: List your permissions
+      tags:
+      - account
+  /api/v1/account/second-factor:
+    get:
+      description: |-
+        Whether it is on, since when, how many recovery codes are left, and whether
+        the server requires it. Needs a browser session, not a token.
+      operationId: get_second_factor
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get your second factor
+      tags:
+      - account
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Signs out all other sessions of the caller; tokens stay. Answers new recovery
+        codes, only once. Needs a browser session, not a token.
+      operationId: set_second_factor
+      parameters:
+      - description: The secret, a code of the new app, the password and, for another
+          app, a current code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.setSecondFactorRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes'
+        "400":
+          description: invalid body, or the code of the new app is wrong
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "409":
+          description: a server of an older version is still running
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes or passwords; Retry-After says how long
+            to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server has no key-encryption key
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Turn your second factor on, or change the app
+      tags:
+      - account
+  /api/v1/account/second-factor/new:
+    post:
+      description: |-
+        Stores nothing: send the secret back with a code of the app to turn the
+        second factor on. Needs a browser session, not a token.
+      operationId: new_second_factor
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.NewSecondFactor'
+        "403":
+          description: called with a token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: a server of an older version is still running
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server has no key-encryption key
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Make a secret for an authenticator app
+      tags:
+      - account
+  /api/v1/account/second-factor/recovery-codes:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The old ones stop working. Answers the new ones, only once. Needs a browser
+        session, not a token.
+      operationId: new_recovery_codes
+      parameters:
+      - description: The password of the account and a current code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "409":
+          description: there is no second factor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+      security:
+      - BearerAuth: []
+      summary: Make new recovery codes
+      tags:
+      - account
+  /api/v1/account/second-factor/remove:
+    post:
+      consumes:
+      - application/json
+      description: Refused while the server requires one. Needs a browser session,
+        not a token.
+      operationId: turn_off_second_factor
+      parameters:
+      - description: The password of the account and a current code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, or called with a token
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+        "409":
+          description: there is none, or the server requires it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.secondFactorJSON'
+      security:
+      - BearerAuth: []
+      summary: Turn your second factor off
       tags:
       - account
   /api/v1/activities:
@@ -14676,6 +17121,271 @@ paths:
       summary: Export the activity of the server
       tags:
       - activities
+  /api/v1/admin/backup:
+    get:
+      description: |-
+        When platypus-server backup last wrote an encrypted backup, and whether
+        that is longer ago than the setting backup.warn_days. Needs admin:settings.
+      operationId: get_server_backup
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.serverBackupJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the last backup of the server
+      tags:
+      - settings
+  /api/v1/admin/backup/download/{key}:
+    get:
+      description: |-
+        Takes a Range header, so a browser can go on with a download that broke off.
+        The link stands for the session that asked for it.
+      operationId: open_backup_download
+      parameters:
+      - description: From link_backup
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: the range
+          schema:
+            type: file
+        "401":
+          description: the session has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: no longer a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: the link or the backup is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "416":
+          description: the range is not in the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Download the backup with a link
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file:
+    delete:
+      description: Needs a browser session of a full administrator.
+      operationId: delete_backup
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is none
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop or delete the backup on the server
+      tags:
+      - settings
+      x-web-ui: true
+    get:
+      description: |-
+        One made from the web UI: its progress, or until when its file can be
+        downloaded. Needs a browser session of a full administrator.
+      operationId: get_backup_job
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the backup that the server makes or keeps
+      tags:
+      - settings
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        One at a time, only with SQLite. It replaces the file of the one before. Needs
+        a browser session of a full administrator, and their account_password, with a code if they have a second factor.
+      operationId: start_backup
+      parameters:
+      - description: The two passwords
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "400":
+          description: the password of the backup is too short
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: one is being made (already_running), or the database is PostgreSQL
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Back up the server in the background
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file/link:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It ends with the session, and five minutes after it was last used. Needs a
+        browser session of a full administrator, and their account_password, with a code if they
+        have a second factor.
+      operationId: link_backup
+      parameters:
+      - description: The password of the account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupLinkJSON'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is no finished backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a link to download the backup
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/new-version:
+    get:
+      description: |-
+        The server asks GitHub once a day, unless the setting updates.notice is off.
+        The version is empty when there is none or it was hidden. security says that this
+        server has a known security problem that is fixed. Needs admin:settings.
+      operationId: get_new_version
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.newVersionJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the newer version of the server, if one is out
+      tags:
+      - settings
+  /api/v1/admin/new-version/{version}/hide:
+    post:
+      description: For all administrators, until the version after it is out. Needs
+        admin:settings.
+      operationId: hide_new_version
+      parameters:
+      - description: The version to hide, as v2.1.0
+        in: path
+        name: version
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: not a version
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Hide the notice of a new version
+      tags:
+      - settings
   /api/v1/admin/permissions:
     get:
       description: Every permission a role can have. Needs admin:roles.
@@ -14739,7 +17449,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: The caller must hold every permission they put into it. Needs admin:roles.
+      description: |-
+        The caller must hold every permission they put into it. The body can also be a
+        document of kind role: see /api/v1/access/schema.json. A mistake in it is
+        answered with problems. Needs admin:roles.
       operationId: create_role
       parameters:
       - description: The role
@@ -14754,11 +17467,11 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "400":
-          description: invalid body or unknown permission
+          description: invalid body, unknown permission or problems in the document
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.problemsJSON'
         "403":
           description: missing admin:roles
           schema:
@@ -14805,7 +17518,9 @@ paths:
       tags:
       - roles
     get:
-      description: Needs admin:roles.
+      description: |-
+        Its document is what a change starts from; the ETag says which state of it.
+        Needs admin:roles.
       operationId: get_role
       parameters:
       - description: Role slug
@@ -14818,8 +17533,12 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "403":
           description: missing admin:roles
           schema:
@@ -14838,7 +17557,9 @@ paths:
       - application/json
       description: |-
         permissions, if given, replaces all of them. A built-in role keeps its
-        name and where it can be given. Needs admin:roles.
+        name and where it can be given. To add an admin permission to a role that
+        somebody has on the server, or take one out, it takes a signed-in session, with account_password
+        (and code). Needs admin:roles.
       operationId: update_role
       parameters:
       - description: Role slug
@@ -14858,14 +17579,14 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "400":
           description: invalid body, unknown permission or not allowed for a built-in
             role
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:roles
+          description: confirmation_required, session_required, or missing admin:roles
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -14881,6 +17602,86 @@ paths:
       summary: Change a role
       tags:
       - roles
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The body is a document of kind role (/api/v1/access/schema.json) with the slug
+        of this role. A built-in role keeps its name and where it can be given. Needs
+        admin:roles. To add an admin permission to a role that somebody has on the
+        server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
+      operationId: replace_role
+      parameters:
+      - description: Role slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: ETag of the role the change was made from
+        in: header
+        name: If-Match
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
+          schema:
+            $ref: '#/definitions/internal_api.roleDetail'
+        "400":
+          description: problems in the document, or not allowed for a built-in role
+          schema:
+            $ref: '#/definitions/internal_api.problemsJSON'
+        "403":
+          description: confirmation_required, session_required, missing admin:roles,
+            or a permission the caller does not hold
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: changed_meanwhile, or a project would be left without an admin
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Replace a role
+      tags:
+      - roles
+  /api/v1/admin/second-factor:
+    get:
+      description: |-
+        Of all users and of the administrators, as auth.require_second_factor means
+        them. Needs admin:settings.
+      operationId: second_factor_coverage
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Count the users without a second factor
+      tags:
+      - settings
   /api/v1/admin/settings:
     get:
       description: |-
@@ -14916,7 +17717,7 @@ paths:
     delete:
       description: |-
         The value of the configuration file or the default applies again. Needs
-        admin:settings.
+        admin:settings, and for auth.require_second_factor a signed-in session.
       operationId: reset_setting
       parameters:
       - description: Setting key
@@ -14930,7 +17731,7 @@ paths:
         "204":
           description: No Content
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -14949,7 +17750,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Needs admin:settings.
+      description: Needs admin:settings, and for auth.require_second_factor a signed-in
+        session.
       operationId: set_setting
       parameters:
       - description: Setting key
@@ -14975,11 +17777,15 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such setting
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'auth.require_second_factor: the caller has no second factor'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "503":
@@ -15025,7 +17831,53 @@ paths:
           description: there is a user already
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       summary: Create the first administrator
+      tags:
+      - auth
+  /api/v1/auth/cli-codes/exchange:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs no token. The code comes from issue_cli_code and works once. The answer
+        has a personal access token, shown only this once.
+      operationId: exchange_cli_code
+      parameters:
+      - description: The code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.exchangeCLICodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.exchangeCLICodeResponse'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: the code is wrong, too old or was used, or the user signed
+            out
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: the user no longer holds one of the scopes
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Sign a command line in with a code
       tags:
       - auth
   /api/v1/auth/info:
@@ -15051,10 +17903,11 @@ paths:
       - application/json
       description: |-
         Answers a session token for a person. Programs use a personal access token
-        instead.
+        instead. For a user with a second factor, the right password without
+        a right code answers second_factor_required: send all three again.
       operationId: login
       parameters:
-      - description: User name and password
+      - description: User name, password and, with a second factor, the code
         in: body
         name: body
         required: true
@@ -15072,9 +17925,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "401":
-          description: wrong user name or password
+          description: wrong user name or password; or second_factor_required, with
+            reason and methods
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.secondFactorJSON'
         "429":
           description: too many attempts; Retry-After says how long to wait
           schema:
@@ -15149,6 +18003,10 @@ paths:
                   $ref: '#/definitions/internal_api.authSessionItem'
                 type: array
             type: object
+        "403":
+          description: a token for chosen projects
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: List where you are signed in
@@ -15225,7 +18083,8 @@ paths:
     get:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
-        host/session counts. Intended for 1 Hz status-bar polling.
+        host/session counts, which a token for chosen projects does not get. Intended
+        for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json
@@ -16116,8 +18975,10 @@ paths:
       description: |-
         Runs one command and waits for it. Answers 200 when the agent answered:
         exit_code is that of the command, and error says why one could not be
-        started. The output is text. timeout_ms is 30000 by default and at most
-        300000. Needs hosts:exec.
+        started. The output is text: a byte that is none is lost, unless raw asks for
+        all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
+        more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
+        30000 by default and at most 300000. Needs hosts:exec.
       operationId: exec
       parameters:
       - description: Project ID
@@ -16157,6 +19018,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
           description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: raw, and the agent is too old for it
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":
@@ -16523,10 +19388,13 @@ paths:
   /api/v1/projects/{pid}/agents/{agent_id}/fs/read:
     get:
       description: |-
-        Listed as a transfer, unless it is a request with a Range header for one
-        range, which is answered 206. Both are in the activity log; further ranges
-        of the same file share an entry for 5 minutes. In place of the bearer token
-        it takes exp and preview_token of fs_preview_token. Needs files:read.
+        Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken
+        connection, a request with that ID in the header X-Transfer-Id and Range:
+        bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
+        somebody canceled the transfer, it is a 409. A request for one range without an
+        ID is answered 206 and not listed. All are in the activity log; further ranges of
+        the same file share an entry for 5 minutes. In place of the bearer token it takes
+        exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
       - description: Project ID
@@ -16564,6 +19432,14 @@ paths:
         in: query
         name: preview_token
         type: string
+      - description: One range of bytes, such as bytes=100-
+        in: header
+        name: Range
+        type: string
+      - description: The download to go on with, from the header of its first answer
+        in: header
+        name: X-Transfer-Id
+        type: string
       produces:
       - application/octet-stream
       - application/json
@@ -16577,7 +19453,7 @@ paths:
           schema:
             type: file
         "400":
-          description: no path
+          description: 'no path, or an X-Transfer-Id without Range: bytes=N-'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -16585,11 +19461,16 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: no such agent in the project, or it is offline
+          description: no such agent in the project, or it is offline; or the caller
+            has no such download
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "408":
           description: the caller's access ended while it ran
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'the download cannot go on: the file changed, or it was canceled'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "416":
@@ -16598,6 +19479,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed, for example because there is no such file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: an earlier request for the download has not ended yet
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -17306,6 +20191,51 @@ paths:
       summary: Plugin compatibility of an agent
       tags:
       - plugins
+  /api/v1/projects/{pid}/agents/{agent_id}/plugin_reports:
+    get:
+      description: |-
+        The enabled plugins with a method "report". It needs the permission to call
+        plugins, as the report itself does, and not the one to see all plugins.
+      operationId: plugin_reports
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginReports'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the plugins of an agent that have a report
+      tags:
+      - plugins
   /api/v1/projects/{pid}/agents/{agent_id}/plugins:
     get:
       description: Needs plugins:read.
@@ -17671,7 +20601,7 @@ paths:
       consumes:
       - application/json
       description: |-
-        Fetches the version from the marketplace and compares it with the plugin
+        Fetches the version from the marketplace, or from the server for a plugin that comes with it, and compares it with the plugin
         the agent runs now (a live list): the scope change over the grant the
         upgrade would keep (granted families the new version still requests, plus
         granted_capabilities), whether it needs approval, the publisher key's status
@@ -17838,8 +20768,9 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the agent cannot run this build (code needs_agent_upgrade or
-            unsupported_plugin), or the publisher key is refused (publisherRefusedJSON;
-            a bundle signed with a custom key that is not trusted)
+            unsupported_plugin), the publisher key is refused (publisherRefusedJSON;
+            a bundle signed with a custom key that is not trusted), or the agent has
+            the plugin, not every host gets it, and the build widens its scope (scopeChangeJSON)
           schema:
             $ref: '#/definitions/internal_api.incompatibleJSON'
         "503":
@@ -17896,6 +20827,61 @@ paths:
       summary: Read system information of an agent
       tags:
       - agents
+  /api/v1/projects/{pid}/agents/{agent_id}/terminal/ws:
+    get:
+      description: |-
+        A WebSocket with a new shell on the host, which ends with the connection. A
+        program sends its token in the Authorization header; a browser cannot, and sends
+        it as the subprotocol "Bearer.<token>" next to "tty". Every message is binary:
+        one character for its kind, then the content.
+        To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
+        first and again when it changes; "0" is what the user types.
+        From the server: "4" is the shell that started, once; "0" is output. Ignore
+        other kinds: "2" and "3" are file transfers of the web UI.
+        When the shell exits, the WebSocket closes with code 1000 and the reason
+        "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
+        Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
+        agent connected again, 4003 the connection to the host was lost, 4004 the
+        access ended.
+        Terminals are in the activity log, and recorded if the server does that. Needs
+        hosts:exec.
+      operationId: open_terminal
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+      - description: The shell, such as /bin/zsh; without it the usual one of the
+          host
+        in: query
+        name: shell
+        type: string
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket, or a shell name that cannot be one
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Open a terminal on a host
+      tags:
+      - agents
   /api/v1/projects/{pid}/agents/{agent_id}/upgrade:
     post:
       consumes:
@@ -17949,6 +20935,61 @@ paths:
       summary: Upgrade an agent
       tags:
       - agents
+  /api/v1/projects/{pid}/agents/bulk/connect:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Each host looks the name up, connects to every address it leads to (at most
+        8) and, with tls, reads the certificate. It sends no data. The answer is the
+        stored bulk task, kind connect_check, at once; the result of each host is in
+        connection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when
+        an application could use the connection. Otherwise its code is name_not_found,
+        name_lookup_failed, connection_refused, timeout, unreachable, tls_failed or
+        certificate. At most 500 agent_ids, one address and one port. A host takes at
+        most 15 seconds. Needs hosts:exec. Rate limited.
+      operationId: bulk_connect
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: What to connect to
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.BulkConnectRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: the stored task
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, agent_ids (none, or more than 500), address or
+            port
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: agent not in project, or missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check whether hosts reach an address and port
+      tags:
+      - bulk-rpc
   /api/v1/projects/{pid}/agents/bulk/exec:
     post:
       consumes:
@@ -18569,6 +21610,197 @@ paths:
       summary: Send a failed alert message again
       tags:
       - alerts
+  /api/v1/projects/{pid}/alert_mutes:
+    get:
+      description: |-
+        What holds back messages about alerts now or will, and what did in the last 90
+        days: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read
+        are left out.
+      operationId: list_alert_mutes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: leave out those that are over
+        in: query
+        name: current
+        type: boolean
+      - description: only those for this host, also by a tag or for all hosts
+        in: query
+        name: host_id
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMutesPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List mutes
+      tags:
+      - alerts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:ack. Alerts open and end as always, but channels are not told until
+        the mute ends; then they hear of what is still open. host_id or tag says which
+        hosts, rule_id which rule; what is absent means all. A login after failed attempts
+        is told all the same unless its rule is named. A mute lasts 30 days at most, and
+        begins now or at most 30 days ahead. Without a rule it also holds back that hosts
+        go online or offline.
+      operationId: create_alert_mute
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: What to mute and until when
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project, host or rule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has as many mutes as it may have
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Mute alerts for a while
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_mutes/{id}:
+    delete:
+      description: |-
+        Needs alerts:ack. What is still open is told with the next message. A mute that
+        has not begun is deleted.
+      operationId: end_alert_mute
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Mute ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such mute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the mute is over
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End a mute now
+      tags:
+      - alerts
+    patch:
+      consumes:
+      - application/json
+      description: Needs alerts:ack. It must not be over.
+      operationId: move_alert_mute_end
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Mute ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The new end
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such mute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the mute is over
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change when a mute ends
+      tags:
+      - alerts
   /api/v1/projects/{pid}/alert_rules:
     get:
       description: |-
@@ -18823,8 +22055,9 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, service_failed,
-          backup_problem, oom_kill, item_new, file_changed'
+          finding_new, login_failures, host_offline, host_indirect, usage_high, host_health,
+          service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed,
+          machine_changed, script_failed'
         in: query
         name: kind
         type: string
@@ -18992,8 +22225,8 @@ paths:
     get:
       description: |-
         Newest first. Lists only the kinds of task the caller may run
-        (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-        plugin_upgrade plugins:manage); others are left out.
+        (exec, package_check and package_install need hosts:exec, agent_upgrade
+        hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
       operationId: bulk_task_list
       parameters:
       - description: Project ID
@@ -19001,8 +22234,8 @@ paths:
         name: pid
         required: true
         type: string
-      - description: 'only these kinds, separated by commas: exec, agent_upgrade,
-          plugin_install, plugin_upgrade'
+      - description: 'only these kinds, separated by commas: exec, connect_check,
+          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install'
         in: query
         name: kind
         type: string
@@ -19010,6 +22243,10 @@ paths:
         in: query
         name: active
         type: boolean
+      - description: only the runs of this script
+        in: query
+        name: script_id
+        type: string
       - description: page size (default 50, max 200)
         in: query
         name: limit
@@ -19046,7 +22283,7 @@ paths:
     get:
       description: |-
         With its counts per host state and code, and what was asked for: for a
-        command, the command, args, cwd, timeout_ms and the names of its
+        command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
         environment variables (never their values); for an agent upgrade, the
         target; for a plugin, its version, digest, grant and approval.
       operationId: bulk_task_get
@@ -19828,7 +23065,8 @@ paths:
         name: tag
         type: array
       - description: Case-insensitive substring of hostname, alias, id, agent id,
-          primary IP, OS or platform
+          primary IP, OS or platform; with inventory:secrets also of the hardware
+          ID and serial number
         in: query
         name: q
         type: string
@@ -19859,6 +23097,13 @@ paths:
         - outdated
         in: query
         name: agent
+        type: string
+      - description: shared keeps the hosts whose machine has several hosts, at most
+          one of them online
+        enum:
+        - shared
+        in: query
+        name: machine
         type: string
       - description: 'Keep the hosts at this place: an id of hosts/places, or no_address
           or unknown'
@@ -20968,6 +24213,271 @@ paths:
       summary: Host container inventory
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/logs:
+    get:
+      description: |-
+        Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing
+        is stored. To follow the log, ask again with the time of the last line as since and
+        replace the lines from that time on. A line is cut at 8 KiB, and all together have
+        at most 2 MiB. Escape sequences and control characters are removed. A masked
+        inventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate
+        limited.
+      operationId: container_logs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: How many lines at most (default 200, max 5000)
+        in: query
+        name: lines
+        type: integer
+      - description: Only lines from this time on, RFC 3339
+        in: query
+        name: since
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogs'
+        "400":
+          description: invalid id, lines or since
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: no answer within 30 seconds
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Last lines of a container's log
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/restart:
+    post:
+      description: |-
+        Restarts a container of Docker or Podman and collects the host's containers again.
+        What depends on it is not restarted. Needs hosts:exec. Rate limited.
+      operationId: restart_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Restart a container
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/start:
+    post:
+      description: |-
+        Starts a container of Docker or Podman and collects the host's containers again. Needs
+        hosts:exec. Rate limited.
+      operationId: start_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Start a container
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/stop:
+    post:
+      description: |-
+        Stops a container of Docker or Podman and collects the host's containers again. One
+        made with --rm is deleted when it stops: then nothing is done and the answer is
+        would_delete, unless delete is true. Needs hosts:exec. Rate limited.
+      operationId: stop_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: Stop it even if that deletes it
+        in: query
+        name: delete
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it would be deleted (would_delete), or a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop a container
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/containers/images:
     get:
       description: |-
@@ -21120,6 +24630,10 @@ paths:
         name: hid
         required: true
         type: string
+      - description: 'A page that was opened asks: no row in the activity log'
+        in: query
+        name: opened
+        type: boolean
       produces:
       - application/json
       responses:
@@ -23343,6 +26857,51 @@ paths:
       summary: Reject a host
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/relay:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        A host marked with never carries nobody, whatever the project says. It may
+        still reach the server through others. Needs projects:settings.
+      operationId: set_host_relay
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host id
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The mark
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.hostRelayRequest'
+      responses:
+        "204":
+          description: stored
+        "400":
+          description: no mark in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Say whether a host carries the connections of others
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/remove:
     post:
       consumes:
@@ -23644,10 +27203,10 @@ paths:
       - inventory
     get:
       description: |-
-        The report as an HTML file that needs nothing else, or its data as JSON. A section
-        needs the permission of its view now, whoever made the report, and
-        inventory:secrets if it has commands or values that only those may see; one that
-        is missing is named as not permitted. Recorded in the activity log.
+        The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All
+        are made when they are asked for. A section needs the permission of its view now, whoever
+        made the report, and inventory:secrets if it has commands or values that only those may
+        see; one that is missing is named as not permitted. Recorded in the activity log.
       operationId: get_host_report
       parameters:
       - description: Project ID
@@ -23665,9 +27224,14 @@ paths:
         name: rid
         required: true
         type: string
-      - description: html (default) | json
+      - description: html (default) | pdf | json
         in: query
         name: format
+        type: string
+      - description: 'Language of a PDF or HTML file: en-US (default) | zh-CN. JSON
+          is always as stored'
+        in: query
+        name: lang
         type: string
       - description: 'It is saved, not looked at: for the activity log'
         in: query
@@ -23676,13 +27240,14 @@ paths:
       produces:
       - application/json
       - text/html
+      - application/pdf
       responses:
         "200":
           description: OK
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostReport'
         "400":
-          description: unknown format
+          description: unknown format or language
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -23691,6 +27256,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: busy with other reports for 10 seconds; try again
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -24662,6 +28231,51 @@ paths:
       summary: List the file transfers of a host
       tags:
       - transfers
+  /api/v1/projects/{pid}/hosts/{hid}/vulnerabilities/refresh:
+    post:
+      description: |-
+        Reads the list of installed packages from the host. The server compares it with the known
+        vulnerabilities within a minute; the answer is how the last comparison went. Rate limited.
+      operationId: refresh_host_vulnerabilities
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck'
+        "403":
+          description: missing inventory:refresh
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: turned off by the policy or in the settings of the server
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read the host's packages now
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/archived:
     get:
       description: Needs hosts:read.
@@ -27186,6 +30800,104 @@ paths:
       summary: Say that a machine is expected
       tags:
       - inventory
+  /api/v1/projects/{pid}/package_updates/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Refreshes the package lists of each host and says what an update would change;
+        it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
+        answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+      operationId: package_updates_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: hosts and which updates
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageCheck'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check for package updates
+      tags:
+      - package-updates
+  /api/v1/projects/{pid}/package_updates/install:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        On the hosts where the check found updates: 5 at a time, and none is begun after
+        one failed. Each host works out again what to install, by the rule of the check, and
+        its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+      operationId: package_updates_install
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: the check, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageInstall'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, or a host without updates in the check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the check still runs, is older than a day, or found nothing
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Install package updates
+      tags:
+      - package-updates
   /api/v1/projects/{pid}/pat-tokens:
     get:
       description: Newest first, without the tokens themselves. Needs hosts:enroll.
@@ -27786,8 +31498,62 @@ paths:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}/cast:
     get:
-      description: An asciinema v2 file. Takes a Range header. Needs recordings:read.
+      description: |-
+        An asciinema v2 file with what the terminal showed. What was typed is not in it:
+        see cast_with_input. Always the whole file, a Range header changes nothing.
+        Needs recordings:read.
       operationId: open_recording_cast
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/x-asciicast
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Download a recording
+      tags:
+      - recordings
+  /api/v1/projects/{pid}/recordings/{id}/cast_with_input:
+    get:
+      description: |-
+        The complete asciinema v2 file, with input events ("i"). They can hold passwords
+        that the terminal did not show. Takes a Range header. Each call is in the activity
+        log. Needs recordings:read and recordings:read-input.
+      operationId: open_recording_cast_with_input
       parameters:
       - description: Project ID
         in: path
@@ -27812,7 +31578,7 @@ paths:
           schema:
             type: file
         "403":
-          description: missing recordings:read
+          description: missing recordings:read or recordings:read-input
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -27837,14 +31603,16 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Download a recording
+      summary: Download a recording with what was typed
       tags:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}/download_url:
     get:
       description: |-
-        The link needs no token and expires. It exists only on servers that are
-        set up for it (option objects-presign-ttl). Needs recordings:read.
+        The link is to the complete file, with what was typed. It needs no token and
+        expires. It exists only on servers that are set up for it (option
+        objects-presign-ttl). Each link is in the activity log. Needs recordings:read and
+        recordings:read-input.
       operationId: recording_download_url
       parameters:
       - description: Project ID
@@ -27865,7 +31633,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingURL'
         "403":
-          description: missing recordings:read
+          description: missing recordings:read or recordings:read-input
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -27881,12 +31649,84 @@ paths:
           description: the file is gone
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Get a link to a recording in the object store
       tags:
       - recordings
       x-web-ui: true
+  /api/v1/projects/{pid}/relay_policy:
+    get:
+      description: Needs projects:read. It works only while the server's switch is
+        on too.
+      operationId: get_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Whether hosts of a project reach the server through others
+      tags:
+      - projects
+    put:
+      consumes:
+      - application/json
+      description: Switching it off cuts off the hosts that need others. Needs projects:settings.
+      operationId: set_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.relayPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "400":
+          description: no switch in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let hosts of a project reach the server through others
+      tags:
+      - projects
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-
@@ -28212,6 +32052,325 @@ paths:
       summary: List the roles a member can have
       tags:
       - projects
+  /api/v1/projects/{pid}/script_hosts:
+    get:
+      description: |-
+        Those in scope now that have the interpreter's system, and the others, which a
+        run leaves out. Needs hosts:exec.
+      operationId: script_hosts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: sh, bash, python3 or powershell
+        in: query
+        name: interpreter
+        required: true
+        type: string
+      - description: only hosts with this tag
+        in: query
+        name: tag
+        type: string
+      - description: only hosts without this tag
+        in: query
+        name: not_tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptHosts'
+        "400":
+          description: bad interpreter or tag
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Count the hosts of a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts:
+    get:
+      description: The oldest first, each with its latest run, without their text.
+        Needs hosts:exec.
+      operationId: script_list
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptsPage'
+        "400":
+          description: bad limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List scripts
+      tags:
+      - scripts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        With a schedule it also runs by itself, with the right of who saved it last.
+        Needs hosts:exec.
+      operationId: script_create
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: name and text are required
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptFields'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "400":
+          description: bad name, text, interpreter, timeout, scope or schedule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has as many as it may
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts/{id}:
+    delete:
+      description: Its runs stay, and those under way go on. Needs hosts:exec.
+      operationId: script_delete
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedScript'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete a script
+      tags:
+      - scripts
+    get:
+      description: With its text and its latest run. Needs hosts:exec.
+      operationId: script_get
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a script
+      tags:
+      - scripts
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Absent fields stay; scope and schedule are replaced as a whole. From then on the
+        schedule runs with the right of the caller, whatever was changed, and starts again
+        if it had turned itself off. Runs under way keep the text they have. Needs hosts:exec.
+      operationId: script_update
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: revision, and what to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.ScriptChange'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "400":
+          description: bad name, text, interpreter, timeout, scope or schedule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: somebody saved it meanwhile
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts/{id}/run:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        On its own hosts, or on those named. Hosts of another system than the
+        interpreter's are left out. The answer is the bulk task that runs it, as the caller.
+        Needs hosts:exec.
+      operationId: script_run
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: where to run it
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.ScriptRun'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, too many hosts, or one that is not in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: somebody saved it meanwhile, or there is no host to run it
+            on
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Run a script
+      tags:
+      - scripts
   /api/v1/projects/{pid}/secrets:
     get:
       description: |-
@@ -28899,6 +33058,378 @@ paths:
       summary: End a tunnel
       tags:
       - tunnels
+  /api/v1/projects/{pid}/vulnerabilities:
+    get:
+      description: |-
+        One page of the vulnerabilities that the installed packages have according to their
+        distribution, one for each CVE and package, the worst first. Repairs that a distribution
+        took over into an older version count. states says of how many hosts nothing is known.
+        Packages that are not of the distribution are never compared. Needs inventory:read.
+      operationId: list_vulnerabilities
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Only those of this host
+        in: query
+        name: host_id
+        type: string
+      - description: Only in this package
+        in: query
+        name: package
+        type: string
+      - collectionFormat: multi
+        description: critical | high | medium | low; may be repeated
+        in: query
+        items:
+          type: string
+        name: severity
+        type: array
+      - description: Only those that a version repairs
+        in: query
+        name: repaired
+        type: boolean
+      - description: Without the Linux kernel
+        in: query
+        name: no_kernel
+        type: boolean
+      - description: 'Only hosts with this tag: a key, or key=value'
+        in: query
+        name: tag
+        type: string
+      - description: Part of the CVE or the package
+        in: query
+        name: q
+        type: string
+      - description: Also those that are marked as expected on every host
+        in: query
+        name: expected
+        type: boolean
+      - description: severity (default) | hosts | since
+        in: query
+        name: sort
+        type: string
+      - description: Largest first, with sort
+        in: query
+        name: desc
+        type: boolean
+      - description: Per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerabilities'
+        "400":
+          description: invalid severity, sort, limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Known vulnerabilities of a project's hosts
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/vulnerabilities/hosts:
+    get:
+      description: |-
+        One page of the hosts that have a vulnerability in a package, with the installed version
+        and the one that repairs it. Needs inventory:read.
+      operationId: list_vulnerability_hosts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Id of the vulnerability
+        in: query
+        name: vulnerability
+        required: true
+        type: string
+      - description: Package
+        in: query
+        name: package
+        required: true
+        type: string
+      - description: 'Only hosts with this tag: a key, or key=value'
+        in: query
+        name: tag
+        type: string
+      - description: Per page (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHosts'
+        "400":
+          description: no vulnerability or package, or invalid limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing inventory:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Hosts with a vulnerability
+      tags:
+      - inventory
+  /api/v1/setup/restore:
+    delete:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: cancel_restore
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server restores it already
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Cancel the restore of a backup
+      tags:
+      - auth
+      x-web-ui: true
+    get:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: get_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Get how far the restore of a backup is
+      tags:
+      - auth
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Only while the server has no account, with its bootstrap secret, and only with
+        SQLite. It takes the place of an upload that was started before.
+      operationId: start_restore
+      parameters:
+      - description: The bootstrap secret and the size of the file
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreKeyJSON'
+        "400":
+          description: no secret or an empty file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: wrong secret
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account, uses PostgreSQL, or is restoring
+            a backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Start to restore a backup on a new server
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/confirm:
+    post:
+      description: |-
+        Only once the state is ready. The server answers, stops, and starts with the
+        data of the backup; what it had is moved into a folder. If that fails, it starts
+        as it was, and get_restore says why. Takes the key of start_restore as the bearer
+        token.
+      operationId: confirm_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the backup is not ready, or the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Restore the uploaded backup and start the server again
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/part:
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Every part but the last has part_size bytes. After a break, received of
+        get_restore says where to go on. Takes the key of start_restore as the bearer
+        token.
+      operationId: upload_restore_part
+      parameters:
+      - description: Where the part starts
+        in: query
+        name: offset
+        required: true
+        type: integer
+      - description: The bytes
+        in: body
+        name: body
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: no offset
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another part is next (upload_position), or the server has an
+            account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk is full
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Upload the next part of a backup
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/unlock:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        After the first part, so that a wrong password or a backup that this server
+        cannot restore is known before the rest is sent: see problem of the answer.
+        Takes the key of start_restore as the bearer token.
+      operationId: unlock_restore
+      parameters:
+      - description: The password of the backup
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.unlockRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: not JSON
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the first part is missing, the password is known, or the server
+            has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Give the password of an uploaded backup
+      tags:
+      - auth
+      x-web-ui: true
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins
@@ -29045,7 +33576,8 @@ paths:
       description: |-
         role is the role on the server. projects gives roles in projects in the same
         step, and needs projects:settings in each. The caller must hold every
-        permission of the roles. Needs admin:users.
+        permission of the roles. For an administrator it takes a signed-in session, with
+        account_password (and code). Needs admin:users.
       operationId: create_user
       parameters:
       - description: The user
@@ -29066,7 +33598,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "409":
@@ -29080,9 +33612,12 @@ paths:
       - users
   /api/v1/users/{id}:
     delete:
+      consumes:
+      - application/json
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users. A personal access token cannot delete its owner.
+        admin:users. A personal access token cannot delete its owner. For an administrator
+        it takes a signed-in session, with account_password (and code).
       operationId: delete_user
       parameters:
       - description: User ID
@@ -29090,13 +33625,18 @@ paths:
         name: id
         required: true
         type: string
+      - description: For an administrator
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -29147,7 +33687,9 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users. A personal access token cannot change its owner.
+        admin:users. A personal access token cannot change its owner. To make somebody
+        an administrator, or change the role or password of one, it takes a signed-in
+        session, with account_password (and code).
       operationId: update_user
       parameters:
       - description: User ID
@@ -29173,7 +33715,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -29187,6 +33729,54 @@ paths:
       security:
       - BearerAuth: []
       summary: Change the role or password of a user
+      tags:
+      - users
+  /api/v1/users/{id}/second-factor/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        For somebody who lost the phone. Signs them out everywhere; tokens stay. The
+        caller must hold every permission that the user has. Needs admin:users and a
+        signed-in session, for an administrator with account_password (and code).
+      operationId: remove_second_factor
+      parameters:
+      - description: User ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Empty but for an administrator
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, missing admin:users or a permission
+            of the user, or not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the caller's own
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove the second factor of a user
       tags:
       - users
   /api/v1/users/roles:

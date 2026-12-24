@@ -1,0 +1,83 @@
+name: Publish the TypeScript client
+
+# Puts sdk/typescript on npm. By hand only: choose the tag of the release under
+# "Use workflow from". npm trusts this file and the environment "npm", so there
+# is no token to keep; docs/releasing.md has the setup.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v2.')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No cache: nothing that another run left behind goes into a release.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: sdk/typescript/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Check
+        run: scripts/task check -- sdk-ts
+
+      # The version is the tag.
+      - name: Build
+        run: scripts/task build -- sdk-ts
+        env:
+          VERSION: ${{ github.ref_name }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typescript-client
+          path: build/sdk-ts/*.tgz
+          if-no-files-found: error
+
+  # Apart from the build, so that only npm runs where the registry trusts us.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: typescript-client
+          path: dist
+
+      # Trusted publishing needs npm 11.5.1 or newer, which comes with it.
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      # A pre-release must not become what `npm install` takes.
+      - name: Publish
+        run: npm publish --provenance --access public --tag "$TAG" dist/*.tgz
+        env:
+          TAG: ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}

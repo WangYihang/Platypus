@@ -19,14 +19,16 @@ gh auth status                              # "Logged in to github.com", scope r
 
 ## Before the tag
 
-1. **The checks are green.** `gh run list --branch main --limit 10` shows
+1. **The checks are green.** `gh run list --branch dev --limit 10` shows
    `completed success` for the last commit in every row. While GitHub Actions
    does not run, every row is red after a few seconds and says nothing: run
    [the same checks yourself](#when-github-actions-does-not-run).
-2. **The slow tests pass** here:
+2. **`dev` is in your `main`, and the slow tests pass** here. For a release of
+   fixes only, leave out the merge, and look at `--branch main` in step 1:
 
    ```bash
-   git switch main && git pull
+   git fetch && git switch main && git merge --ff-only origin/main
+   git merge origin/dev    # a fast-forward if all fixes of main are in dev
    PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off
    ```
 
@@ -36,10 +38,14 @@ gh auth status                              # "Logged in to github.com", scope r
    scripts/task release:snapshot VERSION=$VERSION
    ```
 
-   It says `verified 36 assets and 20 agent binaries` and ends with
+   It says `verified 39 assets and 20 agent binaries` and ends with
    `snapshot v2.0.0 done`.
 4. **Read the release notes** in `build/release/notes.md`. They are made from
    [what is new](whats-new.md): first what an operator must do.
+   **If this release fixes a security problem**, write its version into
+   `scripts/secure-from`: servers with an older one then tell their administrators
+   so. Otherwise leave the file as it is. It says v2.0.0 now; look at it with the
+   first release that has a `release.json`, as it must name v2.0.0-rc.3 or later.
 5. **An upgrade from the release before works**, server and agent, with a copy
    of real data ([upgrading](upgrading.md)).
 6. **Name the version** everywhere, then look at the difference:
@@ -54,7 +60,7 @@ gh auth status                              # "Logged in to github.com", scope r
    Chinese page of the site does not follow its English.
 7. **Commit and tag, and push only the tag.** Nothing starts from it. `main`
    follows in step 11: its Compose file and pages name images that are not
-   there yet. Until then merge nothing into `main`, or that push is refused.
+   there yet. Until then push nothing to `main`, or that push is refused.
    If the commit was made on another branch and picked from there,
    `git rev-parse <commit>^{tree}` must say the same for both.
 
@@ -98,12 +104,13 @@ a version cannot be made again.
    docker run --rm --pull always ghcr.io/wangyihang/platypus-server:$VERSION --version
    docker run --rm --pull always ghcr.io/wangyihang/platypus-agent:$VERSION --version
    helm show chart oci://ghcr.io/wangyihang/charts/platypus --version ${VERSION#v}
+   curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml | grep image:
    ```
 
    The first says `signature on checksums.txt verified` and
-   `installed /tmp/platypus-server (v2.0.0)`, and both images say
-   `v2.0.0`. If a pull is refused, the
-   package is private: on its page, **Package settings → Change visibility →
+   `installed /tmp/platypus-server (v2.0.0)`, both images say `v2.0.0`, and
+   the last line names it too; after a repair of an older version it names the
+   highest one. If a pull is refused, the package is private: on its page, **Package settings → Change visibility →
    Public**. That is needed once for a new package.
 10. **Desktop packages.** `gh run list --workflow desktop.yaml --limit 1` ends as
     `success`; then the release has five more files. If it fails:
@@ -130,12 +137,19 @@ a version cannot be made again.
     `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
-    GitHub Actions; when the build fails, the website stays as it was. Add the
-    version to `versions` in `website/data/docs.yaml` before the commit if the
-    website should keep its docs.
+    GitHub Actions; when the build fails, the website stays as it was. Step 6 has
+    written the version to `versions` in `website/data/docs.yaml`: the web UI of
+    the release links to these docs, in both languages. Open one from its user
+    menu. After a repair of an older version, `main` needs this line too: change
+    `tag` and `label` of its minor version. Then bring all of it back to `dev`:
+
+    ```bash
+    git switch dev && git pull && git merge main && git push origin dev
+    ```
 12. **Python client**, from v2.1.0 on, not before: **Actions → Publish the Python
     client → Run workflow**, from the tag
-    ([first time](releasing.md#the-python-client)).
+    ([first time](releasing.md#the-python-client)). Then the
+    [TypeScript client](releasing.md#the-typescript-client), the first time by hand.
 
 ## When GitHub Actions does not run
 
@@ -148,7 +162,7 @@ GitHub for no check. What is missing:
 | 1, 2 | On one machine with Docker, `scripts/task check`, then `PLATYPUS_E2E_SLOW=1 scripts/task e2e:run -- --trace off`, `scripts/task build:targets`, `scripts/task check -- python` and, in `website/`, `pnpm build && pnpm check`. All of them end without an error. Do it before step 6: after it the website does not build until step 11. |
 | 10 | The packages follow [later](#desktop-packages-later). The run of `desktop.yaml` fails after a few seconds; that changes nothing in the release. |
 | 11 | Works. Look at the check *Workers Builds: platypus* on the commit, and at the website. |
-| 12 | Waits until Actions runs: PyPI trusts only the workflow. |
+| 12 | [By hand](releasing.md#the-python-client), with a token that is deleted afterwards. |
 
 ### Desktop packages later
 

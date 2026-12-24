@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-func list[T any](order string, total int, rows ...T) operations.ReportList[T] {
+func reported[T any](order string, total int, rows ...T) operations.ReportList[T] {
 	return operations.ReportList[T]{Items: rows, Total: max(total, len(rows)), Order: order}
 }
 
@@ -43,38 +43,38 @@ func TestSamples(t *testing.T) {
 	}
 	uid, yes := uint32(1000), true
 	r := &operations.HostReport{SchemaVersion: 1, GeneratedAtUnix: now, GeneratedBy: "alice", Host: host, Sections: secs}
-	r.Findings = &operations.ReportFindings{Counts: storage.SeverityCounts{Critical: 1, High: 1, Medium: 1}, ReportList: list("the most severe first", 0,
+	r.Findings = &operations.ReportFindings{Counts: storage.SeverityCounts{Critical: 1, High: 1, Medium: 1}, ReportList: reported("the most severe first", 0,
 		operations.ReportFinding{Severity: "critical", CheckID: "ssh.root_password", Title: "Root can log in with a password", Description: "sshd accepts a password for root, which is what most attacks on SSH try.", Evidence: "/etc/ssh/sshd_config:34  PermitRootLogin yes", Remediation: "Set PermitRootLogin to prohibit-password and reload sshd."},
 		operations.ReportFinding{Severity: "high", CheckID: "auth.sudoers", Title: "Sudo without a password", Description: "The user deploy can run commands as root without a password.", Evidence: "/etc/sudoers.d/deploy:1", Remediation: "Limit the rule to the commands that are needed."},
 		operations.ReportFinding{Severity: "medium", CheckID: "kernel.sysctl", Title: "Unprivileged BPF is allowed", Description: "Any user can load BPF programs.", Evidence: "kernel.unprivileged_bpf_disabled = 0", Remediation: "Set it to 1."})}
-	al := list("the last seen first", 0, operations.AlertView{Severity: "high", Title: "New SSH key for root", Detail: "ED25519 SHA256:pX9d…, comment laptop-old", State: "open", Count: 1, OpenedAtMs: (now - 7200) * 1000, LastSeenAtMs: (now - 7200) * 1000},
+	al := reported("the last seen first", 0, operations.AlertView{Severity: "high", Title: "New SSH key for root", Detail: "ED25519 SHA256:pX9d…, comment laptop-old", State: "open", Count: 1, OpenedAtMs: (now - 7200) * 1000, LastSeenAtMs: (now - 7200) * 1000},
 		operations.AlertView{Severity: "medium", Title: "Login after 214 failed ones from 198.51.100.7", State: "acknowledged", AcknowledgedByName: "bob", Count: 3, OpenedAtMs: (now - 86400) * 1000, LastSeenAtMs: (now - 50000) * 1000})
 	r.Alerts = &al
-	cf := list("the riskiest first", 0, operations.ReportLeak{Risk: "high", Category: "env", Title: "API token", Location: "/srv/shop/.env:3", Remediation: "Move it to the secret store and make a new one."})
+	cf := reported("the riskiest first", 0, operations.ReportLeak{Risk: "high", Category: "env", Title: "API token", Location: "/srv/shop/.env:3", Remediation: "Move it to the secret store and make a new one."})
 	r.Config = &cf
 	r.SSH = &operations.ReportSSH{Installed: &yes, Version: "OpenSSH_9.6p1 Ubuntu-3ubuntu13.5",
-		Accounts: list("by name", 0, operations.ReportSSHAccount{User: "deploy", UID: &uid, Shell: "/bin/bash", AuthorizedKeys: 2}, operations.ReportSSHAccount{User: "root", Shell: "/bin/bash", AuthorizedKeys: 1, PrivateKeys: 1}),
-		Keys:     list("by kind, user and file", 0, operations.SSHKeyView{Kind: "authorized", User: "deploy", Path: "/home/deploy/.ssh/authorized_keys", Line: 1, KeyType: "ssh-ed25519", Bits: 256, Fingerprint: "SHA256:pX9dQ0m3v7Yk2f1s8Zb6Wn4LrTqE5uJcHaGiKoMxNyU", Comment: "alice@laptop", LastLogin: &operations.SSHKeyLastLogin{HostUs: (now - 9000) * 1e6}}, operations.SSHKeyView{Kind: "host", Path: "/etc/ssh/ssh_host_ed25519_key.pub", KeyType: "ssh-ed25519", Bits: 256, Fingerprint: "SHA256:aB3dQ0m3v7Yk2f1s8Zb6Wn4LrTqE5uJcHaGiKoMxNyU"}),
-		Settings: list("by name", 0, operations.ReportSSHSetting{Keyword: "passwordauthentication", Value: "yes"}, operations.ReportSSHSetting{Keyword: "permitrootlogin", Value: "yes"})}
+		Accounts: reported("by name", 0, operations.ReportSSHAccount{User: "deploy", UID: &uid, Shell: "/bin/bash", AuthorizedKeys: 2}, operations.ReportSSHAccount{User: "root", Shell: "/bin/bash", AuthorizedKeys: 1, PrivateKeys: 1}),
+		Keys:     reported("by kind, user and file", 0, operations.SSHKeyView{Kind: "authorized", User: "deploy", Path: "/home/deploy/.ssh/authorized_keys", Line: 1, KeyType: "ssh-ed25519", Bits: 256, Fingerprint: "SHA256:pX9dQ0m3v7Yk2f1s8Zb6Wn4LrTqE5uJcHaGiKoMxNyU", Comment: "alice@laptop", LastLogin: &operations.SSHKeyLastLogin{HostUs: (now - 9000) * 1e6}}, operations.SSHKeyView{Kind: "host", Path: "/etc/ssh/ssh_host_ed25519_key.pub", KeyType: "ssh-ed25519", Bits: 256, Fingerprint: "SHA256:aB3dQ0m3v7Yk2f1s8Zb6Wn4LrTqE5uJcHaGiKoMxNyU"}),
+		Settings: reported("by name", 0, operations.ReportSSHSetting{Keyword: "passwordauthentication", Value: "yes"}, operations.ReportSSHSetting{Keyword: "permitrootlogin", Value: "yes"})}
 	from := now - 25*86400
 	r.Logins = &operations.AuthEventsSummary{}
 	fill(reflect.ValueOf(r.Logins).Elem(), "x")
 	r.Logins.SinceUnix, r.Logins.SessionsAtUnix, r.Logins.Coverage.CompleteFromUnix = now-30*86400, now-9600, &from
 	r.Logins.Counts = map[string]int64{"login": 214, "login_failed": 18342, "sudo": 77}
 	r.Logins.SessionsTruncated, r.Logins.LastLoginsTruncated, r.Logins.HiddenNameFailures = false, false, 12
-	as := list("by kind and name", 0, operations.ReportEntry{Kind: "cron", Name: "backup", Path: "/etc/cron.d/backup", Line: 2, User: "root", Trigger: "schedule", Schedule: "17 3 * * *", Enabled: true}, operations.ReportEntry{Kind: "systemd", Name: "shop.service", Path: "/etc/systemd/system/shop.service", User: "deploy", Trigger: "boot", Enabled: true, Flags: []string{"not_from_package"}})
+	as := reported("by kind and name", 0, operations.ReportEntry{Kind: "cron", Name: "backup", Path: "/etc/cron.d/backup", Line: 2, User: "root", Trigger: "schedule", Schedule: "17 3 * * *", Enabled: true}, operations.ReportEntry{Kind: "systemd", Name: "shop.service", Path: "/etc/systemd/system/shop.service", User: "deploy", Trigger: "boot", Enabled: true, Flags: []string{"not_from_package"}})
 	r.Autostart = &as
-	r.Containers = &operations.ReportContainers{Images: 6, ReportList: list("running ones first, then by name", 0,
+	r.Containers = &operations.ReportContainers{Images: 6, ReportList: reported("running ones first, then by name", 0,
 		operations.ReportContainer{Runtime: "docker", Name: "shop-web", Image: "registry.example/shop/web:2.14", State: "running", User: "1000", Ports: []string{"0.0.0.0:8080->80/tcp"}},
 		operations.ReportContainer{Runtime: "docker", Name: "traefik", Image: "traefik:v3.2", State: "running", Privileged: true, Ports: []string{"0.0.0.0:443->443/tcp"}, Flags: []string{"privileged"}})}
 	var env []operations.ReportEnvVar
 	for _, n := range []string{"DATABASE_URL", "HOME", "HTTP_PROXY", "LANG", "PATH", "SENTRY_RELEASE", "SHELL", "USER"} {
 		env = append(env, operations.ReportEnvVar{Name: n, Processes: len(n), Files: len(n) % 3})
 	}
-	ev := list("by name", 0, env...)
+	ev := reported("by name", 0, env...)
 	r.Environment = &ev
-	r.History = &operations.ReportHistory{Users: list("by user", 0, storage.CommandHistoryUse{Username: "deploy", Shell: "bash", Commands: 1240, LastUnix: now - 9000}, storage.CommandHistoryUse{Username: "root", Shell: "bash", Commands: 388})}
-	pr := list("by name", 0, operations.ReportProcess{Name: "nginx", User: "www-data", Count: 8}, operations.ReportProcess{Name: "postgres", User: "postgres", Count: 14}, operations.ReportProcess{Name: "sshd", User: "root", Count: 2})
+	r.History = &operations.ReportHistory{Users: reported("by user", 0, storage.CommandHistoryUse{Username: "deploy", Shell: "bash", Commands: 1240, LastUnix: now - 9000}, storage.CommandHistoryUse{Username: "root", Shell: "bash", Commands: 388})}
+	pr := reported("by name", 0, operations.ReportProcess{Name: "nginx", User: "www-data", Count: 8}, operations.ReportProcess{Name: "postgres", User: "postgres", Count: 14}, operations.ReportProcess{Name: "sshd", User: "root", Count: 2})
 	r.Processes = &pr
 	items := func(src string, total, n int, f func(int) (string, string)) *operations.ReportItems {
 		out := &operations.ReportItems{}
@@ -101,9 +101,9 @@ func TestSamples(t *testing.T) {
 	// The same with commands and values.
 	open, text := *r, func(v string) *string { return &v }
 	open.Commands, open.Values, open.MaskedValues = true, true, 3
-	op := list("by name", 0, operations.ReportProcess{Name: "nginx", User: "www-data", Count: 8, Command: "nginx: worker process"},
+	op := reported("by name", 0, operations.ReportProcess{Name: "nginx", User: "www-data", Count: 8, Command: "nginx: worker process"},
 		operations.ReportProcess{Name: "node", User: "deploy", Count: 2, Command: "node server.js --port 3000 --session-secret [redacted]"})
-	oe := list("by name", 0, operations.ReportEnvVar{Name: "DATABASE_URL", Value: text("[redacted]"), Processes: 2, Files: 1},
+	oe := reported("by name", 0, operations.ReportEnvVar{Name: "DATABASE_URL", Value: text("[redacted]"), Processes: 2, Files: 1},
 		operations.ReportEnvVar{Name: "LANG", Value: text("C.UTF-8"), Processes: 41}, operations.ReportEnvVar{Name: "LANG", Value: text("en_US.UTF-8"), Processes: 3, Files: 1})
 	open.Processes, open.Environment = &op, &oe
 	save("commands-and-values", &open)
@@ -140,7 +140,7 @@ func TestSamples(t *testing.T) {
 		miss = append(miss, s)
 	}
 	h2.ArchivedAtUnix, h2.ArchivedBy = now-86400, "alice"
-	none := list[operations.AlertView]("the last seen first", 0)
+	none := reported[operations.AlertView]("the last seen first", 0)
 	save("half-empty", &operations.HostReport{SchemaVersion: 1, GeneratedAtUnix: now, GeneratedBy: "victor", Host: h2, Sections: miss, SSH: r.SSH, Alerts: &none})
 
 	hr := &operations.HostReport{}

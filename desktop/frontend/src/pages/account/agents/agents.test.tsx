@@ -57,6 +57,8 @@ const pat = (over: Partial<AccountPAT>): AccountPAT => ({
     token_id: "pat_abc",
     name: "laptop",
     scopes: ["hosts:read"],
+    scopes_enforced: true,
+    all_projects: true,
     created_at: "2026-12-01T00:00:00Z",
     expires_at: "2099-01-01T00:00:00Z",
     revoked: false,

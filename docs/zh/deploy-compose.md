@@ -27,13 +27,15 @@
 
 ## 快速开始
 
-需要 Docker 和 Compose 插件（用 `docker compose version` 检查），以及 `openssl`。先取得与你要运行的版本对应的
-`deploy/` 目录，里面有 Compose 文件、相关配置和 Grafana 仪表盘：
+需要 Docker 和 Compose 插件（用 `docker compose version` 检查），以及 `openssl`。先下载最新版本的压缩包，
+里面有写明版本号的 Compose 文件、相关配置和 Grafana 仪表盘：
 
 ```bash
-git clone --depth 1 --branch v2.0.0 https://github.com/WangYihang/Platypus
-cd Platypus/deploy/compose
+curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/platypus-compose.tar.gz | tar -xz
+cd platypus/compose
 ```
+
+要安装指定的版本（v2.1.0 或更新），把地址里的 `latest/download` 换成 `download/<version>`。
 
 1. 写配置。复制示例文件，至少设置 `PLATYPUS_EXTERNAL_ADDR`，也就是 agent 连接的 `host:port`。
    它会写进服务端的 TLS 证书和每一个安装链接。
@@ -50,8 +52,8 @@ cd Platypus/deploy/compose
    sudo chown 65532:65532 secrets/ca.kek
    ```
 
-   现在就备份这个文件，不要和数据卷的备份放在一起（见[下文](#备份和恢复)）。没有它，CA 私钥就没了，
-   所有已注册的 agent 也跟着失效。
+   没有这个文件，CA 私钥就没了，所有已注册的 agent 也跟着失效。[备份](backup.md)里包含它；
+   第一次备份之前，请在别的地方保存一份副本。
 
 3. 启动，并等到状态变为健康：
 
@@ -109,7 +111,7 @@ cd Platypus/deploy/compose
 ## 沿用简易 Compose 文件的数据
 
 [安装](install.md#docker-compose)里有一种更简单的方式：只用一个简易的 Compose 文件
-`deploy/compose/quick/compose.yaml`，不需要下载源码。那种方式由服务端自己生成 KEK，放在 `platypus_platypus_key` 卷里，和数据在同一台机器上。
+`compose.yaml`。那种方式由服务端自己生成 KEK，放在 `platypus_platypus_key` 卷里，和数据在同一台机器上。
 本文的配置使用相同的项目名和数据卷，所以会接着用那里的数据。这时不要执行第 2 步生成新的 KEK，
 而是把原来的带过来（`<folder>` 是 `compose.yaml` 所在的目录）：
 
@@ -172,14 +174,19 @@ secrets:
 
 ## 升级
 
-1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，并[备份](#备份和恢复)数据卷。
-2. 换成新版本的 `deploy/` 目录，因为配置和仪表盘可能有变化。`.env`、`secrets/` 和你自己的
-   `docker-compose.override.yml` 不在 Git 里，会原样保留：
+最简单的是在这个目录里运行[一条命令](upgrading.md#用一条命令升级)：它会备份、升级，新版本启动不了时自动退回。
+它只修改 `.env` 里的 `PLATYPUS_VERSION`，所以更新日志说明 Compose 文件有变化时，还要做第 2 步。手动升级的步骤：
+
+1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，并[备份](backup.md)服务端。
+2. 在这个目录里，把新版本的压缩包解压到旧文件上。Compose 文件、`config/` 和仪表盘会被替换，
+   你在其中做的修改也会丢失；`.env`、`secrets/ca.kek` 和你自己的 `docker-compose.override.yml` 会原样保留：
 
    ```bash
-   git fetch --depth 1 origin tag <new version>
-   git checkout <new version>
+   curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/platypus-compose.tar.gz | tar -xz -C ../..
    ```
+
+   如果你按 v2.0.0 的说明使用 Git 仓库，请改为运行 `git fetch --depth 1 origin tag <new version>` 和
+   `git checkout <new version>`。
 
 3. 把 `.env` 里的 `PLATYPUS_VERSION` 改成新的标签，然后运行：
 
@@ -199,8 +206,8 @@ secrets:
 
 ## 备份和恢复
 
-数据卷叫 `platypus_platypus_data`（Compose 项目名是 `platypus`），KEK 是 `secrets/ca.kek`。
-两者的备份必须放在**不同**的地方。命令见[升级服务端](upgrading.md#备份docker-compose)。
+`platypus-server backup` 在服务端运行时，把数据和 KEK 写进一个加密的文件，`restore` 再把它们放回去。
+在 Compose 里怎么用，以及每晚自动备份的脚本，见[备份和恢复服务端](backup.md)。
 
 ## 可观测性 profile
 

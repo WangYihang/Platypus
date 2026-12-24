@@ -18,6 +18,7 @@
         "neighbours": "Neighbours",
         "services": "Services",
         "backups": "Backups",
+        "vulnerabilities": "Known vulnerabilities",
         "metrics": "Usage (CPU, memory, disks, network)"
     },
     "compare": {
@@ -103,7 +104,28 @@
         },
         "processOrFile": "Process or file",
         "appliesTo": "Applies to",
-        "noTag": "None of these hosts has a tag"
+        "noTag": "None of these hosts has a tag",
+        "fact": {
+            "Operating system": "Operating system",
+            "Platform": "Platform",
+            "Platform version": "Platform version",
+            "Kernel": "Kernel",
+            "Architecture": "Architecture",
+            "Time zone": "Time zone",
+            "CPU": "CPU",
+            "CPU cores": "CPU cores",
+            "Memory": "Memory",
+            "GPU": "GPU",
+            "Machine type": "Machine type",
+            "Chassis": "Chassis",
+            "Vendor": "Vendor",
+            "Product": "Product",
+            "BIOS vendor": "BIOS vendor",
+            "BIOS version": "BIOS version",
+            "Agent version": "Agent version",
+            "Agent commit": "Agent commit",
+            "Agent runs as": "Agent runs as"
+        }
     },
     "findHost": "Find a host",
     "search": {

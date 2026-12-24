@@ -46,7 +46,7 @@
 权限（capability）是一组固定的、数量不多的项目，定义在 `internal/pluginbundle/manifest.go`：
 
 ```
-log         kv          sysinfo     exec        fs.read
+log         kv          sysinfo     exec        commands    fs.read
 fs.write    net.http    process     net.dial    net.listen
 ```
 
@@ -131,6 +131,21 @@ FIFO、套接字和设备会被拒绝，错误是 `not_regular_file`。
 硬件的采集插件（`sys-hardware-linux`）可以运行 `smartctl`。它实际只会运行 `smartctl --json=c -H -A -i -n standby DEVICE`，
 设备来自它自己列出的主机磁盘。但**权限针对的是程序，不是参数**：`smartctl -s off` 会关闭磁盘的 SMART，
 另一些参数会启动检测或修改磁盘的设置。
+
+[Web 服务器](WEB_SERVERS.md)插件读取可能含有密码的 `/etc/nginx` 和 `/etc/caddy`，只返回其中的名称、地址和路径。
+它和[数据库](DATABASES.md)插件都不使用 `exec`，它们要求的是固定命令。
+
+## 固定命令（`commands`）
+
+`capabilities.commands` 列出完整的命令行，以及用户和时间限制。插件只能说出命令的名称，不能修改或添加任何内容。
+安装之前，每条命令显示为一行；升级时如果改动了某一条，需要重新批准。它不包括 `exec`，只适用于 Linux agent（[设计](../design/fixed-commands.md)）。
+
+- 程序，以及通往它的每个目录和链接，都必须属于 root，并且其他人不能写入。agent 启动的就是它检查过的文件。
+  set-user-id 程序会被拒绝；对于脚本，还会检查它的解释器。
+- 命令没有终端，没有输入，环境变量只有 `PATH`、`LC_ALL=C` 和 `HOME=/dev/null`。
+- 要以另一个用户运行，agent 必须以 root 运行。
+
+仍然要阅读这些命令：带有有害脚本的 `sh -c` 也是固定命令，而且插件能看到全部输出。
 
 登录的采集插件（`sys-logins-linux`，必装的系统插件）可以运行 `/usr/bin/journalctl` 和 `/bin/journalctl`。
 agent 以 root 运行时，它们能读取整个系统日志，而不只是插件要查询的 sshd、sudo 和 su 的条目。
@@ -240,9 +255,11 @@ agent 自己固定公钥时（见上文），对新的 key id 仍是第一次使
   安装时算出的变化必须与它一致。批量升级和批量安装必须带有 digest，所以为一台主机做的批准，不会扩大另一台变化不同的主机的权限；
   那些主机返回 `needs_approval`，什么也不会收到。
 - 每次升级都先进行上面的发布者检查。
-- **系统插件是例外**：服务端核对插件时直接升级它们，不需要批准（管理员信任这个构建，也就信任了它们）。
+- **每台主机都有的系统插件是例外**：服务端核对插件时直接升级它们，不需要批准（管理员信任这个构建，也就信任了它们）。
   如果这样的升级扩大了系统插件的权限范围，服务端会在日志里写入警告，并记录一条活动 `plugin.system.scope_widened`
   （操作者为 `system:reconcile`），内容是变化。
+- [由管理员选择安装的系统插件](USERS.md#服务端自带的插件)不是例外。只有新版本声明的权限不比原来多时，服务端核对时才会升级它，
+  并保留原来授予的权限。v2.0.0 之前的 agent 不会说明已安装的版本声明了什么，它会得到新版本，权限仍是原来授予的那些。其他情况都要像上面那样等待批准。
 
 网页界面从不自己发送 `confirm_scope_change`：升级、安装和批量操作的对话框会显示服务端给出的变化，
 等管理员勾选下面的复选框以后，才发送批准和那种变化的 digest。批量操作的对话框对每个 digest 询问一次，适用于 digest 相同的主机。

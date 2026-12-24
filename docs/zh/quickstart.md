@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/in
 
 装到的是 2.0.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
-脚本会从最新的 v2 版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
+脚本会从最新的 v2 正式版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
 macOS，amd64 或 arm64），用该版本的 `checksums.txt` 核对 sha256；如果装有
 OpenSSL 3，还会用项目公钥验证 `checksums.txt` 的 Ed25519 签名，最后安装到
 `/usr/local/bin`。没有 OpenSSL 3 时（macOS 自带的是 LibreSSL）仍会安装，但会在结尾给出
@@ -43,6 +43,7 @@ platypus-server
   写进日志时只有地址，没有密钥。
 
 打开链接，接受自签名证书，创建第一个管理员。管理员创建以后，这个密钥就失效了。
+如果是把已有的服务端搬到这里，请改为[从备份恢复](backup.md#在网页里恢复)。
 
 网页界面按宽度 1280 px 以上的窗口设计。在更窄的窗口和手机上，每个页面都能打开，较宽的表格在自己的框内横向滚动。
 
@@ -106,7 +107,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - 不要把 KEK 和数据放在一起（`install` 已经这样做了）：同时拿到数据目录和 `ca.kek` 的人，能解开
   所有 CA 私钥。直接运行 `platypus-server` 时，KEK 在 `./data/ca.kek`，日志里会有警告
   （`ca_kek_in_data_dir`）。
-- [备份](upgrading.md#备份和恢复)数据，KEK 要另外单独备份。
+- 用一条命令[备份服务端](backup.md)，并把备份的密码保存在别的地方。
 - 如果前面有终止 TLS 的反向代理，见[配置参考](configuration.md)里的 `--listen-plain`；指标和
   健康检查见[可观测性](observability.md)。
 

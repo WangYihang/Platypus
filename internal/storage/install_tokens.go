@@ -135,7 +135,7 @@ func (r *InstallDownloadTokenRepo) Create(ctx context.Context, t *InstallDownloa
 	if t.AutoApprove {
 		autoApprove = 1
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO install_download_tokens (
 			download_id, secret_hash, project_id, issued_by_user,
 			issued_at, expires_at, target_os, target_arch,
@@ -199,11 +199,9 @@ func (r *InstallDownloadTokenRepo) ListByProject(ctx context.Context, projectID 
 		func(t *InstallDownloadToken) []string { return []string{timeKey(t.IssuedAt), t.DownloadID} })
 }
 
-// installTokenRejection says why a token cannot be used, or that it can
+// Rejection says why the token cannot be used, or that it can
 // (InstallOutcomeSuccess).
-func installTokenRejection(
-	t *InstallDownloadToken, secret []byte, now time.Time,
-) InstallTokenOutcome {
+func (t *InstallDownloadToken) Rejection(secret []byte, now time.Time) InstallTokenOutcome {
 	switch {
 	case subtle.ConstantTimeCompare(sha256Sum(secret), t.SecretHash) != 1:
 		return InstallOutcomeInvalidSecret
@@ -291,7 +289,7 @@ func (r *InstallDownloadTokenRepo) TryConsume(
 	if err != nil {
 		return nil, "", err
 	}
-	if outcome := installTokenRejection(t, secret, now); outcome != InstallOutcomeSuccess {
+	if outcome := t.Rejection(secret, now); outcome != InstallOutcomeSuccess {
 		return t, outcome, nil
 	}
 	consumed, err := consumeInstallDownloadTx(

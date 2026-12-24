@@ -11,24 +11,34 @@ const (
 	needAgentCert = "agent certificate" // no user gets in
 	needSignedIn  = "signed in"
 	needPerson    = "a person" // signed in, not with an access token
+	needFullAdmin = "a person who is an administrator"
 )
 
 // routeRules says what each route needs: a line for the need, then the
 // routes that need it. A new route fails TestEveryRouteHasARule until it
 // is here, and TestRoutesNeedTheirPermission checks that the line is true.
 // Permissions are those of docs/permissions.md. A caller needs all of
-// those in a line; after "everywhere", also the admin role on the server.
+// those in a line; after "everywhere", also the admin role on the server, and
+// after "a person" no access token will do.
 const routeRules = `
 nothing
 	GET /
 	GET /api/v1/agent/link
+	GET /api/v1/admin/backup/download/:key
 	POST /api/v1/agents/enroll
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
+	POST /api/v1/auth/cli-codes/exchange
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
 	GET /api/v1/install/:token
+	DELETE /api/v1/setup/restore
+	GET /api/v1/setup/restore
+	POST /api/v1/setup/restore
+	POST /api/v1/setup/restore/confirm
+	PUT /api/v1/setup/restore/part
+	POST /api/v1/setup/restore/unlock
 	GET /api/v1/tunnels/:id/ws
 	GET /api/v1/version
 	GET /assets/*filepath
@@ -42,6 +52,9 @@ nothing
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 signed in
+	POST /api/v1/access/check
+	GET /api/v1/access/levels
+	GET /api/v1/access/schema.json
 	GET /api/v1/account/access
 	GET /api/v1/account/mcp
 	GET /api/v1/account/pat
@@ -66,10 +79,26 @@ signed in
 	POST /api/v1/ws/ticket
 	GET /notify
 a person
+	POST /api/v1/account/cli-codes
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
+	PUT /api/v1/account/pat/:tid
+	POST /api/v1/account/pat/:tid/secret
+	DELETE /api/v1/account/pat/:tid/old_secret
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
+	GET /api/v1/account/second-factor
+	PUT /api/v1/account/second-factor
+	POST /api/v1/account/second-factor/new
+	POST /api/v1/account/second-factor/recovery-codes
+	POST /api/v1/account/second-factor/remove
+a person who is an administrator
+	GET /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file
+	DELETE /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file/link
+a person admin:users
+	POST /api/v1/users/:id/second-factor/remove
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -91,7 +120,12 @@ admin:roles
 	DELETE /api/v1/admin/roles/:slug
 	GET /api/v1/admin/roles/:slug
 	PATCH /api/v1/admin/roles/:slug
+	PUT /api/v1/admin/roles/:slug
 admin:settings
+	GET /api/v1/admin/backup
+	GET /api/v1/admin/new-version
+	POST /api/v1/admin/new-version/:version/hide
+	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
@@ -106,6 +140,9 @@ admin:users
 	PATCH /api/v1/users/:id
 	GET /api/v1/users/roles
 alerts:ack
+	POST /api/v1/projects/:pid/alert_mutes
+	DELETE /api/v1/projects/:pid/alert_mutes/:id
+	PATCH /api/v1/projects/:pid/alert_mutes/:id
 	POST /api/v1/projects/:pid/alerts/acknowledge
 alerts:manage
 	GET /api/v1/projects/:pid/alert_channels
@@ -125,6 +162,7 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs
 	GET /api/v1/projects/:pid/hosts/:hid/disk-space
 	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
@@ -171,12 +209,25 @@ hosts:enroll
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
+	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/start
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/stop
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
+	POST /api/v1/projects/:pid/package_updates/check
+	POST /api/v1/projects/:pid/package_updates/install
+	GET /api/v1/projects/:pid/script_hosts
+	GET /api/v1/projects/:pid/scripts
+	POST /api/v1/projects/:pid/scripts
+	DELETE /api/v1/projects/:pid/scripts/:id
+	GET /api/v1/projects/:pid/scripts/:id
+	PATCH /api/v1/projects/:pid/scripts/:id
+	POST /api/v1/projects/:pid/scripts/:id/run
 	POST /api/v1/projects/:pid/dispatch
 	POST /api/v1/projects/:pid/hosts/:hid/control-proof/rotate
 hosts:logs
@@ -192,6 +243,7 @@ hosts:manage
 hosts:read
 	GET /api/v1/projects/:pid/agent_upgrades/summary
 	GET /api/v1/projects/:pid/agents/:agent_id/sys
+	GET /api/v1/projects/:pid/alert_mutes
 	GET /api/v1/projects/:pid/alert_rules
 	GET /api/v1/projects/:pid/alerts
 	GET /api/v1/projects/:pid/alerts/:id
@@ -313,6 +365,8 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
 	GET /api/v1/projects/:pid/problems
+	GET /api/v1/projects/:pid/vulnerabilities
+	GET /api/v1/projects/:pid/vulnerabilities/hosts
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -325,6 +379,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/backups/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/vulnerabilities/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
@@ -359,6 +414,7 @@ projects:pki
 projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
+	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/roles
 	GET /api/v1/projects/:pid/tunnel_policy
 	GET /api/v1/projects/:pid/tunnels
@@ -372,6 +428,8 @@ projects:settings
 	PATCH /api/v1/projects/:pid
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
+	PUT /api/v1/projects/:pid/hosts/:hid/relay
+	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id
@@ -380,8 +438,11 @@ recordings:read
 	GET /api/v1/projects/:pid/recordings
 	GET /api/v1/projects/:pid/recordings/:id
 	GET /api/v1/projects/:pid/recordings/:id/cast
+recordings:read recordings:read-input
+	GET /api/v1/projects/:pid/recordings/:id/cast_with_input
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
+	GET /api/v1/projects/:pid/agents/:agent_id/plugin_reports
 	GET /api/v1/projects/:pid/hosts/:hid/listeners
 	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info
@@ -449,6 +510,8 @@ inventory:read
 	list_host_neighbours
 	list_network_machines
 	list_problems
+	list_vulnerabilities
+	list_vulnerability_hosts
 	list_inventory_changes
 	list_host_hardware
 	list_backup_check_hosts
@@ -480,6 +543,7 @@ inventory:refresh
 	refresh_host_hardware
 	refresh_host_backups
 	refresh_host_services
+	refresh_host_vulnerabilities
 	refresh_host_network_security
 	refresh_host_package_audit
 	refresh_host_ssh_audit
@@ -511,9 +575,12 @@ func parseRules(t *testing.T, rules string) map[string]string {
 // routeBodies are the bodies of routes that refuse {} before they look at
 // the caller.
 var routeBodies = map[string]string{
+	"POST /api/v1/admin/backup/file/link":                                            `{"account_password":"` + accountPassword + `"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade":         `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
 	"POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin":                          `{"plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/package_updates/install":                             `{"check_id":"c"}`,
+	"PATCH /api/v1/projects/:pid/scripts/:id":                                        `{"revision":1,"name":"x"}`,
 	"POST /api/v1/projects/:pid/tunnels":                                             `{"host":"host-here","mode":"ports"}`,
 }

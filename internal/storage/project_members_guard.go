@@ -50,7 +50,7 @@ func (r *ProjectRepo) RemoveMemberKeepAdmin(ctx context.Context, projectID, user
 // the admin role from projectID's last admin: userID is an admin, no
 // other member is, and newRole (nil: removal) is not an admin role.
 func (r *ProjectRepo) keepAdmin(ctx context.Context, projectID, userID, adminPerm string, newRole *user.Role, write func(*sql.Tx) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

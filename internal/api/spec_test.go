@@ -40,11 +40,8 @@ var internalRoutes = map[string]string{
 	"GET /v1/artifacts/:os/:arch/*ref":    "only agents and install scripts call it",
 	"GET /api/v1/install/:token":          "an install script, for a shell",
 	"GET /notify":                         "WebSocket of the web UI",
-	"GET " + terminalPath:                 "WebSocket of the web UI's terminal",
 	"POST /api/v1/auth/refresh":           "always 410: tells old clients that it is gone",
 }
-
-const terminalPath = "/api/v1/projects/:pid/agents/:agent_id/terminal/ws"
 
 // mountServer mounts every route the server has.
 func mountServer(t *testing.T) *gin.Engine {
@@ -55,7 +52,7 @@ func mountServer(t *testing.T) *gin.Engine {
 	RegisterWebSocketRoutes(r, NewAuth(), NewNotifyHub(nil, nil))
 	RegisterV2AgentEnrollRoute(r, &EnrollV2Handler{})
 	RegisterV2AgentLinkRoute(r, &AgentLinkHandler{})
-	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, nil, mcpserver.Options{})
+	RegisterMCPRoutes(r, core.NewAgentLinkService(), f.RBAC, mcpserver.Options{})
 	core.RegisterDistributorRoutes(r, core.DistributorArgs{})
 	webui.RegisterRoutes(r)
 	return r
@@ -76,6 +73,9 @@ var ownNames = map[string]string{
 	"install_marketplace_plugin": "install_plugin with a build of the marketplace",
 	"install_system_plugin":      "install_plugin with a build of the server",
 	"update_project":             "no operation of its own: each setting has one",
+	"replace_role":               "update_role with a document",
+	"get_access_schema":          "no operation",
+	"get_access_levels":          "no operation",
 	"lookup_ip":                  "no operation",
 	"fs_write":                   "fs_upload without a transfer entry",
 	"fs_upload_start":            "a step of fs_upload in parts",

@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -108,6 +109,8 @@ type Scope struct {
 	// caller's global role (authz.Resource.Server). Project, when set
 	// too, only names the project the call is about.
 	Server bool
+	// Session: a token may not do it (authz.Resource.Session).
+	Session bool
 	// Grants name what the call hands out or acts over; the caller
 	// must hold all of it (authz.Resource.Grants).
 	Grants *GrantRef
@@ -167,6 +170,14 @@ type Call struct {
 	// *storage.ResumableJobSchedule, *storage.TerminalRecording) or
 	// Scope.BulkTask (*storage.BulkTask).
 	Object any
+	// taskAction is what the bulk task of Scope.BulkTask needs.
+	taskAction authz.Action
+	// alsoNeeds, which Run adds to, is asked again with the operation's own
+	// right when it writes (checkWrites).
+	alsoNeeds []need
+	// rightsUsed, when Run sets it, says that the call has written and may
+	// finish, although that changed the caller's own rights.
+	rightsUsed bool
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
 	// fullCommand is set by keepCommand.
@@ -210,6 +221,25 @@ func (c *Call) setMeta(k string, v any) {
 		c.Meta = map[string]any{}
 	}
 	c.Meta[k] = v
+}
+
+// setChange records which entries of a list a change added and removed, as
+// added and removed after prefix.
+func (c *Call) setChange(prefix string, before, after []string) {
+	added, removed := listChanges(before, after)
+	if len(added) > 0 {
+		c.setMeta(prefix+"added", added)
+	}
+	if len(removed) > 0 {
+		c.setMeta(prefix+"removed", removed)
+	}
+}
+
+// listChanges are the entries that only after, and only before has.
+func listChanges(before, after []string) (added, removed []string) {
+	added = slices.DeleteFunc(slices.Clone(after), func(s string) bool { return slices.Contains(before, s) })
+	removed = slices.DeleteFunc(slices.Clone(before), func(s string) bool { return slices.Contains(after, s) })
+	return added, removed
 }
 
 // setAction names the activity row's action.
@@ -336,7 +366,13 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 	}
 	final := func(ctx context.Context, c *Call) (any, error) {
 		req, _ := any(c.Request).(*Req)
+		if spec.SideEffect != ReadOnly {
+			ctx = s.checkWrites(ctx, c)
+		}
 		res, err := run(ctx, c, req)
+		if late, ok := errors.AsType[*refusedWrite](err); ok {
+			return nil, late.err
+		}
 		if err != nil {
 			return nil, err
 		}

@@ -34,10 +34,24 @@ above. A remembered shell that no longer starts is forgotten.
 
 ## Recordings
 
-A recording holds what the terminal showed and what was typed, passwords
-included. Everybody with `recordings:read` in the project can play and
-download it; the built-in roles Viewer, Operator and Admin have it. See
+A recording holds what the terminal showed and what was typed. Everybody with
+`recordings:read` in the project can play and download what it showed; the
+built-in roles Viewer, Operator and Admin have it. See
 [turning recording off and how long recordings are kept](object-storage.md#turning-recording-off-and-retention).
+
+### What was typed
+
+What was typed can hold passwords that the terminal did not show, so it has a
+permission of its own, `recordings:read-input`. By default only Admin has it, and
+you can give it to other roles and tokens. It covers all recordings, old ones too.
+
+Who has it sees **Download with input** beside the normal download. That file is
+complete: in asciinema's format, the lines with `"i"` are the input. The player on
+the page shows the screen only. Each download with input is in the activity log as
+`recording.input_read`, and so is one that was refused.
+
+In the API, `GET .../recordings/{id}/cast` is the screen, for everybody, and
+`GET .../recordings/{id}/cast_with_input` the complete file.
 
 ## Sending files with rz and sz
 

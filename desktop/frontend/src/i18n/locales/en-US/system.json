@@ -406,7 +406,15 @@
             "label": "Restart",
             "needed": "Needed",
             "notNeeded": "Not needed",
-            "running": "Running: {{kernel}}."
+            "running": "Running: {{kernel}}.",
+            "reason": {
+                "The system asks for it.": "The system asks for it.",
+                "The system does not ask for it.": "The system does not ask for it.",
+                "The running kernel could not be read.": "The running kernel could not be read.",
+                "A newer kernel is installed than the one that runs.": "A newer kernel is installed than the one that runs.",
+                "The newest installed kernel runs. Services may still use old libraries.": "The newest installed kernel runs. Services may still use old libraries.",
+                "The running kernel is not among the installed ones.": "The running kernel is not among the installed ones."
+            }
         },
         "automatic": {
             "label": "By itself",

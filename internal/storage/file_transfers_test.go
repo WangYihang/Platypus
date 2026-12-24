@@ -3,8 +3,10 @@ package storage_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -144,6 +146,19 @@ func TestFileTransfers_FinishWithError(t *testing.T) {
 	}
 	if got.Status != storage.TransferStatusFailed || got.ErrorMessage != "permission denied" {
 		t.Fatalf("got status=%q err=%q", got.Status, got.ErrorMessage)
+	}
+
+	// The text can come from the host, as long as it likes.
+	if err := db.FileTransfers().Finish(ctx, tr.ID,
+		storage.TransferStatusFailed, 100, 100, "a\x00"+strings.Repeat("é", 1<<20), time.Now().UTC()); err != nil {
+		t.Fatalf("Finish: %v", err)
+	}
+	got, err = db.FileTransfers().Get(ctx, tr.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if n := len(got.ErrorMessage); n < 4000 || n > 4096 || !strings.HasPrefix(got.ErrorMessage, "a\uFFFDé") || !utf8.ValidString(got.ErrorMessage) {
+		t.Errorf("stored %d bytes: %.20q", n, got.ErrorMessage)
 	}
 }
 
@@ -338,4 +353,35 @@ func itoaInt(n int) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
+}
+
+func TestFileTransfers_Resume(t *testing.T) {
+	db := newTestDB(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "prod", "Production", admin)
+	repo, ctx := db.FileTransfers(), context.Background()
+	tr := newRunningTransfer(proj.ID, "host-1", admin.ID)
+	tr.SourceMtimeNS = 5
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Finish(ctx, tr.ID, storage.TransferStatusFailed, 700, 700, "broke", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Resume(ctx, tr.ID, 600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.Get(ctx, tr.ID)
+	if err != nil || got.Status != storage.TransferStatusRunning || got.BytesTransferred != 600 || got.WireBytes != 600 ||
+		got.ErrorMessage != "" || got.FinishedAt != nil || got.SourceMtimeNS != 5 {
+		t.Errorf("transfer = %+v, %v", got, err)
+	}
+	if err := repo.ForbidResume(ctx, tr.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{tr.ID, "none"} {
+		if err := repo.Resume(ctx, id, 600); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("Resume(%s) = %v; want ErrNotFound", id, err)
+		}
+	}
 }

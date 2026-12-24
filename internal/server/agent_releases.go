@@ -139,20 +139,14 @@ func outdated(ctx context.Context, store artifact.Store, channel, where string) 
 // nil and why downloads are not possible.
 func releaseClient(cfg *config.Options) (*releases.Client, string) {
 	hint := "publish agent binaries under " + cfg.ReleasesDir() + " (task release:dev) and restart the server"
-	if cfg.ReleaseURL == "" || cfg.ReleaseURL == "off" {
-		return nil, "release downloads are off (--release-url); " + hint
-	}
 	if version.IsDev(version.Version) {
 		return nil, "dev build " + version.Version + " has no GitHub Release to download from; " + hint
 	}
-	key, err := releases.ParsePublicKey(releases.PublicKey)
+	client, err := releases.ClientFor(cfg.ReleaseURL, version.Repo, version.Version)
 	if err != nil {
-		return nil, "this build has no release signing key to verify downloads with; " + hint
+		return nil, err.Error() + "; " + hint
 	}
-	return &releases.Client{
-		URL: releases.ReleaseURL(cfg.ReleaseURL, version.Repo, version.Version),
-		Key: key,
-	}, ""
+	return client, ""
 }
 
 // startGeo points the ip2region lookup at <data-dir>/geo and fills it:

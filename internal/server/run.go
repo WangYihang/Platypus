@@ -9,22 +9,26 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/ingress"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/internal/vulnerabilities"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
@@ -35,6 +39,7 @@ const shutdownSlack = 10 * time.Second
 // Run runs the server until it is told to stop. cfg was checked. What
 // keeps the server from starting ends the process.
 func Run(cfg *config.Options) {
+	env := os.Environ() // before ConfigureKEK adds the key
 	// JSON to stdout, plus the rotating --log-file when one is set.
 	logFileErr := log.Init(cfg.LogFileConfig())
 	hostname, _ := os.Hostname()
@@ -162,7 +167,8 @@ func Run(cfg *config.Options) {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl)
+	restores := backup.NewIncoming(cfg)
+	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl, restores)
 	if _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
@@ -177,7 +183,12 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
+	cl.elector.Add("vulnerabilities", vulnerabilities.NewUpdater(db, settingsReg, notify.NewFetchClient("", allowed, 30*time.Minute),
+		filepath.Join(cfg.DataDir, "vulnerabilities"), log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
+	newVersions := &releaseCheck{db: db, settings: settingsReg, releaseURL: cfg.ReleaseURL, running: version.Version, now: time.Now}
+	cl.elector.Add("release-check", newVersions.Run)
 	cl.Start(ctx, rest)
 
 	httpSrv := &http.Server{
@@ -208,14 +219,15 @@ func Run(cfg *config.Options) {
 		"external": publicAddr,
 		"data_dir": cfg.DataDir,
 	})
+	recordRestored(restores)
 
-	<-sigCtx.Done()
+	reason := waitForEnd(sigCtx, restores)
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
 	operations.RecordServerEvent(context.Background(), "server.stop", map[string]any{
 		"version": version.Version,
-		"reason":  "signal",
+		"reason":  reason,
 	})
 
 	// The drain: not ready at once, no new agent links, agent
@@ -226,14 +238,30 @@ func Run(cfg *config.Options) {
 	defer cancel()
 	cl.shutdown(shutdownCtx, httpSrv, cfg.ShutdownGrace)
 
-	// Drain in-flight recording summarisers. They run on their own
-	// background contexts (a request-scoped one would be cancelled
-	// before the LLM answers), so without this the process could exit
-	// with a summary half-written.
-	recMgr.Wait()
+	// Summaries and uploads of recordings that are under way. They leave
+	// some of the time for the writes below.
+	end, _ := shutdownCtx.Deadline()
+	recCtx, cancelRec := context.WithDeadline(shutdownCtx, end.Add(-shutdownSlack/2))
+	defer cancelRec()
+	recMgr.Wait(recCtx)
+	if err := db.PermissionUses().Flush(shutdownCtx); err != nil {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	}
 	cl.Close(shutdownCtx)
+	activity.GetRecorder().CloseWithin(shutdownCtx) // writes server.stop and what else is waiting
 	stopRun()
 	log.Success("Server stopped cleanly")
+	finishRestore(sigCtx, db, restores, env)
+}
+
+// waitForEnd returns why the server has to stop.
+func waitForEnd(signaled context.Context, restores *backup.Incoming) string {
+	select {
+	case <-signaled.Done():
+		return "signal"
+	case <-restores.Confirmed():
+		return "restore"
+	}
 }
 
 // openStorage opens the database and finishes what a migration leaves to

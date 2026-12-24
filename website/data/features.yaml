@@ -76,6 +76,8 @@ groups:
           - on: [windows]
             text: Has no load average.
       - { id: hardware, title: See hardware and kernel health, guide: inventory/health.md#hardware, part: information }
+      - { id: databases, title: "Look at PostgreSQL, MySQL, MariaDB and Redis", guide: plugins/DATABASES.md, part: information }
+      - { id: web-servers, title: Look at Nginx and Caddy, guide: plugins/WEB_SERVERS.md, part: information }
       - { id: processes, title: See processes, guide: host-report.md#what-is-in-it, part: information }
       - { id: disks, title: See disk usage, guide: hosts.md#usage, part: information }
       - id: disk-space

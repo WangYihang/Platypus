@@ -8,6 +8,7 @@ import { humanizeError } from "@/lib/humanizeError";
 import { hostnameFromURL } from "@/lib/servers";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 
+import AdminNotices from "./AdminNotices";
 import RunningTasks from "./RunningTasks";
 import { TransfersButton } from "./TransfersDrawer";
 import { useT } from "@/i18n";
@@ -73,6 +74,7 @@ export default function StatusBar() {
                 </span>
             )}
             <span className="ml-auto flex items-center gap-4">
+                <AdminNotices />
                 <RunningTasks />
                 <TransfersButton />
             </span>

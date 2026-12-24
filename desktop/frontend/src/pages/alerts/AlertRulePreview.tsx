@@ -2,28 +2,33 @@ import { Alert } from "@/components/ui/alert";
 import type { AlertKind, AlertRulePreview as Preview } from "@/lib/api";
 import { counted } from "@/lib/nouns";
 import { sentences } from "@/lib/sentence";
+import { kindOf } from "./kinds";
 import { t, useT } from "@/i18n";
 
 const COUNTS = {
     host_offline: "offline",
+    host_indirect: "indirect",
     usage_high: "usage",
     finding_new: "findings",
     host_health: "problems",
     service_failed: "problems",
     backup_problem: "problems",
+    vulnerability_new: "vulnerabilities",
     item_new: "items",
     file_changed: "files",
     ssh_key_added: "keys",
     login_after_failures: "past",
     login_failures: "past",
     oom_kill: "past",
+    machine_changed: "past",
+    script_failed: "scripts",
 } as const satisfies Record<AlertKind, string>;
 
 // summary says what a preview counted, which depends on the kind of rule,
 // and what that means for the alerts to come.
 function summary(kind: AlertKind, p: Preview): { title: string; note: string } {
     const what = COUNTS[kind] ?? "past";
-    const where = p.found > 0 ? t("alerts:preview.onHosts", { hosts: counted(t, "host", p.hosts, p.hosts) }) : "";
+    const where = p.hosts > 0 ? t("alerts:preview.onHosts", { hosts: counted(t, "host", p.hosts, p.hosts) }) : "";
     return { title: t(`alerts:preview.found.${what}`, { count: p.found, where }), note: t(`alerts:preview.note.${what}`) };
 }
 
@@ -35,8 +40,7 @@ export default function AlertRulePreview({ kind, preview: p }: { kind: AlertKind
     return (
         <Alert title={title} data-testid="alert-rule-preview">
             <p>
-                {t("alerts:preview.covers", { count: p.hosts_in_scope })}
-                {t("common:space")}
+                {!kindOf(kind)?.noHost && t("alerts:preview.covers", { count: p.hosts_in_scope }) + t("common:space")}
                 {note}
             </p>
             {p.truncated && (

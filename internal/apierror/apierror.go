@@ -37,19 +37,24 @@ const (
 
 // Codes that say more than a general one, where a client acts on it.
 const (
-	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
-	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
-	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
-	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
-	CodeUnsupportedPlugin        Code = "unsupported_plugin"          // No agent can run this plugin (missing).
-	CodePublisherNotTrusted      Code = "publisher_not_trusted"       // The server does not trust the plugin's publisher (key_id).
-	CodePublisherKeyConflict     Code = "publisher_key_conflict"      // The server knows this key id with another key (key_id).
-	CodeScopeChangeNeedsApproval Code = "scope_change_needs_approval" // The plugin asks for more than before (scope_change).
-	CodeBuildChanged             Code = "build_changed"               // The marketplace now gives other files than those approved (build_sha256).
-	CodeManifestNotSigned        Code = "manifest_not_signed"         // The plugin's signature does not cover plugin.yaml.
-	CodePluginNotInstalled       Code = "plugin_not_installed"        // The host lacks the plugin that does this (plugin_id).
-	CodeUploadPosition           Code = "upload_position"             // The upload is at another place (upload).
-	CodeNoSpace                  Code = "no_space"                    // The host's disk has no room for it.
+	CodeSessionRequired          Code = "session_required"             // An access token cannot do this. Sign in with a password.
+	CodeConfirmationRequired     Code = "confirmation_required"        // The password of the account, or a code of its second factor, is missing or wrong (reason).
+	CodeChangedMeanwhile         Code = "changed_meanwhile"            // Somebody saved it after it was read (If-Match).
+	CodeAlreadyExists            Code = "already_exists"               // The name is taken.
+	CodeAlreadyRunning           Code = "already_running"              // Such a job is running already (active_job_id).
+	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"          // The agent is too old for this plugin or job (missing).
+	CodeUnsupportedPlugin        Code = "unsupported_plugin"           // No agent can run this plugin (missing).
+	CodePublisherNotTrusted      Code = "publisher_not_trusted"        // The server does not trust the plugin's publisher (key_id).
+	CodePublisherKeyConflict     Code = "publisher_key_conflict"       // The server knows this key id with another key (key_id).
+	CodeScopeChangeNeedsApproval Code = "scope_change_needs_approval"  // The plugin asks for more than before (scope_change).
+	CodeBuildChanged             Code = "build_changed"                // The marketplace now gives other files than those approved (build_sha256).
+	CodeManifestNotSigned        Code = "manifest_not_signed"          // The plugin's signature does not cover plugin.yaml.
+	CodePluginNotInstalled       Code = "plugin_not_installed"         // The host lacks the plugin that does this (plugin_id).
+	CodeWouldDelete              Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
+	CodeUploadPosition           Code = "upload_position"              // The upload is at another place (upload).
+	CodeNoSpace                  Code = "no_space"                     // The host's disk has no room for it.
+	CodeSecondFactorRequired     Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
+	CodeSecondFactorSetup        Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
 )
 
 // Info is what a code means to a client.
@@ -65,13 +70,17 @@ var Codes = []Info{
 	{CodeInvalidArgument, http.StatusBadRequest, "no"},
 	{CodeManifestNotSigned, http.StatusBadRequest, "after signing the plugin again"},
 	{CodeUnauthenticated, http.StatusUnauthorized, "after signing in"},
+	{CodeSecondFactorRequired, http.StatusUnauthorized, "with a code; programs use an access token"},
 	{CodeForbidden, http.StatusForbidden, "no"},
 	{CodeSessionRequired, http.StatusForbidden, "after signing in"},
+	{CodeConfirmationRequired, http.StatusForbidden, "with account_password, and code if the answer has a reason"},
+	{CodeSecondFactorSetup, http.StatusForbidden, "after setting one up on the account page"},
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},
 	{CodeCanceled, http.StatusRequestTimeout, "no"},
 	{CodeRequestTimeout, http.StatusRequestTimeout, "yes"},
 	{CodeConflict, http.StatusConflict, "no"},
+	{CodeChangedMeanwhile, http.StatusConflict, "after reading it again"},
 	{CodeAlreadyExists, http.StatusConflict, "no"},
 	{CodeAlreadyRunning, http.StatusConflict, "once that job has ended"},
 	{CodeNeedsAgentUpgrade, http.StatusConflict, "after upgrading the agent"},
@@ -80,6 +89,7 @@ var Codes = []Info{
 	{CodePublisherKeyConflict, http.StatusConflict, "no"},
 	{CodeScopeChangeNeedsApproval, http.StatusConflict, "with the approval"},
 	{CodeBuildChanged, http.StatusConflict, "after reviewing the plugin again"},
+	{CodeWouldDelete, http.StatusConflict, "with delete, if it may be deleted"},
 	{CodeUploadPosition, http.StatusConflict, "from the position in the answer"},
 	{CodeGone, http.StatusGone, "no"},
 	{CodeTooLarge, http.StatusRequestEntityTooLarge, "no"},

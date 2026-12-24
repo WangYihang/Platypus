@@ -14,7 +14,7 @@ var ErrNoHostConflict = errors.New("host does not conflict with that host")
 
 // Why a working host cannot replace another one now.
 var (
-	ErrReplacedOnline = errors.New("the host to replace is online")
+	ErrReplacedOnline = errors.New("the host to replace is online, or was after the new one came")
 	ErrHostInTask     = errors.New("a bulk task is not finished on the host")
 )
 
@@ -60,6 +60,9 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) 
 
 	pending, target, err := conflictPair(ctx, tx, req.ConflictingID, req.TargetID)
 	if err != nil {
+		return nil, err
+	}
+	if err := checkTwin(ctx, tx, pending, target, req.OnlineSince); err != nil {
 		return nil, err
 	}
 	if pending.ApprovalStatus == HostApprovalApproved {

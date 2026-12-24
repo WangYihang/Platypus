@@ -1,0 +1,64 @@
+import { useId } from "react";
+
+import Field from "@/components/Field";
+import OptionSelect from "@/components/OptionSelect";
+import { Input } from "@/components/ui/input";
+import { type Schedule, WEEKDAYS } from "@/lib/api";
+import { weekdayLabel } from "@/lib/schedule";
+import { type T, useT } from "@/i18n";
+
+const everyOptions = (t: T) => [
+    { value: "", label: t("common:schedule.onlyByHand") },
+    { value: "day", label: t("common:schedule.everyDay") },
+    { value: "week", label: t("common:schedule.everyWeek") },
+];
+
+const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
+/** ScheduleFields choose when something runs by itself, or that it does not. */
+export default function ScheduleFields({
+    schedule,
+    had,
+    onChange,
+}: {
+    schedule?: Schedule;
+    /** It has one now, which is lost without a new one. */
+    had: boolean;
+    onChange: (s?: Schedule) => void;
+}) {
+    const t = useT();
+    const zones = useId();
+    const choose = (every: string) => {
+        if (every !== "day" && every !== "week") return onChange(undefined);
+        const { at = "03:00", time_zone = ownZone(), weekday = "monday" } = schedule ?? {};
+        onChange({ every, at, time_zone, ...(every === "week" && { weekday }) });
+    };
+    return (
+        <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("common:schedule.runIt")} hint={had && !schedule ? t("common:schedule.scheduleLost") : undefined}>
+                <OptionSelect aria-label={t("common:schedule.runIt")} value={schedule?.every ?? ""} onChange={choose} options={everyOptions(t)} />
+            </Field>
+            {schedule?.every === "week" && (
+                <Field label={t("common:schedule.on")}>
+                    <OptionSelect
+                        aria-label={t("common:schedule.on")}
+                        value={schedule.weekday ?? ""}
+                        onChange={(d) => onChange({ ...schedule, weekday: d as Schedule["weekday"] })}
+                        options={WEEKDAYS.map((d) => ({ value: d, label: weekdayLabel(d) }))}
+                    />
+                </Field>
+            )}
+            {schedule && (
+                <>
+                    <Field label={t("common:schedule.at")} required>
+                        <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
+                    </Field>
+                    <Field label={t("common:schedule.zone")} required>
+                        <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
+                    </Field>
+                    <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
+                </>
+            )}
+        </div>
+    );
+}

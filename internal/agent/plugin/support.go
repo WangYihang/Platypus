@@ -59,6 +59,8 @@ func SupportedFeatures() []string {
 		// keeps the tail, and reports stdout_truncated/stderr_truncated
 		// (internal/agent/plugin/host_exec.go).
 		plugincompat.FeatureExecMaxOutput,
+		// ExecRequest.raw (internal/agent/plugin/bridge/exec.go).
+		plugincompat.FeatureExecRaw,
 		// host_fs_stat and listdir entries carry uid/gid on unix
 		// (internal/agent/plugin/host_fs_owner_unix.go).
 		plugincompat.FeatureFSStatOwner,
@@ -71,6 +73,9 @@ func SupportedFeatures() []string {
 		// host_fs_write_range honours a FILE_WRITE's append
 		// (streamCtx.appendMode).
 		plugincompat.FeatureFileWriteAppend,
+		// host_fs_read_range sends a range to the stream on request
+		// (host_fs_send.go).
+		plugincompat.FeatureFSReadToStream,
 		// closeWithPeer.
 		plugincompat.FeatureFileReadStops,
 		// STREAM_TYPE_FILE_UPLOAD (internal/agent/plugin/upload.go).
@@ -81,6 +86,8 @@ func SupportedFeatures() []string {
 		plugincompat.FeatureAgentEnd,
 		// bridge.securityPluginID.
 		plugincompat.FeatureWindowsSecurity,
+		// ConnectCheckRequest (internal/forward).
+		plugincompat.FeatureConnectCheck,
 	}
 	if !noForwarding.Load() {
 		features = append(features, plugincompat.FeatureTCPConnect)
@@ -88,6 +95,8 @@ func SupportedFeatures() []string {
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).
 		features = append(features, plugincompat.FeatureNeighbours)
+		// host_command (internal/agent/plugin/host_command.go).
+		features = append(features, plugincompat.FeatureFixedCommands)
 	}
 	return features
 }

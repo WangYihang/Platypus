@@ -353,6 +353,7 @@ func TestOpenTunnel_Refusals(t *testing.T) {
 	} {
 		token := admin
 		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", c.scopes, c.mode
+		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if _, err := f.request("token"); (err == nil) != c.ok || (!c.ok && KindOf(err) != apierror.CodeForbidden) {
 			t.Errorf("token, %s: %v", name, err)
@@ -420,6 +421,7 @@ func TestTunnels_ListAndEnd(t *testing.T) {
 	for scope, ok := range map[string]bool{"projects:read": false, "projects:read,projects:settings": true, "projects:read,tunnels:open": true} {
 		id, token := f.open(t, "admin").row.ID, *f.callers["admin"]
 		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", strings.Split(scope, ","), authz.ScopesEverywhere
+		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if err := end("token", "A", id); (err == nil) != ok || !ok && KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("a token with %s: %v", scope, err)
@@ -482,7 +484,11 @@ func onFakeClock(t *testing.T, test func(t *testing.T, f *tunnelFixture)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = db.Close() })
+		t.Cleanup(func() {
+			// What the end of the last tunnel writes: Close does not wait for it, and its files would come after the directory went.
+			synctest.Wait()
+			_ = db.Close()
+		})
 		f := newTunnelFixture(t, db)
 		f.patience = 72 * time.Hour
 		test(t, f)

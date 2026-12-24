@@ -78,6 +78,8 @@ func (m *Manifest) CapabilityScopes() []CapabilityScope {
 		switch id {
 		case CapExec:
 			s.Commands = c.Exec.Commands
+		case CapCommands:
+			s.Commands = c.Commands.Lines()
 		case CapProcess:
 			s.Commands = c.Process.Commands
 		case CapFSRead:

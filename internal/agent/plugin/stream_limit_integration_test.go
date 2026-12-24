@@ -54,6 +54,11 @@ func openStream(ctx context.Context, t *testing.T, reg *plugin.Registry, typ v2p
 	if err != nil {
 		t.Fatal(err)
 	}
+	return openRaw(ctx, t, reg, typ, meta)
+}
+
+func openRaw(ctx context.Context, t *testing.T, reg *plugin.Registry, typ v2pb.StreamType, meta []byte) *testStream {
+	t.Helper()
 	agent, server := net.Pipe()
 	t.Cleanup(func() { _ = server.Close() })
 	_ = server.SetDeadline(time.Now().Add(20 * time.Second))

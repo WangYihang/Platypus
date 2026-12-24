@@ -16,7 +16,7 @@ import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
-import { TASK_NEEDS, kindLabel, taskState, taskTitle } from "./tasks";
+import { TASK_NEEDS, isCommand, kindLabel, taskState, taskTitle } from "./tasks";
 import { type T, useT } from "@/i18n";
 
 const TASK_KIND_LIST = Object.keys(TASK_NEEDS) as BulkTaskKind[];
@@ -34,7 +34,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
             header: t("tasks:task"),
             primary: true,
             cell: (task) => (
-                <span className={cn("block max-w-80 truncate", task.kind === "exec" && "font-mono")} title={taskTitle(task)}>
+                <span className={cn("block max-w-80 truncate", isCommand(task) && "font-mono")} title={taskTitle(task)}>
                     {taskTitle(task)}
                 </span>
             ),
@@ -57,7 +57,7 @@ function taskColumns(t: T, kinds: Kinds): ServerColumn<BulkTask>[] {
             id: "kind",
             header: t("common:column.kind"),
             className: secondary,
-            cell: (task) => kindLabel(task.kind),
+            cell: (task) => (task.script_id ? t("tasks:script") : kindLabel(task.kind)),
             filter: kinds.length > 1 ? { options: kinds } : undefined,
         },
         {

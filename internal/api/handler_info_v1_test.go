@@ -67,8 +67,8 @@ func TestInfoV1_Happy(t *testing.T) {
 		t.Errorf("started_at missing")
 	}
 	// A fresh server has no agents.
-	if body.SessionCount != 0 {
-		t.Errorf("session_count=%d, want 0", body.SessionCount)
+	if body.SessionCount == nil || *body.SessionCount != 0 {
+		t.Errorf("session_count=%v, want 0", body.SessionCount)
 	}
 }
 

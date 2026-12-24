@@ -4,12 +4,13 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 // patCaller is base calling with a personal access token.
 func patCaller(base *Caller, mode authz.ScopeMode, origin Origin, scopes ...string) *Caller {
 	c := *base
-	c.Token, c.TokenID = true, "tok-1"
+	c.Token, c.TokenID, c.Limits = true, "tok-1", &storage.TokenProjects{All: true}
 	c.Scopes, c.ScopeMode = scopes, mode
 	c.Origin = origin
 	return &c

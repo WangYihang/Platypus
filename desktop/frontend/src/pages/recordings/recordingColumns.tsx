@@ -1,4 +1,4 @@
-import { Download, Pencil, Play, Trash2 } from "lucide-react";
+import { Download, Keyboard, Pencil, Play, Trash2 } from "lucide-react";
 
 import type { FilterLook, FilterValues, ServerColumn } from "@/components/DataTable";
 import IconButton from "@/components/IconButton";
@@ -24,12 +24,15 @@ export const recordingColumns = (t: T, {
     host,
     onPreview,
     onDownload,
+    onDownloadWithInput,
     onRename,
     onDelete,
 }: {
     host: FilterLook & FilterValues;
     onPreview: Act;
     onDownload: Act;
+    /** Only for who may read what was typed. */
+    onDownloadWithInput?: Act;
     onRename: Act;
     onDelete: Act;
 }): ServerColumn<TerminalRecording>[] => [
@@ -89,6 +92,9 @@ export const recordingColumns = (t: T, {
                     </Button>
                     <IconButton label={t("common:actions.rename")} icon={<Pencil />} onClick={() => onRename(rec)} />
                     <IconButton label={t("common:actions.download")} icon={<Download />} disabled={live} onClick={() => onDownload(rec)} />
+                    {onDownloadWithInput && (
+                        <IconButton label={t("recordings:downloadWithInput")} icon={<Keyboard />} disabled={live} onClick={() => onDownloadWithInput(rec)} />
+                    )}
                     <IconButton label={t("common:actions.delete")} icon={<Trash2 />} onClick={() => onDelete(rec)} />
                 </span>
             );

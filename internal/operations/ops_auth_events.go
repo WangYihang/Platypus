@@ -655,7 +655,7 @@ func (s *Service) refreshAuthEvents(ctx context.Context, c *Call, _ *RefreshRequ
 // addKeyUse sets when the authorized keys among keys were last used, for
 // a caller who may read the login events.
 func (s *Service) addKeyUse(ctx context.Context, c *Call, keys []SSHKeyView) error {
-	may, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryHistory, c.Resource)
+	may, err := s.authz.Uses(ctx, &c.Caller.Principal, authz.InventoryHistory, c.Resource)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}

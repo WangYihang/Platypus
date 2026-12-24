@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BellRing, Pencil, Plus, Trash2 } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { BellOff, BellRing, Pencil, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -16,8 +16,9 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { alertsHref } from "@/layout/nav";
-import { type AlertRule, deleteAlertRule, listAlertRules, updateAlertRule } from "@/lib/api";
+import { type AlertRule, deleteAlertRule, updateAlertRule } from "@/lib/api";
 import { humanizeError } from "@/lib/humanizeError";
+import { useAlertRules } from "@/lib/queries/alerts";
 import { qk } from "@/lib/queryKeys";
 import { ruleName } from "@/lib/sentence";
 import { severityLabel, severityTone } from "@/lib/severity";
@@ -26,11 +27,12 @@ import { useAccess } from "@/lib/useAccess";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import AlertRuleDialog from "./AlertRuleDialog";
+import { MuteDialog } from "./mutes/later";
 import { kindOf, severityOfFinding } from "./kinds";
 import { type T, useT } from "@/i18n";
 
 // What is open over the page; a rule of null is a new one.
-type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delete"; rule: AlertRule };
+type Dialog = { do: "edit"; rule: AlertRule | null } | { do: "turn off" | "delete" | "mute"; rule: AlertRule };
 
 // AlertRulesPage is what opens alerts and how fresh the data behind it
 // is. Admins add, change and delete rules, and turn them on and off.
@@ -39,18 +41,16 @@ export default function AlertRulesPage() {
     const project = useCurrentProject();
     const access = useAccess(project.id);
     const mayChange = access.can("alerts:manage");
-    const { data, error, refetch } = useQuery({
-        queryKey: qk.alertRules(project.id),
-        queryFn: () => listAlertRules(project.id),
-    });
+    const mayMute = access.can("alerts:ack");
+    const { data, error, refetch } = useAlertRules(project.id);
     const [dialog, setDialog] = useState<Dialog | null>(null);
     const { reload, turn, remove } = useRuleActions(project.id);
     const turnOn = turn.mutate;
     const name = dialog?.rule ? nameOfRule(dialog.rule) : "";
     const columns = useMemo(
         () =>
-            ruleColumns(t, project.slug, mayChange, (rule, on) => (on ? turnOn({ rule, on }) : setDialog({ do: "turn off", rule })), setDialog),
-        [t, project.slug, mayChange, turnOn],
+            ruleColumns(t, project.slug, { mayChange, mayMute }, (rule, on) => (on ? turnOn({ rule, on }) : setDialog({ do: "turn off", rule })), setDialog),
+        [t, project.slug, mayChange, mayMute, turnOn],
     );
     return (
         <PageBody>
@@ -86,6 +86,7 @@ export default function AlertRulesPage() {
             {dialog?.do === "edit" && (
                 <AlertRuleDialog projectID={project.id} rule={dialog.rule} onClose={() => setDialog(null)} onSaved={reload} />
             )}
+            {dialog?.do === "mute" && <MuteDialog projectID={project.id} ruleID={dialog.rule.id} onClose={() => setDialog(null)} />}
             <ConfirmDialog
                 open={dialog?.do === "turn off"}
                 onOpenChange={(open) => !open && setDialog(null)}
@@ -162,7 +163,7 @@ const secondary = "text-text-secondary";
 function ruleColumns(
     t: T,
     slug: string,
-    mayChange: boolean,
+    { mayChange, mayMute }: { mayChange: boolean; mayMute: boolean },
     onChange: (rule: AlertRule, on: boolean) => void,
     open: (dialog: Dialog) => void,
 ): CompleteColumn<AlertRule>[] {
@@ -179,7 +180,7 @@ function ruleColumns(
                 </span>
             ),
         },
-        { id: "scope", header: t("alerts:column.hosts"), phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
+        { id: "scope", header: t("alerts:column.hosts"), phone: "left", className: secondary, cell: (r) => (kindOf(r.kind)?.noHost ? t("alerts:rule.noHosts") : <ScopeText {...r.scope} />) },
         {
             id: "severity",
             header: t("alerts:column.severity"),
@@ -195,7 +196,7 @@ function ruleColumns(
             header: t("alerts:column.sentTo"),
             phone: "below",
             className: `${secondary} whitespace-normal`,
-            cell: (r) => r.channels.map((w) => w.name).join(t("common:listComma")) || t("alerts:rules.notSent"),
+            cell: (r) => r.channels.map((w) => w.name).join(t("common:listComma")) || <span className="whitespace-nowrap">{t("alerts:rules.notSent")}</span>,
         },
         {
             id: "last_alert",
@@ -224,7 +225,7 @@ function ruleColumns(
                 />
             ),
         },
-        ...(mayChange
+        ...(mayChange || mayMute
             ? [
                   {
                       id: "actions",
@@ -233,10 +234,17 @@ function ruleColumns(
                       phone: "below" as const,
                       cell: (r: AlertRule) => (
                           <span className="flex justify-end gap-1">
-                              <Button size="sm" variant="ghost" aria-label={t("alerts:editNamed", { name: nameOfRule(r) })} onClick={() => open({ do: "edit", rule: r })}>
-                                  <Pencil />
-                              </Button>
-                              {!r.builtin && (
+                              {mayMute && (
+                                  <Button size="sm" variant="ghost" aria-label={t("alerts:mute.ruleNamed", { name: nameOfRule(r) })} title={t("alerts:mute.open")} onClick={() => open({ do: "mute", rule: r })}>
+                                      <BellOff />
+                                  </Button>
+                              )}
+                              {mayChange && (
+                                  <Button size="sm" variant="ghost" aria-label={t("alerts:editNamed", { name: nameOfRule(r) })} onClick={() => open({ do: "edit", rule: r })}>
+                                      <Pencil />
+                                  </Button>
+                              )}
+                              {mayChange && !r.builtin && (
                                   <Button size="sm" variant="ghost" aria-label={t("alerts:delete.named", { name: nameOfRule(r) })} onClick={() => open({ do: "delete", rule: r })}>
                                       <Trash2 />
                                   </Button>

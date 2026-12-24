@@ -1,0 +1,21 @@
+state ended
+code 0
+manager dnf
+plan Updating and loading repositories:
+plan Repositories loaded.
+plan Package              Arch   Version        Repository                            Size
+plan Upgrading:
+plan  xz                  x86_64 1:5.8.1-4.fc41 updates                            1.3 MiB
+plan    replacing xz      x86_64 1:5.8.1-2.fc41 41adaccd76f948bbb2cf005b0fa39984   1.3 MiB
+plan  xz-libs             x86_64 1:5.8.1-4.fc41 updates                          217.9 KiB
+plan    replacing xz-libs x86_64 1:5.8.1-2.fc41 41adaccd76f948bbb2cf005b0fa39984 217.9 KiB
+plan 
+plan Transaction Summary:
+plan  Upgrading:          2 packages
+plan  Replacing:          2 packages
+plan 
+plan Total size of inbound packages is 685 KiB. Need to download 685 KiB.
+plan After this operation, 4 KiB extra will be used (install 2 MiB, remove 2 MiB).
+plan Operation aborted by the user.
+was xz-libs.x86_64 1:5.8.1-2.fc41
+was xz.x86_64 1:5.8.1-2.fc41

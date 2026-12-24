@@ -61,7 +61,7 @@ function cell(t: Target, { os, needs = [], limits = [], keys, plugin }: { os: Os
 
 // Plugins that are written but not among the signed bundles of the server.
 const embedded = new Map(systemPlugins().map((p) => [short(p.id), p.version]));
-const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
+export const unsigned = sourcePlugins().filter((p) => !embedded.has(p.name));
 // The texts describe the source; a server may still ship an older version.
 const newer = new Map(sourcePlugins().filter((p) => embedded.has(p.name) && p.version !== embedded.get(p.name)).map((p) => [p.name, p.version]));
 
@@ -82,7 +82,7 @@ function build() {
     const plugins = systemPlugins();
     const rowOf = (f: Feature, group: string): Row => {
         const mine = plugins.filter((p) => listOf(p.platforms.feature).includes(f.id));
-        const waiting = unsigned.some((p) => listOf(p.feature).includes(f.id));
+        const waiting = unsigned.some((p) => listOf(p.platforms.feature).includes(f.id));
         const cells = Object.fromEntries(targets.map((t): [string, Cell] => {
             // A core row speaks for itself; another row is as good as its best plugin.
             if (f.os) return [t.id, cell(t, { os: f.os, needs: f.needs, limits: noted(f.id, f.limits), keys: f.check ? [f.check] : [] })];

@@ -1,8 +1,10 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"io"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -16,6 +18,9 @@ import (
 // handler. The operations here decide whether the caller may do it on this
 // host and whether its agent is connected, and return a HostFiles that opens
 // only the streams the action allows.
+
+// modTimeTimeout is how long an agent may take to look at one file.
+const modTimeTimeout = 15 * time.Second
 
 // HostFilesRequest names the host a streaming file route acts on.
 type HostFilesRequest struct {
@@ -69,6 +74,23 @@ func (h *HostFiles) OpenContext(ctx context.Context, typ v2pb.StreamType, meta [
 		return nil, context.Cause(ctx)
 	}
 	return h.sess.OpenContext(ctx, typ, meta, tag)
+}
+
+// ModTime is when the file at path was last changed, in Unix nanoseconds; most
+// agents know only the second.
+func (h *HostFiles) ModTime(ctx context.Context, path string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, modTimeTimeout)
+	defer cancel()
+	resp, err := link.CallRPC(ctx, h.sess, &v2pb.RpcRequest{
+		Payload: &v2pb.RpcRequest_Stat{Stat: &v2pb.StatRequest{Path: path}},
+	}, "fs-read-stat-"+h.Host.AgentID)
+	if err != nil {
+		return 0, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}
+	}
+	if msg := cmp.Or(resp.Error, resp.GetStat().GetError()); msg != "" {
+		return 0, AgentError(msg)
+	}
+	return resp.GetStat().GetEntry().GetMtimeUnixNano(), nil
 }
 
 // HostGrant is the result of an operation that only authorizes and

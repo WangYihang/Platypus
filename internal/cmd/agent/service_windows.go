@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/windows"
@@ -128,7 +129,7 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 			return fmt.Errorf("copy the agent to %s: %w. The host is enrolled; the service still has its old program", program, err)
 		}
 	}
-	s, err := registerService(m, bin, data, opts.NoForwarding)
+	s, err := registerService(m, bin, data, refusals(opts))
 	if err != nil {
 		return err
 	}
@@ -229,16 +230,16 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 }
 
 // registerService creates the service, or opens the one that is there: its
-// settings are the same for every agent, but for noForwarding.
-func registerService(m *mgr.Mgr, bin, data string, noForwarding bool) (*mgr.Service, error) {
+// settings are the same for every agent, but for what it refuses.
+func registerService(m *mgr.Mgr, bin, data string, refused []string) (*mgr.Service, error) {
 	s, err := m.OpenService(serviceName)
 	if err == nil {
-		if err := updateForwarding(s, noForwarding); err != nil {
+		if err := updateRefusals(s, refused); err != nil {
 			_ = s.Close()
 			return nil, err
 		}
 	} else {
-		args, _ := keepForwardingOff([]string{"--data-dir", data}, noForwarding)
+		args, _ := keepRefusals([]string{"--data-dir", data}, refused)
 		// CreateService quotes the path of bin.
 		s, err = m.CreateService(serviceName, bin, mgr.Config{
 			StartType:   mgr.StartAutomatic,
@@ -265,8 +266,8 @@ func registerService(m *mgr.Mgr, bin, data string, noForwarding bool) (*mgr.Serv
 	return s, nil
 }
 
-// updateForwarding applies noForwarding to a service that exists.
-func updateForwarding(s *mgr.Service, noForwarding bool) error {
+// updateRefusals adds refused to a service that exists.
+func updateRefusals(s *mgr.Service, refused []string) error {
 	c, err := s.Config()
 	if err != nil {
 		return fmt.Errorf("read the settings of the service %s: %w", serviceName, err)
@@ -275,16 +276,16 @@ func updateForwarding(s *mgr.Service, noForwarding bool) error {
 	if err != nil {
 		return fmt.Errorf("read the command line of the service %s: %w", serviceName, err)
 	}
-	args, kept := keepForwardingOff(had, noForwarding)
-	if kept {
-		fmt.Printf("platypus-agent: the service keeps %s. To lift it, remove the service and install it again\n", noForwardingFlag)
+	args, kept := keepRefusals(had, refused)
+	for _, flag := range kept {
+		fmt.Printf("platypus-agent: the service keeps %s. To lift it, remove the service and install it again\n", flag)
 	}
 	if len(args) == len(had) {
 		return nil
 	}
 	c.BinaryPathName = windows.ComposeCommandLine(args)
 	if err := s.UpdateConfig(c); err != nil {
-		return fmt.Errorf("add %s to the service %s: %w", noForwardingFlag, serviceName, err)
+		return fmt.Errorf("add %s to the service %s: %w", strings.Join(refused, " "), serviceName, err)
 	}
 	return nil
 }

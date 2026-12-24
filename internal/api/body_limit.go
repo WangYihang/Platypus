@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
@@ -56,11 +57,17 @@ type bodyRule struct {
 // bodyRules names, by method and route, what does not take the default
 // limit. TestEveryRouteLimitsItsBody holds it to the routes of the server.
 var bodyRules = map[string]bodyRule{
-	"POST /api/v1/auth/login":     {limit: signInBodyLimit},
-	"POST /api/v1/auth/bootstrap": {limit: signInBodyLimit},
-	"POST /api/v1/auth/refresh":   {limit: signInBodyLimit},
-	"POST /api/v1/auth/token":     {limit: signInBodyLimit},
-	"POST /api/v1/agents/enroll":  {limit: maxEnrollRequestBytes, sealed: true},
+	"POST /api/v1/auth/login":              {limit: signInBodyLimit},
+	"POST /api/v1/auth/bootstrap":          {limit: signInBodyLimit},
+	"POST /api/v1/auth/refresh":            {limit: signInBodyLimit},
+	"POST /api/v1/auth/token":              {limit: signInBodyLimit},
+	"POST /api/v1/auth/cli-codes/exchange": {limit: signInBodyLimit},
+	"POST /api/v1/agents/enroll":           {limit: maxEnrollRequestBytes, sealed: true},
+	"POST /api/v1/setup/restore":           {limit: signInBodyLimit},
+	"POST /api/v1/setup/restore/unlock":    {limit: signInBodyLimit},
+	"POST /api/v1/setup/restore/confirm":   {limit: signInBodyLimit},
+	// One part of the file; the key is checked before it is read.
+	"PUT /api/v1/setup/restore/part": {limit: backup.PartSize, slow: true},
 
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins":   {limit: pluginBodyLimit, slow: true},
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin": {limit: pluginBodyLimit, slow: true},

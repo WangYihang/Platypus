@@ -74,7 +74,7 @@ func (m *Manager) summariseOne(ctx context.Context, recID string) error {
 		return nil
 	}
 
-	f, _, err := m.Open(ctx, rec)
+	f, err := m.Open(ctx, rec)
 	if err != nil {
 		return fmt.Errorf("open cast: %w", err)
 	}
@@ -110,12 +110,21 @@ func (m *Manager) summariseOne(ctx context.Context, recID string) error {
 	return nil
 }
 
-// Wait blocks until every in-flight summariser has finished. Called
-// from the server's shutdown path so the process does not exit with
-// LLM calls still running and their DB writes half-done.
-func (m *Manager) Wait() {
+// Wait is for the shutdown: it returns when no summary or upload is under
+// way, or when ctx ends. What did not finish loses its summary only: a cast
+// stays in the spool until the next start.
+func (m *Manager) Wait(ctx context.Context) {
 	if m == nil {
 		return
 	}
-	m.wg.Wait()
+	done := make(chan struct{})
+	go func() {
+		m.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-ctx.Done():
+		log.Warn("recording: the server stops before all summaries and uploads are done")
+	}
 }

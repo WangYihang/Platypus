@@ -44,7 +44,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 sudo cat /var/lib/platypus/bootstrap.secret
 ```
 
-**Upgrade.** [Back up](upgrading.md#backup-service) first. Run the `curl` command again, then
+**Upgrade.** [Back up](backup.md) first. Run the `curl` command again, then
 start the server again; as a service with
 `sudo systemctl restart platypus-server`.
 
@@ -85,7 +85,7 @@ that volume also has the key, `ca.kek`, which decrypts the keys of the server's
 CA. If that matters, take [Docker Compose](#docker-compose), which keeps them
 apart.
 
-**Upgrade.** [Back up](upgrading.md#backup-one-container) first. Then remove the container, which
+**Upgrade.** [Back up](backup.md) first. Then remove the container, which
 keeps the volume, and run the first command with the new version:
 
 ```bash
@@ -104,10 +104,13 @@ docker volume rm platypus_data
 In an empty folder:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml
 echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
 docker compose up -d --wait
 ```
+
+The file belongs to the newest release and names its version. Each release from
+v2.1.0 on has its own, at `https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`.
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
 that this prints:
@@ -119,17 +122,23 @@ docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 **Data and key.** The server makes the key by itself and keeps it on a volume of
 its own, `platypus_platypus_key`; the data is in `platypus_platypus_data`. So a
 copy of the data alone does not decrypt the keys of the server's CA. Without the
-key they are lost, so [back up both](upgrading.md#backup-docker-compose).
-
-**Upgrade.** [Back up](upgrading.md#backup-docker-compose) first. The file names
-the newest release, so fetch it again and start it. If you changed the file, or want to
-[go back](upgrading.md), do not fetch it, but change the version in its `image:`
-line:
+key they are lost, so keep a copy of it somewhere else:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
-docker compose up -d --wait
+docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
+
+**Upgrade.** This says what will happen, and then backs up, upgrades, and goes back if
+the new version does not start ([more](upgrading.md#with-one-command)):
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+It does not touch `compose.yaml`. If the changelog says that this file has changed,
+download it again afterwards and run `docker compose up -d --wait`.
 
 **Remove**, all data and the key included:
 
@@ -167,7 +176,7 @@ kubectl -n platypus debug -q -i platypus-0 --image=busybox:1.37 \
 Without the key the keys of the server's CA are lost, so keep a copy of it
 somewhere else.
 
-**Upgrade.** [Back up](upgrading.md#backup-kubernetes) first. Then:
+**Upgrade.** [Back up](backup.md) first. Then:
 
 ```bash
 helm upgrade platypus oci://ghcr.io/wangyihang/charts/platypus --version <new version> \

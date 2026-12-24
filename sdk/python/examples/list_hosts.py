@@ -1,12 +1,8 @@
-"""Lists the hosts of every project. The token needs projects:read and hosts:read."""
-
-import os
+"""Lists the hosts of a project. The token needs projects:read and hosts:read."""
 
 from platypus_client import Client
 
-client = Client(os.environ["PLATYPUS_URL"], os.environ["PLATYPUS_TOKEN"], ca_file=os.environ.get("PLATYPUS_CA"))
+client = Client()  # PLATYPUS_SERVER and PLATYPUS_TOKEN
 
-for project in client.list_projects().projects or []:
-    for page in client.pages(client.list_hosts, project.id, limit=200):
-        for host in page.hosts or []:
-            print(project.name, host.hostname, "online" if host.online else "offline")
+for host in client.hosts():
+    print(host.name, "online" if host.online else "offline")

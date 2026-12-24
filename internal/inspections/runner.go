@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -58,7 +59,7 @@ func (r *Runner) startDue(ctx context.Context) error {
 	}
 	var failed error
 	for _, i := range due {
-		next, err := Next(i.Schedule, r.now())
+		next, err := schedule.Next(i.Schedule, r.now())
 		if err != nil {
 			failed = errors.Join(failed, err)
 			continue

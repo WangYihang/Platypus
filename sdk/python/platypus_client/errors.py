@@ -13,6 +13,28 @@ class ConnectionFailed(PlatypusError):
     or the connection broke. A change may have happened."""
 
 
+class Ambiguous(PlatypusError):
+    """Several hosts or projects have the name, or there are several projects
+    and none was named. The message has their ids."""
+
+
+class FilterError(PlatypusError, ValueError):
+    """A filter that says nothing, where that could reach more hosts than meant."""
+
+
+class NotRun(PlatypusError):
+    """The host could not run the command."""
+
+
+class TerminalError(PlatypusError):
+    """A terminal ended, and not because its shell did. code and reason are those
+    of the WebSocket: open_terminal in the API lists them."""
+
+    def __init__(self, code: int, reason: str) -> None:
+        super().__init__(f"the terminal ended: {reason} ({code})")
+        self.code, self.reason = code, reason
+
+
 class ApiError(PlatypusError):
     """The server refused or failed. The classes below are for the codes; a
     code this version does not know is a plain ApiError: go by status."""
@@ -34,11 +56,13 @@ class ApiError(PlatypusError):
 class InvalidArgument(ApiError): code = "invalid_argument"
 class Unauthenticated(ApiError): code = "unauthenticated"
 class SessionRequired(ApiError): code = "session_required"
+class ConfirmationRequired(ApiError): code = "confirmation_required"
 class NotFound(ApiError): code = "not_found"
 class Offline(ApiError): code = "offline"
 class Canceled(ApiError): code = "canceled"
 class RequestTimeout(ApiError): code = "request_timeout"
 class Conflict(ApiError): code = "conflict"
+class ChangedMeanwhile(ApiError): code = "changed_meanwhile"
 class AlreadyExists(ApiError): code = "already_exists"
 class AlreadyRunning(ApiError): code = "already_running"
 class NeedsAgentUpgrade(ApiError): code = "needs_agent_upgrade"
@@ -48,6 +72,7 @@ class PublisherKeyConflict(ApiError): code = "publisher_key_conflict"
 class ScopeChangeNeedsApproval(ApiError): code = "scope_change_needs_approval"
 class ManifestNotSigned(ApiError): code = "manifest_not_signed"
 class BuildChanged(ApiError): code = "build_changed"
+class WouldDelete(ApiError): code = "would_delete"
 class UploadPosition(ApiError): code = "upload_position"
 class Gone(ApiError): code = "gone"
 class TooLarge(ApiError): code = "too_large"
@@ -61,6 +86,8 @@ class Unavailable(ApiError): code = "unavailable"
 class NotConfigured(ApiError): code = "not_configured"
 class Timeout(ApiError): code = "timeout"
 class NoSpace(ApiError): code = "no_space"
+class SecondFactorRequired(ApiError): code = "second_factor_required"
+class SecondFactorSetupRequired(ApiError): code = "second_factor_setup_required"
 
 
 class Forbidden(ApiError):
@@ -85,3 +112,8 @@ def from_answer(status: int, body: bytes, retry_after: str | None) -> ApiError:
     message = details.get("error") or body[:200].decode("utf-8", "replace")
     seconds = float(retry_after) if retry_after and retry_after.isdecimal() else None
     return BY_CODE.get(details.get("code"), ApiError)(status, details, message, seconds)
+
+
+def not_found(message: str) -> ApiError:
+    """The server has no such name: the same error as if it had said so."""
+    return NotFound(404, {"code": NotFound.code}, message)

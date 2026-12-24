@@ -58,7 +58,7 @@ func (r *ProjectRepo) Create(ctx context.Context, p *Project) error {
 
 // CreateWithCA inserts a project and its CA, both or neither.
 func (r *ProjectRepo) CreateWithCA(ctx context.Context, p *Project, ca *ProjectCA) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -91,6 +91,12 @@ func (r *ProjectRepo) GetBySlug(ctx context.Context, slug string) (*Project, err
 	return r.queryOne(ctx, `
 		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled, log_forward_level
 		  FROM projects WHERE slug = ?`, slug)
+}
+
+// Slugs returns the slugs of the projects with ids, by id. A project that
+// is gone is not in it.
+func (r *ProjectRepo) Slugs(ctx context.Context, ids []string) (map[string]string, error) {
+	return queryNames(ctx, r.db, `SELECT id, slug FROM projects WHERE id IN `, ids)
 }
 
 func (r *ProjectRepo) List(ctx context.Context) ([]*Project, error) {
@@ -245,7 +251,15 @@ type Membership struct {
 // InsertMember adds a member; a user who is one already is a unique
 // violation.
 func (r *ProjectRepo) InsertMember(ctx context.Context, projectID, userID string, role user.Role) error {
-	return insertMember(ctx, r.db, userID, Membership{ProjectID: projectID, Role: role})
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := insertMember(ctx, tx, userID, Membership{ProjectID: projectID, Role: role}); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func insertMember(ctx context.Context, db execer, userID string, m Membership) error {
@@ -296,17 +310,7 @@ func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID string
 }
 
 func (r *ProjectRepo) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
-	var role string
-	err := r.db.QueryRowContext(ctx,
-		`SELECT role FROM project_members WHERE project_id = ? AND user_id = ?`,
-		projectID, userID).Scan(&role)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", err
-	}
-	return user.Role(role), nil
+	return memberRole(ctx, r.db, projectID, userID)
 }
 
 // RolesOfUser is userID's role in each project they are a member of, by

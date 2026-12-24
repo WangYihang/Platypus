@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -161,18 +160,17 @@ func TestSysNetLinux_ListConnections_StateFilter(t *testing.T) {
 	}
 }
 
-// TestSysNetLinux_TypedBridge_RoundTrip exercises bridge.ListListeners
-// + bridge.ListConnections. Fails if proto/v2/sys_net.proto drifts
-// from the JSON the plugin emits.
-func TestSysNetLinux_TypedBridge_RoundTrip(t *testing.T) {
+// TestSysNetLinux_Proto_RoundTrip reads the answers into their protos. Fails
+// if proto/v2/sys_net.proto drifts from the JSON the plugin emits.
+func TestSysNetLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-net-linux is linux-only")
 	}
 	reg := installSysNetLinux(t)
 
-	listeners := bridge.ListListeners(reg)(context.Background(), &v2pb.ListListenersRequest{})
+	listeners := callPlugin[v2pb.ListListenersResponse](t, reg, "com.platypus.sys-net-linux", "list_listeners", &v2pb.ListListenersRequest{})
 	if listeners.GetError() != "" {
-		t.Fatalf("ListListeners typed bridge: %s", listeners.GetError())
+		t.Fatalf("ListListeners error: %s", listeners.GetError())
 	}
 	for i, l := range listeners.GetListeners() {
 		if l.GetProto() == "" {
@@ -180,10 +178,10 @@ func TestSysNetLinux_TypedBridge_RoundTrip(t *testing.T) {
 		}
 	}
 
-	conns := bridge.ListConnections(reg)(context.Background(),
+	conns := callPlugin[v2pb.ListConnectionsResponse](t, reg, "com.platypus.sys-net-linux", "list_connections",
 		&v2pb.ListConnectionsRequest{})
 	if conns.GetError() != "" {
-		t.Fatalf("ListConnections typed bridge: %s", conns.GetError())
+		t.Fatalf("ListConnections error: %s", conns.GetError())
 	}
 	for i, c := range conns.GetConnections() {
 		if c.GetProto() == "" || c.GetState() == "" {
@@ -202,7 +200,7 @@ func TestSysNetLinux_Pagination_RoundTrip(t *testing.T) {
 	}
 	reg := installSysNetLinux(t)
 
-	page1 := bridge.ListConnections(reg)(context.Background(),
+	page1 := callPlugin[v2pb.ListConnectionsResponse](t, reg, "com.platypus.sys-net-linux", "list_connections",
 		&v2pb.ListConnectionsRequest{Limit: 2})
 	if page1.GetError() != "" {
 		t.Fatalf("page1: %s", page1.GetError())
@@ -225,7 +223,7 @@ func TestSysNetLinux_Pagination_RoundTrip(t *testing.T) {
 		t.Errorf("page1 len = %d; want 2", got)
 	}
 
-	page2 := bridge.ListConnections(reg)(context.Background(),
+	page2 := callPlugin[v2pb.ListConnectionsResponse](t, reg, "com.platypus.sys-net-linux", "list_connections",
 		&v2pb.ListConnectionsRequest{Offset: 2, Limit: 2})
 	if page2.GetError() != "" {
 		t.Fatalf("page2: %s", page2.GetError())

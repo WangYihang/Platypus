@@ -152,6 +152,7 @@ const (
 )
 
 func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	m.listed, m.hosts = m.listed[:min(len(m.listed), maxListed)], m.hosts[:min(len(m.hosts), maxListed)]
 	if settings[SettingHostDetails] != "" {
 		var err error
 		if m.details, err = w.hostDetails(ctx, m); err != nil {

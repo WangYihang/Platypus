@@ -30,6 +30,11 @@ test("a report is two clicks, is kept, and its file needs nothing else", async (
 
     await expect(report(page).getByRole("heading", { name: "Contents" })).toBeVisible();
     await expect(report(page).getByRole("row", { name: /^Alerts/ })).toContainText("Included");
+    // A PDF comes first.
+    await expect(viewer(page).getByRole("button", { name: /^Download/ })).toHaveText(["Download PDF", "Download HTML", "Download JSON"]);
+    const pdf = await save(page, "Download PDF");
+    expect(pdf.name).toMatch(/^report-.+\.pdf$/);
+    expect(pdf.text).toMatch(/^%PDF-/);
     const { name, text } = await save(page, "Download HTML");
     expect(name).toMatch(/^report-.+\.html$/);
 
@@ -49,6 +54,9 @@ test("a report is two clicks, is kept, and its file needs nothing else", async (
     await expect(viewer(page)).toBeHidden();
     const rows = page.getByRole("row").filter({ hasText: "Alerts" });
     await expect(rows.first()).toBeVisible();
+    const fromList = page.waitForEvent("download");
+    await rows.first().getByRole("button", { name: "Download PDF" }).click();
+    expect((await fromList).suggestedFilename()).toBe(pdf.name);
     const before = await rows.count();
     await rows.first().getByRole("button", { name: "Delete" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
@@ -116,6 +124,7 @@ test("an archived host has its page and its reports", async ({ page }) => {
                         commands: true,
                         values: false,
                         sections: ["Alerts", "SSH"],
+                        section_ids: ["alerts", "ssh"],
                         size_bytes: 36_636,
                         can_delete: true,
                     },

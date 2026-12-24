@@ -21,7 +21,13 @@ programs:
     p: '每台受管主机都需要运行 agent。在服务端的网页界面中点击<strong>添加主机</strong>可获得安装命令，该命令自动下载相应的文件。agent 的系统和处理器测试情况见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
-    p: 'platypus-cli 用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0-rc.1 之后的版本还支持<a href="/docs/port-forwarding/">端口转发</a>：将本地电脑的端口转发到主机所在网络中的服务。'
+    p: 'platypus-cli 在本地电脑上使用，支持<a href="/docs/port-forwarding/">端口转发</a>：将本地电脑的端口转发到主机所在网络中的服务。它也用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0 之后的版本还支持<a href="/docs/command-line/">运行命令、复制文件和打开终端</a>。'
+compose:
+  h: Compose 和 Helm
+  items:
+    quick: '{quick}：仅需此文件，即可通过 Docker Compose 启动服务端。命令见<a href="/docs/install/#docker-compose">安装</a>。'
+    full: '{full}：<a href="/docs/deploy-compose/">完整的 Compose 配置</a>，支持自备密钥、自动 HTTPS 和监控。'
+    chart: '{chart}：Helm chart，用于无法访问镜像仓库的集群。常规安装方式见 <a href="/docs/deploy-kubernetes/">Kubernetes 部署</a>。'
 cpus:
   amd64: Intel 或 AMD，64 位
   arm64: ARM，64 位

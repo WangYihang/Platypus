@@ -29,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -50,10 +50,13 @@ type AlertView struct {
 	RuleName string `json:"rule_name"`
 	// DefaultName: the rule had the name that its kind gives it.
 	DefaultName bool   `json:"default_name,omitempty"`
-	Kind        string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
-	HostID      string `json:"host_id"`
+	Kind        string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
+	// HostID is empty for an alert about no host (script_failed).
+	HostID string `json:"host_id"`
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
+	// ScriptID is the script that an alert script_failed is about.
+	ScriptID string `json:"script_id,omitempty"`
 	// State is open until someone acknowledges the alert or what it is
 	// about ends (resolved).
 	State    string `json:"state" enums:"open,acknowledged,resolved"`
@@ -72,6 +75,8 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
 	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// MutedUntilMs is set while messages about the alert are held back.
+	MutedUntilMs int64 `json:"muted_until_ms,omitempty"`
 	// Collecting is set while the alert has its host collected every hour.
 	Collecting *AlertCollecting `json:"collecting,omitempty"`
 	// Deliveries are what channels were told about it, or will be: the last
@@ -86,7 +91,7 @@ type AlertView struct {
 // alert login_after_failures, while the host is online.
 type AlertCollecting struct {
 	// Kinds are inventory kinds, without those the policy turns off.
-	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
+	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups,vulnerabilities"`
 	UntilMs int64    `json:"until_ms"`
 }
 
@@ -145,7 +150,7 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
 	// Builtin rules cannot be deleted.
 	Builtin bool `json:"builtin"`
 	// DefaultName: Name is the one that the kind gives a rule.
@@ -238,7 +243,7 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 		r.Params = p.JSON()
 	}
 	if f.Scope != nil {
-		scope, err := checkAlertScope(*f.Scope)
+		scope, err := checkRuleScope(k, *f.Scope)
 		if err != nil {
 			return err
 		}
@@ -268,6 +273,14 @@ func checkAlertSeverity(k *alerts.Kind, severity string) error {
 		return Errorf(apierror.CodeInvalidArgument, "severity %q is not one of %s", severity, strings.Join(alerts.Severities, ", "))
 	}
 	return nil
+}
+
+func checkRuleScope(k *alerts.Kind, scope storage.AlertScope) (storage.AlertScope, error) {
+	scope, err := checkAlertScope(scope)
+	if err == nil && k.NoHost && scope != (storage.AlertScope{}) {
+		err = Errorf(apierror.CodeInvalidArgument, "a rule of this kind is about no hosts and has no scope")
+	}
+	return scope, err
 }
 
 // checkAlertScope returns the scope with its tags as ParseTagFilters
@@ -373,7 +386,7 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		if len(only) > 0 && !slices.Contains(only, k.Name) {
 			continue
 		}
-		ok, err := s.mayRead(ctx, c, k.Reads)
+		ok, err := s.allowed(ctx, c, k.Reads)
 		if err != nil {
 			return nil, err
 		}
@@ -382,18 +395,6 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		}
 	}
 	return kinds, nil
-}
-
-// mayRead says whether the caller holds action in the call's project.
-func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
-	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
-	if _, ok := errors.AsType[*authz.Denied](err); ok {
-		return false, nil
-	}
-	if err != nil {
-		return false, fromAuthz(err)
-	}
-	return true, nil
 }
 
 // alertKindVisible is the error of a call about an object of a kind the
@@ -462,6 +463,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if err := s.addCollecting(ctx, out.Alerts); err != nil {
 		return nil, err
 	}
+	if err := s.addMuted(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -476,6 +480,9 @@ func (s *Service) alertView(ctx context.Context, a *storage.Alert, names map[str
 	}
 	if a.Texts.Title != nil {
 		v.Texts = &a.Texts
+	}
+	if a.HostID == "" {
+		v.ScriptID = a.Subject
 	}
 	if a.State == storage.AlertResolved {
 		v.ResolvedAtMs = a.FinishedAt
@@ -492,12 +499,18 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.addCollecting(ctx, views); err != nil {
 		return nil, err
 	}
+	if err := s.addMuted(ctx, views); err != nil {
+		return nil, err
+	}
 	v := &views[0]
 	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list deliveries", Err: err}
 	}
 	for _, d := range rows {
+		if d.ID == "" {
+			d.NextAttemptAt = max(d.NextAttemptAt, v.MutedUntilMs)
+		}
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total

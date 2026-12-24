@@ -3,6 +3,340 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Added (v2.1.0)
+
+- (release) **The Compose files and the Helm chart are files of the release**:
+  `compose.yaml`, `platypus-compose.tar.gz` and `platypus-<version>.tgz`, each
+  for this version and under the signature of `checksums.txt`. The
+  [guides](docs/install.md#docker-compose) download them from there instead of
+  from `main` (#658).
+- (release) The agents in the server image are, byte for byte, those of the
+  GitHub Release, and a repair of an older version is no longer marked as the
+  latest release or tagged `latest` (#658).
+- (inventory) **Known vulnerabilities of installed packages** (#603):
+  *Inventory → Vulnerabilities* and *Vulnerabilities* on a host's page show which
+  packages have one according to the distribution, how serious it is and which
+  version repairs it, for Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and Red
+  Hat. The server compares; the lists of packages never leave it. Off by default:
+  *Admin → Settings → Known vulnerabilities*. It downloads up to 230 MB from
+  osv.dev and Canonical, or takes copied files; turning it off deletes the results
+  and the downloads. New alert rule `vulnerability_new`,
+  MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
+  `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
+  same examples in each. On the website they have tabs (#662).
+- (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
+  for hosts, commands, files, terminals and alerts, and every other operation
+  of the API behind `client.API()`. See its
+  [README](sdk/go/README.md) (#627).
+- (sdk) A [TypeScript client](sdk/typescript/README.md) for Node.js, with the
+  same 21 calls and every operation of the API. It takes the certificate
+  authority of a server. It comes to npm as `platypus-client` with v2.1.0 (#627).
+- (sdk) **A terminal for programs** in Python and TypeScript too:
+  `host.terminal(80, 24)` with write, read, resize, close and the exit code.
+  TypeScript has an example with xterm.js (#627).
+- (files) **A download goes on after a broken connection** as the same
+  transfer, when a request has the `X-Transfer-Id` of its first answer and
+  `Range: bytes=N-`. If the file changed or the transfer was canceled, it is a
+  409. The Go client does this by itself. See
+  [downloads that go on](docs/transfers.md#downloads-that-go-on) (#627).
+- (cli) **`platypus-cli login`** signs in once, with a code from *Account →
+  Command line*, and keeps the access token in the key store of the computer.
+  After that there are commands for hosts, alerts, problems and projects, with
+  `--json` for scripts and exit codes that say what went wrong, several
+  profiles, and completion for bash, zsh, fish and PowerShell. `forward` and
+  `plugin install` use the sign-in too and take a project by name (#628).
+- (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
+  with a tag or on all, and `task` lists, follows, cancels and repeats what runs
+  on many (#629).
+- (api, agents, cli) **The output of a command byte by byte**, with `raw` in the
+  `exec` call and `platypus-cli exec --raw`. Before, a byte that is no text was
+  lost. It needs an agent of this version; an older one is refused before the
+  command runs (#629).
+- (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
+  ends with its exit code (#629).
+- (cli) **`platypus-cli cp`** copies files and directories to a host, and from
+  hosts to your computer. It replaces a file only with `--force` (#629).
+- (cli, web, security) **A one-time code names the server it is for**, and
+  `platypus-cli login` and `forward` send it to no other: a server that only
+  looks like yours cannot get your access with it. The command and the code
+  have the address of the page that you opened. `forward` of an older
+  `platypus-cli` does not take the new codes, so use the version of your
+  server (#628).
+- (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
+  is a [guide](docs/command-line.md) (#627).
+- (tokens) **An access token can be limited to chosen projects.** It sees nothing
+  of the others and has no permission for the whole server. A token can also be
+  changed now, without a new secret. Both are under *Account → Tokens*, and in the
+  API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
+  /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
+  everywhere, as before. A limited token also gets no list of your sessions and
+  no counts over all projects from `GET /api/v1/info`. During a rolling update, a
+  server of the version before refuses limited tokens. See
+  [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
+- (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
+  the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single
+  permissions, and beside it stands what the token can do, or what your change
+  adds and removes. *JSON* shows the same as text to copy, paste and edit, with
+  each mistake in its line.
+- (tokens) **An access token can be limited to addresses**, such as
+  `203.0.113.0/24`, in the form and as `addresses` in its document. From anywhere
+  else it is refused with 403. Behind a proxy, set `--trusted-proxy` first, or the
+  server sees only the address of the proxy. The list of tokens now shows
+  the address of the last use. During a rolling update, a server of the version
+  before refuses tokens with addresses. New addresses end what the token has open
+  from elsewhere, and a try from elsewhere is in the activity log as
+  `pat.wrong_address`.
+- (tokens) **The page of a token says when it last used each permission** and
+  which ones it lacked, and takes off those it never used. In the API it is
+  `permission_use` in `GET /api/v1/account/pat/{id}` (#626).
+- (tokens) **A token can get a new secret.** The old one works for another 24
+  hours, for up to 7 days or not at all, and can be ended at any time. The
+  token can get a new end with it. During a rolling update, a server of the
+  version before refuses the old one. Tokens that end within two weeks are
+  marked (#626).
+- (web) The pages of a role and a token ask before you leave them with changes,
+  or with a new secret on the screen.
+- (tokens, web) **Templates for a new token, and a link that fills in the form.**
+  *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
+  link to the form with the permissions ticked; the link never chooses
+  projects or permissions for the whole server and creates nothing, and the page says that a link filled it in. See
+  [a link that fills in the form](docs/api.md#a-link-that-fills-in-the-form).
+- (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
+  /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
+  a document and what it would change, and `GET /api/v1/access/schema.json` helps an
+  editor. The activity log now names the permissions that a change adds and
+  removes.
+- (sign-in) **A second factor** (#610): signing in can take a code of an
+  authenticator app besides the password. Ten recovery codes help when the
+  phone is gone, then an administrator. The setting `auth.require_second_factor`
+  asks nobody (the default), administrators or everybody for it. Access tokens
+  work as before, but cannot remove a second factor or change that setting
+  (403, `session_required`). For a user who has one, `POST /auth/login` without `code`
+  answers the new `second_factor_required`; an older desktop app then says that
+  the password is wrong, so upgrade it first. See
+  [hardening](docs/hardening.md#a-second-factor).
+- (agents, inventory, alerts) **Hosts on one machine are recognised by its hardware**
+  (#634): agents report the UUID in the firmware and the serial number when they
+  enroll and connect. A host whose system was installed again can replace the old one,
+  also while it waits for approval. A clone on other hardware is not taken
+  for it any more. It is only a hint: approval stays as it is, and a person decides.
+  A host that moves to another machine gets an entry in the timeline, and there is an
+  alert rule for it, off by default. Seeing and searching the values takes
+  `inventory:secrets`. See
+  [how a machine is recognised](docs/agent-link.md#how-a-machine-is-recognised).
+- (server) **Back up and restore the server with one command** (#620):
+  `platypus-server backup` writes the database, the files and the keys into one
+  file while the server runs, and `platypus-server restore` checks it and puts it back.
+  The file is encrypted with a password; **without the password the backup is
+  worthless**. Administrators see a warning when the last backup is more than 7 days
+  old (`backup.warn_days`, 0 = never), and there is the metric
+  `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
+  [backing up and restoring](docs/backup.md).
+- (server, web) **Back up the server in the web UI** (#642), under *Admin →
+  Server status*: the server makes the encrypted file in the background, and a global
+  admin downloads it within 24 hours. It asks for the password of the account and a code of the second
+  factor, and no access token can do it. SQLite only. It does not replace a backup every night. See
+  [the guide](docs/backup.md#in-the-web-ui).
+- (server, web) **Restore a backup when you set up a new server** (#643): choose
+  *Restore a backup instead* in place of creating the first admin. It needs the secret from
+  `bootstrap.secret`, checks the whole file, and shows what is in it before it changes anything.
+  Then the server starts again with the data. SQLite only. See
+  [the guide](docs/backup.md#restore-in-the-web-ui).
+- (server) **Upgrade the server with one command** (#640), with Docker Compose or
+  systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
+  starts it, and goes back by itself when it does not start. `--dry-run` says
+  what would happen. It needs v2.1.0 or later as the version that runs. See
+  [upgrading](docs/upgrading.md#with-one-command). Releases have a signed
+  `release.json` for it, with the digests of the images.
+- (server, web) **Administrators hear of new versions** (#639), and whether the
+  version that runs has a known security problem. **The server now asks GitHub once
+  a day** for the list of releases; it sends nothing about itself. The setting
+  `updates.notice` or `--release-url off` switches it off. See
+  [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
+- (cli) **`platypus-cli forward --vpn 10.0.5.0/24`** opens a network of a host under
+  its own addresses, as with a VPN (#596). TCP only, without the names of that
+  network. It needs root or administrator rights to start. The server and the
+  agents need no upgrade; permission, switches, targets and limits are those of
+  port forwarding. Tried on Linux; on macOS and Windows not yet. See
+  [a whole network, as with a VPN](docs/port-forwarding.md#a-whole-network-as-with-a-vpn).
+
+- (agents) **Hosts behind other hosts** (#595): a host that does not reach the
+  server connects through another host of its project that does, and changes to the
+  next one if that fails. New hosts can be installed that way too. Off by default: an
+  administrator switches it on for the server, and then for a project. A host that is
+  started with `--no-relay` never connects others. A new alert rule, off by default,
+  tells of hosts that are connected through another. See
+  [Hosts behind other hosts](docs/hosts-behind-hosts.md).
+- (hosts) **Reachability** (#606): *Reachability* on a host, or *Check a connection…* for
+  selected hosts, says whether they reach one address and port: what the name leads
+  to, open, refused or no answer, the time, and with TLS the certificate and when it ends.
+  Needs `hosts:exec` and is recorded. New in the API: `POST
+  /projects/{pid}/agents/bulk/connect` and the task kind `connect_check`. Agents have to be
+  upgraded. See [Check a connection](docs/hosts.md#check-a-connection).
+- (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
+  plugin cannot change, each shown before it is installed, instead of a program with any
+  arguments. For Linux hosts, and agents of this release.
+- (plugins) A plugin that has a method `report` can show what it
+  found: *Plugins*, **Show report**, and an entry in the side list of the host for everybody
+  with `rpc:invoke`. `GET …/agents/{id}/plugins` has `methods`, and `GET …/plugin_reports`
+  lists the plugins with a report. Agents have to be upgraded.
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
+  addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
+  and the share of 5xx answers of the last day. It changes nothing on the host.
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), a new plugin: connections
+  against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
+  It stores no password and changes nothing.
+- (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
+  **Install**, or the marketplace page, also without a marketplace. The commands are shown
+  first, and what may be unticked; *Permissions…* changes it later. A new server brings new versions; one that asks for more waits for an approval.
+  `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
+  at the enrolment no longer comes back.
+- (reports) **A host report is a PDF** (#641): *Download PDF* is the first
+  button of a report and is in the list too. It is a technical report with a
+  cover, contents, numbered chapters and tables, references with their pages,
+  and appendices. HTML and JSON stay. In the API it is `format=pdf`; without
+  `format` the answer is still HTML. The server program grows by 4.3 MB, most
+  of it fonts.
+- (reports) **A report names the versions** of the server, the agent and the
+  plugins that collect its data: `server_version` and `collectors` in the JSON,
+  which also has the `id` of the report.
+- (reports) **What needs attention comes first**: long lists, such as packages,
+  are in an appendix in small type, and a secret found in many places is there
+  once. This is in the HTML too.
+- (reports) **Reports are in the language of the reader**, English or Chinese:
+  the page, the PDF and the HTML, and the sections in the list. In the API it
+  is `lang=zh-CN`. Notes and most findings of older reports stay English.
+- (ui, server) **Logs, start, stop and restart of containers** (#617), for Docker and
+  Podman, in the list *Containers* of a host. Logs need `files:read` and show the last lines, or new
+  ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
+  that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
+  See [containers](docs/inventory/software.md#container-logs).
+- (ui, server) **Mute alerts for a while** (#614), such as during maintenance: of a host, of
+  hosts with a tag or of the project, for one rule or all, now or planned. Alerts are
+  recorded as always, but nobody gets a message. The mute ends by itself, and what is still
+  open is sent then. Whoever may acknowledge alerts may mute them. The bot for the whole server
+  (`--feishu-webhook`) is quiet about muted hosts too. In the API: `alert_mutes`. See
+  [mutes](docs/alerts.md#mutes).
+- (ui, server) **Saved scripts** (#615), under *Activity → Scripts*. A script has a text, an
+  interpreter, a time limit and hosts, all or by tag. Run it by hand, also on hosts ticked in the
+  list, or every day or week at a time you choose. A scheduled run has the right of who saved the
+  script last; when they lose it, the schedule stops. Runs are bulk tasks, and the
+  activity log has the full text of each. It takes `hosts:exec`. See [scripts](docs/scripts.md).
+- (ui, server) **Install package updates** (#616) on Linux hosts with apt or dnf: **Install
+  updates…** on *Updates & trust* of a host, or for ticked hosts. A check shows first what would change. The
+  install goes to 5 hosts at a time, starts no further one after a failure, and restarts a host only if you say so and it needs that. A lost
+  connection does not stop it. It takes `hosts:exec`. See
+  [installing updates](docs/inventory/software.md#installing-updates).
+- (alerts) A new rule, *Scheduled script failed* (`script_failed`), is on in every project. It
+  opens one alert for each script. In messages of a webhook its `host` is empty.
+
+### Changed (v2.1.0)
+
+- (security, breaking for scripts) **An access token cannot change administrators any
+  more**: not make one, take the role away, delete one, set the password of one, or add or
+  remove an `admin:` permission of a global role that somebody has. The answer is 403, `session_required`. Ordinary users are managed with a
+  token as before. To make one or set the password in a script, use the new commands on the server,
+  `platypus-server user make-admin NAME` and `platypus-server user set-password NAME`, with
+  `--password-file`. See
+  [administrators from a script](docs/hardening.md#administrators-from-a-script).
+- (security) **A change to who is an administrator, or to the account of one, asks who you are again**: the
+  password of your account and, if you have one, a code of the second factor. So does a
+  backup in the web UI. A client that calls the API with a session gets 403,
+  `confirmation_required`, and sends `account_password` and `code`. See
+  [permissions](docs/permissions.md).
+- (users) A new user name cannot have line breaks or other control characters.
+- (files, agents, plugins) **Downloads are some eight times faster** where the network allows
+  it, with a tenth of the agent's CPU time: 140 MiB/s through a server and an agent on
+  one computer, 17 before. On 32-bit x86 it is 17, and 1.3 before. It needs a new agent and
+  `sys-files-read` 1.3.0; with either alone, downloads work as before. Archives are
+  as fast as they were. Plugins can use it too, see
+  [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).
+- (install) **`install.sh` and the download page take the highest final release.** A
+  pre-release is taken only while there is no final one or, by `install.sh`, when
+  `PLATYPUS_VERSION` names it. They took the newest release of either kind.
+- (sdk) The Python client has 21 calls of its own, the same as the Go client:
+  `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
+  the results of a task as they come, and copies files of any size, which go on
+  after a broken connection. Every operation of the API is now a method of
+  `client.api`, no longer of `client`, and `wait_for_task` is gone: use
+  `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
+  v2.0.0 (#627).
+- (roles) **The slug of a new role has lowercase letters, digits and hyphens
+  only**, so that none looks like another one. Roles you have keep their slugs.
+- (api) **A request for a new token with a field the server does not know is
+  refused** with 400 and the names of the fields; they were ignored. Send only
+  those of the [API guide](docs/api.md). Without `scopes` a token still gets every
+  permission you have.
+- (ui) Opening *Containers* of a host collects them again when the last time is over
+  a minute ago, for those with `inventory:refresh`. The state says since when.
+- (server) **The same alert on three or more hosts is one line** in the messages of channels, such as
+  "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
+  whole server sends one message instead of one per host, and at most every 30 seconds; with a
+  template of your own it is still one per host.
+- (recordings, roles) **Typed input in recordings has a permission of its own**,
+  `recordings:read-input`. Admins of a project have it, and you can give it to other
+  roles and tokens; roles you made do not get it by themselves. Everybody with
+  `recordings:read` plays and downloads what the terminal showed. *Download with input*
+  gives the complete file and leaves `recording.input_read` in the activity log. In the
+  API, `.../cast` is the screen, always as a whole file without ranges, and
+  `.../cast_with_input` the complete file; `.../download_url` links to the complete
+  file and needs the new permission. This covers all recordings, and none is
+  changed. A terminal says that input is recorded. See
+  [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
+- (web, website) **The web UI links to the guides of the version that the server
+  runs**, on the website and in the language of the UI, instead of the newest
+  text on GitHub. A development build links to the guides of `main`. The website
+  has the guides of a release in Chinese too, and one address for v2.1.0 and its
+  repairs.
+
+### Fixed (v2.1.0)
+
+- (enrollment) The step *Plugins* offers two choices that are true, the required plugins
+  only or all, instead of six sets that every host got anyway. It fits on a phone.
+- (access) **What gives access or goes on after a request** asks again, with the write
+  itself, whether the session or token still works: access tokens, users, roles, members,
+  second factors, passwords, projects, secrets, enrollment, settings, alert channels and
+  rules, inspections, scripts, schedules and bulk tasks. Otherwise the answer is `401`.
+- (access) A change of members, users and roles, and the rest of that list, also reads the
+  caller's own right again with the write.
+- (access) A sign-in, and a change of one's own password, count only while the password they
+  were checked with is still the present one.
+- (plugins) **On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the
+  newest SSH logins were missing** once the journal had more than 1000 entries of sshd,
+  sudo and su: their journalctl (systemd 219 and 239) leaves them out. `sys-logins-linux` 1.1.2 reads them. The same
+  for `reverse` in `sys-journald-linux` 1.1.1; the web UI does not use it.
+- (ui) On a host's page, the tabs Groups, Sudoers, fstab and Upgradable no longer show the
+  rows of another tab.
+- (files) Reading a file through an AI agent or the API reports an error in the middle. It
+  returned the first part as if it were all.
+- (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
+  10 seconds on Linux. It blocked one of the plugin's instances.
+- (files, agents) Very long error texts from a host are cut at 4 KiB, also in the list of
+  transfers.
+- (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
+  and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
+- (api) The limit of 10 requests a second (30 at once) for each user or token now also counts
+  refreshes, exports and reports of a host and runs of inspections, as the API's description
+  says.
+- (agents, api) **A command with much output** no longer ends in an error of the
+  plugin. The host sends the first 900 KiB of the output and 100 KiB of the
+  errors, and `stdout_truncated` or `stderr_truncated` says that there was more
+  (#629).
+- (roles) The description and other permissions of the built-in role *Admin* can be
+  changed. Every change was refused, as if it lost `admin:*`.
+- (reports) **Many readers of a large report no longer end a small server**: it
+  opened all of them at the same time, which took more than 512 MB. Now it makes
+  or opens one report at a time; others wait up to 10 seconds, then get `503`.
+- (ui) On a phone, the page of a bulk task shows the result of each host.
+- (ui) On a phone each security check can be run again, and long titles are whole in the
+  timeline and in dialogs. The menu of servers shows whole names and addresses.
+- (ui) In Chinese: the built-in roles, the facts in a comparison of hosts, the reasons for
+  a restart, and the checks named on the overview. The backup page says that a backup counts
+  once it is downloaded.
+
 ## v2.0.0 (2026-12-24)
 
 ### Added

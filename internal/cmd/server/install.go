@@ -16,6 +16,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/server"
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // installCmd is `platypus-server install`: it turns this one binary
@@ -40,6 +41,14 @@ type unitParams struct {
 	ExternalAddr string // empty: derived at startup
 }
 
+// DocsRef is where GitHub has the docs of this version.
+func (unitParams) DocsRef() string {
+	if version.IsRelease(version.Version) {
+		return version.Version
+	}
+	return "main"
+}
+
 // The service runs as a transient user (DynamicUser) with its state in
 // /var/lib/platypus. The KEK stays in EtcDir, readable by root only,
 // and reaches the service as a credential, so the data directory never
@@ -47,7 +56,7 @@ type unitParams struct {
 var unitTemplate = template.Must(template.New("unit").Parse(`# Written by platypus-server install.
 [Unit]
 Description=Platypus server
-Documentation=https://github.com/WangYihang/Platypus/blob/main/docs/quickstart.md
+Documentation=https://github.com/WangYihang/Platypus/blob/{{.DocsRef}}/docs/quickstart.md
 After=network-online.target
 Wants=network-online.target
 

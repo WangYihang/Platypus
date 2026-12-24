@@ -273,6 +273,7 @@ webhook 用 `POST` 发送每条消息：
 
 告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
 `"event": "test"`，没有告警。`total` 可能大于列表中的条数。链接使用 `--web-url`。
+关于[脚本](scripts.md)的告警（`script_failed`）不属于某一台主机，它的 `host` 里 `id` 和 `name` 是空的。
 
 ### 主机
 

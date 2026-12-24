@@ -58,6 +58,8 @@ func SecurityHeaders() gin.HandlerFunc {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
+		// A page elsewhere that opened this one cannot change its address.
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		c.Next()
 	}
 }

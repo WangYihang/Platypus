@@ -54,11 +54,14 @@ type BulkPluginCallResponse struct {
 // before serving requests.
 func RegisterV2BulkRPCRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, dist *core.Distributor) *operations.BulkTasks {
 	tasks := operations.NewBulkTasks(rbac.storage, svc, dist)
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: svc, Limiter: rbac.RPCThrottle(), BulkTasks: tasks})
+	deps := rbac.deps(svc)
+	deps.BulkTasks = tasks
+	ops := operations.New(deps)
 	base := engine.Group("/api/v1/projects/:pid/agents/bulk")
 	base.Use(rbac.RequireAuth())
 	base.POST("/plugin_call", v2BulkPluginCall(ops))
 	base.POST("/exec", v2BulkExec(ops))
+	base.POST("/connect", v2BulkConnect(ops))
 	base.POST("/sys_info", v2BulkSysInfo(ops))
 	registerV1BulkTaskRoutes(engine, ops, rbac)
 	return tasks

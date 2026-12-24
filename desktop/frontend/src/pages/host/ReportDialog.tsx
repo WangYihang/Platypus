@@ -29,6 +29,7 @@ import {
 import { hostName } from "@/lib/hostName";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
+import { sentences } from "@/lib/sentence";
 import { translated, useT } from "@/i18n";
 
 async function readList(pid: string, hid: string, section: string) {
@@ -148,6 +149,8 @@ export default function ReportDialog({ host, canRefresh, onClose }: Props) {
 
 const titleOf = (s: ReportSection) => translated("host:report.sections", s.section, s.title);
 
+const notesOf = (s: ReportSection) => (s.notes ?? []).map((note, i) => sentences(note, s.note_texts?.[i] ?? undefined));
+
 function SectionRow({
     section: s,
     on,
@@ -165,7 +168,7 @@ function SectionRow({
                 <CheckboxLabel checked={on} onChange={onChange} disabled={s.state === "not_permitted"}>
                     <span className={s.state === "not_permitted" ? "text-text-muted" : "text-text-primary"}>{titleOf(s)}</span>
                 </CheckboxLabel>
-                <p className="pl-6 text-xs wrap-anywhere text-text-secondary sm:pl-0 sm:text-right" title={s.notes?.join("\n")}>
+                <p className="pl-6 text-xs wrap-anywhere text-text-secondary sm:pl-0 sm:text-right" title={notesOf(s).join("\n") || undefined}>
                     <SectionState section={s} />
                 </p>
             </div>
@@ -177,7 +180,7 @@ function SectionRow({
 function SectionState({ section: s }: { section: ReportSection }) {
     const t = useT();
     if (s.state === "not_permitted") return t("host:report.sectionDenied", { permission: s.needs ?? "" });
-    if (!s.collected_at_unix) return [t("host:report.noData"), ...(s.notes ?? [])].join(" ");
+    if (!s.collected_at_unix) return [t("host:report.noData"), ...notesOf(s)].join(t("common:space"));
     if (s.section === "alerts") return t("host:report.current");
     return (
         <>

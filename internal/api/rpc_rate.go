@@ -48,6 +48,16 @@ var tunnelConnectRateConfig = rpcRateConfig{burst: 60, rate: time.Second, maxKey
 // minutes.
 var refusalRateConfig = rpcRateConfig{burst: 1, rate: 10 * time.Minute, maxKey: 4096}
 
+// setupRateConfig limits refused attempts to set the server up: 60 at once, far
+// more than a person mistypes, then one in 10 seconds.
+var setupRateConfig = rpcRateConfig{burst: 60, rate: 10 * time.Second, maxKey: 4096}
+
+// addressThrottle is a throttle by address (addressBlock).
+type addressThrottle struct{ t *rpcThrottle }
+
+func (a addressThrottle) Allow(ip string) bool               { return a.t.Allow(addressBlock(ip)) }
+func (a addressThrottle) RetryAfter(ip string) time.Duration { return a.t.RetryAfter(addressBlock(ip)) }
+
 // FirstRefusal returns an operations.Deps.FirstRefusal with a memory of its own.
 func FirstRefusal() func(kind, ip string) bool {
 	t := newThrottle(refusalRateConfig)

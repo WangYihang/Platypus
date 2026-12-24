@@ -8,8 +8,8 @@ import { localTags, since } from "./since.ts";
 import { RELEASE } from "../site.config.ts";
 import { built } from "../src/lib/compatibility.ts";
 import { type Limit, REPO, read, readFeatures, readPlatforms, readResults, readSince, readSummaries } from "../src/lib/data.ts";
-import { has } from "../src/lib/docs.ts";
-import { corrections, wrongCorrections } from "../src/lib/guides.ts";
+import { docsPath } from "../../desktop/frontend/src/lib/docsLinks.ts";
+import { corrections, has, versions as releases, wrongCorrections } from "../src/lib/guides.ts";
 import { at, listOf, must, reason } from "../src/lib/util.ts";
 import { EMBEDDED, short, systemPlugins, verify } from "./plugins.ts";
 
@@ -66,21 +66,21 @@ const go = (dir: string) => readdirSync(path.join(REPO, dir)).filter((f) => f.en
 const code = ["internal/api", "internal/inventory", "internal/operations"].map(go).join("\n");
 const constants = new Map([...code.matchAll(/^(?:const |\t)(\w+PluginID)\s*= (?:\w+\.)?("?[\w.-]+"?)/gm)].flatMap(([, name, value]) => (name && value && name !== value ? [[name, value]] : [])));
 const resolve = (v: string | undefined): string | undefined => (v?.startsWith('"') ? v.slice(1, -1) : v && resolve(constants.get(v)));
-const list = must(code.match(/^var mandatorySystemPlugins = .*?^}/ms)?.[0].match(/^\t["\w.-]+,$/gm), "the list mandatorySystemPlugins").map((l) => l.trim().slice(0, -1));
+const list = must(code.match(/^var MandatorySystemPlugins = .*?^}/ms)?.[0].match(/^\t["\w.-]+,$/gm), "the list MandatorySystemPlugins").map((l) => l.trim().slice(0, -1).replace("inventory.", ""));
 const automatic = new Set<string>();
 for (const entry of list) {
     const id = resolve(entry);
-    if (!id) { wrong.push(`mandatorySystemPlugins: no plugin ID found for ${entry}`); continue; }
+    if (!id) { wrong.push(`MandatorySystemPlugins: no plugin ID found for ${entry}`); continue; }
     automatic.add(id);
     const p = plugins.find((x) => x.id === id);
     const name = short(id);
-    if (p?.platforms.optional) wrong.push(`${name}: the server installs it by itself (mandatorySystemPlugins), its platforms.yaml says "optional: true"`);
+    if (p?.platforms.optional) wrong.push(`${name}: the server installs it by itself (MandatorySystemPlugins), its platforms.yaml says "optional: true"`);
     if (p) continue;
     // Bundles are signed by hand, after the source is merged.
     if (existsSync(path.join(REPO, "plugins/system", name, "plugin.yaml"))) console.log(`note: ${name} is not signed yet, so the server does not have it`);
-    else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
+    else wrong.push(`${name}: in MandatorySystemPlugins, but there is no such plugin`);
 }
-for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${short(p.id)}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
+for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${short(p.id)}: not in MandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);
 // Every release of version 2 has a summary, in both languages.
 const headings = [...read("CHANGELOG.md").matchAll(/^## (\S+)/gm)].flatMap((m) => m[1] ?? []);
 const summaries = readSummaries();
@@ -88,6 +88,11 @@ for (const h of headings.filter((x) => x.startsWith("v2."))) for (const lang of 
 for (const s of summaries) if (!headings.includes(s.heading)) wrong.push(`data/changelog.yaml: CHANGELOG.md has no version ${s.heading}`);
 
 wrong.push(...wrongCorrections(corrections, has));
+
+// The web UI of a release links to its docs, so the site has to have them. That
+// of v2.0 links to GitHub.
+const docs = releases.find((v) => v.tag === RELEASE);
+if (!docs || (!RELEASE.startsWith("v2.0.") && docs.path !== docsPath(RELEASE))) wrong.push(`data/docs.yaml: "versions" needs ${RELEASE} at ${docsPath(RELEASE)}: scripts/set-release.sh writes it`);
 
 // since.json follows the tags. A clone without them can only look at the release.
 const known = readSince(), tags = localTags();

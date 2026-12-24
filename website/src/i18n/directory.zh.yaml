@@ -20,6 +20,8 @@ features:
   files: { title: 浏览和传输文件, reads: 列出、读取、写入、上传、下载、重命名和删除文件，权限与运行 agent 的用户相同。上传超过 8 MiB 的文件时，支持断线续传。 }
   host-info: { title: 查看系统信息 }
   hardware: { title: 查看硬件和内核状态 }
+  databases: { title: 查看 PostgreSQL、MySQL、MariaDB 和 Redis }
+  web-servers: { title: 查看 Nginx 和 Caddy }
   processes: { title: 查看进程 }
   disks: { title: 查看磁盘用量 }
   disk-space: { title: 分析磁盘空间占用, reads: 一个文件系统中所有文件的名称和大小，仅在收到请求时读取。agent 不打开任何文件，也不扫描网络文件系统。 }
@@ -138,6 +140,8 @@ plugins:
   sys-disk-darwin: { reads: df 的输出。 }
   sys-disk-windows: { reads: 通过 PowerShell 运行 Get-PSDrive。 }
   sys-env-linux: { reads: 每个进程在 /proc 中的信息，以及环境变量文件和 shell 启动文件。 }
+  sys-databases-linux: { reads: psql、mysql 和 redis-cli 执行清单中固定查询的输出，以及 /proc。 }
+  sys-web-servers-linux: { reads: Nginx 和 Caddy 的配置与日志，以及它们自身检查配置的输出。 }
   sys-env-darwin: { reads: ps 的输出、launchd 文件和 shell 启动文件。 }
   sys-env-windows: { reads: 系统和已登录用户的环境变量，以及 PowerShell 配置文件。 }
   sys-file-caps-linux: { reads: 对存放程序的目录运行 getcap。 }

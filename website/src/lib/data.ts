@@ -72,12 +72,15 @@ export const targetsOf = (id: string) => must(readBuilds().find((b) => b.id === 
 // ---- the plugins ----
 
 const Method = z.object({ name: z.string() });
+/** One entry of the capability `commands`. */
+const FixedCommand = z.object({ name: z.string(), program: z.array(z.string()), args: z.array(z.string()).optional(), user: z.string().optional(), timeout_seconds: z.number() });
+export type FixedCommand = z.infer<typeof FixedCommand>;
 /** What the site reads of a plugin.yaml; the rules for all of it are the agent's. */
 export const Manifest = z.object({
     id: z.string(), name: z.string(), version: z.string(), description: z.string(), license: z.string(), homepage: z.string().optional(),
     author: z.object({ name: z.string() }), runtime: z.object({ entry: z.string(), os_targets: z.array(Os).optional() }),
     rpc: z.array(Method).nullish(), streams: z.array(Method).nullish(),
-    capabilities: z.record(z.string(), z.union([z.boolean(), z.null(), z.record(z.string(), z.array(z.string()))])).nullish(),
+    capabilities: z.record(z.string(), z.union([z.boolean(), z.null(), z.record(z.string(), z.array(z.string())), z.array(FixedCommand)])).nullish(),
     signature: z.object({ key_id: z.union([z.string(), z.number()]), sig_file: z.string().optional() }),
 });
 export type Manifest = z.infer<typeof Manifest>;
@@ -127,7 +130,7 @@ export const readDocs = () => readYaml(z.object({ versions: z.array(Version), co
 export const RECORD = "website/src/i18n/zh.json";
 const Translated = z.object({ hash: z.string(), date: z.string() });
 const Remembered = z.record(z.string(), z.union([z.string(), Translated]));
-export const readRecord = () => readJson(Remembered, RECORD);
+export const readRecord = (root = REPO) => readJson(Remembered, path.join(root, RECORD));
 
 export const PARTS = ["new", "upgrade", "breaking"] as const;
 export type Part = (typeof PARTS)[number];

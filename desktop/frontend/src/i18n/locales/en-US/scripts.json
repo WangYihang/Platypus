@@ -1,0 +1,91 @@
+{
+    "subtitle": "Written once and run again, by hand or on a schedule",
+    "add": "New script",
+    "theScript": "the script",
+    "none": "No scripts yet",
+    "noneWhy": "Save a script to run it again on the same hosts, by hand or at a time you choose.",
+    "gone": {
+        "title": "No such script",
+        "why": "It may have been deleted. Its runs are still among the tasks."
+    },
+    "column": {
+        "name": "Name",
+        "hosts": "Hosts",
+        "schedule": "Schedule",
+        "lastRun": "Last run",
+        "changed": "Last changed",
+        "time": "Time",
+        "result": "Result",
+        "by": "Started by"
+    },
+    "never": "Never",
+    "changedBy": "{{who}}, <time/>",
+    "stopped": "The schedule has stopped",
+    "stoppedWhy": "{{who}} may no longer run commands",
+    "stoppedLong": "{{who}} saved the script last and may no longer run commands on this project. Whoever saves it again starts the schedule with their own right.",
+    "skipped": {
+        "title": "The run due {{time}} was left out",
+        "overlap": "The run before it had not ended.",
+        "late": "The server was down and came back more than an hour later.",
+        "no_hosts": "No host matched.",
+        "error": "It could not be started. The server's log has the reason."
+    },
+    "runs": {
+        "title": "Runs",
+        "kept": "The last {{n}} scheduled runs are kept",
+        "none": "It has not run yet",
+        "due": "The first run is due {{time}}.",
+        "byHand": "It runs only when someone starts it.",
+        "scheduled": "Its schedule"
+    },
+    "text": {
+        "title": "Text",
+        "how": "{{interpreter}}, up to {{time}} per host",
+        "unreadable": "The text was stored with another key of this server and cannot be read. Edit the script and enter it again."
+    },
+    "schedule": {
+        "next": "Next run: {{time}}",
+        "right": "It runs with the right of {{who}}, who saved the script last. When {{who}} loses that right, the schedule stops."
+    },
+    "changed": {
+        "title": "Last changed",
+        "before": "Earlier texts are in the activity log."
+    },
+    "run": {
+        "open": "Run now…",
+        "title": "Run “{{name}}”",
+        "none": "There is no host to run it on now.",
+        "submit_one": "Run on {{count}} host",
+        "submit_other": "Run on {{count}} hosts"
+    },
+    "form": {
+        "new": "New script",
+        "edit": "Edit script",
+        "copyOf": "{{name}} (copy)",
+        "name": "Name",
+        "text": "Text",
+        "textHint": "No passwords: while it runs, the text is in the list of processes of the host.",
+        "interpreter": "Interpreter",
+        "limit": "Time limit in minutes",
+        "limitHint": "For each host, 60 at most",
+        "except": "For hosts it must not run on",
+        "schedule": "It runs with your right. A host that is offline then is left out and does not run it later.",
+        "yours": "Once you save it, you answer for its text, hosts and time.",
+        "saved": "Script saved",
+        "outdated": "Someone else saved this script meanwhile. Open it again to see their change; copy yours first."
+    },
+    "delete": {
+        "title": "Delete “{{name}}”?",
+        "why": "It no longer runs by itself. Its runs stay among the tasks.",
+        "do": "Delete script",
+        "done": "“{{name}}” is deleted"
+    },
+    "hosts": {
+        "now_one": "{{count}} host now.",
+        "now_other": "{{count}} hosts now.",
+        "windows_one": "{{count}} Windows host does not run it.",
+        "windows_other": "{{count}} Windows hosts do not run it.",
+        "others_one": "{{count}} host without Windows does not run it.",
+        "others_other": "{{count}} hosts without Windows do not run it."
+    }
+}

@@ -32,14 +32,16 @@ The hosts, users and findings in the pictures are examples.
 
 - [Terminals](./docs/terminal.md) in the browser, with recordings, and [file transfers](./docs/transfers.md)
 - An [overview](./docs/hosts.md#the-project-overview) of the hosts, with a [map](./docs/hosts.md#the-host-map) and a topology
-- [Host information](./docs/host-inventory.md): services, open ports, hardware, containers, environment variables, command history, logins
+- [Host information](./docs/host-inventory.md): services, open ports, hardware, environment variables, command history, logins, and [containers](./docs/inventory/software.md#containers) with their logs, start and stop
 - A [timeline](./docs/host-timeline.md) of what happened on a host, and a [report](./docs/host-report.md) of what is stored about it
-- Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security), [changes and watched files](./docs/inventory/changes.md)
+- Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security), [changes and watched files](./docs/inventory/changes.md), [packages with known vulnerabilities](./docs/inventory/software.md#known-vulnerabilities)
 - [Inspections](./docs/inspections.md): a set of checks for many hosts, with the results of each run kept
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
-- [Tags and bulk actions](./docs/hosts.md#bulk-actions): run a command, upgrade agents or install a plugin on many hosts
-- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, and [plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
-- A [REST API](./docs/api.md) with a [Python client](./sdk/python/README.md), and an [MCP server](./docs/mcp.md) for AI clients
+- [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
+- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
+- [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
+- [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
+- A [REST API](./docs/api.md) with [SDKs](./docs/sdk.md) for Python, Go and TypeScript, and an [MCP server](./docs/mcp.md) for AI clients
 
 ## Quick start
 
@@ -73,14 +75,14 @@ server faces a network that you do not trust.
 
 - `platypus-server`: one port with TLS for the web UI, the API and the agents.
 - `platypus-agent`: runs on each host and [connects to the server](./docs/agent-link.md).
-- `platypus-cli`: the command line, to forward ports and to make and install plugins.
+- `platypus-cli`: the [command line](./docs/command-line.md), to run commands, copy files, open terminals and forward ports.
 
 ## Documentation
 
 - Set up: [install](./docs/install.md), [configuration](./docs/configuration.md), [Docker Compose](./docs/deploy-compose.md), [Kubernetes](./docs/deploy-kubernetes.md), [hardening](./docs/hardening.md)
-- Run: [upgrading and backups](./docs/upgrading.md), [permissions](./docs/permissions.md), [metrics and health checks](./docs/observability.md)
+- Run: [upgrading](./docs/upgrading.md), [backups](./docs/backup.md), [permissions](./docs/permissions.md), [metrics and health checks](./docs/observability.md)
 - [Which feature works on which system](https://platypus.execve.workers.dev/platforms/)
-- [What is new in 2.0.0](./docs/whats-new.md), also for those who know version 1
+- [What is new in 2.1.0](./docs/whats-new.md), also for those who know version 1
 - [All guides](https://platypus.execve.workers.dev/docs/install/), also [in Chinese](https://platypus.execve.workers.dev/zh/docs/install/)
 
 ## Contributing

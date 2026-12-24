@@ -279,6 +279,12 @@ test("the agent's own code agrees", { timeout: 300_000 }, async () => {
     assert.equal(await ask({}), undefined);
     assert.match((await ask({ capabilities: { "fs.read": { paths: ["relative"] } } })) ?? "", /an agent refuses it: .*absolute path/);
     assert.match((await ask({ capabilities: { fs_read: { paths: ["/etc"] } } })) ?? "", /reads plugin.yaml differently/);
+    // The line of a fixed command is written twice, here and in Go.
+    const commands = [
+        { name: "a", program: ["/usr/bin/psql", "/opt/a b/psql"], args: ["-c", "SELECT 'x'", "it's $x", ""], user: "postgres", timeout_seconds: 8, max_output_kb: 1 },
+        { name: "b", program: ["/usr/bin/id"], timeout_seconds: 1, max_output_kb: 1 },
+    ];
+    assert.equal(await ask({ capabilities: { commands }, requires_features: ["fixed_commands"] }), undefined);
     assert.match((await ask({ requires_features: ["telepathy"] })) ?? "", /telepathy/);
     assert.match((await ask({}, Buffer.from("not wasm"))) ?? "", /not a wasm module/);
 });

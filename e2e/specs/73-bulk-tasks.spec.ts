@@ -197,8 +197,10 @@ test.describe("on many hosts", () => {
         await expect(rows).toHaveCount(7);
         expect(await width()).toBeLessThanOrEqual(390);
         // A long line of output leaves the state in view.
-        await expect(rows.filter({ hasText: "web-ams-01" }).getByTestId("host-state")).toBeInViewport({ ratio: 1 });
-        await rows.filter({ hasText: "web-ams-01" }).getByRole("link").click();
+        const row = rows.filter({ hasText: "web-ams-01" });
+        await row.scrollIntoViewIfNeeded();
+        await expect(row.getByTestId("host-state")).toBeInViewport({ ratio: 1 });
+        await row.getByRole("link").click();
         await expect(page.getByTestId("host-result")).toContainText("the first 16 KiB of 89");
         expect(await width()).toBeLessThanOrEqual(390);
     });
@@ -224,16 +226,15 @@ test.describe("roles", () => {
         expect(asked).toEqual([]);
     });
 
-    test("an operator runs commands and sees no other kind", async ({ page }) => {
+    test("an operator runs commands and is offered no other change", async ({ page }) => {
         await fakeFleet(page);
         await loginAsMember(page, "operator");
         await page.goto("/projects/default/hosts");
         await page.getByRole("checkbox", { name: "Select web-fra-01" }).click();
         const bar = page.getByTestId("selection-bar");
         await expect(bar.getByRole("button", { name: "Run command…" })).toBeVisible();
-        await expect(bar.getByRole("button", { name: /Upgrade|Install|Tag/ })).toHaveCount(0);
+        await expect(bar.getByRole("button", { name: /Upgrade|Install plugin|Tag/ })).toHaveCount(0);
         await page.goto(TASKS);
         await expect(page.getByTestId("tasks-table").or(page.getByText("No tasks yet")).first()).toBeVisible();
-        await expect(page.getByRole("button", { name: "Kind" })).toHaveCount(0);
     });
 });

@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The tests for a change that is being worked on: `task test:quick`.
-# With `-- <commit>`, what changed since that commit counts, not since main.
+# With `-- <commit>`, what changed since that commit counts, not since dev.
+# Without that branch it is main.
 set -euo pipefail
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
-base=${1:-$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)}
+base=${1:-$(git merge-base HEAD origin/dev 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main)}
 base=$(git rev-parse --verify --quiet "$base^{commit}") || { echo "no such commit: $1" >&2; exit 2; }
 changed=$(git diff --name-only "$base"; git ls-files --others --exclude-standard)
 touched() { grep -qE "$1" <<<"$changed"; }
@@ -45,6 +46,8 @@ list=$(go list ./...)
 # shellcheck disable=SC2086
 PLATYPUS_SKIP_POSTGRES=1 PLATYPUS_SKIP_S3=1 go test -short $list | sed -e '/(cached)$/d' -e '/\[no test files\]$/d'
 
+if touched '^(sdk/|docs/swagger)'; then (cd sdk/go && go vet ./... && go test ./...); (cd sdk/typescript && npm test --silent); fi
+
 if touched '^desktop/([^f]|f[^r])'; then
 	scripts/task test -- desktop
 else
@@ -66,4 +69,4 @@ else
 	not_run+=("the web tests, as the web UI did not change: task test -- ts")
 fi
 if touched '^(website|docs)/'; then not_run+=("the website and the guides: task lint -- docs"); fi
-if touched '^sdk/python/|^docs/swagger'; then not_run+=("the Python client: task test -- python"); fi
+if touched '^sdk/|^docs/swagger'; then not_run+=("the Python client, and the Go and TypeScript clients with a server: task test -- python"); fi

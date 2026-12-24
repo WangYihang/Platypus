@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -33,8 +34,11 @@ var largeRoutes = map[string]bool{
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin": true,
 }
 
-// partRoute takes one part of an upload.
-const partRoute = "PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id"
+// partRoutes take one part of an upload.
+var partRoutes = map[string]bool{
+	"PUT /api/v1/projects/:pid/agents/:agent_id/fs/uploads/:id": true,
+	"PUT /api/v1/setup/restore/part":                            true,
+}
 
 var anyRouteParam = regexp.MustCompile(`[:*][^/]+`)
 
@@ -55,7 +59,7 @@ func routeServer(t *testing.T) (*storage.DB, http.Handler, map[string]bool) {
 	}
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	engine, _, _ := server.NewEngine(ctx, cfg, db, pki.New(db), settings.New(db, cfg),
-		linkkey.New(db), objects, server.NewCluster(cfg, db))
+		linkkey.New(db), objects, server.NewCluster(cfg, db), backup.NewIncoming(cfg))
 	routes := map[string]bool{}
 	for _, r := range engine.Routes() {
 		routes[r.Method+" "+r.Path] = true
@@ -87,7 +91,7 @@ func TestEveryRouteLimitsItsBody(t *testing.T) {
 			}
 			size = 96<<20 + 1
 		}
-		if route == partRoute {
+		if partRoutes[route] {
 			if refused(route, 8<<20) {
 				t.Errorf("%s refuses a whole part", route)
 			}
@@ -97,12 +101,15 @@ func TestEveryRouteLimitsItsBody(t *testing.T) {
 			t.Errorf("%s takes a body of %d bytes; limit it, or name it in bodyRules (internal/api) and here", route, size)
 		}
 	}
-	for _, public := range []string{"login", "bootstrap", "token", "refresh"} {
+	for _, public := range []string{"login", "bootstrap", "token", "refresh", "cli-codes/exchange"} {
 		if !refused("POST /api/v1/auth/"+public, 16<<10+1) {
 			t.Errorf("auth/%s takes more than 16 KiB", public)
 		}
 	}
-	for _, named := range []map[string]bool{unlimitedRoutes, largeRoutes, {partRoute: true}} {
+	if !refused("POST /api/v1/setup/restore", 16<<10+1) {
+		t.Error("the start of a restore takes more than 16 KiB")
+	}
+	for _, named := range []map[string]bool{unlimitedRoutes, largeRoutes, partRoutes} {
 		for route := range named {
 			if !routes[route] {
 				t.Errorf("%s is named, but not a route", route)

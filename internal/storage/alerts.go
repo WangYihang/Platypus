@@ -28,14 +28,20 @@ const (
 	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
 	AlertItemNew            = "item_new"
+	AlertMachineChanged     = "machine_changed"
 	AlertFileChanged        = "file_changed"
 	AlertServiceFailed      = "service_failed"
-	AlertBackupProblem      = "backup_problem"
+	// AlertScriptFailed: a scheduled run of a script failed. It is about a
+	// script, which is the subject, and no host.
+	AlertScriptFailed     = "script_failed"
+	AlertBackupProblem    = "backup_problem"
+	AlertHostIndirect     = "host_indirect"
+	AlertVulnerabilityNew = "vulnerability_new"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
 // something that happened and cannot end: acknowledging finishes them.
-const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `'`
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `', '` + AlertMachineChanged + `'`
 
 // States of an alert.
 const (
@@ -55,6 +61,8 @@ const (
 	AlertSourceSecurityScan = "security_scan"
 	AlertSourceOomKills     = "oom_kills"
 	AlertSourceFiles        = InventoryKindFileIntegrity
+	// AlertSourceMachine: a host runs on another machine (noteOtherMachine).
+	AlertSourceMachine = "machine"
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it
@@ -127,13 +135,15 @@ func (s AlertScope) sql() (string, []any) {
 
 // Alert is a row of alerts. Times are Unix milliseconds, 0 when unset.
 type Alert struct {
-	ID             string
-	ProjectID      string
-	RuleID         string
-	RuleName       string
-	Kind           string
-	HostID         string
-	Hostname       string
+	ID        string
+	ProjectID string
+	RuleID    string
+	RuleName  string
+	Kind      string
+	HostID    string
+	Hostname  string
+	// Subject is what it is about, unique within the rule.
+	Subject        string
 	State          string
 	Severity       string
 	Title          string
@@ -379,6 +389,9 @@ func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, channels [
 	ms := now.UnixMilli()
 	rule.ID = id.String()
 	return r.inTx(ctx, "create rule", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		n, err := execCount(ctx, tx, `INSERT INTO alert_rules
 			(id, project_id, kind, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at)
 			SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
@@ -402,6 +415,9 @@ func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, channels *
 		return err
 	}
 	return r.inTx(ctx, "update rule", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		ms, on := now.UnixMilli(), boolInt(rule.Enabled)
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET name = ?, severity = ?, params = ?, scope = ?, updated_by = ?, updated_at = ?,
 			active_from = CASE WHEN enabled = 0 AND ? = 1 THEN ? ELSE active_from END, enabled = ? WHERE id = ?`,
@@ -441,7 +457,7 @@ func resolveRule(ctx context.Context, tx *sql.Tx, id string, reason sentence.Tex
 
 // ---------- alerts ----------
 
-const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, state, severity, title, detail, count,
+const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, state, severity, title, detail, count,
 	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason, texts, resolved_text`
 
 func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
@@ -449,7 +465,7 @@ func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
 func scanAlert(s rowScanner, extra ...any) (*Alert, error) {
 	a := &Alert{}
 	var texts, resolved string
-	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
+	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.Subject, &a.State, &a.Severity,
 		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason, &texts, &resolved}, extra...)...)
 	return a, errors.Join(err, sentence.Load(texts, &a.Texts), sentence.Load(resolved, &a.Texts.ResolvedReason))
 }
@@ -618,6 +634,25 @@ func (r *AlertsRepo) Acknowledge(ctx context.Context, projectID string, kinds, i
 		return err
 	})
 	return n, err
+}
+
+// LastOfSubjects returns the latest alert of a rule by subject.
+func (r *AlertsRepo) LastOfSubjects(ctx context.Context, ruleID string) (map[string]*Alert, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertCols+` FROM alerts a WHERE rule_id = ? AND id = (
+		SELECT id FROM alerts WHERE rule_id = a.rule_id AND subject = a.subject ORDER BY opened_at DESC, id DESC LIMIT 1)`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: last of subjects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]*Alert{}
+	for rows.Next() {
+		a, err := scanAlert(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[a.Subject] = a
+	}
+	return out, rows.Err()
 }
 
 // DeleteFinishedOlderThan deletes the alerts that finished before cutoff.
@@ -922,6 +957,17 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 	return scanStrings(rows)
 }
 
+// DirectHosts returns the hosts with an active alert of a host_indirect rule
+// whose last link went to the server directly.
+func (r *AlertsRepo) DirectHosts(ctx context.Context, ruleID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT a.host_id FROM alerts a JOIN host_relay h ON h.host_id = a.host_id
+		WHERE a.active_key IS NOT NULL AND a.rule_id = ? AND h.next_agent_id = ''`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: direct hosts: %w", err)
+	}
+	return scanStrings(rows)
+}
+
 // ActiveSubjects returns the subjects of the active alerts of a rule, by
 // host.
 func (r *AlertsRepo) ActiveSubjects(ctx context.Context, ruleID string) (map[string][]string, error) {
@@ -967,7 +1013,7 @@ func (r *AlertsRepo) LatestOpen(ctx context.Context, kind string, since time.Tim
 // ResolveGone resolves the active alerts of hosts that were archived or
 // deleted, and returns the projects that had some.
 func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, error) {
-	const gone = `active_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
+	const gone = `active_key IS NOT NULL AND host_id <> '' AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
 	// Looking first spares the write lock.
 	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT project_id FROM alerts WHERE `+gone)
 	if err != nil {

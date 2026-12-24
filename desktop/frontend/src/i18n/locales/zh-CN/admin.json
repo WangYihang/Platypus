@@ -9,7 +9,6 @@
         "role": {
             "created": "已创建角色",
             "new": "新建角色",
-            "newNote": "标识保存在 users.role 和 project_members.role 里，创建后不变。使用小写字母和连字符。",
             "create": "创建角色",
             "example": "值班人员",
             "global": "可以用作全局角色",
@@ -18,8 +17,6 @@
             "editBuiltin": "编辑内置角色：{{role}}",
             "edit": "编辑角色：{{role}}",
             "editBuiltinNote": "内置角色的名称和使用范围不能修改，权限可以调整。",
-            "editNote": "可以修改名称和权限。",
-            "openFailed": "无法打开角色：{{error}}",
             "deleted": "已删除角色",
             "none": "还没有角色",
             "noneHint": "服务端自带 viewer、operator、admin 三个内置角色，也可以按团队的需要新建。",
@@ -33,7 +30,10 @@
             "type": "类型",
             "builtin": "内置",
             "custom": "自定义",
-            "deleteOne": "删除 {{role}}"
+            "deleteOne": "删除 {{role}}",
+            "newSubtitle": "角色就是一份清单，写明可以做哪些事。",
+            "where": "可以用在哪里",
+            "slugNote": "给程序用。使用小写字母、数字和连字符，创建后不变。"
         }
     },
     "users": {
@@ -80,6 +80,13 @@
             "title": "删除用户 {{user}}？",
             "description": "刷新令牌会被吊销，这个用户不能再登录。"
         },
+        "secondFactor": {
+            "do": "移除第二步验证",
+            "title": "移除 {{user}} 的第二步验证？",
+            "description": "移除后，{{user}} 只用密码就能登录，可以再设置新手机。{{user}} 现在的登录会失效，令牌不受影响。",
+            "whoAsks": "先确认来找你的真的是 {{user}}，例如打个电话。",
+            "removed": "已移除 {{user}} 的第二步验证"
+        },
         "reset": {
             "done": "密码已修改，原有的登录已失效",
             "title": "重置密码",
@@ -118,6 +125,60 @@
         "built": "构建时间",
         "webCommit": "网页界面的提交",
         "ingress": "接入地址"
+    },
+    "newVersion": {
+        "title": "{{version}} 已发布",
+        "security": "请尽快升级：当前版本有已知的安全问题，新版本已经修复。",
+        "links": "<news>有什么变化</news> · <guide>如何升级服务端</guide>",
+        "hide": "不再提示这个版本",
+        "hideFailed": "无法隐藏提示：{{error}}"
+    },
+    "backup": {
+        "title": "备份",
+        "failed": "无法加载上次备份的信息",
+        "last": "上次备份",
+        "never": "还没有备份过",
+        "size": "大小",
+        "old_other": "上次备份已经是 {{count}} 天多以前了。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。",
+        "none": "这个服务端还没有备份过。<guide>如何备份服务端</guide>。如果你用别的方式备份，可以在<settings>设置</settings>里关掉这个提醒。",
+        "web": {
+            "make": "立即备份",
+            "makeNew": "重新备份",
+            "replaces": "重新备份会替换 {{time}} 的备份。",
+            "intro": "生成一个加密的文件供你下载。文件只在服务端保留 {{hours}} 小时，不能代替<guide>每晚自动备份</guide>到另一台机器。",
+            "usePgDump": "这个服务端的数据在 PostgreSQL 里，请用 pg_dump 备份：<guide>操作方法</guide>。",
+            "loadFailed": "无法加载备份信息",
+            "copying": "正在复制数据库…",
+            "packing": "正在打包文件…",
+            "by": "由 {{user}} 发起。离开这个页面，备份也会继续。",
+            "stop": "停止",
+            "stopTitle": "停止备份？",
+            "stopText": "已经写好的部分会被删除。",
+            "ready": "备份文件已生成：{{size}}",
+            "counts": "下载之后才计为“上次备份”。",
+            "readyMeta": "由 {{user}} 创建，<time/>。文件会自动删除：<expires/>。",
+            "withRecordings": "包含终端录像。",
+            "download": "下载",
+            "delete": "删除",
+            "deleteTitle": "删除这个备份？",
+            "deleteText": "文件会从服务端删除，你已经下载的副本不受影响。",
+            "failedTitle": "备份失败",
+            "noSpace": "服务端的磁盘满了。请先腾出空间，再试一次。",
+            "interrupted": "备份过程中服务端停止了，请重新备份。",
+            "form": {
+                "title": "备份服务端",
+                "description": "把数据库、文件和密钥写进一个加密的文件。",
+                "password": "备份的密码",
+                "passwordHint": "至少 {{count}} 个字符。没有它，备份就毫无用处，而且谁也找不回来：请保存到密码管理器里。",
+                "repeat": "再输入一次密码",
+                "mismatch": "两次输入的密码不一致。",
+                "recordings": "包含终端录像",
+                "recordingsHint": "录像可能很大。",
+                "submit": "开始备份"
+            },
+            "downloading": "下载已经开始。",
+            "keepSafe": "文件里有属于这个服务端的一切：请放在安全的地方，不要和密码放在一起。"
+        }
     },
     "publishers": {
         "trust": {
@@ -195,17 +256,33 @@
             "inspections": "巡检",
             "uploads": "上传",
             "metrics": "用量",
-            "tunnels": "端口转发"
+            "tunnels": "端口转发",
+            "vulnerabilities": "已知漏洞",
+            "relay": "经由其他主机连接",
+            "backup": "备份",
+            "updates": "新版本"
         },
         "what": "设置",
+        "option": {
+            "nobody": "不要求",
+            "administrators": "管理员",
+            "everybody": "所有人"
+        },
+        "secondFactor": {
+            "yoursFirst": "请先设置<account>你自己的第二步验证</account>。",
+            "without_other": "{{users}} 个用户中有 {{count}} 个还没有设置。保存后，他们要先设置才能继续使用，打开的终端和隧道会在 15 秒内断开。令牌不受影响。",
+            "allHave": "需要设置的用户都已经设置好了。"
+        },
         "label": {
             "auth.access_token_ttl": "访问令牌有效期",
             "auth.refresh_token_ttl": "刷新令牌有效期",
             "auth.pat_default_ttl": "个人访问令牌的默认有效期",
+            "auth.require_second_factor": "要求第二步验证",
             "distributor.channel": "默认发布渠道",
             "distributor.presigned_ttl": "预签名 URL 的有效期",
             "audit.retention_days": "保留时间（天）",
             "bulk_tasks.retention_days": "已结束的批量任务保留时间（天）",
+            "backup.warn_days": "多久没有备份就提醒（天）",
             "alerts.retention_days": "已结束的告警保留时间（天）",
             "resumable.retention_days": "已结束的任务保留时间（天）",
             "sessions.retention_days": "已关闭的会话保留时间（天）",
@@ -233,22 +310,28 @@
             "metrics.interval_minutes": "间隔（分钟）",
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
             "metrics.hours_retention_days": "每小时用量保留时间（天）",
+            "relay.enabled": "通过其他主机连接主机",
             "tunnels.enabled": "端口转发",
             "tunnels.max_per_user": "每个用户的隧道数",
             "tunnels.max_per_host": "每台主机的隧道数",
             "tunnels.max_per_server": "隧道总数",
             "tunnels.connection_idle_minutes": "空闲连接的断开时间（分钟）",
             "tunnels.idle_minutes": "空闲隧道的结束时间（分钟）",
-            "tunnels.max_hours": "隧道的最长时间（小时）"
+            "tunnels.max_hours": "隧道的最长时间（小时）",
+            "vulnerabilities.enabled": "已知漏洞",
+            "vulnerabilities.download": "下载漏洞数据",
+            "updates.notice": "有新版本时提醒管理员"
         },
         "description": {
             "auth.access_token_ttl": "签发的访问 JWT 的有效期，单位是秒。",
             "auth.refresh_token_ttl": "签发的刷新 JWT 的有效期，单位是秒。",
             "auth.pat_default_ttl": "创建个人访问令牌时没有指定有效期，就用这个值，单位是秒。",
+            "auth.require_second_factor": "谁必须使用第二步验证。没有设置的人登录后只能先设置。修改后立即生效。管理员是指全局角色为 admin，或全局角色带有 admin: 权限的用户。",
             "distributor.channel": "agent 安装脚本使用的发布渠道，例如 stable、beta、dev。",
             "distributor.presigned_ttl": "S3 预签名下载链接的有效期，单位是秒。只在配置了对象存储后起作用；自带的文件系统存储直接传输文件，用不到它。",
             "audit.retention_days": "删除早于这么多天的审计记录。0 = 永久保留。",
             "bulk_tasks.retention_days": "删除结束超过这么多天的批量任务，连同命令的输出。0 = 永久保留。",
+            "backup.warn_days": "超过这么多天没有用备份命令备份服务端时，提醒管理员。0 = 从不提醒。",
             "alerts.retention_days": "删除早于这么多天的已恢复告警，以及已确认的事件类告警。0 = 永久保留。",
             "resumable.retention_days": "删除结束（完成、失败或取消）超过这么多天的可续传任务。0 = 永久保留。",
             "sessions.retention_days": "删除关闭（断开）超过这么多天的会话。0 = 永久保留。",
@@ -276,13 +359,17 @@
             "metrics.interval_minutes": "每隔多久记录一次每台主机的 CPU、内存、磁盘和网络用量，最长 60 分钟。0 = 不记录。",
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
+            "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线。",
             "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
             "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.max_per_host": "通过一台主机最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.max_per_server": "整个服务端最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.connection_idle_minutes": "转发的连接在两个方向上这么久都没有数据，就断开。0 = 从不。",
             "tunnels.idle_minutes": "隧道这么久没有连接，就结束。0 = 从不。",
-            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。"
+            "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。",
+            "vulnerabilities.enabled": "把主机上已安装的软件包和发行版公布的漏洞信息比对。比对在这台服务端上进行，软件包列表不会离开服务端。关闭后会删除比对结果和已下载的文件，但保留“预期内”标记。",
+            "vulnerabilities.download": "开启“已知漏洞”后，每天从 osv-vulnerabilities.storage.googleapis.com 和 security-metadata.canonical.com 下载一次主机所用发行版的数据文件。这两个网站会看到这台服务端的地址。关闭后，只读取有人放到数据目录下 vulnerabilities 目录中的文件。",
+            "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 有哪些版本。请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。"
         }
     }
 }

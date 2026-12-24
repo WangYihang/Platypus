@@ -4,9 +4,9 @@ name: Vulnerabilities
 # too: advisories appear without a commit here.
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, dev]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, dev]
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:

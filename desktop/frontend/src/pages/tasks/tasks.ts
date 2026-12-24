@@ -2,8 +2,11 @@ import type { TASKS } from "@/layout/nav";
 import type { Tone } from "@/layout/theme";
 import type { BulkHostState, BulkTask, BulkTaskHost, BulkTaskKind } from "@/lib/api";
 import type { ScopeChange } from "@/lib/api/agents/plugins";
+import { isPackageKind, packageSentence, packageTaskTitle } from "./packageUpdates";
 import { explainBulkInstallRow } from "@/pages/host/plugins/installErrors";
 import { t, word } from "@/i18n";
+
+import { connectionSentence } from "./connection";
 
 export { hostsDone } from "@/lib/queries/bulkTasks";
 
@@ -80,20 +83,31 @@ export const kindLabel = (kind: BulkTaskKind) => t(`tasks:kind.${kind}`);
 // What it takes to start a task of a kind, and to see one.
 export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     exec: "hosts:exec",
+    connect_check: "hosts:exec",
     agent_upgrade: "hosts:upgrade",
     plugin_install: "plugins:manage",
     plugin_upgrade: "plugins:manage",
+    package_check: "hosts:exec",
+    package_install: "hosts:exec",
 };
+
+/** Whether its title is a line that was typed, and not the name of a script. */
+export const isCommand = (task: BulkTask) => task.kind === "exec" && !task.script_id;
 
 /** What the task does; for a command, the line that was typed. */
 export function taskTitle(task: BulkTask): string {
     switch (task.kind) {
         case "exec":
             return task.title.replace(/^sh -c /, "") || t("tasks:title.unreadable");
+        case "connect_check":
+            return t("tasks:title.connectCheck", { target: task.title });
         case "agent_upgrade":
             return t("tasks:title.agentUpgrade", { version: task.title });
         case "plugin_install":
             return t("tasks:title.pluginInstall", { plugin: task.title });
+        case "package_check":
+        case "package_install":
+            return packageTaskTitle(task);
         default:
             return t("tasks:title.pluginUpgrade", { plugin: task.title });
     }
@@ -101,6 +115,8 @@ export function taskTitle(task: BulkTask): string {
 
 /** Why nobody knows how it ended, and what that means. */
 export function unknownMeaning(kind: BulkTaskKind): string {
+    if (kind === "connect_check") return t("tasks:unknown.checkHarmless");
+    if (isPackageKind(kind)) return t("tasks:updates.unknown");
     return kind === "exec" ? t("tasks:unknown.command") : t("tasks:unknown.other");
 }
 
@@ -114,7 +130,7 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
         case "queued":
             return "";
         case "running":
-            return h.upgrade ? upgradePhase(h.upgrade) : "";
+            return h.upgrade ? upgradePhase(h.upgrade) : packageSentence(kind, h);
         case "offline":
             return t("tasks:offline");
         case "unknown":
@@ -123,12 +139,14 @@ export function hostSentence(kind: BulkTaskKind, h: BulkTaskHost): string {
                 unknownMeaning(kind),
             ].join(t("common:space"));
         default:
+            if (isPackageKind(kind) && h.state !== "cancelled") return packageSentence(kind, h) || answer(h);
             return (h.code && codeMeaning(h.code)) || answer(h);
     }
 }
 
 /** What the agent answered, or the server says about it. */
 function answer(h: BulkTaskHost): string {
+    if (h.connection) return connectionSentence(h.connection, h.code);
     if (h.plugin) return explainBulkInstallRow(h.plugin) || installedFrom(h.plugin.from_version);
     if (h.state === "succeeded" && h.upgrade) {
         return h.upgrade.resolved_version
@@ -180,14 +198,17 @@ export function retryChoices(task: BulkTask): RetryChoice[] {
         {
             outcome: "unknown",
             label: t("tasks:retry.unknown"),
-            ticked: false,
-            warning:
-                task.kind === "exec"
-                    ? t("tasks:retry.unknownCommand")
-                    : t("tasks:retry.unknownOther"),
+            // Asking once more does no harm.
+            ticked: task.kind === "connect_check",
+            warning: retryWarning(task.kind),
         },
     ];
     return all.map((c) => ({ ...c, count: outcomeCount(task, c.outcome) })).filter((c) => c.count > 0);
+}
+
+function retryWarning(kind: BulkTaskKind): string | undefined {
+    if (kind === "connect_check" || isPackageKind(kind)) return undefined;
+    return kind === "exec" ? t("tasks:retry.unknownCommand") : t("tasks:retry.unknownOther");
 }
 
 /** Why the task cannot be repeated although hosts are left, if so. */

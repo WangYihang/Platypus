@@ -45,7 +45,7 @@ func newRevocationEnv(t *testing.T) *revocationEnv {
 	auth := NewAuth()
 	auth.SetOpaqueVerifier(verifier)
 	rbac := NewRBAC(db, verifier)
-	authH := NewAuthHandler(db, verifier, "seekret")
+	authH := NewAuthHandler(db, verifier, "seekret").WithCodes(auth.Codes())
 	usersH := NewUsersHandler(db).WithUserChangeHook(verifier.InvalidateUser)
 
 	engine := CreateRESTfulAPIServer()
@@ -176,7 +176,7 @@ func TestRevocation_AdminRoleChange(t *testing.T) {
 	tok := mintSessionForTest(t, e.db, target)
 	e.primed(t, tok, "/api/v1/users")
 
-	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"role": "viewer"})
+	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"role": "viewer", "account_password": "old-password"})
 	e.expect(t, http.StatusForbidden, "GET", "/api/v1/users", tok, nil)
 	// The session itself survives a demotion.
 	e.expect(t, http.StatusOK, "GET", sessionsPath, tok, nil)
@@ -199,7 +199,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 	e := newRevocationEnv(t)
 	u := e.seedUser(t, user.RoleViewer)
 	tok := mintSessionForTest(t, e.db, u)
-	p, reason, err := e.verifier.Verify(testCtx(), tok)
+	p, reason, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil || reason != "success" {
 		t.Fatalf("verify: %v %s", err, reason)
 	}
@@ -228,7 +228,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 func TestRevocation_RolePermissionEdit(t *testing.T) {
 	e := newRevocationEnv(t)
 	tok := mintSessionForTest(t, e.db, e.seedUser(t, user.RoleViewer))
-	before, _, err := e.verifier.Verify(testCtx(), tok)
+	before, _, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestRevocation_RolePermissionEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	after, _, err := e.verifier.Verify(testCtx(), tok)
+	after, _, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil {
 		t.Fatal(err)
 	}

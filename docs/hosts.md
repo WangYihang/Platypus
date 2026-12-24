@@ -31,7 +31,9 @@ change, but not the text of the note.
 
 ## Searching, filtering and sorting
 
-Search finds text in the name, system, platform and IP address of a host. You can filter by state,
+Search finds text in the name, system, platform and IP address of a host, and with `inventory:secrets`
+in its hardware ID and serial number. When several hosts share
+[a machine](agent-link.md#how-a-machine-is-recognised), the heading says so, as in *41 hosts, 38 machines*, and lists them. You can filter by state,
 system, machine type, tag and hosts whose agent is outdated. The address of the page has all of it, so you
 can bookmark or share a view.
 
@@ -215,7 +217,7 @@ once; its tooltip says how old the page is. Your filters, input and terminals st
 
 ## Bulk actions
 
-Tick hosts in the list, then choose **Run command…**, **Tag…**, **Upgrade…** or **Install
+Tick hosts in the list, then choose **Run command…**, **Check a connection…**, **Install updates…**, **Tag…**, **Upgrade…** or **Install
 plugin…**. The box in the header ticks the loaded hosts, and **Select all N hosts** every one that
 matches. If you filter by tag, **Bulk actions (N)** does it for all matching hosts without ticking.
 
@@ -225,11 +227,13 @@ reported as offline. **One action takes 500 agents at most.**
 | Action | Permission | In the activity log |
 |---|---|---|
 | Run command | `hosts:exec` | `command.exec.bulk` |
+| Check a connection | `hosts:exec` | `connection.check` |
+| [Install updates](inventory/software.md#installing-updates) | `hosts:exec` | `package_updates.check`, `package_updates.install` |
 | Tag | `hosts:annotate` | `host.tag.bulk` |
 | Upgrade agents | `hosts:upgrade` | `agent.upgrade.bulk`, and `agent.upgrade` for each |
 | Install plugin | `plugins:manage` | `plugin.install.bulk` |
 
-Operators can run commands, admins can do everything, viewers nothing of it.
+Operators can run commands, check connections and install updates, admins can do everything, viewers nothing of it.
 
 ### Tag hosts
 
@@ -241,14 +245,41 @@ Type a command line. It runs in `sh -c`, on Windows in `cmd /c`; untick that to 
 30 seconds unless you give it more, at most 300. For more than one host you type their number before
 **Run** works.
 
+If the project has saved [scripts](scripts.md), the dialog offers them as well. A script has its own interpreter and time limit.
+
 Of what a host prints, the first 16 KiB are kept, and the same of its errors.
 
 Windows programs write in the code page of the system or in UTF-8, and the agent tells which by the bytes. With one
 or two Chinese characters in all of the output it can be wrong: `echo 一` shows `һ`. Write more text, or UTF-8.
 
+### Check a connection
+
+"Why does the application not reach the database?" Open *Reachability* on the host of the
+application, type `db.internal:5432` and click **Check**. For several hosts at once choose **Check a
+connection…** in the list. The host does what an application would: it looks the name up, connects and closes
+again. It sends no data. This takes 15 seconds at most.
+
+| Answer | What it means | Where to look |
+|---|---|---|
+| works | The way is free. | In the application: its user, password and database name |
+| the name does not exist | Neither the DNS servers nor `/etc/hosts` of this host know it. | The name in the configuration of the application, the DNS |
+| refuses the connection | The machine answers, but nothing listens on this port there. | Is the service running? Does it listen only on `127.0.0.1`? |
+| no answer | The packets are dropped on the way. | Firewalls and security groups, on both sides; then the address |
+| there is no way | The host has no route to this address. | Network and VPN of the host |
+| about the certificate | It ended, is for another name, or the host does not trust who issued it. | The certificate of the service |
+
+**TLS** also reads the certificate and says when it ends. It is ticked for ports such as 443. PostgreSQL,
+MySQL and mail servers begin without TLS: leave it off for them.
+
+- One address and one port in each check, no ranges and no lists. Of a name with many addresses the first 8 are tried.
+- An application in a container may have other DNS servers and another network than its host.
+- Only TCP. For UDP, no answer means nothing.
+- The [targets of port forwarding](port-forwarding.md) do not limit it, because who may run commands can connect to anything anyway.
+- Every check is a [bulk task](#bulk-tasks), also for one host, and is recorded with its result. An older agent has to be upgraded first.
+
 ### Bulk tasks
 
-A command, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
+A command, a connection check, an upgrade and an installation of a plugin on many hosts each become a **bulk task**. It
 goes on when you close the page or the server restarts. *Activity → Tasks* lists all of them.
 
 ![Page of a finished bulk command: how many hosts succeeded, failed, were offline or are unknown, and each host's exit code and output](screenshots/bulk-task.webp)
@@ -258,8 +289,8 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | State of a host | Meaning |
 |---|---|
 | `queued`, `running` | Not started yet; started |
-| `succeeded` | The command ended with 0; the agent has the new version and restarts; the plugin is installed |
-| `failed` | The command ended with another number (`exit_nonzero`) or the agent reported an error (`agent_error`). With any other code nothing was run |
+| `succeeded` | The command ended with 0; the connection works; the agent has the new version and restarts; the plugin is installed |
+| `failed` | The command ended with another number (`exit_nonzero`), the agent reported an error (`agent_error`), or [the connection does not work](#check-a-connection). With any other code nothing was run, except in an [install of updates](inventory/software.md#installing-updates) |
 | `offline` | The agent was not connected. Nothing was sent |
 | `cancelled` | Nothing was sent: somebody cancelled, the host was archived, rejected or moved, or who started the task lost the permission (`forbidden`) |
 | `unknown` | The server stopped (`server_stopped`), or no answer came (`no_reply`). **The command may have run**, and an upgrade or installation may still finish. Look at the host first |
@@ -267,11 +298,12 @@ goes on when you close the page or the server restarts. *Activity → Tasks* lis
 | Code with `failed` | What to do |
 |---|---|
 | `not_sent` | Retry. |
-| `busy` | Another task is upgrading this agent. Wait. |
+| `busy` | Another task is upgrading this agent, or another program installs packages on the host. Wait. |
 | `incompatible` | Upgrade the agent, or use another version of the plugin. |
 | `needs_approval` | The plugin wants to do more than before. Look at what, then approve it. The page shows such hosts as **Needs approval**. |
 | `plugin_not_installed` | Install the plugin first. |
 | `publisher_not_trusted`, `publisher_key_conflict`, `manifest_not_signed` | See [plugins](plugins/USERS.md). |
+| `not_root`, `unsupported`, `no_security_list`, `interrupted`, `not_back` | See [installing updates](inventory/software.md#installing-updates). |
 | `request_unreadable` | Start a new task. The [KEK](configuration.md#the-ca-key-encryption-key) changed, or the plugin is gone. |
 
 - **Cancel task…** leaves out the hosts that have not started. A command that runs cannot be stopped.

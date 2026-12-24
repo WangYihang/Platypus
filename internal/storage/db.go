@@ -54,6 +54,9 @@ type DB struct {
 	formatGate FormatGate
 	// commonKeys is what SSHAudits knows of keys on many hosts.
 	commonKeys *commonSSHKeys
+	// permissionUses is not yet written: see PermissionUses.
+	permissionUses *PermissionUses
+	relayNews      *relayNews
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so
@@ -65,18 +68,25 @@ var memDBCounter atomic.Uint64
 // Open opens a SQLite database at path (":memory:" for tests), runs every
 // pending migration and returns a handle. It closes the database when anything
 // fails.
-func Open(path string) (*DB, error) { return open(path, migrationsFS, FillForTest) }
+func Open(path string) (*DB, error) { return OpenContext(context.Background(), path) }
+
+// OpenContext is Open that gives up when ctx ends, also within a migration.
+func OpenContext(ctx context.Context, path string) (*DB, error) {
+	return open(ctx, path, migrationsFS, FillForTest)
+}
 
 // openWith is Open with the migration files taken from files (tests
 // simulate another release with their own set).
-func openWith(path string, files fs.FS) (*DB, error) { return open(path, files, nil) }
+func openWith(path string, files fs.FS) (*DB, error) {
+	return open(context.Background(), path, files, nil)
+}
 
 // FillForTest, which only storagetest sets, puts the migrated schema into a
 // database that Open finds empty. conn is a connection of the SQLite driver.
 var FillForTest func(raw *sql.DB, conn driver.Conn) error
 
 // open calls fill, if there is one, before it runs the pending migrations.
-func open(path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB, error) {
+func open(ctx context.Context, path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB, error) {
 	createPrivate(path)
 	connector, err := newSQLiteConnector(buildDSN(path))
 	if err != nil {
@@ -88,7 +98,7 @@ func open(path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB,
 		return nil, closeWith(raw, fmt.Errorf("ping sqlite %q: %w", path, err))
 	}
 	if fill != nil {
-		conn, err := connector.Connect(context.Background())
+		conn, err := connector.Connect(ctx)
 		if err == nil {
 			err = errors.Join(fill(raw, conn.(*sqliteConn).sqliteDriverConn), conn.Close())
 		}
@@ -97,10 +107,10 @@ func open(path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB,
 		}
 	}
 	dialect := Dialect(sqliteDialect{})
-	if err := runMigrationsFrom(raw, dialect, files); err != nil {
+	if err := runMigrationsFrom(ctx, raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{}}, nil
 }
 
 // createPrivate creates a new database file as 0600: SQLite would take the
@@ -140,10 +150,10 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err := raw.Ping(); err != nil {
 		return nil, closeWith(raw, fmt.Errorf("ping postgres: %w", err))
 	}
-	if err := runMigrationsFrom(raw, dialect, files); err != nil {
+	if err := runMigrationsFrom(context.Background(), raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw), relayNews: &relayNews{}}, nil
 }
 
 // DefaultMaxConns is how many database connections a server opens at most:
@@ -231,7 +241,7 @@ func closeWith(db *sql.DB, orig error) error {
 // in one transaction: that is faster, and a broken one leaves the database as
 // it was.
 func runMigrations(db *sql.DB, dialect Dialect) error {
-	return runMigrationsFrom(db, dialect, migrationsFS)
+	return runMigrationsFrom(context.Background(), db, dialect, migrationsFS)
 }
 
 // runMigrationsFrom is runMigrations over the files in files.
@@ -240,25 +250,25 @@ func runMigrations(db *sql.DB, dialect Dialect) error {
 // That is fine for migrations that only add. One marked `-- platypus:contract`
 // (a drop or rename) records the oldest schema a server must know, and an
 // older server refuses to start (ErrSchemaTooNew).
-func runMigrationsFrom(db *sql.DB, dialect Dialect, files fs.FS) error {
+func runMigrationsFrom(ctx context.Context, db *sql.DB, dialect Dialect, files fs.FS) error {
 	if dialect.Name() == dialectSQLite {
-		return runSQLiteMigrations(db, dialect, files)
+		return runSQLiteMigrations(ctx, db, dialect, files)
 	}
-	return runPostgresMigrations(db, dialect, files)
+	return runPostgresMigrations(ctx, db, dialect, files)
 }
 
-func runPostgresMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
+func runPostgresMigrations(ctx context.Context, db *sql.DB, dialect Dialect, files fs.FS) error {
 	// The bookkeeping tables are created and the version read inside the
 	// write transaction: on SQLite BEGIN IMMEDIATE, on Postgres the
 	// advisory write lock (pgdriver.go), so two processes starting at
 	// once (two releases during a rolling upgrade) apply the pending set
 	// exactly once.
-	tx, err := db.Begin()
+	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin migration tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	applied, err := applyPendingMigrations(tx, dialect, files)
+	applied, err := applyPendingMigrations(ctx, tx, dialect, files)
 	if err != nil || !applied {
 		return err
 	}
@@ -272,8 +282,7 @@ func runPostgresMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 // OFF: SQLite can change a constraint only by building the table anew, while
 // others refer to it. Before it is on again, PRAGMA foreign_key_check must
 // pass.
-func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
-	ctx := context.Background()
+func runSQLiteMigrations(ctx context.Context, db *sql.DB, dialect Dialect, files fs.FS) error {
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("acquire migration connection: %w", err)
@@ -294,7 +303,7 @@ func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 			_ = tx.Rollback()
 		}
 	}()
-	applied, err := applyPendingMigrations(tx, dialect, files)
+	applied, err := applyPendingMigrations(ctx, tx, dialect, files)
 	if err != nil || !applied {
 		return err
 	}
@@ -312,18 +321,18 @@ func runSQLiteMigrations(db *sql.DB, dialect Dialect, files fs.FS) error {
 // current schema version, and applies every pending migration inside
 // tx. It reports whether anything was applied (false leaves the caller
 // to roll back or commit as before).
-func applyPendingMigrations(tx *sql.Tx, dialect Dialect, files fs.FS) (bool, error) {
-	if err := createBookkeeping(tx); err != nil {
+func applyPendingMigrations(ctx context.Context, tx *sql.Tx, dialect Dialect, files fs.FS) (bool, error) {
+	if err := createBookkeeping(ctx, tx); err != nil {
 		return false, err
 	}
 
 	var current int64
-	if err := tx.QueryRow(
+	if err := tx.QueryRowContext(ctx,
 		`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`,
 	).Scan(&current); err != nil {
 		return false, fmt.Errorf("read current schema version: %w", err)
 	}
-	if err := checkContracts(tx, files); err != nil {
+	if err := checkContracts(ctx, tx, files); err != nil {
 		return false, err
 	}
 
@@ -336,7 +345,7 @@ func applyPendingMigrations(tx *sql.Tx, dialect Dialect, files fs.FS) (bool, err
 	}
 
 	for _, mig := range pending {
-		if err := applyMigration(tx, dialect, mig); err != nil {
+		if err := applyMigration(ctx, tx, dialect, mig); err != nil {
 			return false, err
 		}
 	}
@@ -369,26 +378,26 @@ func checkSQLiteForeignKeys(ctx context.Context, conn *sql.Conn) error {
 
 // applyMigration runs one migration and records it (and, for a
 // contract step, what it requires).
-func applyMigration(tx *sql.Tx, dialect Dialect, mig migration) error {
-	if _, err := tx.Exec(mig.body); err != nil {
+func applyMigration(ctx context.Context, tx *sql.Tx, dialect Dialect, mig migration) error {
+	if _, err := tx.ExecContext(ctx, mig.body); err != nil {
 		return fmt.Errorf("apply migration %06d_%s: %w", mig.version, mig.name, err)
 	}
 	record := dialect.Rebind(
 		`INSERT INTO schema_migrations(version, applied_at) VALUES (?, ` + dialect.Now() + `)`)
-	if _, err := tx.Exec(record, mig.version); err != nil {
+	if _, err := tx.ExecContext(ctx, record, mig.version); err != nil {
 		return fmt.Errorf("record migration %06d_%s: %w", mig.version, mig.name, err)
 	}
 	if req, ok := contractRequires(mig); ok {
 		contract := dialect.Rebind(`INSERT INTO schema_contracts(version, requires) VALUES (?, ?)`)
-		if _, err := tx.Exec(contract, mig.version, req); err != nil {
+		if _, err := tx.ExecContext(ctx, contract, mig.version, req); err != nil {
 			return fmt.Errorf("record contract %06d_%s: %w", mig.version, mig.name, err)
 		}
 	}
 	return nil
 }
 
-func createBookkeeping(tx *sql.Tx) error {
-	if _, err := tx.Exec(`
+func createBookkeeping(ctx context.Context, tx *sql.Tx) error {
+	if _, err := tx.ExecContext(ctx, `
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version    INTEGER PRIMARY KEY,
             applied_at INTEGER NOT NULL
@@ -397,7 +406,7 @@ func createBookkeeping(tx *sql.Tx) error {
 	}
 	// One row per applied contract migration: requires is the oldest
 	// schema version a server must know to run on the database after it.
-	if _, err := tx.Exec(`
+	if _, err := tx.ExecContext(ctx, `
         CREATE TABLE IF NOT EXISTS schema_contracts (
             version  INTEGER PRIMARY KEY,
             requires INTEGER NOT NULL
@@ -414,15 +423,15 @@ var ErrSchemaTooNew = errors.New("database schema is newer than this server supp
 
 // checkContracts refuses a database whose contract migrations need a
 // newer server than this one (the highest version in files).
-func checkContracts(q interface {
-	QueryRow(string, ...any) *sql.Row
+func checkContracts(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
 }, files fs.FS) error {
 	known, err := highestVersion(files)
 	if err != nil {
 		return err
 	}
 	var requires int64
-	if err := q.QueryRow(`SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`).Scan(&requires); err != nil {
+	if err := q.QueryRowContext(ctx, `SELECT COALESCE(MAX(requires), 0) FROM schema_contracts`).Scan(&requires); err != nil {
 		return fmt.Errorf("read schema contracts: %w", err)
 	}
 	if requires > known {

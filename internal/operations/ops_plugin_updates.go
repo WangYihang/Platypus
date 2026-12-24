@@ -15,8 +15,8 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-// Available plugin updates, read from the installed-plugin
-// snapshot and the marketplace index: per plugin and publisher key,
+// Available plugin updates, read from the installed-plugin snapshot, the
+// marketplace index and the server's own plugins: per plugin and publisher key,
 // the versions a project's hosts run, the newest version the index
 // lists signed by the same key, and how many hosts run an older one.
 // A version signed by another key is never offered as an update.
@@ -46,8 +46,9 @@ type PluginUpdate struct {
 	PublisherStatus string `json:"publisher_status" enums:"system,trusted,marketplace,unknown"`
 	// Installed are the versions the hosts run, newest first.
 	Installed []PluginInstalledVersion `json:"installed"`
-	// LatestVersion is the newest version the marketplace index lists
-	// signed by PublisherKeyID; empty when it lists none.
+	// LatestVersion is the newest version signed by PublisherKeyID that the
+	// marketplace index lists, or that comes with the server for a plugin
+	// that not every host has; empty when there is none.
 	LatestVersion string `json:"latest_version,omitempty"`
 	// HostsBehind is how many hosts run a version older than
 	// LatestVersion.
@@ -161,10 +162,16 @@ func groupByPluginKey(counts []storage.PluginVersionCount) [][]storage.PluginVer
 	return out
 }
 
-// listedVersions are the versions of pluginID the marketplace index
-// lists signed by keyID, newest first (semver order). None without a
-// marketplace, or for an empty key id.
+// listedVersions are the versions of pluginID signed by keyID that hosts can
+// be upgraded to, newest first (semver order): those of the marketplace index,
+// or the one that comes with the server. Hosts get the plugins that all of
+// them have by themselves, so those are not listed.
 func (s *Service) listedVersions(ctx context.Context, pluginID, keyID string) []string {
+	if s.included != nil && keyID == pluginbundle.SystemPublisherKeyID() && ChosenPlugin(pluginID) {
+		if v := s.included(pluginID); v != "" {
+			return []string{v}
+		}
+	}
 	if s.market == nil || keyID == "" {
 		return nil
 	}

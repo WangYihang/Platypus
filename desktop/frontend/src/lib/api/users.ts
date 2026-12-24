@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
 export type UserRow = api.UserListing;
@@ -24,24 +25,34 @@ export async function createUser(user: {
     role: string;
     projects: { project_id: string; role: string }[];
 }): Promise<void> {
-    await authJSON("/api/v1/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(user),
-    });
+    await withProof((proof) =>
+        authJSON("/api/v1/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...user, ...proof }),
+        }),
+    );
 }
 
 export async function updateUser(
     id: string,
     patch: { role?: string; password?: string },
 ): Promise<void> {
-    await authJSON(`/api/v1/users/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-    });
+    await withProof((proof) =>
+        authJSON(`/api/v1/users/${id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...patch, ...proof }),
+        }),
+    );
 }
 
 export async function deleteUser(id: string): Promise<void> {
-    await authFetch(`/api/v1/users/${id}`, { method: "DELETE" });
+    await withProof((proof) =>
+        authFetch(`/api/v1/users/${id}`, {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(proof ?? {}),
+        }),
+    );
 }

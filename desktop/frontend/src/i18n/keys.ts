@@ -2,6 +2,7 @@
 // does not compile. One line per namespace.
 
 interface Texts {
+    access: typeof import("./locales/en-US/access.json");
     account: typeof import("./locales/en-US/account.json");
     activities: typeof import("./locales/en-US/activities.json");
     admin: typeof import("./locales/en-US/admin.json");
@@ -23,10 +24,12 @@ interface Texts {
     notifications: typeof import("./locales/en-US/notifications.json");
     onboarding: typeof import("./locales/en-US/onboarding.json");
     overview: typeof import("./locales/en-US/overview.json");
+    pluginReport: typeof import("./locales/en-US/pluginReport.json");
     plugins: typeof import("./locales/en-US/plugins.json");
     preferences: typeof import("./locales/en-US/preferences.json");
     problems: typeof import("./locales/en-US/problems.json");
     recordings: typeof import("./locales/en-US/recordings.json");
+    scripts: typeof import("./locales/en-US/scripts.json");
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");
@@ -36,6 +39,7 @@ interface Texts {
     topology: typeof import("./locales/en-US/topology.json");
     transfers: typeof import("./locales/en-US/transfers.json");
     tunnels: typeof import("./locales/en-US/tunnels.json");
+    vulnerabilities: typeof import("./locales/en-US/vulnerabilities.json");
 }
 
 type Names<T> = keyof T & string;

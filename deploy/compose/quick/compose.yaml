@@ -5,13 +5,13 @@
 #
 # The server makes the key that encrypts the CA private keys by itself, on a
 # volume of its own. For production, with your own key, a proxy or monitoring,
-# use ../docker-compose.yml (docs/deploy-compose.md). What the two have in
-# common must stay the same: website/scripts/check-install.ts compares them.
+# use the full setup (docs/deploy-compose.md). What the two have in common
+# must stay the same: website/scripts/check-install.ts compares them.
 name: platypus
 
 services:
   platypus-server:
-    image: ghcr.io/wangyihang/platypus-server:v2.0.0
+    image: ghcr.io/wangyihang/platypus-server:${PLATYPUS_VERSION:-v2.0.0}
     restart: unless-stopped
     user: "65532:65532"
     read_only: true

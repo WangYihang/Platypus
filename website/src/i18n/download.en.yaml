@@ -21,7 +21,13 @@ programs:
     p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'
   cli:
     h: Command line tool
-    p: 'platypus-cli creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0-rc.1 it also does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host.'
+    p: 'platypus-cli is for your own computer. It does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host. It also creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0 it <a href="/docs/command-line/">runs commands, copies files and opens terminals</a>, too.'
+compose:
+  h: Compose and Helm
+  items:
+    quick: '{quick} starts the server with Docker Compose, from this one file. <a href="/docs/install/#docker-compose">Install</a> has the commands.'
+    full: '{full} is the <a href="/docs/deploy-compose/">full Compose setup</a>, with your own key, automatic HTTPS and monitoring.'
+    chart: '{chart} is the Helm chart, for a cluster without access to the registry. <a href="/docs/deploy-kubernetes/">Kubernetes</a> has the usual way.'
 cpus:
   amd64: Intel or AMD, 64-bit
   arm64: ARM, 64-bit

@@ -33,7 +33,8 @@ const TERMS = `
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
     host port db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic React Flow attribution Ubuntu debian Debian Alpine git
-    default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean
+    default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean oncall runner plt backup postgres
+    osv vulnerabilities storage googleapis com security metadata canonical
 `;
 
 /** WCAG 2.2 A and AA, and good practice. */
@@ -82,7 +83,7 @@ const whole = (d: string) => new RegExp(`(?<!\\w)${d.replace(/[.*+?^${}()|[\]\\]
 function english(text: string, data: string[]): string[] {
     let rest = oneLine(text);
     for (const d of data) if (rest.includes(d)) rest = rest.replace(whole(d), " ");
-    rest = rest.replace(/\b[a-z]+:[a-z]+\b|SHA256:\S+/g, " ");
+    rest = rest.replace(/\b[a-z]+:[a-z-]+\b|SHA256:\S+/g, " ");
     return (rest.match(/[A-Za-z][\w'’]*[A-Za-z]/g) ?? []).filter((word) => !allowed.has(word) && !/^[A-Z\d_]+$/.test(word));
 }
 
@@ -95,13 +96,15 @@ const HOST = `${P}/hosts/host-web`;
 class Walk {
     private readonly data = new Set<string>();
     private readonly wrong: string[] = [];
+    /** Answers that the page may show before their data is here. */
+    private readonly answers: Promise<void>[] = [];
     /** On a live host a process may have the name of a code. */
     live = false;
 
     constructor(private readonly page: Page) {
         page.on("response", (r) => {
             if (!r.url().includes("/api/v1/")) return;
-            void r.json().then((body) => strings(body, this.data), () => undefined);
+            this.answers.push(r.json().then((body) => strings(body, this.data), () => undefined));
         });
     }
 
@@ -113,6 +116,7 @@ class Walk {
     }
 
     async check(where: string) {
+        await Promise.all(this.answers.splice(0));
         const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d))).sort((a, b) => b.length - a.length);
         for (const text of await texts(this.page)) {
             const words = english(text, data);
@@ -215,11 +219,15 @@ test("the pages of the server and of the user", async ({ page }) => {
         "/servers",
         "/admin/users",
         "/admin/access-control",
+        "/admin/access-control/new-role",
+        "/admin/access-control/roles/operator",
         "/admin/settings",
         "/admin/plugin-publishers",
         "/admin/server",
         "/account",
+        "/account/sign-in",
         "/account/tokens",
+        "/account/tokens/new",
         "/account/ai-agents",
         "/account/ai-agents/connect",
         "/preferences",

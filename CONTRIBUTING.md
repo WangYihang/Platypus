@@ -18,6 +18,13 @@ the website and the plugins. Arguments after `--` narrow any of them
 to some scopes, e.g. `task test -- go`, `task lint -- ts docs`;
 `task --summary <verb>` lists a verb's scopes.
 
+## Branches
+
+- **`dev`** is where work goes: branch from it, and open the pull request against it.
+- **`main`** is what is released, and what the website shows. At a release, `dev`
+  goes into `main` ([checklist](docs/release-checklist.md)).
+- **A fix for the released version** goes to `main`; then merge `main` into `dev`.
+
 ## Build from source
 
 You need Go 1.27+, Node with pnpm (web UI) and Rust with the
@@ -72,12 +79,13 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Frontend | `task test -- ts` and `task lint -- ts` |
 | Plugins (Rust) | `task test -- rust` and `task lint -- rust` |
 | Website, `docs/` | `task lint -- docs` |
-| Python client | `task lint -- python` and `task test -- python` (need Python 3.11 and Java 11) |
+| Python client | `task lint -- python` and `task test -- python` (need Python 3.11, Java 11 and Node 22.18) |
+| TypeScript client | `task lint -- sdk-ts` and `task test -- sdk-ts`; with a server: `task test -- python` |
 | Anything user-visible | `task e2e:run` |
 | A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them. `website-hero.webp`, in the README, is of the website: `cd website && node scripts/hero.ts` |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
-| The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/` and `desktop/frontend/src/lib/api/schema.gen.ts`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
+| The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/`, `desktop/frontend/src/lib/api/schema.gen.ts` and the `*.gen.*` files in `sdk/`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
 | Config options | `task gen -- config`, and commit `docs/configuration.md` |
 
 CI runs the same things. Nothing here needs credentials or a network
@@ -86,8 +94,8 @@ service — the e2e suite spins up its own servers and agents.
 ## Types of the REST API
 
 They are written once, in Go. `task gen -- swagger` makes `docs/swagger.json`
-from them, and from that the TypeScript types of the web UI; the Python client
-is built from it too. So the Go type has to say everything:
+from them, and from that the TypeScript types of the web UI and the Go and
+TypeScript clients; the Python client is built from it too. So the Go type has to say everything:
 
 * **Always there or not**: a field without `omitempty` is always in an answer.
   A field that a request may leave out has `omitempty`.
@@ -163,9 +171,13 @@ At the top:
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
-- `plugins`: the plugins the product ships, and the crates they share
+- `plugins`: the plugins the product ships (`system`), those one can install
+  (`optional`), and the crates they share
 - `examples`: two plugins to learn from
-- `sdk/python`: the Python client, generated from `docs/swagger.json`
+- `sdk/python`, `sdk/go`, `sdk/typescript`: the clients, generated from
+  `docs/swagger.json`; `sdk/cases.json` says what each does with an answer,
+  `sdk/calls.json` what each call sends and returns,
+  `sdk/terminals.json` what goes through a terminal
 - `docs`: the guides and the API description
 - `website`: the official website, see [its design](docs/design/website.md)
 - `deploy`: Docker Compose, Helm, dashboards
@@ -179,21 +191,25 @@ In `internal`, besides `agent`:
 - the programs: `cmd/server`, `cmd/agent` and `cmd/cli` have the flags, the
   subcommands and the start, everything that a `main.go` calls
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
-- who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
+- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`,
+  `enrollment`, `accessdoc` (a role or a token as JSON)
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
-- connections: `link`, `core`, `cluster`, `drain`,
-  `forward` (port forwarding), `ipranges` (address lists for checks)
+- connections: `link`, `relay` (hosts that carry others), `core`, `cluster`, `drain`,
+  `forward` (port forwarding), `vpn` (the network card of `platypus-cli forward --vpn`),
+  `ipranges` (address lists for checks)
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
-  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each
-- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
+  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
+  `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
+  packages have a known vulnerability
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
-- the rest: `settings`, `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
+- the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
   `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
@@ -223,8 +239,8 @@ request, `nightly.yaml` for tier 3.
 
 | Tier | Command | What it runs |
 | --- | --- | --- |
-| 1. While you work: under 2 minutes for most changes | `task test:quick` | what changed since `main`, committed or not (`-- <commit>`: since that one): Go packages the change reaches, on SQLite and without the race detector; the web tests it reaches; the plugins, if one changed |
-| 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python client, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
+| 1. While you work: under 2 minutes for most changes | `task test:quick` | what changed since `dev`, committed or not (`-- <commit>`: since that one): Go packages the change reaches, on SQLite and without the race detector; the web tests it reaches; the plugins, if one changed |
+| 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python, Go and TypeScript clients, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
 | | `task test:merge -- web` | types and linter of the web UI, all Vitest tests, all of `e2e` in a real browser |
 | 3. Every night and before a release: about half an hour, longer with empty caches | `task test:nightly` | folders of 100,000 files, two tests that collect all there is on this machine, the language choice of the website, system plugins on real Linux systems, every platform of a release, fuzzing, known vulnerabilities |
 

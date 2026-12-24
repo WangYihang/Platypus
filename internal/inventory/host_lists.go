@@ -33,6 +33,10 @@ type HostListItem struct {
 	// Order is a port's number (CompareKey.Order).
 	Order int    `json:"order,omitempty"`
 	Value string `json:"value"`
+	// Source is what a package was built from, SourceVersion its version when
+	// that is another. They are not compared.
+	Source        string `json:"source,omitempty"`
+	SourceVersion string `json:"source_version,omitempty"`
 }
 
 const (
@@ -97,10 +101,10 @@ func CollectHostList(ctx context.Context, svc *core.AgentLinkService, db *storag
 
 func readPackages(ctx context.Context, call listCall) (*HostList, error) {
 	var r struct {
-		Packages    []struct{ Name, Version string } `json:"packages"`
-		Backend     string                           `json:"backend"`
-		TruncatedAt int                              `json:"truncated_at"`
-		Error       string                           `json:"error"`
+		Packages    []struct{ Name, Version, Source, SourceVersion string } `json:"packages"`
+		Backend     string                                                  `json:"backend"`
+		TruncatedAt int                                                     `json:"truncated_at"`
+		Error       string                                                  `json:"error"`
 	}
 	if err := call(ctx, "list_installed", map[string]int{"max_results": maxPackages}, &r); err != nil {
 		return nil, err
@@ -110,7 +114,7 @@ func readPackages(ctx context.Context, call listCall) (*HostList, error) {
 	}
 	out := &HostList{Source: r.Backend, Total: r.TruncatedAt, Items: make([]HostListItem, len(r.Packages))}
 	for i, p := range r.Packages {
-		out.Items[i] = HostListItem{Name: p.Name, Value: p.Version}
+		out.Items[i] = HostListItem{Name: p.Name, Value: p.Version, Source: p.Source, SourceVersion: p.SourceVersion}
 	}
 	return out, nil
 }
@@ -206,4 +210,19 @@ func readPaged[T any](ctx context.Context, call listCall, method string, add fun
 		}
 	}
 	return total, nil
+}
+
+// ReportPlugin is the plugin that collects a section of a host report. kind
+// is that of an inventory kind or a host list; scans have none.
+func ReportPlugin(section, kind, os string) string {
+	switch section {
+	case "findings":
+		return pluginForOS(map[string]string{"": "com.platypus.sys-security", "windows": "com.platypus.sys-security-windows"}, os)
+	case "config":
+		return "com.platypus.sys-config-audit"
+	}
+	if spec, ok := hostListSpecs[kind]; ok {
+		return pluginForOS(spec.plugins, os)
+	}
+	return PluginFor(kind, os)
 }

@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { type Correction, REPO, type Version, read, readDocs, readRecord } from "./data.ts";
+import { type Correction, RECORD, REPO, type Version, WEB, read, readDocs, readRecord } from "./data.ts";
 import { must } from "./util.ts";
 
 export const { versions, sidebar, related, corrections } = readDocs();
@@ -14,7 +14,7 @@ export const published = new Set(sidebar.flatMap((s) => s.pages));
 export const slugOf = (file: string) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 
 /** The ids that GitHub and the website give the headings of a Markdown file. */
-const idsOf = (text: string) => [...text.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{1,6} (.+)$/gm)].map((m) => (m[1] ?? "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-"));
+export const idsOf = (text: string) => [...text.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{1,6} (.+)$/gm)].map((m) => (m[1] ?? "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-"));
 
 /** What does not add up in "corrections": the release, its pages, and the section of main they lead to. */
 export function wrongCorrections(list: Correction[], has: (v: Version, file: string) => boolean): string[] {
@@ -32,12 +32,21 @@ export function wrongCorrections(list: Correction[], has: (v: Version, file: str
 // Lines that only break elsewhere are no change.
 export const hash = (text: string) => createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest("hex").slice(0, 16);
 
-/** The files in docs/zh, by their path below it. */
-export const translated = readdirSync(path.join(REPO, "docs/zh"), { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")).filter((f) => f.endsWith(".md")).sort();
+/** Where the files of a version are: the tree, or what scripts/prepare.ts took from the tag. */
+export const rootOf = (v: Version) => (v.tag ? path.join(WEB, ".versions", v.tag) : REPO);
+export const has = (v: Version, file: string) => published.has(file) && existsSync(path.join(rootOf(v), "docs", file));
+
+/** The files in docs/zh of a version, by their path below it. The first releases have none. */
+export function translatedIn(v: Version): string[] {
+    const dir = path.join(rootOf(v), "docs/zh");
+    return existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).map((f) => f.split(path.sep).join("/")).filter((f) => f.endsWith(".md")).sort() : [];
+}
+export const translated = translatedIn(main);
 export const guides = translated.filter((f) => !["install.md", "quickstart.md"].includes(f));
 
 /** The day of the English version a guide was translated from, if there is a newer one. */
-export function outdatedSince(file: string): string | undefined {
-    const made = readRecord()[`docs/zh/${file}`], english = `docs/${file}`;
-    return typeof made === "object" && existsSync(path.join(REPO, english)) && made.hash !== hash(read(english)) ? made.date : undefined;
+export function outdatedSince(file: string, v = main): string | undefined {
+    const root = rootOf(v), english = path.join(root, "docs", file);
+    const made = existsSync(path.join(root, RECORD)) ? readRecord(root)[`docs/zh/${file}`] : undefined;
+    return typeof made === "object" && existsSync(english) && made.hash !== hash(read(english)) ? made.date : undefined;
 }

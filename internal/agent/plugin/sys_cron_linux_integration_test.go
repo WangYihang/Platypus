@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -75,21 +74,21 @@ func TestSysCronLinux_Manifest(t *testing.T) {
 	}
 }
 
-// TestSysCronLinux_TypedBridge_RoundTrip exercises bridge.CronList
+// TestSysCronLinux_Proto_RoundTrip reads the answer into its proto
 // against the staged plugin. Containers may have nothing scheduled
 // at all (no /etc/crontab, no /etc/cron.d entries) — that's a clean
 // empty response, not a failure. The point of the test is the proto
 // round-trip + plugin install path.
-func TestSysCronLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysCronLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-cron-linux is linux-only")
 	}
 	reg := installSysCronLinux(t)
 
-	resp := bridge.CronList(reg)(context.Background(),
+	resp := callPlugin[v2pb.CronListResponse](t, reg, "com.platypus.sys-cron-linux", "list_cron_jobs",
 		&v2pb.CronListRequest{IncludeDisabled: true})
 	if resp.GetError() != "" {
-		t.Fatalf("typed bridge returned error: %s", resp.GetError())
+		t.Fatalf("error: %s", resp.GetError())
 	}
 	for i, j := range resp.GetJobs() {
 		if j.GetCommand() == "" {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -35,6 +34,7 @@ type UserListing struct {
 	User          *user.User
 	Projects      []*storage.UserProject
 	OtherProjects int
+	SecondFactor  bool
 }
 
 // AssignableRole is a role and whether the caller may give it.
@@ -71,6 +71,7 @@ type CreateUserRequest struct {
 	Password string        `json:"password"`
 	Role     string        `json:"role"`
 	Projects []ProjectRole `json:"projects"`
+	Proof
 }
 
 func (r *CreateUserRequest) scope() Scope {
@@ -89,6 +90,7 @@ type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
 	Password *string `json:"password,omitempty" minLength:"8"`
+	Proof
 }
 
 func (r *UpdateUserRequest) scope() Scope {
@@ -105,6 +107,7 @@ func (r *UpdateUserRequest) scope() Scope {
 // DeleteUserRequest deletes a user.
 type DeleteUserRequest struct {
 	UserID string `json:"user_id"`
+	Proof
 }
 
 func (r *DeleteUserRequest) scope() Scope {
@@ -128,6 +131,9 @@ func (s *Service) registerUsers() {
 	s.DeleteUser = define(s, Spec{
 		Name: "delete_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.delete"),
 	}, s.deleteUser)
+	s.RemoveSecondFactor = define(s, Spec{
+		Name: "remove_second_factor", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
+	}, s.removeSecondFactor)
 }
 
 func (s *Service) userChanged(id string) {
@@ -149,10 +155,14 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
+	secondFactors, err := s.db.SecondFactors().Users(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list second factors", Err: err}
+	}
 	out := &Users{Users: make([]*UserListing, 0, len(users))}
 	byID := map[string]*UserListing{}
 	for _, u := range users {
-		l := &UserListing{User: u}
+		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID]}
 		byID[u.ID], out.Users = l, append(out.Users, l)
 	}
 	for _, m := range memberships {
@@ -173,7 +183,17 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsGlobal: &yes}, func(slug string) error {
-		return s.CreateUser.Check(ctx, c.Caller, &CreateUserRequest{Role: slug})
+		if err := s.CreateUser.Check(ctx, c.Caller.asking(), &CreateUserRequest{Role: slug}); err != nil || !c.Caller.Token {
+			return err
+		}
+		role, err := s.loadRole(ctx, slug)
+		if err != nil {
+			return err
+		}
+		if noAdministrator(role) != nil {
+			return s.confirmAdministrator(ctx, c, Proof{}, insteadOfRole)
+		}
+		return nil
 	})
 }
 
@@ -211,7 +231,8 @@ func (s *Service) getUser(ctx context.Context, _ *Call, req *UserRequest) (*User
 }
 
 func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserRequest) (*UserRow, error) {
-	if err := nameFits("user name", strings.TrimSpace(req.Username)); err != nil {
+	name, err := NewUserName(req.Username)
+	if err != nil {
 		return nil, err
 	}
 	role, err := s.assignableRole(ctx, req.Role, false)
@@ -227,10 +248,16 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{
-		ID: uuid.NewString(), Username: strings.TrimSpace(req.Username),
+		ID: uuid.NewString(), Username: name,
 		PasswordHash: hashed, Role: role, CreatedAt: time.Now().UTC(),
 	}
-	if err := s.db.Users().Create(ctx, u, memberships...); err != nil {
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfRole, func(confirmed bool) error {
+		return s.db.Users().CreateIf(ctx, u, roleCheck(confirmed), memberships...)
+	})
+	if err != nil {
+		if _, refused := errors.AsType[*Error](err); refused {
+			return nil, err
+		}
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
 		}
@@ -268,6 +295,11 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if err != nil {
 			return nil, err
 		}
+		perms, err := s.rolePermissions(ctx, string(role))
+		if err != nil {
+			return nil, err
+		}
+		c.alsoNeeds = append(c.alsoNeeds, need{s.AddMember.Spec().Action, authz.Resource{ProjectID: pr.Project, Grants: perms}})
 		out = append(out, storage.Membership{ProjectID: pr.Project, Role: role})
 	}
 	return out, nil
@@ -298,15 +330,22 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	if req.Role != nil {
-		if err := s.setUserRole(ctx, u.ID, role); err != nil {
+	confirmed := false // a code works once, for the role and the password
+	if req.Role != nil && role != u.Role {
+		set := func(now bool) error {
+			confirmed = now
+			return s.setUserRole(ctx, u.ID, role, roleCheck(now))
+		}
+		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
 		}
+		c.rightsUsed = u.ID == c.Caller.UserID // their own password may follow
 		u.Role = role
 		c.setMeta("role", string(role))
 	}
 	if req.Password != nil {
-		if err := s.resetPassword(ctx, c, u.ID, hashed); err != nil {
+		set := func(now bool) error { return s.resetPassword(ctx, c, u.ID, hashed, roleCheck(confirmed || now)) }
+		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfReset, set); err != nil {
 			return nil, err
 		}
 		c.setMeta("password_changed", true)
@@ -336,8 +375,11 @@ func errLastGlobalAdmin() error {
 
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role.
-func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
-	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
+func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, check storage.RoleCheck) error {
+	if err := s.db.Users().UpdateRole(ctx, id, role, check); err != nil {
+		if errors.Is(err, errUnconfirmed) {
+			return err
+		}
 		if errors.Is(err, storage.ErrLastGlobalAdmin) {
 			return errLastGlobalAdmin()
 		}
@@ -351,8 +393,11 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) er
 // user: the account may be in the wrong hands, and a token would outlive the
 // reset. The hook runs before the operation returns, so they are refused at
 // once.
-func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
-	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
+func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string, check storage.RoleCheck) error {
+	if err := s.db.Users().UpdatePasswordHashIf(ctx, id, hashed, check); err != nil {
+		if errors.Is(err, errUnconfirmed) {
+			return err
+		}
 		return userLookup(err, "update password")
 	}
 	now := time.Now().UTC()
@@ -372,7 +417,12 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string)
 
 func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, "")
-	err := s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
+	err := s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+		return s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
+	})
+	if _, refused := errors.AsType[*Error](err); refused {
+		return nil, err
+	}
 	switch {
 	case errors.Is(err, storage.ErrLastGlobalAdmin):
 		return nil, errLastGlobalAdmin()

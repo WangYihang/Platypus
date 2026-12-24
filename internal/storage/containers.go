@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -143,8 +144,10 @@ func (r *ContainersRepo) Findings(ctx context.Context, hostID string) ([]*AuditF
 const (
 	containerTable = "host_container_items"
 	containerCols  = "host_id, seq, runtime, container_id, name, pod, image, state, command, flags, details"
-	imageTable     = "host_container_images"
-	imageCols      = "host_id, seq, runtime, image_id, tags, containers, details"
+	// containerItemCols are what scanContainer reads.
+	containerItemCols = "seq, runtime, container_id, name, pod, image, state, command, details"
+	imageTable        = "host_container_images"
+	imageCols         = "host_id, seq, runtime, image_id, tags, containers, details"
 )
 
 func containerRows(hostID string, containers []*Container) ([][]any, error) {
@@ -203,9 +206,19 @@ func (r *ContainersRepo) List(ctx context.Context, f ContainerFilter, page PageO
 	}
 	where, args = anyLike(where, args, f.Query, cols)
 	return hostRows[Container]{
-		table: containerTable, cols: "seq, runtime, container_id, name, pod, image, state, command, details",
+		table: containerTable, cols: containerItemCols,
 		scan: scanContainer, seq: func(c *Container) int64 { return c.Seq },
 	}.page(ctx, r.db, f.HostID, where, args, page)
+}
+
+// Find returns the host's container with this ID, or ErrNotFound.
+func (r *ContainersRepo) Find(ctx context.Context, hostID, id string) (*Container, error) {
+	c, err := scanContainer(r.db.QueryRowContext(ctx,
+		"SELECT "+containerItemCols+" FROM "+containerTable+" WHERE host_id = ? AND container_id = ?", hostID, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return c, err
 }
 
 func scanContainer(row rowScanner) (*Container, error) {

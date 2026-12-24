@@ -30,22 +30,265 @@ Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
-   from v2.0.0-rc.1 or v2.0.0-rc.2, also what it links for your version.
-2. [Back up](#back-up-and-restore) the data and the key.
+   from a release candidate, also what it links for your version.
+2. [Back up the server](backup.md), with one command while it runs; v2.0.0 and older
+   [by hand](#back-up-v200-by-hand).
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From
-v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
+**Going back.** Always make the backup: a migration cannot be undone. From v2.1.0
+[to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup. The version to start is the
 one in the command (`PLATYPUS_VERSION=` of the script, the image of `docker run`,
-`--version` of Helm), in the `image:` line of the single `compose.yaml`, or in
-`.env` of the full Compose setup.
+`--version` of Helm) or, with Compose, `PLATYPUS_VERSION` in `.env`; the single
+`compose.yaml` of v2.0.0 has it in its `image:` line.
 
-## Back up and restore
+## With one command
+
+For Docker Compose, in the folder of the Compose file, and for the systemd
+service of `platypus-server install`, as root:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+The first run says what would happen and changes nothing: the versions, whether
+going back would lose data, where the backup goes. The second one asks, and then:
+
+1. checks the signature of the release, and gets the new version while the old
+   one runs;
+2. backs up into this folder, without a password as the file stays on this
+   machine ([what that means](backup.md#make-a-backup)). Delete it when everything
+   works;
+3. starts the new version, and waits until its migrations are done. Then it checks that this is
+   the same server, by the [key that agents know it by](agent-link.md), and not one with an empty database;
+4. **goes back by itself if the new version does not start, or has not the data of before.** If that one has
+   changed the database so that the old version cannot use it, the script restores the
+   backup. What the server stored in the minutes since then is lost, and the script says so.
+
+Without a version, as in `sh upgrade.sh v2.2.0`, it takes the newest one.
+Release candidates count only if the server runs one. `--yes` does not ask.
+With Compose the script writes the version and the digest of the image into
+`PLATYPUS_VERSION` in `.env`, and nothing else; with systemd it keeps the old program as
+`platypus-server.old`.
+
+It needs v2.1.0 or later as the version that runs, and access to GitHub, or
+`--release-url` with a mirror and the version by name. Kubernetes has
+[Helm](#kubernetes), and a container of `docker run` is
+[replaced by hand](install.md).
+
+With systemd, keep the `PLATYPUS_` settings in `/etc/platypus/platypus.env`: the script stops when
+one is in a drop-in, or when the data directory is another one, as it could back up the wrong server.
+
+**PostgreSQL:** make a dump with `pg_dump` first; the script neither makes nor restores one.
+
+### When an upgrade fails
+
+The script says which version runs in the end. In four cases it stops and leaves the rest
+to you:
+
+- **The new version still runs but is not ready after 30 minutes.** It may be at a
+  [long migration](#migrations-that-take-long), so it is not stopped. Follow its log:
+  `docker compose logs -f platypus-server` or `journalctl -fu platypus-server`.
+- **The script was interrupted**, by Ctrl-C or a lost SSH connection. `docker compose ps` or
+  `systemctl status platypus-server` says whether a server runs. If not, put the old
+  version back as below. Over SSH, start the script in `tmux` or `screen`.
+- **Neither version starts.** The log says why. With PostgreSQL restore your
+  dump into an empty database and start the old version.
+- **The restore fails**, for example because the disk is full. The backup is still there:
+  make room and [restore it](backup.md#restore) with `--replace`.
+
+To put the old version back by hand, set `PLATYPUS_VERSION` in `.env` to it and run
+`docker compose up -d --wait`, or with systemd move `platypus-server.old` over
+`platypus-server` and restart the service.
+
+## Hearing of new versions
+
+When a new version is out, administrators see it in the status bar and in *Admin → Server
+status*, with links to what is new and to this guide. It says so when the version that runs
+has a known security problem that is fixed. An administrator can hide the notice of a
+version, which hides it for all of them until the next version.
+
+For this the server asks `api.github.com` once a day for the list of releases, and `github.com`
+for the signed `release.json` of a newer one. It sends nothing about itself; GitHub sees
+the address the request comes from. Release candidates are named only to servers that
+run one, and builds of `main` do not ask.
+
+To switch it off, turn off *Tell administrators about new versions* (`updates.notice`) in
+*Admin → Server settings*. `--release-url off` switches it off too, together with all downloads.
+
+## What the server does on SIGTERM
+
+Every deployment stops the server with SIGTERM (systemd, `docker
+compose`, the kubelet). The server then drains instead of exiting at
+once:
+
+1. `/readyz` answers 503 straight away, so load balancers stop sending
+   new requests.
+2. It refuses new agent links (`503 Retry-After: 1`) and, with several
+   replicas, gives up the leader role, so the background jobs move to
+   another replica at once.
+3. It hands its agents over. Each link stops taking new streams, waits
+   for the open ones (an RPC, a terminal, a file transfer) to finish,
+   then tells the agent to reconnect within 3 s (a random delay, so a
+   replica's agents do not all reconnect at the same moment) and
+   closes. Behind a load balancer the agent lands on another replica.
+   Requests for an agent in transit wait for it to land instead of
+   failing.
+4. In-flight HTTP requests and long-lived streams get up to
+   `--shutdown-grace` (`PLATYPUS_SHUTDOWN_GRACE`, default 20 s) to
+   finish.
+5. Anything still open when the grace ends is closed with a reason. A
+   terminal closes with WebSocket code 1012 and reason
+   `connection_moved`, and the Web UI prints "connection moved: the
+   server is restarting for an upgrade. Reopen the terminal to
+   continue." Reopening it reaches the agent wherever it reconnected.
+   A file transfer cut this way is marked failed with a "connection
+   moved" message; start it again.
+   Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
+   upgrade, a plugin install) still running then read `unknown`, and a
+   retry of the task repeats them; those not started run on another
+   replica, or after the restart (a command only if it was started with
+   `async`).
+6. It waits for recording summaries, leaves the cluster and exits.
+
+Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
+Give the process manager at least that much before it kills the server:
+Compose's `stop_grace_period` is 40 s, the chart's
+`terminationGracePeriodSeconds` is 45 s, and systemd's default
+`TimeoutStopSec` is 90 s.
+
+## Single binary
+
+The [script](#with-one-command) does this for the systemd service. By hand,
+[back up](backup.md) first. Then install the new release over
+the old one with the script of the [quickstart](quickstart.md#1-get-the-binary):
+
+```bash
+sudo systemctl stop platypus-server
+curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sudo PLATYPUS_VERSION=<new version> sh
+sudo systemctl start platypus-server
+```
+
+Migrations run at start. Agents reconnect within 20 seconds after
+the server answers again, older ones within a minute. A terminal open during
+the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.0.0 to v2.1.0
+
+The [usual steps](#upgrading-the-server) are enough, by hand this time: the
+[script](#with-one-command) needs v2.1.0 as the version that runs. No setting has to
+change.
+
+**Back up by hand, too.** v2.0.0 has no `backup` command. [Back up v2.0.0](#back-up-v200-by-hand) has
+the commands for each kind of installation. With PostgreSQL that is `pg_dump` and a copy of
+the KEK: `backup --without-database` is new in v2.1.0 as well.
+
+**With [the one Compose file](install.md#docker-compose)**, the version is in that file, and
+`PLATYPUS_VERSION` in `.env` does nothing yet. So `docker compose pull` alone gets v2.0.0
+again. After the backup, get the new file:
+
+```bash
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/download/v2.1.0/compose.yaml
+docker compose pull
+docker compose up -d --wait
+```
+
+If you have changed the file, change only the version in its `image:` line instead. From
+the new file on, `PLATYPUS_VERSION` counts.
+
+**Look at your scripts.** [What is new](whats-new.md#before-you-upgrade) names the calls
+that changed. Two matter most: a token cannot make, change or remove administrators any
+more, and what was typed is no longer in a recording without a permission of its own.
+
+**The server asks GitHub once a day for new versions.** To switch it off, see
+[hearing of new versions](#hearing-of-new-versions).
+
+**The database**: migrations 000114 to 000126 add tables, columns and indexes and change no
+data that is there. Several replicas can be updated one after the other. Use what is new
+for tokens and for signing in only when all of them are upgraded: an older replica refuses
+a limited token and a replaced secret, and nobody can set up a second factor until then.
+
+**Agents of v2.0.0** go on working with the new server. They cannot do these things until
+you upgrade them:
+
+- check whether a host reaches an address and port;
+- connect through another host, or carry others;
+- run the plugins *Web servers* and *Databases*, which come with the server and are
+  [installed where you want them](plugins/USERS.md#included-with-the-server);
+- send files at the higher speed;
+- report the hardware by which a machine is recognised;
+- give the output of a command byte by byte (`platypus-cli exec --raw`).
+
+**Back to v2.0.0**: first turn off [hosts behind other hosts](hosts-behind-hosts.md) if you
+use them, and wait until the hosts know it. Then start the old version on the same database,
+SQLite or PostgreSQL. With the new Compose file, that is `PLATYPUS_VERSION=v2.0.0` in
+`.env` and `docker compose up -d --wait`; where you changed the `image:` line, change it
+back. Nothing is lost, and what is new is there again after the next upgrade. Until then the
+old version
+
+- lets everybody in with the password alone, also users with a second factor;
+- refuses tokens that are limited to projects or addresses. Other tokens work;
+- shows what was typed in a recording to everybody who may see the recording;
+- runs no scripts on a schedule, and sends the messages of muted alerts.
+
+Agents that were upgraded stay as they are. Restore the backup only if the data is
+damaged: what happened since then is lost, and a host that was added since has to be
+installed again.
+
+## From v2.0.0-rc.3 to v2.0.0
+
+The [usual steps](#upgrading-the-server) are enough: back up, replace the
+server, then use **Upgrade…** on one host, and on the others when it is fine.
+No setting has to change. The activity log keeps complete commands from now on:
+[commands in the activity log](permissions.md#commands-in-the-activity-log) says who sees them.
+
+**The database**: migration 000113 adds a column to the activity log for
+complete commands, and an index to search them. It takes a moment, also with a
+million activities, on SQLite and PostgreSQL. Several replicas can be updated one
+after the other. Commands from before the upgrade stay short.
+
+**After a restore from an older copy**: the new server takes back the hosts that
+the old one refused. An agent that runs as a service comes back by itself; one that
+does not has stopped, so start it again.
+
+**Back to v2.0.0-rc.3**: start the old version on the same database, SQLite or
+PostgreSQL. Nothing is lost, but the old version shows all commands shortened,
+and keeps new ones only so. Agents that were upgraded stay as they are and work
+with the older server. Restore the backup only if the data is damaged: what
+happened since then is lost, and a host that was added since has to be installed
+again.
+
+**From v2.0.0-rc.2** you can go straight to v2.0.0. Read the next section as well.
+
+## From v2.0.0-rc.2 to v2.0.0-rc.3
+
+The [usual steps](#upgrading-the-server) are enough: back up, replace the
+server, then use **Upgrade…** on one host, and on the others when it is fine.
+No setting of Platypus has to change. If your reverse proxy sets only `X-Real-IP`,
+read [hardening](hardening.md#tls) first. Look at your scripts too:
+[what was new then](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/whats-new.md#before-you-upgrade)
+names what they may no longer do.
+
+**The database**: migration 000112 adds one empty column to the hosts. It
+takes a moment, also with many hosts, and several replicas can be updated one
+after the other.
+
+**Back to v2.0.0-rc.2**: start the old version on the same database, SQLite or
+PostgreSQL. Nothing is lost, as the new column does not disturb it. Agents
+that were upgraded stay as they are and work with the older server. Restore
+the backup only if the data is damaged: what happened since then is lost, and a
+host that was added since has to be installed again.
+
+## Back up v2.0.0 by hand
+
+v2.0.0 and older have no `backup` command. From v2.1.0 on, take
+[that one](backup.md#make-a-backup): it needs one file and no stop.
 
 A backup has two parts:
 
@@ -57,7 +300,8 @@ Keep them in **different** places: whoever has both can decrypt every CA private
 key. Without the key they are lost: the server still starts, but it refuses every
 enrolled agent. Stop the server first; otherwise the copy of the database may be
 broken. Each check below must print a line with `platypus.db` or `ca.kek`. The data
-in a PostgreSQL database or in a bucket is not in these files: back that up there.
+in a PostgreSQL database or in a bucket is not in these files: dump that database with
+`pg_dump`, and back up the bucket where it is.
 
 To restore, use the key of the same backup and the version that the backup was
 made with. On a new machine, [install](install.md) that version first.
@@ -163,102 +407,7 @@ docker compose up -d --wait
 
 ### Backup: Kubernetes
 
-See [deploy-kubernetes: backup and restore](deploy-kubernetes.md#backup-and-restore).
-
-## What the server does on SIGTERM
-
-Every deployment stops the server with SIGTERM (systemd, `docker
-compose`, the kubelet). The server then drains instead of exiting at
-once:
-
-1. `/readyz` answers 503 straight away, so load balancers stop sending
-   new requests.
-2. It refuses new agent links (`503 Retry-After: 1`) and, with several
-   replicas, gives up the leader role, so the background jobs move to
-   another replica at once.
-3. It hands its agents over. Each link stops taking new streams, waits
-   for the open ones (an RPC, a terminal, a file transfer) to finish,
-   then tells the agent to reconnect within 3 s (a random delay, so a
-   replica's agents do not all reconnect at the same moment) and
-   closes. Behind a load balancer the agent lands on another replica.
-   Requests for an agent in transit wait for it to land instead of
-   failing.
-4. In-flight HTTP requests and long-lived streams get up to
-   `--shutdown-grace` (`PLATYPUS_SHUTDOWN_GRACE`, default 20 s) to
-   finish.
-5. Anything still open when the grace ends is closed with a reason. A
-   terminal closes with WebSocket code 1012 and reason
-   `connection_moved`, and the Web UI prints "connection moved: the
-   server is restarting for an upgrade. Reopen the terminal to
-   continue." Reopening it reaches the agent wherever it reconnected.
-   A file transfer cut this way is marked failed with a "connection
-   moved" message; start it again.
-   Hosts of a [bulk task](hosts.md#bulk-tasks) (a command, an agent
-   upgrade, a plugin install) still running then read `unknown`, and a
-   retry of the task repeats them; those not started run on another
-   replica, or after the restart (a command only if it was started with
-   `async`).
-6. It waits for recording summaries, leaves the cluster and exits.
-
-Drain and clean-up take at most `--shutdown-grace` plus about 15 s.
-Give the process manager at least that much before it kills the server:
-Compose's `stop_grace_period` is 40 s, the chart's
-`terminationGracePeriodSeconds` is 45 s, and systemd's default
-`TimeoutStopSec` is 90 s.
-
-## Single binary
-
-[Back up](#backup-service) first. Then install the new release over the old
-one with the script of the [quickstart](quickstart.md#1-get-the-binary):
-
-```bash
-sudo systemctl stop platypus-server
-curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sudo PLATYPUS_VERSION=<new version> sh
-sudo systemctl start platypus-server
-```
-
-Migrations run at start. Agents reconnect within 20 seconds after
-the server answers again, older ones within a minute. A terminal open during
-the upgrade is closed with the "connection moved" message; reopen it.
-
-## From v2.0.0-rc.3 to v2.0.0
-
-The [usual steps](#upgrading-the-server) are enough: back up, replace the
-server, then use **Upgrade…** on one host, and on the others when it is fine.
-No setting has to change. The activity log keeps complete commands from now on:
-[what is new](whats-new.md#before-you-upgrade) says who sees them.
-
-**The database**: migration 000113 adds a column to the activity log for
-complete commands, and an index to search them. It takes a moment, also with a
-million activities, on SQLite and PostgreSQL. Several replicas can be updated one
-after the other. Commands from before the upgrade stay short.
-
-**Back to v2.0.0-rc.3**: start the old version on the same database, SQLite or
-PostgreSQL. Nothing is lost, but the old version shows all commands shortened,
-and keeps new ones only so. Agents that were upgraded stay as they are and work
-with the older server. Restore the backup only if the data is damaged: what
-happened since then is lost, and a host that was added since has to be installed
-again.
-
-**From v2.0.0-rc.2** you can go straight to v2.0.0. Read the next section as well.
-
-## From v2.0.0-rc.2 to v2.0.0-rc.3
-
-The [usual steps](#upgrading-the-server) are enough: back up, replace the
-server, then use **Upgrade…** on one host, and on the others when it is fine.
-No setting of Platypus has to change. If your reverse proxy sets only `X-Real-IP`,
-read [hardening](hardening.md#tls) first. Look at your scripts too:
-[what is new](whats-new.md#before-you-upgrade) names what they may no longer do.
-
-**The database**: migration 000112 adds one empty column to the hosts. It
-takes a moment, also with many hosts, and several replicas can be updated one
-after the other.
-
-**Back to v2.0.0-rc.2**: start the old version on the same database, SQLite or
-PostgreSQL. Nothing is lost, as the new column does not disturb it. Agents
-that were upgraded stay as they are and work with the older server. Restore
-the backup only if the data is damaged: what happened since then is lost, and a
-host that was added since has to be installed again.
+See [the Helm guide of v2.0.0](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/deploy-kubernetes.md#backup-and-restore).
 
 ## Migrations that take long
 
@@ -280,10 +429,11 @@ new login events, wait until the migration is done; nothing fails.
 
 ## Docker Compose
 
-See [deploy-compose: upgrading](deploy-compose.md#upgrading). Pull the
-image first (`docker compose pull`) to keep the restart short, then
-`docker compose up -d --wait`. The healthcheck uses `/readyz`, so `--wait`
-returns once migrations ran and the server is ready. It allows 30 minutes for
+The [script](#with-one-command) is the short way; by hand see
+[deploy-compose: upgrading](deploy-compose.md#upgrading), which also gets the
+Compose files of the new release. Pull the image first (`docker compose pull`)
+to keep the restart short, then `docker compose up -d --wait`. The healthcheck
+uses `/readyz`, so `--wait` returns once migrations ran and the server is ready. It allows 30 minutes for
 them. If you copied an older compose file, raise its `start_period` from `30s`
 to `30m`; otherwise `--wait` gives up after about 75 seconds, while the server
 goes on.
@@ -400,7 +550,10 @@ while an old replica runs, nothing it cannot read is written. Once the
 rollout has finished, rows in the new format exist; going back to the
 older release after that means restoring the backup. Formats switched
 this way so far: compressed environment snapshots
-([host inventory](host-inventory.md#storage-lifecycle)).
+([host inventory](host-inventory.md#storage-lifecycle)), and the
+[second factor](hardening.md#a-second-factor): nobody can set one up while a
+replica of a release without it runs. After going back to such a release, the
+password alone is enough to sign in, also for users who have one.
 
 ## Version skew
 
@@ -413,6 +566,9 @@ connected. What each side promises:
   is answered `unsupported_op` and the caller falls back. Bus events
   carry a version and unknown fields and topics are ignored. Tested
   with a fake older peer (`internal/cluster/skew_test.go`).
+* **Access tokens.** Limit existing tokens to
+  [chosen projects or addresses](api.md#tokens-for-chosen-projects) only when all replicas are
+  upgraded: a connection that is already open on an older one stays unlimited.
 * **Web UI and REST API.** JSON changes are additive within a major
   version: new fields and new endpoints only. A field is never removed,
   renamed or given a new meaning, so a page loaded from the new replica

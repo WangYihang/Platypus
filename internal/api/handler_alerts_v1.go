@@ -20,13 +20,13 @@ type AlertAcknowledgeRequest struct {
 
 // AlertRuleCreateRequest is the body of POST .../alert_rules.
 type AlertRuleCreateRequest struct {
-	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
+	Kind string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
 	operations.AlertRuleFields
 }
 
 // AlertRulePreviewRequest is the body of POST .../alert_rules/preview.
 type AlertRulePreviewRequest struct {
-	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed"`
+	Kind   string              `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed,script_failed"`
 	Params *alerts.Params      `json:"params,omitempty"`
 	Scope  *storage.AlertScope `json:"scope,omitempty"`
 }
@@ -46,8 +46,10 @@ func AlertsNotifier(hub NotifyPublisher) func(projectID string) {
 
 // RegisterV1AlertRoutes mounts the alerts and alert rules. The
 // routes only authenticate; the operations authorize.
-func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
-	ops := operations.New(operations.Deps{DB: db, Channels: channels, Hooks: operations.Hooks{AlertsChanged: changed}})
+func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
+	deps := rbac.deps(nil)
+	deps.Channels, deps.Hooks.AlertsChanged = channels, changed
+	ops := operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))
@@ -65,6 +67,7 @@ func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, chang
 	g.GET("/alert_channels/:id/deliveries", listAlertChannelDeliveries(ops))
 	g.POST("/alert_channels/:id/test", testAlertChannel(ops))
 	g.POST("/alert_deliveries/:id/retry", retryAlertDelivery(ops))
+	registerAlertMuteRoutes(g, ops)
 }
 
 // queryMs reads an optional time in Unix milliseconds.
@@ -92,7 +95,7 @@ func queryMs(c *gin.Context, name string) (int64, error) {
 // @Param       pid            path  string true  "Project ID"
 // @Param       state          query string false "only these states, separated by commas: open, acknowledged, resolved"
 // @Param       severity       query string false "only these severities, separated by commas: critical, high, medium, low, info"
-// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed"
+// @Param       kind           query string false "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed"
 // @Param       host_id        query string false "only alerts about this host"
 // @Param       rule_id        query string false "only alerts of this rule"
 // @Param       seen_from_ms   query int    false "last seen at this time or later, Unix milliseconds"

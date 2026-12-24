@@ -15,7 +15,7 @@ import { duration } from "../../../../lib/time";
 import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { useT } from "@/i18n";
+import { useT, word } from "@/i18n";
 
 export type PresetsState =
     | { status: "loading" }
@@ -124,6 +124,11 @@ export default function PickPresetStep({
     );
 }
 
+/** The server writes the note of the presets that it made in English
+ *  (SystemPresetSpecs in internal/storage/enrollment_presets.go). */
+const described = ({ is_seed, description = "", target_os, target_arch }: EnrollmentPreset) =>
+    is_seed && description.startsWith("Default seed:") ? word("enrollment:seed", `${target_os}-${target_arch}`, description) : description;
+
 function PresetCard({
     preset,
     projectID,
@@ -202,7 +207,7 @@ function PresetCard({
                                 marginTop: 2,
                             }}
                         >
-                            {preset.description}
+                            {described(preset)}
                         </div>
                     )}
                     {stale && (

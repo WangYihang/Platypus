@@ -12,10 +12,11 @@ import { useCurrentProject } from "@/layout/ProjectShell";
 import { inspectionHref, inspectionRunHref } from "@/layout/nav";
 import type { Inspection } from "@/lib/api";
 import { useInspections } from "@/lib/queries/inspections";
+import { scheduleText } from "@/lib/schedule";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import RunSummary from "./RunSummary";
-import { NOT_PASSED, scheduleText } from "./inspections";
+import { NOT_PASSED } from "./inspections";
 import { useInspectionActions } from "./useInspectionActions";
 import { type T, useT } from "@/i18n";
 

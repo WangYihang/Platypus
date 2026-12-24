@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -369,5 +370,48 @@ func TestConsumeInstallDownload_ErrorRevokesTheToken(t *testing.T) {
 	}
 	if n := logged.count("install.download_not_recorded") - before; n != 2 {
 		t.Errorf("%d of 2 lost records are in the log", n)
+	}
+}
+
+// Who has an old link or the key of the server can ask as often as they like.
+func TestRefusalsLeaveOneRecord(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := t.Context()
+	seen := map[string]bool{}
+	svc.Svc.WithFirstRefusal(func(kind, ip string) bool {
+		first := !seen[kind+ip]
+		seen[kind+ip] = true
+		return first
+	})
+	link, err := svc.Svc.MintInstallArtifact(ctx, enrollment.MintInstallArtifactInput{
+		ProjectID: proj.ID, IssuedByUser: admin.ID, ServerEndpoint: "127.0.0.1:13337",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("é", 4000)
+	for range 3 {
+		_, _ = svc.Svc.ConsumeInstallDownload(ctx, link.PlaintextDownloadToken, enrollment.ConsumeContext{})
+		for _, token := range []string{long, enrollment.EnrollmentTokenPrefix + long + ".AAAA"} {
+			_, _ = svc.Svc.RedeemEnrollmentToken(ctx, token, enrollment.RedeemContext{Hostname: long, MachineID: long})
+		}
+	}
+	tokens, _, err := svc.DB().EnrollmentTokens().ListByProject(ctx, proj.ID, true, storage.PageOpts{})
+	if err != nil || len(tokens) != 1 {
+		t.Errorf("%d enrollment tokens, %v; want that of the first download", len(tokens), err)
+	}
+	if events, err := svc.DB().InstallDownloadEvents().ListByDownload(ctx, link.DownloadID, 10); err != nil || len(events) != 2 {
+		t.Errorf("%d records of the link, %v; want a success and a refusal", len(events), err)
+	}
+	activity.GetRecorder().Close() // writes what is waiting
+	rows, _, err := svc.DB().Activities().List(ctx, storage.ActivityFilter{Limit: 50})
+	if err != nil || len(rows) != 2 {
+		t.Errorf("%d records of tokens, %v; want a malformed and an unknown one", len(rows), err)
+	}
+	for _, r := range rows {
+		if n := len(r.Meta) + len(r.TargetID) + len(r.TargetLabel) + len(r.ActorTokenID); n > 4096 {
+			t.Errorf("%d bytes", n)
+		}
 	}
 }

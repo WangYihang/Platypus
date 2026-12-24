@@ -28,8 +28,6 @@
         "latencyHint": "服务端和 agent 之间的往返时间",
         "latency": "延迟 ",
         "rejected": "已拒绝",
-        "weakIdentityHint": "主机没有报告机器 ID。功能都正常，但重装后可能被当成一台新主机。重启 agent 通常就能解决",
-        "weakIdentity": "没有机器 ID",
         "sharedIdHint": "agent 报告的机器 ID 已经属于另一台主机",
         "sharedId": "机器 ID 重复",
         "copyIP": "复制 IP 地址",
@@ -44,6 +42,13 @@
         "do": "归档主机…",
         "title": "归档 {{host}}？",
         "what": "它不再出现在主机列表和待批准列表里。终端录像、安全扫描和配置审计的结果会保留，可以在“主机”下的“已归档”里恢复。如果 agent 重新连接，主机会自动恢复。"
+    },
+    "relay": {
+        "refuses": "它的 agent 拒绝转接其他主机",
+        "forbid": "不让其他主机经由它连接",
+        "allow": "允许其他主机经由它连接",
+        "forbidden": "其他主机不再经由 {{host}} 连接",
+        "allowed": "其他主机可以经由 {{host}} 连接"
     },
     "stop": {
         "do": "停止 agent…",
@@ -196,7 +201,11 @@
         "update": "更新到 v{{version}}",
         "enabled": "启用",
         "logs": "查看日志",
-        "changeVersion": "更换版本…"
+        "report": "查看报告",
+        "changeVersion": "更换版本…",
+        "permissions": "权限…",
+        "lacks": "未授予：{{permissions}}",
+        "unknown": "服务端没有插件 {{plugin}}。"
     },
     "oom": {
         "title": "因内存不足而被结束的进程",
@@ -286,7 +295,9 @@
             "buildCommit": "构建 commit",
             "buildDate": "构建日期",
             "protocolVersion": "协议版本",
-            "approval": "批准状态"
+            "approval": "批准状态",
+            "hardwareID": "硬件 ID",
+            "serialNumber": "序列号"
         },
         "table": {
             "interface": "网卡",
@@ -312,7 +323,6 @@
         "logical": "{{n}} 个逻辑核",
         "physical": "{{n}} 个物理核",
         "none": "无",
-        "notReported": "未上报",
         "interfaces": "网卡",
         "storage": "存储",
         "loggedIn": "已登录的用户",
@@ -324,7 +334,19 @@
         "driver": "驱动 {{driver}}",
         "busy": "使用率 {{n}}%",
         "agent": "agent 详情",
-        "agentAbout": "构建、协议和控制证明"
+        "agentAbout": "构建、协议和控制证明",
+        "machine": {
+            "noID": "无",
+            "newHost": "无。如果重新安装 agent，会成为一台新主机。",
+            "vmSerial": "虚拟机没有自己的序列号",
+            "hidden": "已隐藏。需要 inventory:secrets 权限。",
+            "missing": {
+                "container": "无：容器不上报下面那台机器的 ID",
+                "no_permission": "未知：agent 不是以 root 运行。重装系统后无法识别出这台机器。",
+                "none": "固件没有提供",
+                "not_reported": "未上报。新版本的 agent 会上报。"
+            }
+        }
     },
     "processes": {
         "user": "用户",
@@ -396,8 +418,7 @@
         "all": "所有报告",
         "download": "下载 {{format}}",
         "report": "报告",
-        "this": "报告",
-        "pdf": "需要 PDF 时，下载 HTML 文件，打开后打印成 PDF。"
+        "this": "报告"
     },
     "timeline": {
         "fact": {
@@ -576,7 +597,8 @@
             "working_directory": "工作目录",
             "added": "新增",
             "removed": "移除",
-            "changed": "修改"
+            "changed": "修改",
+            "hardware_id": "硬件 ID"
         },
         "type": {
             "added": "新增",
@@ -592,7 +614,14 @@
         "omitted": "已修改，但不保存它的值。",
         "before": "之前",
         "after": "之后",
-        "cut": "只保存了开头部分。"
+        "cut": "只保存了开头部分。",
+        "otherMachine": "换了机器",
+        "title": {
+            "Kernel": "内核",
+            "Processor": "处理器",
+            "Memory": "内存",
+            "Machine": "主机硬件"
+        }
     },
     "time": {
         "host": "{{at}}（主机时间）",

@@ -122,6 +122,12 @@
         "skipTlsWhy": "下载安装文件时不验证 TLS 证书。默认打开，因为 Platypus 服务端刚装好时大多用自签名证书。服务端有系统信任的正式证书时，请关闭。",
         "skipTls": "跳过 TLS 验证"
     },
+    "through": {
+        "title": "主机无法连接服务端？",
+        "what": "改用这条命令，它会经由这个项目里能连接服务端的主机来安装 agent。请选一台新主机能访问的主机。新主机上需要有 curl。",
+        "until": "有效期到<time></time>。",
+        "host": "经由主机"
+    },
     "token": {
         "issued": "已签发注册令牌",
         "once": "服务端只保存令牌的哈希值，无法再次显示它。",
@@ -235,13 +241,24 @@
         "what": "系统插件",
         "none": "没有可用的系统插件",
         "noneWhy": "服务端还没有系统插件。开发环境里，第一次运行 `docker compose up` 时 agent-publisher sidecar 会放好它们；生产环境里，需要管理员把签过名的插件包放到 <data-dir>/system-plugins/。",
-        "hint": "agent 第一次启动时自动安装的插件。选一个符合主机用途的预设，或者在下面逐个调整。没选的插件，以后也可以在主机的“插件”页安装。",
-        "noneSelected": "没有选择额外的预装插件，必需的系统插件仍会安装。",
+        "hint": "agent 第一次连接时安装的插件。必需的插件每台主机都会安装，这里勾选需要额外安装的。以后也可以在主机的“插件”页安装。",
+        "noneSelected": "没有额外选择，只安装必需的插件。",
         "selected_other": "已选 {{count}} 个插件。",
         "presets": "预装插件的预设",
-        "empty": "不选插件",
-        "available": "{{all}} 个插件中有 {{n}} 个可用",
-        "count_other": "{{count}} 个插件",
+        "required": {
+            "title": "只装必需的插件",
+            "what": "每台主机都会安装：文件、终端、进程、清单和检查。"
+        },
+        "all": {
+            "title": "全部",
+            "what": "必需的插件，另外还有：{{plugins}}。主机只会安装适合其系统的插件。"
+        },
+        "everyHost": "每台主机都有",
         "configure": "配置"
+    },
+    "seed": {
+        "linux-amd64": "适用于 Linux 服务器和容器的默认预设。",
+        "windows-amd64": "适用于 Windows 主机的默认预设。",
+        "darwin-arm64": "适用于 Apple 芯片 Mac 的默认预设。"
     }
 }

@@ -108,7 +108,7 @@ manifest (and operator confirmation at install time):
 | `host_log`                      | `log`       | Structured log line (always granted)              |
 | `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk: 256 KiB a value, 1024 keys, 64 MiB in all |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
-| `host_fs_read_range`            | `fs.read`   | Read up to 256 KiB of a file from an offset        |
+| `host_fs_read_range`            | `fs.read`   | Read up to 256 KiB of a file from an offset, or [send a range of any size](#sending-a-file-to-the-stream) |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
 | `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist (owner `uid`/`gid` on unix, see [COLLECTORS.md](COLLECTORS.md#file-owners)) |
@@ -120,6 +120,7 @@ manifest (and operator confirmation at install time):
 | `host_fs_delete`                | `fs.write`  | Delete a file, with `recursive` a directory and all in it |
 | `host_fs_rename`                | `fs.write`  | Rename or move; both paths must be allowlisted     |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
+| `host_command`                  | `commands`  | Run a command line of the manifest by its name (Linux, see below) |
 | `host_uname`                    | `sysinfo`   | Operating system and architecture; returns `{"os": "...", "arch": "...", "go_version": "..."}` |
 | `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
 | `host_http`                     | `net.http`  | Not available yet: always returns `capability_denied` |
@@ -130,7 +131,7 @@ manifest (and operator confirmation at install time):
 | `host_net_relay`                | `net.dial`  | Connect a connection to the current stream until one side closes |
 | `host_net_close`                | `net.dial` or `net.listen` | Close a connection or a listener    |
 | `host_net_listen`               | `net.listen` | Listen on an allowlisted TCP address; returns a handle |
-| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener        |
+| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener: takes the handle, or `{"handle": 1, "timeout_ms": 30000}`. Returns `accept_timeout` after 10 s unless set, then call it again. The time limit of the plugin's call (`max_invocation_ms`) runs on while it waits |
 | `host_stream_read` / `host_stream_write` / `host_stream_close` | none | Read, write and end the stream the method was called for (see [streams](../design/streaming-abi.md), a draft) |
 
 Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
@@ -145,6 +146,32 @@ extism_pdk::host_fn!("platypus" "host_fs_read" (path: u64) -> u64);
 
 The wire convention for input/output offsets follows extism's own
 PDK; consult its docs.
+
+### Sending a file to the stream
+
+A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent answer, which is
+some ten times faster than reading and writing each piece. Write nothing
+yourself and call `host_fs_read_range` once, with `to_stream`:
+
+```json
+{"path": "/var/log/big.log", "offset": 0, "length": 1073741824, "to_stream": true}
+```
+
+The agent checks the path as always. It sends the `FileReadResponse` with size
+and mode, then at most `length` bytes (0: up to the end) as `FileChunk`s, the
+last one with `eof`, and answers `{"sent": 1073741824}`. Bytes that are added to
+the file meanwhile are not sent.
+
+If the answer is an error, look at `sent`:
+
+- Without it nothing was sent: write a `FileReadResponse` with the error.
+- With it the header and so many bytes were sent: write a last `FileChunk` with
+  the error and `eof`.
+
+An older agent ignores `to_stream` and returns the first 256 KiB as `data`, with
+`size` and `mode` but without `sent`. Send the header and the data yourself and
+ask for the rest, and your plugin works with every agent. The feature
+`fs_read_to_stream` tells them apart, but you need not require it.
 
 ### Running commands and capturing output
 
@@ -176,6 +203,29 @@ truncated flags. If your plugin *must* have the cap enforced or must
 read the truncated flags, require the `exec_max_output` feature flag
 (see below). If you only want to lower the default as insurance and can
 live with an older agent ignoring it, you need not require it.
+
+### Fixed commands
+
+If you know the arguments when you write the plugin, prefer `commands` to `exec`: the operator approves whole
+command lines, not a program with any arguments.
+
+```yaml
+runtime: { os_targets: [linux] }            # and type, entry, abi as always
+requires_features: [fixed_commands]
+capabilities:
+  commands:
+    - name: postgresql-sizes
+      program: [/usr/bin/psql]              # the first that exists
+      args: ["-X", "-w", "-c", "SELECT 1"]  # printable ASCII only
+      user: postgres                        # optional; then the agent has to be root
+      timeout_seconds: 8                    # 1 to 60
+      max_output_kb: 256                    # 1 to 4096, for stdout and stderr each
+```
+
+`host_command` takes the name as a plain string and answers like `host_exec`. An error with
+`cannot_switch_user` says that the agent is not root, `unsafe_program` that others than root could
+change the program, *no such file* that none of them exists ([rules](SECURITY.md#fixed-commands-commands)).
+A program with file capabilities (`getcap`) is not refused, and has them also as another `user`.
 
 ### Listing directories
 
@@ -333,6 +383,8 @@ requires_features:
   - typed_response_unknown_fields   # agent ignores unknown response fields
   - plugin_continuation             # agent knows the resumable-job field
   - exec_max_output                 # host_exec enforces max_output_bytes + truncated flags
+  - fixed_commands                  # host_command; required with capabilities.commands
+  - fs_read_to_stream               # host_fs_read_range sends to the stream; better fall back, see above
   - fs_stat_owner                   # host_fs_stat / listdir entries carry uid and gid (unix)
 ```
 
@@ -348,7 +400,7 @@ function is impossible to do. Out of the box:
 - **No filesystem syscalls** beyond `host_fs_*`.
 - **No network** beyond `host_net_*`, and only to and from the
   addresses in the manifest. `host_http` does not work yet.
-- **No commands** beyond the manifest's lists for `exec` and `process`.
+- **No commands** beyond the manifest's lists for `exec`, `commands` and `process`.
 - **No threads** (pure single-threaded execution).
 - **No clocks beyond what extism's runtime provides.**
 
@@ -445,6 +497,21 @@ cost.
 home directory returned by `host_home_dir`. Symlinks are resolved
 before the allowlist check, and `..` components in a `~/...` entry
 are rejected at manifest validation.
+
+### A page for what your plugin finds
+
+A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host, and an entry in
+the side list of the host. The method is called with `{}`, changes nothing, and answers with a JSON object:
+
+```json
+{"size_bytes": 2048, "disks": [{"level": "warning", "name": "sda", "ends_unix": 1798479636}]}
+```
+
+- A list of objects is a table, everything else a line. Values are shown as text.
+- The end of a name says what a number is: `_unix`, `_bytes`, `_seconds`, `_percent`.
+- `level` is `ok`, `warning` or `critical`.
+
+The call may take 30 seconds. More is in [the design](../design/optional-plugin-pages.md).
 
 ## 4. Generate a publisher key
 

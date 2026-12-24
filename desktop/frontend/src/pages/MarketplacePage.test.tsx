@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 vi.mock("../lib/api/marketplace", async (orig) => ({
     ...(await orig<typeof import("../lib/api/marketplace")>()),
@@ -13,12 +13,23 @@ vi.mock("../lib/useAccess", async () => {
     const { toAccess } = await import("../lib/permissions");
     return { useAccess: () => toAccess([{ slug: "admin:settings", description: "", held: held.settings }]) };
 });
-const held = vi.hoisted(() => ({ settings: true }));
+vi.mock("../lib/useProjectsWhere", () => ({ useProjectsWhere: (projects: object[]) => (held.install ? projects : []) }));
+vi.mock("../lib/api/system_plugins", () => ({ listSystemPlugins: vi.fn(async () => []) }));
+vi.mock("../layout/ProjectShell", () => ({ useShell: () => ({ projects: [{ id: "p1", slug: "prod", name: "Prod" }] }) }));
+vi.mock("../components/HostPicker", () => ({ default: (p: { onChange: (id: string) => void }) => <button onClick={() => p.onChange("h1")}>web-01</button> }));
+vi.mock("../lib/queries/hosts", () => ({ useHost: (_project: string, id: string) => ({ data: id ? { id, os: held.os } : undefined }) }));
+const held = vi.hoisted(() => ({ settings: true, install: true, os: "linux" }));
 
 import { type MarketplaceStatus, marketplaceStatus, turnOnOfficialDirectory } from "../lib/api/marketplace";
+import { listSystemPlugins } from "../lib/api/system_plugins";
 import MarketplacePage from "./MarketplacePage";
 
 const synced = { index_url: "https://x", last_fetched_unix: 1, last_status: "ok", plugin_count: 0 } as const;
+
+function Address() {
+    const { pathname, search } = useLocation();
+    return <output>{pathname + search}</output>;
+}
 
 function show(status: MarketplaceStatus) {
     vi.mocked(marketplaceStatus).mockResolvedValue(status);
@@ -26,6 +37,7 @@ function show(status: MarketplaceStatus) {
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
             <MemoryRouter>
                 <MarketplacePage />
+                <Address />
             </MemoryRouter>
         </QueryClientProvider>,
     );
@@ -59,4 +71,38 @@ it.each([true, false])("offers the official directory to those who may turn it o
     if (!button) return;
     fireEvent.click(button);
     await waitFor(() => expect(turnOnOfficialDirectory).toHaveBeenCalledOnce());
+});
+
+const plugin = { name: "Redis", version: "1.0.0", capabilities: [], scopes: [], os_targets: ["linux"] };
+const pickHost = async () => {
+    vi.mocked(listSystemPlugins).mockResolvedValue([
+        { ...plugin, id: "com.platypus.sys-redis", optional: true },
+        { ...plugin, id: "com.platypus.sys-info", name: "On every host", optional: false },
+    ]);
+    show({ configured: false, official: false, official_available: false, status: "never_synced" });
+    fireEvent.click(await screen.findByRole("button", { name: "Install on a host" }));
+    expect(screen.queryByText("On every host")).toBeNull();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "web-01" }));
+};
+
+it("lists what comes with the server without an index, and leads to a host to install it", async () => {
+    await pickHost();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByText("/projects/prod/hosts/h1/plugins?install=com.platypus.sys-redis")).toBeInTheDocument();
+});
+
+it("leads to no host on which the plugin does not run", async () => {
+    held.os = "windows";
+    await pickHost();
+    expect(screen.getByText("Redis does not run on Windows.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+});
+
+it("offers no install to who may not install", async () => {
+    held.install = false;
+    vi.mocked(listSystemPlugins).mockResolvedValue([{ ...plugin, id: "com.platypus.sys-redis", optional: true }]);
+    show({ configured: false, official: false, official_available: false, status: "never_synced" });
+    expect(await screen.findByText("Redis")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Install on a host" })).toBeNull();
 });

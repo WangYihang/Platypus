@@ -21,6 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/metrics"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -74,6 +75,9 @@ type AgentLinkHandler struct {
 	// agent-connect wake; nil disables it.
 	onAgentConnect func(agentID string)
 
+	// settings says whether hosts may carry others (#595). Nil: no.
+	settings *settings.Registry
+
 	// draining, when set and true, refuses new links before the
 	// WebSocket upgrade with 503, so the agent retries and the load
 	// balancer sends it to another replica (#425, drain for #438).
@@ -82,6 +86,12 @@ type AgentLinkHandler struct {
 	// ops is built on the first link, after the With* wiring.
 	opsOnce sync.Once
 	ops     *operations.Service
+}
+
+// WithSettings gives the links the server's settings.
+func (h *AgentLinkHandler) WithSettings(reg *settings.Registry) *AgentLinkHandler {
+	h.settings = reg
+	return h
 }
 
 // WithDraining refuses new links while draining() is true.
@@ -161,7 +171,7 @@ func (h *AgentLinkHandler) WithAgentConnectHook(fn func(agentID string)) *AgentL
 func (h *AgentLinkHandler) operations() *operations.Service {
 	h.opsOnce.Do(func() {
 		deps := operations.Deps{
-			DB: h.db, Links: h.svc, PKI: h.pki,
+			DB: h.db, Links: h.svc, PKI: h.pki, Settings: h.settings,
 			AgentLinks: operations.AgentLinkDeps{Logs: h.logs, Metrics: h.metrics, OnConnect: h.onAgentConnect},
 		}
 		if h.systemBundle != nil {
@@ -200,12 +210,13 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 	if welcome.Status == link.WelcomeOK {
 		welcome.ServerKeys = h.serverKeysToPin(c.Request.Context())
 	} else {
+		// The certificate may be from anybody.
 		log.L.Warn("link.refused",
-			"agent_id", agent.AgentID,
-			"project_id", agent.ProjectID,
+			"agent_id", fmt.Sprintf("%.200s", agent.AgentID),
+			"project_id", fmt.Sprintf("%.200s", agent.ProjectID),
 			"client_ip", c.ClientIP(),
 			"status", welcome.Status,
-			"reason", welcome.Message,
+			"reason", fmt.Sprintf("%.500s", welcome.Message),
 		)
 	}
 	conn, err := peer.Respond(welcome)
@@ -245,7 +256,7 @@ func (h *AgentLinkHandler) accept(c *gin.Context, peer *link.Peer) (authz.Agent,
 		RequestID: c.GetString("request_id"),
 	}
 	l, err := h.operations().AcceptAgentLink.Do(ctx, caller,
-		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert})
+		&operations.AcceptAgentLinkRequest{Project: agent.ProjectID, AgentID: agent.AgentID, Cert: peer.Hello.Cert, Relay: peer.Hello.Relay})
 	switch {
 	case operations.Refused(err):
 		return agent, nil, link.Welcome{Status: link.WelcomeDenied, Message: err.Error()}

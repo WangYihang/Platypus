@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, dev]
   pull_request:
-    branches: [master, main]
+    branches: [master, main, dev]
   workflow_dispatch:
 
 # Least privilege: nothing in this workflow writes to the repository.
@@ -47,6 +47,10 @@ jobs:
         env:
           GO_COVER: -coverprofile=coverage.out
         run: scripts/task test -- go-merge
+
+      # With the race detector it skips its longest tests.
+      - name: Test the relay without the race detector
+        run: go test -count=1 ./internal/relay
 
       # Surfaced in the job log rather than shipped to a coverage
       # service — the trend is the useful part and this keeps the
@@ -108,11 +112,11 @@ jobs:
       - name: task build:targets
         run: scripts/task build:targets
 
-  # The Python client, generated from docs/swagger.json, against a server
-  # and an agent built from source. The runner has Java, which the
+  # The Python and TypeScript clients, generated from docs/swagger.json, against
+  # a server and an agent built from source. The runner has Java, which the
   # generator needs. Not part of `task check`.
   python:
-    name: Python client
+    name: Python and TypeScript clients
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -129,11 +133,22 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Generate the client and check its types
-        run: scripts/task lint -- python
+      # For the TypeScript client, which runs against the same server.
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: sdk/typescript/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Generate the Python client and check the types of both
+        run: scripts/task lint -- python sdk-ts
 
       - name: Test
-        run: scripts/task test -- python
+        run: scripts/task test -- python sdk-ts
 
   # Complexity ratchet over Go, the frontend and the Rust plugins; see
   # scripts/complexity_ratchet. Fails on a new function over the limit,

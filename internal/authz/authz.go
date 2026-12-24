@@ -122,9 +122,12 @@ const (
 // 000060. Opening a terminal and dispatching a command to a project's
 // sessions are HostsExec; listing sessions is HostsRead.
 const (
-	// RecordingsRead lists a project's terminal recordings, reads
-	// their metadata and downloads their casts.
+	// RecordingsRead lists a project's recordings, reads their metadata
+	// and shows and downloads what was on the screen.
 	RecordingsRead Action = "recordings:read"
+	// RecordingsReadInput, beside RecordingsRead, also reads what was typed.
+	// Seeded by migration 000126.
+	RecordingsReadInput Action = "recordings:read-input"
 	// RecordingsManage renames and deletes recordings.
 	RecordingsManage Action = "recordings:manage"
 )
@@ -154,6 +157,16 @@ const (
 	// browser session: whoever finds a token must not be able to make
 	// another one, or to lock its owner out.
 	ChangeAccount Action = "account:change"
+	// BackUpServer makes, downloads and deletes backups of the whole server.
+	// The backup has every password hash and key, so it takes a browser session
+	// of a full administrator, and no role or token can be given it.
+	BackUpServer Action = "server:backup"
+	// ManageSecondFactor reads and changes the caller's own second factor.
+	// It takes a browser session, as ChangeAccount does. It and SignOut are
+	// all that a principal with MustSetUp may do.
+	ManageSecondFactor Action = "account:second_factor"
+	// SignOut ends the session or token that the call came with.
+	SignOut Action = "account:sign_out"
 	// HostsEnroll issues, lists and revokes a project's enrollment
 	// tokens and install links, and manages its enrollment presets.
 	HostsEnroll Action = "hosts:enroll"
@@ -170,13 +183,7 @@ const (
 
 // serverAction reports whether action is a server permission: the
 // global role must hold it, whatever the project.
-func serverAction(action Action) bool {
-	switch action {
-	case ProjectsCreate, ProjectsDelete, AdminUsers, AdminRoles, AdminSettings:
-		return true
-	}
-	return false
-}
+func serverAction(action Action) bool { return slices.Contains(serverActions, action) }
 
 // agentAction reports whether action is one only agents perform.
 func agentAction(action Action) bool { return action == AgentEnroll || action == AgentLink }
@@ -217,16 +224,29 @@ type Principal struct {
 	// Token marks a personal access token (as opposed to a browser
 	// session).
 	Token bool
+	// Secret is the secret of the token that it came with
+	// (optoken.SecretID): what was opened with it ends with it.
+	Secret string
 	// Scopes are a token's scopes and ScopeMode where they bind. A
 	// token's effective permissions in a project are its scopes
 	// intersected with its owner's role there (for a server
 	// permission, the owner's global role).
 	Scopes    []string
 	ScopeMode ScopeMode
+	// MustSetUp marks a browser session of somebody who must have a second
+	// factor and has none: it may set one up and sign out, nothing else.
+	MustSetUp bool
 	// EnforceScopes limits the principal to Scopes for this call. Set
 	// with BindScopes from the token's ScopeMode and the surface the
 	// call came through; never set it by hand.
 	EnforceScopes bool
+	// Asking says that p only asks what it might do, to show it: no answer
+	// is noted as a use of a permission or a refusal.
+	Asking bool
+	// Limits are the projects a token works in. Without them it is
+	// refused, so that nothing which makes a principal of a token can
+	// forget its limit. Set with SetToken.
+	Limits *storage.TokenProjects
 	// Grant, when set, stands in for a user: the principal is a
 	// verified capability for one resource (a signed preview URL) and
 	// may do exactly what the grant names, nothing else.
@@ -234,6 +254,22 @@ type Principal struct {
 	// Agent, when set, is an agent, not a user: it may perform the
 	// agent actions on its own project and host, nothing else.
 	Agent *Agent
+}
+
+// SetToken makes p, whose user is set already, a personal access token:
+// with its scopes and where they bind, and the projects it works in.
+func (p *Principal) SetToken(id string, scopes []string, enforced bool, projects storage.TokenProjects) {
+	p.Token, p.TokenID = true, id
+	p.Scopes, p.ScopeMode = slices.Clone(scopes), TokenScopeMode(scopes, enforced)
+	p.Limits = &projects
+}
+
+// Limited says that p is a token for chosen projects only.
+func (p *Principal) Limited() bool { return p.Token && (p.Limits == nil || !p.Limits.All) }
+
+// reaches says whether the limits of p, if it has any, leave it the project.
+func (p *Principal) reaches(projectID string) bool {
+	return !p.Limited() || p.Limits != nil && slices.Contains(p.Limits.IDs, projectID)
 }
 
 // TokenScopeMode says where the scopes of a personal access token bind.
@@ -342,6 +378,9 @@ type Resource struct {
 	// Account is the user whose account a Server action changes. A token
 	// may not change its owner's this way either (ChangeAccount).
 	Account string
+	// Session marks a Server action that a token may not do, whatever its
+	// scopes: whoever finds one could else take away second factors.
+	Session bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -371,9 +410,11 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
-	// ErrSessionRequired is the ErrForbidden of a token that would change
-	// its owner's account.
+	// ErrSessionRequired is the ErrForbidden of a token for what takes a
+	// browser session.
 	ErrSessionRequired = fmt.Errorf("%w: needs a browser session", ErrForbidden)
+	// ErrMustSetUp is an ErrForbidden for a principal with MustSetUp.
+	ErrMustSetUp = fmt.Errorf("%w: a second factor is required", ErrForbidden)
 )
 
 func denyAccount() error {
@@ -402,14 +443,101 @@ func deny(kind error, format string, args ...any) error {
 // storage on each call; the queries are single-row index lookups.
 type Authorizer struct {
 	db *storage.DB
+	// roles is where the decisions read them: the database, or a write
+	// transaction (StillMay).
+	roles roleReader
+}
+
+// roleReader reads the roles that a decision needs.
+type roleReader interface {
+	MemberRole(ctx context.Context, projectID, userID string) (user.Role, error)
+	HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error)
+}
+
+type dbRoles struct{ db *storage.DB }
+
+func (r dbRoles) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
+	return r.db.Projects().MemberRole(ctx, projectID, userID)
+}
+
+func (r dbRoles) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
+	return r.db.Roles().HasPermission(ctx, roleSlug, permSlug)
 }
 
 // New returns an Authorizer over db.
-func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
+func New(db *storage.DB) *Authorizer { return &Authorizer{db: db, roles: dbRoles{db}} }
+
+// StillMay decides again, inside a write transaction, what Authorize allowed
+// before it: p has the role that the user has now. It refuses a resource with
+// Global set, whose rule would read on another connection.
+func (a *Authorizer) StillMay(ctx context.Context, w *storage.WriteReader, p Principal, action Action, res Resource) error {
+	if res.Global {
+		return deny(ErrForbidden, "%s is not for all projects at once", action)
+	}
+	role, err := w.UserRole(ctx, p.UserID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if err != nil {
+		return fmt.Errorf("user lookup: %w", err)
+	}
+	p.Role = role
+	if res.ProjectID != "" && !res.Server && p.IsGlobalAdmin() {
+		return nil // the write itself fails without the project
+	}
+	return (&Authorizer{db: a.db, roles: w}).decide(ctx, &p, action, res)
+}
 
 // Authorize decides whether p may perform action on res. A nil error
 // is the only "yes"; everything else denies.
+//
+// It also notes for a personal access token that it used the permission, or
+// was refused for lack of it. To only look up what p may do, use Can.
 func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action, res Resource) error {
+	err := a.decide(ctx, p, action, res)
+	if err == nil {
+		a.noteUse(p, action, res)
+	} else {
+		a.noteRefusal(p, err)
+	}
+	return err
+}
+
+func noted(p *Principal) bool { return p != nil && p.Token && p.TokenID != "" && !p.Asking }
+
+// noteUse notes that p used action, and the permissions it had to hold itself
+// to give them to someone.
+func (a *Authorizer) noteUse(p *Principal, action Action, res Resource) {
+	if !noted(p) || !scoped(action) {
+		return
+	}
+	perms := append([]string{string(action)}, res.Grants...)
+	for _, grants := range res.ProjectGrants {
+		perms = append(perms, grants...)
+	}
+	for _, perm := range perms {
+		if knownPermissions[perm] {
+			a.db.PermissionUses().Used(p.TokenID, perm)
+		}
+	}
+}
+
+// noteRefusal notes a denial that names the permission p lacks. Another
+// reason, such as a project outside the limits, says nothing of permissions.
+func (a *Authorizer) noteRefusal(p *Principal, err error) {
+	if perm := string(PermissionOf(err)); knownPermissions[perm] && noted(p) {
+		a.db.PermissionUses().Refused(p.TokenID, perm)
+	}
+}
+
+// CheckScope is CheckScope, and notes a refusal as Authorize does.
+func (a *Authorizer) CheckScope(p *Principal, action Action) error {
+	err := CheckScope(p, action)
+	a.noteRefusal(p, err)
+	return err
+}
+
+func (a *Authorizer) decide(ctx context.Context, p *Principal, action Action, res Resource) error {
 	if action == Public {
 		return nil
 	}
@@ -431,7 +559,7 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if err := ownsPersonal(p, res); err != nil {
 		return err
 	}
-	if action == Authenticated || action == ChangeAccount {
+	if ownAction(action) {
 		return nil
 	}
 	return a.userAllows(ctx, p, action, res)
@@ -440,17 +568,14 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 // userAllows decides for a user whose token scopes cover action: by
 // the resource's kind, server-wide or in a project.
 func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if p.Limited() && (res.Global || res.Server) {
+		return deny(ErrForbidden, "the token works in chosen projects only")
+	}
 	if res.Global {
 		return a.globalAllows(ctx, p)
 	}
 	if res.Server {
-		if err := a.serverAllows(ctx, p, action); err != nil {
-			return err
-		}
-		if p.Token && res.Account == p.UserID {
-			return denyAccount()
-		}
-		return a.holdsServerGrants(ctx, p, res)
+		return a.serverResourceAllows(ctx, p, action, res)
 	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
@@ -462,6 +587,20 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		return err
 	}
 	return a.holdsGrants(ctx, p, res.ProjectID, res.Grants)
+}
+
+// serverResourceAllows is the rule of a resource with Server set.
+func (a *Authorizer) serverResourceAllows(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if err := a.serverAllows(ctx, p, action); err != nil {
+		return err
+	}
+	if p.Token && res.Account == p.UserID {
+		return denyAccount()
+	}
+	if p.Token && res.Session {
+		return denySecondFactor()
+	}
+	return a.holdsServerGrants(ctx, p, res)
 }
 
 // serverAllows is the rule of server permissions: a global admin passes,
@@ -484,7 +623,7 @@ func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) 
 	if role == "" {
 		return false, nil
 	}
-	ok, err := a.db.Roles().HasPermission(ctx, role, string(action))
+	ok, err := a.roles.HasPermission(ctx, role, string(action))
 	if err != nil {
 		return false, fmt.Errorf("role lookup: %w", err)
 	}
@@ -526,7 +665,7 @@ func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID st
 	}
 	role := string(p.Role)
 	if projectID != "" {
-		r, err := a.db.Projects().MemberRole(ctx, projectID, p.UserID)
+		r, err := a.roles.MemberRole(ctx, projectID, p.UserID)
 		if err != nil && !errors.Is(err, storage.ErrNotFound) {
 			return fmt.Errorf("project member lookup: %w", err)
 		}
@@ -660,8 +799,14 @@ func CheckScope(p *Principal, action Action) error {
 	if agentAction(action) {
 		return deny(ErrForbidden, "only agents may %s", action)
 	}
-	if action == ChangeAccount && p.Token {
-		return denyAccount()
+	if p.Token && p.Limits == nil {
+		return deny(ErrForbidden, "the limits of the token are not known")
+	}
+	if err := mustSetUp(p, action); err != nil {
+		return err
+	}
+	if err := takesSession(p, action); err != nil {
+		return err
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -675,18 +820,61 @@ func CheckScope(p *Principal, action Action) error {
 	return nil
 }
 
+// takesSession refuses a token what only its signed-in owner may do.
+func takesSession(p *Principal, action Action) error {
+	if !p.Token && p.Grant == nil {
+		return nil
+	}
+	switch action {
+	case ChangeAccount:
+		return denyAccount()
+	case ManageSecondFactor:
+		return denySecondFactor()
+	case BackUpServer:
+		return deny(ErrSessionRequired, "an access token cannot back up the server from here: sign in to do this")
+	}
+	return nil
+}
+
+func denySecondFactor() error {
+	return deny(ErrSessionRequired, "an access token cannot change second factors or who must have one: sign in to do this")
+}
+
+// MustSetUpText is what a principal with MustSetUp reads.
+const MustSetUpText = "this server requires a second factor: set one up on your account page first"
+
+// mustSetUp refuses everything but setting up and signing out to a principal
+// with MustSetUp.
+func mustSetUp(p *Principal, action Action) error {
+	if !p.MustSetUp || action == ManageSecondFactor || action == SignOut {
+		return nil
+	}
+	return deny(ErrMustSetUp, "%s", MustSetUpText)
+}
+
+// ownAction reports whether action needs no permission beyond being a
+// verified principal.
+func ownAction(action Action) bool {
+	switch action {
+	case Authenticated, ChangeAccount, ManageSecondFactor, SignOut:
+		return true
+	}
+	return false
+}
+
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
 func scoped(action Action) bool {
-	return action != Authenticated && action != Public && action != ChangeAccount
+	return action != Public && action != BackUpServer && !ownAction(action)
 }
 
 // Can is Authorize as a yes/no answer for decisions that shape a
 // result rather than refuse it (e.g. whether inventory values are
 // shown unredacted). A denial is (false, nil); only a failed lookup
-// is an error.
+// is an error. It does not count as a use of the permission: where p gets
+// something by it, that is Uses.
 func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res Resource) (bool, error) {
-	err := a.Authorize(ctx, p, action, res)
+	err := a.decide(ctx, p, action, res)
 	if err == nil {
 		return true, nil
 	}
@@ -694,6 +882,16 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 		return false, nil
 	}
 	return false, err
+}
+
+// Uses is Can for a result that has more in it by the permission, which p then
+// used. Without it nothing was refused.
+func (a *Authorizer) Uses(ctx context.Context, p *Principal, action Action, res Resource) (bool, error) {
+	ok, err := a.Can(ctx, p, action, res)
+	if ok {
+		a.noteUse(p, action, res)
+	}
+	return ok, err
 }
 
 // HeldIn returns which of perms p may use: a server permission anywhere,
@@ -719,7 +917,7 @@ func (a *Authorizer) HeldIn(ctx context.Context, p *Principal, projectID string,
 // into a project's log: all of them when the global activity log is
 // open to p (a global admin), otherwise only p's own.
 func (a *Authorizer) SeesAllGlobalActivity(ctx context.Context, p *Principal) (bool, error) {
-	return a.Can(ctx, p, ActivityRead, Resource{Global: true})
+	return a.Uses(ctx, p, ActivityRead, Resource{Global: true})
 }
 
 // PermissionOf returns the permission a denial names, or "".
@@ -733,8 +931,12 @@ func PermissionOf(err error) Action {
 // projectAllows applies the membership rule: a global admin passes on
 // any existing project (unknown project: not found), anyone else
 // needs a member role holding the action (unknown project or no
-// membership: forbidden, so project ids do not leak).
+// membership: forbidden, so project ids do not leak). A project outside
+// the limits of a token is one its owner is not a member of.
 func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Action, projectID string) error {
+	if !p.reaches(projectID) {
+		return deny(ErrForbidden, "insufficient project role")
+	}
 	if p.IsGlobalAdmin() {
 		if _, err := a.db.Projects().GetByID(ctx, projectID); err != nil {
 			if errors.Is(err, storage.ErrNotFound) {
@@ -744,14 +946,14 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 		}
 		return nil
 	}
-	role, err := a.db.Projects().MemberRole(ctx, projectID, p.UserID)
+	role, err := a.roles.MemberRole(ctx, projectID, p.UserID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return deny(ErrForbidden, "insufficient project role")
 	}
 	if err != nil {
 		return fmt.Errorf("project member lookup: %w", err)
 	}
-	ok, err := a.db.Roles().HasPermission(ctx, string(role), string(action))
+	ok, err := a.roles.HasPermission(ctx, string(role), string(action))
 	if err != nil {
 		return fmt.Errorf("role lookup: %w", err)
 	}
@@ -759,6 +961,28 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 		return &Denied{Kind: ErrForbidden, Msg: "insufficient project role", Permission: action}
 	}
 	return nil
+}
+
+// Projects are those p is in: every one for a global admin, else those with
+// a membership, and for a token only those within its limits.
+func (a *Authorizer) Projects(ctx context.Context, p *Principal) ([]*storage.Project, error) {
+	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+	return slices.DeleteFunc(projects, func(pr *storage.Project) bool { return !p.reaches(pr.ID) }), nil
+}
+
+// sees is projectAllows as a yes or no, for a project that p is in.
+func (a *Authorizer) sees(ctx context.Context, p *Principal, action Action, projectID string) (bool, error) {
+	if action == Authenticated || p.IsGlobalAdmin() {
+		return true, nil
+	}
+	err := a.projectAllows(ctx, p, action, projectID)
+	if _, denied := errors.AsType[*Denied](err); denied {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // VisibleProjects returns the ids of the projects on which p may
@@ -777,36 +1001,37 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	if p.Agent != nil {
 		return nil, nil
 	}
+	if err := mustSetUp(p, action); err != nil {
+		return nil, err
+	}
 	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil
 	}
-	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	projects, err := a.Projects(ctx, p)
 	if err != nil {
-		return nil, fmt.Errorf("list projects: %w", err)
+		return nil, err
 	}
 	out := make([]string, 0, len(projects))
 	for _, pr := range projects {
-		if action == Authenticated || p.IsGlobalAdmin() {
-			out = append(out, pr.ID)
-			continue
-		}
-		err := a.projectAllows(ctx, p, action, pr.ID)
-		switch {
-		case err == nil:
-			out = append(out, pr.ID)
-		case errors.Is(err, ErrForbidden), errors.Is(err, ErrNotFound):
-		default:
+		sees, err := a.sees(ctx, p, action, pr.ID)
+		if err != nil {
 			return nil, err
 		}
+		if sees {
+			out = append(out, pr.ID)
+		}
+	}
+	if len(out) > 0 {
+		a.noteUse(p, action, Resource{})
 	}
 	return out, nil
 }
 
 // CanSeeProject is the visibility answer for one project: whether p
 // may perform action there (a read, for the events /notify pushes
-// about that project). A denial or a failed lookup is false.
+// about that project, so a yes is a use). A denial or a failed lookup is false.
 func (a *Authorizer) CanSeeProject(ctx context.Context, p *Principal, action Action, projectID string) bool {
-	ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID})
+	ok, err := a.Uses(ctx, p, action, Resource{ProjectID: projectID})
 	return err == nil && ok
 }
 
@@ -846,9 +1071,9 @@ func (a *Authorizer) heldRoles(ctx context.Context, p *Principal) ([]string, err
 		return []string{globalAdminRole}, nil
 	}
 	roles := []string{string(p.Role)}
-	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	projects, err := a.Projects(ctx, p)
 	if err != nil {
-		return nil, fmt.Errorf("list projects: %w", err)
+		return nil, err
 	}
 	for _, pr := range projects {
 		r, err := a.db.Projects().MemberRole(ctx, pr.ID, p.UserID)
@@ -883,6 +1108,8 @@ func (a *Authorizer) rolePermissions(ctx context.Context, slug string) ([]string
 // permission of minRole: the "permission superset" rule that compares
 // a custom role with a builtin one (a server-wide resource needs every
 // permission of the builtin admin role). Unknown roles fail closed.
+// RecordingsReadInput does not count: roles from before it do not get it, and
+// must not lose the pages that this rule is for.
 func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string) (bool, error) {
 	if userRole == "" {
 		return false, nil
@@ -895,6 +1122,9 @@ func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string)
 		return false, err
 	}
 	for _, perm := range minR.Permissions {
+		if perm == string(RecordingsReadInput) {
+			continue
+		}
 		ok, err := db.Roles().HasPermission(ctx, userRole, perm)
 		if err != nil {
 			return false, err

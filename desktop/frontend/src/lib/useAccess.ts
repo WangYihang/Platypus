@@ -7,13 +7,15 @@ import { type Access, toAccess } from "@/lib/permissions";
 import { qk } from "@/lib/queryKeys";
 import { NO_AGE } from "@/lib/refreshPage";
 
+export const accessQuery = (projectID?: string) => ({
+    queryKey: qk.access(getSessionUser()?.id, projectID),
+    queryFn: () => getAccess(projectID),
+    meta: NO_AGE,
+});
+
 // useAccess is what the caller may do in a project, or without one on the
 // server.
 export function useAccess(projectID?: string): Access {
-    const { data, error, refetch } = useQuery({
-        queryKey: qk.access(getSessionUser()?.id, projectID),
-        queryFn: () => getAccess(projectID),
-        meta: NO_AGE,
-    });
+    const { data, error, refetch } = useQuery(accessQuery(projectID));
     return useMemo(() => toAccess(data, { error, refetch }), [data, error, refetch]);
 }

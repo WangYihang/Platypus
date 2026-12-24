@@ -3,9 +3,11 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"sync/atomic"
 	"time"
 
@@ -43,7 +45,7 @@ type netHandle struct {
 	// listener is non-nil for entries created by host_net_listen.
 	// Mutually exclusive with conn — a single handle is either an
 	// accepted/dialed conn OR a listener, never both.
-	listener net.Listener
+	listener *net.TCPListener
 }
 
 func (pctx *pluginCtx) nextNetHandleID() uint32 {
@@ -226,7 +228,7 @@ type netListenResponse struct {
 
 // hostNetListen listens on a TCP address and returns a handle for
 // host_net_accept. With port 0 the system picks one, and BoundAddr says which.
-func (pctx *pluginCtx) hostNetListen(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostNetListen(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))
 		return
@@ -259,11 +261,13 @@ func (pctx *pluginCtx) hostNetListen(_ context.Context, p *extism.CurrentPlugin,
 		return
 	}
 
-	ln, err := net.Listen("tcp", req.Bind)
+	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", req.Bind)
 	if err != nil {
 		returnEnvelope(p, stack, failed("listen: "+err.Error()))
 		return
 	}
+
+	ln := l.(*net.TCPListener)
 
 	pctx.netMu.Lock()
 	if pctx.netHandles == nil {
@@ -287,24 +291,42 @@ type netAcceptResponse struct {
 	PeerAddr   string `json:"peer_addr"`
 }
 
+// netAcceptRequest is the JSON arg for host_net_accept: the handle alone, as in
+// host_net_relay, or with a limit for the wait.
+type netAcceptRequest struct {
+	Handle    uint32 `json:"handle"`
+	TimeoutMS uint32 `json:"timeout_ms,omitempty"`
+}
+
+func (r *netAcceptRequest) UnmarshalJSON(b []byte) error {
+	if json.Unmarshal(b, &r.Handle) == nil {
+		return nil
+	}
+	type plain netAcceptRequest
+	return json.Unmarshal(b, (*plain)(r))
+}
+
 // hostNetAccept waits for the next connection of a listener and returns a
-// handle for host_net_relay. It has no deadline, and the instance runs nothing
-// else meanwhile; closing the listener ends the wait with an error.
-//
-// The argument is the handle as a JSON number, as in host_net_relay and
-// host_net_close.
-func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+// handle for host_net_relay. The instance runs nothing else meanwhile. After
+// timeout_ms, or 10 seconds, it returns accept_timeout and the plugin may call
+// it again; the end of the call or stream ends the wait too.
+func (pctx *pluginCtx) hostNetAccept(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapNetListen] {
 		returnEnvelope(p, stack, denied("net.listen"))
 		return
 	}
-	id, err := readUint32Arg(p, stack[0])
+	raw, err := readStringArg(p, stack[0])
 	if err != nil {
 		returnEnvelope(p, stack, failed("read_arg: "+err.Error()))
 		return
 	}
+	var req netAcceptRequest
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		returnEnvelope(p, stack, failed("decode_request: "+err.Error()))
+		return
+	}
 	pctx.netMu.Lock()
-	h := pctx.netHandles[id]
+	h := pctx.netHandles[req.Handle]
 	pctx.netMu.Unlock()
 	if h == nil || h.listener == nil {
 		returnEnvelope(p, stack, failed("unknown_listener_handle"))
@@ -316,7 +338,15 @@ func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin,
 		return
 	}
 
-	conn, err := h.listener.Accept()
+	timeout := defaultNetAcceptTimeout
+	if req.TimeoutMS > 0 {
+		timeout = time.Duration(req.TimeoutMS) * time.Millisecond
+	}
+	conn, err := acceptWithin(ctx, h.listener, timeout)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		returnEnvelope(p, stack, failed("accept_timeout"))
+		return
+	}
 	if err != nil {
 		// listener.Close() returns "use of closed network
 		// connection"; let the wasm see the underlying error so it
@@ -337,6 +367,18 @@ func (pctx *pluginCtx) hostNetAccept(_ context.Context, p *extism.CurrentPlugin,
 		ConnHandle: connHandle.id,
 		PeerAddr:   conn.RemoteAddr().String(),
 	}))
+}
+
+const defaultNetAcceptTimeout = 10 * time.Second
+
+// acceptWithin waits for a connection until timeout or the end of ctx. The
+// listener stays open.
+func acceptWithin(ctx context.Context, ln *net.TCPListener, timeout time.Duration) (net.Conn, error) {
+	if err := ln.SetDeadline(time.Now().Add(timeout)); err != nil {
+		return nil, err
+	}
+	defer context.AfterFunc(ctx, func() { _ = ln.SetDeadline(time.Now()) })()
+	return ln.Accept()
 }
 
 // reapNetHandles iterates any orphaned conns + listeners and closes

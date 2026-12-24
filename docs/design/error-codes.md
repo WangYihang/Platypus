@@ -64,6 +64,7 @@ More precise codes, only where a client acts on them:
 |---|---|---|
 | `needs_agent_upgrade`, `unsupported_plugin`, `publisher_not_trusted`, `publisher_key_conflict`, `scope_change_needs_approval` | 409 | exist |
 | `already_exists` | 409 | new: name taken, so a script can go on |
+| `changed_meanwhile` | 409 | with `If-Match`: somebody saved it after it was read |
 | `already_running` (+`active_job_id`) | 409 | new: resumable jobs |
 | `plugin_not_installed` (+`plugin_id`) | 502 | new: the web UI finds this in the text today |
 

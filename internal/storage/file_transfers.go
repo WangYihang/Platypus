@@ -49,6 +49,9 @@ type FileTransfer struct {
 	ErrorMessage     string
 	StartedAt        time.Time
 	FinishedAt       *time.Time
+	// SourceMtimeNS is the date of a file that is downloaded, by which a
+	// later request sees whether it changed. 0: the download cannot go on.
+	SourceMtimeNS int64 `json:"-"`
 }
 
 // FileTransferFilter narrows and pages a List query. Zero-value fields
@@ -72,7 +75,7 @@ type FileTransfersRepo struct {
 	db *sql.DB
 }
 
-const fileTransferColumns = "id, project_id, host_id, user_id, direction, kind, format, paths_json, status, bytes_transferred, wire_bytes, total_bytes, error_message, started_at, finished_at"
+const fileTransferColumns = "id, project_id, host_id, user_id, direction, kind, format, paths_json, status, bytes_transferred, wire_bytes, total_bytes, error_message, started_at, finished_at, source_mtime_ns"
 
 func scanFileTransfer(scanner interface{ Scan(...any) error }) (*FileTransfer, error) {
 	var (
@@ -96,6 +99,7 @@ func scanFileTransfer(scanner interface{ Scan(...any) error }) (*FileTransfer, e
 		&ft.ErrorMessage,
 		&ft.StartedAt,
 		&finishedAt,
+		&ft.SourceMtimeNS,
 	); err != nil {
 		return nil, err
 	}
@@ -124,12 +128,12 @@ func insertTransfer(ctx context.Context, db execer, ft *FileTransfer) error {
 		INSERT INTO file_transfers (
 			id, project_id, host_id, user_id, direction, kind, format,
 			paths_json, status, bytes_transferred, wire_bytes, total_bytes,
-			error_message, started_at, finished_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+			error_message, started_at, finished_at, source_mtime_ns
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
 	`,
 		ft.ID, ft.ProjectID, ft.HostID, ft.UserID,
 		ft.Direction, ft.Kind, ft.Format, ft.PathsJSON, ft.Status,
-		ft.BytesTransferred, ft.WireBytes, totalBytes, ft.ErrorMessage, ft.StartedAt,
+		ft.BytesTransferred, ft.WireBytes, totalBytes, ft.ErrorMessage, ft.StartedAt, ft.SourceMtimeNS,
 	)
 	return err
 }
@@ -164,6 +168,8 @@ func (r *FileTransfersRepo) UpdateProgress(ctx context.Context, id string, bytes
 	return err
 }
 
+const transferErrorMax = 4 << 10
+
 const finishTransferSQL = `
 	UPDATE file_transfers
 	   SET status = ?, bytes_transferred = ?, wire_bytes = ?, error_message = ?, finished_at = ?
@@ -171,9 +177,33 @@ const finishTransferSQL = `
 
 // Finish transitions a running transfer to a terminal state.
 // status MUST be one of TransferStatusDone / TransferStatusFailed /
-// TransferStatusCanceled. errMsg is populated only on failure.
+// TransferStatusCanceled. errMsg is populated only on failure; it can come
+// from the host, and is cut.
 func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error {
+	errMsg = truncateUTF8(storableText(errMsg), transferErrorMax)
 	_, err := r.db.ExecContext(ctx, finishTransferSQL, status, bytes, wireBytes, errMsg, at, id)
+	return err
+}
+
+// Resume makes the row of a download run again, from bytes on. It is
+// ErrNotFound if there is none that may go on.
+func (r *FileTransfersRepo) Resume(ctx context.Context, id string, bytes int64) error {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE file_transfers
+		   SET status = ?, bytes_transferred = ?, wire_bytes = ?, error_message = '', finished_at = NULL
+		 WHERE id = ? AND source_mtime_ns <> 0`, TransferStatusRunning, bytes, bytes, id)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	return ErrNotFound
+}
+
+// ForbidResume keeps the download id from going on after it was canceled.
+func (r *FileTransfersRepo) ForbidResume(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, "UPDATE file_transfers SET source_mtime_ns = 0 WHERE id = ?", id)
 	return err
 }
 

@@ -38,6 +38,9 @@ type streamCtx struct {
 	// it is given. sys-files-write counts its offsets from 0 also then.
 	appendMode bool
 
+	// fileRead: the stream is a FILE_READ, which takes FileChunks.
+	fileRead bool
+
 	// lastResult is the memory block of the latest host function result
 	// in typed-stream mode, 0 when there is none; see freeLastResult.
 	lastResult uint64

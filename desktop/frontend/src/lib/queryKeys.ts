@@ -4,6 +4,9 @@
 import type { ListProjectFindingsOpts } from "./api";
 
 export const qk = {
+    // --- Before anyone signed in ----------------------------------
+    authInfo: (url: string) => ["authInfo", url] as const,
+    serverVersion: (url: string) => ["serverVersion", url] as const,
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,
@@ -49,8 +52,8 @@ export const qk = {
         ["hostReportContents", projectId, hostId] as const,
     hostReports: (projectId: string, hostId: string) =>
         ["hostReports", projectId, hostId] as const,
-    hostReport: (projectId: string, hostId: string, reportId: string) =>
-        ["hostReport", projectId, hostId, reportId] as const,
+    hostReport: (projectId: string, hostId: string, reportId: string, lang: string) =>
+        ["hostReport", projectId, hostId, reportId, lang] as const,
     hostAnnotations: (projectId: string, hostId: string) =>
         ["hostAnnotations", projectId, hostId] as const,
     hostControlProof: (projectId: string, hostId: string) =>
@@ -68,6 +71,9 @@ export const qk = {
         ["hostAutostart", projectId, hostId] as const,
     hostContainers: (projectId: string, hostId: string) =>
         ["hostContainers", projectId, hostId] as const,
+    // Not below hostContainers: collecting does not read a log again.
+    containerLogs: (projectId: string, hostId: string, id: string, lines: number) =>
+        ["containerLogs", projectId, hostId, id, lines] as const,
     hostCredentialFiles: (projectId: string, hostId: string) =>
         ["hostCredentialFiles", projectId, hostId] as const,
     hostNetworkSecurity: (projectId: string, hostId: string) =>
@@ -93,6 +99,8 @@ export const qk = {
         ["hostNeighbours", projectId, hostId] as const,
     networkMachines: (projectId: string, query?: object) =>
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
+    vulnerabilities: (projectId: string, query?: object) =>
+        query ? (["vulnerabilities", projectId, query] as const) : (["vulnerabilities", projectId] as const),
     problems: (projectId: string, query?: object) =>
         query ? (["problems", projectId, query] as const) : (["problems", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
@@ -147,9 +155,14 @@ export const qk = {
     // Not below the task: an answer does not change once it is there.
     bulkTaskHost: (projectId: string, taskId: string, seq: number, state: string) =>
         ["bulkTaskHost", projectId, taskId, seq, state] as const,
+    cliPermissions: () => ["cliPermissions"] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
     accountPAT: (id: string) => ["accountPAT", id] as const,
+    accessLevels: () => ["accessLevels"] as const,
+    accessCheck: (target: object | undefined, text: string) => ["accessCheck", target, text] as const,
+    roleDocument: (slug: string) => ["accessDocument", "role", slug] as const,
+    tokenDocument: (id: string) => ["accessDocument", "token", id] as const,
     mcpInfo: () => ["mcpInfo"] as const,
 
     // The prefix of all about a project's alerts and alert rules.
@@ -163,11 +176,22 @@ export const qk = {
         ["alerts", projectId, "rules"] as const,
     alertChannels: (projectId: string) =>
         ["alerts", projectId, "channels"] as const,
+    alertMutes: (projectId: string, query: object) =>
+        ["alerts", projectId, "mutes", query] as const,
     channelDeliveries: (projectId: string, id: string) =>
         ["alerts", projectId, "channels", id, "deliveries"] as const,
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
 
+    // The prefix of all about a project's scripts. Their runs are bulk tasks.
+    scripts: (projectId: string) =>
+        ["scripts", projectId] as const,
+    scriptList: (projectId: string) =>
+        ["scripts", projectId, "list"] as const,
+    script: (projectId: string, id: string) =>
+        ["scripts", projectId, "one", id] as const,
+    scriptHosts: (projectId: string, of: object) =>
+        ["scripts", projectId, "hosts", of] as const,
     // The prefix of all about a project's inspections and their runs.
     inspections: (projectId: string) =>
         ["inspections", projectId] as const,
@@ -199,6 +223,7 @@ export const qk = {
 
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
+    relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
 
     // --- Server / project lookups --------------------------------
     projects: () => ["projects"] as const,
@@ -214,10 +239,15 @@ export const qk = {
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,
+    secondFactorCoverage: () => ["secondFactorCoverage"] as const,
     adminSettings: () => ["adminSettings"] as const,
+    serverBackup: () => ["serverBackup"] as const,
+    serverBackupFile: () => ["serverBackupFile"] as const,
+    newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 
     // --- Account (current user) ----------------------------------
+    secondFactor: () => ["secondFactor"] as const,
     accountTokens: () => ["accountTokens"] as const,
 } as const;

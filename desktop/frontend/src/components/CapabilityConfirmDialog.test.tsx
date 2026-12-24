@@ -70,6 +70,15 @@ describe("<CapabilityConfirmDialog>", () => {
         expect(onApprove).toHaveBeenCalledWith([]);
     });
 
+    it("starts with what is given ticked, and says what is missing without the rest", () => {
+        const onApprove = vi.fn();
+        render(<CapabilityConfirmDialog {...baseProps({ onApprove, ticked: ["fs.read", "log"] })} />);
+        expect(screen.getByText(/runs none of these commands/)).toBeInTheDocument();
+        expect(screen.queryByText(/cannot read files/)).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /^install$/i }));
+        expect(onApprove).toHaveBeenCalledWith(["fs.read", "log"]);
+    });
+
     it("propagates ticked families through onApprove", async () => {
         const onApprove = vi.fn();
         render(<CapabilityConfirmDialog {...baseProps({ onApprove })} />);

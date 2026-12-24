@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // reportFixture has data of every section on host web of project A.
@@ -107,7 +108,7 @@ func TestHostReportHasEverySection(t *testing.T) {
 			t.Errorf("no data of %s", name)
 		}
 	}
-	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 12 || r.Alerts.Total != 12 ||
+	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 15 || r.Alerts.Total != 15 ||
 		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 || len(r.Containers.Items) != 3 || r.Containers.Images != 3 ||
 		len(r.Packages.Items) != 2 || r.Packages.Source != "dpkg" || r.History.Users.Items[0].Commands != 120 || len(r.Logins.LastLogins) == 0 {
 		t.Errorf("report: %s", asJSON(r))
@@ -141,7 +142,7 @@ func TestHostReportSecrets(t *testing.T) {
 	secrets := []string{"raw-secret", autostartSecret, sshSecret, "hunter2-containers", "token=abc", typedPassword, "tok_matched"}
 	for _, role := range []string{"admin", "operator", "viewer"} {
 		raw := asJSON(f.report(t, f.callers[role], CreateHostReportRequest{}))
-		for _, secret := range append(secrets, "/bin/x", "echo 1", "--token=", "serve", `"value":"v"`) {
+		for _, secret := range append(secrets, "/bin/x", "echo 1", "--token=", "serve --", `"value":"v"`) {
 			if strings.Contains(raw, secret) {
 				t.Errorf("%s without commands sees %q", role, secret)
 			}
@@ -170,7 +171,7 @@ func TestHostReportSecrets(t *testing.T) {
 
 	// Without inventory:secrets there are no commands, as in the views.
 	limited := f.report(t, historyReader(t, f), CreateHostReportRequest{Commands: true})
-	if raw := asJSON(limited); limited.Redaction != inventory.RedactAll || strings.Contains(raw, "backup --token") || strings.Contains(raw, "serve") {
+	if raw := asJSON(limited); limited.Redaction != inventory.RedactAll || strings.Contains(raw, "backup --token") || strings.Contains(raw, "serve --") {
 		t.Errorf("without inventory:secrets: %s", raw)
 	}
 }
@@ -238,7 +239,7 @@ func TestHostReportPermissions(t *testing.T) {
 	if r.Logins != nil || r.History != nil || r.Packages != nil || r.Autostart != nil || r.Findings != nil {
 		t.Errorf("viewer's report: %s", asJSON(r))
 	}
-	if raw := asJSON(r); len(r.Alerts.Items) != 10 || r.Alerts.Total != 10 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
+	if raw := asJSON(r); len(r.Alerts.Items) != 13 || r.Alerts.Total != 13 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
 		strings.Contains(raw, `"last_login"`) {
 		t.Errorf("viewer sees too much: %s", raw)
 	}
@@ -334,7 +335,7 @@ func TestHostReportCutsLists(t *testing.T) {
 	if v := r.Packages.Items[0].Value; len(v) > MaxInventoryTextBytes+20 || !strings.HasSuffix(v, "[cut]") {
 		t.Errorf("a long value has %d bytes", len(v))
 	}
-	if !strings.Contains(asJSON(r.Sections), "1 kernel threads are not listed") || !strings.Contains(asJSON(r.Sections), "only 5005 of 9000 packages were read") {
+	if !strings.Contains(asJSON(r.Sections), "1 kernel threads are not listed") || !strings.Contains(asJSON(r.Sections), "Only 5005 of 9000 were read from the host.") {
 		t.Errorf("sections: %s", asJSON(r.Sections))
 	}
 }
@@ -361,9 +362,12 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		}
 		defer done()
 	}
-	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
-	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
-		t.Errorf("busy: %v", err)
+	_, making := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
+	_, reading := f.svc.GetHostReport.Do(context.Background(), f.callers["admin"], &StoredHostReportRequest{Host: f.hostA.ID, ID: "any"})
+	for _, err := range []error{making, reading} {
+		if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
+			t.Errorf("busy: %v", err)
+		}
 	}
 }
 
@@ -393,5 +397,37 @@ func TestHostReportIsRecorded(t *testing.T) {
 		if meta := auditMeta(t, f, rec, action); meta["report_id"] != row.ID || meta["format"] != format {
 			t.Errorf("%s: %v", action, meta)
 		}
+	}
+}
+
+// A report says what made it, and not which plugin collects what the caller
+// may not see.
+func TestHostReportVersions(t *testing.T) {
+	f := reportFixture(t)
+	var installed []storage.ReportedPlugin
+	for _, id := range []string{"com.platypus.sys-pkg-linux", "com.platypus.sys-security", "com.platypus.sys-config-audit", "com.platypus.sys-files"} {
+		installed = append(installed, storage.ReportedPlugin{PluginID: id, Version: "1.2.3", Enabled: true})
+	}
+	if err := f.db.HostPlugins().ReplaceReported(context.Background(), f.hostA.ID, installed, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	row := f.makeReport(t, f.callers["admin"], CreateHostReportRequest{})
+	sections := func(r *HostReport) string {
+		if r.ID != row.ID || r.ServerVersion != version.Version {
+			t.Errorf("report %q of server %q", r.ID, r.ServerVersion)
+		}
+		var out []string
+		for _, c := range r.Collectors {
+			out = append(out, c.PluginID+" "+c.Version+" "+strings.Join(c.Sections, "+"))
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	const seen = "com.platypus.sys-config-audit 1.2.3 config, "
+	if got := sections(f.readReport(t, f.callers["admin"], row.ID)); got != seen+"com.platypus.sys-pkg-linux 1.2.3 packages, com.platypus.sys-security 1.2.3 findings" {
+		t.Errorf("admin: %s", got)
+	}
+	if got := sections(f.readReport(t, historyReader(t, f), row.ID)); got != seen+"com.platypus.sys-security 1.2.3 findings" {
+		t.Errorf("without rpc:invoke: %s", got)
 	}
 }

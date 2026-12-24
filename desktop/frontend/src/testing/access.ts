@@ -7,6 +7,7 @@ const OPERATOR: Permission[] = [
     ...VIEWER,
     "alerts:ack",
     "files:delete",
+    "files:read",
     "files:write",
     "hosts:exec",
     "hosts:scan",
@@ -31,6 +32,7 @@ const ADMIN: Permission[] = [
     "projects:create",
     "projects:delete",
     "projects:settings",
+    "recordings:read-input",
 ];
 const HELD: Record<string, readonly Permission[]> = { viewer: VIEWER, operator: OPERATOR, admin: ADMIN };
 

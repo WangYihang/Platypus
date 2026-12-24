@@ -53,8 +53,14 @@ function formatMsg(msg: ConsoleMessage): Capture {
 function isRefusedCredential(m: Capture): boolean {
     return (
         (/status of 401/.test(m.text) && /\/api\/v1\/auth\/(login|bootstrap)$/.test(m.location ?? "")) ||
-        (/status of 403/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/password"))
+        (/status of 403/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/password")) ||
+        isAskedForProof(m)
     );
+}
+
+// The server wants the password once more; asking is how the page finds out.
+function isAskedForProof(m: Capture): boolean {
+    return /status of 403/.test(m.text) && /\/api\/v1\/(admin\/backup\/file(\/link)?|users(\/[^/]+(\/second-factor\/remove)?)?|account\/second-factor\/(remove|recovery-codes)|admin\/roles\/[^/]+)$/.test(m.location ?? "");
 }
 
 // The logins are not a viewer's to read; asking is how the page finds out.
@@ -85,6 +91,16 @@ function isUploadQuestion(m: Capture): boolean {
     );
 }
 
+// Whether stopping a container deletes it; asking is how the page finds out.
+function isStopQuestion(m: Capture): boolean {
+    return /status of 409/.test(m.text) && /\/containers\/[0-9a-f]+\/stop$/.test(m.location ?? "");
+}
+
+// Whether the recording has a link to its bucket; there is none on local disk.
+function isRecordingOnDisk(m: Capture): boolean {
+    return /status of 404/.test(m.text) && /\/recordings\/[^/]+\/download_url$/.test(m.location ?? "");
+}
+
 // Where an upload is, asked before the agent is back.
 function isUploadWaiting(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
@@ -104,8 +120,16 @@ function isEndedAgent(m: Capture): boolean {
     return /status of (404|502)/.test(m.text) && !!m.location?.endsWith("/sysinfo");
 }
 
+/** The IDs of hosts that a test deletes while their page is open: the page may
+ *  hear of it, and ask for the host again, before it leaves. */
+export const deletedHosts = new Set<string>();
+
+function isDeletedHost(m: Capture): boolean {
+    return /status of 404/.test(m.text) && deletedHosts.has(m.location?.match(/\/hosts\/([\w-]+)(\/sessions)?$/)?.[1] ?? "");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRecordingOnDisk(m) || isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

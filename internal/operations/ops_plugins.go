@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"io"
+	"slices"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -64,6 +65,8 @@ type InstalledPlugin struct {
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
 	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
+	// Methods are those of the manifest; absent from older agents.
+	Methods []string `json:"methods,omitempty"`
 }
 
 // PluginList is one page of the agent's installed plugins, in the
@@ -123,6 +126,21 @@ type PluginCompat struct {
 	Blocks  []storage.PluginInstallBlock
 }
 
+// reportMethod is what a plugin answers with a report on its host
+// (docs/design/optional-plugin-pages.md).
+const reportMethod = "report"
+
+// PluginReports are the enabled plugins of a host that have a report.
+type PluginReports struct {
+	Plugins []ReportingPlugin `json:"plugins"`
+}
+
+// ReportingPlugin is all that who may ask for a report needs to know of the plugin.
+type ReportingPlugin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 func pluginAudit(action string) *AuditSpec {
 	return &AuditSpec{Category: storage.CategoryAgent, Action: action}
 }
@@ -134,6 +152,7 @@ func (s *Service) registerPlugins() {
 	}, s.listPlugins)
 	s.PluginLogs = define(s, Spec{Name: "plugin_logs", Action: authz.PluginsRead}, s.pluginLogs)
 	s.PluginCompat = define(s, Spec{Name: "plugin_compat", Action: authz.PluginsRead}, s.pluginCompat)
+	s.PluginReports = define(s, Spec{Name: "plugin_reports", Action: authz.RPCInvoke}, s.pluginReports)
 	s.UninstallPlugin = define(s, Spec{
 		Name: "uninstall_plugin", Action: authz.PluginsManage, SideEffect: Destructive,
 		Audit: pluginAudit("plugin.uninstall"),
@@ -243,12 +262,30 @@ func (s *Service) listPlugins(ctx context.Context, c *Call, req *PluginsRequest)
 	return out, nil
 }
 
+// pluginReports is for who may call plugins, but not see all of them.
+func (s *Service) pluginReports(ctx context.Context, c *Call, _ *PluginsRequest) (*PluginReports, error) {
+	if _, err := needAgent(c); err != nil {
+		return nil, err
+	}
+	plugins, err := s.livePlugins(ctx, c.Host)
+	if err != nil {
+		return nil, err
+	}
+	out := &PluginReports{Plugins: []ReportingPlugin{}}
+	for _, p := range plugins {
+		if p.GetEnabled() && slices.Contains(p.GetMethods(), reportMethod) {
+			out.Plugins = append(out.Plugins, ReportingPlugin{ID: p.GetId(), Name: p.GetName()})
+		}
+	}
+	return out, nil
+}
+
 // installedPlugin is p without its publisher status.
 func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 	out := InstalledPlugin{
 		ID: p.GetId(), Name: p.GetName(), Version: p.GetVersion(), Author: p.GetAuthor(), Enabled: p.GetEnabled(),
 		GrantedCapabilities: p.GetCapabilities(), InstallUnix: p.GetInstallUnix(), SourceURL: p.GetSourceUrl(),
-		PublisherKeyID: p.GetPublisherKeyId(),
+		PublisherKeyID: p.GetPublisherKeyId(), Methods: p.GetMethods(),
 	}
 	if out.GrantedCapabilities == nil {
 		out.GrantedCapabilities = []string{}
@@ -291,7 +328,21 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", msg)
 	}
 	snapshotRemoved(ctx, s.db, c.Host.ID, req.PluginID)
-	return &Done{}, nil
+	return &Done{}, s.unchoosePlugin(ctx, c.Host.ID, req.PluginID)
+}
+
+// unchoosePlugin takes a plugin off those chosen when the host was enrolled;
+// else the next connection would install it again.
+func (s *Service) unchoosePlugin(ctx context.Context, hostID, pluginID string) error {
+	h, err := s.db.Hosts().GetByID(ctx, hostID)
+	if err != nil {
+		return err
+	}
+	rest := slices.DeleteFunc(slices.Clone(h.PluginSpecs), func(p storage.PluginSpec) bool { return p.PluginID == pluginID })
+	if len(rest) == len(h.PluginSpecs) {
+		return nil
+	}
+	return s.db.Hosts().SetPluginSpecs(ctx, hostID, rest)
 }
 
 func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRequest) (*Done, error) {

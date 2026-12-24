@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -19,6 +21,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -31,12 +34,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
+// accountPassword is the one of every account of an accessServer.
+const accountPassword = storagetest.Password
+
 // accessServer is the REST engine as the server builds it, every route and MCP
 // tool included, over a database with two projects of one host each.
 // Nothing runs in the background and no agent is connected.
 type accessServer struct {
 	db     *storage.DB
 	engine *gin.Engine
+	dir    string
 	root   *user.User
 	// here is the project the callers of a test have a role in; there is
 	// the other one. Both hold one object of each kind.
@@ -67,7 +74,7 @@ func newAccessServerOn(t *testing.T, db *storage.DB, dir string, cfg *config.Opt
 	_, err = storage.EnsureDefaultProject(ctx, db, system)
 	must(t, err)
 
-	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: "x", CreatedAt: time.Now().UTC()}}
+	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}}
 	must(t, db.Users().Create(ctx, s.root))
 	s.here, s.there = s.newProject(t, "here"), s.newProject(t, "there")
 
@@ -85,14 +92,18 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	cfg.DataDir, cfg.MCPEnabled, cfg.MCPAllowExec, cfg.MCPAllowActions, cfg.ObjectsPresignTTL = dir, true, true, true, time.Minute
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
-	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
-	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl)
+	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
+	rec := activity.GetRecorder()
+	t.Cleanup(func() {
+		activity.SetRecorder(nil)
+		rec.Close() // it writes to the database, which closes after this
+	})
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
-	s.engine = engine
+	s.engine, s.dir = engine, dir
 	if cfg.Cluster {
 		cl.Start(ctx, engine)
 		t.Cleanup(func() { cl.Close(context.Background()) })
@@ -131,7 +142,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	o["agents/:agent_id"], o["hosts/:hid"], o["machines/:hid"] = agent, p.host.ID, p.host.ID
 	o["plugins/:plugin_id"] = "org.example.plugin"
 
-	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: "x", CreatedAt: now}
+	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: storagetest.PasswordHash(), CreatedAt: now}
 	must(t, s.db.Users().Create(ctx, member))
 	must(t, s.db.Projects().AddMember(ctx, p.id, member.ID, user.RoleViewer))
 
@@ -178,6 +189,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	}
 	must(t, s.db.Alerts().FinishAttempt(ctx, channel.ID, delivery, storage.DeliveryResult{Error: "refused"}, future))
 	o["alert_deliveries/:id"] = delivery
+	mute := &storage.AlertMute{ProjectID: p.id, HostID: p.host.ID, RuleID: rule.ID, StartsAt: now.UnixMilli(), EndsAt: future.Add(time.Hour).UnixMilli(), CreatedBy: s.root.ID}
+	must(t, s.db.Alerts().CreateMute(ctx, mute, 100, now))
+	o["alert_mutes/:id"] = mute.ID
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID
@@ -188,9 +202,16 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID
+	script := &storage.Script{ProjectID: p.id, Name: "own script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
+	must(t, s.db.Scripts().Create(ctx, script, 100, now))
+	o["scripts/:id"] = script.ID
 	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.id))), Name: "own", State: "running"}
+	must(t, s.db.Containers().Save(ctx, &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte(`{"states":{},"runtimes":[]}`), ContentHash: "h"},
+		[]*storage.Container{container}, nil, nil))
+	o["containers/:cid"] = container.ID
 	changed := &storage.FileVersion{
 		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
 		State: storage.FileState{Type: storage.FileTypeFile},
@@ -268,7 +289,7 @@ func (s *accessServer) role(t *testing.T, slug string, perms ...string) {
 func (s *accessServer) session(t *testing.T, name, global, project, role string) string {
 	t.Helper()
 	ctx := t.Context()
-	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: "x", CreatedAt: time.Now().UTC()}
+	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}
 	must(t, s.db.Users().Create(ctx, u))
 	if project != "" {
 		must(t, s.db.Projects().AddMember(ctx, project, u.ID, user.Role(role)))
@@ -291,11 +312,17 @@ func (s *accessServer) sessionOf(t *testing.T, userID string) string {
 // token makes a personal access token of userID with scopes.
 func (s *accessServer) token(t *testing.T, userID string, scopes ...string) string {
 	t.Helper()
+	return s.tokenFor(t, userID, storage.TokenProjects{All: true}, scopes...)
+}
+
+// tokenFor is token, for some projects.
+func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.TokenProjects, scopes ...string) string {
+	t.Helper()
 	id, _, hash, token, err := optoken.Generate(optoken.PATPrefix)
 	must(t, err)
 	now := time.Now().UTC()
 	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true,
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true, Projects: projects,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}))
 	return token
@@ -303,6 +330,11 @@ func (s *accessServer) token(t *testing.T, userID string, scopes ...string) stri
 
 // do sends a request; body is JSON, "" for none.
 func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
+	return s.doWith(method, path, token, body, nil)
+}
+
+// doWith is do with more headers.
+func (s *accessServer) doWith(method, path, token, body string, headers http.Header) *httptest.ResponseRecorder {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	r := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
@@ -310,6 +342,7 @@ func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRe
 		r.Header.Set("Content-Type", "application/json")
 	}
 	r.Header.Set("Accept", "application/json, text/event-stream")
+	maps.Copy(r.Header, headers)
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}

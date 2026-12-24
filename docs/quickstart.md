@@ -15,7 +15,7 @@ This gives you 2.0.0. Read [hardening](hardening.md) before the server faces a
 network that you do not trust.
 
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
-or arm64) from the newest v2 release, checks its sha256 against the
+or arm64) from the newest final v2 release, checks its sha256 against the
 release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
 on that file against the project's key, then installs it to
 `/usr/local/bin`. Without OpenSSL 3 (macOS has LibreSSL) it installs and
@@ -51,7 +51,8 @@ No flags are needed. On first start the server:
   form pre-filled; in logs only the address appears.
 
 Open the link, accept the self-signed certificate, and create the
-first admin. The secret stops working once an admin exists.
+first admin. The secret stops working once an admin exists. To move an
+existing server here, [restore its backup](backup.md#restore-in-the-web-ui) instead.
 
 The web UI is made for windows from 1280 px wide. In a narrower one, also on a
 phone, every page can be reached and wide tables scroll in their own frame.
@@ -130,7 +131,8 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
   data directory plus `ca.kek` decrypts every CA private key. A bare
   `platypus-server` keeps it in `./data/ca.kek` and warns about it
   (`ca_kek_in_data_dir`).
-- [Back up](upgrading.md#back-up-and-restore) the data and, separately, the KEK.
+- [Back up the server](backup.md) with one command, and keep the password of the
+  backup elsewhere.
 - Behind a TLS-terminating proxy, see `--listen-plain` in the
   [configuration reference](configuration.md); for metrics and probes,
   [observability](observability.md).

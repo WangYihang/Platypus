@@ -1,20 +1,18 @@
 package cli
 
 import (
-	"bufio"
-	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/netip"
-	"os"
 	"strconv"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/forward"
+	"github.com/WangYihang/Platypus/internal/vpn"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 // forwardCmd forwards ports through a host (#491,
@@ -22,29 +20,28 @@ import (
 type forwardCmd struct {
 	Local       []string `name:"local" short:"L" sep:"none" placeholder:"[BIND:]PORT:TARGET:PORT" help:"Listen on PORT of this machine and connect to TARGET:PORT from the host. Repeatable. The port asks for no password, and web pages that you visit can send requests to it too: end the command when you no longer need it, above all if the service asks for no password."`
 	Socks       []string `name:"socks" short:"D" sep:"none" placeholder:"[BIND:]PORT" help:"Listen on PORT of this machine as a SOCKS5 proxy that connects from the host. Repeatable."`
-	Server      string   `required:"" env:"PLATYPUS_SERVER" help:"Server URL, e.g. https://platypus.example.com."`
-	CA          string   `name:"ca" type:"existingfile" help:"PEM file of a CA to trust for the server's certificate, in addition to the system roots."`
-	Host        string   `help:"Host to forward through, by ID or name. Needs an access token. Without it the command asks for a code from the web UI."`
-	Project     string   `help:"ID of the host's project."`
-	Token       string   `env:"PLATYPUS_TOKEN" help:"Personal access token (pat_...) with the scope tunnels:open; prefer the environment variable to the flag, which other users can see in the process list."`
+	VPN         []string `name:"vpn" sep:"none" placeholder:"NETWORK" help:"Take the connections of this machine to NETWORK, such as 10.0.5.0/24, and make them from the host, as with a VPN. TCP only, without the names of that network. Repeatable. Needs root or administrator rights. Every user of this machine can use it."`
+	Host        string   `complete:"host" help:"Host to forward through, by ID or name. Needs a sign-in or an access token, with the permission tunnels:open. Without it the command asks for a code from the web UI."`
 	AllowRemote bool     `help:"Allow a BIND address that other machines can reach."`
 	NoAuth      bool     `help:"Do not ask for a password at the SOCKS proxy: every user of this machine can then use it."`
 
-	in          io.Reader // stdin, stdout and stderr; tests replace them
-	out, errOut io.Writer
+	connection
 }
 
 func (c *forwardCmd) Run(rc *runContext) error {
-	in, out, errOut := cmp.Or[io.Reader](c.in, os.Stdin), cmp.Or[io.Writer](c.out, os.Stdout), cmp.Or[io.Writer](c.errOut, os.Stderr)
 	specs, err := c.specs()
 	if err != nil {
-		return err
+		return usageError{err}
 	}
-	api, err := c.client()
+	networks, err := c.networks()
+	if err != nil {
+		return usageError{err}
+	}
+	tunnels, err := c.tunnels()
 	if err != nil {
 		return err
 	}
-	f := &forwarder{api: api, out: out, errOut: errOut}
+	f := &forwarder{api: tunnels, out: rc.out, errOut: rc.errOut}
 	if !c.NoAuth {
 		f.password = rand.Text()
 	}
@@ -52,59 +49,42 @@ func (c *forwardCmd) Run(rc *runContext) error {
 	if err := f.listen(rc, specs); err != nil {
 		return err
 	}
+	if len(networks) > 0 {
+		card, err := vpn.Open(networks)
+		if err != nil {
+			return err
+		}
+		defer card.Close()
+		if err := f.use(card); err != nil {
+			return err
+		}
+	}
 	if c.Host == "" {
-		if api.code, err = askCode(rc, in, errOut); err != nil {
+		if tunnels.code, err = askCode(rc, tunnels.account.server); err != nil {
 			return err
 		}
 	}
 	return f.run(rc)
 }
 
-// client returns how to reach the server. Without a host it needs a code.
-func (c *forwardCmd) client() (*tunnelAPI, error) {
-	switch {
-	case (c.Host == "") != (c.Project == ""):
-		return nil, errors.New("--host and --project go together")
-	case c.Host != "" && c.Token == "":
-		return nil, errors.New("--host needs an access token in PLATYPUS_TOKEN; without one, leave out --host and --project to use a code from the web UI")
-	}
-	server, err := serverURL(c.Server)
+// tunnels returns how to reach the server. Without a host it needs a code.
+func (c *forwardCmd) tunnels() (*tunnelAPI, error) {
+	a, err := c.account()
 	if err != nil {
 		return nil, err
 	}
-	client, err := httpClient(c.CA)
+	if c.Host != "" && a.token == "" {
+		return nil, fmt.Errorf("--host: %w. Without it, a code from the web UI is enough", errNotSignedIn)
+	}
+	client, err := a.client(api.WithRetries(0)) // the forwarder tries again
 	if err != nil {
 		return nil, err
 	}
 	mode := "ports"
-	if len(c.Socks) > 0 {
+	if len(c.Socks)+len(c.VPN) > 0 { // each connection names its target
 		mode = "socks"
 	}
-	return &tunnelAPI{http: client, server: server, token: c.Token, project: c.Project, host: c.Host, mode: mode}, nil
-}
-
-// askCode reads a code of the web UI. It is no flag: other users can see
-// those.
-func askCode(ctx context.Context, in io.Reader, out io.Writer) (string, error) {
-	_, _ = fmt.Fprint(out, "Code from the web UI: ")
-	type answer struct {
-		line string
-		err  error
-	}
-	got := make(chan answer, 1)
-	go func() {
-		line, err := bufio.NewReader(in).ReadString('\n')
-		got <- answer{line, err}
-	}()
-	select {
-	case <-ctx.Done():
-		return "", errors.New("no code")
-	case a := <-got:
-		if code := strings.TrimSpace(a.line); code != "" {
-			return code, nil
-		}
-		return "", errors.New("no code")
-	}
+	return &tunnelAPI{account: a, client: client, host: c.Host, mode: mode}, nil
 }
 
 // forwardSpec is one -L or -D: where to listen, and for -L where to.
@@ -134,8 +114,8 @@ func (c *forwardCmd) specs() ([]forwardSpec, error) {
 		}
 		out = append(out, spec)
 	}
-	if len(out) == 0 {
-		return nil, errors.New("nothing to forward: give -L or -D")
+	if len(out)+len(c.VPN) == 0 {
+		return nil, errors.New("nothing to forward: give -L, -D or --vpn")
 	}
 	for _, s := range out {
 		switch {

@@ -71,7 +71,7 @@ Capabilities are a small, fixed set defined in
 `internal/pluginbundle/manifest.go`:
 
 ```
-log         kv          sysinfo     exec        fs.read
+log         kv          sysinfo     exec        commands    fs.read
 fs.write    net.http    process     net.dial    net.listen
 ```
 
@@ -205,6 +205,23 @@ only ever runs `smartctl --json=c -H -A -i -n standby DEVICE`, with a device
 from its own list of the host's disks, but **the permission covers the program,
 not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
 others start a test or change its settings.
+
+The plugin for [web servers](WEB_SERVERS.md) reads
+`/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
+them. It and the one for [databases](DATABASES.md) have no `exec`: they ask for fixed commands.
+
+## Fixed commands (`commands`)
+
+`capabilities.commands` lists whole command lines, with the user and a time limit. The plugin says a name; it can
+change or add nothing. Before an installation each is shown as one line, and an upgrade that changes one
+needs a new approval. It does not include `exec`. Linux agents only ([design](../design/fixed-commands.md)).
+
+- The program, and each directory and link on the way, must belong to root and be writable by nobody else. The agent
+  starts the file it checked. Set-user-id programs are refused; for a script its interpreter is checked too.
+- The command has no terminal, no input, and only `PATH`, `LC_ALL=C` and `HOME=/dev/null` in its environment.
+- To run it as another user, the agent must run as root.
+
+Read the lines all the same: `sh -c` with a harmful script is a fixed command too, and the plugin sees all the output.
 
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole
@@ -377,8 +394,7 @@ what the agent runs now, from a live list (#475):
   signed by another key than the installed plugin, or the agent does
   not report the installed plugin's declared scope (agents built before
   #475; the change is then unknown and treated as widening).
-- A widening change for a plugin not signed by the system key is
-  refused with 409 `scope_change_needs_approval` (carrying the change)
+- A widening change is refused with 409 `scope_change_needs_approval` (carrying the change)
   until the request sets `confirm_scope_change`. The approval can be
   bound to the change that was reviewed: `scope_digest`, a hash of the
   versions, keys, granted families and added entries, must then match
@@ -387,11 +403,15 @@ what the agent runs now, from a live list (#475):
   widen a host whose change differs; those hosts report
   `needs_approval` and get nothing.
 - The publisher check above runs first, for every upgrade.
-- **System plugins are exempt**: reconcile upgrades them without
-  approval (the operator trusts them by trusting the build). When a
+- **The system plugins that every host has are exempt**: reconcile upgrades
+  them without approval (the operator trusts them by trusting the build). When a
   reconcile upgrade widens a system plugin's scope, the server logs a
   warning and records an activity row `plugin.system.scope_widened`
   (actor `system:reconcile`) with the change.
+- [Those that somebody chose](USERS.md#included-with-the-server) for a host are not
+  exempt. Reconcile upgrades one only if the new version declares nothing more, with the
+  capabilities it was given. An agent older than v2.0.0 does not say what the installed one
+  declares; it gets the new version with the capabilities it was given. Everything else waits for an approval, as above.
 
 The web UI never sends `confirm_scope_change` on its own: its upgrade,
 install and bulk dialogs show the change from the server and send the

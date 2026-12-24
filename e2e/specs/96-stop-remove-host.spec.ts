@@ -11,7 +11,7 @@ const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
 test("an agent is stopped, and a host is removed with the files of its agent", async ({ page }) => {
     const slug = `end-${Date.now().toString(36)}`;
     const project = await createProject(backendURL, token, "End", slug);
-    let agent = await spawnAgent({ projectID: project.id, ownHome: true });
+    let agent = await spawnAgent({ projectID: project.id, ownHome: true, asOnHost: true });
     try {
         const [host] = await listProjectHosts(backendURL, token, project.id);
         await waitForCommands(backendURL, token, project.id, host.id);
