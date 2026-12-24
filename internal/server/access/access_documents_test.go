@@ -75,6 +75,7 @@ func TestTokenDocuments(t *testing.T) {
 	for _, c := range []documentCase{
 		{name: "one project", token: member, text: tokenText(`["here"]`, `["hosts:exec","files:read"]`), code: 201},
 		{name: "held in one of two", token: member, text: tokenText(`["here","there"]`, `["hosts:exec"]`), code: 201},
+		{name: "every project of one's own", token: member, text: tokenText(`["there"]`, `["hosts:read"]`), code: 201},
 		{name: "not held there", token: member, text: tokenText(`["there"]`, `["hosts:read","hosts:exec"]`), problems: "not_held hosts:exec", code: 400},
 		{name: "a pattern with one too many", token: member, text: tokenText(`["here"]`, `["projects:*"]`),
 			problems: "server_permission projects:create, server_permission projects:delete, not_held projects:pki, not_held projects:secrets, not_held projects:settings", code: 400},
@@ -87,6 +88,11 @@ func TestTokenDocuments(t *testing.T) {
 		{name: "a token makes a token", token: s.token(t, s.root.ID, s.permissions(t)...), text: tokenText(`"all"`, `["hosts:read"]`), code: 403},
 	} {
 		s.runDocument(t, c)
+	}
+
+	answer, _ := s.runDocument(t, documentCase{name: "less there", token: member, text: tokenText(`["here","there"]`, `["hosts:exec","hosts:read"]`), code: 201})
+	if w := answer.Warnings; len(w) != 1 || w[0].Code != "not_there" || w[0].Path != "/projects/1" || w[0].Value != "hosts:exec" {
+		t.Errorf("warnings: %+v", w)
 	}
 
 	_, made := s.runDocument(t, documentCase{name: "new", token: member, text: tokenText(`["here"]`, `["hosts:exec","hosts:read"]`), code: 201})
@@ -103,7 +109,7 @@ func TestTokenDocuments(t *testing.T) {
 	if got := projects(); !slices.Equal(got, []string{"here"}) {
 		t.Errorf("the new token sees %v", got)
 	}
-	answer, _ := s.runDocument(t, documentCase{name: "moved", token: member, target: id, text: tokenText(`["there"]`, `["hosts:read","files:read"]`),
+	answer, _ = s.runDocument(t, documentCase{name: "moved", token: member, target: id, text: tokenText(`["there"]`, `["hosts:read","files:read"]`),
 		problems: "not_held files:read", code: 400})
 	if !slices.Equal(answer.Added, []string{"files:read"}) || !slices.Equal(answer.Removed, []string{"hosts:exec"}) {
 		t.Errorf("changes: %+v", answer)

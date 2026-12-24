@@ -23,12 +23,12 @@ export interface AccessCheckJSON {
      * out; absent while there are problems.
      */
     document?: Record<string, unknown>;
-    problems: AccessdocProblem[];
+    problems: DocProblem[];
     /** ProjectsAdded and ProjectsRemoved are slugs, or "all". */
     projects_added: string[];
     projects_removed: string[];
     removed: string[];
-    warnings: AccessdocProblem[];
+    warnings: DocProblem[];
 }
 
 export interface AccessLevel {
@@ -48,20 +48,6 @@ export interface AccessLevelsJSON {
     server: string[];
     /** Unused permissions are in older roles and allow nothing. */
     unused: string[];
-}
-
-export interface AccessdocProblem {
-    /** Code says what, for programs; Value is what it is about. */
-    code: string;
-    /** Line is the line in the text, from 1; 0 if it has none. */
-    line?: number;
-    /** Message says it in English. */
-    message: string;
-    /** Path is where, as a JSON pointer: /permissions/3. */
-    path: string;
-    /** Suggestion is what was probably meant. */
-    suggestion?: string;
-    value?: string;
 }
 
 export interface Account {
@@ -2222,6 +2208,20 @@ export interface DispatchV2Request {
     command: string;
     /** seconds; defaults to 3 */
     timeout?: number;
+}
+
+export interface DocProblem {
+    /** Code says what, for programs; Value is what it is about. */
+    code: string;
+    /** Line is the line in the text, from 1; 0 if it has none. */
+    line?: number;
+    /** Message says it in English. */
+    message: string;
+    /** Path is where, as a JSON pointer: /permissions/3. */
+    path: string;
+    /** Suggestion is what was probably meant. */
+    suggestion?: string;
+    value?: string;
 }
 
 export interface Effective {
@@ -4590,27 +4590,6 @@ export interface OperationsHostRef {
     name?: string;
 }
 
-export interface OperationsProblem {
-    /** CheckedAtUnix is when it was last seen. */
-    checked_at_unix: number;
-    /** Description and Remediation are those of the rule. */
-    description?: string;
-    detail?: string;
-    expected?: ProblemExpected;
-    first_seen_unix: number;
-    /** HostID is empty for the problem on every host of the project. */
-    host_id?: string;
-    hostname: string;
-    item: string;
-    kind: "hardware" | "services" | "backups";
-    /** Name is what people call Item; empty when a host has only one. */
-    name?: string;
-    problem: string;
-    remediation?: string;
-    severity: "critical" | "high" | "medium" | "low" | "info";
-    title: string;
-}
-
 export interface PCI {
     address: string;
     class?: string;
@@ -5029,6 +5008,27 @@ export interface PrivateKey {
     uid?: number;
 }
 
+export interface Problem {
+    /** CheckedAtUnix is when it was last seen. */
+    checked_at_unix: number;
+    /** Description and Remediation are those of the rule. */
+    description?: string;
+    detail?: string;
+    expected?: ProblemExpected;
+    first_seen_unix: number;
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    hostname: string;
+    item: string;
+    kind: "hardware" | "services" | "backups";
+    /** Name is what people call Item; empty when a host has only one. */
+    name?: string;
+    problem: string;
+    remediation?: string;
+    severity: "critical" | "high" | "medium" | "low" | "info";
+    title: string;
+}
+
 export interface ProblemCoverage {
     checked: number;
     /** Failed: the last attempt did not work, what is listed is of the one before. */
@@ -5056,7 +5056,7 @@ export interface Problems {
     hosts: number;
     kinds: Record<string, number>;
     next_cursor?: string;
-    problems: OperationsProblem[];
+    problems: Problem[];
 }
 
 export interface ProblemsJSON {
@@ -5064,7 +5064,7 @@ export interface ProblemsJSON {
     code: Code;
     /** Error says what went wrong, for people. It may change. */
     error: string;
-    problems?: AccessdocProblem[];
+    problems?: DocProblem[];
 }
 
 export interface ProcessInfo {

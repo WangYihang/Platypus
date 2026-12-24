@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/accessdoc"
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -70,8 +71,8 @@ type AccessCheck struct {
 	// Document is the document as it would be saved, with the patterns
 	// written out. It is there only without Problems.
 	Document *accessdoc.Document
-	Problems []accessdoc.Problem
-	Warnings []accessdoc.Problem
+	Problems []accessdoc.DocProblem
+	Warnings []accessdoc.DocProblem
 	// What changes, or all of it for a new role or token. "all" stands for
 	// every project.
 	Added, Removed                 []string
@@ -136,7 +137,29 @@ func (s *Service) checkToken(ctx context.Context, c *Call, tokenID string, doc *
 	if KindOf(err) == apierror.CodeInvalidArgument {
 		return nil // doc has the problems
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return s.warnNotThere(ctx, c.Caller, pat.Projects, doc, out)
+}
+
+// warnNotThere warns of each project where the caller lacks a permission of
+// the token that they have in another.
+func (s *Service) warnNotThere(ctx context.Context, caller *Caller, projects storage.TokenProjects, doc *accessdoc.Parsed, out *AccessCheck) error {
+	slugs, err := s.db.Projects().Slugs(ctx, projects.IDs)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "look up projects", Err: err}
+	}
+	for _, id := range projects.IDs {
+		held, err := s.heldInProjects(ctx, caller, storage.TokenProjects{IDs: []string{id}})
+		if err != nil {
+			return err
+		}
+		if _, missing := listChanges(doc.Document.Permissions, held); len(missing) > 0 {
+			out.Warnings = append(out.Warnings, accessdoc.NewProblem(doc.ProjectPath(slugs[id]), accessdoc.CodeNotThere, strings.Join(missing, ", ")))
+		}
+	}
+	return nil
 }
 
 // changes compares two documents.

@@ -15,7 +15,7 @@ import (
 // Parsed is a document as it was read. It may be saved only without Problems.
 type Parsed struct {
 	Document Document
-	Problems []Problem
+	Problems []DocProblem
 
 	text  []byte
 	lines map[string]int // by path

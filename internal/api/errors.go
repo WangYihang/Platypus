@@ -30,7 +30,7 @@ type deniedJSON struct {
 // problemsJSON is the 400 body for the document of a role or a token.
 type problemsJSON struct {
 	apierror.Body
-	Problems []accessdoc.Problem `json:"problems,omitempty"`
+	Problems []accessdoc.DocProblem `json:"problems,omitempty"`
 }
 
 // incompatibleJSON is the 409 body of an install the agent cannot run

@@ -32,6 +32,7 @@ const (
 
 	// Warnings.
 	CodeScopesBind    = "scopes_bind"     // the scopes of an old token begin to count everywhere
+	CodeNotThere      = "not_there"       // value: permissions the caller lacks in this one project
 	CodeOwnAdminRoles = "own_admin_roles" // the caller's own role loses admin:roles
 )
 
@@ -57,11 +58,12 @@ var texts = map[string]string{
 	CodeOtherSlug:         "this role is %q: a role keeps its slug",
 	CodeRefused:           "%s",
 	CodeScopesBind:        "this older token may do more than its permissions say: from now on they count everywhere",
+	CodeNotThere:          "in this project the token can do less, as you do not have %s there",
 	CodeOwnAdminRoles:     "your own role would no longer manage roles",
 }
 
-// Problem is one thing that is wrong in a document, or a warning.
-type Problem struct {
+// DocProblem is one thing that is wrong in a document, or a warning.
+type DocProblem struct {
 	// Path is where, as a JSON pointer: /permissions/3.
 	Path string `json:"path"`
 	// Line is the line in the text, from 1; 0 if it has none.
@@ -76,16 +78,16 @@ type Problem struct {
 }
 
 // NewProblem is the problem code at path.
-func NewProblem(path, code, value string) Problem {
+func NewProblem(path, code, value string) DocProblem {
 	text := texts[code]
 	if strings.Contains(text, "%") {
 		text = fmt.Sprintf(text, value)
 	}
-	return Problem{Path: path, Code: code, Value: value, Message: text}
+	return DocProblem{Path: path, Code: code, Value: value, Message: text}
 }
 
 // Problems are the error of a document that cannot be saved.
-type Problems struct{ List []Problem }
+type Problems struct{ List []DocProblem }
 
 func (p *Problems) Error() string {
 	msgs := make([]string, 0, 3)
@@ -143,6 +145,6 @@ func distance(a, b string) int {
 }
 
 // sortProblems puts them in the order of the text.
-func sortProblems(list []Problem) {
-	slices.SortStableFunc(list, func(a, b Problem) int { return cmp.Compare(a.Line, b.Line) })
+func sortProblems(list []DocProblem) {
+	slices.SortStableFunc(list, func(a, b DocProblem) int { return cmp.Compare(a.Line, b.Line) })
 }

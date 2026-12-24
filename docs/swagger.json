@@ -21854,7 +21854,7 @@
         }
     },
     "definitions": {
-        "github_com_WangYihang_Platypus_internal_accessdoc.Problem": {
+        "github_com_WangYihang_Platypus_internal_accessdoc.DocProblem": {
             "type": "object",
             "required": [
                 "code",
@@ -36326,7 +36326,7 @@
                 "problems": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
                     }
                 },
                 "projects_added": {
@@ -36351,7 +36351,7 @@
                 "warnings": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
                     }
                 }
             }
@@ -39282,7 +39282,7 @@
                 "problems": {
                     "type": "array",
                     "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem"
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
                     }
                 }
             }

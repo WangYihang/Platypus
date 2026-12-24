@@ -1,6 +1,6 @@
 basePath: /
 definitions:
-  github_com_WangYihang_Platypus_internal_accessdoc.Problem:
+  github_com_WangYihang_Platypus_internal_accessdoc.DocProblem:
     properties:
       code:
         description: Code says what, for programs; Value is what it is about.
@@ -10874,7 +10874,7 @@ definitions:
         type: object
       problems:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
         type: array
       projects_added:
         description: ProjectsAdded and ProjectsRemoved are slugs, or "all".
@@ -10891,7 +10891,7 @@ definitions:
         type: array
       warnings:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
         type: array
     required:
     - added
@@ -13083,7 +13083,7 @@ definitions:
         type: string
       problems:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.Problem'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
         type: array
     required:
     - code

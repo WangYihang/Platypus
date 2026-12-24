@@ -59,9 +59,9 @@ func ifMatch(c *gin.Context) string {
 type accessCheckJSON struct {
 	// Document is what would be saved, with files:* and the like written
 	// out; absent while there are problems.
-	Document *accessdoc.Document `json:"document,omitempty" swaggertype:"object"`
-	Problems []accessdoc.Problem `json:"problems"`
-	Warnings []accessdoc.Problem `json:"warnings"`
+	Document *accessdoc.Document    `json:"document,omitempty" swaggertype:"object"`
+	Problems []accessdoc.DocProblem `json:"problems"`
+	Warnings []accessdoc.DocProblem `json:"warnings"`
 	// Added and Removed are the permissions that change, for a new role or
 	// token all of them.
 	Added   []string `json:"added"`
