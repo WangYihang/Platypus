@@ -70,6 +70,10 @@ export function packagesOf(h: Host): Package[] {
 export const packageOf = (h: Host, name: string) => packagesOf(h).find((p) => p.name === name);
 export const pending = (h: Host) => packagesOf(h).filter((p) => p.next);
 
+/** A kernel waits: it would need the restart that the demo has not. */
+export const isKernel = (p: Package) => /^(linux-image|kernel($|-(core|modules)))/.test(p.name);
+export const install = (p: Package) => void Object.assign(p, { version: p.next, next: undefined, from: undefined, security: false });
+
 /** The kernels on the disk as uname -r says them, the newest last. */
 export function installedKernels(h: Host): string[] {
     const { kernel } = h.facts.system;

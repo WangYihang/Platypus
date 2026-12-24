@@ -20,8 +20,8 @@ const everywhere = (r: string) => (r === "admin" ? r : "viewer");
 
 const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), second_factor: false, other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
 
-/** The visitor turned port forwarding on, and keeps recordings for a quarter. */
-const CHANGED: Record<string, unknown> = { "tunnels.enabled": true, "recordings.retention_days": 90 };
+/** The visitor turned port forwarding and the comparison with known vulnerabilities on, and keeps recordings for a quarter. */
+const CHANGED: Record<string, unknown> = { "tunnels.enabled": true, "recordings.retention_days": 90, "vulnerabilities.enabled": true };
 
 async function settings(): Promise<{ settings: api.SettingDescriptor[] }> {
     const all = (await import("./catalog/settings.json")).default as Omit<api.SettingDescriptor, "effective" | "source">[];

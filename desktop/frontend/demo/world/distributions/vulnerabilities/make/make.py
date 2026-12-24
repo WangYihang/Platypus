@@ -21,6 +21,10 @@ INDEXES = {
     "rocky": [],
 }
 
+# Rocky has no such index in one file, and these are all it takes.
+ROCKY = {"glibc-common": "glibc", "grub2-common": "grub2", "kernel-core": "kernel", "libcurl": "curl", "openssh-clients": "openssh", "openssh-server": "openssh", "openssl-libs": "openssl",
+         "python3": "python3.9", "python3-libs": "python3.9", "rpm-libs": "rpm", "rsync-daemon": "rsync", "sqlite-libs": "sqlite", "vim-minimal": "vim"}
+
 
 def fetch(url: str, file: Path) -> Path:
     if not file.exists():
@@ -54,6 +58,8 @@ def installed(platform: str, folder: Path) -> list[dict[str, str]]:
         package = {"name": name, "value": version}
         if name.startswith("linux-image"):
             package["source"] = "linux"
+        elif platform == "rocky":
+            package["source"] = ROCKY.get(name, name)
         elif name in known:
             _, source, built = next((k for k in known[name] if k[0] == version), known[name][-1])
             exact = any(k[0] == version for k in known[name])

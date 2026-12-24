@@ -100,6 +100,23 @@ test("runs a script, which shows that web-02 is behind", async ({ page, demo }) 
     await expect(page.getByRole("row", { name: /web-02/ })).toContainText("web:2.13.2");
 });
 
+test("installs security updates, which repairs what was known to be wrong", async ({ page, demo }) => {
+    await demo.open("hosts");
+    for (const host of ["db-02", "win-office"]) await page.getByRole("row", { name: new RegExp(host) }).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Install updates…", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const typed = dialog.getByRole("textbox", { name: /to confirm/ });
+    if (await typed.isVisible()) await typed.fill("2");
+    await dialog.getByRole("button", { name: /Check/ }).click();
+    await expect(page.getByRole("row", { name: /win-office/ })).toContainText("Linux");
+    await page.getByRole("button", { name: /Install/ }).click();
+    await dialog.getByRole("button", { name: /Install/ }).click();
+    await expect(page.locator("#main")).toContainText("1 succeeded", { timeout: 15_000 });
+    // Not a new page, which would start again.
+    await page.evaluate(() => (location.hash = "/projects/office/hosts/host-db-02/vulnerabilities"));
+    await expect(page.locator("#main")).toContainText("No known vulnerability");
+});
+
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
     await demo.open("alerts/rules");
     const badge = page.getByRole("link", { name: /^Alerts/ }).first();

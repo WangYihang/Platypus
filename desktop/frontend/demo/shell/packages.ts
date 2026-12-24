@@ -1,7 +1,7 @@
 import { changed } from "../world/changes";
 import { cronOf } from "../world/cron";
 import { RULES } from "../world/firewall";
-import { type Package, packagesOf, pending } from "../world/packages";
+import { type Package, install, isKernel, packagesOf, pending } from "../world/packages";
 import { type Command, type Commands, type Context, Failure, columns, pause } from "./command";
 
 const hasRpm = (c: Context) => c.host.rpm;
@@ -18,16 +18,16 @@ const only = (rpm: boolean, command: Command): Command => ({
 
 const listed = (c: Context, name: string | undefined) => packagesOf(c.host).filter((p) => !name || p.name === name);
 
-/** Installs what is newer. A kernel stays: it would need the restart that the demo has not. */
+/** Installs what is newer. */
 async function upgrade(c: Context) {
-    const all = pending(c.host).filter((p) => !p.name.startsWith("linux-image"));
+    const all = pending(c.host).filter((p) => !isKernel(p));
     const kept = pending(c.host).length - all.length;
     if (kept > 0) c.out("The kernel is kept back: the demo cannot restart a host.\n");
     c.out(`${all.length} upgraded, 0 newly installed, 0 to remove and ${kept} not upgraded.\n`);
     for (const p of all) {
         if (await pause(40, c.signal)) return 130;
         c.out(`Setting up ${p.name} (${p.next}) ...\n`);
-        Object.assign(p, { version: p.next, next: undefined, from: undefined, security: false });
+        install(p);
         changed();
     }
 }

@@ -24,6 +24,11 @@ const problemsOf = (h: Host): Raw[] => !h.linux ? [] : [
 /** What somebody knows of and does not want to see any more. */
 const expected = new Map<string, api.ProblemExpected>();
 const keyOf = (p: { host_id?: string; kind: string; item: string; problem: string }) => [p.host_id, p.kind, p.item, p.problem].join(" ");
+/** What somebody said of a problem of this host, or of all. */
+export function expectedOn(project: string, p: Parameters<typeof keyOf>[0]): api.ProblemExpected | undefined {
+    const all = expected.get(keyOf({ ...p, host_id: project }));
+    return expected.get(keyOf(p)) ?? (all && { ...all, everywhere: true });
+}
 for (const h of fleet) {
     const note = h.facts.mds?.accepted;
     if (note) expected.set(keyOf({ host_id: h.id, kind: "hardware", item: "mds", problem: "cpu_vulnerable" }), { marked_by: USER.username, marked_at_unix: OPENED - 25 * DAY - 11 * HOUR - 2411, note });
@@ -34,7 +39,7 @@ async function list({ at, query }: Call): Promise<api.Problems> {
     const all = await Promise.all(hosts.flatMap((h) => problemsOf(h).map(async (p): Promise<api.Problem> => {
         const { title, description, remediation } = await textsOf(`${p.kind}.${p.problem}`);
         const whole = { ...p, host_id: h.id, hostname: h.facts.name, title, description, remediation, checked_at_unix: collectedAt(h) };
-        return { ...whole, expected: expected.get(keyOf(whole)) };
+        return { ...whole, expected: expectedOn(h.project.id, whole) };
     })));
     const tag = query.get("tag");
     const tagged = new Set(hosts.filter((h) => !tag || hasTag(h, tag)).map((h) => h.id));
@@ -58,11 +63,11 @@ export const problemRoutes: Routes = {
     [`GET ${P}/problems`]: list,
     [`PUT ${P}/problems/expected`]: async (c) => {
         const { note, ...key } = await c.json<Parameters<typeof keyOf>[0] & { note?: string }>();
-        expected.set(keyOf(key), { marked_by: USER.username, marked_at_unix: now(), note });
+        expected.set(keyOf({ host_id: c.at.project, ...key }), { marked_by: USER.username, marked_at_unix: now(), note });
         return {};
     },
-    [`DELETE ${P}/problems/expected`]: ({ query }) => {
-        const [host_id, kind = "", item = "", problem = ""] = ["host_id", "kind", "item", "problem"].map((name) => query.get(name) ?? undefined);
+    [`DELETE ${P}/problems/expected`]: ({ at, query }) => {
+        const [host_id = at.project, kind = "", item = "", problem = ""] = ["host_id", "kind", "item", "problem"].map((name) => query.get(name) ?? undefined);
         expected.delete(keyOf({ host_id, kind, item, problem }));
         return {};
     },

@@ -27,8 +27,8 @@ export const finding = async ({ id, severity, evidence, confidence = "high" }: F
 const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
 export const bySeverity = (a: { severity: Severity }, b: { severity: Severity }) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity);
 
-export function countSeverities(all: { severity: Severity }[]): api.SeverityCounts {
+export function countSeverities(all: { severity?: Severity }[]): api.SeverityCounts {
     const counts = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-    for (const { severity } of all) counts[severity]++;
+    for (const { severity } of all) if (severity) counts[severity]++;
     return counts;
 }

@@ -44,9 +44,11 @@ import { timelineRoutes } from "./timeline";
 import { tunnelRoutes } from "./tunnels";
 import { uploadRoutes } from "./uploads";
 import { usageRoutes } from "./usage";
+import { packageUpdateRoutes } from "./package_updates";
+import { vulnerabilityRoutes } from "./vulnerabilities";
 import type { Routes } from "./server";
 
 /** The first route that fits answers, so a named one comes before one with a parameter. */
 export const routes: Routes = noted(collecting({
-    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...problemRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
+    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...problemRoutes, ...vulnerabilityRoutes, ...packageUpdateRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
 }));

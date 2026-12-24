@@ -15,7 +15,7 @@ import { lets, page, valuesOf } from "./pages";
 import { P, type Routes, notFound } from "./server";
 
 type OnHost = api.BulkTaskHostResponse;
-type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of" | "script_id" | "scheduled"> & {
+export type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of" | "script_id" | "scheduled"> & {
     project_id: string;
     who: Person;
     hosts: OnHost[];
@@ -96,7 +96,7 @@ export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTask
     };
 }
 
-function taskOf(id = ""): Task {
+export function taskOf(id = ""): Task {
     const task = tasks.find((t) => t.id === id);
     if (!task) throw notFound("task");
     return task;
@@ -131,7 +131,8 @@ export const bulkTaskRoutes: Routes = {
     [`GET ${P}/bulk_tasks/:task`]: ({ at }) => viewOf(taskOf(at.task)),
     [`GET ${P}/bulk_tasks/:task/hosts`]: ({ at, query }) => {
         const { items, next_cursor } = page(taskOf(at.task).hosts.filter((row) => fits(row, query)), query);
-        return { hosts: items, next_cursor };
+        // The packages themselves come with a single host only.
+        return { hosts: items.map((row) => (row.packages ? { ...row, packages: { ...row.packages, changes: undefined, log: undefined } } : row)), next_cursor };
     },
     [`GET ${P}/bulk_tasks/:task/hosts/:seq`]: ({ at }) => {
         const row = taskOf(at.task).hosts[Number(at.seq)];
