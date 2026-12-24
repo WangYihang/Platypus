@@ -21,7 +21,7 @@ func TestReleaseCheckAsksOnceADay(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := []byte(`{"version":"v2.2.0","schema":130,"schema_requires":65,"secure_from":"v2.1.1"}`)
-	asked, down := 0, false
+	asked, down, noFile := 0, false, false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case down:
@@ -30,6 +30,8 @@ func TestReleaseCheckAsksOnceADay(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/releases"):
 			asked++
 			_, _ = w.Write([]byte(`[{"tag_name":"v2.2.0"}]`))
+		case noFile:
+			http.Error(w, "", http.StatusBadGateway)
 		case strings.HasSuffix(r.URL.Path, ".sig"):
 			_, _ = w.Write(ed25519.Sign(priv, release))
 		default:
@@ -72,8 +74,13 @@ func TestReleaseCheckAsksOnceADay(t *testing.T) {
 	if _, err := db.State(t.Context(), storage.StateNewVersion, &known); err != nil || known.Version != "v2.2.0" {
 		t.Errorf("a failure forgets the answer: %+v, %v", known, err)
 	}
+	down, noFile = false, true
+	check(releaseCheckEvery, 3)
+	if _, err := db.State(t.Context(), storage.StateNewVersion, &known); err != nil || known.SecureFrom != "v2.1.1" {
+		t.Errorf("without release.json the security fix is forgotten: %+v, %v", known, err)
+	}
 	if err := reg.Set(t.Context(), settings.KeyNewVersionNotice, "false", admin); err != nil {
 		t.Fatal(err)
 	}
-	check(releaseCheckEvery, 2)
+	check(releaseCheckEvery, 3)
 }

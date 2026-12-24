@@ -73,7 +73,10 @@ func (r *releaseCheck) ask(ctx context.Context, known *storage.NewVersion) error
 	if err != nil {
 		return err
 	}
-	known.Version, known.SecureFrom = newest, ""
+	// What is known of the same version stays when its release.json fails today.
+	if newest != known.Version {
+		known.Version, known.SecureFrom = newest, ""
+	}
 	if newest == "" {
 		return nil
 	}
