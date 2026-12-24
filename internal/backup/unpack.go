@@ -22,6 +22,9 @@ type reader struct {
 	tr    *tar.Reader
 	about Manifest
 	sums  strings.Builder
+	// withKEK writes the KEK too. Without need it does not touch the disk: a
+	// killed restore would leave it beside the database.
+	withKEK bool
 }
 
 // newReader reads up to and with backup.json.
@@ -74,6 +77,14 @@ func (b *reader) unpack(dir string) error {
 		}
 		if h.Name == sumsName {
 			return b.finish()
+		}
+		if h.Name == keysPrefix+kekName && !b.withKEK {
+			raw, err := b.small()
+			if err != nil {
+				return err
+			}
+			b.note(sha256.Sum256(raw), h.Name)
+			continue
 		}
 		if err := b.write(dir, h); err != nil {
 			return err

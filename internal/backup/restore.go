@@ -48,6 +48,7 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if err != nil {
 		return nil, err
 	}
+	b.withKEK = writeKEK
 	if err := os.MkdirAll(l.dataDir, 0o700); err != nil {
 		return nil, err
 	}
@@ -241,14 +242,10 @@ func inTheWay(l layout, m Manifest) ([]string, error) {
 }
 
 func (v *mover) keys(l layout, from string, writeKEK bool) error {
-	kek := filepath.Join(from, kekName)
 	if writeKEK {
-		if err := v.replaceKEK(kek, l.kekFile); err != nil {
+		if err := v.replaceKEK(filepath.Join(from, kekName), l.kekFile); err != nil {
 			return err
 		}
-	}
-	if err := os.Remove(kek); err != nil && !os.IsNotExist(err) {
-		return err
 	}
 	return v.into(from, l.dataDir)
 }

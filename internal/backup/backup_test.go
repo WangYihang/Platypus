@@ -351,6 +351,21 @@ func TestRestoreRefusesForeignNames(t *testing.T) {
 	}
 }
 
+// A server that has its key elsewhere never gets it beside the database, not
+// even while the restore runs.
+func TestUnpackLeavesTheKEKOut(t *testing.T) {
+	data := create(t, newServer(t, kekA, nil), backup.CreateOptions{Password: password})
+	for _, with := range []bool{true, false} {
+		dir := t.TempDir()
+		if err := backup.Unpack(bytes.NewReader(data), ask, dir, with); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "keys", "ca.kek")); (err == nil) != with {
+			t.Errorf("with the KEK %v: %v", with, err)
+		}
+	}
+}
+
 func TestPasswordAndKEK(t *testing.T) {
 	data := create(t, newServer(t, kekA, nil), backup.CreateOptions{Password: password})
 	if kek, err := backup.KEK(bytes.NewReader(data), ask); err != nil || kek != kekA {
