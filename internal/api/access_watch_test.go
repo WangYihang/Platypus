@@ -37,7 +37,7 @@ var accessLosses = map[string]func(t *testing.T, f *agentRouteFixture){
 		if err := f.DB.Users().Create(ctx, other); err != nil {
 			t.Fatal(err)
 		}
-		if err := f.DB.Users().UpdateRole(ctx, "u-agent-route-admin", user.RoleViewer); err != nil {
+		if err := f.DB.Users().UpdateRole(ctx, "u-agent-route-admin", user.RoleViewer, nil); err != nil {
 			t.Fatal(err)
 		}
 		_ = f.DB.Projects().RemoveMember(ctx, f.ProjectID, "u-agent-route-admin")

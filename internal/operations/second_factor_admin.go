@@ -16,6 +16,7 @@ import (
 // RemoveSecondFactorRequest removes that of somebody who lost the phone.
 type RemoveSecondFactorRequest struct {
 	UserID string
+	Proof
 }
 
 // The rule of a password reset, every permission that the user has, and not
@@ -47,6 +48,15 @@ func (s *Service) removeSecondFactor(ctx context.Context, c *Call, req *RemoveSe
 	c.setTarget("user", u.ID, u.Username)
 	if u.ID == c.Caller.UserID {
 		return nil, Errorf(apierror.CodeConflict, "change your own second factor on your account page")
+	}
+	admin, err := s.isAdministrator(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	if admin {
+		if err := s.confirmAdministrator(ctx, c, req.Proof, "sign in to do this"); err != nil {
+			return nil, err
+		}
 	}
 	err = s.db.SecondFactors().Change(ctx, u.ID, (*storage.SecondFactorTx).Remove)
 	if err != nil {
@@ -86,7 +96,7 @@ func (s *Service) secondFactorCoverage(ctx context.Context, _ *Call, _ *Settings
 			permissions[role] = r.Permissions
 		}
 		out.Everybody.add(have[u.ID])
-		if secondfactor.RequiredOf(secondfactor.RequireAdministrators, u.Role, permissions[role]) {
+		if secondfactor.Administrator(u.Role, permissions[role]) {
 			out.Administrators.add(have[u.ID])
 		}
 	}

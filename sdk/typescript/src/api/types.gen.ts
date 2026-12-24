@@ -1866,7 +1866,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2142,6 +2142,10 @@ export interface CreateRoleRequest {
 }
 
 export interface CreateUserRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     password: string;
     /**
      * Projects are the user's roles in single projects. The user is
@@ -4506,7 +4510,10 @@ export interface Line {
 }
 
 export interface LinkBackupRequest {
-    account_password: string;
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
 }
 
 export interface ListActivitiesResponse {
@@ -5477,6 +5484,13 @@ export interface ProjectSecretItem {
     revoked: boolean;
     revoked_at?: string;
     secret_id: string;
+}
+
+export interface ProofBody {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
 }
 
 export interface PublisherRefusedJSON {
@@ -6522,7 +6536,9 @@ export interface SshauditWarning {
 
 export interface StartBackupRequest {
     /** AccountPassword is that of the caller. */
-    account_password: string;
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     /** Password encrypts the backup. The server does not keep it. */
     password: string;
     recordings?: boolean;
@@ -7053,6 +7069,10 @@ export interface UpdateRecordingRequest {
 }
 
 export interface UpdateRoleRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     description?: string;
     is_global?: boolean;
     is_project?: boolean;
@@ -7066,6 +7086,10 @@ export interface UpdateRoleRequest {
 }
 
 export interface UpdateUserRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     password?: string;
     role?: string;
 }

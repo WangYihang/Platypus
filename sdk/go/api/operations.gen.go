@@ -501,7 +501,8 @@ func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*Role
 // CreateUser: Create a user
 // role is the role on the server. projects gives roles in projects in the same
 // step, and needs projects:settings in each. The caller must hold every
-// permission of the roles. Needs admin:users.
+// permission of the roles. For an administrator it takes a signed-in session, with
+// account_password (and code). Needs admin:users.
 func (c *Client) CreateUser(ctx context.Context, body *CreateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "POST", path: "/api/v1/users", body: body})
 }
@@ -3499,9 +3500,9 @@ func (c *Client) RemoveProjectMember(ctx context.Context, pid string, uid string
 // RemoveSecondFactor: Remove the second factor of a user
 // For somebody who lost the phone. Signs them out everywhere; tokens stay. The
 // caller must hold every permission that the user has. Needs admin:users and a
-// signed-in session.
-func (c *Client) RemoveSecondFactor(ctx context.Context, id string) error {
-	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id) + "/second-factor"})
+// signed-in session, for an administrator with account_password (and code).
+func (c *Client) RemoveSecondFactor(ctx context.Context, id string, body *ProofBody) error {
+	return c.none(ctx, request{method: "POST", path: "/api/v1/users/" + url.PathEscape(id) + "/second-factor/remove", body: body})
 }
 
 // ReplaceHostAnswer is the answer of ReplaceHost.
@@ -3534,7 +3535,8 @@ type ReplaceRoleBody map[string]any
 // ReplaceRole: Replace a role
 // The body is a document of kind role (/api/v1/access/schema.json) with the slug
 // of this role. A built-in role keeps its name and where it can be given. Needs
-// admin:roles.
+// admin:roles. To add an admin permission to a role that somebody has on the
+// server, sign in and send {"document": the document, "account_password": …, "code": …}.
 func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQuery, body *ReplaceRoleBody) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PUT", path: "/api/v1/admin/roles/" + url.PathEscape(slug), query: query(q), header: header(q), body: body})
 }
@@ -4018,7 +4020,9 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 
 // UpdateRole: Change a role
 // permissions, if given, replaces all of them. A built-in role keeps its
-// name and where it can be given. Needs admin:roles.
+// name and where it can be given. To add an admin permission to a role that
+// somebody has on the server, it takes a signed-in session, with account_password
+// (and code). Needs admin:roles.
 func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
 }
@@ -4026,7 +4030,9 @@ func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRe
 // UpdateUser: Change the role or password of a user
 // A new password signs the user out everywhere and revokes their tokens. The
 // caller must hold every permission of the roles involved. Needs
-// admin:users. A personal access token cannot change its owner.
+// admin:users. A personal access token cannot change its owner. To make an
+// administrator, or reset the password of one, it takes a signed-in session, with
+// account_password (and code).
 func (c *Client) UpdateUser(ctx context.Context, id string, body *UpdateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "PATCH", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

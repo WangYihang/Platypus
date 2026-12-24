@@ -189,7 +189,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
 	// response goes out.
-	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser)
+	usersH := api.NewUsersHandler(db).WithUserChangeHook(tokenVerifier.InvalidateUser).WithPasswords(authH.PasswordThrottle())
 	// Agent log forwarding: agents' and plugins' lines land in
 	// the server's own log stream and a per-host recent window; a
 	// project's forwarding level is pushed to its agents on change.
@@ -214,7 +214,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
 	accessDocumentsH := api.NewAccessDocumentsHandler(db)
-	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
+	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole).WithPasswords(authH.PasswordThrottle())
 
 	// /api/v1/install/<token> and /v1/manifest/* now live on the same
 	// gin engine — no dedicated distributor port. distributorBase is

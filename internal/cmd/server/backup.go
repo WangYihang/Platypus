@@ -193,14 +193,20 @@ func (p passwordFlags) password(ctx context.Context, say io.Writer, forNew bool)
 	if p.PasswordFile != "" {
 		return "", errors.New(p.PasswordFile + " is empty")
 	}
-	return askPassword(ctx, say, forNew)
+	check := backup.CheckNewPassword
+	if !forNew {
+		check = nil
+	}
+	return askPassword(ctx, say, "Password of the backup: ", "set PLATYPUS_BACKUP_PASSWORD or --password-file", check)
 }
 
-func askPassword(ctx context.Context, say io.Writer, forNew bool) (string, error) {
+// askPassword asks on the terminal; instead is what to do without one. A new
+// password has a check, and is asked twice.
+func askPassword(ctx context.Context, say io.Writer, prompt, instead string, check func(string) error) (string, error) {
 	// Not standard input: that may be the backup.
 	tty, err := os.Open("/dev/tty")
 	if err != nil {
-		return "", errors.New("a password is needed: set PLATYPUS_BACKUP_PASSWORD or --password-file")
+		return "", errors.New("a password is needed: " + instead)
 	}
 	defer func() { _ = tty.Close() }()
 	fd := int(tty.Fd()) //nolint:gosec // G115: a file descriptor
@@ -214,15 +220,15 @@ func askPassword(ctx context.Context, say io.Writer, forNew bool) (string, error
 		fmt.Fprintln(say)
 		return string(raw), err
 	}
-	pw, err := ask("Password of the backup: ")
+	pw, err := ask(prompt)
 	if err != nil {
 		return "", err
 	}
 	if pw == "" {
 		return "", errors.New("the password is empty")
 	}
-	if forNew {
-		if err := backup.CheckNewPassword(pw); err != nil {
+	if check != nil {
+		if err := check(pw); err != nil {
 			return "", err
 		}
 		again, err := ask("Once more: ")

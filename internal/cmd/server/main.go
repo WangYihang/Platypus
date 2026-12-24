@@ -138,8 +138,8 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runObjects(cfg, cli.Objects.Migrate, os.Stdout), true
 	case strings.HasPrefix(command, "link-key"):
 		return runLinkKey(cfg, strings.TrimSpace(strings.TrimPrefix(command, "link-key")), os.Stdout), true
-	case command == "user remove-second-factor <name>":
-		return runRemoveSecondFactor(cfg, cli.User.RemoveSecondFactor.Name, os.Stdout), true
+	case strings.HasPrefix(command, "user "):
+		return runUser(cfg, cli.User, strings.TrimPrefix(command, "user "), os.Stdout), true
 	case command == "backup":
 		return runBackup(cfg, cli.Backup), true
 	case strings.HasPrefix(command, "restore"):

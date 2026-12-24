@@ -171,6 +171,9 @@ type RoleEdit struct {
 	// Change gets the role as it is now, with its permissions, and edits
 	// it. Its error ends the edit.
 	Change func(*Role) error
+	// Held, if set, may refuse the changed role when somebody has it on the
+	// server.
+	Held func(before, after *Role) error
 	// DryRun does everything and keeps nothing.
 	DryRun bool
 }
@@ -187,17 +190,11 @@ func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	role, err := scanRole(tx.QueryRowContext(ctx, selectRole+` WHERE slug = ?`, e.Slug))
-	if errors.Is(err, sql.ErrNoRows) {
-		return ErrNotFound
-	}
+	role, err := roleInTx(ctx, tx, e.Slug)
 	if err != nil {
 		return err
 	}
-	if role.Permissions, err = queryTxStrings(ctx, tx, selectRolePermissions, e.Slug); err != nil {
-		return err
-	}
-	before := role.Permissions
+	before := *role
 	if err := e.Change(role); err != nil {
 		return err
 	}
@@ -206,10 +203,36 @@ func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 			return err
 		}
 	}
-	if err := writeRole(ctx, tx, role, before); err != nil || e.DryRun {
+	if err := writeRole(ctx, tx, role, before.Permissions); err != nil {
 		return err
 	}
+	if e.Held != nil {
+		var held bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = ?)`, e.Slug).Scan(&held); err != nil {
+			return err
+		}
+		if held {
+			if err := e.Held(&before, role); err != nil {
+				return err
+			}
+		}
+	}
+	if e.DryRun {
+		return nil
+	}
 	return tx.Commit()
+}
+
+func roleInTx(ctx context.Context, tx *sql.Tx, slug string) (*Role, error) {
+	role, err := scanRole(tx.QueryRowContext(ctx, selectRole+` WHERE slug = ?`, slug))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	role.Permissions, err = queryTxStrings(ctx, tx, selectRolePermissions, slug)
+	return role, err
 }
 
 // without are the entries of a that b does not have.

@@ -1749,6 +1749,7 @@ const (
 	CodeNotConfigured             Code = "not_configured"               // The server is not set up for this.
 	CodeTimeout                   Code = "timeout"                      // No answer in time.
 	CodeSessionRequired           Code = "session_required"             // An access token cannot do this. Sign in with a password.
+	CodeConfirmationRequired      Code = "confirmation_required"        // The password of the account, or a code of its second factor, is missing or wrong (reason).
 	CodeChangedMeanwhile          Code = "changed_meanwhile"            // Somebody saved it after it was read (If-Match).
 	CodeAlreadyExists             Code = "already_exists"               // The name is taken.
 	CodeAlreadyRunning            Code = "already_running"              // Such a job is running already (active_job_id).
@@ -2040,7 +2041,11 @@ type CreateRoleRequest struct {
 }
 
 type CreateUserRequest struct {
-	Password string `json:"password"`
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code     *string `json:"code,omitzero"`
+	Password string  `json:"password"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []UserProjectRole `json:"projects,omitzero"`
@@ -4301,7 +4306,10 @@ type Line struct {
 }
 
 type LinkBackupRequest struct {
-	AccountPassword string `json:"account_password"`
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
 }
 
 type ListActivitiesResponse struct {
@@ -5216,6 +5224,13 @@ type ProjectSecretItem struct {
 	Revoked       bool   `json:"revoked"`
 	RevokedAt     string `json:"revoked_at,omitzero"`
 	SecretID      string `json:"secret_id"`
+}
+
+type ProofBody struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
 }
 
 type PublisherRefusedJSON struct {
@@ -6233,7 +6248,9 @@ type SshauditWarning struct {
 
 type StartBackupRequest struct {
 	// AccountPassword is that of the caller.
-	AccountPassword string `json:"account_password"`
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
 	// Password encrypts the backup. The server does not keep it.
 	Password   string `json:"password"`
 	Recordings *bool  `json:"recordings,omitzero"`
@@ -6738,6 +6755,10 @@ type UpdateRecordingRequest struct {
 }
 
 type UpdateRoleRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code        *string `json:"code,omitzero"`
 	Description *string `json:"description,omitzero"`
 	IsGlobal    *bool   `json:"is_global,omitzero"`
 	IsProject   *bool   `json:"is_project,omitzero"`
@@ -6749,6 +6770,10 @@ type UpdateRoleRequest struct {
 }
 
 type UpdateUserRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code     *string `json:"code,omitzero"`
 	Password *string `json:"password,omitzero"`
 	Role     *string `json:"role,omitzero"`
 }

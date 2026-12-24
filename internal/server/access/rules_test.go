@@ -98,7 +98,7 @@ a person who is an administrator
 	DELETE /api/v1/admin/backup/file
 	POST /api/v1/admin/backup/file/link
 a person admin:users
-	DELETE /api/v1/users/:id/second-factor
+	POST /api/v1/users/:id/second-factor/remove
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -549,6 +549,7 @@ func parseRules(t *testing.T, rules string) map[string]string {
 // routeBodies are the bodies of routes that refuse {} before they look at
 // the caller.
 var routeBodies = map[string]string{
+	"POST /api/v1/admin/backup/file/link":                                            `{"account_password":"` + accountPassword + `"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade":         `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,

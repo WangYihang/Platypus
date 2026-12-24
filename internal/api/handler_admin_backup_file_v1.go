@@ -65,15 +65,14 @@ type backupJobJSON struct {
 }
 
 type startBackupRequest struct {
-	// AccountPassword is that of the caller.
-	AccountPassword string `json:"account_password" binding:"required"`
+	proofBody
 	// Password encrypts the backup. The server does not keep it.
 	Password   string `json:"password" binding:"required" minLength:"12"`
 	Recordings bool   `json:"recordings,omitempty"`
 }
 
 type linkBackupRequest struct {
-	AccountPassword string `json:"account_password" binding:"required"`
+	proofBody
 }
 
 type backupLinkJSON struct {
@@ -126,7 +125,7 @@ func (h *ServerBackupsHandler) Get(c *gin.Context) {
 //
 // @Summary     Back up the server in the background
 // @Description One at a time, only with SQLite. It replaces the file of the one before. Needs
-// @Description a browser session of a full administrator, and the password of the account.
+// @Description a browser session of a full administrator, and their account_password, with a code if they have a second factor.
 // @ID          start_backup
 // @x-web-ui    true
 // @Tags        settings
@@ -135,7 +134,7 @@ func (h *ServerBackupsHandler) Get(c *gin.Context) {
 // @Param       body body startBackupRequest true "The two passwords"
 // @Success     202 {object} backupFileJSON
 // @Failure     400 {object} errorJSON "the password of the backup is too short"
-// @Failure     403 {object} deniedJSON "wrong password of the account, an access token (session_required), or not a full administrator"
+// @Failure     403 {object} deniedJSON "confirmation_required, an access token (session_required), or not a full administrator"
 // @Failure     409 {object} errorJSON "one is being made (already_running), or the database is PostgreSQL"
 // @Failure     429 {object} errorJSON "too many wrong passwords"
 // @Failure     507 {object} errorJSON "the disk has no room for it"
@@ -144,11 +143,11 @@ func (h *ServerBackupsHandler) Get(c *gin.Context) {
 func (h *ServerBackupsHandler) Start(c *gin.Context) {
 	var body startBackupRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.StartBackup.Check(c.Request.Context(), restCaller(c), nil), "account_password and password are needed")
+		writeUnparsed(c, h.ops.StartBackup.Check(c.Request.Context(), restCaller(c), nil), "password is needed")
 		return
 	}
 	b, err := h.ops.StartBackup.Do(c.Request.Context(), restCaller(c), &operations.StartBackupRequest{
-		AccountPassword: body.AccountPassword, Password: body.Password, Recordings: body.Recordings,
+		Proof: body.proof(), Password: body.Password, Recordings: body.Recordings,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -179,7 +178,8 @@ func (h *ServerBackupsHandler) Delete(c *gin.Context) {
 //
 // @Summary     Get a link to download the backup
 // @Description It ends with the session, and five minutes after it was last used. Needs a
-// @Description browser session of a full administrator, and the password of the account.
+// @Description browser session of a full administrator, and their account_password, with a code if they
+// @Description have a second factor.
 // @ID          link_backup
 // @x-web-ui    true
 // @Tags        settings
@@ -187,8 +187,8 @@ func (h *ServerBackupsHandler) Delete(c *gin.Context) {
 // @Produce     json
 // @Param       body body linkBackupRequest true "The password of the account"
 // @Success     200 {object} backupLinkJSON
-// @Failure     400 {object} errorJSON "no password"
-// @Failure     403 {object} deniedJSON "wrong password of the account, an access token (session_required), or not a full administrator"
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "confirmation_required, an access token (session_required), or not a full administrator"
 // @Failure     404 {object} errorJSON "there is no finished backup"
 // @Failure     429 {object} errorJSON "too many wrong passwords"
 // @Security    BearerAuth
@@ -196,10 +196,10 @@ func (h *ServerBackupsHandler) Delete(c *gin.Context) {
 func (h *ServerBackupsHandler) Link(c *gin.Context) {
 	var body linkBackupRequest
 	if err := c.ShouldBindJSON(&body); err != nil {
-		writeUnparsed(c, h.ops.LinkBackup.Check(c.Request.Context(), restCaller(c), nil), "account_password is needed")
+		writeUnparsed(c, h.ops.LinkBackup.Check(c.Request.Context(), restCaller(c), nil), "invalid body")
 		return
 	}
-	l, err := h.ops.LinkBackup.Do(c.Request.Context(), restCaller(c), &operations.LinkBackupRequest{AccountPassword: body.AccountPassword})
+	l, err := h.ops.LinkBackup.Do(c.Request.Context(), restCaller(c), &operations.LinkBackupRequest{Proof: body.proof()})
 	if err != nil {
 		writeError(c, err)
 		return

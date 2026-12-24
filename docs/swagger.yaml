@@ -158,6 +158,7 @@ definitions:
     - not_configured
     - timeout
     - session_required
+    - confirmation_required
     - changed_meanwhile
     - already_exists
     - already_running
@@ -181,6 +182,8 @@ definitions:
         (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
       CodeChangedMeanwhile: Somebody saved it after it was read (If-Match).
+      CodeConfirmationRequired: The password of the account, or a code of its second
+        factor, is missing or wrong (reason).
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
@@ -232,6 +235,8 @@ definitions:
     - The server is not set up for this.
     - No answer in time.
     - An access token cannot do this. Sign in with a password.
+    - The password of the account, or a code of its second factor, is missing or wrong
+      (reason).
     - Somebody saved it after it was read (If-Match).
     - The name is taken.
     - Such a job is running already (active_job_id).
@@ -267,6 +272,7 @@ definitions:
     - CodeNotConfigured
     - CodeTimeout
     - CodeSessionRequired
+    - CodeConfirmationRequired
     - CodeChangedMeanwhile
     - CodeAlreadyExists
     - CodeAlreadyRunning
@@ -11913,6 +11919,13 @@ definitions:
     type: object
   internal_api.createUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         minLength: 8
         type: string
@@ -13245,9 +13258,12 @@ definitions:
   internal_api.linkBackupRequest:
     properties:
       account_password:
+        description: AccountPassword is that of the caller.
         type: string
-    required:
-    - account_password
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
     type: object
   internal_api.listActivitiesResponse:
     properties:
@@ -13862,6 +13878,16 @@ definitions:
     - revoked
     - secret_id
     type: object
+  internal_api.proofBody:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+    type: object
   internal_api.publisherRefusedJSON:
     properties:
       code:
@@ -14345,6 +14371,10 @@ definitions:
       account_password:
         description: AccountPassword is that of the caller.
         type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         description: Password encrypts the backup. The server does not keep it.
         minLength: 12
@@ -14352,7 +14382,6 @@ definitions:
       recordings:
         type: boolean
     required:
-    - account_password
     - password
     type: object
   internal_api.startRestoreRequest:
@@ -14856,6 +14885,13 @@ definitions:
     type: object
   internal_api.updateRoleRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       description:
         type: string
       is_global:
@@ -14875,6 +14911,13 @@ definitions:
     type: object
   internal_api.updateUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         minLength: 8
         type: string
@@ -16414,7 +16457,7 @@ paths:
       - application/json
       description: |-
         One at a time, only with SQLite. It replaces the file of the one before. Needs
-        a browser session of a full administrator, and the password of the account.
+        a browser session of a full administrator, and their account_password, with a code if they have a second factor.
       operationId: start_backup
       parameters:
       - description: The two passwords
@@ -16435,7 +16478,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: wrong password of the account, an access token (session_required),
+          description: confirmation_required, an access token (session_required),
             or not a full administrator
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
@@ -16463,7 +16506,8 @@ paths:
       - application/json
       description: |-
         It ends with the session, and five minutes after it was last used. Needs a
-        browser session of a full administrator, and the password of the account.
+        browser session of a full administrator, and their account_password, with a code if they
+        have a second factor.
       operationId: link_backup
       parameters:
       - description: The password of the account
@@ -16480,11 +16524,11 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.backupLinkJSON'
         "400":
-          description: no password
+          description: invalid body
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: wrong password of the account, an access token (session_required),
+          description: confirmation_required, an access token (session_required),
             or not a full administrator
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
@@ -16729,7 +16773,9 @@ paths:
       - application/json
       description: |-
         permissions, if given, replaces all of them. A built-in role keeps its
-        name and where it can be given. Needs admin:roles.
+        name and where it can be given. To add an admin permission to a role that
+        somebody has on the server, it takes a signed-in session, with account_password
+        (and code). Needs admin:roles.
       operationId: update_role
       parameters:
       - description: Role slug
@@ -16756,7 +16802,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:roles
+          description: confirmation_required, session_required, or missing admin:roles
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -16778,7 +16824,8 @@ paths:
       description: |-
         The body is a document of kind role (/api/v1/access/schema.json) with the slug
         of this role. A built-in role keeps its name and where it can be given. Needs
-        admin:roles.
+        admin:roles. To add an admin permission to a role that somebody has on the
+        server, sign in and send {"document": the document, "account_password": …, "code": …}.
       operationId: replace_role
       parameters:
       - description: Role slug
@@ -16812,7 +16859,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
-          description: missing admin:roles, or a permission the caller does not hold
+          description: confirmation_required, session_required, missing admin:roles,
+            or a permission the caller does not hold
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -31540,7 +31588,7 @@ paths:
                 type: array
             type: object
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:
@@ -31554,7 +31602,8 @@ paths:
       description: |-
         role is the role on the server. projects gives roles in projects in the same
         step, and needs projects:settings in each. The caller must hold every
-        permission of the roles. Needs admin:users.
+        permission of the roles. For an administrator it takes a signed-in session, with
+        account_password (and code). Needs admin:users.
       operationId: create_user
       parameters:
       - description: The user
@@ -31656,7 +31705,9 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users. A personal access token cannot change its owner.
+        admin:users. A personal access token cannot change its owner. To make an
+        administrator, or reset the password of one, it takes a signed-in session, with
+        account_password (and code).
       operationId: update_user
       parameters:
       - description: User ID
@@ -31682,7 +31733,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -31698,12 +31749,14 @@ paths:
       summary: Change the role or password of a user
       tags:
       - users
-  /api/v1/users/{id}/second-factor:
-    delete:
+  /api/v1/users/{id}/second-factor/remove:
+    post:
+      consumes:
+      - application/json
       description: |-
         For somebody who lost the phone. Signs them out everywhere; tokens stay. The
         caller must hold every permission that the user has. Needs admin:users and a
-        signed-in session.
+        signed-in session, for an administrator with account_password (and code).
       operationId: remove_second_factor
       parameters:
       - description: User ID
@@ -31711,13 +31764,20 @@ paths:
         name: id
         required: true
         type: string
+      - description: Empty but for an administrator
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
         "403":
-          description: missing admin:users or a permission of the user, or not a session
+          description: confirmation_required, missing admin:users or a permission
+            of the user, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

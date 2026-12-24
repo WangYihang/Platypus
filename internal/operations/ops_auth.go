@@ -494,21 +494,6 @@ func (s *Service) checkOwnPassword(ctx context.Context, c *Call, u *user.User, p
 	return end, nil
 }
 
-// confirmIdentity asks a signed-in caller again who they are, before something
-// that would give a thief of the session everything.
-func (s *Service) confirmIdentity(ctx context.Context, c *Call, password string) error {
-	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
-	if err != nil {
-		return userLookup(err, "lookup user")
-	}
-	end, err := s.checkOwnPassword(ctx, c, u, password)
-	if err != nil {
-		return err
-	}
-	end(LoginSucceeded)
-	return nil
-}
-
 // revokeOtherSessions ends the sessions of a user but the one the call came
 // with, and returns how many.
 func (s *Service) revokeOtherSessions(ctx context.Context, c *Call, userID, reason string) (int, error) {

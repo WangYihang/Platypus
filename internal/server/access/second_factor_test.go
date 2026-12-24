@@ -66,7 +66,7 @@ func TestMustSetUpClosesEveryRoute(t *testing.T) {
 func TestWhoMustSetUp(t *testing.T) {
 	s := newAccessServer(t)
 	s.role(t, "helpdesk", "admin:users")
-	s.giveSecondFactor(t, s.root.ID)
+	key := s.giveSecondFactor(t, s.root.ID)
 	root := s.sessionOf(t, s.root.ID)
 	sessions := map[string]string{
 		"helpdesk": s.session(t, "helpdesk", "helpdesk", "", ""), "admin": s.session(t, "admin2", "admin", "", ""),
@@ -90,7 +90,7 @@ func TestWhoMustSetUp(t *testing.T) {
 	check("by default")
 	set("administrators")
 	check("administrators", "helpdesk", "admin")
-	if w := s.do(http.MethodPatch, "/api/v1/users/u-viewer", root, `{"role":"admin"}`); w.Code != http.StatusOK {
+	if w := s.do(http.MethodPatch, "/api/v1/users/u-viewer", root, `{"role":"admin",`+proof(accountPassword, codeOf(t, key, 0))+`}`); w.Code != http.StatusOK {
 		t.Fatal(w.Code, w.Body)
 	}
 	check("with the new role", "helpdesk", "admin", "viewer")
@@ -140,7 +140,7 @@ func TestRemoveSecondFactorOfOthers(t *testing.T) {
 	s.giveSecondFactor(t, "u-lee")
 	s.giveSecondFactor(t, s.root.ID)
 	remove := func(of, by string) int {
-		return s.do(http.MethodDelete, "/api/v1/users/"+of+"/second-factor", by, "").Code
+		return s.do(http.MethodPost, "/api/v1/users/"+of+"/second-factor/remove", by, "{"+proof(accountPassword, "")+"}").Code
 	}
 	if got := remove(s.root.ID, desk); got != http.StatusForbidden {
 		t.Errorf("of somebody with more permissions: %d", got)
@@ -207,7 +207,7 @@ func TestTokensLeaveSecondFactors(t *testing.T) {
 	token := s.token(t, s.root.ID, s.permissions(t)...)
 	const setting = "/api/v1/admin/settings/auth.require_second_factor"
 	for _, c := range []struct{ method, path, body string }{
-		{http.MethodDelete, "/api/v1/users/u-lee/second-factor", ""},
+		{http.MethodPost, "/api/v1/users/u-lee/second-factor/remove", "{}"},
 		{http.MethodPut, setting, `{"value":"nobody"}`},
 		{http.MethodPut, setting, `{`},
 		{http.MethodDelete, setting, ""},
@@ -276,9 +276,7 @@ func (u *factorUser) login(code string) answer {
 
 // code is the one of the app, some steps from now.
 func (u *factorUser) code(steps int64) string {
-	key, err := secondfactor.ParseSecret(u.secret)
-	must(u.t, err)
-	return secondfactor.Code(key, secondfactor.Step(time.Now())+steps)
+	return codeOf(u.t, u.secret, steps)
 }
 
 // forget lets the current code be used again.

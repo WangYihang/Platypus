@@ -449,7 +449,8 @@ export class Operations {
      * Create a user
      * role is the role on the server. projects gives roles in projects in the same
      * step, and needs projects:settings in each. The caller must hold every
-     * permission of the roles. Needs admin:users.
+     * permission of the roles. For an administrator it takes a signed-in session, with
+     * account_password (and code). Needs admin:users.
      */
     createUser(body: t.CreateUserRequest): Promise<t.UserBody> {
         return this.#http.json("POST", `/api/v1/users`, { body });
@@ -2480,10 +2481,10 @@ export class Operations {
      * Remove the second factor of a user
      * For somebody who lost the phone. Signs them out everywhere; tokens stay. The
      * caller must hold every permission that the user has. Needs admin:users and a
-     * signed-in session.
+     * signed-in session, for an administrator with account_password (and code).
      */
-    removeSecondFactor(id: string): Promise<void> {
-        return this.#http.none("DELETE", `/api/v1/users/${encodeURIComponent(id)}/second-factor`);
+    removeSecondFactor(id: string, body: t.ProofBody): Promise<void> {
+        return this.#http.none("POST", `/api/v1/users/${encodeURIComponent(id)}/second-factor/remove`, { body });
     }
 
     /**
@@ -2503,7 +2504,8 @@ export class Operations {
      * Replace a role
      * The body is a document of kind role (/api/v1/access/schema.json) with the slug
      * of this role. A built-in role keeps its name and where it can be given. Needs
-     * admin:roles.
+     * admin:roles. To add an admin permission to a role that somebody has on the
+     * server, sign in and send {"document": the document, "account_password": …, "code": …}.
      */
     replaceRole(slug: string, body: Record<string, unknown>, query?: ReplaceRoleQuery): Promise<t.RoleDetail> {
         return this.#http.json("PUT", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body, query, headers: ["If-Match"] });
@@ -2933,7 +2935,9 @@ export class Operations {
     /**
      * Change a role
      * permissions, if given, replaces all of them. A built-in role keeps its
-     * name and where it can be given. Needs admin:roles.
+     * name and where it can be given. To add an admin permission to a role that
+     * somebody has on the server, it takes a signed-in session, with account_password
+     * (and code). Needs admin:roles.
      */
     updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("PATCH", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body });
@@ -2943,7 +2947,9 @@ export class Operations {
      * Change the role or password of a user
      * A new password signs the user out everywhere and revokes their tokens. The
      * caller must hold every permission of the roles involved. Needs
-     * admin:users. A personal access token cannot change its owner.
+     * admin:users. A personal access token cannot change its owner. To make an
+     * administrator, or reset the password of one, it takes a signed-in session, with
+     * account_password (and code).
      */
     updateUser(id: string, body: t.UpdateUserRequest): Promise<t.UserBody> {
         return this.#http.json("PATCH", `/api/v1/users/${encodeURIComponent(id)}`, { body });

@@ -23,8 +23,7 @@ func (*BackupJobRequest) scope() Scope { return Scope{Global: true} }
 
 // StartBackupRequest makes a new backup.
 type StartBackupRequest struct {
-	// AccountPassword is that of the caller.
-	AccountPassword string
+	Proof
 	// Password encrypts the backup. It is kept nowhere.
 	Password   string
 	Recordings bool
@@ -33,7 +32,7 @@ type StartBackupRequest struct {
 func (*StartBackupRequest) scope() Scope { return Scope{Global: true} }
 
 // LinkBackupRequest asks for a link to the backup.
-type LinkBackupRequest struct{ AccountPassword string }
+type LinkBackupRequest struct{ Proof }
 
 func (*LinkBackupRequest) scope() Scope { return Scope{Global: true} }
 
@@ -119,11 +118,11 @@ func (s *Service) startBackup(ctx context.Context, c *Call, req *StartBackupRequ
 		return nil, err
 	}
 	c.setMeta("recordings", req.Recordings)
-	if err := s.confirmIdentity(ctx, c, req.AccountPassword); err != nil {
-		return nil, err
-	}
 	if err := backup.CheckNewPassword(req.Password); err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
+	}
+	if err := s.confirmIdentity(ctx, c, req.Proof); err != nil {
+		return nil, err
 	}
 	job, err := b.jobs.Start(c.Caller.UserID, c.Caller.Username, backup.CreateOptions{Password: req.Password, Recordings: req.Recordings})
 	if err != nil {
@@ -168,7 +167,7 @@ func (s *Service) linkBackup(ctx context.Context, c *Call, req *LinkBackupReques
 	if err != nil {
 		return nil, err
 	}
-	if err := s.confirmIdentity(ctx, c, req.AccountPassword); err != nil {
+	if err := s.confirmIdentity(ctx, c, req.Proof); err != nil {
 		return nil, err
 	}
 	job := b.jobs.Current()

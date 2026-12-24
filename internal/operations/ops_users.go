@@ -72,6 +72,7 @@ type CreateUserRequest struct {
 	Password string        `json:"password"`
 	Role     string        `json:"role"`
 	Projects []ProjectRole `json:"projects"`
+	Proof
 }
 
 func (r *CreateUserRequest) scope() Scope {
@@ -90,6 +91,7 @@ type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
 	Password *string `json:"password,omitempty" minLength:"8"`
+	Proof
 }
 
 func (r *UpdateUserRequest) scope() Scope {
@@ -181,7 +183,17 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsGlobal: &yes}, func(slug string) error {
-		return s.CreateUser.Check(ctx, c.Caller.asking(), &CreateUserRequest{Role: slug})
+		if err := s.CreateUser.Check(ctx, c.Caller.asking(), &CreateUserRequest{Role: slug}); err != nil || !c.Caller.Token {
+			return err
+		}
+		role, err := s.loadRole(ctx, slug)
+		if err != nil {
+			return err
+		}
+		if noAdministrator(role) != nil {
+			return s.confirmAdministrator(ctx, c, Proof{}, insteadOfRole)
+		}
+		return nil
 	})
 }
 
@@ -238,7 +250,13 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		ID: uuid.NewString(), Username: strings.TrimSpace(req.Username),
 		PasswordHash: hashed, Role: role, CreatedAt: time.Now().UTC(),
 	}
-	if err := s.db.Users().Create(ctx, u, memberships...); err != nil {
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfRole, func(confirmed bool) error {
+		return s.db.Users().CreateIf(ctx, u, roleCheck(confirmed), memberships...)
+	})
+	if err != nil {
+		if _, refused := errors.AsType[*Error](err); refused {
+			return nil, err
+		}
 		if storage.IsUniqueViolation(err) {
 			return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
 		}
@@ -306,8 +324,19 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	if req.Role != nil {
-		if err := s.setUserRole(ctx, u.ID, role); err != nil {
+	admin, err := s.isAdministrator(ctx, u)
+	if err != nil {
+		return nil, err
+	}
+	takeover := req.Password != nil && admin
+	if takeover {
+		if err := s.confirmAdministrator(ctx, c, req.Proof, insteadOfPassword); err != nil {
+			return nil, err
+		}
+	}
+	if req.Role != nil && role != u.Role {
+		set := func(confirmed bool) error { return s.setUserRole(ctx, u.ID, role, roleCheck(confirmed || takeover)) }
+		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
 		}
 		u.Role = role
@@ -344,8 +373,11 @@ func errLastGlobalAdmin() error {
 
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role.
-func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
-	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
+func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, check storage.RoleCheck) error {
+	if err := s.db.Users().UpdateRole(ctx, id, role, check); err != nil {
+		if errors.Is(err, errUnconfirmed) {
+			return err
+		}
 		if errors.Is(err, storage.ErrLastGlobalAdmin) {
 			return errLastGlobalAdmin()
 		}

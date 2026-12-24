@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -73,7 +74,7 @@ func mintBearerForUserID(t *testing.T, db *storage.DB, userID string, role user.
 	u := &user.User{
 		ID:           userID,
 		Username:     userID,
-		PasswordHash: "x",
+		PasswordHash: storagetest.PasswordHash(),
 		Role:         role,
 		CreatedAt:    time.Now().UTC(),
 	}
@@ -91,7 +92,7 @@ func seedUserForAPITest(t *testing.T, db *storage.DB, username string, role user
 	u := &user.User{
 		ID:           "u-" + username,
 		Username:     username,
-		PasswordHash: "x",
+		PasswordHash: storagetest.PasswordHash(),
 		Role:         role,
 		CreatedAt:    time.Now().UTC(),
 	}

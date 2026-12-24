@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,50 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
+
+// What no access token may do, a script does here.
+func TestMakeAdminAndSetPassword(t *testing.T) {
+	ctx, db, now := t.Context(), storagetest.OpenDB(t), time.Now().UTC()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(db.Users().Create(ctx, &user.User{ID: "id-lee", Username: "lee", PasswordHash: "h", Role: user.RoleViewer, CreatedAt: now}))
+	must(db.AuthTokens().CreateSession(ctx, &storage.UserSession{
+		TokenID: "s-lee", SecretHash: []byte("x"), UserID: "id-lee", CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour),
+	}))
+	file := func(pw string) newPasswordFlag {
+		path := filepath.Join(t.TempDir(), "pw")
+		must(os.WriteFile(path, []byte(pw+"\n"), 0o600))
+		return newPasswordFlag{PasswordFile: path}
+	}
+	var out bytes.Buffer
+	for want, err := range map[string]error{
+		"password already": makeAdmin(ctx, db, "lee", file("long enough"), &out),
+		"at least 8":       makeAdmin(ctx, db, "ann", file("short"), &out),
+		"no user":          setPassword(ctx, db, "ann", file("long enough"), &out),
+	} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v, want %q", err, want)
+		}
+	}
+	must(makeAdmin(ctx, db, "lee", newPasswordFlag{}, &out))
+	must(makeAdmin(ctx, db, "ann", file("long enough"), &out))
+	must(setPassword(ctx, db, "lee", file("another one"), &out))
+	for name, pw := range map[string]string{"lee": "another one", "ann": "long enough"} {
+		if u, err := db.Users().GetByUsername(ctx, name); err != nil || u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, pw) {
+			t.Errorf("%s: %+v, %v", name, u, err)
+		}
+	}
+	if left, err := db.AuthTokens().ListSessionsForUser(ctx, "id-lee"); err != nil || len(left) != 0 {
+		t.Errorf("%d sessions left, %v", len(left), err)
+	}
+	if rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Limit: 5}); err != nil || len(rows) != 3 {
+		t.Errorf("activity log: %+v, %v", rows, err)
+	}
+}
 
 func TestRemoveSecondFactor(t *testing.T) {
 	t.Setenv("PLATYPUS_CA_KEK", strings.Repeat("ab", 32))

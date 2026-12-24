@@ -7,6 +7,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -20,7 +21,7 @@ func TestLastAdminsStay(t *testing.T) {
 	root := f.callers["global-admin"]
 	viewer, pw := "viewer", "correct-horse-battery"
 
-	_, err := f.svc.UpdateUser.Do(ctx, root, &UpdateUserRequest{UserID: root.UserID, Role: &viewer, Password: &pw})
+	_, err := f.svc.UpdateUser.Do(ctx, root, &UpdateUserRequest{UserID: root.UserID, Role: &viewer, Password: &pw, Proof: Proof{AccountPassword: storagetest.Password}})
 	if KindOf(err) != apierror.CodeConflict {
 		t.Errorf("demote the last global admin: %v", err)
 	}

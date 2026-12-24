@@ -33,6 +33,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
+// accountPassword is the one of every account of an accessServer.
+const accountPassword = storagetest.Password
+
 // accessServer is the REST engine as the server builds it, every route and MCP
 // tool included, over a database with two projects of one host each.
 // Nothing runs in the background and no agent is connected.
@@ -70,7 +73,7 @@ func newAccessServerOn(t *testing.T, db *storage.DB, dir string, cfg *config.Opt
 	_, err = storage.EnsureDefaultProject(ctx, db, system)
 	must(t, err)
 
-	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: "x", CreatedAt: time.Now().UTC()}}
+	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}}
 	must(t, db.Users().Create(ctx, s.root))
 	s.here, s.there = s.newProject(t, "here"), s.newProject(t, "there")
 
@@ -134,7 +137,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	o["agents/:agent_id"], o["hosts/:hid"], o["machines/:hid"] = agent, p.host.ID, p.host.ID
 	o["plugins/:plugin_id"] = "org.example.plugin"
 
-	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: "x", CreatedAt: now}
+	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: storagetest.PasswordHash(), CreatedAt: now}
 	must(t, s.db.Users().Create(ctx, member))
 	must(t, s.db.Projects().AddMember(ctx, p.id, member.ID, user.RoleViewer))
 
@@ -271,7 +274,7 @@ func (s *accessServer) role(t *testing.T, slug string, perms ...string) {
 func (s *accessServer) session(t *testing.T, name, global, project, role string) string {
 	t.Helper()
 	ctx := t.Context()
-	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: "x", CreatedAt: time.Now().UTC()}
+	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}
 	must(t, s.db.Users().Create(ctx, u))
 	if project != "" {
 		must(t, s.db.Projects().AddMember(ctx, project, u.ID, user.Role(role)))

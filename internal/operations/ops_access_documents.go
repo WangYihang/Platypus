@@ -235,7 +235,7 @@ func (s *Service) checkRole(ctx context.Context, caller *Caller, slug string, do
 	if doc.Err() != nil {
 		return nil
 	}
-	return s.tryRole(ctx, slug, edit, doc)
+	return s.tryRole(ctx, caller, slug, edit, doc)
 }
 
 // checkGrants adds a problem for each permission of doc that check, the
@@ -257,7 +257,7 @@ func (s *Service) checkGrants(doc *accessdoc.Parsed, check func(perms []string) 
 }
 
 // tryRole saves the role without keeping it, and adds the refusal to doc.
-func (s *Service) tryRole(ctx context.Context, slug string, edit *UpdateRoleRequest, doc *accessdoc.Parsed) error {
+func (s *Service) tryRole(ctx context.Context, caller *Caller, slug string, edit *UpdateRoleRequest, doc *accessdoc.Parsed) error {
 	if slug == "" {
 		if err := validateNewRole(NewRoleFromDocument(doc)); err != nil {
 			doc.Add("", accessdoc.CodeRefused, err.Error())
@@ -272,7 +272,11 @@ func (s *Service) tryRole(ctx context.Context, slug string, edit *UpdateRoleRequ
 		}
 		return nil
 	}
-	_, _, err := s.editRole(ctx, edit, true)
+	_, _, err := s.editRole(ctx, edit, roleEdit{dryRun: true, confirmed: !caller.Token})
+	if errors.Is(err, errUnconfirmed) {
+		doc.Add("/permissions", accessdoc.CodeRefused, "an access token cannot do this: "+insteadOfEdit)
+		return nil
+	}
 	switch KindOf(err) {
 	case apierror.CodeConflict, apierror.CodeInvalidArgument:
 		doc.Add("", accessdoc.CodeRefused, err.Error())

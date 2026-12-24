@@ -165,19 +165,29 @@ func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
 // @Summary     Remove the second factor of a user
 // @Description For somebody who lost the phone. Signs them out everywhere; tokens stay. The
 // @Description caller must hold every permission that the user has. Needs admin:users and a
-// @Description signed-in session.
+// @Description signed-in session, for an administrator with account_password (and code).
 // @ID          remove_second_factor
 // @Tags        users
+// @Accept      json
 // @Produce     json
 // @Param       id path string true "User ID"
+// @Param       body body proofBody true "Empty but for an administrator"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:users or a permission of the user, or not a session"
+// @Failure     400 {object} errorJSON "invalid body"
+// @Failure     403 {object} deniedJSON "confirmation_required, missing admin:users or a permission of the user, or not a session"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the caller's own"
 // @Security    BearerAuth
-// @Router      /api/v1/users/{id}/second-factor [delete]
+// @Router      /api/v1/users/{id}/second-factor/remove [post]
 func (h *UsersHandler) RemoveSecondFactor(c *gin.Context) {
-	_, err := h.ops.RemoveSecondFactor.Do(c.Request.Context(), restCaller(c), &operations.RemoveSecondFactorRequest{UserID: c.Param("id")})
+	var body proofBody
+	req := &operations.RemoveSecondFactorRequest{UserID: c.Param("id")}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeUnparsed(c, h.ops.RemoveSecondFactor.Check(c.Request.Context(), restCaller(c), req), "%s", err)
+		return
+	}
+	req.Proof = body.proof()
+	_, err := h.ops.RemoveSecondFactor.Do(c.Request.Context(), restCaller(c), req)
 	writeDone(c, err)
 }
 

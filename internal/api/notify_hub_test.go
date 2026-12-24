@@ -471,7 +471,7 @@ func TestNotify_RoleChangeAppliesToOpenSocket(t *testing.T) {
 
 	// A role change made without the hook is picked up once the cached
 	// check expires.
-	if err := e.db.Users().UpdateRole(context.Background(), erin.ID, user.RoleAdmin); err != nil {
+	if err := e.db.Users().UpdateRole(context.Background(), erin.ID, user.RoleAdmin, nil); err != nil {
 		t.Fatal(err)
 	}
 	e.advance()

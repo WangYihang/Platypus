@@ -177,8 +177,8 @@ func TestInvalidUserChangeWritesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if u.Role != user.RoleViewer || u.PasswordHash != "x" {
-			t.Fatalf("written: role %s, hash changed %v", u.Role, u.PasswordHash != "x")
+		if u.Role != user.RoleViewer || u.PasswordHash != storagetest.PasswordHash() {
+			t.Fatalf("written: role %s, hash changed %v", u.Role, u.PasswordHash != storagetest.PasswordHash())
 		}
 	})
 }

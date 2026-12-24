@@ -11,14 +11,10 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
-const (
-	accountPassword = "of the account"
-	backupPassword  = "of the backup file"
-)
+const backupPassword = "of the backup file"
 
 // backupServer has its database in its data directory, as a real one, and an
 // administrator with a password.
@@ -30,9 +26,6 @@ func backupServer(t *testing.T) (s *accessServer, session string) {
 	must(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	s = newAccessServerOn(t, db, dir, cfg)
-	hash, err := user.HashPassword(accountPassword)
-	must(t, err)
-	must(t, db.Users().UpdatePasswordHash(t.Context(), s.root.ID, hash))
 	return s, s.sessionOf(t, s.root.ID)
 }
 

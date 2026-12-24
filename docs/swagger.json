@@ -1357,7 +1357,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "One at a time, only with SQLite. It replaces the file of the one before. Needs\na browser session of a full administrator, and the password of the account.",
+                "description": "One at a time, only with SQLite. It replaces the file of the one before. Needs\na browser session of a full administrator, and their account_password, with a code if they have a second factor.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1394,7 +1394,7 @@
                         }
                     },
                     "403": {
-                        "description": "wrong password of the account, an access token (session_required), or not a full administrator",
+                        "description": "confirmation_required, an access token (session_required), or not a full administrator",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1462,7 +1462,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "It ends with the session, and five minutes after it was last used. Needs a\nbrowser session of a full administrator, and the password of the account.",
+                "description": "It ends with the session, and five minutes after it was last used. Needs a\nbrowser session of a full administrator, and their account_password, with a code if they\nhave a second factor.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1493,13 +1493,13 @@
                         }
                     },
                     "400": {
-                        "description": "no password",
+                        "description": "invalid body",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
-                        "description": "wrong password of the account, an access token (session_required), or not a full administrator",
+                        "description": "confirmation_required, an access token (session_required), or not a full administrator",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1810,7 +1810,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles.",
+                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles. To add an admin permission to a role that somebody has on the\nserver, sign in and send {\"document\": the document, \"account_password\": …, \"code\": …}.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1866,7 +1866,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:roles, or a permission the caller does not hold",
+                        "description": "confirmation_required, session_required, missing admin:roles, or a permission the caller does not hold",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1939,7 +1939,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. Needs admin:roles.",
+                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. To add an admin permission to a role that\nsomebody has on the server, it takes a signed-in session, with account_password\n(and code). Needs admin:roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1983,7 +1983,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:roles",
+                        "description": "confirmation_required, session_required, or missing admin:roles",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -23161,7 +23161,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -23174,7 +23174,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "role is the role on the server. projects gives roles in projects in the same\nstep, and needs projects:settings in each. The caller must hold every\npermission of the roles. Needs admin:users.",
+                "description": "role is the role on the server. projects gives roles in projects in the same\nstep, and needs projects:settings in each. The caller must hold every\npermission of the roles. For an administrator it takes a signed-in session, with\naccount_password (and code). Needs admin:users.",
                 "consumes": [
                     "application/json"
                 ],
@@ -23365,7 +23365,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner.",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make an\nadministrator, or reset the password of one, it takes a signed-in session, with\naccount_password (and code).",
                 "consumes": [
                     "application/json"
                 ],
@@ -23409,7 +23409,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -23429,14 +23429,17 @@
                 }
             }
         },
-        "/api/v1/users/{id}/second-factor": {
-            "delete": {
+        "/api/v1/users/{id}/second-factor/remove": {
+            "post": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session.",
+                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session, for an administrator with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -23452,6 +23455,15 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "Empty but for an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
                     }
                 ],
                 "responses": {
@@ -23459,7 +23471,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:users or a permission of the user, or not a session",
+                        "description": "confirmation_required, missing admin:users or a permission of the user, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -23733,6 +23745,7 @@
                 "not_configured",
                 "timeout",
                 "session_required",
+                "confirmation_required",
                 "changed_meanwhile",
                 "already_exists",
                 "already_running",
@@ -23755,6 +23768,7 @@
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
+                "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
@@ -23805,6 +23819,7 @@
                 "The server is not set up for this.",
                 "No answer in time.",
                 "An access token cannot do this. Sign in with a password.",
+                "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "Somebody saved it after it was read (If-Match).",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
@@ -23841,6 +23856,7 @@
                 "CodeNotConfigured",
                 "CodeTimeout",
                 "CodeSessionRequired",
+                "CodeConfirmationRequired",
                 "CodeChangedMeanwhile",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
@@ -39383,6 +39399,14 @@
                 "username"
             ],
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string",
                     "minLength": 8
@@ -41126,11 +41150,13 @@
         },
         "internal_api.linkBackupRequest": {
             "type": "object",
-            "required": [
-                "account_password"
-            ],
             "properties": {
                 "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
                 }
             }
@@ -41959,6 +41985,19 @@
                 }
             }
         },
+        "internal_api.proofBody": {
+            "type": "object",
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.publisherRefusedJSON": {
             "type": "object",
             "required": [
@@ -42619,12 +42658,15 @@
         "internal_api.startBackupRequest": {
             "type": "object",
             "required": [
-                "account_password",
                 "password"
             ],
             "properties": {
                 "account_password": {
                     "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
                     "type": "string"
                 },
                 "password": {
@@ -43339,6 +43381,14 @@
         "internal_api.updateRoleRequest": {
             "type": "object",
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -43363,6 +43413,14 @@
         "internal_api.updateUserRequest": {
             "type": "object",
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string",
                     "minLength": 8

@@ -22,6 +22,26 @@ type UserRepo struct {
 
 // Create inserts u together with their memberships, all or none.
 func (r *UserRepo) Create(ctx context.Context, u *user.User, memberships ...Membership) error {
+	return r.CreateIf(ctx, u, nil, memberships...)
+}
+
+// RoleCheck may refuse a role that a user is about to have on the server, or
+// has while it changes. It sees the role in the transaction of the change.
+type RoleCheck func(*Role) error
+
+func (check RoleCheck) of(ctx context.Context, tx *sql.Tx, slug string) error {
+	if check == nil {
+		return nil
+	}
+	role, err := roleInTx(ctx, tx, slug)
+	if err != nil {
+		return err
+	}
+	return check(role)
+}
+
+// CreateIf is Create for a role that check allows.
+func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, memberships ...Membership) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -41,6 +61,9 @@ func (r *UserRepo) Create(ctx context.Context, u *user.User, memberships ...Memb
 		if err := insertMember(ctx, tx, u.ID, m); err != nil {
 			return err
 		}
+	}
+	if err := check.of(ctx, tx, string(u.Role)); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -141,7 +164,7 @@ func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) erro
 
 // UpdateRole gives the user another role on the server, unless that
 // demotes the last global admin (ErrLastGlobalAdmin).
-func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role) error {
+func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, check RoleCheck) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -157,6 +180,9 @@ func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role) er
 		return err
 	}
 	if err := expectOneRow(res); err != nil {
+		return err
+	}
+	if err := check.of(ctx, tx, string(role)); err != nil {
 		return err
 	}
 	return tx.Commit()
