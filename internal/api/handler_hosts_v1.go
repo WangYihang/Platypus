@@ -730,17 +730,23 @@ func (h *HostsHandler) ListArchived(c *gin.Context) {
 // hostDecision adapts a host lifecycle route to op. The body is
 // optional: a button click sends none. status is the reply on success.
 func hostDecision(c *gin.Context, op *operations.Op[operations.HostDecisionRequest, operations.Done], status string) {
+	if _, ok := decideHost(c, op); ok {
+		c.JSON(http.StatusOK, gin.H{"status": status})
+	}
+}
+
+// decideHost runs op on the host of the route, and answers if it fails.
+func decideHost[T any](c *gin.Context, op *operations.Op[operations.HostDecisionRequest, T]) (*T, bool) {
 	var body approvalDecisionRequest
 	_ = c.ShouldBindJSON(&body)
-	_, err := op.Do(c.Request.Context(), restCaller(c), &operations.HostDecisionRequest{
+	res, err := op.Do(c.Request.Context(), restCaller(c), &operations.HostDecisionRequest{
 		HostTarget: restHostTarget(c),
 		Reason:     body.Reason,
 	})
 	if err != nil {
 		writeError(c, err)
-		return
 	}
-	c.JSON(http.StatusOK, gin.H{"status": status})
+	return res, err == nil
 }
 
 // Approve handles POST /projects/:pid/hosts/:hid/approve. Flips the
@@ -896,6 +902,60 @@ func (h *HostsHandler) Restore(c *gin.Context) {
 	hostDecision(c, h.ops.RestoreHost, "restored")
 }
 
+// Stop handles POST /projects/:pid/hosts/:hid/stop.
+//
+// @Summary     Stop the agent of a host
+// @Description The agent ends and does not start by itself again, also after a reboot.
+// @Description Its files stay. The answer has the command that starts it, to be run
+// @Description on the host. An agent that something else on the host would start again,
+// @Description such as a container, is not stopped (409, with supervisor). Needs hosts:manage.
+// @ID          stop_agent
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} operations.StoppedAgent
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host, or the host is offline"
+// @Failure     409 {object} supervisedJSON "it would be started again, is too old, or is being upgraded"
+// @Failure     502 {object} errorJSON "the agent failed"
+// @Failure     504 {object} errorJSON "the agent did not answer; it may have ended"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/stop [post]
+func (h *HostsHandler) Stop(c *gin.Context) {
+	if res, ok := decideHost(c, h.ops.StopAgent); ok {
+		c.JSON(http.StatusOK, res)
+	}
+}
+
+// Remove handles POST /projects/:pid/hosts/:hid/remove.
+//
+// @Summary     Remove a host and its agent
+// @Description The agent deletes what it made on the host and ends. Its certificates are
+// @Description revoked and the host is archived, also when the agent is offline or too old
+// @Description to clean up: agent says so. left names what is still on the host. The host's
+// @Description history stays. Needs hosts:manage.
+// @ID          remove_host
+// @Tags        hosts
+// @Accept      json
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Param       hid path string true "Host ID"
+// @Param       body body approvalDecisionRequest false "A reason for the activity log"
+// @Success     200 {object} operations.RemovedHost
+// @Failure     403 {object} deniedJSON "missing hosts:manage"
+// @Failure     404 {object} errorJSON "no such project or host"
+// @Failure     409 {object} errorJSON "the agent is being upgraded; nothing was changed"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/hosts/{hid}/remove [post]
+func (h *HostsHandler) Remove(c *gin.Context) {
+	if res, ok := decideHost(c, h.ops.RemoveHost); ok {
+		c.JSON(http.StatusOK, res)
+	}
+}
+
 // RegisterV1HostsRoutes mounts the hosts of a project. The routes only
 // authenticate, their operations decide.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
@@ -921,6 +981,8 @@ func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
 		hosts.POST("/:hid/replace", h.Replace)
 		hosts.DELETE("/:hid", h.Archive)
 		hosts.POST("/:hid/restore", h.Restore)
+		hosts.POST("/:hid/stop", h.Stop)
+		hosts.POST("/:hid/remove", h.Remove)
 	}
 
 	registerHostSecurityScanRoutes(engine, h, rbac)

@@ -68,7 +68,7 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, conflictingID, ta
 		at, byUser, nullIfEmpty(reason), target.ID); err != nil {
 		return nil, err
 	}
-	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, byUser, at)
+	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, byUser, "host replaced by a newly enrolled agent", at)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func laterOf(a, b time.Time) time.Time {
 
 // revokeAgentCerts revokes every live certificate of the agent in the
 // project. No agent, nothing to revoke.
-func revokeAgentCerts(ctx context.Context, tx *sql.Tx, projectID, agentID, byUser string, at time.Time) (int64, error) {
+func revokeAgentCerts(ctx context.Context, tx *sql.Tx, projectID, agentID, byUser, reason string, at time.Time) (int64, error) {
 	if agentID == "" {
 		return 0, nil
 	}
@@ -138,7 +138,7 @@ func revokeAgentCerts(ctx context.Context, tx *sql.Tx, projectID, agentID, byUse
 		UPDATE issued_certs
 		   SET revoked_at = ?, revoked_by_user = ?, revoked_reason = ?
 		 WHERE project_id = ? AND agent_id = ? AND revoked_at IS NULL`,
-		at, byUser, "host replaced by a newly enrolled agent", projectID, agentID)
+		at, byUser, reason, projectID, agentID)
 	if err != nil {
 		return 0, err
 	}

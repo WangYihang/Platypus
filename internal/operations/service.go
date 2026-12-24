@@ -240,6 +240,8 @@ type Service struct {
 	RejectHost        *Op[HostDecisionRequest, Done]
 	ArchiveHost       *Op[HostDecisionRequest, Done]
 	RestoreHost       *Op[HostDecisionRequest, Done]
+	StopAgent         *Op[HostDecisionRequest, StoppedAgent]
+	RemoveHost        *Op[HostDecisionRequest, RemovedHost]
 	ReplaceHost       *Op[ReplaceHostRequest, HostReplaced]
 
 	GetControlProof    *Op[GetHostRequest, ControlProofResult]
@@ -573,6 +575,7 @@ func New(d Deps) *Service {
 	s.registerListeners()
 	s.registerBulkTasks()
 	s.registerHostLifecycle()
+	s.registerHostEnd()
 	s.registerHostSummary()
 	s.registerHostConflicts()
 	s.registerControlProof()

@@ -27,6 +27,7 @@ var hostOps = []string{
 	"get_control_proof", "topology", "link_traffic", "host_metrics", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
+	"stop_agent", "remove_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
 }
 
@@ -77,6 +78,10 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ArchiveHost.Do(ctx, c, decision)
 	case "restore_host":
 		_, err = f.svc.RestoreHost.Do(ctx, c, decision)
+	case "stop_agent":
+		_, err = f.svc.StopAgent.Do(ctx, c, decision)
+	case "remove_host":
+		_, err = f.svc.RemoveHost.Do(ctx, c, decision)
 	case "replace_host":
 		// Not conflicting: authorized callers get a conflict error.
 		_, err = f.svc.ReplaceHost.Do(ctx, c, &ReplaceHostRequest{HostTarget: byID, ReplaceHostID: f.hostA.ID})
@@ -178,6 +183,9 @@ func TestHostOperationsCrossProject(t *testing.T) {
 		if _, err := op.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound || err.Error() != "host not found" {
 			t.Errorf("%s host of B under A: %v, want host not found", name, err)
 		}
+	}
+	if _, err := f.svc.RemoveHost.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound {
+		t.Errorf("remove host of B under A: %v, want not found", err)
 	}
 	if _, err := f.svc.ReplaceHost.Do(ctx, admin, &ReplaceHostRequest{HostTarget: foreign, ReplaceHostID: f.hostA.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("replace with a host of B under A: %v, want not found", err)

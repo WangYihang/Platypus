@@ -1177,6 +1177,34 @@ func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at ti
 	return nil
 }
 
+// Remove archives a host and revokes every certificate of its agent, in one
+// transaction. A host that is archived already only loses the certificates.
+func (r *HostRepo) Remove(ctx context.Context, id, byUser, reason string, at time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	h, err := scanHostSingle(tx.QueryRowContext(ctx, `SELECT `+hostAllCols+` FROM hosts WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE hosts
+		   SET archived_at = ?, archived_by_user = ?, archived_reason = ?
+		 WHERE id = ? AND archived_at IS NULL`,
+		at.UTC(), nullIfEmpty(byUser), nullIfEmpty(reason), id); err != nil {
+		return err
+	}
+	if _, err := revokeAgentCerts(ctx, tx, h.ProjectID, h.AgentID, byUser, "host removed", at.UTC()); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // Restore brings an archived host back into the fleet list, clearing
 // the archive metadata so a later archive records its own actor and
 // reason rather than inheriting the previous one.

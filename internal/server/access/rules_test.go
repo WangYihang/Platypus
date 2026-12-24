@@ -184,8 +184,10 @@ hosts:manage
 	DELETE /api/v1/projects/:pid/hosts/:hid
 	POST /api/v1/projects/:pid/hosts/:hid/approve
 	POST /api/v1/projects/:pid/hosts/:hid/reject
+	POST /api/v1/projects/:pid/hosts/:hid/remove
 	POST /api/v1/projects/:pid/hosts/:hid/replace
 	POST /api/v1/projects/:pid/hosts/:hid/restore
+	POST /api/v1/projects/:pid/hosts/:hid/stop
 hosts:read
 	GET /api/v1/projects/:pid/agent_upgrades/summary
 	GET /api/v1/projects/:pid/agents/:agent_id/sys

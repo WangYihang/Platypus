@@ -1640,6 +1640,42 @@ definitions:
     - outcome
     - project_id
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AgentLeftover:
+    properties:
+      message:
+        type: string
+      path:
+        type: string
+      reason:
+        description: |-
+          Reason: not_ours, the agent did not make it; program, the agent's
+          program, which somebody else put there; restart, Windows deletes it at
+          its next restart; failed, with why in message.
+        enum:
+        - not_ours
+        - program
+        - restart
+        - failed
+        type: string
+    required:
+    - path
+    - reason
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AgentSupervisor:
+    properties:
+      kind:
+        enum:
+        - container
+        - systemd
+        - systemd_user
+        - launchd
+        type: string
+      name:
+        description: Name is the unit or job, if it is known.
+        type: string
+    required:
+    - kind
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage:
     properties:
       deliveries:
@@ -7076,6 +7112,33 @@ definitions:
     required:
     - recorded
     type: object
+  github_com_WangYihang_Platypus_internal_operations.RemovedHost:
+    properties:
+      agent:
+        description: |-
+          Agent: removed, it deleted its files; offline, too_old and no_answer:
+          its files may still be on the host, but the server refuses it.
+        enum:
+        - removed
+        - offline
+        - too_old
+        - no_answer
+        type: string
+      left:
+        description: Left is what it did not delete, LeftMore how much there is besides.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentLeftover'
+        type: array
+      left_more:
+        type: integer
+      supervisor:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor'
+        description: Supervisor still has to be told not to start the agent.
+    required:
+    - agent
+    - left
+    type: object
   github_com_WangYihang_Platypus_internal_operations.ReportCommand:
     properties:
       at_unix:
@@ -8073,6 +8136,16 @@ definitions:
       target_version:
         description: TargetVersion / Channel as for one agent.
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoppedAgent:
+    properties:
+      run_as:
+        type: string
+      start_command:
+        description: StartCommand is run on the host, by the user RunAs.
+        type: string
+    required:
+    - start_command
     type: object
   github_com_WangYihang_Platypus_internal_operations.TimelineConnection:
     properties:
@@ -13393,6 +13466,22 @@ definitions:
         type: string
     required:
     - key
+    type: object
+  internal_api.supervisedJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      supervisor:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor'
+    required:
+    - code
+    - error
+    - supervisor
     type: object
   internal_api.systemPluginInfo:
     properties:
@@ -23044,6 +23133,56 @@ paths:
       summary: Reject a host
       tags:
       - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent deletes what it made on the host and ends. Its certificates are
+        revoked and the host is archived, also when the agent is offline or too old
+        to clean up: agent says so. left names what is still on the host. The host's
+        history stays. Needs hosts:manage.
+      operationId: remove_host
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: A reason for the activity log
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.approvalDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RemovedHost'
+        "403":
+          description: missing hosts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the agent is being upgraded; nothing was changed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove a host and its agent
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/replace:
     post:
       consumes:
@@ -23946,6 +24085,64 @@ paths:
       summary: Host SSH keys
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/stop:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent ends and does not start by itself again, also after a reboot.
+        Its files stay. The answer has the command that starts it, to be run
+        on the host. An agent that something else on the host would start again,
+        such as a container, is not stopped (409, with supervisor). Needs hosts:manage.
+      operationId: stop_agent
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: A reason for the activity log
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.approvalDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedAgent'
+        "403":
+          description: missing hosts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it would be started again, is too old, or is being upgraded
+          schema:
+            $ref: '#/definitions/internal_api.supervisedJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: the agent did not answer; it may have ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop the agent of a host
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/sysinfo:
     get:
       description: |-
