@@ -33,6 +33,9 @@ func (s *Service) dropClones(ctx context.Context, hosts []*storage.Host, now tim
 		}
 		if err != nil || HostOnline(other, now) {
 			h.ConflictHostID, h.ConflictField = "", ""
+			if err == nil {
+				h.ConflictKeptHostID = other.ID
+			}
 		}
 	}
 	return nil

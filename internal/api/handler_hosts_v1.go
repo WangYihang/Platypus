@@ -83,16 +83,19 @@ func (h *HostsHandler) WithHostJobs(c HostJobCanceller) *HostsHandler {
 // hostResponse is a Host in the API, without the fields that are only for the
 // server. System and hardware are from the last SysInfo of the agent.
 type hostResponse struct {
-	ID                  string    `json:"id"`
-	ProjectID           string    `json:"project_id"`
-	MachineID           string    `json:"machine_id,omitempty"`
-	Fingerprint         string    `json:"fingerprint"`
-	FingerprintFallback bool      `json:"fingerprint_fallback"`
-	Hostname            string    `json:"hostname,omitempty"`
-	PrimaryAlias        string    `json:"primary_alias,omitempty"`
-	OS                  string    `json:"os,omitempty"`
-	FirstSeenAt         time.Time `json:"first_seen_at"`
-	LastSeenAt          time.Time `json:"last_seen_at"`
+	ID                  string `json:"id"`
+	ProjectID           string `json:"project_id"`
+	MachineID           string `json:"machine_id,omitempty"`
+	Fingerprint         string `json:"fingerprint"`
+	FingerprintFallback bool   `json:"fingerprint_fallback"`
+	// MachineIDHolder is the host that has the machine id which the agent of
+	// this one reported. Then machine_id is absent here.
+	MachineIDHolder string    `json:"machine_id_holder,omitempty"`
+	Hostname        string    `json:"hostname,omitempty"`
+	PrimaryAlias    string    `json:"primary_alias,omitempty"`
+	OS              string    `json:"os,omitempty"`
+	FirstSeenAt     time.Time `json:"first_seen_at"`
+	LastSeenAt      time.Time `json:"last_seen_at"`
 	// Online: approved, seen within hostOnlineWindow and with a link of
 	// its agent open (operations.HostOnline), when the
 	// response was made.
@@ -222,6 +225,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 		MachineID:           h.MachineID,
 		Fingerprint:         h.Fingerprint,
 		FingerprintFallback: h.FingerprintFallback,
+		MachineIDHolder:     h.MachineIDHolder(),
 		Hostname:            h.Hostname,
 		PrimaryAlias:        h.PrimaryAlias,
 		OS:                  h.OS,

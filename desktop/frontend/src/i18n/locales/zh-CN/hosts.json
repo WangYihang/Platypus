@@ -138,6 +138,8 @@
         "replace": "替换 {{host}}"
     },
     "reinstalled": {
+        "idOfHost": "已上报，但属于主机 <name>{{host}}</name>",
+        "idOfAnother": "已上报，但属于另一台主机",
         "badge": "重新安装？",
         "badgeHint": "它的机器 ID 与一台离线主机相同。打开它来决定。",
         "banner": "这可能是重新安装后的主机 {{host}}",

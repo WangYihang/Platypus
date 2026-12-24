@@ -357,6 +357,9 @@ func TestHostRepo_Upsert_ReinstalledHostIsMarked(t *testing.T) {
 			if h = f.enroll(t, "agent-new", "m-victim", "m-victim", ""); (h.ConflictHostID != "") != c.conflict || h.MachineID != c.machineID {
 				t.Fatalf("connected again: conflict %q, machine id %q", h.ConflictHostID, h.MachineID)
 			}
+			if got := h.MachineIDHolder(); (got == f.victim.ID) != (c.machineID == "") {
+				t.Fatalf("holder of the machine id = %q", got)
+			}
 		})
 	}
 }

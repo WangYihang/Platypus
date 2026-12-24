@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -42,14 +42,32 @@ const fieldLabel = (t: T, host: Host) =>
 
 // useConflictTarget loads the host a pending host conflicts with, for
 // its name. Disabled (and so harmless) for hosts without a conflict.
-function useConflictTarget(host: Host) {
-    const id = host.conflict_host_id ?? "";
+const useConflictTarget = (host: Host) => useHost(host.project_id, host.conflict_host_id ?? "");
+
+function useHost(projectID: string, id: string) {
     return useQuery({
-        queryKey: qk.host(host.project_id, id),
-        queryFn: () => getHost(host.project_id, id),
+        queryKey: qk.host(projectID, id),
+        queryFn: () => getHost(projectID, id),
         enabled: id !== "",
         staleTime: 30_000,
     });
+}
+
+// MachineIDHolder says that the agent did report a machine id, and which host
+// has it. Undefined name: the reader may not see that host.
+export function MachineIDHolder({ host }: { host: Host }) {
+    const t = useT();
+    const { slug } = useCurrentProject();
+    const id = host.machine_id_holder ?? "";
+    const holder = useHost(host.project_id, id);
+    if (!holder.data) return <>{t("hosts:reinstalled.idOfAnother")}</>;
+    return (
+        <Trans
+            k="hosts:reinstalled.idOfHost"
+            values={{ host: hostName(holder.data) }}
+            parts={{ name: <Link to={hostHref(slug, id)} className="underline underline-offset-2" /> }}
+        />
+    );
 }
 
 // ConflictBadge is the "machine id matches host X" marker on a pending

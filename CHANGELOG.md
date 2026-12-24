@@ -474,7 +474,7 @@ What to do before you upgrade, and what is new, in short:
   machine id is offline or archived, and you choose: replace that one, which
   keeps its id, name, tags and history, or keep both. Copies of a machine that
   are online together are left alone. Before, the new host stayed beside the
-  old one, marked *Weak identity*.
+  old one, marked *Weak identity*. That mark now says whose machine id it is.
 
 - (plugins) The server can use the official plugin directory (#552), a signed
   list of reviewed plugins by other people. The directory is not open yet, so

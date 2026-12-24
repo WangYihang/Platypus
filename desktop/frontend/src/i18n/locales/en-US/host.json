@@ -30,6 +30,8 @@
         "rejected": "Rejected",
         "weakIdentityHint": "The agent did not report a stable machine ID, so another host could be taken for this one",
         "weakIdentity": "Weak identity",
+        "sharedIdHint": "The agent reported a machine ID that another host has already",
+        "sharedId": "Shared machine ID",
         "copyIP": "Copy IP address",
         "enrolled": "Enrolled <time/>",
         "lastSeen": "Last seen <time/>",

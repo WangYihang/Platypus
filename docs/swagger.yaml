@@ -11711,6 +11711,11 @@ definitions:
         type: integer
       machine_id:
         type: string
+      machine_id_holder:
+        description: |-
+          MachineIDHolder is the host that has the machine id which the agent of
+          this one reported. Then machine_id is absent here.
+        type: string
       machine_type:
         type: string
       mem_total_bytes:

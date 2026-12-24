@@ -3192,6 +3192,11 @@ export interface HostResponse {
      */
     latency_ms?: number;
     machine_id?: string;
+    /**
+     * MachineIDHolder is the host that has the machine id which the agent of
+     * this one reported. Then machine_id is absent here.
+     */
+    machine_id_holder?: string;
     machine_type?: string;
     mem_total_bytes?: number;
     num_cpu?: number;

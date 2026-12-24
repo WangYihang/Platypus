@@ -148,6 +148,8 @@
         "replace": "Replace {{host}}"
     },
     "reinstalled": {
+        "idOfHost": "Reported, but it is that of host <name>{{host}}</name>",
+        "idOfAnother": "Reported, but it is that of another host",
         "badge": "Installed again?",
         "badgeHint": "It has the machine id of a host that is offline. Open it to decide.",
         "banner": "This may be your host {{host}}, installed again",

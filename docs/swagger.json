@@ -37157,6 +37157,10 @@
                 "machine_id": {
                     "type": "string"
                 },
+                "machine_id_holder": {
+                    "description": "MachineIDHolder is the host that has the machine id which the agent of\nthis one reported. Then machine_id is absent here.",
+                    "type": "string"
+                },
                 "machine_type": {
                     "type": "string"
                 },

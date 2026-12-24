@@ -345,6 +345,18 @@ func noteReinstalled(h *Host, holder string) {
 	}
 }
 
+// MachineIDHolder returns the host that has the machine id which h's agent
+// reports too, or "".
+func (h *Host) MachineIDHolder() string {
+	switch {
+	case h.MachineID != "":
+		return ""
+	case h.ConflictField == ConflictFieldMachineID:
+		return h.ConflictHostID
+	}
+	return h.ConflictKeptHostID
+}
+
 // updateOwnHost merges ident into existing, the row of the same agent.
 func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostIdentity) (*Host, error) {
 	// For optional rich fields we take the new value when non-zero but
@@ -1038,7 +1050,7 @@ func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at ti
 			       approval_reason = ?,
 			       -- Approving a conflicting row makes it a host of
 			       -- its own: the conflict is decided, for good.
-			       conflict_kept_host_id = COALESCE(conflict_host_id, conflict_kept_host_id),
+			       conflict_kept_host_id = CASE WHEN conflict_field = 'machine_id' THEN conflict_host_id ELSE conflict_kept_host_id END,
 			       conflict_host_id = NULL,
 			       conflict_field = NULL
 			 WHERE id = ?`,

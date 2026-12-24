@@ -14,7 +14,7 @@ vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", 
 
 import { approveHost, getHost, replaceHost } from "../../lib/api";
 import type { Host } from "../../lib/api";
-import { ApproveButton, PendingConflict, Reinstalled } from "./HostConflict";
+import { ApproveButton, MachineIDHolder, PendingConflict, Reinstalled } from "./HostConflict";
 
 // A pending host whose agent claims another host's machine id is shown
 // as a conflict, and Approve makes the admin choose: a new host, or
@@ -148,5 +148,13 @@ describe("a host that was installed again", () => {
         show(<Reinstalled host={working} canDecide={false} />);
         expect(await screen.findByText(/Someone who manages hosts/)).toBeInTheDocument();
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+});
+
+describe("a machine id that another host has", () => {
+    it("names that host, or none the reader may not see", async () => {
+        show(<MachineIDHolder host={host({ machine_id_holder: "h-victim" })} />);
+        expect(screen.getByText("Reported, but it is that of another host")).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "db-01" })).toHaveAttribute("href", expect.stringContaining("h-victim"));
     });
 });

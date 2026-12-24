@@ -344,11 +344,15 @@ func TestReplaceHost_Reinstalled(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Offered or not: the page tells whose machine id it is.
 	offered := func() string {
 		t.Helper()
 		v, err := f.svc.GetHost.Do(ctx, f.callers["admin"], &GetHostRequest{HostTarget: target})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if got := v.Row.MachineIDHolder(); got != f.hostA.ID {
+			t.Fatalf("holder of the machine id = %q", got)
 		}
 		return v.Row.ConflictHostID
 	}

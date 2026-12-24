@@ -22,6 +22,7 @@ import { type Host, type HostSysInfo, type RemoteIpInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
 
+import { MachineIDHolder } from "../fleet/HostConflict";
 import ControlProof from "./ControlProof";
 import { reported } from "./reported";
 import { useHostContext } from "./HostContext";
@@ -139,7 +140,10 @@ function AgentVersion({ host, info }: { host: Host; info: HostSysInfo | null }) 
     );
 }
 
-const machineID = (host: Host) => mono(host.machine_id) ?? <Badge tone="warning">{t("host:info.notReported")}</Badge>;
+function machineID(host: Host): ReactNode {
+    if (host.machine_id_holder) return <MachineIDHolder host={host} />;
+    return mono(host.machine_id) ?? <Badge tone="warning">{t("host:info.notReported")}</Badge>;
+}
 
 function pendingFacts(host: Host): DataListItem[] {
     return [

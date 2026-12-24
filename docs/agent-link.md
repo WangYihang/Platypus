@@ -201,7 +201,8 @@ you choose:
   machine or a restored image. You are not asked again.
 
 While both are online they are two machines, whatever their ids say: nothing is
-offered, and X cannot be replaced. A copy that you start while X is off does get
+offered, and X cannot be replaced. The page of the new host says *Shared machine
+ID* and whose it is, also after *Keep both*. A copy that you start while X is off does get
 the offer, so look before you replace.
 
 There is no offer if you installed a new operating system, as that has a new
