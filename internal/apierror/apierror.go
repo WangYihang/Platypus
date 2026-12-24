@@ -37,6 +37,7 @@ const (
 
 // Codes that say more than a general one, where a client acts on it.
 const (
+	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
 	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
 	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
 	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
@@ -65,6 +66,7 @@ var Codes = []Info{
 	{CodeManifestNotSigned, http.StatusBadRequest, "after signing the plugin again"},
 	{CodeUnauthenticated, http.StatusUnauthorized, "after signing in"},
 	{CodeForbidden, http.StatusForbidden, "no"},
+	{CodeSessionRequired, http.StatusForbidden, "after signing in"},
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},
 	{CodeCanceled, http.StatusRequestTimeout, "no"},

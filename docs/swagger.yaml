@@ -133,6 +133,7 @@ definitions:
     - unavailable
     - not_configured
     - timeout
+    - session_required
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -170,6 +171,7 @@ definitions:
       CodeRateLimited: Too many requests.
       CodeRequestTimeout: The request body did not arrive in time.
       CodeScopeChangeNeedsApproval: The plugin asks for more than before (scope_change).
+      CodeSessionRequired: An access token cannot do this. Sign in with a password.
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
       CodeUnauthenticated: No valid session or access token.
@@ -197,6 +199,7 @@ definitions:
     - The server is too busy or is stopping.
     - The server is not set up for this.
     - No answer in time.
+    - An access token cannot do this. Sign in with a password.
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -228,6 +231,7 @@ definitions:
     - CodeUnavailable
     - CodeNotConfigured
     - CodeTimeout
+    - CodeSessionRequired
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -14392,7 +14396,9 @@ paths:
       - account
   /api/v1/account/pat/{tid}:
     delete:
-      description: Also answers 204 when there is no such token.
+      description: |-
+        Also answers 204 when there is no such token. Needs a signed-in session: a
+        token cannot revoke one, not even itself.
       operationId: revoke_pat
       parameters:
       - description: Token ID
@@ -14405,6 +14411,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: Revoke one of your personal access tokens
@@ -15045,13 +15055,19 @@ paths:
       - auth
   /api/v1/auth/logout:
     post:
-      description: Revokes the token the request was made with.
+      description: |-
+        Ends the session the request was made with. A personal access token cannot
+        do this: revoke it in a signed-in session.
       operationId: logout
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: Sign out
@@ -15061,7 +15077,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Signs out all other sessions of the caller.
+      description: Signs out all other sessions of the caller. Needs a signed-in session.
       operationId: change_password
       parameters:
       - description: The old and the new password
@@ -15080,7 +15096,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the current password is wrong
+          description: the current password is wrong, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "429":
@@ -15114,6 +15130,7 @@ paths:
       - auth
   /api/v1/auth/sessions/{sid}:
     delete:
+      description: 'Needs a signed-in session: a personal access token cannot do this.'
       operationId: revoke_auth_session
       parameters:
       - description: token_id of the session
@@ -15126,6 +15143,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such session of the caller
           schema:
@@ -28994,7 +29015,7 @@ paths:
     delete:
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users.
+        admin:users. A personal access token cannot delete its owner.
       operationId: delete_user
       parameters:
       - description: User ID
@@ -29059,7 +29080,7 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users.
+        admin:users. A personal access token cannot change its owner.
       operationId: update_user
       parameters:
       - description: User ID

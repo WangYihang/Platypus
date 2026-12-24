@@ -13,8 +13,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// Personal access tokens. Only a browser session may create one, so that a
-// token cannot make more. It may have any permission that its owner holds
+// Personal access tokens. Only a browser session may create or revoke one
+// (authz.ChangeAccount). It may have any permission that its owner holds
 // somewhere; each use is judged by the owner's role there, intersected with
 // the scopes of the token (authz.ScopeMode).
 
@@ -101,12 +101,12 @@ func patAudit(action string) *AuditSpec {
 
 func (s *Service) registerAccountTokens() {
 	s.IssuePAT = define(s, Spec{
-		Name: "issue_pat", Action: authz.IssueToken, SideEffect: Additive, Audit: patAudit("pat.issue"),
+		Name: "issue_pat", Action: authz.ChangeAccount, SideEffect: Additive, Audit: patAudit("pat.issue"),
 	}, s.issuePAT)
 	s.ListPATs = define(s, Spec{Name: "list_pats", Action: authz.Authenticated}, s.listPATs)
 	s.GetPAT = define(s, Spec{Name: "get_pat", Action: authz.Authenticated}, s.getPAT)
 	s.RevokePAT = define(s, Spec{
-		Name: "revoke_pat", Action: authz.Authenticated, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
+		Name: "revoke_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
 	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated}, s.listMyPermissions)
 	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated}, s.getAccess)
