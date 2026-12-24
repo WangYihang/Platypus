@@ -16433,7 +16433,8 @@ paths:
       - application/json
       description: |-
         For players and viewers that cannot send headers. It is for this one file
-        and expires at exp. Needs files:read.
+        and expires at exp. The activity log names you for what is read through it.
+        Use url as it is. Needs files:read.
       operationId: fs_preview_token
       parameters:
       - description: Project ID
@@ -16512,6 +16513,10 @@ paths:
         in: query
         name: length
         type: integer
+      - description: From fs_preview_token
+        in: query
+        name: user
+        type: string
       - description: From fs_preview_token
         in: query
         name: exp

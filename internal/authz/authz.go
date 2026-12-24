@@ -273,6 +273,9 @@ type Grant struct {
 	ProjectID string
 	AgentID   string
 	Path      string
+	// MadeBy is the user who made the URL. Only the activity log uses it:
+	// whoever has the URL may use it.
+	MadeBy string
 }
 
 // authenticated reports whether p is a verified subject: a user or a

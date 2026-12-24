@@ -29,7 +29,11 @@ func (a *TransferAudit) PartRead(host *storage.Host, path, contentRange string) 
 
 // partReadKey is a hash, so that a long path takes no more memory.
 func partReadKey(caller *Caller, hostID, path string) [sha256.Size]byte {
-	return sha256.Sum256(fmt.Appendf(nil, "%q", []string{caller.UserID, caller.TokenID, caller.IP, hostID, path}))
+	madeBy := ""
+	if caller.Grant != nil {
+		madeBy = caller.Grant.MadeBy
+	}
+	return sha256.Sum256(fmt.Appendf(nil, "%q", []string{caller.UserID, madeBy, caller.TokenID, caller.IP, hostID, path}))
 }
 
 // partReads remembers when a row was written for a key. The zero value is
