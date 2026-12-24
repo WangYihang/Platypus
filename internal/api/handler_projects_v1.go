@@ -77,7 +77,11 @@ func memberEnd(t *time.Time) time.Time {
 	if t == nil {
 		return time.Time{}
 	}
-	return t.UTC().Truncate(time.Millisecond) // as it is stored
+	end := t.UTC().Truncate(time.Millisecond) // as it is stored
+	if end.IsZero() {
+		return time.UnixMilli(1).UTC() // the year 1 is long ago, and must not read as "none"
+	}
+	return end
 }
 
 // endsAt is an end in an answer; nil for none.

@@ -17,6 +17,9 @@ const MaxAccountLinks = 200
 // ErrTooManyAccountLinks refuses one more.
 var ErrTooManyAccountLinks = errors.New("storage: too many open links")
 
+// ErrSignedOut refuses a link of a caller whose session or token has ended.
+var ErrSignedOut = errors.New("storage: the session or token has ended")
+
 // AccountLink is a row of account_links: an invitation, or with UserID a link
 // that sets the password of that user.
 type AccountLink struct {
@@ -50,13 +53,22 @@ type AccountLinkRepo struct{ db *sql.DB }
 func (db *DB) AccountLinks() *AccountLinkRepo { return &AccountLinkRepo{db: db.DB} }
 
 // Create stores l, in place of an open one for the same user. check may refuse
-// the role that it gives, or that its user has.
-func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, check RoleCheck) error {
+// the role that it gives, or that its user has. with is the session or token of
+// the maker: once a reset has ended it, no link may follow those it deletes.
+func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, with string, check RoleCheck) error {
 	projects, err := json.Marshal(l.Projects)
 	if err != nil {
 		return err
 	}
 	return r.write(ctx, func(tx *sql.Tx) error {
+		// It changes nothing, but on PostgreSQL a reset at the same time waits for the row.
+		live, err := execCount(ctx, tx, `UPDATE auth_tokens SET revoked_at = revoked_at WHERE token_id = ? AND revoked_at IS NULL`, with)
+		if err != nil {
+			return err
+		}
+		if live == 0 {
+			return ErrSignedOut
+		}
 		if l.UserID != "" {
 			err = check.ofUser(ctx, tx, l.UserID)
 		} else {

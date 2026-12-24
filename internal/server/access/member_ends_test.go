@@ -58,6 +58,7 @@ func TestNobodyOutlivesTheirOwnEnd(t *testing.T) {
 	s.session(t, "new", "viewer", "", "")
 	s.role(t, "reader", "projects:read")
 	s.session(t, "reads", "viewer", s.here.id, "reader")
+	s.role(t, "nothing")
 	users, invite := "/api/v1/users", "/api/v1/account-links"
 	project := func(rest string) string {
 		return `"role":"viewer","projects":[{"project_id":"` + s.here.id + `","role":"viewer"` + rest + `}]}`
@@ -68,6 +69,7 @@ func TestNobodyOutlivesTheirOwnEnd(t *testing.T) {
 	}{
 		{"add for ever", "POST", s.members, `{"username":"new","role":"viewer"}`, 403},
 		{"add for longer", "POST", s.members, `{"username":"new","role":"viewer"` + after + `}`, 403},
+		{"add for ever without a permission", "POST", s.members, `{"username":"new","role":"nothing"}`, 403},
 		{"add until then", "POST", s.members, `{"username":"new","role":"viewer"` + at(s.until) + `}`, 204},
 		{"own end away", "POST", s.members, `{"user_id":"u-temp","role":"admin","no_end":true}`, 403},
 		{"own end later", "POST", s.members, `{"user_id":"u-temp","role":"admin"` + after + `}`, 403},
@@ -210,5 +212,23 @@ func TestInvitationWithAnEnd(t *testing.T) {
 				t.Errorf("%+v, want until %s", m, end)
 			}
 		})
+	}
+}
+
+// The first and the last moment that a request can name are no way to an
+// access for ever, or to a list that cannot be answered.
+func TestEndsAtTheLimitsOfTime(t *testing.T) {
+	s := newEndScene(t)
+	s.session(t, "new", "viewer", "", "")
+	root := s.sessionOf(t, s.root.ID)
+	for _, end := range []string{"0001-01-01T00:00:00Z", "9999-12-31T23:59:59-01:00"} {
+		role := `"role":"viewer","ends_at":"` + end + `"`
+		if w := s.do("POST", s.members, s.boss, `{"user_id":"u-new",`+role+`}`); w.Code != http.StatusBadRequest {
+			t.Errorf("a member until %s: %d %s", end, w.Code, w.Body)
+		}
+		invitation := `{"recipient":"Ann","role":"viewer","projects":[{"project_id":"` + s.here.id + `",` + role + `}]}`
+		if w := s.do("POST", "/api/v1/account-links", root, invitation); w.Code != http.StatusBadRequest {
+			t.Errorf("an invitation until %s: %d %s", end, w.Code, w.Body)
+		}
 	}
 }

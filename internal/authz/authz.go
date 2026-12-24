@@ -626,7 +626,7 @@ func (a *Authorizer) holdsServerGrants(ctx context.Context, p *Principal, res Re
 // every permission its token's scopes allow. An end that p's membership has
 // must not be before any of ends.
 func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID string, grants []string, ends []time.Time) error {
-	if len(grants) == 0 {
+	if len(grants) == 0 && len(ends) == 0 { // a role without permissions has an end too
 		return nil
 	}
 	for _, perm := range grants {
