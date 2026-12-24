@@ -757,6 +757,9 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
 	if err != nil {
 		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {

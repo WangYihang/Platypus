@@ -52,6 +52,16 @@ func (s *Service) checkWrites(ctx context.Context, c *Call) context.Context {
 	})
 }
 
+// mayAct asks what checkWrites asks, right before a call acts on an agent: the
+// database cannot take that back. Every operation that does so calls it, itself
+// or through callAgent, fanOut or openPluginMgmtTo.
+func (s *Service) mayAct(ctx context.Context) error {
+	if s.db == nil {
+		return nil
+	}
+	return storage.AskWriteCheck(ctx, s.db)
+}
+
 // neededAction is what authorize asked for: that of the bulk task, if the call
 // is about one.
 func (c *Call) neededAction() authz.Action {

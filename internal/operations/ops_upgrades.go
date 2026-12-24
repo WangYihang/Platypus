@@ -223,6 +223,9 @@ func (s *Service) upgradeAgent(ctx context.Context, c *Call, req *UpgradeAgentRe
 	if err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	// Detached from the request: the upgrade must not abort because the
 	// caller went away.
 	out, err := s.upg.run(context.WithoutCancel(ctx), c.Resource.ProjectID, agentID, req.UpgradeTarget, c.Caller, s.upg.recorder(c.Caller, nil), nil)

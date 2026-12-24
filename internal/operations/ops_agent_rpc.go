@@ -213,6 +213,9 @@ func (s *Service) fanOut(ctx context.Context, req *BulkRequest, rpc *v2pb.RpcReq
 	if s.links == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	dispatch := func(dctx context.Context, agentID string, r *v2pb.RpcRequest) (*v2pb.RpcResponse, error) {
 		return core.CallAgentRPC(dctx, s.links, agentID, r)
 	}

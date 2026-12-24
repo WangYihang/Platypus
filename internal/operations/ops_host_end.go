@@ -81,6 +81,9 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 	if _, err := needAgent(c); err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_STOP)
 	defer done()
 	if err != nil {
@@ -96,6 +99,10 @@ func (s *Service) stopAgent(ctx context.Context, c *Call, req *HostDecisionReque
 // removeHost revokes the certificates of the host's agent and archives the
 // host, whether the agent could clean up or not.
 func (s *Service) removeHost(ctx context.Context, c *Call, req *HostDecisionRequest) (*RemovedHost, error) {
+	// Here only, not again with the write: that would leave it halfway.
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	// Not to be left halfway by somebody who closes the page.
 	ctx = context.WithoutCancel(ctx)
 	reply, done, err := s.endAgent(ctx, c.Host, v2pb.AgentEndRequest_ACTION_REMOVE)

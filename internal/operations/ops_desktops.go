@@ -111,6 +111,9 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	if !ds.take(c.Caller.UserID) {
 		why := "you have " + strconv.Itoa(maxUserDesktops) + " open desktops, as many as a user may have"
 		c.setOutcome(storage.OutcomeDenied, why)

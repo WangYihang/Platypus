@@ -165,6 +165,9 @@ func (s *Service) openPluginMgmtTo(ctx context.Context, agentID string, req *v2p
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "marshal mgmt request: " + err.Error(), Err: err}
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	stream, err := sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PLUGIN_MGMT, meta, tag+"-"+agentID+"-"+sessionID)
 	if err != nil {
 		log.Warn("agent.plugins.%s: open stream agent=%s err=%v", tag, agentID, err)

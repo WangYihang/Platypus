@@ -316,6 +316,9 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 	for i, t := range targets {
 		agentIDs[i] = t.agentID
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	timeout := time.Duration(req.Timeout) * time.Second
 	// Every host runs in parallel (capped), each with its own timeout,
 	// so the batch takes as long as the slowest host.

@@ -20,6 +20,19 @@ type lateChange struct {
 	between func()
 }
 
+// use makes svc the service, with no operations yet.
+func (l *lateChange) use(svc *Service) {
+	l.svc, svc.specs = svc, nil
+	svc.chain = append(svc.chain, Interceptor{Name: "between", Wrap: func(next Handler) Handler {
+		return func(ctx context.Context, c *Call) (any, error) {
+			if l.between != nil {
+				l.between()
+			}
+			return next(ctx, c)
+		}
+	}})
+}
+
 func (l *lateChange) signedIn(t *testing.T, id string, role, project user.Role) *Caller {
 	t.Helper()
 	ctx, now := t.Context(), time.Now().UTC()
@@ -55,15 +68,7 @@ func onBothDatabases(t *testing.T, test func(*testing.T, *lateChange)) {
 			}
 			t.Cleanup(func() { _ = db.Close() })
 			l := &lateChange{fixture: newFixtureOn(t, db)}
-			l.svc.specs = nil
-			l.svc.chain = append(l.svc.chain, Interceptor{Name: "between", Wrap: func(next Handler) Handler {
-				return func(ctx context.Context, c *Call) (any, error) {
-					if l.between != nil {
-						l.between()
-					}
-					return next(ctx, c)
-				}
-			}})
+			l.use(l.svc)
 			l.svc.registerProjectAdmin()
 			l.svc.registerUsers()
 			l.svc.registerRoles()

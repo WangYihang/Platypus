@@ -255,7 +255,8 @@ func (b *BulkTasks) start(ctx context.Context, id string, onlineOnly func(agentI
 			b.mu.Unlock()
 			close(done)
 		}()
-		b.pump(context.WithoutCancel(ctx), id, onlineOnly)
+		// It outlives the call, and asks for each host itself (admit).
+		b.pump(storage.WithWriteCheck(context.WithoutCancel(ctx), nil), id, onlineOnly)
 	}()
 	return done
 }
