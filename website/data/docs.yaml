@@ -3,6 +3,7 @@
 # list, its old addresses go into public/_redirects.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
+  - { id: v2.0.0, path: docs/v2.0.0, tag: v2.0.0, label: 2.0.0 }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
 sidebar:
   - title: Start
