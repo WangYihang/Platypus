@@ -488,6 +488,11 @@ const INSTALLED = "0.0.1", OFFERED = "0.0.2";
 const host = await docker("version", "-f", "{{.Server.Arch}}");
 const emulated = (arch: string) => arch !== host && !(arch === "386" && host === "amd64");
 const machines: Machine[] = archs ? architectures.map((a) => ({ ...a, emulated: emulated(a.id) })) : targets.flatMap(({ id, image, setup = "" }) => (image ? [{ id, image, setup }] : []));
+const unknown = only.filter((name) => !machines.some((t) => t.id === name));
+if (unknown.length) {
+    console.error(`no image in website/data/platforms.yaml for ${unknown.join(", ")}: choose from ${machines.map((t) => t.id).join(", ")}`);
+    process.exit(2);
+}
 const chosen = machines.filter((t) => !only.length || only.includes(t.id));
 const all = readResults(OUT);
 const save = () => writeFileSync(OUT, JSON.stringify(all, null, 2) + "\n");
