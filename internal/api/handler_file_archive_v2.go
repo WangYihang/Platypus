@@ -630,8 +630,9 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 //
 // @Summary     Download a file
 // @Description Listed as a transfer, unless it is a request with a Range header for one
-// @Description range, which is answered 206. In place of the bearer token it takes exp
-// @Description and preview_token of fs_preview_token. Needs files:read.
+// @Description range, which is answered 206. Both are in the activity log; further ranges
+// @Description of the same file share an entry for 5 minutes. In place of the bearer token
+// @Description it takes exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download
 // @Tags        files
 // @Produce     octet-stream,json
@@ -665,12 +666,12 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 
-		// A request for one range gets 206 and is not recorded: a video that
-		// seeks 50 times would fill the list of transfers. Several or
-		// malformed ranges get the whole file.
+		// A request for one range gets 206 and is not listed as a transfer: a
+		// video that seeks 50 times would fill the list. Several or malformed
+		// ranges get the whole file.
 		if rngHdr := c.GetHeader("Range"); rngHdr != "" {
 			if spec, ok := parseSingleByteRange(rngHdr); ok {
-				serveFsReadRange(c, files, c.Param("agent_id"), path, spec)
+				serveFsReadRange(c, deps, files, path, spec)
 				return
 			}
 		}
