@@ -21,6 +21,21 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   searched for if the search went through complete commands, only that there was a
   search.
 
+### Fixed
+
+- (server) **A server restored from an older copy takes its hosts back.** It refused
+  every host whose agent had renewed its certificate since the copy was made (about every
+  60 days), so the agent had to be installed again. Hosts that were added after the
+  copy still need that.
+- (server) New names of users, projects, roles and access tokens have 255 characters at
+  most, with a clear message. Very long ones were an internal error on PostgreSQL.
+- (server) An install link whose download failed no longer leaves an enrollment
+  token that nobody has.
+- (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
+  and a NUL character in a request no longer end in an internal error.
+- (web) The notice of an offline host goes on counting how long ago it was seen.
+- (web) The badge "Weak identity" is now "No machine ID", and says what that means.
+
 ## v2.0.0-rc.3 (2026-12-24)
 
 ### Added
