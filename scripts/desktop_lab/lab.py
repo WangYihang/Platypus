@@ -2,6 +2,7 @@
 """The trial of #645: the real server and agent in containers, and a host
 with desktops behind the agent. Prints lab.json for measure.mjs.
 
+    docker build --network host -t rdlab-host scripts/desktop_lab
     (cd desktop/frontend && npx vite build -c vite.proto.config.ts --mode web)
     rm -rf internal/webui/dist/assets; cp -R desktop/frontend/dist-web/. internal/webui/dist/
     CGO_ENABLED=0 go build -o build/ ./cmd/platypus-server ./cmd/platypus-agent ./scripts/desktop_lab/line
