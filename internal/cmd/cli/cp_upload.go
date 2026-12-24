@@ -15,6 +15,7 @@ func (cp *copying) upload(sources []place, target place) error {
 	if err != nil {
 		return err
 	}
+	target.path = slashed(host, target.path)
 	entry, err := cp.remoteEntry(cp, host, target.path)
 	if err != nil {
 		return err

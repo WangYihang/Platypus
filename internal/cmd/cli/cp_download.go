@@ -33,6 +33,7 @@ func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
 	if err != nil {
 		return err
 	}
+	s.path = slashed(host, s.path)
 	entry, err := cp.remoteEntry(cp, host, s.path)
 	if err != nil {
 		return err
@@ -43,7 +44,7 @@ func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
 	if isDir(entry) && !cp.recursive {
 		return usagef("%s:%s is a directory: add -r", s.host, s.path)
 	}
-	base, err := remoteBase(s.path, host.OS == "windows")
+	base, err := remoteBase(s.path)
 	if err != nil {
 		return err
 	}
@@ -59,10 +60,7 @@ func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
 
 // remoteBase is the name of the copy. It is part of a path here, so it has to
 // be a plain name.
-func remoteBase(path string, windows bool) (string, error) {
-	if windows {
-		path = strings.ReplaceAll(path, `\`, "/")
-	}
+func remoteBase(path string) (string, error) {
 	if strings.HasSuffix(path, "/.") {
 		return ".", nil
 	}

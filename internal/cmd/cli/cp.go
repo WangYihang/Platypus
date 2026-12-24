@@ -180,6 +180,14 @@ func localDir(path string) (bool, error) {
 	return false, nil
 }
 
+// slashed is path with / between its parts, which a Windows host takes too.
+func slashed(h *platypus.Host, path string) string {
+	if h.OS != "windows" {
+		return path // a \ is a part of a name
+	}
+	return strings.ReplaceAll(path, `\`, "/")
+}
+
 // remoteEntry is what is at path on a host, or nil.
 func (cp *copying) remoteEntry(ctx context.Context, h *platypus.Host, path string) (*api.RestFileEntry, error) {
 	st, err := cp.client.API().FSStat(ctx, cp.project, h.AgentID, path)

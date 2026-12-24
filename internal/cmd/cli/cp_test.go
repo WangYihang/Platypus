@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 )
 
 func TestParsePlace(t *testing.T) {
@@ -60,12 +62,17 @@ func TestCpUsage(t *testing.T) {
 
 func TestRemoteBase(t *testing.T) {
 	for in, want := range map[string]string{"/var/log/": "log", "/a": "a", "/a/.": ".", "/": "", "/a/..": ""} {
-		if got, err := remoteBase(in, false); got != want || (err != nil) != (want == "") {
+		if got, err := remoteBase(in); got != want || (err != nil) != (want == "") {
 			t.Errorf("%q = %q, %v", in, got, err)
 		}
 	}
-	if got, err := remoteBase(`C:\Temp\a`, true); got != "a" || err != nil {
-		t.Errorf("Windows = %q, %v", got, err)
+}
+
+func TestSlashed(t *testing.T) {
+	for os, want := range map[string]string{"windows": "C:/my files/", "linux": `C:\my files\`} {
+		if got := slashed(&platypus.Host{OS: os}, `C:\my files\`); got != want {
+			t.Errorf("%s: %q", os, got)
+		}
 	}
 }
 
