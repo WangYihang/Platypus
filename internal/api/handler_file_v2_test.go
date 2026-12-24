@@ -191,7 +191,7 @@ func TestFileV2_UploadHappy(t *testing.T) {
 
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	RegisterV2FileRoutes(r, a.svc, a.fixture.RBAC)
+	RegisterV2FileRoutes(r, a.svc, a.fixture.RBAC, nil)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 

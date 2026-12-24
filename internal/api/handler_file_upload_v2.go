@@ -61,6 +61,7 @@ import (
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/upload [put]
 func v2FileUploadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		deps := deps.by(restCaller(c))
 		files, done, ok := openHostFiles(c, deps.ops.FsUpload, restCaller(c), "")
 		if !ok {
 			return

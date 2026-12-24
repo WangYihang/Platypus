@@ -67,6 +67,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `download.file` with the range, for example of a video in the browser. Further
   ranges of the same file share the entry for 5 minutes. They are still not in
   the list of transfers. See [transfers](docs/transfers.md).
+- (files) Every change of a file is in the activity log: files written with
+  `PUT …/fs/write` too, as `upload.file`. A read that the host refused has an
+  entry with the reason, and entries of transfers name the address and the
+  token, as other entries do.
 
 ## v2.0.0-rc.2 (2026-12-24)
 

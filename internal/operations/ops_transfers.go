@@ -185,12 +185,45 @@ func (r *TransferRecorder) Finish(ctx context.Context, id, status string, bytes,
 // outcome the opening operation leaves to it (AuditSpec.FailuresOnly).
 // A nil *TransferAudit records nothing.
 type TransferAudit struct {
-	rec   *activity.Recorder
-	parts partReads
+	rec    *activity.Recorder
+	caller *Caller // nil: only the user of the transfer is known
+	parts  *partReads
 }
 
 // NewTransferAudit returns a TransferAudit writing through rec.
-func NewTransferAudit(rec *activity.Recorder) *TransferAudit { return &TransferAudit{rec: rec} }
+func NewTransferAudit(rec *activity.Recorder) *TransferAudit {
+	return &TransferAudit{rec: rec, parts: &partReads{}}
+}
+
+// By returns a for the requests of caller, whose token and address its rows
+// then name.
+func (a *TransferAudit) By(caller *Caller) *TransferAudit {
+	if a == nil {
+		return nil
+	}
+	return &TransferAudit{rec: a.rec, caller: caller, parts: a.parts}
+}
+
+// Access records that the caller did action (download.file, upload.file) with
+// the file at path, without a transfer in the list; failure says why it failed.
+func (a *TransferAudit) Access(host *storage.Host, action, path, failure string, meta map[string]any) {
+	if a == nil || a.rec == nil || a.caller == nil {
+		return
+	}
+	in := activity.Input{
+		ProjectID: &host.ProjectID, Category: storage.CategoryFile, Action: action,
+		TargetType: "host", TargetID: host.ID, TargetLabel: path,
+		Outcome: storage.OutcomeSuccess, Error: failure,
+	}
+	if meta != nil {
+		in.Meta = meta
+	}
+	if failure != "" {
+		in.Outcome = storage.OutcomeError
+	}
+	setActor(&in, a.caller)
+	a.rec.Record(in)
+}
 
 // Finished records ft's outcome (its status, bytes, error and finish
 // time) as action (download.archive, download.file, upload.file) on
@@ -225,6 +258,9 @@ func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string,
 	}
 	if ft.FinishedAt != nil {
 		in.At = *ft.FinishedAt
+	}
+	if a.caller != nil {
+		setActor(&in, a.caller)
 	}
 	a.rec.Record(in)
 }
