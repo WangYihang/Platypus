@@ -8,7 +8,7 @@ import { weekdayLabel } from "@/lib/schedule";
 import { type T, useT } from "@/i18n";
 
 const everyOptions = (t: T) => [
-    { value: "", label: t("common:schedule.byHand") },
+    { value: "", label: t("common:schedule.onlyByHand") },
     { value: "day", label: t("common:schedule.everyDay") },
     { value: "week", label: t("common:schedule.everyWeek") },
 ];

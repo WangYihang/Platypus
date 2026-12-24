@@ -636,6 +636,7 @@
     },
     "schedule": {
         "byHand": "By hand only",
+        "onlyByHand": "Only by hand",
         "daily": "Every day at {{at}} ({{zone}})",
         "weekly": "Every {{weekday}} at {{at}} ({{zone}})",
         "everyDay": "Every day",

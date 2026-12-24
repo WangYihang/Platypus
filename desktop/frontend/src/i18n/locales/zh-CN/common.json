@@ -503,6 +503,7 @@
     },
     "schedule": {
         "byHand": "只手动运行",
+        "onlyByHand": "只手动运行",
         "daily": "每天 {{at}}（{{zone}}）",
         "weekly": "每{{weekday}} {{at}}（{{zone}}）",
         "everyDay": "每天",
