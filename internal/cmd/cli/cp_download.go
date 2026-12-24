@@ -114,7 +114,11 @@ func (cp *copying) downloadDir(host *platypus.Host, remote, local string) error 
 	defer func() { _ = root.Close() }()
 	p := &progress{out: cp.errOut, name: remote, off: !cp.terminal}
 	defer p.end()
-	if err := (&unpacking{root: root, force: cp.force, windows: runtime.GOOS == "windows", leave: cp.leave}).run(p.reader(res.Body)); err != nil {
+	leave := func(name, why string) {
+		p.end() // on a line of its own
+		cp.leave(name, why)
+	}
+	if err := (&unpacking{root: root, force: cp.force, windows: runtime.GOOS == "windows", leave: leave}).run(p.reader(res.Body)); err != nil {
 		return fmt.Errorf("%s:%s: %w", host.Name, remote, err)
 	}
 	return nil
