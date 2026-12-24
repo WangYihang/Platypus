@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -122,6 +123,30 @@ func TestFSRead_ProcFiles(t *testing.T) {
 		f, err := rwCtx(allowed).openFSRead(path)
 		if readAll(t, f, err) == "" {
 			t.Errorf("%s reads empty", path)
+		}
+	}
+}
+
+// A read that waits for data ends; one of an ordinary file has no limit.
+func TestReadWait(t *testing.T) {
+	defer func(d time.Duration) { readWait = d }(readWait)
+	readWait = time.Nanosecond
+	for path, want := range map[string]error{
+		fmt.Sprintf("/proc/%d/mountinfo", os.Getpid()):                       os.ErrDeadlineExceeded, // it can be polled, as /proc/kmsg
+		seed(t, filepath.Join(mustEval(t, t.TempDir()), "file"), "contents"): nil,
+		"/sys/kernel/uevent_seqnum":                                          nil, // can be polled too, and has a size
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Logf("skipped: %v", err)
+			continue
+		}
+		f, err := openFileChecked(path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if _, err := f.Read(make([]byte, 1)); !errors.Is(err, want) {
+			t.Errorf("%s: %v, want %v", path, err, want)
 		}
 	}
 }

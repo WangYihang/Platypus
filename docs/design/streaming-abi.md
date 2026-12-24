@@ -42,8 +42,9 @@ Rust PDK does.
 plugin cannot read and write at the same time, as a terminal needs. It checks
 the request and starts the process or the connection (`host_process_spawn`,
 `host_net_dial`). `host_process_relay` or `host_net_relay` then moves the data
-in both directions and returns when it is over. The relays work in typed
-streams only. What a plugin leaves open is closed when its instance is.
+in both directions and returns when it is over. In a `FILE_READ`,
+`host_fs_read_range` with `to_stream` sends the header and the contents of a file. All of them
+work in typed streams only. What a plugin leaves open is closed when its instance is.
 
 **Instances.** A stream holds one instance of the plugin until it ends. Other
 calls and streams use the other instances; see `max_instances` in

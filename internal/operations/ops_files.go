@@ -313,10 +313,10 @@ func collectFile(ctx context.Context, stream io.ReadWriter, limit int64) (*v2pb.
 	for int64(len(data)) < limit {
 		var ch v2pb.FileChunk
 		if err := link.ReadFrame(stream, &ch); err != nil {
-			if err == io.EOF {
-				break
-			}
 			return nil, nil, readErr(ctx, "read chunk", err)
+		}
+		if ch.Error != "" {
+			return nil, nil, AgentError(ch.Error)
 		}
 		data = append(data, ch.Data...)
 		if ch.Eof {

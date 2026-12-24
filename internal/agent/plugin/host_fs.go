@@ -149,6 +149,9 @@ type fsReadRangeRequest struct {
 	// from offset", clamped at maxFileReadRangeBytes per call so a
 	// single call can't blow the wasm memory limit.
 	Length int64 `json:"length"`
+	// ToStream sends header and range to the active stream instead, see
+	// host_fs_send.go.
+	ToStream bool `json:"to_stream"`
 }
 
 // fsReadRangeResponse is the structured envelope.Data the wasm
@@ -171,7 +174,7 @@ const maxFileReadRangeBytes = 256 * 1024
 // hostFSReadRange reads a part of a regular file. It opens the file at each
 // call: with chunks of 64 to 256 KiB that costs little, and there is no handle
 // to keep for a plugin.
-func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
+func (pctx *pluginCtx) hostFSReadRange(ctx context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
 		returnEnvelope(p, stack, denied("fs.read"))
 		return
@@ -199,6 +202,10 @@ func (pctx *pluginCtx) hostFSReadRange(_ context.Context, p *extism.CurrentPlugi
 	}
 	if st.IsDir() {
 		returnEnvelope(p, stack, failed("is_directory"))
+		return
+	}
+	if req.ToStream {
+		returnEnvelope(p, stack, pctx.sendRange(ctx, f, st, req))
 		return
 	}
 	want := req.Length

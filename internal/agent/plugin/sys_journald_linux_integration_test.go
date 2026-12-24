@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -186,19 +185,19 @@ func TestSysJournald_Query_RejectsBadBoot(t *testing.T) {
 	}
 }
 
-// TestSysJournaldLinux_TypedBridge_RoundTrip exercises bridge.JournalQuery.
+// TestSysJournaldLinux_Proto_RoundTrip reads the answer into its proto.
 // Tolerates "no journalctl" / unreadable journal in containers.
-func TestSysJournaldLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysJournaldLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-journald-linux is linux-only")
 	}
 	reg := installSysJournald(t)
 
-	resp := bridge.JournalQuery(reg)(context.Background(),
+	resp := callPlugin[v2pb.JournalQueryResponse](t, reg, "com.platypus.sys-journald-linux", "query",
 		&v2pb.JournalQueryRequest{Lines: 10})
 	got := resp.GetError()
 	if got != "" && !journalEnvErr(got) {
-		t.Fatalf("typed bridge unexpected error: %s", got)
+		t.Fatalf("error: %s", got)
 	}
 	for i, e := range resp.GetEntries() {
 		if e.GetMessage() == "" && e.GetTimestampUs() == 0 {
@@ -206,7 +205,7 @@ func TestSysJournaldLinux_TypedBridge_RoundTrip(t *testing.T) {
 		}
 	}
 	if got != "" {
-		t.Logf("bridge returned %q (expected in containers without journald)", got)
+		t.Logf("plugin returned %q (expected in containers without journald)", got)
 	}
 }
 
@@ -219,7 +218,7 @@ func TestSysJournaldLinux_Cursor_Pagination(t *testing.T) {
 	}
 	reg := installSysJournald(t)
 
-	page1 := bridge.JournalQuery(reg)(context.Background(),
+	page1 := callPlugin[v2pb.JournalQueryResponse](t, reg, "com.platypus.sys-journald-linux", "query",
 		&v2pb.JournalQueryRequest{Lines: 5})
 	if page1.GetError() != "" {
 		if journalEnvErr(page1.GetError()) {
@@ -237,7 +236,7 @@ func TestSysJournaldLinux_Cursor_Pagination(t *testing.T) {
 	// Use prev_cursor (oldest of page1) as before_cursor for page2:
 	// "give me older entries". Tolerate empty page2 (no more
 	// history available in the container's journal).
-	page2 := bridge.JournalQuery(reg)(context.Background(),
+	page2 := callPlugin[v2pb.JournalQueryResponse](t, reg, "com.platypus.sys-journald-linux", "query",
 		&v2pb.JournalQueryRequest{
 			Lines:        5,
 			BeforeCursor: page1.GetPrevCursor(),

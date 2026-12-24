@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -72,20 +71,20 @@ func TestSysFirewallLinux_Manifest(t *testing.T) {
 	}
 }
 
-// TestSysFirewallLinux_TypedBridge_RoundTrip exercises bridge.FirewallList.
+// TestSysFirewallLinux_Proto_RoundTrip reads the answer into its proto.
 // The container may have no firewall installed at all — that's a
 // "no_supported_firewall_backend" response, not a failure. The
 // point of the test is the proto round trip + plugin install path.
-func TestSysFirewallLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysFirewallLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-firewall-linux is linux-only")
 	}
 	reg := installSysFirewallLinux(t)
 
-	resp := bridge.FirewallList(reg)(context.Background(),
+	resp := callPlugin[v2pb.FirewallListResponse](t, reg, "com.platypus.sys-firewall-linux", "list_firewall_rules",
 		&v2pb.FirewallListRequest{IncludeDisabled: true})
 	if got := resp.GetError(); got != "" && got != "no_supported_firewall_backend" {
-		t.Fatalf("typed bridge unexpected error: %s", got)
+		t.Fatalf("error: %s", got)
 	}
 	if resp.GetError() == "no_supported_firewall_backend" {
 		t.Skip("no firewall backend in test environment")

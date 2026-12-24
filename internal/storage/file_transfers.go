@@ -168,6 +168,8 @@ func (r *FileTransfersRepo) UpdateProgress(ctx context.Context, id string, bytes
 	return err
 }
 
+const transferErrorMax = 4 << 10
+
 const finishTransferSQL = `
 	UPDATE file_transfers
 	   SET status = ?, bytes_transferred = ?, wire_bytes = ?, error_message = ?, finished_at = ?
@@ -175,8 +177,10 @@ const finishTransferSQL = `
 
 // Finish transitions a running transfer to a terminal state.
 // status MUST be one of TransferStatusDone / TransferStatusFailed /
-// TransferStatusCanceled. errMsg is populated only on failure.
+// TransferStatusCanceled. errMsg is populated only on failure; it can come
+// from the host, and is cut.
 func (r *FileTransfersRepo) Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error {
+	errMsg = truncateUTF8(storableText(errMsg), transferErrorMax)
 	_, err := r.db.ExecContext(ctx, finishTransferSQL, status, bytes, wireBytes, errMsg, at, id)
 	return err
 }

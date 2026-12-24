@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -72,10 +71,10 @@ func TestSysUsersLinux_Manifest(t *testing.T) {
 	}
 }
 
-// TestSysUsersLinux_TypedBridge_RoundTrip exercises bridge.UserList.
+// TestSysUsersLinux_Proto_RoundTrip reads the answer into its proto.
 // Asserts proto matches plugin output and that the test container
 // has at least the root account.
-func TestSysUsersLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysUsersLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-users-linux is linux-only")
 	}
@@ -83,10 +82,10 @@ func TestSysUsersLinux_TypedBridge_RoundTrip(t *testing.T) {
 
 	// Ask for system accounts so the assertion finds root reliably
 	// even on a slim container with no human users.
-	resp := bridge.UserList(reg)(context.Background(),
+	resp := callPlugin[v2pb.UserListResponse](t, reg, "com.platypus.sys-users-linux", "list_users",
 		&v2pb.UserListRequest{IncludeSystem: true})
 	if resp.GetError() != "" {
-		t.Fatalf("typed bridge: %s", resp.GetError())
+		t.Fatalf("error: %s", resp.GetError())
 	}
 	if len(resp.GetUsers()) == 0 {
 		t.Fatal("expected at least one user")

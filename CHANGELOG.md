@@ -197,6 +197,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
+- (files, agents, plugins) **Downloads are some eight times faster** where the network allows
+  it, with a tenth of the agent's CPU time: 140 MiB/s through a server and an agent on
+  one computer, 17 before. On 32-bit x86 it is 17, and 1.3 before. It needs a new agent and
+  `sys-files-read` 1.3.0; with either alone, downloads work as before. Archives are
+  as fast as they were. Plugins can use it too, see
+  [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).
 - (install) **`install.sh` and the download page take the highest final release.** A
   pre-release is taken only while there is no final one or, by `install.sh`, when
   `PLATYPUS_VERSION` names it. They took the newest release of either kind.
@@ -222,6 +228,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (files) Reading a file through an AI agent or the API reports an error in the middle. It
+  returned the first part as if it were all.
+- (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
+  10 seconds on Linux. It blocked one of the plugin's instances.
+- (files, agents) Very long error texts from a host are cut at 4 KiB, also in the list of
+  transfers.
+- (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
+  and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
 - (agents, api) **A command with much output** no longer ends in an error of the
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more

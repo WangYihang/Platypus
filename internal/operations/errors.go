@@ -42,8 +42,10 @@ type PluginNotInstalled struct{ PluginID string }
 func (e *PluginNotInstalled) Error() string { return CodePluginNotInstalled + ": " + e.PluginID }
 
 // AgentError is the error for text an agent answered with: that it lacks
-// the plugin, else a failure upstream. Agents say so only in the text.
+// the plugin, else a failure upstream. Agents say so only in the text, which
+// can be as long as a frame and is cut.
 func AgentError(text string) *Error {
+	text = string(clipUTF8([]byte(text), maxStoredText))
 	if _, rest, ok := strings.Cut(text, CodePluginNotInstalled+": "); ok {
 		if id := strings.FieldsFunc(rest, func(r rune) bool { return r == ' ' || r == ',' || r == ';' || r == '"' || r == ')' || r == '\n' }); len(id) > 0 {
 			return &Error{Kind: apierror.CodePluginNotInstalled, Msg: text, Err: &PluginNotInstalled{PluginID: id[0]}}

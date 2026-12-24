@@ -1,16 +1,24 @@
 package operations
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/storage"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // The file and transfer operations: their actions,
@@ -239,5 +247,30 @@ func TestRefusedOnlyBeforeRun(t *testing.T) {
 	}
 	if _, err := f.svc.FsStat.Do(context.Background(), nil, &FsStatRequest{}); !Refused(err) || KindOf(err) != apierror.CodeUnauthenticated {
 		t.Fatalf("no caller: %v", err)
+	}
+}
+
+// What the agent sent before an error, or before it broke off, is not the file.
+func TestCollectFile_Incomplete(t *testing.T) {
+	for name, last := range map[string]proto.Message{
+		"error": &v2pb.FileChunk{Error: "read: input/output error", Eof: true}, "cut": nil,
+	} {
+		var s bytes.Buffer
+		_ = link.WriteFrame(&s, &v2pb.FileReadResponse{Size: 9})
+		_ = link.WriteFrame(&s, &v2pb.FileChunk{Data: []byte("part")})
+		if last != nil {
+			_ = link.WriteFrame(&s, last)
+		}
+		if _, data, err := collectFile(t.Context(), &s, 9); err == nil {
+			t.Errorf("%s: %q without an error", name, data)
+		}
+	}
+}
+
+func TestAgentError_LongText(t *testing.T) {
+	err := AgentError(CodePluginNotInstalled + ": com.example.x " + strings.Repeat("é", 1<<20))
+	var missing *PluginNotInstalled
+	if n := len(err.Error()); n > maxStoredText || !utf8.ValidString(err.Error()) || !errors.As(err, &missing) || missing.PluginID != "com.example.x" {
+		t.Errorf("%d bytes, %+v", n, missing)
 	}
 }
