@@ -3,17 +3,23 @@ import { Minus, Plus } from "lucide-react";
 import { type T, useT } from "@/i18n";
 import type { AccessCheck } from "@/lib/api";
 
+import type { AccessDocument } from "./document";
+
 interface Props {
     /** Undefined while nothing is known about the text. */
     answer: AccessCheck | undefined;
     changed: boolean;
+    /** As saved and as written; null when the page cannot read it. */
+    before: AccessDocument | null;
+    after: AccessDocument | null;
     describe: (permission: string) => string;
     projectNames: ReadonlyMap<string, string>;
 }
 
-// Changes are the permissions, projects and addresses that saving would add and
-// remove, as the server compared them.
-export default function Changes({ answer, changed, describe, projectNames }: Props) {
+// Changes are what saving would add and remove: permissions, projects and
+// addresses as the server compared them, then the name and where a role can
+// be given.
+export default function Changes({ answer, changed, before, after, describe, projectNames }: Props) {
     const t = useT();
     if (!changed) return <p className="text-sm text-text-secondary">{t("access:unchanged")}</p>;
     if (!answer) return <p className="text-sm text-text-secondary">{t("access:checking")}</p>;
@@ -26,7 +32,9 @@ export default function Changes({ answer, changed, describe, projectNames }: Pro
         ...answer.addresses_removed.map((a) => ({ added: false, id: a, name: from(a), what: "" })),
         ...answer.added.map((p) => ({ added: true, id: p, name: p, what: describe(p) })),
         ...answer.removed.map((p) => ({ added: false, id: p, name: p, what: describe(p) })),
+        ...(before && after ? otherChanges(t, before, after) : []),
     ];
+    if (lines.length === 0 && !after) return null;
     if (lines.length === 0) return <p className="text-sm text-text-secondary">{t("access:onlyText")}</p>;
     return (
         <ul className="grid gap-2 text-sm">
@@ -47,6 +55,17 @@ export default function Changes({ answer, changed, describe, projectNames }: Pro
             })}
         </ul>
     );
+}
+
+function otherChanges(t: T, before: AccessDocument, after: AccessDocument) {
+    const lines = [];
+    for (const [field, name] of [["is_global", t("access:summary.global")], ["is_project", t("access:summary.project")]] as const) {
+        if (!before[field] !== !after[field]) lines.push({ added: !!after[field], id: field, name, what: "" });
+    }
+    if (before.name !== after.name) {
+        lines.push({ added: false, id: "name", name: before.name, what: "" }, { added: true, id: "name", name: after.name, what: "" });
+    }
+    return lines;
 }
 
 const projectLabel = (t: T, slug: string, names: ReadonlyMap<string, string>) =>

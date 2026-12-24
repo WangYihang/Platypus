@@ -119,8 +119,9 @@ func (s *Service) registerActivities() {
 func (s *Service) projectFilter(ctx context.Context, c *Call, f storage.ActivityFilter, includeGlobal bool) (storage.ActivityFilter, error) {
 	pid := c.Resource.ProjectID
 	f.ProjectID = &pid
-	f.IncludeGlobal = includeGlobal
-	if !includeGlobal {
+	// The rows without a project tell a limited token of other projects.
+	f.IncludeGlobal = includeGlobal && !c.Caller.Limited()
+	if !f.IncludeGlobal {
 		return f, nil
 	}
 	all, err := s.authz.SeesAllGlobalActivity(ctx, &c.Caller.Principal)

@@ -1,7 +1,8 @@
+import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 
 import { ApiError } from "@/lib/apiError";
 import { LEVELS } from "@/pages/access/testLevels";
@@ -42,9 +43,19 @@ beforeEach(() => {
     api.checkAccess.mockResolvedValue(NOTHING);
 });
 
+let goTo: (path: string) => void;
+function Address() {
+    const navigate = useNavigate();
+    useEffect(() => {
+        goTo = (path) => void navigate(path);
+    }, [navigate]);
+    return null;
+}
+
 function open(path: string) {
     renderWithQueryClient(
         <MemoryRouter initialEntries={[path]}>
+            <Address />
             <Routes>
                 <Route path="/account/tokens" element={<div>the list</div>} />
                 <Route path="/account/tokens/new" element={<TokenPage />} />
@@ -74,7 +85,7 @@ describe("a new token", () => {
 
         const doc = { version: 1, kind: "token", name: "ci", projects: ["shop"], permissions: ["hosts:annotate", "hosts:read"], expires_in_days: 90 };
         const text = JSON.stringify(doc, null, 2);
-        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(text, undefined));
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(text, { kind: "token" }));
         api.createToken.mockResolvedValue({ token_id: "pat_a", token: "pat_a.SECRET", name: "ci", scopes: doc.permissions, expires_at: "2099-01-01T00:00:00Z" });
         const create = screen.getByRole("button", { name: "Issue token" });
         await waitFor(() => expect(create).toBeEnabled());
@@ -154,6 +165,36 @@ describe("addresses", () => {
     });
 });
 
+it("cannot be made from a text that has no summary", async () => {
+    const user = open("/account/tokens/new");
+    await user.click(await screen.findByRole("tab", { name: "JSON" }));
+    const text = await screen.findByLabelText("text");
+    const paste = async (kind: string) => {
+        await user.clear(text);
+        await user.click(text);
+        await user.paste(`{"version":1,"kind":"${kind}","name":"ci","projects":"all","permissions":["hosts:read"]}`);
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(expect.stringContaining(`"kind":"${kind}"`), { kind: "token" }));
+    };
+    const create = screen.getByRole("button", { name: "Issue token" });
+    await paste("token");
+    await waitFor(() => expect(create).toBeEnabled());
+    // The server has no problem with a role; this page cannot tell what it does.
+    await paste("role");
+    expect(await screen.findByText(/The form can only show JSON/)).toBeInTheDocument();
+    expect(create).toBeDisabled();
+});
+
+it("tells two projects of one name apart", async () => {
+    api.listProjects.mockResolvedValue([
+        { id: "1", slug: "staging", name: "Staging" },
+        { id: "2", slug: "prod-db", name: "Staging" },
+    ]);
+    const user = open("/account/tokens/new");
+    await user.click(await screen.findByRole("radio", { name: /Only chosen/ }));
+    await user.click(screen.getByRole("checkbox", { name: /prod-db/ }));
+    expect(screen.getByText("Works only in Staging (prod-db)")).toBeInTheDocument();
+});
+
 describe("templates", () => {
     it("choose the permissions, only what the user holds", async () => {
         const user = open("/account/tokens/new");
@@ -188,6 +229,30 @@ describe("a link", () => {
         // Still there in the other view.
         await user.click(screen.getByRole("tab", { name: "JSON" }));
         expect(screen.getByText("A link filled in this form")).toBeInTheDocument();
+    });
+
+    // Whoever opens it did not choose them.
+    it("never ticks a permission for the whole server, and names it", async () => {
+        open(link({ permissions: ["admin:users", "hosts:read"] }));
+        expect(await screen.findByText(/asks for permissions for the whole server: admin:users\./)).toBeInTheDocument();
+        await waitFor(() => expect(api.checkAccess).toHaveBeenCalled());
+        expect(api.checkAccess.mock.lastCall?.[0]).toContain("hosts:read");
+        expect(api.checkAccess.mock.lastCall?.[0]).not.toContain("admin:users");
+    });
+
+    it("does not take away the secret that is shown", async () => {
+        api.createToken.mockResolvedValue({ token: "the-secret", name: "ci", scopes: ["hosts:read"], expires_at: "2099-01-01T00:00:00Z" });
+        const user = open("/account/tokens/new");
+        await user.type(await screen.findByLabelText("Name"), "ci");
+        await user.click(screen.getByRole("radio", { name: /Every project/ }));
+        await user.click(row("Hosts").getByRole("radio", { name: "View" }));
+        const save = screen.getByRole("button", { name: "Issue token" });
+        await waitFor(() => expect(save).toBeEnabled());
+        await user.click(save);
+        expect(await screen.findByText("the-secret")).toBeInTheDocument();
+        act(() => goTo(link({})));
+        expect(await screen.findByText("A link filled in this form")).toBeInTheDocument();
+        expect(screen.getByText("the-secret")).toBeInTheDocument();
     });
 
     it("fills in nothing if it has something unknown", async () => {

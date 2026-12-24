@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -107,7 +108,7 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 		TokenID:        p.TokenID,
 		Name:           p.Name,
 		Description:    p.Description,
-		Scopes:         p.Scopes,
+		Scopes:         orEmpty(p.Scopes), // an old token may have none
 		ScopesEnforced: p.ScopesEnforced,
 		AllProjects:    p.Projects.All,
 		Projects:       p.ProjectSlugs,
@@ -135,14 +136,14 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 // @Description
 // @Description The body can also be a document of kind token, which can limit it to chosen
 // @Description projects: see /api/v1/access/schema.json. A mistake in it is answered with
-// @Description problems.
+// @Description problems. A field that neither of the two has is refused.
 // @ID          issue_pat
 // @Tags        account
 // @Accept      json
 // @Produce     json
 // @Param       body body issueAccountPATRequest true "The token"
 // @Success     201 {object} issueAccountPATResponse
-// @Failure     400 {object} problemsJSON "no name, ttl_seconds too short, or problems in the document"
+// @Failure     400 {object} problemsJSON "no name, ttl_seconds too short, an unknown field, or problems in the document"
 // @Failure     403 {object} deniedJSON "a scope the caller does not hold, or not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat [post]
@@ -151,7 +152,11 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 	var req issueAccountPATRequest
 	doc, err := readAccessBody(c, accessdoc.KindToken, &req)
 	if err != nil {
-		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), "invalid body")
+		msg := "invalid body"
+		if unknown := (unknownFieldsError)(nil); errors.As(err, &unknown) {
+			msg = unknown.Error()
+		}
+		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), "%s", msg)
 		return
 	}
 	res, err := h.ops.IssuePAT.Do(c.Request.Context(), caller, &operations.IssuePATRequest{

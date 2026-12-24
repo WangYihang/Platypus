@@ -45,12 +45,16 @@ export function useAccessData(kind: AccessDocument["kind"]) {
             held: new Set(mine.data === "all" ? all : mine.data),
             describe: (p) => translated("common:permissions", p, descriptions.get(p) ?? p).replace(/[.。]$/, ""),
             projects: list,
-            projectNames: new Map(list.map((p) => [p.slug, p.name])),
+            projectNames: new Map(list.map((p) => [p.slug, nameWithSlug(p)])),
         };
     }, [kind, levels.data, access.data, mine.data, projects.data]);
     const failed = [levels, access, mine, projects].find((q) => q.error);
     return { data, error: failed?.error, retry: () => failed?.refetch() };
 }
+
+/** Two projects can have one name, so the slug is there unless it says the
+ *  same. */
+const nameWithSlug = ({ name, slug }: Project) => (name.toLowerCase() === slug ? name : `${name} (${slug})`);
 
 // An admin can give every permission, whatever the role's list says.
 const permissionsOfRole = async (slug: string) =>

@@ -45,7 +45,7 @@ export default function AccessEditor(props: Props) {
     const t = useT();
     const [text, setText] = useState(start);
     const [asText, setAsText] = useState(false);
-    const check = useAccessCheck(text, target);
+    const check = useAccessCheck(text, target ?? { kind });
     const doc = useMemo(() => readDocument(text, kind, data.all), [text, kind, data.all]);
     const problems = check.current ? check.answer?.problems : undefined;
     const formFits = doc !== null && fitsForm(problems ?? []);

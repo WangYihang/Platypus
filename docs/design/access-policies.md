@@ -132,7 +132,8 @@ before the role is looked up; nothing else learns about it.
 | Lists over projects, host by name | `VisibleProjects` | It drops projects outside the limit |
 | `list_projects` | its own query | Use `authz.Projects`, as `VisibleProjects` does |
 | Port forwarding, terminals, transfers | the interceptor, then again every 15 s (`mayStillUse`) | – |
-| Bulk tasks, schedules | `storedCaller`, before each host or run | Load the limit |
+| Bulk tasks | `storedCaller`, before each host | Load the limit |
+| Schedules, resumable jobs | `storedCaller`, before a schedule starts its jobs | – They belong to the user who made them, as in the web UI: checked against the rights of that user, not those of the token |
 | Live events | `CanSeeProject` | – |
 
 **One constructor.** A token principal is put together in several places
@@ -259,7 +260,8 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
 
 1. **Step 1 (L).** As above.
 2. **Templates and link (S).** The link only fills the form and never names
-   projects; the person chooses those and presses Create. The page says that
+   projects; the person chooses those and presses Create. It ticks no permission
+   for the whole server, and the page names those it asks for. The page says that
    a link filled it. A template sets the permissions only, and gives what the
    user holds of it. If a link has something the form cannot show, nothing is
    filled in: it may be a limit that this server does not know.
@@ -286,7 +288,7 @@ Tests of step 1:
 
 - `internal/server/access` calls every route and MCP tool with a token for
   project A: nothing of project B, no server permission, no account call.
-- The same limit for a tunnel, a terminal, a bulk task, a schedule and live
+- The same limit for a tunnel, a terminal, a bulk task and live
   events; making the token smaller ends those that run.
 - A token principal without limits is refused.
 - Migration on SQLite and PostgreSQL: each of the three kinds of old token
@@ -303,7 +305,7 @@ Tests of step 1:
 |---|---|
 | A stolen token (A2) | Fewer projects, later addresses; it cannot end its owner's sessions |
 | A pasted document gives more than it seems | Strict parser, `*` written out, changes shown, sensitive permissions marked |
-| A link gets somebody to create a strong token for an attacker | It creates nothing and names no project; the secret is shown only to the person. A person who then passes it on is not stopped |
+| A link gets somebody to create a strong token for an attacker | It creates nothing, names no project and ticks nothing for the whole server; the secret is shown only to the person. A person who then passes it on is not stopped |
 | Asking for slugs to learn which projects exist | "Does not exist" and "you are not in it" have one answer |
 | A project admin gives themselves more through a role | Roles need `admin:roles`, and nobody gives more than they hold |
 | A limit is lost by an old replica or a new code path | The other hash; nil limits are refused |

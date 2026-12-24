@@ -15,34 +15,6 @@ type TokenProjects struct {
 	IDs []string
 }
 
-// tokenProjects reads where a token works; all is auth_tokens.all_projects.
-func (r *AuthTokenRepo) tokenProjects(ctx context.Context, tokenID string, all bool) (TokenProjects, error) {
-	if all {
-		return TokenProjects{All: true}, nil
-	}
-	ids, err := r.projectsOf(ctx, `WHERE token_id = ?`, tokenID)
-	return TokenProjects{IDs: ids[tokenID]}, err
-}
-
-// projectsOf are the project ids of the limited tokens that where selects,
-// by token.
-func (r *AuthTokenRepo) projectsOf(ctx context.Context, where string, args ...any) (map[string][]string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT token_id, project_id FROM token_projects `+where+` ORDER BY token_id, project_id`, args...) //nolint:gosec // G202: where is one of two literals
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-	out := map[string][]string{}
-	for rows.Next() {
-		var token, project string
-		if err := rows.Scan(&token, &project); err != nil {
-			return nil, err
-		}
-		out[token] = append(out[token], project)
-	}
-	return out, rows.Err()
-}
-
 // insertTokenProjects writes the rows of a limited token.
 func insertTokenProjects(ctx context.Context, tx *sql.Tx, tokenID string, p TokenProjects) error {
 	if p.All {
@@ -93,11 +65,7 @@ func patForUpdate(ctx context.Context, tx *sql.Tx, tokenID string) (*PAT, error)
 	}
 	p := rowToPAT(rec)
 	p.SecretHash = p.mark().Off(p.SecretHash)
-	if p.Projects.All {
-		return p, nil
-	}
-	p.Projects.IDs, err = queryTxStrings(ctx, tx, `SELECT project_id FROM token_projects WHERE token_id = ? ORDER BY project_id`, tokenID)
-	return p, err
+	return p, nil
 }
 
 // writePAT writes what UpdatePAT may change. p.SecretHash is without

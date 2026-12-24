@@ -37,6 +37,9 @@ func TestSecurityHeaders_EveryResponse(t *testing.T) {
 		if got := h.Get("X-Content-Type-Options"); got != "nosniff" {
 			t.Errorf("%s: X-Content-Type-Options = %q", p, got)
 		}
+		if got := h.Get("Cross-Origin-Opener-Policy"); got != "same-origin" {
+			t.Errorf("%s: Cross-Origin-Opener-Policy = %q", p, got)
+		}
 		if got := h.Get("Referrer-Policy"); got != "same-origin" {
 			t.Errorf("%s: Referrer-Policy = %q", p, got)
 		}

@@ -29,6 +29,16 @@
                 "operationId": "check_access_document",
                 "parameters": [
                     {
+                        "enum": [
+                            "role",
+                            "token"
+                        ],
+                        "type": "string",
+                        "description": "What a new one must be",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Slug of the role to change",
                         "name": "role",
@@ -55,6 +65,12 @@
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/internal_api.accessCheckJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "another kind",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "403": {
@@ -251,7 +267,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems.",
+                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems. A field that neither of the two has is refused.",
                 "consumes": [
                     "application/json"
                 ],
@@ -282,7 +298,7 @@
                         }
                     },
                     "400": {
-                        "description": "no name, ttl_seconds too short, or problems in the document",
+                        "description": "no name, ttl_seconds too short, an unknown field, or problems in the document",
                         "schema": {
                             "$ref": "#/definitions/internal_api.problemsJSON"
                         }
@@ -1566,6 +1582,12 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "a token for chosen projects",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -1674,7 +1696,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -39765,15 +39787,10 @@
                 "date",
                 "git_repo",
                 "goroutines",
-                "host_count",
-                "live_host_count",
-                "live_session_count",
                 "mem_alloc_bytes",
                 "public_addr",
-                "session_count",
                 "started_at",
                 "started_at_unix",
-                "total_session_count",
                 "version"
             ],
             "properties": {
@@ -39811,7 +39828,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {

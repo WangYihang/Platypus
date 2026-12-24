@@ -30,8 +30,13 @@ func RoleDocument(r *storage.Role) accessdoc.Document {
 	}
 }
 
-// NewRoleFromDocument asks for a role as d describes it.
-func NewRoleFromDocument(d accessdoc.Document) *CreateRoleRequest {
+// NewRoleFromDocument asks for a role as doc describes it. A new role needs
+// a proper slug; one that exists keeps what it has.
+func NewRoleFromDocument(doc *accessdoc.Parsed) *CreateRoleRequest {
+	d := doc.Document
+	if d.Slug != "" && !newRoleSlug.MatchString(d.Slug) {
+		doc.Add("/slug", accessdoc.CodeBadSlug, "")
+	}
 	return &CreateRoleRequest{
 		Slug: d.Slug, Name: d.Name, Description: d.Description,
 		IsGlobal: d.IsGlobal, IsProject: d.IsProject, Permissions: d.Permissions,
@@ -57,6 +62,8 @@ type CheckAccessRequest struct {
 	Text    []byte
 	Role    string
 	TokenID string
+	// Kind is what a new one must be, "" for either.
+	Kind string
 }
 
 func (r *CheckAccessRequest) scope() Scope {
@@ -85,7 +92,7 @@ func (s *Service) registerAccessDocuments() {
 }
 
 func (s *Service) checkAccess(ctx context.Context, c *Call, req *CheckAccessRequest) (*AccessCheck, error) {
-	kind := ""
+	kind := req.Kind
 	switch {
 	case req.Role != "":
 		kind = accessdoc.KindRole
@@ -193,11 +200,15 @@ func documentWhere(d accessdoc.Document) []string {
 // checkRole asks what create_role and update_role would say.
 func (s *Service) checkRole(ctx context.Context, caller *Caller, slug string, doc *accessdoc.Parsed, out *AccessCheck) error {
 	edit := EditRoleFromDocument(slug, doc)
+	var created *CreateRoleRequest
+	if slug == "" {
+		created = NewRoleFromDocument(doc)
+	}
 	check := func(perms []string) error {
-		if slug == "" {
-			req := NewRoleFromDocument(doc.Document)
+		if created != nil {
+			req := *created
 			req.Permissions = perms
-			return s.CreateRole.Check(ctx, caller, req)
+			return s.CreateRole.Check(ctx, caller, &req)
 		}
 		req := *edit
 		req.Permissions = &perms

@@ -97,6 +97,10 @@ send a document in place of the fields above; the page has the same under *JSON*
   server saw. Behind a proxy that is not in `--trusted-proxy`, that is the address of
   the proxy, for everyone. Work that has started goes on: a bulk task, a schedule,
   an open tunnel.
+* Ending a token does not end what it scheduled. A
+  [schedule or job](plugins/RESUMABLE_JOBS.md#schedules) belongs to you, and each time a
+  schedule starts its jobs, your own permissions count. The list of schedules shows
+  who made each one.
 
 `POST /api/v1/access/check` says what is wrong with a document and what it would
 change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for
@@ -122,6 +126,8 @@ not sent to the server, so it is in no log.
 
 * The link never chooses the projects, also if the document names them, and it
   creates nothing: a person checks the form and sends it.
+* Nor does it tick a permission for the whole server, such as `admin:users`. The page
+  names those that the link asks for, and a person can tick them.
 * The page says that a link filled it in. Go on only if you know who made the link.
 * If the document has something the server does not know, nothing is filled in.
 

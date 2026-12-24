@@ -12,8 +12,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   changed now, without a new secret. Both are under *Account → Tokens*, and in the
   API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
   /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
-  everywhere, as before. During a rolling update, a server of the version before
-  refuses limited tokens. See
+  everywhere, as before. A limited token also gets no list of your sessions and
+  no counts over all projects from `GET /api/v1/info`. During a rolling update, a
+  server of the version before refuses limited tokens. See
   [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
 - (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
   the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single
@@ -29,7 +30,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**
   *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
   link to the form with the permissions ticked; the link never chooses
-  projects and creates nothing, and the page says that a link filled it in. See
+  projects or permissions for the whole server and creates nothing, and the page says that a link filled it in. See
   [a link that fills in the form](docs/api.md#a-link-that-fills-in-the-form).
 - (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
   /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
@@ -66,6 +67,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `forbidden`. Reading the lists of sessions and tokens still works, and a
   token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
   /api/v1/account/pat/{id}` with its own id.
+
+- (roles) **The slug of a new role has lowercase letters, digits and hyphens
+  only**, so that none looks like another one. Roles you have keep their slugs.
+- (api) **A request for a new token with a field the server does not know is
+  refused** with 400 and the names of the fields; they were ignored. Send only
+  those of the [API guide](docs/api.md). Without `scopes` a token still gets every
+  permission you have.
 
 ### Fixed
 

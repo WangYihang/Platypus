@@ -23,6 +23,10 @@ type Parsed struct {
 	permissions, projects map[string]string
 }
 
+// maxProblems are enough to begin with. A small text can have thousands, and
+// the answer would be many times its size.
+const maxProblems = 100
+
 // Err is the error for the problems, nil without any.
 func (p *Parsed) Err() error {
 	if len(p.Problems) == 0 {
@@ -36,6 +40,9 @@ func (p *Parsed) Err() error {
 func (p *Parsed) Add(path, code, value string) { p.suggest(path, code, value, "") }
 
 func (p *Parsed) suggest(path, code, value, suggestion string) {
+	if len(p.Problems) == maxProblems {
+		return
+	}
 	one := NewProblem(path, code, value)
 	one.Line, one.Suggestion = p.lines[path], suggestion
 	p.Problems = append(p.Problems, one)
@@ -47,16 +54,20 @@ func (p *Parsed) PermissionPath(perm string) string { return p.permissions[perm]
 // ProjectPath is the path of the entry with slug.
 func (p *Parsed) ProjectPath(slug string) string { return p.projects[slug] }
 
-// Is reports whether body is meant as a document rather than as the request
-// of today, which has other fields. A field written wrongly counts as well,
-// so that a limit is never taken for something to ignore.
-func Is(body []byte) bool {
+// Is reports whether body is meant as a document of kind rather than as the
+// request of today, which has other fields. A field written wrongly counts as
+// well, so that a limit is never taken for something to ignore.
+func Is(body []byte, kind string) bool {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(body, &fields) != nil {
 		return false
 	}
+	own := []string{"version", "kind", "projects", "hosts", "addresses", "expires_in_days"}
+	if kind == KindToken {
+		own = append(own, "permissions") // today's request has scopes; a role has permissions in both
+	}
 	for name := range fields {
-		for _, own := range []string{"version", "kind", "projects", "hosts", "addresses", "expires_in_days"} {
+		for _, own := range own {
 			if strings.EqualFold(name, own) {
 				return true
 			}
@@ -94,10 +105,11 @@ func Parse(text []byte, kind string, perms []string) *Parsed {
 
 // member reads one field.
 func (p *Parsed) member(m member, seen map[string]bool) {
+	path := pointer("", m.name)
 	if m.name == "$schema" {
+		p.readText(path, m.value)
 		return
 	}
-	path := pointer("", m.name)
 	i := slices.IndexFunc(fields, func(f field) bool { return f.name == m.name && f.in(p.Document.Kind) })
 	switch {
 	case i < 0:
@@ -196,13 +208,20 @@ func text(raw json.RawMessage) (string, bool) {
 	return s, true
 }
 
-// readText reads a string without control characters.
+// hidden are characters that show nothing or turn the text around them, so
+// that a name looks like another one. The two joiners are of ordinary text.
+func hidden(r rune) bool {
+	const nonJoiner, joiner = '\u200c', '\u200d'
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) && !strings.ContainsRune("\n\t", r) && r != nonJoiner && r != joiner
+}
+
+// readText reads a string without hidden characters.
 func (p *Parsed) readText(path string, raw json.RawMessage) (string, bool) {
 	s, ok := text(raw)
 	switch {
 	case !ok:
 		p.Add(path, CodeWrongType, "text")
-	case strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
+	case strings.ContainsFunc(s, hidden):
 		p.Add(path, CodeBadText, "")
 		ok = false
 	}

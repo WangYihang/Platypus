@@ -233,3 +233,24 @@ func TestCache_InvalidateMatching(t *testing.T) {
 		t.Fatalf("wrong entries left: len=%d", c.Len())
 	}
 }
+
+// What was read before an invalidation, of whatever kind, is not kept after it.
+func TestCache_PutSince(t *testing.T) {
+	c := optoken.NewCache(8, time.Hour)
+	for name, invalidate := range map[string]func(){
+		"one":      func() { c.Invalidate("a") },
+		"matching": func() { c.InvalidateMatching(func(*optoken.Verified) bool { return false }) },
+		"all":      c.InvalidateAll,
+	} {
+		gen := c.Generation()
+		invalidate()
+		c.PutSince(gen, "a", sample("a"))
+		if _, ok := c.Get("a"); ok {
+			t.Errorf("%s: an older read was kept", name)
+		}
+	}
+	c.PutSince(c.Generation(), "a", sample("a"))
+	if _, ok := c.Get("a"); !ok {
+		t.Error("nothing was invalidated, and yet it is not there")
+	}
+}

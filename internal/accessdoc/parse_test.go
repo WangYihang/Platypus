@@ -112,6 +112,9 @@ func TestParseRefuses(t *testing.T) {
 		{"text as bool", role, `false`, `"no"`, "6 wrong_type true or false"},
 		{"nowhere", role, `true`, `false`, "0 nowhere "},
 		{"control character", role, `"Deployer"`, `"a\u0000"`, "5 bad_text "},
+		{"text turned around", role, `"Deployer"`, `"\u202enimda"`, "5 bad_text "},
+		{"invisible character", role, `"Deployer"`, `"Admin\u200b"`, "5 bad_text "},
+		{"schema", role, `"version": 1`, `"version": 1, "$schema": 5`, "2 wrong_type text"},
 		{"comma", role, `1,`, `1`, "3 syntax invalid character '\"' after object key:value pair"},
 		{"two documents", role, "]\n}", "]\n}\n{}", "10 syntax invalid character '{' after top-level value"},
 		{"cut off", role, "]\n}", "]", "8 syntax unexpected end of JSON input"},
@@ -181,6 +184,13 @@ func TestSchema(t *testing.T) {
 	}
 }
 
+func TestParseStopsCounting(t *testing.T) {
+	text := strings.Replace(token, `"files:read"`, strings.Repeat(`"x:y",`, 5000)+`"files:read"`, 1)
+	if n := len(accessdoc.Parse([]byte(text), "", perms).Problems); n != 100 {
+		t.Errorf("%d problems", n)
+	}
+}
+
 func TestIs(t *testing.T) {
 	for text, want := range map[string]bool{
 		role: true, token: true,
@@ -190,9 +200,13 @@ func TestIs(t *testing.T) {
 		`{"Version":1,"name":"ci"}`: true, `{"name":"ci","projects":["web"]}`: true, `{"name":"ci","Projects":["web"]}`: true,
 		`{"name":"ci"`: false, `[]`: false, ``: false,
 	} {
-		if got := accessdoc.Is([]byte(text)); got != want {
+		if got := accessdoc.Is([]byte(text), accessdoc.KindRole); got != want {
 			t.Errorf("%s: %v", text, got)
 		}
+	}
+	// A token has scopes in the other body, so permissions are of a document.
+	if !accessdoc.Is([]byte(`{"name":"ci","permissions":["hosts:read"]}`), accessdoc.KindToken) {
+		t.Error("a token without version and kind is taken for the other body")
 	}
 }
 

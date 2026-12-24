@@ -10,8 +10,8 @@ export type AccessProblem = api.DocProblem;
 export type AccessLevel = api.AccessLevel;
 export type AccessLevels = api.AccessLevelsJSON;
 
-/** What a document would change; without it, a new role or token. */
-export type AccessTargetQuery = { role: string } | { token: string } | undefined;
+/** What a document would change, or the kind of something new. */
+export type AccessTargetQuery = { role: string } | { token: string } | { kind: "role" | "token" };
 
 export function getAccessLevels(): Promise<AccessLevels> {
     return authJSON<AccessLevels>("/api/v1/access/levels");
@@ -19,8 +19,7 @@ export function getAccessLevels(): Promise<AccessLevels> {
 
 /** checkAccess says what is wrong with a document and what it would change. */
 export function checkAccess(text: string, target: AccessTargetQuery): Promise<AccessCheck> {
-    const query = target ? `?${new URLSearchParams(target).toString()}` : "";
-    return authJSON<AccessCheck>(`/api/v1/access/check${query}`, documentRequest("POST", text));
+    return authJSON<AccessCheck>(`/api/v1/access/check?${new URLSearchParams(target).toString()}`, documentRequest("POST", text));
 }
 
 export const getRoleDocument = (slug: string) => read<api.RoleDetail>(rolePath(slug));

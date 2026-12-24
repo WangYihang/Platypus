@@ -272,6 +272,7 @@ type authSessionItem struct {
 // @Tags        auth
 // @Produce     json
 // @Success     200 {object} object{sessions=[]authSessionItem}
+// @Failure     403 {object} deniedJSON "a token for chosen projects"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/sessions [get]
 func (h *AuthHandler) ListSessions(c *gin.Context) {

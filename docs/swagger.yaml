@@ -13466,7 +13466,7 @@ definitions:
         type: string
       session_count:
         description: |-
-          Counts.
+          Counts over all projects, absent for a token for chosen projects.
 
           SessionCount stays as the legacy "live agent count" alias for
           backwards-compat with older clients; new fields are
@@ -13489,15 +13489,10 @@ definitions:
     - date
     - git_repo
     - goroutines
-    - host_count
-    - live_host_count
-    - live_session_count
     - mem_alloc_bytes
     - public_addr
-    - session_count
     - started_at
     - started_at_unix
-    - total_session_count
     - version
     type: object
   internal_api.setHostNoteBody:
@@ -14578,6 +14573,13 @@ paths:
         token a signed-in session.
       operationId: check_access_document
       parameters:
+      - description: What a new one must be
+        enum:
+        - role
+        - token
+        in: query
+        name: kind
+        type: string
       - description: Slug of the role to change
         in: query
         name: role
@@ -14599,6 +14601,10 @@ paths:
           description: OK
           schema:
             $ref: '#/definitions/internal_api.accessCheckJSON'
+        "400":
+          description: another kind
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "403":
           description: the caller could not save any such document
           schema:
@@ -14738,7 +14744,7 @@ paths:
 
         The body can also be a document of kind token, which can limit it to chosen
         projects: see /api/v1/access/schema.json. A mistake in it is answered with
-        problems.
+        problems. A field that neither of the two has is refused.
       operationId: issue_pat
       parameters:
       - description: The token
@@ -14755,7 +14761,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueAccountPATResponse'
         "400":
-          description: no name, ttl_seconds too short, or problems in the document
+          description: no name, ttl_seconds too short, an unknown field, or problems
+            in the document
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
@@ -15619,6 +15626,10 @@ paths:
                   $ref: '#/definitions/internal_api.authSessionItem'
                 type: array
             type: object
+        "403":
+          description: a token for chosen projects
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: List where you are signed in
@@ -15693,7 +15704,8 @@ paths:
     get:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
-        host/session counts. Intended for 1 Hz status-bar polling.
+        host/session counts, which a token for chosen projects does not get. Intended
+        for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json

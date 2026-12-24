@@ -5885,25 +5885,25 @@ export interface ServerInfoResponse {
     git_repo: string;
     /** Runtime stats — sampled per request. */
     goroutines: number;
-    host_count: number;
-    live_host_count: number;
-    live_session_count: number;
+    host_count?: number;
+    live_host_count?: number;
+    live_session_count?: number;
     mem_alloc_bytes: number;
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts.
+     * Counts over all projects, absent for a token for chosen projects.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
      * LiveSessionCount / TotalSessionCount and HostCount /
      * LiveHostCount.
      */
-    session_count: number;
+    session_count?: number;
     /** Process lifetime. */
     started_at: string;
     started_at_unix: number;
-    total_session_count: number;
+    total_session_count?: number;
     /** Build metadata. */
     version: string;
 }

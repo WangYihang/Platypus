@@ -209,11 +209,18 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	return &NewPAT{Token: plaintext, PAT: rows[0]}, nil
 }
 
+// seesPAT: a token for chosen projects sees itself only, as the others have
+// the names of other projects.
+func seesPAT(c *Call, p *storage.PAT) bool {
+	return !c.Caller.Limited() || p.TokenID == c.Caller.TokenID
+}
+
 func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (*PATs, error) {
 	pats, err := s.db.AuthTokens().ListPATsForUser(ctx, c.Caller.UserID, req.IncludeRevoked)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pats", Err: err}
 	}
+	pats = slices.DeleteFunc(pats, func(p *storage.PAT) bool { return !seesPAT(c, p) })
 	rows, err := s.patRows(ctx, pats...)
 	if err != nil {
 		return nil, err
@@ -223,6 +230,9 @@ func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (
 
 func (s *Service) getPAT(ctx context.Context, c *Call, _ *PATRequest) (*PATRow, error) {
 	pat, _ := c.Object.(*storage.PAT)
+	if !seesPAT(c, pat) {
+		return nil, Errorf(apierror.CodeNotFound, "%s not found", PersonalPAT)
+	}
 	rows, err := s.patRows(ctx, pat)
 	if err != nil {
 		return nil, err

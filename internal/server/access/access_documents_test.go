@@ -144,6 +144,101 @@ func TestTokenDocuments(t *testing.T) {
 	}
 }
 
+// A document that is broken or has no head is refused: as the other body it
+// would make a token or role without the limits it has.
+func TestBrokenDocuments(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	doc := tokenText(`["here"]`, `["hosts:read"]`)
+	for _, text := range []string{doc + "}", doc + ",", `{"name":"x"}` + doc, `{"name":"x","permissions":["hosts:read"]}`} {
+		if w := s.do(http.MethodPost, "/api/v1/account/pat", root, text); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", text, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/admin/roles", root, roleText("x", `["hosts:read"]`)+"}"); w.Code != http.StatusBadRequest {
+		t.Errorf("role: %d %s", w.Code, w.Body)
+	}
+}
+
+// A field that the plain body does not have may be meant as a limit.
+func TestTokenWithUnknownFields(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	for text, want := range map[string]string{
+		`{"name":"x","project":["here"],"Scope":["hosts:read"]}`:                               `unknown fields: [\"Scope\" \"project\"]`,
+		`{"name":"x","description":"d","Scopes":["hosts:read"],"ttl_seconds":3600,"mcp":true}`: "",
+	} {
+		w := s.do(http.MethodPost, "/api/v1/account/pat", root, text)
+		if want == "" && w.Code != http.StatusCreated || want != "" && (w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), want)) {
+			t.Errorf("%s: %d %s", text, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/account/pat", s.token(t, s.root.ID, "hosts:read"), `{"nme":"x"}`); w.Code != http.StatusForbidden {
+		t.Errorf("a token: %d %s", w.Code, w.Body)
+	}
+}
+
+// The page of the tokens reads the scopes as a list, also those of an old
+// token without any.
+func TestTokenWithoutScopesInTheList(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	s.token(t, s.root.ID, "hosts:read")
+	must(t, discard(s.db.ExecContext(t.Context(), `UPDATE auth_tokens SET scopes = '', scopes_enforced = 0 WHERE kind = 'pat'`)))
+	if w := s.do(http.MethodGet, "/api/v1/account/pat", root, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"scopes":[]`) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
+// The page of the tokens takes no role, and the check says so.
+func TestCheckOfOneKind(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	text := roleText("x", `["hosts:read"]`)
+	for kind, want := range map[string]string{"": "", "role": "", "token": "wrong_kind token"} {
+		w := s.do(http.MethodPost, "/api/v1/access/check?kind="+kind, root, text)
+		var answer checkAnswer
+		must(t, json.Unmarshal(w.Body.Bytes(), &answer))
+		if w.Code != http.StatusOK || answer.codes() != want {
+			t.Errorf("%q: %d %s", kind, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/access/check?kind=host", root, text); w.Code != http.StatusBadRequest {
+		t.Errorf("no such kind: %d %s", w.Code, w.Body)
+	}
+}
+
+// The slug of a new role cannot look like another one; a role that has such a
+// slug already can still be changed.
+func TestRoleSlugs(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	for _, slug := range []string{"\u0430dmin", "Web", "a b", "a_b", "a/b"} {
+		s.runDocument(t, documentCase{name: slug, token: root, text: roleText(slug, `["hosts:read"]`), problems: "bad_slug", code: http.StatusBadRequest})
+		if w := s.do(http.MethodPost, "/api/v1/admin/roles", root, `{"slug":"`+slug+`","name":"x","is_project":true}`); w.Code != http.StatusBadRequest {
+			t.Errorf("%s, the other body: %d %s", slug, w.Code, w.Body)
+		}
+	}
+	s.runDocument(t, documentCase{name: "new", token: root, text: roleText("web-2", `["hosts:read"]`), code: http.StatusCreated})
+	s.role(t, "web_old", "hosts:read")
+	s.runDocument(t, documentCase{name: "old", token: root, target: "web_old", text: roleText("web_old", `["files:read"]`), code: http.StatusOK})
+}
+
+// PATCH takes single fields; a document there would lose what it limits.
+func TestPatchTakesNoDocument(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	s.role(t, "deployer", "hosts:read")
+	const path = "/api/v1/admin/roles/deployer"
+	limited := strings.Replace(roleText("deployer", `["files:read"]`), `}`, `,"hosts":{"tags":["role=web"]}}`, 1)
+	if w := s.do(http.MethodPatch, path, root, limited); w.Code != http.StatusBadRequest {
+		t.Errorf("a document: %d %s", w.Code, w.Body)
+	}
+	if w := s.do(http.MethodPatch, path, root, `{"permissions":["files:write"]}`); w.Code != http.StatusOK {
+		t.Errorf("a field: %d %s", w.Code, w.Body)
+	}
+}
+
 func roleText(slug, permissions string) string {
 	return `{"version":1,"kind":"role","slug":"` + slug + `","name":"` + slug + `","is_global":true,"is_project":true,"permissions":` + permissions + `}`
 }

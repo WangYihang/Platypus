@@ -125,6 +125,17 @@ func (m Mark) Put(hash []byte) []byte { return append([]byte(m), hash...) }
 // Off is the Hash that Put marked.
 func (m Mark) Off(marked []byte) []byte { return bytes.TrimPrefix(marked, []byte(m)) }
 
+// Unmark takes off any mark that this server knows, from what cannot begin
+// with the letter of one itself.
+func Unmark(marked []byte) []byte {
+	for _, m := range []Mark{inProjects, fromAddresses} {
+		if bytes.HasPrefix(marked, []byte(m)) {
+			return m.Off(marked)
+		}
+	}
+	return marked
+}
+
 // Matches compares a presented secret with the stored hash of a token that
 // has the mark.
 func Matches(secret, stored []byte, mark Mark) bool {

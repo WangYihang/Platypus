@@ -71,6 +71,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 		return p, "success", nil
 	}
 
+	gen := v.cache.Generation()
 	verified, reason, err := v.db.AuthTokens().Verify(ctx, id, secret, kind, now)
 	if err != nil {
 		return nil, "", err
@@ -91,7 +92,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 		}
 	}
 
-	v.cache.Put(id, verified)
+	v.cache.PutSince(gen, id, verified)
 
 	// last_used_* update runs detached so it never blocks the
 	// request hot path. Sessions also need their idle window
