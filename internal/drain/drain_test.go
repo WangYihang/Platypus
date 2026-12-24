@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -94,11 +95,31 @@ func TestShutdownCutsLongStreamsAtTheGrace(t *testing.T) {
 	}
 }
 
+// After a restore the database is closed once Shutdown returns.
+func TestShutdownWaitsForTheWorkOfTheLinks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, start := New(), time.Now()
+		end := s.TrackLink()
+		s.Shutdown(t.Context(), Plan{Handover: func(context.Context, time.Time) {
+			time.AfterFunc(time.Second, end)
+		}})
+		if d := time.Since(start); d < time.Second || d >= linkWait {
+			t.Errorf("Shutdown took %s; the work of a link took 1s", d)
+		}
+		s, start = New(), time.Now()
+		s.TrackLink()
+		if s.Shutdown(t.Context(), Plan{}); time.Since(start) != linkWait {
+			t.Errorf("Shutdown took %s for work that does not end", time.Since(start))
+		}
+	})
+}
+
 func TestNilStateNeverDrains(t *testing.T) {
 	var s *State
 	s.Begin()
 	s.Expire()
 	s.Track()()
+	s.TrackLink()()
 	if s.Draining() || s.IsExpired() || FromContext(context.Background()) != nil {
 		t.Fatal("a nil State drains")
 	}

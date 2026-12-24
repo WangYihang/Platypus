@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -85,6 +86,7 @@ const hostHeartbeatInterval = 20 * time.Second
 // link service (displacing a stale one), the host's bookkeeping and the
 // streams the agent opens. ctx ends with the request.
 func (l *AgentLink) Serve(ctx context.Context, conn net.Conn, peer AgentLinkPeer) {
+	defer drain.FromContext(ctx).TrackLink()()
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	sess, err := link.NewServerSession(conn)
 	if err != nil {
@@ -154,13 +156,17 @@ func (t turns) take(ctx context.Context, do func()) bool {
 // returns the function that ends it.
 func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session, peer AgentLinkPeer) func() {
 	linkCtx, endLink := context.WithCancel(ctx)
+	dr := drain.FromContext(ctx)
+	connected, told := dr.TrackLink(), dr.TrackLink()
 	go func() {
+		defer connected()
 		_ = log.Guard("the work after an agent's connect", func() error {
 			l.afterConnect(linkCtx, sess)
 			return nil
 		})
 	}()
 	go func() {
+		defer told()
 		_ = log.Guard("the hosts that carry others", func() error {
 			l.tellRelayHosts(linkCtx, sess, peer.ClientIP)
 			return nil
