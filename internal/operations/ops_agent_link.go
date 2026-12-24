@@ -61,7 +61,8 @@ type AgentLink struct {
 	// operations the link runs on its behalf (renew_agent_cert).
 	caller *Caller
 	// cert is the DER certificate the link was let in with.
-	cert []byte
+	cert  []byte
+	relay *link.HelloRelay
 }
 
 // AgentLinkPeer is the connection an agent link arrived on.
@@ -156,6 +157,12 @@ func (l *AgentLink) startHostBookkeeping(ctx context.Context, sess *link.Session
 	go func() {
 		_ = log.Guard("the work after an agent's connect", func() error {
 			l.afterConnect(linkCtx, sess)
+			return nil
+		})
+	}()
+	go func() {
+		_ = log.Guard("the hosts that carry others", func() error {
+			l.tellRelayHosts(linkCtx, sess, peer.ClientIP)
 			return nil
 		})
 	}()

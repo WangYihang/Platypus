@@ -437,7 +437,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -472,7 +472,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
     params?: Params;
     scope?: AlertScope;
 }
@@ -493,7 +493,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -557,7 +557,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -3247,6 +3247,11 @@ export interface HostPlacesResult {
     unknown: HostCount;
 }
 
+export interface HostRelayRequest {
+    /** Never: the host carries nobody. */
+    never: boolean;
+}
+
 export interface HostReport {
     alerts?: ReportListAlertView;
     autostart?: ReportListReportEntry;
@@ -3953,6 +3958,14 @@ export interface InstallSystemRequest {
     version: string;
 }
 
+export interface InstallThroughHost {
+    /** host:port, to be reached from the new host */
+    address: string;
+    command: string;
+    host_id: string;
+    hostname: string;
+}
+
 export interface InstallTrustResponse {
     server_key: string;
     tls_ca_pem?: string;
@@ -4291,6 +4304,17 @@ export interface IssueInstallResponse {
     server_endpoint: string;
     target_arch?: string;
     target_os?: string;
+    /**
+     * ThroughExpiresAt is when the link expires, an hour after it was made at
+     * the latest.
+     */
+    through_expires_at?: string;
+    /**
+     * ThroughHosts are for a host that does not reach the server itself:
+     * one command for each address of a host that carries others. Empty
+     * where that is off, and for Windows.
+     */
+    through_hosts?: InstallThroughHost[];
     uses: number;
 }
 
@@ -5442,6 +5466,20 @@ export interface RefreshHistoryResult {
      * denied (#512). Also in the status's warnings.
      */
     warnings?: string[];
+}
+
+export interface RelayPolicy {
+    enabled: boolean;
+    /** NeverHosts are the ids of the hosts marked to carry nobody. */
+    never_hosts: string[];
+    /** RefusingHosts are those whose agent was started with --no-relay. */
+    refusing_hosts: string[];
+    /** ServerEnabled is the switch of the server. */
+    server_enabled: boolean;
+}
+
+export interface RelayPolicyRequest {
+    enabled: boolean;
 }
 
 export interface Remote {
@@ -6654,6 +6692,7 @@ export interface Tool {
 export interface TopologyLink {
     a: string;
     b: string;
+    /** RTTNs is from B to the server and back, also if A is a host between. */
     rtt_ns?: number;
     up: boolean;
 }

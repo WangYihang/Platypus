@@ -2793,6 +2793,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -2910,6 +2911,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -7933,6 +7935,29 @@ definitions:
     required:
     - recorded
     type: object
+  github_com_WangYihang_Platypus_internal_operations.RelayPolicy:
+    properties:
+      enabled:
+        type: boolean
+      never_hosts:
+        description: NeverHosts are the ids of the hosts marked to carry nobody.
+        items:
+          type: string
+        type: array
+      refusing_hosts:
+        description: RefusingHosts are those whose agent was started with --no-relay.
+        items:
+          type: string
+        type: array
+      server_enabled:
+        description: ServerEnabled is the switch of the server.
+        type: boolean
+    required:
+    - enabled
+    - never_hosts
+    - refusing_hosts
+    - server_enabled
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RemovedHost:
     properties:
       agent:
@@ -10419,6 +10444,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -10459,6 +10485,7 @@ definitions:
         - finding_new
         - login_failures
         - host_offline
+        - host_indirect
         - usage_high
         - host_health
         - service_failed
@@ -12050,6 +12077,14 @@ definitions:
     - entries
     - forwarding
     type: object
+  internal_api.hostRelayRequest:
+    properties:
+      never:
+        description: 'Never: the host carries nobody.'
+        type: boolean
+    required:
+    - never
+    type: object
   internal_api.hostResponse:
     properties:
       agent_id:
@@ -12590,6 +12625,23 @@ definitions:
     - plugin_id
     - version
     type: object
+  internal_api.installThroughHost:
+    properties:
+      address:
+        description: host:port, to be reached from the new host
+        type: string
+      command:
+        type: string
+      host_id:
+        type: string
+      hostname:
+        type: string
+    required:
+    - address
+    - command
+    - host_id
+    - hostname
+    type: object
   internal_api.installTrustResponse:
     properties:
       server_key:
@@ -12822,6 +12874,19 @@ definitions:
         type: string
       target_os:
         type: string
+      through_expires_at:
+        description: |-
+          ThroughExpiresAt is when the link expires, an hour after it was made at
+          the latest.
+        type: string
+      through_hosts:
+        description: |-
+          ThroughHosts are for a host that does not reach the server itself:
+          one command for each address of a host that carries others. Empty
+          where that is off, and for Windows.
+        items:
+          $ref: '#/definitions/internal_api.installThroughHost'
+        type: array
       uses:
         type: integer
     required:
@@ -13590,6 +13655,13 @@ definitions:
       per_auditor_timeout_ms:
         type: integer
     type: object
+  internal_api.relayPolicyRequest:
+    properties:
+      enabled:
+        type: boolean
+    required:
+    - enabled
+    type: object
   internal_api.replaceHostRequest:
     properties:
       reason:
@@ -14058,6 +14130,7 @@ definitions:
       b:
         type: string
       rtt_ns:
+        description: RTTNs is from B to the server and back, also if A is a host between.
         type: integer
       up:
         type: boolean
@@ -20310,8 +20383,8 @@ paths:
         name: severity
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
-          finding_new, login_failures, host_offline, usage_high, host_health, service_failed,
-          backup_problem, oom_kill, item_new, file_changed, machine_changed'
+          finding_new, login_failures, host_offline, host_indirect, usage_high, host_health,
+          service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed'
         in: query
         name: kind
         type: string
@@ -24836,6 +24909,51 @@ paths:
       security:
       - BearerAuth: []
       summary: Reject a host
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/relay:
+    put:
+      consumes:
+      - application/json
+      description: |-
+        A host marked with never carries nobody, whatever the project says. It may
+        still reach the server through others. Needs projects:settings.
+      operationId: set_host_relay
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host id
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: The mark
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.hostRelayRequest'
+      responses:
+        "204":
+          description: stored
+        "400":
+          description: no mark in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Say whether a host carries the connections of others
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/{hid}/remove:
@@ -29382,6 +29500,74 @@ paths:
       tags:
       - recordings
       x-web-ui: true
+  /api/v1/projects/{pid}/relay_policy:
+    get:
+      description: Needs projects:read. It works only while the server's switch is
+        on too.
+      operationId: get_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Whether hosts of a project reach the server through others
+      tags:
+      - projects
+    put:
+      consumes:
+      - application/json
+      description: Switching it off cuts off the hosts that need others. Needs projects:settings.
+      operationId: set_relay_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: The switch
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.relayPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy'
+        "400":
+          description: no switch in the body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Let hosts of a project reach the server through others
+      tags:
+      - projects
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-

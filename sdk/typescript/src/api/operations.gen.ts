@@ -1227,6 +1227,14 @@ export class Operations {
     }
 
     /**
+     * Whether hosts of a project reach the server through others
+     * Needs projects:read. It works only while the server's switch is on too.
+     */
+    getRelayPolicy(pid: string): Promise<t.RelayPolicy> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/relay_policy`);
+    }
+
+    /**
      * Get a resumable plugin job with its latest result
      * Without inventory:history the request of a job that runs a command is
      * shortened.
@@ -2672,6 +2680,15 @@ export class Operations {
     }
 
     /**
+     * Say whether a host carries the connections of others
+     * A host marked with never carries nobody, whatever the project says. It may
+     * still reach the server through others. Needs projects:settings.
+     */
+    setHostRelay(pid: string, hid: string, body: t.HostRelayRequest): Promise<void> {
+        return this.#http.none("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/relay`, { body });
+    }
+
+    /**
      * Add or update a host tag
      * Adds a tag, or replaces the value of an existing key. Needs
      * hosts:annotate. A key is a short label (letters, digits and - _ . : /);
@@ -2688,6 +2705,14 @@ export class Operations {
      */
     setInventoryPolicy(pid: string, body: t.SetInventoryPolicyRequest): Promise<t.InventoryPolicyView> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/policy`, { body });
+    }
+
+    /**
+     * Let hosts of a project reach the server through others
+     * Switching it off cuts off the hosts that need others. Needs projects:settings.
+     */
+    setRelayPolicy(pid: string, body: t.RelayPolicyRequest): Promise<t.RelayPolicy> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/relay_policy`, { body });
     }
 
     /**
@@ -3381,7 +3406,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;

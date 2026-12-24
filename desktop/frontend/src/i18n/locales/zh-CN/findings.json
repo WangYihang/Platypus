@@ -1195,6 +1195,9 @@
         "cpu_busy": {
             "text": "CPU 占用 {{percent}}%"
         },
+        "direct_again": {
+            "text": "主机重新直接连接到服务端了。"
+        },
         "disk_full": {
             "text": "磁盘 {{disk}} 已用 {{percent}}%"
         },
@@ -1257,6 +1260,12 @@
         },
         "incomplete_why": {
             "text": "上次采集不完整：{{reason}}"
+        },
+        "indirect": {
+            "text": "主机不能直接连接服务端"
+        },
+        "indirect_through": {
+            "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
         },
         "item_new": {
             "text": "新增：{{name}}"
@@ -1326,6 +1335,9 @@
         },
         "offline": {
             "text": "主机离线"
+        },
+        "offline_behind": {
+            "text": "经由它连接、也一起离线的主机：{{count}} 台。"
         },
         "oom_container_limit": {
             "text": "它达到了容器的内存上限。"

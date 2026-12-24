@@ -219,7 +219,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -244,6 +244,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// because SessionsV2Handler also depends on it for
 	// project-dispatch.
 	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, caPool.ProjectCAFn(), linkKeys.Resolve).
+		WithSettings(settingsReg).
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
@@ -440,6 +441,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
+	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -450,6 +452,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
+			Hosts: db.Relay(),
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})

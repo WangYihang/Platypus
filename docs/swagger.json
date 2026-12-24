@@ -7600,7 +7600,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -14567,6 +14567,72 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/relay": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A host marked with never carries nobody, whatever the project says. It may\nstill reach the server through others. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Say whether a host carries the connections of others",
+                "operationId": "set_host_relay",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host id",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The mark",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostRelayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "stored"
+                    },
+                    "400": {
+                        "description": "no mark in the body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/remove": {
             "post": {
                 "security": [
@@ -20655,6 +20721,110 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/relay_policy": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs projects:read. It works only while the server's switch is on too.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Whether hosts of a project reach the server through others",
+                "operationId": "get_relay_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Switching it off cuts off the hosts that need others. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Let hosts of a project reach the server through others",
+                "operationId": "set_relay_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.relayPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy"
+                        }
+                    },
+                    "400": {
+                        "description": "no switch in the body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/resumable-job-schedules": {
             "get": {
                 "security": [
@@ -26521,6 +26691,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -26666,6 +26837,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -33303,6 +33475,38 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.RelayPolicy": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "never_hosts",
+                "refusing_hosts",
+                "server_enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "never_hosts": {
+                    "description": "NeverHosts are the ids of the hosts marked to carry nobody.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "refusing_hosts": {
+                    "description": "RefusingHosts are those whose agent was started with --no-relay.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server_enabled": {
+                    "description": "ServerEnabled is the switch of the server.",
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RemovedHost": {
             "type": "object",
             "required": [
@@ -36567,6 +36771,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -36618,6 +36823,7 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
@@ -38764,6 +38970,18 @@
                 }
             }
         },
+        "internal_api.hostRelayRequest": {
+            "type": "object",
+            "required": [
+                "never"
+            ],
+            "properties": {
+                "never": {
+                    "description": "Never: the host carries nobody.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.hostResponse": {
             "type": "object",
             "required": [
@@ -39465,6 +39683,30 @@
                 }
             }
         },
+        "internal_api.installThroughHost": {
+            "type": "object",
+            "required": [
+                "address",
+                "command",
+                "host_id",
+                "hostname"
+            ],
+            "properties": {
+                "address": {
+                    "description": "host:port, to be reached from the new host",
+                    "type": "string"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.installTrustResponse": {
             "type": "object",
             "required": [
@@ -39755,6 +39997,17 @@
                 },
                 "target_os": {
                     "type": "string"
+                },
+                "through_expires_at": {
+                    "description": "ThroughExpiresAt is when the link expires, an hour after it was made at\nthe latest.",
+                    "type": "string"
+                },
+                "through_hosts": {
+                    "description": "ThroughHosts are for a host that does not reach the server itself:\none command for each address of a host that carries others. Empty\nwhere that is off, and for Windows.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installThroughHost"
+                    }
                 },
                 "uses": {
                     "type": "integer"
@@ -40783,6 +41036,17 @@
                 }
             }
         },
+        "internal_api.relayPolicyRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.replaceHostRequest": {
             "type": "object",
             "required": [
@@ -41419,6 +41683,7 @@
                     "type": "string"
                 },
                 "rtt_ns": {
+                    "description": "RTTNs is from B to the server and back, also if A is a host between.",
                     "type": "integer"
                 },
                 "up": {

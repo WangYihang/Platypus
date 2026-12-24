@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -32,6 +33,8 @@ type InstallTokensHandler struct {
 	// answers for the hostnames it allows.
 	allowHost func(string) bool
 
+	settings *settings.Registry
+
 	// dist has the platforms that agents can be installed on, nil for none.
 	dist *core.Distributor
 }
@@ -49,7 +52,15 @@ func NewInstallTokensHandler(db *storage.DB, enroll *enrollment.Service, distrib
 
 // newOps builds the operations with the handler's current settings.
 func (h *InstallTokensHandler) newOps() *operations.Service {
-	return operations.New(operations.Deps{DB: h.db, Enrollment: h.enroll, AgentHostAllowed: h.allowHost})
+	return operations.New(operations.Deps{DB: h.db, Enrollment: h.enroll, AgentHostAllowed: h.allowHost, Settings: h.settings})
+}
+
+// WithSettings gives install commands a way through other hosts, where the
+// server has that switched on.
+func (h *InstallTokensHandler) WithSettings(reg *settings.Registry) *InstallTokensHandler {
+	h.settings = reg
+	h.ops = h.newOps()
+	return h
 }
 
 // WithAllowedHosts makes Issue refuse a server_endpoint whose host the
@@ -134,6 +145,21 @@ type issueInstallResponse struct {
 	// token underneath — choosing the script path or the bundle
 	// path consumes it identically.
 	BundleURL string `json:"bundle_url"`
+	// ThroughHosts are for a host that does not reach the server itself:
+	// one command for each address of a host that carries others. Empty
+	// where that is off, and for Windows.
+	ThroughHosts []installThroughHost `json:"through_hosts,omitempty"`
+	// ThroughExpiresAt is when the link expires, an hour after it was made at
+	// the latest.
+	ThroughExpiresAt *time.Time `json:"through_expires_at,omitempty"`
+}
+
+// installThroughHost is an install command that goes through a managed host.
+type installThroughHost struct {
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+	Address  string `json:"address"` // host:port, to be reached from the new host
+	Command  string `json:"command"`
 }
 
 // installListItem is the redacted view. It covers both unused + consumed
@@ -241,7 +267,10 @@ func (h *InstallTokensHandler) Issue(c *gin.Context) {
 
 	scriptInsecure, scriptStrict, scriptDefault, _ := h.renderInstallCommands(res.PlaintextDownloadToken, res.TargetOS)
 	bundleInsecure, bundleStrict, _, _ := h.renderBundleCommands(c.Request.Context(), res.PlaintextDownloadToken, res.TargetOS)
+	through, throughUntil := installThrough(res)
 	c.JSON(http.StatusCreated, issueInstallResponse{
+		ThroughHosts:          through,
+		ThroughExpiresAt:      throughUntil,
 		DownloadID:            res.DownloadID,
 		DownloadToken:         res.PlaintextDownloadToken,
 		ExpiresAt:             res.ExpiresAt,

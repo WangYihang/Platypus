@@ -219,6 +219,7 @@
             "uploads": "上传",
             "metrics": "用量",
             "tunnels": "端口转发",
+            "relay": "经由其他主机连接",
             "backup": "备份",
             "updates": "新版本"
         },
@@ -270,6 +271,7 @@
             "metrics.interval_minutes": "间隔（分钟）",
             "metrics.minutes_retention_days": "详细用量保留时间（天）",
             "metrics.hours_retention_days": "每小时用量保留时间（天）",
+            "relay.enabled": "通过其他主机连接主机",
             "tunnels.enabled": "端口转发",
             "tunnels.max_per_user": "每个用户的隧道数",
             "tunnels.max_per_host": "每台主机的隧道数",
@@ -316,6 +318,7 @@
             "metrics.interval_minutes": "每隔多久记录一次每台主机的 CPU、内存、磁盘和网络用量，最长 60 分钟。0 = 不记录。",
             "metrics.minutes_retention_days": "过了这么多天，每小时只保留一个平均值和一个最大值。0 = 全部永久保留。",
             "metrics.hours_retention_days": "删除早于这么多天的每小时用量。0 = 永久保留。",
+            "relay.enabled": "允许已开启此功能的项目中的主机，为无法连接服务端的主机转接。关闭后，这些主机会离线。",
             "tunnels.enabled": "开启了端口转发的项目，可以通过自己的主机转发到项目允许的目标。关闭后，所有打开的隧道都会结束。",
             "tunnels.max_per_user": "每个用户最多能同时打开多少条隧道。0 = 不限。",
             "tunnels.max_per_host": "通过一台主机最多能同时打开多少条隧道。0 = 不限。",

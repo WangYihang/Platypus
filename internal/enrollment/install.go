@@ -37,6 +37,16 @@ type InstallArtifact struct {
 	TargetOS               string
 	TargetArch             string
 	MaxUses                int
+	// Through is set where a host may enroll through others (#595).
+	Through *InstallThrough
+}
+
+// InstallThrough is how a host that does not reach the server gets there.
+// Like the download token, the ticket is never shown again.
+type InstallThrough struct {
+	Ticket    string
+	ExpiresAt time.Time
+	Gateways  []storage.RelayGateway
 }
 
 // MintInstallArtifactInput groups the admin-supplied knobs. ServerEndpoint

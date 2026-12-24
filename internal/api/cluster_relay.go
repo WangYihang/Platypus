@@ -24,6 +24,11 @@ type ClusterRelay struct {
 	// this replica holds.
 	LogLevel func(projectID string, level logfwd.Level)
 	Tunnels  *operations.Tunnels
+	// Hosts are those that carry others: what changed about them.
+	Hosts interface {
+		OnNotify(others func())
+		NotifyLocal()
+	}
 }
 
 // LogLevelEvent is a project's log-forwarding level change as it
@@ -55,6 +60,10 @@ func WireClusterBus(b cluster.Bus, h ClusterRelay) {
 		h.Tunnels.OnRecheck(func() { b.Publish(cluster.TopicTunnelRecheck, struct{}{}) })
 		b.Subscribe(cluster.TopicTunnelRecheck, func(json.RawMessage) { h.Tunnels.RecheckLocal() })
 		b.OnResync(h.Tunnels.RecheckLocal)
+	}
+	if h.Hosts != nil {
+		h.Hosts.OnNotify(func() { b.Publish(cluster.TopicRelayHosts, struct{}{}) })
+		b.Subscribe(cluster.TopicRelayHosts, func(json.RawMessage) { h.Hosts.NotifyLocal() })
 	}
 	if h.LogLevel != nil {
 		onBus(b, cluster.TopicLogForwardLevel, func(ev LogLevelEvent) { h.LogLevel(ev.ProjectID, ev.Level) })

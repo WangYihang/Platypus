@@ -40,13 +40,6 @@ function trafficByHost({ mesh_nodes }: TopologySnapshot, traffic: TopologyTraffi
     return new Map((traffic?.links ?? []).map((l) => [hosts.get(l.node_id) ?? "", l]));
 }
 
-/** The traffic of a host is that of its link to the server. */
-function trafficOf({ mesh_nodes }: TopologySnapshot, { a, b }: TopologyLink, traffic: Map<string, Traffic>) {
-    const ends = mesh_nodes.filter((n) => n.node_id === a || n.node_id === b);
-    const host = ends.some((n) => n.kind === "self") && ends.find((n) => n.kind === "agent")?.host_id;
-    return host ? traffic.get(host) : undefined;
-}
-
 function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot: TopologySnapshot }) {
     const t = useT();
     const [openHost, setOpenHost] = useState<string | null>(null);
@@ -92,7 +85,9 @@ function Graph({ project, pageScrolls, snapshot }: Required<Props> & { snapshot:
             <LinkDetailPanel
                 link={link}
                 ends={[a ?? server, b ?? server]}
-                traffic={link ? trafficOf(snapshot, link, traffic) : undefined}
+                through={a !== undefined}
+                // What goes through a host is that of the one behind it.
+                traffic={traffic.get(tree.hosts.find((h) => h.link && h.link === link)?.id ?? "")}
                 onClose={() => setOpenLink(null)}
             />
         </>

@@ -162,9 +162,11 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | 到服务端的 HTTPS 连接额外信任的 CA 证书，可以有多个，格式是 base64 编码的 PEM；系统自带的根证书仍然信任。只有服务端（或它前面的代理）使用私有 CA 时才需要。注册时会保存下来。 |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | 与 --tls-ca 相同，但从这个文件读取 PEM。 |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | 保存数据的根目录。默认是 ~/.platypus/agent（以 root 运行时是 /var/lib/platypus）。 |
+| `--enroll-through` | `PLATYPUS_ENROLL_THROUGH` |  | 本机无法直接连接服务端时，经一台已管理的主机注册：`https://join:TICKET@HOST:PORT`，取自安装命令。注册后忽略。 |
 | `--detach` |  |  | 启动后转到后台运行（setsid，父进程变为 init）。安装脚本会自动加上它；默认在前台运行。 |
 | `--self-delete` |  |  | 转到后台后，删除安装时使用的临时程序文件。只对名为 platypus-agent-* 的临时文件有效。 |
 | `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | 不管服务端怎样设置，都不通过这台主机转发端口。 |
+| `--no-relay` | `PLATYPUS_AGENT_NO_RELAY` |  | 不管服务端怎样设置，都不让其他主机经由这台主机连接服务端。它自己仍可以经由其他主机连接。 |
 | `--service` |  |  | 只用于 Windows，需要管理员身份。install：像第一次运行那样注册，然后作为服务 platypus-agent 运行，随 Windows 启动；如果以前手动启动过 agent，会沿用它的身份（见 --data-dir）。remove：删除这个服务和它的数据。 |
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | 在这个地址上提供 Prometheus 的 /metrics、/livez 和 net/http/pprof（/debug/pprof/），使用明文 HTTP。默认关闭。没有设置 --metrics-allow-remote 时，只接受环回地址（127.0.0.1、[::1]、localhost）。 |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | 允许 --metrics-listen 监听非环回地址。这个端口没有任何认证，只能在可信的网络里使用。 |

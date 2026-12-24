@@ -41,6 +41,9 @@ type Backoff struct {
 	Base, Cap time.Duration
 	// Rand returns a uniform value in [0, n); rand.Int64N by default.
 	Rand func(n int64) int64
+	// Wait waits for d before an attempt, or less if that has a reason now.
+	// A timer by default.
+	Wait func(ctx context.Context, d time.Duration)
 
 	mu       sync.Mutex
 	failures int
@@ -104,6 +107,19 @@ func (b *Backoff) after(err error) time.Duration {
 	return b.Next()
 }
 
+func (b *Backoff) wait(ctx context.Context, d time.Duration) {
+	if b.Wait != nil {
+		b.Wait(ctx, d)
+		return
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+	case <-t.C:
+	}
+}
+
 // ReconnectLoop runs connect until it returns a permanent error (see
 // Permanent), which it returns, or ctx ends (it then returns nil: the
 // agent was asked to stop), waiting b.Next() between attempts. connect
@@ -128,12 +144,8 @@ func ReconnectLoop(ctx context.Context, b *Backoff, connect func() (up time.Dura
 			}
 			notify(err, next)
 		}
-		t := time.NewTimer(next)
-		select {
-		case <-ctx.Done():
-			t.Stop()
+		if b.wait(ctx, next); ctx.Err() != nil {
 			return nil
-		case <-t.C:
 		}
 	}
 }

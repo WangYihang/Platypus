@@ -383,6 +383,8 @@ func (e *Engine) Timer(ctx context.Context) error {
 			switch r.Kind {
 			case storage.AlertHostOffline:
 				err = errors.Join(e.returned(ctx, r), e.offline(ctx, r))
+			case storage.AlertHostIndirect:
+				err = e.indirect(ctx, r)
 			case storage.AlertUsageHigh:
 				err = e.usage(ctx, r)
 			case storage.AlertOomKill:
@@ -412,10 +414,13 @@ func (e *Engine) returned(ctx context.Context, r rule) error {
 	return err
 }
 
-// offline is the alert about h.
-func (r rule) offline(h storage.OfflineHost) storage.AlertRaise {
-	a := r.raise(h.ID, h.Name, "", r.Severity, sentence.Of("offline", "Host is offline"),
-		sentence.Of("last_seen", "Last seen %s.", "time", utc(h.LastSeenAt)))
+// offline is the alert about h, and the hosts behind it.
+func (r rule) offline(h storage.OfflineHost, behind int) storage.AlertRaise {
+	detail := sentence.Of("last_seen", "Last seen %s.", "time", utc(h.LastSeenAt))
+	if behind > 0 {
+		detail = detail.And(sentence.Of("offline_behind", "Hosts that reached the server through it and are offline too: %d.", "count", behind))
+	}
+	a := r.raise(h.ID, h.Name, "", r.Severity, sentence.Of("offline", "Host is offline"), detail)
 	a.Once = true
 	return a
 }
@@ -429,6 +434,10 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 	}
 	from := time.UnixMilli(r.ActiveFrom).Add(-onlineWindow)
 	before := now.Add(-time.Duration(r.OfflineMin) * time.Minute)
+	lost, err := lostBehind(ctx, e.db, r, now)
+	if err != nil {
+		return err
+	}
 	for after := ""; ; {
 		hosts, err := e.db.Alerts().OfflineHosts(ctx, r.AlertRule, from, before, after, batch)
 		if err != nil || len(hosts) == 0 {
@@ -436,7 +445,9 @@ func (e *Engine) offline(ctx context.Context, r rule) error {
 		}
 		var changes storage.AlertChanges
 		for _, h := range hosts {
-			changes.Raise = append(changes.Raise, r.offline(h))
+			if lost.with[h.ID] == "" {
+				changes.Raise = append(changes.Raise, r.offline(h, lost.count[h.ID]))
+			}
 		}
 		if err := e.noteChange(r.ProjectID, changes, e.db.Alerts().Apply(ctx, changes, now)); err != nil {
 			return err

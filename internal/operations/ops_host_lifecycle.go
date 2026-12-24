@@ -146,8 +146,10 @@ func (s *Service) rejectHost(ctx context.Context, c *Call, req *HostDecisionRequ
 	return &Done{}, nil
 }
 
-// endHostLinks closes the live links of h's agent on every replica.
+// endHostLinks closes the live links of h's agent on every replica, and has
+// the hosts told that carry others.
 func (s *Service) endHostLinks(h *storage.Host) {
+	s.db.Relay().Notify()
 	if s.links != nil && h != nil && h.AgentID != "" {
 		s.links.RevokeAgent(h.AgentID)
 	}

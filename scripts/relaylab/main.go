@@ -9,8 +9,10 @@
 //	                  "fleets" is experiment 2
 //	relaylab fleet    100 links through one relay over a slow and lossy line,
 //	                  as two kinds of relay
-//	relaylab heal     30 hosts that find their own way over three hops, while
-//	                  hosts, cables and the server fail (experiment 3)
+//	relaylab heal     30 hosts with internal/relay that find their own way over
+//	                  three hops, while hosts, cables and the server fail
+//	                  (experiment 3). CI runs it with -small. Start it with
+//	                  "unshare --net", or the firewall of Docker is in the way
 //
 // The other commands are what these are made of.
 package main

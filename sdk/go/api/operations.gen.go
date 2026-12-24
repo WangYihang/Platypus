@@ -1474,6 +1474,12 @@ func (c *Client) GetRecording(ctx context.Context, pid string, id string) (*Reco
 	return call[RecordingView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id)})
 }
 
+// GetRelayPolicy: Whether hosts of a project reach the server through others
+// Needs projects:read. It works only while the server's switch is on too.
+func (c *Client) GetRelayPolicy(ctx context.Context, pid string) (*RelayPolicy, error) {
+	return call[RelayPolicy](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/relay_policy"})
+}
+
 // GetResumableJob: Get a resumable plugin job with its latest result
 // Without inventory:history the request of a job that runs a command is
 // shortened.
@@ -1767,7 +1773,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -3783,6 +3789,13 @@ func (c *Client) SetHostNote(ctx context.Context, pid string, hid string, body *
 	return call[HostNoteView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/note", body: body})
 }
 
+// SetHostRelay: Say whether a host carries the connections of others
+// A host marked with never carries nobody, whatever the project says. It may
+// still reach the server through others. Needs projects:settings.
+func (c *Client) SetHostRelay(ctx context.Context, pid string, hid string, body *HostRelayRequest) error {
+	return c.none(ctx, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/relay", body: body})
+}
+
 // SetHostTag: Add or update a host tag
 // Adds a tag, or replaces the value of an existing key. Needs
 // hosts:annotate. A key is a short label (letters, digits and - _ . : /);
@@ -3796,6 +3809,12 @@ func (c *Client) SetHostTag(ctx context.Context, pid string, hid string, body *S
 // that the default applies. Needs inventory:policy.
 func (c *Client) SetInventoryPolicy(ctx context.Context, pid string, body *SetInventoryPolicyRequest) (*InventoryPolicyView, error) {
 	return call[InventoryPolicyView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/policy", body: body})
+}
+
+// SetRelayPolicy: Let hosts of a project reach the server through others
+// Switching it off cuts off the hosts that need others. Needs projects:settings.
+func (c *Client) SetRelayPolicy(ctx context.Context, pid string, body *RelayPolicyRequest) (*RelayPolicy, error) {
+	return call[RelayPolicy](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/relay_policy", body: body})
 }
 
 // SetSecondFactor: Turn your second factor on, or change the app

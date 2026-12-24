@@ -35,6 +35,22 @@ func (r *AlertsRepo) ScopeHosts(ctx context.Context, projectID string, scope Ale
 	return scanOfflineHosts(rows)
 }
 
+// ScopeIDs returns the ids of all hosts of the project in scope.
+func (r *AlertsRepo) ScopeIDs(ctx context.Context, projectID string, scope AlertScope) (map[string]bool, error) {
+	q, args := scope.sql()
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT id`+inAlertScope+q, append([]any{projectID}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: ids in scope: %w", err)
+	}
+	ids, err := scanStrings(rows)
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
+}
+
 // CountScopeKeys counts the SSH keys that accounts of hosts in scope
 // accept, a key once per account, and the hosts that have some.
 func (r *AlertsRepo) CountScopeKeys(ctx context.Context, projectID string, scope AlertScope) (keys, hosts int, err error) {

@@ -91,7 +91,7 @@ func newTestHost(t *testing.T, sup supervisor) *testHost {
 	if runtime.GOOS == "windows" {
 		agentLog = "logs/agent.log"
 	}
-	h.write(t, "x", data+"active", data+"server", data+"agent.lock", data+agentLog, data+"server.tmp",
+	h.write(t, "x", data+"active", data+"server", data+"agent.lock", data+agentLog, data+"server.tmp", data+"relay-hosts.json", data+"relay-hosts.json.new",
 		data+id+"/client.key", data+id+"/client.crt", data+id+"/project_ca.crt", data+id+"/server_keys",
 		data+"bin/platypus-agent", data+"bin/platypus-agent.bak", data+"bin/platypus-agent.123.new",
 		data+"plugins/catalog.json", data+"plugins/publishers/k.pub", data+"plugins/uploads/u.json",

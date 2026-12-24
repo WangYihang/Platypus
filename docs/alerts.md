@@ -16,6 +16,7 @@ A rule says what opens an alert. Every project has these thirteen, under *Alerts
 | New security finding (`finding_new`) | a security scan, the SSH audit or the collection of [autostart](inventory/software.md#autostart), [containers](inventory/software.md#containers), [credential files](inventory/access.md#credential-files), [network security](inventory/network.md#network-security), [updates and package trust](inventory/software.md#updates-and-package-trust) or [Git repositories](inventory/software.md#git-repositories) finds a critical or high problem that was not there before, or one becomes that severe | the finding's | yes |
 | Many failed logins (`login_failures`) | 50 logins or more fail on a host within 10 minutes, over all addresses | medium | no |
 | Host offline (`host_offline`) | an approved host has not been seen for 15 minutes | medium | no |
+| Host connected through another (`host_indirect`) | a host has not reached the server directly for 10 minutes, but [through another host](hosts-behind-hosts.md) | low | no |
 | High usage (`usage_high`) | a disk of a host is 90 % full or more for 15 minutes | medium | no |
 | Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
@@ -25,8 +26,11 @@ A rule says what opens an alert. Every project has these thirteen, under *Alerts
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 | Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
 
-Five are off: four because on many hosts they would alert every day, and *Different machine* because VMs that are
-moved or restored can change their hardware on purpose.
+Six are off: four because on many hosts they would alert every day, *Different machine* because VMs that are
+moved or restored can change their hardware on purpose, and *Host connected through another* as that is how it is meant to work.
+
+**Host offline** (`host_offline`) opens one alert for a host that other hosts are connected through and that
+they went offline with. It says how many. If it comes back and they do not, each gets its own.
 
 **High usage** (`usage_high`) can also watch the memory, the CPU, or how much of the time programs
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;

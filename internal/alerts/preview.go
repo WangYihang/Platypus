@@ -92,6 +92,8 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		err = previewProblems(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)
+	case storage.AlertHostIndirect:
+		err = previewIndirect(ctx, db, r, now, out)
 	case storage.AlertUsageHigh:
 		if usageEvery > 0 {
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
@@ -150,13 +152,19 @@ func previewChanges(ctx context.Context, db *storage.DB, r rule, now time.Time, 
 
 func previewOffline(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
 	before := now.Add(-time.Duration(r.OfflineMin) * time.Minute)
+	lost, err := lostBehind(ctx, db, r, now)
+	if err != nil {
+		return err
+	}
 	for after := ""; ; {
 		hosts, err := db.Alerts().OfflineHosts(ctx, r.AlertRule, time.Time{}, before, after, batch)
 		if err != nil || len(hosts) == 0 {
 			return err
 		}
 		for _, h := range hosts {
-			out.add(r.offline(h))
+			if lost.with[h.ID] == "" {
+				out.add(r.offline(h, lost.count[h.ID]))
+			}
 		}
 		after = hosts[len(hosts)-1].ID
 	}

@@ -15,6 +15,8 @@ import { projectHref } from "@/layout/nav";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
+import ThroughHosts from "./ThroughHosts";
+
 interface Props {
     result: IssueInstallResponse | null;
     projectSlug: string;
@@ -123,6 +125,7 @@ export default function IssuedInstallDialog({
                 </label>
             </div>
             <CopyBlock text={tab === "script" ? scriptOneLiner : bundleOneLiner} />
+            {result && <ThroughHosts result={result} />}
         </SecretDialog>
     );
 }

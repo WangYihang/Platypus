@@ -28,6 +28,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/link"
+	ways "github.com/WangYihang/Platypus/internal/relay"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -229,11 +230,24 @@ func (s *labServer) serveHost(w http.ResponseWriter, r *http.Request) {
 func (s *labServer) servePeers(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	all := []string{}
-	for _, at := range s.at {
-		all = append(all, strings.Split(at, ",")...)
+	l := ways.List{Carry: true}
+	for name, at := range s.at {
+		l.Hosts = append(l.Hosts, ways.Host{Name: name, Addrs: strings.Split(at, ",")})
 	}
-	_ = json.NewEncoder(w).Encode(all)
+	_ = json.NewEncoder(w).Encode(l)
+}
+
+func fetchList(ctx context.Context, client *http.Client, server string) (l ways.List, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+server+"/peers", nil)
+	if err != nil {
+		return l, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return l, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return l, json.NewDecoder(resp.Body).Decode(&l)
 }
 
 func (s *labServer) serveRelay(w http.ResponseWriter, r *http.Request, conns chan<- net.Conn) {

@@ -13,7 +13,7 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, terminal.md, transfers.md, port-forwarding.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, api.md]
+    pages: [hosts.md, terminal.md, transfers.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, api.md]
   - title: Host inventory
     zh: 主机资产
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]

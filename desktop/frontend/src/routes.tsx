@@ -58,7 +58,7 @@ const ApprovalsPage = page(() => import("./pages/ApprovalsPage"), "enrollment", 
 const InstallPanel = page(() => import("./pages/enrollment/install/InstallPanel"), "enrollment");
 const PATPanel = page(() => import("./pages/enrollment/tokens/PATPanel"), "enrollment");
 const SettingsShell = page(() => import("./pages/settings/SettingsShell"));
-const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings");
+const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "settings", "host");
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");

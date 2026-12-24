@@ -181,6 +181,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   port forwarding. Tried on Linux; on macOS and Windows not yet. See
   [a whole network, as with a VPN](docs/port-forwarding.md#a-whole-network-as-with-a-vpn).
 
+- (agents) **Hosts behind other hosts** (#595): a host that does not reach the
+  server connects through another host of its project that does, and changes to the
+  next one if that fails. New hosts can be installed that way too. Off by default: an
+  administrator switches it on for the server, and then for a project. A host that is
+  started with `--no-relay` never connects others. A new alert rule, off by default,
+  tells of hosts that are connected through another. See
+  [Hosts behind other hosts](docs/hosts-behind-hosts.md).
+
 ### Changed (v2.1.0)
 
 - (sdk) The Python client has 21 calls of its own, the same as the Go client:

@@ -48,6 +48,10 @@ jobs:
           GO_COVER: -coverprofile=coverage.out
         run: scripts/task test -- go-merge
 
+      # With the race detector it skips its longest tests.
+      - name: Test the relay without the race detector
+        run: go test -count=1 ./internal/relay
+
       # Surfaced in the job log rather than shipped to a coverage
       # service — the trend is the useful part and this keeps the
       # pipeline dependency-free.

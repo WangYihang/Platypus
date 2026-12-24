@@ -108,6 +108,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(catalog), rbac)
 	RegisterV2TerminalRoute(r, links, rbac, nil)
 	RegisterV1TunnelRoutes(r, rbac, operations.NewTunnels(db, links, settings.New(db, nil)))
+	RegisterV1RelayRoutes(r, rbac, nil)
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
 	RegisterV2FileRoutes(r, links, rbac, nil)
 	cancels := NewTransferCancelRegistry()

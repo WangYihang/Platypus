@@ -70,6 +70,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { offline_min: 15 },
         severity: "medium",
     },
+    host_indirect: {
+        view: "info",
+        when: () => t("alerts:when.host_indirect"),
+        params: {},
+        severity: "low",
+    },
     usage_high: {
         view: "usage",
         when: usageWhen,

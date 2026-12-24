@@ -9,6 +9,7 @@
         "finding_new": "New security finding",
         "login_failures": "Many failed logins",
         "host_offline": "Host offline",
+        "host_indirect": "Host connected through another",
         "usage_high": "High usage",
         "oom_kill": "Out of memory",
         "item_new": "New on a host",
@@ -27,6 +28,7 @@
         "login_failures_other": "{{failures}} logins or more fail on a host within {{count}} minutes, over all addresses.",
         "host_offline_one": "A host has not been seen for minute.",
         "host_offline_other": "A host has not been seen for {{count}} minutes.",
+        "host_indirect": "A host has not reached the server directly for 10 minutes, but through another host. The alert ends when it does again.",
         "oom_kill": "The kernel of a Linux host ends a process for lack of memory. The alert ends after 24 hours without another.",
         "item_new": "A collection finds a new {{items}} on a host. More than 10 of a kind at once open one alert.",
         "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
@@ -277,6 +279,8 @@
         "found": {
             "offline_one": "{{count}} host offline that long now",
             "offline_other": "{{count}} hosts offline that long now",
+            "indirect_one": "{{count}} host connected through another now",
+            "indirect_other": "{{count}} hosts connected through another now",
             "usage_one": "{{count}} alert now{{where}}",
             "usage_other": "{{count}} alerts now{{where}}",
             "findings_one": "{{count}} finding of that severity now{{where}}",
@@ -294,6 +298,7 @@
         },
         "note": {
             "offline": "Hosts that went offline before the rule was turned on open no alert.",
+            "indirect": "Each opens an alert soon after the rule is turned on.",
             "usage": "After the rule is turned on it takes as many minutes as it says before the first one opens.",
             "findings": "These are the baseline and open no alerts, only later ones do.",
             "problems": "These open no alerts, only later ones do. More than 10 in one collection open one alert.",

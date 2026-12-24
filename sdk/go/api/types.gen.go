@@ -392,7 +392,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -422,7 +422,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -442,7 +442,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -502,7 +502,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind           string `json:"kind"`
 	LastSeenAtMs   int64  `json:"last_seen_at_ms"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
@@ -3117,6 +3117,11 @@ type HostPlacesResult struct {
 	Unknown HostCount   `json:"unknown"`
 }
 
+type HostRelayRequest struct {
+	// Never: the host carries nobody.
+	Never bool `json:"never"`
+}
+
 type HostReport struct {
 	Alerts    *ReportListAlertView   `json:"alerts,omitzero"`
 	Autostart *ReportListReportEntry `json:"autostart,omitzero"`
@@ -3786,6 +3791,14 @@ type InstallSystemRequest struct {
 	Version             string         `json:"version"`
 }
 
+type InstallThroughHost struct {
+	// host:port, to be reached from the new host
+	Address  string `json:"address"`
+	Command  string `json:"command"`
+	HostID   string `json:"host_id"`
+	Hostname string `json:"hostname"`
+}
+
 type InstallTrustResponse struct {
 	ServerKey string `json:"server_key"`
 	TLSCAPem  string `json:"tls_ca_pem,omitzero"`
@@ -4091,7 +4104,14 @@ type IssueInstallResponse struct {
 	ServerEndpoint        string            `json:"server_endpoint"`
 	TargetArch            string            `json:"target_arch,omitzero"`
 	TargetOS              string            `json:"target_os,omitzero"`
-	Uses                  int64             `json:"uses"`
+	// ThroughExpiresAt is when the link expires, an hour after it was made at
+	// the latest.
+	ThroughExpiresAt string `json:"through_expires_at,omitzero"`
+	// ThroughHosts are for a host that does not reach the server itself:
+	// one command for each address of a host that carries others. Empty
+	// where that is off, and for Windows.
+	ThroughHosts []InstallThroughHost `json:"through_hosts,omitzero"`
+	Uses         int64                `json:"uses"`
 }
 
 type IssuedCertItem struct {
@@ -5187,6 +5207,20 @@ type RefreshHistoryResult struct {
 	// Warnings: what the collection could not read, e.g. a home it was
 	// denied (#512). Also in the status's warnings.
 	Warnings []string `json:"warnings,omitzero"`
+}
+
+type RelayPolicy struct {
+	Enabled bool `json:"enabled"`
+	// NeverHosts are the ids of the hosts marked to carry nobody.
+	NeverHosts []string `json:"never_hosts"`
+	// RefusingHosts are those whose agent was started with --no-relay.
+	RefusingHosts []string `json:"refusing_hosts"`
+	// ServerEnabled is the switch of the server.
+	ServerEnabled bool `json:"server_enabled"`
+}
+
+type RelayPolicyRequest struct {
+	Enabled bool `json:"enabled"`
 }
 
 type Remote struct {
@@ -6340,10 +6374,11 @@ type Tool struct {
 }
 
 type TopologyLink struct {
-	A     string `json:"a"`
-	B     string `json:"b"`
-	RttNs int64  `json:"rtt_ns,omitzero"`
-	Up    bool   `json:"up"`
+	A string `json:"a"`
+	B string `json:"b"`
+	// RTTNs is from B to the server and back, also if A is a host between.
+	RttNs int64 `json:"rtt_ns,omitzero"`
+	Up    bool  `json:"up"`
 }
 
 type TopologyLinkTraffic struct {

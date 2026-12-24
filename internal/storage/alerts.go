@@ -32,6 +32,7 @@ const (
 	AlertFileChanged        = "file_changed"
 	AlertServiceFailed      = "service_failed"
 	AlertBackupProblem      = "backup_problem"
+	AlertHostIndirect       = "host_indirect"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
@@ -921,6 +922,17 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 		ruleID, seenFrom.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("alerts: returned hosts: %w", err)
+	}
+	return scanStrings(rows)
+}
+
+// DirectHosts returns the hosts with an active alert of a host_indirect rule
+// whose last link went to the server directly.
+func (r *AlertsRepo) DirectHosts(ctx context.Context, ruleID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT a.host_id FROM alerts a JOIN host_relay h ON h.host_id = a.host_id
+		WHERE a.active_key IS NOT NULL AND a.rule_id = ? AND h.next_agent_id = ''`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: direct hosts: %w", err)
 	}
 	return scanStrings(rows)
 }

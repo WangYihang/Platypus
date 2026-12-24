@@ -39,6 +39,9 @@ type DialOptions struct {
 	// OnWelcome, when set, receives the server's welcome (it carries
 	// the server keys to pin) before Dial returns.
 	OnWelcome func(*Welcome)
+	// Relay, when set, returns Hello.Relay. It is called once the server is
+	// reached, so that it can say by which way.
+	Relay func() *HelloRelay
 }
 
 // connectTimeout bounds connecting to the server up to the WebSocket
@@ -115,11 +118,15 @@ func dial(ctx context.Context, opts DialOptions) (*Session, error) {
 	// top of this connection.
 	nc := websocket.NetConn(context.Background(), c, websocket.MessageBinary)
 
+	hello := Hello{Cert: opts.Cert}
+	if opts.Relay != nil {
+		hello.Relay = opts.Relay()
+	}
 	sc, welcome, err := ClientHandshake(nc, ClientHandshakeConfig{
 		ServerKey: opts.ServerKey,
 		Host:      host,
 		Static:    opts.Static,
-		Hello:     Hello{Cert: opts.Cert},
+		Hello:     hello,
 	})
 	if err != nil {
 		return nil, err

@@ -212,6 +212,8 @@ type AcceptAgentLinkRequest struct {
 	// Cert is the DER certificate the agent proved in the handshake.
 	// The link keeps it: revocation tracking and renewal act on it.
 	Cert []byte
+	// Relay is what the agent said in the handshake, nil if it says nothing.
+	Relay *link.HelloRelay
 }
 
 func (r *AcceptAgentLinkRequest) scope() Scope {
@@ -226,7 +228,7 @@ func (r *AcceptAgentLinkRequest) scope() Scope {
 func (s *Service) acceptAgentLink(ctx context.Context, c *Call, req *AcceptAgentLinkRequest) (*AgentLink, error) {
 	l := &AgentLink{
 		s: s, agent: authz.Agent{AgentID: req.AgentID, ProjectID: req.Project},
-		caller: c.Caller, cert: req.Cert, Welcome: link.Welcome{Status: link.WelcomeOK},
+		caller: c.Caller, cert: req.Cert, relay: req.Relay, Welcome: link.Welcome{Status: link.WelcomeOK},
 	}
 	if s.db == nil {
 		return l, nil

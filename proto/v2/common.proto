@@ -161,6 +161,12 @@ enum StreamType {
   // which decodes as a DiskSpaceReply carrying error "unsupported_type".
   STREAM_TYPE_DISK_SPACE = 18;
 
+  // server->agent. Hosts of the project that carry the connections of others
+  // to the server (#595, docs/design/mesh.md): one RelayHosts frame after the
+  // header. Sent when a link begins and after changes, only to an agent whose
+  // handshake says it takes them (link.Hello.Relay).
+  STREAM_TYPE_RELAY_HOSTS = 19;
+
   // server->agent. Stop the agent, or remove it from its host (#608,
   // agent_end.proto); metadata: AgentEndRequest. The agent serves it itself,
   // before any plugin is asked, answers with one AgentEndReply and ends.
@@ -168,6 +174,36 @@ enum StreamType {
   // answers StreamReject, which decodes as an AgentEndReply carrying error
   // "unsupported_type".
   STREAM_TYPE_AGENT_END = 20;
+}
+
+// RelayHosts replaces what the agent knew.
+message RelayHosts {
+  // Off: the agent uses no way but its own, carries nobody and forgets all.
+  bool on = 1;
+  // This host carries others.
+  bool carry = 2;
+  repeated RelayHost hosts = 3;
+  // Agent ids that the server refuses although they have a certificate.
+  repeated string revoked = 4;
+  // Serials of revoked certificates that have not expired.
+  repeated int64 revoked_certs = 5;
+  // New hosts, which have no certificate yet, that this host lets through to
+  // the server.
+  repeated RelayTicket tickets = 6;
+}
+
+// RelayTicket is in an install command.
+message RelayTicket {
+  // SHA-256 of the ticket, in lower case hex.
+  string hash = 1;
+  // From now on. Not a time, as clocks of hosts are wrong.
+  uint32 seconds_left = 2;
+}
+
+message RelayHost {
+  string agent_id = 1;
+  // host:port where it carries others.
+  repeated string addrs = 2;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

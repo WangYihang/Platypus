@@ -92,6 +92,8 @@ const (
 	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
 	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
 	KeyTunnelsMaxHours              = "tunnels.max_hours"
+
+	KeyRelayEnabled = "relay.enabled"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -147,6 +149,7 @@ const (
 	// Port forwarding is off until an admin turns it on. A tunnel in use
 	// has no longest life; 0 = no limit in each of the numbers.
 	DefaultTunnelsEnabled               = false
+	DefaultRelayEnabled                 = false
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10
 	DefaultTunnelsMaxPerServer          = 100
