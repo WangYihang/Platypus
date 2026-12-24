@@ -142,6 +142,9 @@ systemd_restore() {
 
 value() { printf '%s\n' "$PLAN" | sed -n "s/^$1=//p"; }
 
+# identity is the key that agents know the server by. It is in the database.
+identity() { "${KIND}_server" link-key show 2>/dev/null | awk '$2 == "primary" { print $1 }'; }
+
 ask() {
   [ "$YES" = 0 ] || return 0
   # In a subshell: without a terminal the redirection ends the shell.
@@ -199,6 +202,8 @@ main() {
   "${KIND}_server" upgrade-check --help >/dev/null 2>&1 \
     || die "$("${KIND}_server" --version) is too old for this script. Upgrade it by hand once: $GUIDE"
   "${KIND}_check"
+  SAME=$(identity)
+  [ -n "$SAME" ] || die "cannot read the link key of the server; nothing was changed"
   if [ "$(value back)" != dump ]; then
     BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
     say "Backup        $BACKUP, up to $(value need_mb) MB, not encrypted"
@@ -221,7 +226,10 @@ main() {
   "${KIND}_switch" new
   "${KIND}_start" || go_back
 
-  step "$("${KIND}_server" --version) runs"
+  [ "$(identity)" = "$SAME" ] \
+    || die "$(value to) runs, but NOT with the data of before: its link key is another one. The old data was not deleted.
+    Compare the settings, first the database${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"
+  step "$("${KIND}_server" --version) runs, with the same data"
   [ -z "${BACKUP:-}" ] || say "Delete the backup when everything works; it is not encrypted: $BACKUP"
   say "Next, upgrade the agents: $GUIDE#upgrading-agents"
 }

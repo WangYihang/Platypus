@@ -30,12 +30,19 @@ func TestBackupCommand(t *testing.T) {
 	flags := passwordFlags{PasswordFile: secret}
 	out := filepath.Join(dir, "server.tar.gz.age")
 
+	plugins := filepath.Join(cfg.DataDir, "plugin-artifacts", "p")
+	if err := errors.Join(os.MkdirAll(plugins, 0o700), os.WriteFile(filepath.Join(plugins, "a.wasm"), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	var said bytes.Buffer
 	if err := makeBackup(ctx, cfg, backupCmd{passwordFlags: flags, Output: out}, io.Discard, &said); err != nil {
 		t.Fatal(err)
 	}
 	if n := strings.Count(said.String(), passwordWarning); n != 2 {
 		t.Errorf("warned %d times of the password, want before and after:\n%s", n, &said)
+	}
+	if want := "the database with 0 hosts, the keys, plugin-artifacts (1 files)"; !strings.Contains(said.String(), want) {
+		t.Errorf("does not say %q:\n%s", want, &said)
 	}
 	st, err := os.Stat(out)
 	if err != nil || st.Mode().Perm() != 0o600 {

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -93,6 +95,7 @@ func makeBackup(ctx context.Context, cfg *config.Options, cmd backupCmd, stdout,
 		return err
 	}
 	describeBackup(say, m)
+	fmt.Fprintf(say, "In it        %s\n", contents(m))
 	fmt.Fprintf(say, "Size         %.1f MB, in %.0f s\n", float64(size.n)/(1<<20), time.Since(started).Seconds())
 	if cmd.NoEncryption {
 		fmt.Fprintln(say, "Not encrypted, and without the keys: it can only be restored on this server.")
@@ -101,6 +104,21 @@ func makeBackup(ctx context.Context, cfg *config.Options, cmd backupCmd, stdout,
 	fmt.Fprintln(say, passwordWarning)
 	rememberBackup(ctx, cfg, m, size.n, say)
 	return nil
+}
+
+// contents is what the backup has, so that an empty one is noticed.
+func contents(m *backup.Manifest) string {
+	parts := []string{}
+	if m.Database {
+		parts = append(parts, fmt.Sprintf("the database with %d hosts", m.Hosts))
+	}
+	if m.Keys {
+		parts = append(parts, "the keys")
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Files)) {
+		parts = append(parts, fmt.Sprintf("%s (%d files)", name, m.Files[name]))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func describeBackup(say io.Writer, m *backup.Manifest) {

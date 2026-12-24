@@ -80,7 +80,8 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 	if err != nil {
 		return nil, err
 	}
-	pw := &packer{tw: tar.NewWriter(zw), at: m.At}
+	m.Files = map[string]int{}
+	pw := &packer{tw: tar.NewWriter(zw), at: m.At, files: m.Files}
 	closers = append(closers, zw, pw.tw)
 	if err := pw.fill(l, cfg.CAKEK, m, copied); err != nil {
 		return nil, err
@@ -133,6 +134,9 @@ func describe(ctx context.Context, cfg *config.Options, db *storage.DB, opts Cre
 	m := &Manifest{
 		Format: format, Version: version.Version, Schema: schema, At: time.Now().UTC().Truncate(time.Second),
 		Database: !opts.WithoutDatabase, Keys: opts.Password != "", KEK: mark, LeftOut: slices.Clone(neverIn),
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts`).Scan(&m.Hosts); err != nil {
+		return nil, fmt.Errorf("count the hosts: %w", err)
 	}
 	if !opts.Recordings {
 		m.LeftOut = append(m.LeftOut, "recordings")
@@ -200,6 +204,8 @@ type packer struct {
 	tw   *tar.Writer
 	at   time.Time
 	sums strings.Builder
+	// files counts those of the data directory by their first folder.
+	files map[string]int
 }
 
 func (p *packer) fill(l layout, kek string, m *Manifest, database string) error {
@@ -312,6 +318,10 @@ func (p *packer) entry(name string, size int64, at time.Time, r io.Reader) error
 		return errors.New("the file became shorter while it was read; try again")
 	}
 	fmt.Fprintf(&p.sums, "%s  %s\n", hex.EncodeToString(sum.Sum(nil)), name)
+	if rel, ok := strings.CutPrefix(name, filesPrefix); ok {
+		top, _, _ := strings.Cut(rel, "/")
+		p.files[top]++
+	}
 	return nil
 }
 

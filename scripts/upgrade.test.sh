@@ -35,6 +35,10 @@ case "$*" in
       v2*) [ -z "${CONTRACT:-}" ] || touch changed; [ -z "${BROKEN:-}" ] ;;
       *) [ ! -e changed ] ;;
     esac ;;
+  *"link-key show")
+    id=one
+    case "$version" in v2*) id=${OTHER:-one} ;; esac
+    printf 'KEY ID  STATE\n%s  primary\nold  accepted\n' "$id" ;;
   *--version) echo "$version" ;;
 esac
 STUB
@@ -74,4 +78,5 @@ ARGS=--yes NO_BACKUP=1 expect "no backup, no upgrade" 1 "backup" "$same"
 ARGS=--yes FIXED=v1 expect "fixed version in the Compose file" 1 "" "$same"
 ARGS=--yes HASH=other expect "started with other files" 1 "" "$same"
 ARGS=--yes BROKEN=1 CTRL_C=1 expect "interrupted: says so, and stops" 1 "backup,up v2@sha256:new" "$new"
+ARGS=--yes OTHER=two expect "another server came up" 1 "backup,up v2@sha256:new" "$new"
 exit "$failed"

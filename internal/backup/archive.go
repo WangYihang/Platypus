@@ -55,6 +55,11 @@ type Manifest struct {
 	LeftOut []string `json:"left_out"`
 	// Bucket has the objects of a server with S3 storage.
 	Bucket string `json:"bucket,omitempty"`
+
+	// Hosts and Files are what Create put in, to show it: the number of hosts
+	// in the database, and of files for each entry of the data directory.
+	Hosts int            `json:"-"`
+	Files map[string]int `json:"-"`
 }
 
 // neverIn is what the server fetches or makes again, and what is of no use
