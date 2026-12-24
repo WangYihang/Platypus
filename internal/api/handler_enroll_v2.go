@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -190,13 +191,11 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 	// AgentPubKey stays empty: the certificate is issued from the CSR
 	// (enroll_agent), so the leaf carries the URI SAN bindings and the
 	// CSR signature is verified.
-	rctx := enrollment.RedeemContext{ClientIP: c.ClientIP(), MachineID: req.MachineId, Hostname: req.Hostname}
+	rctx := enrollment.RedeemContext{ClientIP: c.ClientIP(), MachineID: cmp.Or(req.TokenMachineId, req.MachineId), Hostname: req.Hostname}
 	agent, redeemed, err := authn.RedeemEnrollmentToken(c.Request.Context(), h.enroll, req.Pat, rctx)
 	switch {
 	case errors.Is(err, authn.ErrEnrollmentRejected):
-		// "malformed" / "unknown" / "revoked" / "exhausted" / "expired"
-		// / "machine_mismatch". All of them map to 401.
-		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", redeemed.Outcome)
+		return nil, enrollFail(http.StatusUnauthorized, "enroll: PAT rejected: %s", rejection(redeemed.Outcome, rctx.MachineID))
 	case err != nil:
 		log.L.Error("enroll: redeem PAT", "error", err.Error())
 		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT")
@@ -223,6 +222,19 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 		ProjectId:       redeemed.ProjectID,
 		CertExpiresUnix: out.Cert.NotAfter.Unix(),
 	}, nil
+}
+
+// rejection says why a token was refused. Agents print it as it is.
+func rejection(outcome, machineID string) string {
+	switch {
+	case outcome != string(storage.EnrollmentOutcomeBindingMachineMismatch):
+		return outcome
+	case machineID == "":
+		return "this token is restricted to one machine, and the agent did not send a machine id. " +
+			"Use a newer agent, or a token without the restriction; a host without /etc/machine-id has no id to send"
+	default:
+		return fmt.Sprintf("this token is restricted to another machine; the machine id of this one is %s", machineID)
+	}
 }
 
 // RegisterV2AgentEnrollRoute wires the enroll endpoint. No auth

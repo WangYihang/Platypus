@@ -805,6 +805,10 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (enrollment) An enrollment token with *Restrict to machine* works: the agent
+  now sends its machine ID when it enrolls. Such a token refused every host.
+  An older agent, or one on another machine, is still refused, and its log
+  says why.
 - (hosts) A new Linux host shows its machine ID as soon as its system plugins
   are installed, not only after its agent connected a second time (#621).
 - (agents) The install command for Linux, macOS and BSD works when `TMPDIR`

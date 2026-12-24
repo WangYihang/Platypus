@@ -58,6 +58,9 @@ func fakeEnrollServer(t *testing.T, wantPAT string, serverKey link.StaticKey) *h
 		if !bytes.Contains(req.CsrPem, []byte("CERTIFICATE REQUEST")) {
 			t.Errorf("CsrPem missing PEM header; got %q", req.CsrPem)
 		}
+		if req.TokenMachineId != MachineID() || req.MachineId != "" {
+			t.Errorf("machine id for the token %q, for the host %q; want %q and none", req.TokenMachineId, req.MachineId, MachineID())
+		}
 		resp := &v2pb.EnrollResponse{
 			AgentId:         "agent-stub",
 			ProjectId:       "proj-stub",

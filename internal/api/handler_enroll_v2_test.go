@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -302,5 +303,50 @@ func TestEnrollV2_CleansTexts(t *testing.T) {
 	hosts, err := db.Hosts().ListByProject(context.Background(), proj.ID)
 	if err != nil || len(hosts) != 1 || hosts[0].Hostname != "unit-test" || hosts[0].ProductName != "Model X" {
 		t.Fatalf("hosts = %+v, %v", hosts, err)
+	}
+}
+
+// A token restricted to a machine lets in only that one, and says why it
+// refuses. The id is for this check alone: a clone, which has the id of a host
+// that is there already, is no conflict and does not wait.
+func TestEnrollV2_RestrictedToken(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	r, free, proj, key := enrollV2TestSetupOn(t, db)
+	ctx := context.Background()
+	if _, err := db.Hosts().Upsert(ctx, &storage.HostIdentity{ProjectID: proj.ID, MachineID: "m-1", Fingerprint: "m-1", AgentID: "original", SeenAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	restricted, err := enrollment.New(db).MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
+		ProjectID: proj.ID, IssuedByUser: "user-admin", BindingMachineID: "m-1\n", MaxUses: 2, TTL: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE enrollment_tokens SET auto_approve = 1`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, pat, machineID, refusal string }{
+		{"this machine", restricted.PlaintextToken, "m-1", ""},
+		{"another machine", restricted.PlaintextToken, "m-2", "restricted to another machine; the machine id of this one is m-2"},
+		{"an old agent", restricted.PlaintextToken, "", "the agent did not send a machine id. Use a newer agent"},
+		{"a token for any machine", free, "m-1", ""},
+	} {
+		csrPEM, _ := generateEd25519CSR(t)
+		w, _ := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{Pat: tc.pat, CsrPem: csrPEM, TokenMachineId: tc.machineID})
+		if tc.refusal == "" && w.Code != http.StatusOK {
+			t.Errorf("%s: %d %s", tc.name, w.Code, w.Body)
+		}
+		if tc.refusal != "" && (w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), tc.refusal)) {
+			t.Errorf("%s: %d %s; want 401 with %q", tc.name, w.Code, w.Body, tc.refusal)
+		}
+	}
+	hosts, err := db.Hosts().ListByProject(ctx, proj.ID)
+	if err != nil || len(hosts) != 3 {
+		t.Fatalf("%d hosts, %v; want 3", len(hosts), err)
+	}
+	for _, h := range hosts {
+		if h.AgentID != "original" && (h.ConflictHostID != "" || h.ApprovalStatus != storage.HostApprovalApproved) {
+			t.Errorf("enrolled host: conflict with %q, %s", h.ConflictHostID, h.ApprovalStatus)
+		}
 	}
 }
