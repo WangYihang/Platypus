@@ -465,8 +465,9 @@ What to do before you upgrade, and what is new, in short:
   remove a host, the agent deletes what it and its installer made, and
   nothing else; the page names what is left. If the host is offline or its
   agent too old, only its certificate is revoked, and the page shows the
-  command that deletes the files. *Archive* is now for offline hosts only in
-  the web UI. See
+  command that deletes the files. A new install command works over them: it
+  enrolls the host anew when the server refuses the certificate that is there.
+  *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
 
 - (plugins) The server can use the official plugin directory (#552), a signed
