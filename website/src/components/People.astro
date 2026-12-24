@@ -47,15 +47,16 @@ const { people, lit, rel, free } = Astro.props;
     .person:is(:hover, :focus-visible) .did { z-index: 2; left: 0; bottom: calc(100% + 5px); width: auto; height: auto; clip-path: none; padding: 5px 10px; font-size: 13px; line-height: 18px; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); pointer-events: none; }
   }
   @media (prefers-reduced-motion: reduce) { .lit .picture { transition: none; } }
-  /* People who give 5 USD a month: a bronze ring, which lights up under the pointer. */
+  /* People who give 5 USD a month: a bronze ring that turns, and lights up under the pointer. */
   .ring { position: relative; background: none; border: 0; transition: box-shadow 0.25s; }
-  .ring::before { content: ""; position: absolute; inset: 0; background: conic-gradient(#7a4520, #d08a4f 15%, #8c5228 32%, #f0b98a 50%, #8c5228 66%, #ffd9b8 82%, #7a4520); transition: transform 0.9s ease-out; }
+  .ring::before { content: ""; position: absolute; inset: 0; background: conic-gradient(#b0683a, #ff9d5c 18%, #ffe0c2 30%, #c0508a 48%, #b0683a 62%, #ffb27a 80%, #b0683a); animation: ring-turn 4s linear infinite; }
+  :global([data-still]) .ring::before { animation-play-state: paused; }
+  @keyframes ring-turn { to { transform: rotate(1turn); } }
   .ring > * { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-surface); }
   .ring.light > * { background: #f5f5f5; }
   .ring > svg { padding: 12px; color: #f0b98a; }
   a:hover .ring { box-shadow: 0 0 16px 1px rgb(224 142 78 / 65%); }
-  a:hover .ring::before { transform: rotate(1turn); }
-  @media (prefers-reduced-motion: reduce) { .ring, .ring::before { transition: none; } a:hover .ring::before { transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .ring { transition: none; } .ring::before { animation: none; } }
   .picture:not(.ring) img { width: 100%; height: 100%; object-fit: contain; }
   @media (max-width: 480px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .person { gap: 10px; font-size: 13px; } }
 </style>

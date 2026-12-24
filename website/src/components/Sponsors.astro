@@ -45,6 +45,23 @@ const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 |
 <script>
   import { stillUnseen } from "../lib/still.ts";
   stillUnseen(".levels");
+
+  // The plates turn to a mouse, not to a finger, and not for who wants less motion.
+  const turns = matchMedia("(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
+  for (const plate of document.querySelectorAll<HTMLElement>(".levels .plate")) {
+    // Measured on what holds it, which does not turn.
+    const place = plate.parentElement!;
+    place.addEventListener("pointermove", (e) => {
+      if (!turns.matches || e.pointerType !== "mouse") return;
+      const { left, top } = place.getBoundingClientRect();
+      const at = (from: number, size: number) => Math.max(-1, Math.min(1, (from / size) * 2 - 1)).toFixed(3);
+      plate.style.setProperty("--x", at(e.clientX - left, plate.offsetWidth));
+      plate.style.setProperty("--y", at(e.clientY - top, plate.offsetHeight));
+      plate.style.setProperty("--near", "1.04");
+      plate.toggleAttribute("data-near", true);
+    });
+    place.addEventListener("pointerleave", () => { plate.removeAttribute("style"); plate.removeAttribute("data-near"); });
+  }
 </script>
 <style>
   .levels, .last { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; }
@@ -65,6 +82,7 @@ const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 |
   .gold .yours { font-size: 21px; background-image: linear-gradient(100deg, #e9bf4a, #fff3c4 48%, #e0ac31); }
   .amount { font-size: 13px; line-height: 1.4; color: #b7bec9; white-space: nowrap; }
   .gold .amount { color: #dcc58a; }
+  .levels :global([data-near]) .amount { color: #fff; }
   .open { grid-template-columns: 250px 196px; align-items: center; }
   .open:has(> :only-child) { grid-template-columns: 250px; }
   .open .gold { --height: 96px; }
