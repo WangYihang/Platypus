@@ -3,6 +3,24 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## Unreleased
+
+### Changed
+
+- (security) **The activity log keeps complete commands**, up to 64 KiB each,
+  and shows them to those with `inventory:history`: operators and admins. It
+  kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone
+  else still sees, now with a sign when arguments are left out. The new field is
+  `full_command`, also the last column of a CSV export. The search finds what is only in a
+  complete command for the same people. Commands from before the upgrade stay
+  short. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log).
+- (security) Resumable jobs and schedules that run a command show it to those
+  without `inventory:history` as the activity log does, and without the values of its
+  environment variables. They showed all of it to everyone with `hosts:read`.
+- (server) The entry of an export of the activity log no longer has what was
+  searched for if the search went through complete commands, only that there was a
+  search.
+
 ## v2.0.0-rc.3 (2026-12-24)
 
 ### Added

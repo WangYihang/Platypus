@@ -28,7 +28,7 @@
 | `commands` | [命令历史](inventory/environment.md#环境变量) | 运行的时间，按主机的时钟；没有记录时，是首次发现的时间 | `inventory:history` |
 | `connections` | 主机的 agent 连接和断开 | 服务端的时钟 | `hosts:read` |
 | `alerts` | [告警](alerts.md)产生的时间 | 服务端的时钟 | `hosts:read`，以及[告警所涉及的数据](alerts.md#权限)需要的权限 |
-| `platypus` | 有人通过 Platypus 对主机做的操作：终端、命令、文件、升级。不包括查看了哪些页面 | 服务端的时钟 | `activity:read` |
+| `platypus` | 有人通过 Platypus 对主机做的操作：终端、命令、文件、升级。不包括查看了哪些页面。没有 `inventory:history` 时，较长的命令[只显示一部分](permissions.md#活动日志里的命令) | 服务端的时钟 | `activity:read` |
 
 你只能看到有权读取的来源。返回结果会列出其他来源，以及各自需要的权限。脱敏的方式和来源自己的列表一样。
 

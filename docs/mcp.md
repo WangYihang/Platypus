@@ -246,4 +246,5 @@ it was refused. **Account → AI agents** links to the calls of each client. The
 - **With `exec` a client can do everything the Platypus agent can do on a host**, also delete data. Allow it only if you
   need it, and only for projects with few hosts.
 - **Keep tokens out of shared files and repositories.** Give them a short life, and revoke them when you are done.
-- **Give `inventory:history` only to clients that need it**: command history can hold passwords.
+- **Give `inventory:history` only to clients that need it**: command history can hold passwords. With it, a client
+  that uses the API also sees [complete commands](permissions.md#commands-in-the-activity-log) in the activity log.

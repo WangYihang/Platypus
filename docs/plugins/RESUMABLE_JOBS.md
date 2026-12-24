@@ -129,7 +129,8 @@ collapse into one.
 
 ## REST API
 
-Reads need `hosts:read`. Cancelling a job and deleting a schedule need
+Reads need `hosts:read`; without `inventory:history` the request of a job that
+runs a command is [shortened](../permissions.md#commands-in-the-activity-log). Cancelling a job and deleting a schedule need
 `rpc:invoke`. Starting a job and creating a schedule need it too and, for
 a method of a system plugin, the permission of the matching operation
 ([permissions](../permissions.md#calling-a-plugin-by-id-and-method)):
