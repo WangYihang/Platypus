@@ -6,10 +6,11 @@ import path from "node:path";
 import type { MarkdownHeading } from "astro";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
+import { joined, mapLinks, slugOf } from "../../../desktop/frontend/src/lib/guideText.ts";
 import { REPOSITORY, SITE } from "../../site.config.ts";
 import { REPO, type Version } from "./data.ts";
 import { must } from "./util.ts";
-import { has, main, published, rootOf, sidebar, slugOf, translatedIn, versions } from "./guides.ts";
+import { has, main, published, rootOf, sidebar, translatedIn, versions } from "./guides.ts";
 import { type Lang, ZH, inLang } from "./i18n.ts";
 
 export { has, sidebar, versions };
@@ -38,23 +39,7 @@ function rewrite(target: string, file: string, v: Version): string {
     return `${REPOSITORY}/${kind}/${v.tag ?? "main"}/${inRepo}${anchor}`;
 }
 
-// links rewrites [text](target), ![alt](target) and [name]: target, outside of code.
-export const links = (text: string, file: string, v: Version) =>
-    text
-        .split(/(^[ \t]*(?:```|~~~)[\s\S]*?^[ \t]*(?:```|~~~)[ \t]*$|`[^`\n]+`)/m)
-        .map((part, i) =>
-            i % 2 ? part : part
-                .replace(/(\]\()([^)\s]+)(\)|\s)/g, (_, a: string, target: string, end: string) => a + rewrite(target, file, v) + end)
-                .replace(/^(\[[^\]]+\]:\s+)(\S+)/gm, (_, a: string, target: string) => a + rewrite(target, file, v)))
-        .join("");
-
-// A line break in Markdown shows as a space, which Chinese does not have
-// between its characters or beside its punctuation.
-export const joined = (text: string) =>
-    text
-        .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
-        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|\* |\d+\. |```)/g, "$1")
-        .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
+export const links = (text: string, file: string, v: Version) => mapLinks(text, (target) => rewrite(target, file, v));
 
 /** A page of docs/, of one version and in one language. */
 const Page = z.object({

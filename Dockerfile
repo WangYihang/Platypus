@@ -13,7 +13,8 @@
 # and cross-compile, so `docker buildx build --platform linux/amd64,linux/arm64`
 # (the release images, scripts/release.sh) needs no emulation.
 FROM --platform=$BUILDPLATFORM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS frontend-builder
-WORKDIR /fe
+# As in the repository: the build reads docs/ for the guides under Help.
+WORKDIR /src/desktop/frontend
 # pnpm via corepack, at the version package.json names.
 # desktop/frontend/pnpm-lock.yaml is lockfileVersion 9.0, the format
 # pnpm 10 writes natively, so --frozen-lockfile stays strict. Node 25+
@@ -22,6 +23,8 @@ RUN npm install -g corepack@0.37.0 && corepack enable
 COPY desktop/frontend/package.json desktop/frontend/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY desktop/frontend/ ./
+COPY docs/ /src/docs/
+COPY website/data/docs.yaml /src/website/data/
 RUN pnpm run build:web
 
 # Stage 1: Build the binaries
@@ -37,7 +40,7 @@ COPY . .
 
 # Overlay the freshly built web bundle on top of the committed stub so
 # //go:embed picks up the real frontend.
-COPY --from=frontend-builder /fe/dist-web/ ./internal/webui/dist/
+COPY --from=frontend-builder /src/desktop/frontend/dist-web/ ./internal/webui/dist/
 
 # Pull the ip2region v4 + v6 xdb files. The Go binary stopped embedding
 # them (saved ~11 MB v4 + ~36 MB v6 on the server binary) and now

@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.2.0)
+
+- (web) **Help shows the user guides of the version that runs**, in English and
+  Chinese, also without internet access: under *Help* in the user menu, with a
+  search and a list of the sections. The links of the web UI to guides open there.
+  Every guide links to its newest text on the website. The server binary is
+  2.9 MB larger (#661).
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

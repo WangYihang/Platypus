@@ -4,9 +4,9 @@ import { test } from "node:test";
 import path from "node:path";
 
 import { read } from "../src/lib/data.ts";
-import { joined } from "../src/lib/docs.ts";
+import { joined, slugOf } from "../../desktop/frontend/src/lib/guideText.ts";
 import { GUIDES } from "../../desktop/frontend/src/lib/docsLinks.ts";
-import { corrections, idsOf, published, related, slugOf, translated, wrongCorrections } from "../src/lib/guides.ts";
+import { corrections, idsOf, published, related, translated, wrongCorrections } from "../src/lib/guides.ts";
 
 // A missing section stops the build (src/lib/related.ts).
 test("every guide leads on to others", () => {

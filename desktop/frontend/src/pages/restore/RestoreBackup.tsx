@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import GuideLink from "@/components/GuideLink";
+import WebsiteGuideLink from "@/components/WebsiteGuideLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -57,7 +57,7 @@ function WhereItCan({ url, onBack, children }: { url: string; onBack: () => void
     return (
         <>
             <Alert tone="warning">
-                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: <GuideLink guide="backup" server={url} /> }} />
+                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: <WebsiteGuideLink guide="backup" server={url} /> }} />
             </Alert>
             <Button variant="outline" className="self-start" onClick={onBack}>{t("common:actions.back")}</Button>
         </>
