@@ -15,7 +15,9 @@ import { useAccess } from "@/lib/useAccess";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
 
-// GeneralSettings is the project's identity and, for who may delete it, its
+import RelayCard from "./RelayCard";
+
+// GeneralSettings is the project's identity, how its hosts connect and, for who may delete it, its
 // deletion.
 export default function GeneralSettings() {
     const t = useT();
@@ -43,6 +45,7 @@ export default function GeneralSettings() {
                     ]}
                 />
             </Card>
+            <RelayCard project={project} />
             {can("projects:delete") && (
                 <Card header={<span className="text-danger">{t("settings:general.danger")}</span>}>
                     <SettingRow

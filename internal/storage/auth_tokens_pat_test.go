@@ -18,6 +18,7 @@ func samplePAT(tokenID, userID string) *storage.PAT {
 		UserID:     userID,
 		Name:       "test-pat",
 		Scopes:     []string{optoken.ScopeHostsRead, optoken.ScopeFilesRead},
+		Projects:   storage.TokenProjects{All: true},
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(90 * 24 * time.Hour),
 	}

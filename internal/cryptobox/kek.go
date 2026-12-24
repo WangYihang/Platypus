@@ -78,9 +78,32 @@ func Derive(purpose string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return derive(kek, purpose), nil
+}
+
+func derive(kek []byte, purpose string) []byte {
 	mac := hmac.New(sha256.New, kek)
 	mac.Write([]byte(purpose))
-	return mac.Sum(nil), nil
+	return mac.Sum(nil)
+}
+
+// Mark is a short value that is the same for the same KEK (64 hex
+// characters) and tells nothing about it, to see whether two are the same.
+func Mark(raw string) (string, error) {
+	kek, err := decodeKEK(raw)
+	if err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(derive(kek, "platypus-kek-mark/v1")[:8]), nil
+}
+
+// OpenWith is Open with raw as the KEK, to see whether it is the right one.
+func OpenWith(raw string, nonce, ciphertext []byte) ([]byte, error) {
+	kek, err := decodeKEK(raw)
+	if err != nil {
+		return nil, err
+	}
+	return aesGCMOpen(kek, nonce, ciphertext)
 }
 
 // readKEK takes the KEK from EnvVar, else from the file at FilePath, else

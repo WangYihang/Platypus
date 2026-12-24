@@ -5,21 +5,31 @@ import (
 )
 
 // RegisterV1AuthRoutes mounts sign-in and the management of users. info,
-// bootstrap and login are public; refresh answers 410 for old clients; the
+// bootstrap, login and the exchange of a code are public; refresh answers 410 for old clients; the
 // rest needs RequireAuth.
 func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHandler, rbac *RBAC) {
 	pub := engine.Group("/api/v1/auth")
 	pub.GET("/info", auth.PublicInfo)
 	pub.POST("/bootstrap", auth.Bootstrap)
 	pub.POST("/login", auth.Login)
+	pub.POST("/cli-codes/exchange", auth.ExchangeCLICode)
 	pub.POST("/refresh", auth.Refresh) // 410 Gone — kept so old clients learn the deprecation
 
 	authed := engine.Group("/api/v1/auth")
 	authed.Use(rbac.RequireAuth())
-	authed.POST("/logout", auth.Logout)
+	engine.POST("/api/v1/auth/logout", rbac.RequireAuthToSetUp(), auth.Logout)
 	authed.PATCH("/password", auth.ChangePassword)
 	authed.GET("/sessions", auth.ListSessions)
 	authed.DELETE("/sessions/:sid", auth.RevokeSession)
+
+	engine.POST("/api/v1/account/cli-codes", rbac.RequireAuth(), auth.IssueCLICode)
+	account := engine.Group("/api/v1/account/second-factor")
+	account.Use(rbac.RequireAuthToSetUp())
+	account.GET("", auth.GetSecondFactor)
+	account.PUT("", auth.SetSecondFactor)
+	account.POST("/new", auth.NewSecondFactor)
+	account.POST("/recovery-codes", auth.NewRecoveryCodes)
+	account.POST("/remove", auth.TurnOffSecondFactor)
 
 	RegisterV1UsersRoutes(engine, users, rbac)
 }

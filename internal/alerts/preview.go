@@ -91,14 +91,20 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		err = previewFindings(ctx, db, r, out)
 	case storage.AlertHostHealth, storage.AlertServiceFailed, storage.AlertBackupProblem:
 		err = previewProblems(ctx, db, r, out)
+	case storage.AlertVulnerabilityNew:
+		err = previewVulnerabilities(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)
+	case storage.AlertHostIndirect:
+		err = previewIndirect(ctx, db, r, now, out)
 	case storage.AlertUsageHigh:
 		if usageEvery > 0 {
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
 		}
 	case storage.AlertItemNew:
-		err = previewItems(ctx, db, r, now, out)
+		err = previewChanges(ctx, db, r, now, storage.ChangeAdded, r.Items, out)
+	case storage.AlertMachineChanged:
+		err = previewChanges(ctx, db, r, now, storage.ChangeChanged, []string{storage.ChangeItemMachine}, out)
 	case storage.AlertOomKill:
 		err = previewOom(ctx, db, r, now, out)
 	case storage.AlertFileChanged:
@@ -128,17 +134,22 @@ func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 	return nil
 }
 
-func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+func previewChanges(ctx context.Context, db *storage.DB, r rule, now time.Time, change string, items []string, out *Preview) error {
 	from := now.Add(-previewSpan)
 	out.FromMs = from.UnixMilli()
-	found, total, hosts, err := db.InventoryChanges().AddedInScope(ctx, r.ProjectID, r.Scope, r.Items, from.Unix(), previewExamples)
+	found, total, hosts, err := db.InventoryChanges().ChangedInScope(ctx, r.ProjectID, r.Scope, change, items, from.Unix(), previewExamples)
 	if err != nil {
 		return err
 	}
 	out.Found, out.Hosts = total, hosts
 	for _, c := range found {
-		e := example(c.HostID, c.Hostname, nil, itemSeen(&c))
-		e.Title = c.Title
+		var e PreviewExample
+		if change == storage.ChangeAdded {
+			e = example(c.HostID, c.Hostname, nil, itemSeen(&c))
+			e.Title = c.Title
+		} else {
+			e = example(c.HostID, c.Hostname, machineTitle(), machineSeen(&c))
+		}
 		out.Examples = append(out.Examples, e)
 	}
 	return nil
@@ -146,13 +157,19 @@ func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, ou
 
 func previewOffline(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
 	before := now.Add(-time.Duration(r.OfflineMin) * time.Minute)
+	lost, err := lostBehind(ctx, db, r, now)
+	if err != nil {
+		return err
+	}
 	for after := ""; ; {
 		hosts, err := db.Alerts().OfflineHosts(ctx, r.AlertRule, time.Time{}, before, after, batch)
 		if err != nil || len(hosts) == 0 {
 			return err
 		}
 		for _, h := range hosts {
-			out.add(r.offline(h))
+			if lost.with[h.ID] == "" {
+				out.add(r.offline(h, lost.count[h.ID]))
+			}
 		}
 		after = hosts[len(hosts)-1].ID
 	}

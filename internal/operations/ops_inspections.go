@@ -317,7 +317,7 @@ func (s *Service) visibleChecks(ctx context.Context, c *Call, checks []storage.I
 		if check == nil {
 			continue
 		}
-		ok, err := s.mayRead(ctx, c, check.Reads)
+		ok, err := s.allowed(ctx, c, check.Reads)
 		if err != nil {
 			return nil, err
 		}

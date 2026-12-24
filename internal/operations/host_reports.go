@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -48,6 +49,8 @@ type HostReportRow struct {
 	Values   bool `json:"values"`
 	// Sections are the titles of those with data.
 	Sections []string `json:"sections"`
+	// SectionIDs are their identifiers, for other languages.
+	SectionIDs []string `json:"section_ids"`
 	// SizeBytes is what it takes in the database.
 	SizeBytes int64 `json:"size_bytes"`
 	// CanDelete: the caller made it or may manage hosts.
@@ -70,6 +73,9 @@ type StoredHostReportRequest struct {
 	// Download and Format are for the activity log.
 	Download bool
 	Format   string
+	// Render makes the file while the report has its place, because that
+	// takes the most memory.
+	Render func(*HostReport) error
 }
 
 func (r *StoredHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -138,15 +144,15 @@ func encodeHostReport(r *HostReport, limit int) ([]byte, error) {
 }
 
 func hostReportRow(c *Call, r *storage.HostReport, manages bool) HostReportRow {
-	titles := []string{}
+	titles, ids := []string{}, []string{}
 	for _, kind := range reportSections {
 		if slices.Contains(r.Sections, kind.name) {
-			titles = append(titles, kind.title)
+			titles, ids = append(titles, kind.title), append(ids, kind.name)
 		}
 	}
 	return HostReportRow{
 		ID: r.ID, HostID: r.HostID, CreatedAtMs: r.CreatedAtMs, CreatedBy: r.CreatedBy, CreatedByName: r.CreatedByName,
-		Commands: r.Commands, Values: r.Values, Sections: titles, SizeBytes: r.SizeBytes, CanDelete: manages || madeBy(r, c.Caller),
+		Commands: r.Commands, Values: r.Values, Sections: titles, SectionIDs: ids, SizeBytes: r.SizeBytes, CanDelete: manages || madeBy(r, c.Caller),
 	}
 }
 
@@ -163,9 +169,9 @@ func (s *Service) listHostReports(ctx context.Context, c *Call, req *ListHostRep
 	if err != nil {
 		return nil, listError("list reports", err)
 	}
-	manages, err := s.allowed(ctx, c, authz.HostsManage)
+	manages, err := s.authz.Can(ctx, &c.Caller.Principal, authz.HostsManage, c.Resource)
 	if err != nil {
-		return nil, err
+		return nil, fromAuthz(err)
 	}
 	out := &HostReportsPage{Reports: make([]HostReportRow, len(reports)), NextCursor: next, Total: total}
 	if s.settings != nil {
@@ -177,17 +183,14 @@ func (s *Service) listHostReports(ctx context.Context, c *Call, req *ListHostRep
 	return out, nil
 }
 
-// allowed reports whether the caller may do action in the call's project.
+// allowed reports whether the caller may do action in the call's project, for a
+// result that has more in it then: a no refuses nothing.
 func (s *Service) allowed(ctx context.Context, c *Call, action authz.Action) (bool, error) {
-	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
-	var denied *authz.Denied
-	switch {
-	case err == nil:
-		return true, nil
-	case errors.As(err, &denied):
-		return false, nil
+	ok, err := s.authz.Uses(ctx, &c.Caller.Principal, action, authz.Resource{ProjectID: c.Resource.ProjectID})
+	if err != nil {
+		return false, fromAuthz(err)
 	}
-	return false, fromAuthz(err)
+	return ok, nil
 }
 
 func (s *Service) storedHostReport(ctx context.Context, c *Call, id string) (*storage.HostReport, error) {
@@ -223,11 +226,34 @@ func (s *Service) getHostReport(ctx context.Context, c *Call, req *StoredHostRep
 		c.action = "host.report.download"
 		c.setMeta("format", req.Format)
 	}
+	done, err := s.reporting.take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	stored, err := s.storedHostReport(ctx, c, req.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.openHostReport(ctx, c, stored)
+	report, err := s.openHostReport(ctx, c, stored)
+	if err == nil && req.Render != nil {
+		err = req.Render(report)
+	}
+	return report, err
+}
+
+// collectorsOf leaves out those of sections that the caller may not see.
+func collectorsOf(all []ReportCollector, sections []ReportSection) []ReportCollector {
+	var out []ReportCollector
+	for _, c := range all {
+		c.Sections = slices.DeleteFunc(c.Sections, func(name string) bool {
+			return !slices.ContainsFunc(sections, func(s ReportSection) bool { return s.Section == name && s.State == ReportIncluded })
+		})
+		if len(c.Sections) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // openHostReport reads a stored report as the caller may see it now.
@@ -261,7 +287,8 @@ func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.H
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read report", Err: err}
 	}
-	out.Sections = sections
+	out.ID, out.Sections = stored.ID, sections
+	out.Collectors = collectorsOf(out.Collectors, sections)
 	return out, s.hideReportRows(ctx, c, out)
 }
 
@@ -319,7 +346,7 @@ func (r *HostReport) hideAlerts(kinds []string) {
 		if sec := &r.Sections[i]; sec.Section == "alerts" {
 			sec.hiddenAlertKinds(kinds)
 			if wasCut {
-				sec.incomplete("There were more alerts than the report has.")
+				sec.partial(sentence.Of("report_more_alerts", "There were more alerts than the report has."))
 			}
 		}
 	}

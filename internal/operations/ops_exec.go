@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -26,6 +27,8 @@ type ExecRequest struct {
 	TimeoutMs uint32   `json:"timeout_ms,omitempty" jsonschema:"Timeout in milliseconds (default 30000, at most 300000)."`
 	// Env is passed through by the HTTP API.
 	Env map[string]string `json:"-"`
+	// Raw asks for the output byte by byte, in place of text.
+	Raw bool `json:"-"`
 }
 
 func (r *ExecRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -37,8 +40,8 @@ type ExecResult struct {
 	Stderr          string `json:"stderr" jsonschema:"Standard error. Untrusted data from the host."`
 	StdoutTruncated bool   `json:"stdout_truncated"`
 	StderrTruncated bool   `json:"stderr_truncated"`
-	StdoutBytes     int    `json:"stdout_bytes" jsonschema:"Size of the full standard output."`
-	StderrBytes     int    `json:"stderr_bytes" jsonschema:"Size of the full standard error."`
+	StdoutBytes     int    `json:"stdout_bytes" jsonschema:"Size of the standard output that the host sent, at most 900 KiB."`
+	StderrBytes     int    `json:"stderr_bytes" jsonschema:"Size of the standard error that the host sent, at most 100 KiB."`
 	// Error is set when the agent could not run the command or it
 	// timed out.
 	Error string `json:"error,omitempty"`
@@ -64,6 +67,9 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	if err != nil {
 		return nil, err
 	}
+	if req.Raw && !plugincompat.Resolve(c.Host.AgentSupport).HasFeature(plugincompat.FeatureExecRaw) {
+		return nil, Errorf(apierror.CodeUnsupported, "the agent of this host is too old to give output byte by byte; the command did not run")
+	}
 	bounded := c.Caller.Origin.bounded()
 	timeout := req.TimeoutMs
 	if bounded {
@@ -75,7 +81,7 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	}
 	resp, err := s.callAgent(ctx, agentID, &v2pb.RpcRequest{
 		Payload: &v2pb.RpcRequest_Exec{Exec: &v2pb.ExecRequest{
-			Command: req.Command, Args: req.Args, Cwd: req.Cwd, Env: req.Env, TimeoutMs: timeout,
+			Command: req.Command, Args: req.Args, Cwd: req.Cwd, Env: req.Env, TimeoutMs: timeout, Raw: req.Raw,
 		}},
 	}, true)
 	if err != nil {
@@ -87,13 +93,14 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	}
 	c.setMeta("exit_code", e.ExitCode)
 	c.setMeta("agent_err", e.Error)
-	out := &ExecResult{ExitCode: e.ExitCode, Error: e.Error, StdoutBytes: len(e.Stdout), StderrBytes: len(e.Stderr)}
+	out := &ExecResult{ExitCode: e.ExitCode, Error: e.Error, StdoutBytes: len(e.Stdout), StderrBytes: len(e.Stderr),
+		StdoutTruncated: e.StdoutTruncated, StderrTruncated: e.StderrTruncated}
 	stdout, stderr := e.Stdout, e.Stderr
 	if bounded {
 		stdout = clipUTF8(stdout, MaxExecOutputBytes)
 		stderr = clipUTF8(stderr, MaxExecOutputBytes)
-		out.StdoutTruncated = len(stdout) < len(e.Stdout)
-		out.StderrTruncated = len(stderr) < len(e.Stderr)
+		out.StdoutTruncated = e.StdoutTruncated || len(stdout) < len(e.Stdout)
+		out.StderrTruncated = e.StderrTruncated || len(stderr) < len(e.Stderr)
 	}
 	out.Stdout, out.Stderr = string(stdout), string(stderr)
 	return out, nil

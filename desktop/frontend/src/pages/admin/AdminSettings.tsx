@@ -22,12 +22,17 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
+import OptionSelect from "@/components/OptionSelect";
 import SettingRow from "@/components/SettingRow";
+
+import WhoIsWithout from "./settings/WhoIsWithout";
 import { t, translated, useT, word } from "@/i18n";
 
 // Section order on the page. Anything outside this list appears at the
 // end under "Other".
 const SECTION_ORDER = ["auth", "distributor", "audit"] as const;
+
+const SECOND_FACTOR = "auth.require_second_factor";
 
 const labelOf = (d: SettingDescriptor) => translated("admin:settings.label", d.key, d.label);
 
@@ -77,6 +82,7 @@ function parseFormValue(
             return { ok: true, value: n };
         }
         case "string":
+        case "choice":
             return { ok: true, value: raw };
         case "string_list": {
             const items = raw
@@ -274,6 +280,7 @@ function AdminSettingRow({ d, value, onChange, onReset, disabled, last }: AdminS
                     <span className="mt-1 block font-mono wrap-anywhere">
                         {t("admin:settings.keyAndDefault", { key: d.key, value: String(d.default) })}
                     </span>
+                    {d.key === SECOND_FACTOR && value !== formValueFor(d) && <WhoIsWithout chosen={value} />}
                 </>
             }
         >
@@ -319,6 +326,18 @@ function renderInput(
                 disabled={disabled}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
+            />
+        );
+    }
+    if (d.type === "choice") {
+        return (
+            <OptionSelect
+                id={d.key}
+                className="w-full"
+                disabled={disabled}
+                value={value}
+                onChange={onChange}
+                options={(d.options ?? []).map((o) => ({ value: o, label: word("admin:settings.option", o) }))}
             />
         );
     }

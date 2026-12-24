@@ -108,21 +108,97 @@ itself.
 
 - **JSON** is the data. Its shape is in the OpenAPI spec.
 - **HTML** is made from it: one file, no external resources, no script, dark
-  text on white, with table headers repeated on every printed page. **PDF**
-  is the browser's print dialog.
+  text on white, with table headers repeated on every printed page.
+- **PDF** (#641) is what people get first: a technical report, made from the
+  same blocks per section as the HTML, so neither can show more than the other.
+  [Below](#pdf) is how it is made.
 - **No Markdown.** Its use would be pasting into a ticket. There every
   tracker has its own rules for mentions, links, images and HTML, so host
   text cannot be escaped for all of them, and wide tables do not survive.
+
+## PDF
+
+Compared with a made-up report near the limits (500 findings, autostart
+entries, variables and processes each, 5 000 packages), before the present
+layout and its serif font:
+
+| | Made on the server, `go-pdf/fpdf` | Made on the server, `gopdf` | Made in the browser, `pdfmake` |
+|---|---|---|---|
+| Adds | 2.6 MB to the server program (89.6 to 92.2 MB), of it 1.8 MB fonts | not measured; two more dependencies | 330 KB of script and a font of some MB to the page |
+| Time, memory | 0.4 s, 50 MB | 0.3 s | 2.7 s, 114 MB in the tab |
+| File | 0.8 MB | 0.7 MB | 1.5 MB |
+| API | the same file | the same file | none |
+
+*Chosen: fpdf.* It has no dependencies and is MIT. A browser on the server
+would add hundreds of MB to the image and run host text through one.
+
+- **Order:** `hostreport.newBook` puts the sections into chapters: what was
+  found, what needs attention, the host, the state of the data, and the long
+  lists as appendices. A usual host has 36 pages, 16 of them before the
+  appendices.
+- **References** ("Section 2.1.1, page 4") have their numbers from the outline
+  and their pages from the layout, which writes them at the end. A test looks
+  at every one.
+- **Fonts:** text in Noto Serif CJK SC (OFL 1.1, 1.7 MB more), titles and code
+  in WenQuanYi Micro Hei (Apache-2.0). The serif has the characters of GB 2312;
+  a text with another one is in the sans as a whole. Each file embeds only the
+  characters it uses. A character that no font has is written as its code: an
+  empty box would hide that there is one.
+- **Cover:** the lines and the logo are drawn, not pictures. The QR code
+  (`rsc.io/qr`, BSD-3, 16 KB) has the address of the website, never that of the
+  server: a report is passed on.
+- **Links** lead only to places in the report, never to what a host sent.
+- **One at a time** per server, from opening the stored report until its file is
+  made, whatever its format; others wait. When only the drawing waited, eight
+  readers of a report of 16 MB ended a server with 512 MB.
+- **A limit per section**, 300 pages or 3 MB of drawing: texts full of line
+  breaks took 18 700 pages and 3.4 GB. The PDF says what was cut. With
+  512 MB, a host whose every text was full and three agents connected, 14
+  requests at once were all answered: 1 400 pages take 2 s and the server at
+  most 264 MB.
+- **At most 200 characters in a row** of the Unicode table; more are written as
+  codes. The library takes cubic time for them, which a hostile host could use
+  to stop the server. No real text has so many.
+- The same report, reader and language give the same bytes.
+
+**Language.** The stored report is English with codes beside it: ids of
+sections and findings, and the code and values of each note (`note_texts`).
+Whoever asks says the language. Reports from before v2.1.0 have no such codes
+for notes and findings of a scan, which stay English in them.
+
+**When this is merged**, look at:
+
+- `sizeLimits.json`: v2.0.0 raises the limit of `HostViewRoute.tsx` to 225 kB
+  too, for something else. Measure with both (`task build -- ts`); this change
+  adds about 0.1 kB.
+- Texts that v2.0.0 added or changed: run
+  `go test ./scripts/finding_texts -update` for the Chinese words and findings
+  in `internal/hostreport/texts/web-ui.zh-CN.json`, and `task --force gen --
+  swagger` for the API files. Tests fail for a missing text.
+- A new section of the report needs a title there, a place in `outline`
+  (`book.go`), or in `inAppendix` if it is a long list, and its plugin in
+  `inventory.ReportPlugin`. A new family of checks can get the section with its
+  data in `sectionOf`.
+- `go.mod`: `rsc.io/qr` is new, next to `codeberg.org/go-pdf/fpdf`.
+- `CHANGELOG.md`: the entries are under *Unreleased*, which must stay above
+  v2.0.0. With `claude/next-2.1.0` it was the only conflict on 2026-12-24:
+  keep the entries of both. `website/data/changelog.yaml` gets a summary at the release only.
+- The guides say *before v2.1.0* for old reports; change it if this is
+  released as another version.
 
 ## Stored, and never changed
 
 `host_reports` has one row per report: host, project, time, author (id and
 name), options, the sections with data, format version, size, and the JSON,
-gzipped and in base64 as the environment snapshots are. HTML is made from
-the JSON when someone looks at it, so a better page also helps old reports.
+gzipped and in base64 as the environment snapshots are. HTML and PDF are made
+from the JSON when someone asks for them, as that person may see it now. A
+stored PDF would keep what its first reader could see. A better page or PDF
+also helps old reports.
 
 **Format.** `schema_version` 1. Adding a field keeps it; renaming, removing or
-changing one needs version 2 and code that still reads 1.
+changing one needs version 2 and code that still reads 1. `server_version` and
+`collectors`, the plugins with their versions, came in v2.1.0; older reports
+say that they are not stored. `id` is added when a report is read.
 `testdata/host_report_v1.json` is a stored report of version 1, and a test
 fails if anything in it is lost on the way out. A server refuses a report of
 a version newer than its own. The JSON has a stable name per section and
@@ -168,7 +244,7 @@ change stored reports; that would be changing a document after the fact.
 | Rows per list | 500; packages 5 000, which is what is collected; alerts 200; commands 100. A cut list says so itself, with the total and by which order the rows were chosen |
 | Findings | the 500 most severe |
 | One text | 1 KiB, evidence 4 KiB; marked when cut |
-| Reports at a time, per server | 2. Another one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
+| Reports made or read at a time, per server | 1. Another one waits up to 10 seconds, then gets `503` and *try again*, as the comparison |
 | Size | 16 MiB of JSON; more is refused with that reason, not cut in some place that nobody sees |
 | Rate limit | one token of the caller's budget to make one, as the exports |
 
@@ -178,7 +254,7 @@ Making a report needs `hosts:read`. Each section needs what its view needs;
 one that the caller may not see is named as such.
 
 Under `/api/v1/projects/{pid}/hosts/{hid}`: `POST reports` makes one, `GET
-reports` lists them, `GET reports/{rid}` reads one as HTML or JSON, `DELETE
+reports` lists them, `GET reports/{rid}` reads one as PDF, HTML or JSON, `DELETE
 reports/{rid}` deletes it: for its author and `hosts:manage`. Making,
 looking, downloading and deleting are each in the activity log.
 
@@ -186,7 +262,7 @@ looking, downloading and deleting are each in the activity log.
 dialog. It comes from the same code as the report, so the two agree.
 
 **MCP: no tool.** An agent already has a bounded tool for the parts, and a
-whole report would fill its context.
+whole report, or a PDF in base64, would fill its context.
 
 ## UI
 
@@ -197,9 +273,10 @@ have is greyed out with the reason. A stale or missing section has the
 refresh action its view has, for those who may use it. **Create report**
 stores it and opens it: two clicks with nothing changed.
 
-**Reports**, a view of the host, is the list. A report opens in its place, in a
+**Reports**, a view of the host, is the list. A report opens in its place, as HTML in a
 frame without scripts and without access to the page around it
-(`sandbox=""`), and has a URL of its own. An archived host has its page too,
+(`sandbox=""`), and has a URL of its own. HTML fits a phone and works with a
+screen reader; *Download PDF* is the first button above it and in the list. An archived host has its page too,
 reachable from *Hosts → Archived*.
 
 ## Not in it

@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -32,7 +33,12 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	login := newLoginThrottle()
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
-		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
+		Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
+		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)}, FirstRefusal: FirstRefusal(),
+	}
+	if verifier != nil {
+		deps.Hooks.UserChanged = verifier.InvalidateUser
+		deps.SecondFactorRequired = verifier.SecondFactorRequired
 	}
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
 }
@@ -72,6 +78,9 @@ type bootstrapRequest struct {
 type loginRequest struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required"`
+	// Code is of the second factor, if the user has one: the six digits of the
+	// app, or a recovery code.
+	Code string `json:"code,omitempty"`
 }
 
 type changePasswordRequest struct {
@@ -96,16 +105,32 @@ type loginResponse struct {
 	ExpiresAt     time.Time `json:"expires_at"`
 	IdleExpiresAt time.Time `json:"idle_expires_at"`
 	User          *userBody `json:"user,omitempty"`
+	// MustSetUpSecondFactor: this session can only set up a second factor and
+	// sign out.
+	MustSetUpSecondFactor bool `json:"must_set_up_second_factor,omitempty"`
+	// WrongCodes were given since the last sign-in with a right one.
+	WrongCodes int `json:"wrong_codes,omitempty"`
+	// RecoveryCodesLeft is set after signing in with a recovery code.
+	RecoveryCodesLeft *int `json:"recovery_codes_left,omitempty"`
 }
 
 func writeNewSession(c *gin.Context, s *operations.NewSession) {
-	c.JSON(http.StatusOK, loginResponse{
+	out := loginResponse{
 		SessionToken:  s.Token,
 		TokenID:       s.Session.TokenID,
 		ExpiresAt:     s.Session.ExpiresAt,
 		IdleExpiresAt: s.Session.IdleExpiresAt,
 		User:          &userBody{ID: s.User.ID, Username: s.User.Username, Role: s.User.Role},
-	})
+
+		MustSetUpSecondFactor: s.MustSetUp,
+	}
+	if f := s.Factor; f != nil {
+		out.WrongCodes = f.WrongCodes
+		if f.Method == operations.FactorRecoveryCode {
+			out.RecoveryCodesLeft = &f.RecoveryCodesLeft
+		}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 // PublicInfo answers GET /api/v1/auth/info without a bearer token: what
@@ -161,21 +186,23 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 	writeNewSession(c, res)
 }
 
-// Login authenticates by username + password and mints a session. Every
-// refusal is the same 401, and attempts are limited (loginThrottle):
-// 429 with Retry-After.
+// Login authenticates by username + password and mints a session. A wrong name
+// and a wrong password get the same 401, and attempts are limited
+// (loginThrottle): 429 with Retry-After. A user with a second factor needs a
+// code too.
 //
 // @Summary     Sign in with a password
 // @Description Answers a session token for a person. Programs use a personal access token
-// @Description instead.
+// @Description instead. For a user with a second factor, the right password without
+// @Description a right code answers second_factor_required: send all three again.
 // @ID          login
 // @Tags        auth
 // @Accept      json
 // @Produce     json
-// @Param       body body loginRequest true "User name and password"
+// @Param       body body loginRequest true "User name, password and, with a second factor, the code"
 // @Success     200 {object} loginResponse
 // @Failure     400 {object} errorJSON "invalid body"
-// @Failure     401 {object} errorJSON "wrong user name or password"
+// @Failure     401 {object} secondFactorJSON "wrong user name or password; or second_factor_required, with reason and methods"
 // @Failure     429 {object} errorJSON "too many attempts; Retry-After says how long to wait"
 // @Router      /api/v1/auth/login [post]
 func (h *AuthHandler) Login(c *gin.Context) {
@@ -185,7 +212,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.Login.Do(c.Request.Context(), publicCaller(c), &operations.LoginRequest{
-		Username: req.Username, Password: req.Password,
+		Username: req.Username, Password: req.Password, Code: req.Code,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -275,6 +302,7 @@ type authSessionItem struct {
 // @Tags        auth
 // @Produce     json
 // @Success     200 {object} object{sessions=[]authSessionItem}
+// @Failure     403 {object} deniedJSON "a token for chosen projects"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/sessions [get]
 func (h *AuthHandler) ListSessions(c *gin.Context) {

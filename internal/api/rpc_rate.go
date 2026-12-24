@@ -44,6 +44,16 @@ var memberNameRateConfig = rpcRateConfig{burst: 20, rate: time.Minute, maxKey: 4
 // code or not: 60 at once, then one a second.
 var tunnelConnectRateConfig = rpcRateConfig{burst: 60, rate: time.Second, maxKey: 4096}
 
+// refusalRateConfig gives an address one record of each kind of refusal in 10
+// minutes.
+var refusalRateConfig = rpcRateConfig{burst: 1, rate: 10 * time.Minute, maxKey: 4096}
+
+// FirstRefusal returns an operations.Deps.FirstRefusal with a memory of its own.
+func FirstRefusal() func(kind, ip string) bool {
+	t := newThrottle(refusalRateConfig)
+	return func(kind, ip string) bool { return t.Allow(kind + " " + addressBlock(ip)) }
+}
+
 func newRPCThrottle() *rpcThrottle { return newThrottle(defaultRPCRateConfig) }
 
 func newThrottle(cfg rpcRateConfig) *rpcThrottle {

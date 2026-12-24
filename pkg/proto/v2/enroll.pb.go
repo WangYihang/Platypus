@@ -92,8 +92,11 @@ type EnrollRequest struct {
 	// Agents leave machine_id empty: a server marks a host that reports the
 	// one of another host as a conflict, and clones would wait for approval.
 	TokenMachineId string `protobuf:"bytes,51,opt,name=token_machine_id,json=tokenMachineId,proto3" json:"token_machine_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Sent at enrollment too: whoever approves the host sees whether the
+	// machine is known. It changes nothing about the approval.
+	Hardware      *MachineHardware `protobuf:"bytes,52,opt,name=hardware,proto3" json:"hardware,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EnrollRequest) Reset() {
@@ -336,6 +339,13 @@ func (x *EnrollRequest) GetTokenMachineId() string {
 	return ""
 }
 
+func (x *EnrollRequest) GetHardware() *MachineHardware {
+	if x != nil {
+		return x.Hardware
+	}
+	return nil
+}
+
 type EnrollResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PEM-encoded agent leaf certificate, signed by the project CA.
@@ -425,7 +435,7 @@ var File_enroll_proto protoreflect.FileDescriptor
 
 const file_enroll_proto_rawDesc = "" +
 	"\n" +
-	"\fenroll.proto\x12\vplatypus.v2\x1a\x0esys_info.proto\"\xf8\a\n" +
+	"\fenroll.proto\x12\vplatypus.v2\x1a\x0esys_info.proto\"\xb2\b\n" +
 	"\rEnrollRequest\x12\x10\n" +
 	"\x03pat\x18\x01 \x01(\tR\x03pat\x12\x17\n" +
 	"\acsr_pem\x18\x02 \x01(\fR\x06csrPem\x12\x1a\n" +
@@ -461,7 +471,8 @@ const file_enroll_proto_rawDesc = "" +
 	"biosVendor\x12!\n" +
 	"\fbios_version\x18- \x01(\tR\vbiosVersion\x12>\n" +
 	"\ragent_support\x182 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x12(\n" +
-	"\x10token_machine_id\x183 \x01(\tR\x0etokenMachineId\"\xa8\x01\n" +
+	"\x10token_machine_id\x183 \x01(\tR\x0etokenMachineId\x128\n" +
+	"\bhardware\x184 \x01(\v2\x1c.platypus.v2.MachineHardwareR\bhardware\"\xa8\x01\n" +
 	"\x0eEnrollResponse\x12\x19\n" +
 	"\bcert_pem\x18\x01 \x01(\fR\acertPem\x12\x15\n" +
 	"\x06ca_pem\x18\x02 \x01(\fR\x05caPem\x12\x19\n" +
@@ -484,17 +495,19 @@ func file_enroll_proto_rawDescGZIP() []byte {
 
 var file_enroll_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_enroll_proto_goTypes = []any{
-	(*EnrollRequest)(nil),  // 0: platypus.v2.EnrollRequest
-	(*EnrollResponse)(nil), // 1: platypus.v2.EnrollResponse
-	(*AgentSupport)(nil),   // 2: platypus.v2.AgentSupport
+	(*EnrollRequest)(nil),   // 0: platypus.v2.EnrollRequest
+	(*EnrollResponse)(nil),  // 1: platypus.v2.EnrollResponse
+	(*AgentSupport)(nil),    // 2: platypus.v2.AgentSupport
+	(*MachineHardware)(nil), // 3: platypus.v2.MachineHardware
 }
 var file_enroll_proto_depIdxs = []int32{
 	2, // 0: platypus.v2.EnrollRequest.agent_support:type_name -> platypus.v2.AgentSupport
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3, // 1: platypus.v2.EnrollRequest.hardware:type_name -> platypus.v2.MachineHardware
+	2, // [2:2] is the sub-list for method output_type
+	2, // [2:2] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_enroll_proto_init() }

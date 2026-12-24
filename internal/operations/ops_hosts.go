@@ -3,11 +3,13 @@ package operations
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/hardwareid"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -59,11 +61,45 @@ type HostView struct {
 	DuplicateAgent bool `json:"duplicate_agent,omitempty" jsonschema:"Two running agents share this host's identity and keep cutting each other's link (get_host only)."`
 	// Tags are the host's tags, ordered by key (list_hosts only).
 	Tags []HostTagView `json:"tags,omitempty" jsonschema:"Operator-set labels (key or key=value), ordered by key."`
+	// Machine is what tells the host's machine (get_host only).
+	Machine *HostMachineView `json:"machine,omitempty" jsonschema:"What tells the machine that the host runs on (get_host only)."`
 
 	// For adapters that render more: the storage row and, when asked
 	// for, the latest security scan summary.
 	Row      *storage.Host        `json:"-"`
 	Security *storage.ScanSummary `json:"-"`
+}
+
+// HostMachineView is what the agent reported of the machine. Two hosts with one
+// hardware ID are probably one machine.
+type HostMachineView struct {
+	HardwareID   string `json:"hardware_id,omitempty" jsonschema:"UUID in the firmware."`
+	SerialNumber string `json:"serial_number,omitempty" jsonschema:"Serial number of a physical machine."`
+	Missing      string `json:"missing,omitempty" enums:"container,no_permission,none,not_reported" jsonschema:"Why there is neither: the host is a container, the agent does not run as root, the machine has none, or the agent is too old to report it."`
+	Hidden       bool   `json:"hidden,omitempty" jsonschema:"There are values, and you may not see them (inventory:secrets)."`
+	// Clone: the machine id is that of a host on another machine.
+	Clone bool `json:"clone,omitempty" jsonschema:"The machine ID is that of another host, which runs on other hardware: one was cloned from the other."`
+}
+
+// machineView is the HostMachineView of the call's host.
+func (s *Service) machineView(ctx context.Context, c *Call) (*HostMachineView, error) {
+	h := c.Host
+	v := &HostMachineView{HardwareID: h.Hardware.UUID, SerialNumber: h.Hardware.Serial}
+	if v.HardwareID == "" && v.SerialNumber == "" {
+		v.Missing = cmp.Or(h.HardwareMissing, "not_reported")
+	} else if see, err := s.canSeeValues(ctx, c); err != nil {
+		return nil, err
+	} else if !see {
+		v = &HostMachineView{Hidden: true}
+	}
+	if holder := h.MachineIDHolder(); holder != "" {
+		other, err := s.db.Hosts().GetByID(ctx, holder)
+		if err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up the host with the machine id", Err: err}
+		}
+		v.Clone = err == nil && h.Hardware.Compare(other.Hardware) == hardwareid.Different
+	}
+	return v, nil
 }
 
 func hostView(h *storage.Host, now time.Time) HostView {
@@ -85,7 +121,7 @@ func hostView(h *storage.Host, now time.Time) HostView {
 type ListHostsRequest struct {
 	Project string   `json:"project,omitempty" jsonschema:"Project id. Omit to list hosts of every project you can see."`
 	Online  *bool    `json:"online,omitempty" jsonschema:"Only hosts that are (true) or are not (false) online."`
-	Query   string   `json:"query,omitempty" jsonschema:"Case-insensitive substring of hostname, alias, id, agent id, IP or OS."`
+	Query   string   `json:"query,omitempty" jsonschema:"Case-insensitive substring of hostname, alias, id, agent id, IP or OS; with inventory:secrets also of the hardware ID and serial number."`
 	Tags    []string `json:"tags,omitempty" jsonschema:"Only hosts carrying every one of these tags: key (any value) or key=value (exact value). Case-sensitive."`
 	Cursor  string   `json:"cursor,omitempty" jsonschema:"Opaque cursor from a previous next_cursor."`
 	Limit   int      `json:"limit,omitempty" jsonschema:"Page size (default 50, at most 200)."`
@@ -97,6 +133,8 @@ type ListHostsRequest struct {
 	Platforms    []string `json:"-"`
 	MachineTypes []string `json:"-"`
 	Agent        string   `json:"-"`
+	// SharedMachine keeps the hosts whose machine has several.
+	SharedMachine bool `json:"-"`
 	// Place keeps the hosts at a place of HostPlaces, by its id.
 	Place string `json:"-"`
 	Sort  string `json:"-"`
@@ -115,7 +153,7 @@ const maxFilterValues = 100
 func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.HostListOpts, error) {
 	o := storage.HostListOpts{
 		ProjectIDs: projects, Query: r.Query, OnlineAfter: now.Add(-HostOnlineWindow),
-		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "",
+		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "", SharedMachine: r.SharedMachine,
 		Sort: storage.HostSort(r.Sort), Desc: r.Desc,
 		Limit: r.Limit, Cursor: r.Cursor,
 	}
@@ -265,6 +303,11 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	if err != nil {
 		return nil, err
 	}
+	if opts.Query != "" {
+		if opts.HardwareIn, err = s.seesValuesIn(ctx, c.Caller, projects); err != nil {
+			return nil, err
+		}
+	}
 	if opts.NeedsUpgrade {
 		latest := s.upg.cache.get(ctx, s.upg.Latest)
 		if opts.OldBuilds, err = s.oldBuilds(ctx, projects, latest.Version); err != nil {
@@ -288,6 +331,24 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	return &ListHostsResult{Hosts: hosts, NextCursor: pg.NextCursor, Total: pg.Total}, nil
+}
+
+// seesValuesIn are those of projects in which caller may see serial numbers.
+func (s *Service) seesValuesIn(ctx context.Context, caller *Caller, projects []string) ([]string, error) {
+	if caller.MaskInventoryValues {
+		return nil, nil
+	}
+	var in []string
+	for _, p := range projects {
+		sees, err := s.authz.Uses(ctx, &caller.Principal, authz.InventorySecrets, authz.Resource{ProjectID: p})
+		if err != nil {
+			return nil, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+		}
+		if sees {
+			in = append(in, p)
+		}
+	}
+	return in, nil
 }
 
 // oldBuilds are the builds the projects' hosts run that trail
@@ -369,6 +430,9 @@ func (s *Service) hostFilters(ctx context.Context, _ *Call, req *ProjectRequest)
 func (s *Service) getHost(ctx context.Context, c *Call, _ *GetHostRequest) (*HostView, error) {
 	views, err := s.hostViews(ctx, []*storage.Host{c.Host}, true, time.Now())
 	if err != nil {
+		return nil, err
+	}
+	if views[0].Machine, err = s.machineView(ctx, c); err != nil {
 		return nil, err
 	}
 	views[0].DuplicateAgent = s.links != nil && s.links.DuplicateAgent(c.Host.AgentID)

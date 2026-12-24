@@ -35,6 +35,7 @@ type UserListing struct {
 	User          *user.User
 	Projects      []*storage.UserProject
 	OtherProjects int
+	SecondFactor  bool
 }
 
 // AssignableRole is a role and whether the caller may give it.
@@ -128,6 +129,9 @@ func (s *Service) registerUsers() {
 	s.DeleteUser = define(s, Spec{
 		Name: "delete_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.delete"),
 	}, s.deleteUser)
+	s.RemoveSecondFactor = define(s, Spec{
+		Name: "remove_second_factor", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
+	}, s.removeSecondFactor)
 }
 
 func (s *Service) userChanged(id string) {
@@ -149,10 +153,14 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
+	secondFactors, err := s.db.SecondFactors().Users(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list second factors", Err: err}
+	}
 	out := &Users{Users: make([]*UserListing, 0, len(users))}
 	byID := map[string]*UserListing{}
 	for _, u := range users {
-		l := &UserListing{User: u}
+		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID]}
 		byID[u.ID], out.Users = l, append(out.Users, l)
 	}
 	for _, m := range memberships {
@@ -173,7 +181,7 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsGlobal: &yes}, func(slug string) error {
-		return s.CreateUser.Check(ctx, c.Caller, &CreateUserRequest{Role: slug})
+		return s.CreateUser.Check(ctx, c.Caller.asking(), &CreateUserRequest{Role: slug})
 	})
 }
 

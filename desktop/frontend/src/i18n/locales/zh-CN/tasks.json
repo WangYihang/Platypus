@@ -27,6 +27,7 @@
     },
     "kind": {
         "exec": "命令",
+        "connect_check": "连通性检查",
         "agent_upgrade": "agent 升级",
         "plugin_install": "插件安装",
         "plugin_upgrade": "插件升级",
@@ -35,6 +36,7 @@
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
+        "connectCheck": "连接到 {{target}}",
         "agentUpgrade": "把 agent 升级到 {{version}}",
         "pluginInstall": "安装 {{plugin}}",
         "pluginUpgrade": "升级到 {{plugin}}",
@@ -50,7 +52,8 @@
         "connectionBroke": "还没收到结果，连接就断了。",
         "title_other": "{{count}} 台主机的结果未知",
         "lostTouch": "请求可能已经发出，但随后和主机断开了连接。",
-        "check": "重试前先检查一下。"
+        "check": "重试前先检查一下。",
+        "checkHarmless": "检查不会改变任何东西，再查一次即可。"
     },
     "code": {
         "not_sent": "请求没能发出，什么都没有运行。",
@@ -63,7 +66,8 @@
         "host_archived": "没有开始：主机已归档。",
         "host_rejected": "没有开始：主机已被拒绝。",
         "plugin_not_installed": "这台主机没有安装该插件。",
-        "stopped": "没有开始，因为其他主机失败了。"
+        "stopped": "没有开始，因为其他主机失败了。",
+        "needs_agent_upgrade": "这台主机的 agent 版本太旧，请先升级。"
     },
     "offline": "agent 没有连接，什么都没有发出。",
     "installedVersion": "已安装 {{version}}，agent 会重启并使用新版本。",
@@ -127,6 +131,7 @@
         "title": "请求内容",
         "command": "命令",
         "through": "执行方式",
+        "target": "目标",
         "shell": "sh -c，Windows 上为 cmd /c",
         "directory": "目录",
         "timeout": "时间限制",
@@ -232,5 +237,60 @@
             "noneFound": "这次检查没有找到要安装的更新。",
             "loading": "有更新的主机"
         }
+    },
+    "connection": {
+        "open": "可以连接到 {{address}}，用时 {{time}}。",
+        "openTLS": "可以连接到 {{address}}，证书有效，{{end}} 到期。",
+        "name_not_found": "这台主机查不到这个名称：DNS 服务器和 hosts 文件里都没有。",
+        "name_lookup_failed": "无法解析这个名称：这台主机的 DNS 服务器没有给出可用的答复。",
+        "connection_refused": "{{address}} 拒绝了连接。对方机器有响应，但这个端口上没有服务在监听，或者被防火墙拒绝。",
+        "timeout": "{{address}} 在 {{time}} 内没有响应。可能是防火墙丢弃了数据包，或者没有机器使用这个地址。",
+        "unreachable": "无法到达 {{address}}：{{detail}}。",
+        "unreachableQuiet": "无法到达 {{address}}。",
+        "tls_not_tls": "端口是开放的，但服务不是一开始就用 TLS。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
+        "tls_closed": "端口是开放的，但 TLS 一开始，服务就断开了连接。PostgreSQL、MySQL 和邮件服务器都是先不加密的。",
+        "tls_timeout": "端口是开放的，但服务没有及时响应 TLS 握手。",
+        "tls_failed": "端口是开放的，但 TLS 失败：{{detail}}。",
+        "cert_expired": "端口是开放的，但证书已在 {{end}} 过期。",
+        "cert_not_yet_valid": "端口是开放的，但证书从 {{start}} 起才有效。主机的时钟准吗？",
+        "cert_wrong_name": "端口是开放的，但证书是给另一个名称的。",
+        "cert_untrusted": "端口是开放的，但这台主机不信任证书的签发者。如果应用自己信任签发者，仍然可以连接。",
+        "lookup": "名称解析",
+        "lookupTook": "用时 {{time}}",
+        "addresses": "地址",
+        "more_other": "还有 {{count}} 个地址没有尝试。",
+        "result": {
+            "open": "开放",
+            "connection_refused": "拒绝连接",
+            "timeout": "没有响应",
+            "unreachable": "无法到达"
+        },
+        "tls": "TLS",
+        "certificate": "证书",
+        "issuer": "签发者",
+        "names": "适用的名称",
+        "moreNames": "{{names}}，还有 {{n}} 个",
+        "validity": "有效期",
+        "validFromTo": "{{from}} 至 {{to}}",
+        "problems": "问题",
+        "problem": {
+            "expired": "已过期",
+            "not_yet_valid": "尚未生效",
+            "wrong_name": "名称不符",
+            "untrusted": "这台主机不信任"
+        },
+        "ms": "{{n}} 毫秒",
+        "instant": "不到 1 毫秒",
+        "mixed": "这个名称的地址并非都能连接：{{addresses}}。应用如果选中这些地址，会等待或失败。"
+    },
+    "reach": {
+        "what": "这台主机能不能连接到某个地址和端口？主机会解析名称、建立连接，然后关闭，不发送任何数据。",
+        "submit": "检查",
+        "running": "正在检查 {{target}}，最多 15 秒。",
+        "failed": "无法开始检查",
+        "recorded": "每次检查都有记录。<to>以前的检查</to>",
+        "yes": "{{host}} 可以连接到 {{target}}",
+        "no": "{{host}} 无法使用 {{target}}",
+        "unsure": "{{target}} 没有结果"
     }
 }

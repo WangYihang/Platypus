@@ -8,6 +8,144 @@
     },
     "basePath": "/",
     "paths": {
+        "/api/v1/access/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Changes nothing. The body is the document as somebody wrote it, also one with\nmistakes. The answer is the one saving would give, with every problem and its\nline. With role or token it is a change of that one. A role needs admin:roles, a\ntoken a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Check the document of a role or a token",
+                "operationId": "check_access_document",
+                "parameters": [
+                    {
+                        "enum": [
+                            "role",
+                            "token"
+                        ],
+                        "type": "string",
+                        "description": "What a new one must be",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Slug of the role to change",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the token to change",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accessCheckJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "another kind",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the caller could not save any such document",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such role, or no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the token is revoked or expired",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/access/levels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For a form: for each kind of thing, what View gives and what Change adds.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "How the permissions are grouped",
+                "operationId": "get_access_levels",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accessLevelsJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/access/schema.json": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For an editor: the fields of a role and of a token, and the permissions of this\nserver.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "JSON Schema of the documents",
+                "operationId": "get_access_schema",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/access": {
             "get": {
                 "security": [
@@ -48,6 +186,59 @@
                         }
                     }
                 }
+            }
+        },
+        "/api/v1/account/cli-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whoever sends the code to exchange_cli_code within a minute gets a personal\naccess token with this name, these scopes and this lifetime, once. The rules\nare those of issue_pat: it needs a signed-in session, and ends with it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get a code that signs a command line in",
+                "operationId": "issue_cli_code",
+                "parameters": [
+                    {
+                        "description": "The token that the code is for",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueCLICodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueCLICodeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "no name, or ttl_seconds too short",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "a scope the caller does not hold, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/account/mcp": {
@@ -130,7 +321,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.",
+                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems. A field that neither of the two has is refused.",
                 "consumes": [
                     "application/json"
                 ],
@@ -161,9 +352,9 @@
                         }
                     },
                     "400": {
-                        "description": "no name, or ttl_seconds too short",
+                        "description": "no name, ttl_seconds too short, an unknown field, or problems in the document",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.problemsJSON"
                         }
                     },
                     "403": {
@@ -182,6 +373,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Its document is what a change starts from; the ETag says which state of it.\npermission_use says when it last used each permission, and which it lacked.",
                 "produces": [
                     "application/json"
                 ],
@@ -203,11 +395,98 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.accountPATListItem"
+                            "$ref": "#/definitions/internal_api.accountPATDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
                         }
                     },
                     "404": {
                         "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The body is a document of kind token (/api/v1/access/schema.json), without\nexpires_in_days: the token keeps its secret and its end. What it has open is\nchecked again at once. Needs a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Change one of your personal access tokens",
+                "operationId": "update_pat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag of the token the change was made from",
+                        "name": "If-Match",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accountPATDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "problems in the document",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.problemsJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "changed_meanwhile, or the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -251,6 +530,120 @@
                 }
             }
         },
+        "/api/v1/account/pat/{tid}/old_secret": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What was opened with it ends too. Also answers 204 when no old secret works.\nNeeds a signed-in session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "End the old secret of a personal access token now",
+                "operationId": "end_old_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat/{tid}/secret": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The answer has the token with its new secret, only this once. Its ID\nand permissions stay, and its end without expires_in_days. The old secret works\nfor another day, or as long as old_secret_seconds says, but not longer than it\nwould have without this; one from before that ends now. Needs a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Give a personal access token a new secret",
+                "operationId": "new_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "How long the old secret and the token work",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newSecretRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueAccountPATResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/permissions": {
             "get": {
                 "security": [
@@ -280,6 +673,275 @@
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whether it is on, since when, how many recovery codes are left, and whether\nthe server requires it. Needs a browser session, not a token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get your second factor",
+                "operationId": "get_second_factor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Signs out all other sessions of the caller; tokens stay. Answers new recovery\ncodes, only once. Needs a browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Turn your second factor on, or change the app",
+                "operationId": "set_second_factor",
+                "parameters": [
+                    {
+                        "description": "The secret, a code of the new app, and the password or a current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.setSecondFactorRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or the code of the new app is wrong",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the password or the current code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a server of an older version is still running",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes or passwords; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has no key-encryption key",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/new": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores nothing: send the secret back with a code of the app to turn the\nsecond factor on. Needs a browser session, not a token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Make a secret for an authenticator app",
+                "operationId": "new_second_factor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.NewSecondFactor"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a server of an older version is still running",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has no key-encryption key",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/recovery-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The old ones stop working. Answers the new ones, only once. Needs a browser\nsession, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Make new recovery codes",
+                "operationId": "new_recovery_codes",
+                "parameters": [
+                    {
+                        "description": "A current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is no second factor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refused while the server requires one. Needs a browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Turn your second factor off",
+                "operationId": "turn_off_second_factor",
+                "parameters": [
+                    {
+                        "description": "A current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is none, or the server requires it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
                     }
                 }
@@ -557,6 +1219,126 @@
                 }
             }
         },
+        "/api/v1/admin/backup": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the last backup of the server",
+                "operationId": "get_server_backup",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.serverBackupJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/new-version": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The server asks GitHub once a day, unless the setting updates.notice is off.\nThe version is empty when there is none or it was hidden. security says that this\nserver has a known security problem that is fixed. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the newer version of the server, if one is out",
+                "operationId": "get_new_version",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newVersionJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/new-version/{version}/hide": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For all administrators, until the version after it is out. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Hide the notice of a new version",
+                "operationId": "hide_new_version",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "The version to hide, as v2.1.0",
+                        "name": "version",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "not a version",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/permissions": {
             "get": {
                 "security": [
@@ -656,7 +1438,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission they put into it. Needs admin:roles.",
+                "description": "The caller must hold every permission they put into it. The body can also be a\ndocument of kind role: see /api/v1/access/schema.json. A mistake in it is\nanswered with problems. Needs admin:roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -683,13 +1465,13 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
                         }
                     },
                     "400": {
-                        "description": "invalid body or unknown permission",
+                        "description": "invalid body, unknown permission or problems in the document",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.problemsJSON"
                         }
                     },
                     "403": {
@@ -714,7 +1496,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs admin:roles.",
+                "description": "Its document is what a change starts from; the ETag says which state of it.\nNeeds admin:roles.",
                 "produces": [
                     "application/json"
                 ],
@@ -736,7 +1518,13 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
                         }
                     },
                     "403": {
@@ -747,6 +1535,87 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Replace a role",
+                "operationId": "replace_role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag of the role the change was made from",
+                        "name": "If-Match",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.roleDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "problems in the document, or not allowed for a built-in role",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.problemsJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles, or a permission the caller does not hold",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "changed_meanwhile, or a project would be left without an admin",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -841,7 +1710,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
                         }
                     },
                     "400": {
@@ -866,6 +1735,38 @@
                         "description": "a project would be left without an admin",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/admin/second-factor": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Of all users and of the administrators, as auth.require_second_factor means\nthem. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Count the users without a second factor",
+                "operationId": "second_factor_coverage",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     }
                 }
@@ -924,7 +1825,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs admin:settings.",
+                "description": "Needs admin:settings, and for auth.require_second_factor a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -968,13 +1869,19 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such setting",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "auth.require_second_factor: the caller has no second factor",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -993,7 +1900,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings.",
+                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings, and for auth.require_second_factor a signed-in session.",
                 "produces": [
                     "application/json"
                 ],
@@ -1016,7 +1923,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1089,6 +1996,65 @@
                 }
             }
         },
+        "/api/v1/auth/cli-codes/exchange": {
+            "post": {
+                "description": "Needs no token. The code comes from issue_cli_code and works once. The answer\nhas a personal access token, shown only this once.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign a command line in with a code",
+                "operationId": "exchange_cli_code",
+                "parameters": [
+                    {
+                        "description": "The code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.exchangeCLICodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.exchangeCLICodeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "the code is wrong, too old or was used, or the user signed out",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the user no longer holds one of the scopes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/auth/info": {
             "get": {
                 "description": "Needs no token. admin_bootstrapped is false until the first administrator\nexists.",
@@ -1113,7 +2079,7 @@
         },
         "/api/v1/auth/login": {
             "post": {
-                "description": "Answers a session token for a person. Programs use a personal access token\ninstead.",
+                "description": "Answers a session token for a person. Programs use a personal access token\ninstead. For a user with a second factor, the right password without\na right code answers second_factor_required: send all three again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1127,7 +2093,7 @@
                 "operationId": "login",
                 "parameters": [
                     {
-                        "description": "User name and password",
+                        "description": "User name, password and, with a second factor, the code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -1150,9 +2116,9 @@
                         }
                     },
                     "401": {
-                        "description": "wrong user name or password",
+                        "description": "wrong user name or password; or second_factor_required, with reason and methods",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
                     },
                     "429": {
@@ -1272,6 +2238,12 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "a token for chosen projects",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 },
                 "x-web-ui": true
@@ -1382,7 +2354,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -2664,6 +3636,77 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/bulk/connect": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Each host looks the name up, connects to every address it leads to (at most\n8) and, with tls, reads the certificate. It sends no data. The answer is the\nstored bulk task, kind connect_check, at once; the result of each host is in\nconnection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when\nan application could use the connection. Otherwise its code is name_not_found,\nname_lookup_failed, connection_refused, timeout, unreachable, tls_failed or\ncertificate. At most 500 agent_ids, one address and one port. A host takes at\nmost 15 seconds. Needs hosts:exec. Rate limited.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "bulk-rpc"
+                ],
+                "summary": "Check whether hosts reach an address and port",
+                "operationId": "bulk_connect",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to connect to",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.BulkConnectRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "the stored task",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, agent_ids (none, or more than 500), address or port",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "agent not in project, or missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/bulk/exec": {
             "post": {
                 "security": [
@@ -3050,7 +4093,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text. timeout_ms is 30000 by default and at most\n300000. Needs hosts:exec.",
+                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3114,6 +4157,12 @@
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "raw, and the agent is too old for it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3640,7 +4689,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. Both are in the activity log; further ranges\nof the same file share an entry for 5 minutes. In place of the bearer token\nit takes exp and preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken\nconnection, a request with that ID in the header X-Transfer-Id and Range:\nbytes=N- goes on with it from byte N: 206. If the file changed meanwhile or\nsomebody canceled the transfer, it is a 409. A request for one range without an\nID is answered 206 and not listed. All are in the activity log; further ranges of\nthe same file share an entry for 5 minutes. In place of the bearer token it takes\nexp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"
@@ -3701,6 +4750,18 @@
                         "description": "From fs_preview_token",
                         "name": "preview_token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "One range of bytes, such as bytes=100-",
+                        "name": "Range",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The download to go on with, from the header of its first answer",
+                        "name": "X-Transfer-Id",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3717,7 +4778,7 @@
                         }
                     },
                     "400": {
-                        "description": "no path",
+                        "description": "no path, or an X-Transfer-Id without Range: bytes=N-",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3729,13 +4790,19 @@
                         }
                     },
                     "404": {
-                        "description": "no such agent in the project, or it is offline",
+                        "description": "no such agent in the project, or it is offline; or the caller has no such download",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "408": {
                         "description": "the caller's access ended while it ran",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the download cannot go on: the file changed, or it was canceled",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3748,6 +4815,12 @@
                     },
                     "502": {
                         "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "an earlier request for the download has not ended yet",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -5631,6 +6704,66 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/terminal/ws": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A WebSocket with a new shell on the host, which ends with the connection. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Open a terminal on a host",
+                "operationId": "open_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The shell, such as /bin/zsh; without it the usual one of the host",
+                        "name": "shell",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or a shell name that cannot be one",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/upgrade": {
             "post": {
                 "security": [
@@ -6538,7 +7671,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, script_failed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -6799,7 +7932,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
                         "name": "kind",
                         "in": "query"
                     },
@@ -7999,7 +9132,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform",
+                        "description": "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform; with inventory:secrets also of the hardware ID and serial number",
                         "name": "q",
                         "in": "query"
                     },
@@ -8040,6 +9173,15 @@
                         "type": "string",
                         "description": "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag",
                         "name": "agent",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "shared"
+                        ],
+                        "type": "string",
+                        "description": "shared keeps the hosts whose machine has several hosts, at most one of them online",
+                        "name": "machine",
                         "in": "query"
                     },
                     {
@@ -10344,6 +11486,12 @@
                         "name": "hid",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "A page that was opened asks: no row in the activity log",
+                        "name": "opened",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -10373,6 +11521,388 @@
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing\nis stored. To follow the log, ask again with the time of the last line as since and\nreplace the lines from that time on. A line is cut at 8 KiB, and all together have\nat most 2 MiB. Escape sequences and control characters are removed. A masked\ninventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate\nlimited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Last lines of a container's log",
+                "operationId": "container_logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "How many lines at most (default 200, max 5000)",
+                        "name": "lines",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only lines from this time on, RFC 3339",
+                        "name": "since",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogs"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id, lines or since",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer within 30 seconds",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/restart": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Restarts a container of Docker or Podman and collects the host's containers again.\nWhat depends on it is not restarted. Needs hosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Restart a container",
+                "operationId": "restart_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/start": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Starts a container of Docker or Podman and collects the host's containers again. Needs\nhosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Start a container",
+                "operationId": "start_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/stop": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stops a container of Docker or Podman and collects the host's containers again. One\nmade with --rm is deleted when it stops: then nothing is done and the answer is\nwould_delete, unless delete is true. Needs hosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Stop a container",
+                "operationId": "stop_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Stop it even if that deletes it",
+                        "name": "delete",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it would be deleted (would_delete), or a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -13502,6 +15032,72 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/relay": {
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A host marked with never carries nobody, whatever the project says. It may\nstill reach the server through others. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "tags": [
+                    "hosts"
+                ],
+                "summary": "Say whether a host carries the connections of others",
+                "operationId": "set_host_relay",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host id",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The mark",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.hostRelayRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "stored"
+                    },
+                    "400": {
+                        "description": "no mark in the body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/remove": {
             "post": {
                 "security": [
@@ -13877,10 +15473,11 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The report as an HTML file that needs nothing else, or its data as JSON. A section\nneeds the permission of its view now, whoever made the report, and\ninventory:secrets if it has commands or values that only those may see; one that\nis missing is named as not permitted. Recorded in the activity log.",
+                "description": "The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All\nare made when they are asked for. A section needs the permission of its view now, whoever\nmade the report, and inventory:secrets if it has commands or values that only those may\nsee; one that is missing is named as not permitted. Recorded in the activity log.",
                 "produces": [
                     "application/json",
-                    "text/html"
+                    "text/html",
+                    "application/pdf"
                 ],
                 "tags": [
                     "inventory"
@@ -13911,8 +15508,14 @@
                     },
                     {
                         "type": "string",
-                        "description": "html (default) | json",
+                        "description": "html (default) | pdf | json",
                         "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language of a PDF or HTML file: en-US (default) | zh-CN. JSON is always as stored",
+                        "name": "lang",
                         "in": "query"
                     },
                     {
@@ -13930,7 +15533,7 @@
                         }
                     },
                     "400": {
-                        "description": "unknown format",
+                        "description": "unknown format or language",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -13943,6 +15546,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other reports for 10 seconds; try again",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -15396,6 +17005,72 @@
                     },
                     "404": {
                         "description": "no such project or host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/vulnerabilities/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads the list of installed packages from the host. The server compares it with the known\nvulnerabilities within a minute; the answer is how the last comparison went. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Read the host's packages now",
+                "operationId": "refresh_host_vulnerabilities",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "turned off by the policy or in the settings of the server",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -19732,6 +21407,110 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/relay_policy": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs projects:read. It works only while the server's switch is on too.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Whether hosts of a project reach the server through others",
+                "operationId": "get_relay_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Switching it off cuts off the hosts that need others. Needs projects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "projects"
+                ],
+                "summary": "Let hosts of a project reach the server through others",
+                "operationId": "set_relay_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The switch",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.relayPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RelayPolicy"
+                        }
+                    },
+                    "400": {
+                        "description": "no switch in the body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/resumable-job-schedules": {
             "get": {
                 "security": [
@@ -21684,6 +23463,220 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/vulnerabilities": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the vulnerabilities that the installed packages have according to their\ndistribution, one for each CVE and package, the worst first. Repairs that a distribution\ntook over into an older version count. states says of how many hosts nothing is known.\nPackages that are not of the distribution are never compared. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Known vulnerabilities of a project's hosts",
+                "operationId": "list_vulnerabilities",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only those of this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only in this package",
+                        "name": "package",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "critical | high | medium | low; may be repeated",
+                        "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only those that a version repairs",
+                        "name": "repaired",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Without the Linux kernel",
+                        "name": "no_kernel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only hosts with this tag: a key, or key=value",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Part of the CVE or the package",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also those that are marked as expected on every host",
+                        "name": "expected",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "severity (default) | hosts | since",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Largest first, with sort",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerabilities"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid severity, sort, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/vulnerabilities/hosts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the hosts that have a vulnerability in a package, with the installed version\nand the one that repairs it. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Hosts with a vulnerability",
+                "operationId": "list_vulnerability_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Id of the vulnerability",
+                        "name": "vulnerability",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Package",
+                        "name": "package",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only hosts with this tag: a key, or key=value",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHosts"
+                        }
+                    },
+                    "400": {
+                        "description": "no vulnerability or package, or invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/system-plugins": {
             "get": {
                 "security": [
@@ -22155,6 +24148,56 @@
                 }
             }
         },
+        "/api/v1/users/{id}/second-factor": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Remove the second factor of a user",
+                "operationId": "remove_second_factor",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users or a permission of the user, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller's own",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/version": {
             "get": {
                 "description": "Returns the server's build version, commit, and date. Public — no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated callers.",
@@ -22205,6 +24248,39 @@
         }
     },
     "definitions": {
+        "github_com_WangYihang_Platypus_internal_accessdoc.DocProblem": {
+            "type": "object",
+            "required": [
+                "code",
+                "message",
+                "path"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says what, for programs; Value is what it is about.",
+                    "type": "string"
+                },
+                "line": {
+                    "description": "Line is the line in the text, from 1; 0 if it has none.",
+                    "type": "integer"
+                },
+                "message": {
+                    "description": "Message says it in English.",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "Path is where, as a JSON pointer: /permissions/3.",
+                    "type": "string"
+                },
+                "suggestion": {
+                    "description": "Suggestion is what was probably meant.",
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -22376,6 +24452,7 @@
                 "not_configured",
                 "timeout",
                 "session_required",
+                "changed_meanwhile",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -22386,14 +24463,18 @@
                 "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
+                "would_delete",
                 "upload_position",
-                "no_space"
+                "no_space",
+                "second_factor_required",
+                "second_factor_setup_required"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
+                "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
@@ -22412,6 +24493,8 @@
                 "CodeRateLimited": "Too many requests.",
                 "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeSecondFactorRequired": "The password is right; a code of the second factor is needed too (methods, reason).",
+                "CodeSecondFactorSetup": "The user must set up a second factor before anything else.",
                 "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
@@ -22420,7 +24503,8 @@
                 "CodeUnsupported": "The agent is too old for this, or its system cannot do it.",
                 "CodeUnsupportedPlugin": "No agent can run this plugin (missing).",
                 "CodeUploadPosition": "The upload is at another place (upload).",
-                "CodeUpstream": "The agent or another service failed or reported an error."
+                "CodeUpstream": "The agent or another service failed or reported an error.",
+                "CodeWouldDelete": "A stop would delete this container. Send it again with delete."
             },
             "x-enum-descriptions": [
                 "The server failed. Its log says why.",
@@ -22442,6 +24526,7 @@
                 "The server is not set up for this.",
                 "No answer in time.",
                 "An access token cannot do this. Sign in with a password.",
+                "Somebody saved it after it was read (If-Match).",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -22452,8 +24537,11 @@
                 "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
+                "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
-                "The host's disk has no room for it."
+                "The host's disk has no room for it.",
+                "The password is right; a code of the second factor is needed too (methods, reason).",
+                "The user must set up a second factor before anything else."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -22475,6 +24563,7 @@
                 "CodeNotConfigured",
                 "CodeTimeout",
                 "CodeSessionRequired",
+                "CodeChangedMeanwhile",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",
@@ -22485,8 +24574,11 @@
                 "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
+                "CodeWouldDelete",
                 "CodeUploadPosition",
-                "CodeNoSpace"
+                "CodeNoSpace",
+                "CodeSecondFactorRequired",
+                "CodeSecondFactorSetup"
             ]
         },
         "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
@@ -25804,7 +27896,8 @@
                             "file_integrity",
                             "neighbours",
                             "services",
-                            "backups"
+                            "backups",
+                            "vulnerabilities"
                         ]
                     }
                 },
@@ -25974,13 +28067,16 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
+                        "machine_changed",
                         "script_failed"
                     ]
                 },
@@ -26120,13 +28216,16 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
+                        "machine_changed",
                         "script_failed"
                     ]
                 },
@@ -27549,8 +29648,16 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
+                },
+                "connection": {
+                    "description": "Connection is what a connection check found.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck"
+                        }
+                    ]
                 },
                 "error": {
                     "type": "string"
@@ -27674,6 +29781,7 @@
                     "type": "string",
                     "enum": [
                         "exec",
+                        "connect_check",
                         "agent_upgrade",
                         "plugin_install",
                         "plugin_upgrade",
@@ -27688,7 +29796,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -27719,6 +29827,120 @@
                 },
                 "title": {
                     "description": "Title says in one line what the task does.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedAddress": {
+            "type": "object",
+            "required": [
+                "address",
+                "ms",
+                "result"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "detail": {
+                    "description": "What the operating system says to unreachable.",
+                    "type": "string"
+                },
+                "ms": {
+                    "type": "integer"
+                },
+                "result": {
+                    "type": "string",
+                    "enum": [
+                        "open",
+                        "connection_refused",
+                        "timeout",
+                        "unreachable"
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedCertificate": {
+            "type": "object",
+            "required": [
+                "issuer",
+                "not_after_unix",
+                "not_before_unix",
+                "subject"
+            ],
+            "properties": {
+                "issuer": {
+                    "type": "string"
+                },
+                "more_names": {
+                    "type": "integer"
+                },
+                "names": {
+                    "description": "The names and addresses it is for, at most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "not_after_unix": {
+                    "type": "integer"
+                },
+                "not_before_unix": {
+                    "type": "integer"
+                },
+                "problems": {
+                    "description": "By the clock and the certificate authorities of the host.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "enum": [
+                            "expired",
+                            "not_yet_valid",
+                            "wrong_name",
+                            "untrusted"
+                        ]
+                    }
+                },
+                "subject": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CheckedTLS": {
+            "type": "object",
+            "required": [
+                "address",
+                "ms"
+            ],
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "certificate": {
+                    "description": "Can be there although the handshake failed.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedCertificate"
+                        }
+                    ]
+                },
+                "detail": {
+                    "type": "string"
+                },
+                "error": {
+                    "description": "Absent when the handshake was done.",
+                    "type": "string",
+                    "enum": [
+                        "not_tls",
+                        "closed",
+                        "timeout",
+                        "failed"
+                    ]
+                },
+                "ms": {
+                    "type": "integer"
+                },
+                "version": {
                     "type": "string"
                 }
             }
@@ -27919,6 +30141,114 @@
                     "type": "string"
                 },
                 "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ConnectionCheck": {
+            "type": "object",
+            "required": [
+                "addresses",
+                "lookup_ms"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "What the name leads to, each address with its result.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedAddress"
+                    }
+                },
+                "lookup_detail": {
+                    "type": "string"
+                },
+                "lookup_error": {
+                    "description": "LookupError is why the name led to no address.",
+                    "type": "string",
+                    "enum": [
+                        "name_not_found",
+                        "name_lookup_failed"
+                    ]
+                },
+                "lookup_ms": {
+                    "description": "Time to look the name up, 0 for an IP address.",
+                    "type": "integer"
+                },
+                "more_addresses": {
+                    "description": "Addresses of the name that were not tried because there are too many.",
+                    "type": "integer"
+                },
+                "tls": {
+                    "description": "Only when TLS was asked for and a port is open.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedTLS"
+                        }
+                    ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerActionResult": {
+            "type": "object",
+            "required": [
+                "state"
+            ],
+            "properties": {
+                "state": {
+                    "description": "State is the container's, collected after the action. Empty when it is\ngone, or could not be collected.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerLogLine": {
+            "type": "object",
+            "required": [
+                "text",
+                "time"
+            ],
+            "properties": {
+                "cut": {
+                    "description": "Cut: it was longer.",
+                    "type": "boolean"
+                },
+                "stderr": {
+                    "description": "Stderr: it was written to standard error, which says nothing about how\nbad it is.",
+                    "type": "boolean"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "time": {
+                    "description": "Time is when the runtime got it, RFC 3339.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerLogs": {
+            "type": "object",
+            "required": [
+                "incomplete",
+                "lines",
+                "masked_values",
+                "too_large"
+            ],
+            "properties": {
+                "incomplete": {
+                    "description": "Incomplete: the host was still sending after 30 seconds, so newer lines\nare missing.",
+                    "type": "boolean"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogLine"
+                    }
+                },
+                "masked_values": {
+                    "description": "MaskedValues is how many secrets the inventory policy masked.",
+                    "type": "integer"
+                },
+                "too_large": {
+                    "description": "TooLarge: older lines that were asked for are left out, as together\nthey are too large.",
                     "type": "boolean"
                 }
             }
@@ -28557,7 +30887,8 @@
                     "enum": [
                         "hardware",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "note": {
@@ -30080,6 +32411,33 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostMachineView": {
+            "type": "object",
+            "properties": {
+                "clone": {
+                    "description": "Clone: the machine id is that of a host on another machine.",
+                    "type": "boolean"
+                },
+                "hardware_id": {
+                    "type": "string"
+                },
+                "hidden": {
+                    "type": "boolean"
+                },
+                "missing": {
+                    "type": "string",
+                    "enum": [
+                        "container",
+                        "no_permission",
+                        "none",
+                        "not_reported"
+                    ]
+                },
+                "serial_number": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostMetrics": {
             "type": "object",
             "required": [
@@ -30319,6 +32677,12 @@
                 "autostart": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry"
                 },
+                "collectors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCollector"
+                    }
+                },
                 "commands": {
                     "description": "Commands: commands are in it, as far as GeneratedBy may see them.",
                     "type": "boolean"
@@ -30346,6 +32710,10 @@
                 },
                 "host": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost"
+                },
+                "id": {
+                    "description": "ID is that of the stored report.",
+                    "type": "string"
                 },
                 "listeners": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -30378,6 +32746,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
                     }
+                },
+                "server_version": {
+                    "description": "ServerVersion made it, Collectors are the plugins that its data is\nfrom; absent in reports of older servers.",
+                    "type": "string"
                 },
                 "services": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -30424,6 +32796,7 @@
                 "created_by_name",
                 "host_id",
                 "id",
+                "section_ids",
                 "sections",
                 "size_bytes",
                 "values"
@@ -30451,6 +32824,13 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "section_ids": {
+                    "description": "SectionIDs are their identifiers, for other languages.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "sections": {
                     "description": "Sections are the titles of those with data.",
@@ -30800,6 +33180,41 @@
                 },
                 "memory": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck": {
+            "type": "object",
+            "required": [
+                "packages",
+                "state",
+                "unknown"
+            ],
+            "properties": {
+                "compared_unix": {
+                    "type": "integer"
+                },
+                "list_unix": {
+                    "description": "ListUnix is when the packages were last read from the host.",
+                    "type": "integer"
+                },
+                "packages": {
+                    "description": "Packages are installed, of which Unknown could not be compared.",
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "compared",
+                        "old_plugin",
+                        "no_data",
+                        "not_loaded",
+                        "off",
+                        "never"
+                    ]
+                },
+                "unknown": {
+                    "type": "integer"
                 }
             }
         },
@@ -31435,6 +33850,13 @@
                 "install_unix": {
                     "type": "integer"
                 },
+                "methods": {
+                    "description": "Methods are those of the manifest; absent from older agents.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "name": {
                     "type": "string"
                 },
@@ -31701,7 +34123,8 @@
                         "file_integrity",
                         "neighbours",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "last_attempt_unix": {
@@ -31730,7 +34153,7 @@
                     }
                 },
                 "next_run_unix": {
-                    "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies).",
+                    "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies, comparison with known\nvulnerabilities turned off).",
                     "type": "integer"
                 },
                 "plugin_id": {
@@ -32015,6 +34438,22 @@
                     }
                 },
                 "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.NewSecondFactor": {
+            "type": "object",
+            "required": [
+                "secret",
+                "uri"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string"
+                },
+                "uri": {
+                    "description": "URI is what the QR code holds.",
                     "type": "string"
                 }
             }
@@ -32496,7 +34935,8 @@
                     "enum": [
                         "hardware",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "name": {
@@ -32819,6 +35259,20 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.RecoveryCodes": {
+            "type": "object",
+            "required": [
+                "recovery_codes"
+            ],
+            "properties": {
+                "recovery_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RefreshHistoryResult": {
             "type": "object",
             "required": [
@@ -32834,6 +35288,38 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RelayPolicy": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "never_hosts",
+                "refusing_hosts",
+                "server_enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "never_hosts": {
+                    "description": "NeverHosts are the ids of the hosts marked to carry nobody.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "refusing_hosts": {
+                    "description": "RefusingHosts are those whose agent was started with --no-relay.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server_enabled": {
+                    "description": "ServerEnabled is the switch of the server.",
+                    "type": "boolean"
                 }
             }
         },
@@ -32871,6 +35357,28 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor"
                         }
                     ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportCollector": {
+            "type": "object",
+            "required": [
+                "plugin_id",
+                "sections",
+                "version"
+            ],
+            "properties": {
+                "plugin_id": {
+                    "type": "string"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
                 }
             }
         },
@@ -33069,6 +35577,10 @@
                 "evidence": {
                     "type": "string"
                 },
+                "finding_id": {
+                    "description": "FindingID names its texts; absent in reports of older servers.",
+                    "type": "string"
+                },
                 "remediation": {
                     "type": "string"
                 },
@@ -33234,6 +35746,10 @@
             ],
             "properties": {
                 "category": {
+                    "type": "string"
+                },
+                "leak_id": {
+                    "description": "LeakID names its texts; absent in reports of older servers.",
                     "type": "string"
                 },
                 "location": {
@@ -33615,6 +36131,16 @@
                 "needs": {
                     "description": "Needs is the permission the caller lacks, when not_permitted.",
                     "type": "string"
+                },
+                "note_texts": {
+                    "description": "NoteTexts are the notes by code, for other languages: as many, or\nnone in reports of older servers. Null is a note of the collector.",
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                        }
+                    }
                 },
                 "notes": {
                     "description": "Notes say what is missing and why.",
@@ -34157,6 +36683,61 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorCount": {
+            "type": "object",
+            "required": [
+                "users",
+                "without"
+            ],
+            "properties": {
+                "users": {
+                    "type": "integer"
+                },
+                "without": {
+                    "description": "Without have no second factor.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage": {
+            "type": "object",
+            "required": [
+                "administrators",
+                "everybody"
+            ],
+            "properties": {
+                "administrators": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount"
+                },
+                "everybody": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "recovery_codes_left",
+                "required"
+            ],
+            "properties": {
+                "created_at": {
+                    "description": "CreatedAt is when it was set up.",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "recovery_codes_left": {
+                    "type": "integer"
+                },
+                "required": {
+                    "description": "Required: the server asks for one, so it cannot be turned off.",
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.ServiceUsage": {
             "type": "object",
             "required": [
@@ -34281,7 +36862,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\", \"services\", \"backups\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\", \"services\", \"backups\", \"vulnerabilities\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -34829,6 +37410,255 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.Vulnerabilities": {
+            "type": "object",
+            "required": [
+                "can_mark",
+                "counts",
+                "enabled",
+                "expected",
+                "packages",
+                "sources",
+                "states",
+                "total",
+                "vulnerabilities"
+            ],
+            "properties": {
+                "can_mark": {
+                    "type": "boolean"
+                },
+                "counts": {
+                    "description": "Counts, Total and Packages are over all pages and without what is expected.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                        }
+                    ]
+                },
+                "enabled": {
+                    "description": "Enabled: an admin turned the comparison on. Else the rest is empty.",
+                    "type": "boolean"
+                },
+                "expected": {
+                    "type": "integer"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "packages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerablePackage"
+                    }
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource"
+                    }
+                },
+                "states": {
+                    "description": "States counts all hosts of the project.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "vulnerabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerability"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Vulnerability": {
+            "type": "object",
+            "required": [
+                "expected_hosts",
+                "fixes",
+                "hosts",
+                "id",
+                "installed",
+                "package",
+                "unfixed",
+                "versions"
+            ],
+            "properties": {
+                "expected": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
+                },
+                "expected_hosts": {
+                    "description": "ExpectedHosts have it marked as expected; Expected is the mark for all, or\nfor the host that was asked for.",
+                    "type": "integer"
+                },
+                "fixed": {
+                    "type": "string"
+                },
+                "fixes": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "installed": {
+                    "description": "Installed is one of Versions, Fixed one of Fixes.",
+                    "type": "string"
+                },
+                "only_pro": {
+                    "type": "integer"
+                },
+                "package": {
+                    "type": "string"
+                },
+                "pro": {
+                    "description": "Pro is a repair that only customers of Ubuntu Pro get.",
+                    "type": "string"
+                },
+                "severity": {
+                    "description": "Severity is that of the distribution, the worst when its releases differ.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                    ]
+                },
+                "since_unix": {
+                    "description": "SinceUnix is when the server learned of it, or of its repair.",
+                    "type": "integer"
+                },
+                "unfixed": {
+                    "type": "integer"
+                },
+                "versions": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource": {
+            "type": "object",
+            "required": [
+                "failed",
+                "id",
+                "name",
+                "releases"
+            ],
+            "properties": {
+                "checked_unix": {
+                    "type": "integer"
+                },
+                "error": {
+                    "description": "Error is for those who can change the settings of the server.",
+                    "type": "string"
+                },
+                "failed": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "read_unix": {
+                    "description": "ReadUnix is when a new file was last read, CheckedUnix when the server last\nasked for one.",
+                    "type": "integer"
+                },
+                "releases": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerableHost": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "hostname",
+                "installed"
+            ],
+            "properties": {
+                "expected": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
+                },
+                "fixed": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "installed": {
+                    "type": "string"
+                },
+                "pro": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                    ]
+                },
+                "since_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerableHosts": {
+            "type": "object",
+            "required": [
+                "hosts"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHost"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerablePackage": {
+            "type": "object",
+            "required": [
+                "counts",
+                "package",
+                "total"
+            ],
+            "properties": {
+                "counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "package": {
+                    "type": "string"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.WatchedFiles": {
             "type": "object",
             "required": [
@@ -34853,6 +37683,7 @@
                 "kv",
                 "sysinfo",
                 "exec",
+                "commands",
                 "fs.read",
                 "fs.write",
                 "net.http",
@@ -34861,6 +37692,7 @@
                 "net.listen"
             ],
             "x-enum-comments": {
+                "CapCommands": "host_command: whole command lines of Capabilities.Commands; does not include CapExec",
                 "CapExec": "host_exec; requires Capabilities.Exec.Commands allowlist",
                 "CapFSRead": "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
                 "CapFSWrite": "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
@@ -34874,6 +37706,7 @@
                 "host_kv_get/put under plugin's own namespace",
                 "host_uname: read-only host snapshot (os/arch)",
                 "host_exec; requires Capabilities.Exec.Commands allowlist",
+                "host_command: whole command lines of Capabilities.Commands; does not include CapExec",
                 "host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths",
                 "host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths",
                 "host_http; requires Capabilities.NetHTTP.Hosts",
@@ -34886,6 +37719,7 @@
                 "CapKV",
                 "CapSysInfo",
                 "CapExec",
+                "CapCommands",
                 "CapFSRead",
                 "CapFSWrite",
                 "CapNetHTTP",
@@ -34965,6 +37799,13 @@
                 "label": {
                     "type": "string"
                 },
+                "options": {
+                    "description": "Options are the values of a choice.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "section": {
                     "type": "string"
                 },
@@ -34984,7 +37825,8 @@
                         "bool",
                         "string",
                         "int",
-                        "string_list"
+                        "string_list",
+                        "choice"
                     ]
                 },
                 "yaml": {}
@@ -35743,7 +38585,9 @@
             "type": "object",
             "required": [
                 "machine_type",
+                "machines",
                 "os",
+                "shared_machine",
                 "status",
                 "tag"
             ],
@@ -35754,11 +38598,18 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
                 },
+                "machines": {
+                    "description": "Machines is how many machines the hosts run on, as far as they are known\nby their hardware; a container counts for none. SharedMachine is how many\nhosts are on a machine that has several.",
+                    "type": "integer"
+                },
                 "os": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
+                },
+                "shared_machine": {
+                    "type": "integer"
                 },
                 "status": {
                     "type": "array",
@@ -36199,13 +39050,16 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
+                        "machine_changed",
                         "script_failed"
                     ]
                 },
@@ -36250,13 +39104,16 @@
                         "finding_new",
                         "login_failures",
                         "host_offline",
+                        "host_indirect",
                         "usage_high",
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
+                        "machine_changed",
                         "script_failed"
                     ]
                 },
@@ -36265,6 +39122,42 @@
                 },
                 "scope": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                }
+            }
+        },
+        "internal_api.BulkConnectRequest": {
+            "type": "object",
+            "required": [
+                "address",
+                "agent_ids",
+                "port"
+            ],
+            "properties": {
+                "address": {
+                    "description": "Address is one DNS name or one IP address, without a range.",
+                    "type": "string",
+                    "example": "db.internal"
+                },
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "max_concurrency": {
+                    "type": "integer"
+                },
+                "port": {
+                    "type": "integer",
+                    "example": 5432
+                },
+                "selector": {
+                    "description": "Selector is how the caller chose agent_ids, for the activity log.",
+                    "type": "string"
+                },
+                "tls": {
+                    "description": "TLS also does a TLS handshake and reads the certificate.",
+                    "type": "boolean"
                 }
             }
         },
@@ -36542,8 +39435,16 @@
                     "type": "string"
                 },
                 "code": {
-                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
+                    "description": "Code refines state for programs, such as exit_nonzero, not_sent,\nno_reply, server_stopped, forbidden, host_archived, those of a\nconnection check, busy (another\nbatch is upgrading the agent), needs_approval, incompatible or\nup_to_date.",
                     "type": "string"
+                },
+                "connection": {
+                    "description": "Connection is what a connection check found.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck"
+                        }
+                    ]
                 },
                 "error": {
                     "type": "string"
@@ -37047,17 +39948,266 @@
                 }
             }
         },
+        "internal_api.accessCheckJSON": {
+            "type": "object",
+            "required": [
+                "added",
+                "addresses_added",
+                "addresses_removed",
+                "problems",
+                "projects_added",
+                "projects_removed",
+                "removed",
+                "seen_address",
+                "seen_range",
+                "warnings"
+            ],
+            "properties": {
+                "added": {
+                    "description": "Added and Removed are the permissions that change, for a new role or\ntoken all of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_added": {
+                    "description": "AddressesAdded and AddressesRemoved are where a token may be used\nfrom, or \"anywhere\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "document": {
+                    "description": "Document is what would be saved, with files:* and the like written\nout; absent while there are problems.",
+                    "type": "object"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
+                },
+                "projects_added": {
+                    "description": "ProjectsAdded and ProjectsRemoved are slugs, or \"all\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "projects_removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "seen_address": {
+                    "description": "SeenAddress is where this request came from, as the server sees it:\nbehind a proxy that it does not trust, the address of the proxy.",
+                    "type": "string"
+                },
+                "seen_range": {
+                    "description": "SeenRange is what to allow for it: an IPv6 address changes within its\nnetwork.",
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
+                }
+            }
+        },
+        "internal_api.accessLevel": {
+            "type": "object",
+            "required": [
+                "change",
+                "kind",
+                "view"
+            ],
+            "properties": {
+                "change": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "view": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.accessLevelsJSON": {
+            "type": "object",
+            "required": [
+                "levels",
+                "one_by_one",
+                "server",
+                "unused"
+            ],
+            "properties": {
+                "levels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.accessLevel"
+                    }
+                },
+                "one_by_one": {
+                    "description": "OneByOne are permissions that no level gives.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server": {
+                    "description": "Server are permissions for the whole server: only a global role\ngives them, and no token for chosen projects has them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unused": {
+                    "description": "Unused permissions are in older roles and allow nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.accountPATDetail": {
+            "type": "object",
+            "required": [
+                "all_projects",
+                "created_at",
+                "document",
+                "expires_at",
+                "name",
+                "revoked",
+                "scopes",
+                "scopes_enforced",
+                "token_id"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "document": {
+                    "type": "object"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "last_used_ip": {
+                    "type": "string"
+                },
+                "mcp_client": {
+                    "description": "MCPClient is the AI client that last connected with the token over\nMCP: absent for an ordinary token, \"\" for one made for an AI agent\nthat has not connected yet.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "permission_use": {
+                    "description": "PermissionUse is how the token used its permissions; only in the\nanswer of GET.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.permissionUseJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scopes_enforced": {
+                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
+                    "type": "boolean"
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.accountPATListItem": {
             "type": "object",
             "required": [
+                "all_projects",
                 "created_at",
                 "expires_at",
                 "name",
                 "revoked",
                 "scopes",
+                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
+                    "type": "boolean"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -37080,6 +40230,20 @@
                 "name": {
                     "type": "string"
                 },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "revoked": {
                     "type": "boolean"
                 },
@@ -37091,6 +40255,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "scopes_enforced": {
+                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
+                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"
@@ -37926,6 +41094,82 @@
                 }
             }
         },
+        "internal_api.exchangeCLICodeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.exchangeCLICodeResponse": {
+            "type": "object",
+            "required": [
+                "all_projects",
+                "created_at",
+                "expires_at",
+                "name",
+                "scopes",
+                "token",
+                "token_id",
+                "username"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: it works in every project of its owner; else only in\nProjects, by their slugs.",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there after a new secret, while the one before works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "token": {
+                    "description": "pat_\u003cid\u003e.\u003csecret\u003e",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.execResponse": {
             "type": "object",
             "required": [
@@ -37945,8 +41189,24 @@
                 "stderr": {
                     "type": "string"
                 },
+                "stderr_base64": {
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stderr_truncated": {
+                    "type": "boolean"
+                },
                 "stdout": {
                     "type": "string"
+                },
+                "stdout_base64": {
+                    "description": "StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw.",
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stdout_truncated": {
+                    "description": "The end of the output is missing: a host sends at most 900 KiB of stdout and\n100 KiB of stderr.",
+                    "type": "boolean"
                 }
             }
         },
@@ -38150,6 +41410,18 @@
                 }
             }
         },
+        "internal_api.hostRelayRequest": {
+            "type": "object",
+            "required": [
+                "never"
+            ],
+            "properties": {
+                "never": {
+                    "description": "Never: the host carries nobody.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.hostResponse": {
             "type": "object",
             "required": [
@@ -38223,11 +41495,13 @@
                     "type": "string",
                     "enum": [
                         "machine_id",
-                        "fingerprint"
+                        "fingerprint",
+                        "hardware_id",
+                        "serial_number"
                     ]
                 },
                 "conflict_host_id": {
-                    "description": "Identity conflict: set on a host whose agent reported the machine\nid or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
+                    "description": "Identity conflict: set on a host whose agent reported the machine\nid, fingerprint, hardware ID or serial number (conflict_field) of\nanother host (conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
                     "type": "string"
                 },
                 "cpu_model": {
@@ -38278,6 +41552,14 @@
                 "latency_ms": {
                     "description": "LatencyMS is the round trip between the server and the agent, in\nmilliseconds, measured on the link with every heartbeat. Absent\nwhile the host is offline or not measured yet. In the list it is at\nmost about two minutes old.",
                     "type": "integer"
+                },
+                "machine": {
+                    "description": "Machine is what tells the machine that the host runs on. Single host\nonly, not in the list.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMachineView"
+                        }
+                    ]
                 },
                 "machine_id": {
                     "type": "string"
@@ -38841,6 +42123,30 @@
                 }
             }
         },
+        "internal_api.installThroughHost": {
+            "type": "object",
+            "required": [
+                "address",
+                "command",
+                "host_id",
+                "hostname"
+            ],
+            "properties": {
+                "address": {
+                    "description": "host:port, to be reached from the new host",
+                    "type": "string"
+                },
+                "command": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.installTrustResponse": {
             "type": "object",
             "required": [
@@ -38885,6 +42191,7 @@
         "internal_api.issueAccountPATResponse": {
             "type": "object",
             "required": [
+                "all_projects",
                 "created_at",
                 "expires_at",
                 "name",
@@ -38893,6 +42200,17 @@
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: it works in every project of its owner; else only in\nProjects, by their slugs.",
+                    "type": "boolean"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -38901,6 +42219,20 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there after a new secret, while the one before works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "scopes": {
                     "type": "array",
@@ -38913,6 +42245,42 @@
                     "type": "string"
                 },
                 "token_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.issueCLICodeRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name is that of the token, for example \"platypus-cli on laptop\".",
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.issueCLICodeResponse": {
+            "type": "object",
+            "required": [
+                "code",
+                "expires_at"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "expires_at": {
                     "type": "string"
                 }
             }
@@ -39069,6 +42437,17 @@
                 },
                 "target_os": {
                     "type": "string"
+                },
+                "through_expires_at": {
+                    "description": "ThroughExpiresAt is when the link expires, an hour after it was made at\nthe latest.",
+                    "type": "string"
+                },
+                "through_hosts": {
+                    "description": "ThroughHosts are for a host that does not reach the server itself:\none command for each address of a host that carries others. Empty\nwhere that is off, and for Windows.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.installThroughHost"
+                    }
                 },
                 "uses": {
                     "type": "integer"
@@ -39282,6 +42661,10 @@
                 "username"
             ],
             "properties": {
+                "code": {
+                    "description": "Code is of the second factor, if the user has one: the six digits of the\napp, or a recovery code.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string"
                 },
@@ -39305,6 +42688,14 @@
                 "idle_expires_at": {
                     "type": "string"
                 },
+                "must_set_up_second_factor": {
+                    "description": "MustSetUpSecondFactor: this session can only set up a second factor and\nsign out.",
+                    "type": "boolean"
+                },
+                "recovery_codes_left": {
+                    "description": "RecoveryCodesLeft is set after signing in with a recovery code.",
+                    "type": "integer"
+                },
                 "session_token": {
                     "type": "string"
                 },
@@ -39313,6 +42704,10 @@
                 },
                 "user": {
                     "$ref": "#/definitions/internal_api.userBody"
+                },
+                "wrong_codes": {
+                    "description": "WrongCodes were given since the last sign-in with a right one.",
+                    "type": "integer"
                 }
             }
         },
@@ -39507,6 +42902,52 @@
                 }
             }
         },
+        "internal_api.newSecretRequest": {
+            "type": "object",
+            "properties": {
+                "expires_in_days": {
+                    "description": "ExpiresInDays gives the token a new end, 1 to 365 days from now. Without\nit the end stays.",
+                    "type": "integer"
+                },
+                "old_secret_seconds": {
+                    "description": "OldSecretSeconds is how long the secret of now works on: 86400 without\nit, 604800 at most, 0 to end it at once.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.newVersionJSON": {
+            "type": "object",
+            "required": [
+                "security",
+                "version"
+            ],
+            "properties": {
+                "security": {
+                    "description": "Security: this server has a known security problem that is fixed.",
+                    "type": "boolean"
+                },
+                "version": {
+                    "description": "Version is empty when there is nothing to tell.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.oldSecretJSON": {
+            "type": "object",
+            "required": [
+                "until"
+            ],
+            "properties": {
+                "last_used_at": {
+                    "description": "LastUsedAt is when it was last used since there is a new one.",
+                    "type": "string"
+                },
+                "until": {
+                    "description": "it works until then",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.openTunnelRequest": {
             "type": "object",
             "required": [
@@ -39580,6 +43021,49 @@
                     "type": "string"
                 },
                 "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseItem": {
+            "type": "object",
+            "required": [
+                "permission",
+                "refused"
+            ],
+            "properties": {
+                "permission": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused is how many calls failed for that.",
+                    "type": "integer"
+                },
+                "refused_at": {
+                    "description": "RefusedAt is when a call last failed because this permission was\nmissing, in the token or in the role of its owner.",
+                    "type": "string"
+                },
+                "used_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseJSON": {
+            "type": "object",
+            "required": [
+                "permissions",
+                "since"
+            ],
+            "properties": {
+                "permissions": {
+                    "description": "Permissions has those that were used or refused since then.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.permissionUseItem"
+                    }
+                },
+                "since": {
+                    "description": "Since is from when on this is known: nothing says what the token did\nbefore.",
                     "type": "string"
                 }
             }
@@ -39798,6 +43282,33 @@
                 }
             }
         },
+        "internal_api.problemsJSON": {
+            "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
+                }
+            }
+        },
         "internal_api.projectResponse": {
             "type": "object",
             "required": [
@@ -39965,6 +43476,17 @@
                 }
             }
         },
+        "internal_api.relayPolicyRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.replaceHostRequest": {
             "type": "object",
             "required": [
@@ -40040,6 +43562,54 @@
                 },
                 "description": {
                     "type": "string"
+                },
+                "is_builtin": {
+                    "type": "boolean"
+                },
+                "is_global": {
+                    "type": "boolean"
+                },
+                "is_project": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.roleDetail": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "document",
+                "is_builtin",
+                "is_global",
+                "is_project",
+                "name",
+                "slug",
+                "updated_at"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "document": {
+                    "type": "object"
                 },
                 "is_builtin": {
                     "type": "boolean"
@@ -40192,6 +43762,92 @@
                 }
             }
         },
+        "internal_api.secondFactorCodeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code of the app, or a recovery code.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.secondFactorJSON": {
+            "type": "object",
+            "required": [
+                "code",
+                "error",
+                "methods",
+                "reason",
+                "server_time"
+            ],
+            "properties": {
+                "clock_difference_seconds": {
+                    "description": "ClockDifferenceSeconds is how far the phone is ahead, if the first code\nof a new app tells.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "methods": {
+                    "description": "Methods are the ways the user has: totp, recovery_code.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reason": {
+                    "description": "Reason is missing, wrong, used (wait for the next code), locked\n(Retry-After) or new_code_wrong (the first code of a new app).",
+                    "type": "string",
+                    "enum": [
+                        "missing",
+                        "wrong",
+                        "used",
+                        "locked",
+                        "new_code_wrong"
+                    ]
+                },
+                "server_time": {
+                    "description": "ServerTime is to compare the clock of the phone with.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.serverBackupJSON": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "last_at",
+                "overdue",
+                "warn_days"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "last_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "overdue": {
+                    "type": "boolean"
+                },
+                "warn_days": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.serverInfoResponse": {
             "type": "object",
             "required": [
@@ -40200,15 +43856,10 @@
                 "date",
                 "git_repo",
                 "goroutines",
-                "host_count",
-                "live_host_count",
-                "live_session_count",
                 "mem_alloc_bytes",
                 "public_addr",
-                "session_count",
                 "started_at",
                 "started_at_unix",
-                "total_session_count",
                 "version"
             ],
             "properties": {
@@ -40246,7 +43897,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {
@@ -40286,6 +43937,30 @@
                     "type": "string"
                 },
                 "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.setSecondFactorRequest": {
+            "type": "object",
+            "required": [
+                "code",
+                "secret"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code is what the new app shows.",
+                    "type": "string"
+                },
+                "current_code": {
+                    "description": "CurrentCode, of the old app or a recovery code, is needed for another app.",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password is needed for the first app.",
+                    "type": "string"
+                },
+                "secret": {
                     "type": "string"
                 }
             }
@@ -40448,6 +44123,7 @@
                     "type": "string"
                 },
                 "rtt_ns": {
+                    "description": "RTTNs is from B to the server and back, also if A is a host between.",
                     "type": "integer"
                 },
                 "up": {
@@ -40988,7 +44664,8 @@
             "type": "object",
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "role": {
                     "type": "string"
@@ -41181,6 +44858,7 @@
                 "other_projects",
                 "projects",
                 "role",
+                "second_factor",
                 "username"
             ],
             "properties": {
@@ -41200,6 +44878,10 @@
                 },
                 "role": {
                     "type": "string"
+                },
+                "second_factor": {
+                    "description": "SecondFactor says whether signing in takes a code too.",
+                    "type": "boolean"
                 },
                 "username": {
                     "type": "string"
@@ -41263,6 +44945,10 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "raw": {
+                    "description": "Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.",
+                    "type": "boolean"
                 },
                 "timeout_ms": {
                     "type": "integer"
@@ -41383,6 +45069,33 @@
                 "vram_used_bytes": {
                     "description": "0 = unknown",
                     "type": "integer"
+                }
+            }
+        },
+        "v2pb.MachineHardware": {
+            "type": "object",
+            "properties": {
+                "missing": {
+                    "description": "Why uuid and serial are empty: \"container\" (the values would be those of\nthe machine below), \"no_permission\" or \"none\".",
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "SMBIOS UUID, or the IOPlatformUUID of a Mac.",
+                    "type": "string"
+                },
+                "vendor": {
+                    "description": "The vendor and model that the serial number belongs to.",
+                    "type": "string"
+                },
+                "virtual": {
+                    "description": "The agent sees that this is a virtual machine.",
+                    "type": "boolean"
                 }
             }
         },
@@ -41560,6 +45273,14 @@
                     "items": {
                         "$ref": "#/definitions/v2pb.GPUInfo"
                     }
+                },
+                "hardware": {
+                    "description": "What tells the machine below the system. Set by the agent itself.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/v2pb.MachineHardware"
+                        }
+                    ]
                 },
                 "hostname": {
                     "type": "string"

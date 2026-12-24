@@ -1,73 +1,100 @@
-# What is new since 2.0.0-rc.2
+# What is new in 2.0.0
 
-What v2.0.0-rc.3 has and v2.0.0-rc.2 does not. This page is the overview;
-every change, with its routes and settings, is in the
+What v2.0.0 has for you depends on the version that you have now:
+
+- **v2.0.0-rc.3**: some repairs and a few changes. This page has them.
+- **v2.0.0-rc.1 or v2.0.0-rc.2**: also what the versions in between brought. The
+  links are below.
+- **Version 1**: version 2 is a different program, and there is no upgrade. The
+  last part of this page is for you.
+
+Every change, with its routes and settings, is in the
 [changelog](../CHANGELOG.md).
-
-**Coming from v2.0.0-rc.1?** Read
-[what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade)
-first. All of it counts for you too, above all the part about the agents.
 
 ## Before you upgrade
 
-These change something you may rely on. [Upgrading](upgrading.md) has the
-steps for each deployment.
+[Upgrading](upgrading.md) has the steps for each deployment.
+
+### From v2.0.0-rc.3
 
 - **Back up first**, always. The change of the database takes a moment. To go
-  back to v2.0.0-rc.2, start it on the same database, and nothing is lost; restore
-  the backup only if the data is damaged. See
-  [from rc.2 to rc.3](upgrading.md#from-v200-rc2-to-v200-rc3).
-- **Scripts that change an account with an access token stop working.** A token
-  can no longer change the password of its owner, end sessions or revoke other
-  tokens, and one with `admin:users` cannot change or delete its owner. The answer
-  is 403 with the code `session_required`. Do this in the web UI. Other
-  calls, and other users' accounts, work as before, and a token can still end itself.
-- **A new password has at least 8 characters**, also through the API and for
-  the first admin. Look at scripts that make users, and at
-  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` for new servers. Passwords that are set
-  already go on working.
-- **28 operations of the API are only for the web UI** and may change in any
-  version. They have the mark `x-web-ui` in the API description, `swagger.yaml`:
-  see whether your scripts use one. See
-  [what stays stable](api.md#what-stays-stable).
-- **A reverse proxy that sets only `X-Real-IP`** needs a change: it must write
-  `X-Forwarded-For` itself, or remove the one that the client sent. Otherwise a
-  client can claim any address in the activity log and for the sign-in
-  limit. See [hardening](hardening.md#tls).
-- **The last global admin** can no longer be deleted or get another role: the
-  answer is 409.
+  back to v2.0.0-rc.3, start it on the same database; restore the backup only if
+  the data is damaged. See
+  [from rc.3 to v2.0.0](upgrading.md#from-v200-rc3-to-v200).
+- **The activity log now keeps complete commands**, up to 64 KiB each. A
+  command can hold a password. Whoever has the permission
+  `inventory:history` sees all of it, by default operators and admins; everyone
+  else sees it shortened, as before. If you have roles of your own, look which
+  of them have this permission. See
+  [commands in the activity log](permissions.md#commands-in-the-activity-log).
+- **Resumable jobs and schedules that run a command** show it shortened, and
+  without the values of its environment variables, to those who lack
+  `inventory:history`. A script that reads them needs a token with this
+  permission to see all of it.
+- **New names** of users, projects, roles and access tokens have 255 characters
+  at most. Longer ones that are there stay usable.
+- **Upgrade the agents after the server**, with **Upgrade…** in the web UI. What
+  needs the new agent is marked below with **(updated agent)**.
+
+### From v2.0.0-rc.2 or v2.0.0-rc.1
+
+Everything above counts for you too, except the way back: to go back to your
+version you need the backup. Read this first:
+
+- From v2.0.0-rc.2:
+  [what v2.0.0-rc.3 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/whats-new.md#before-you-upgrade).
+  Look above all at your scripts with access tokens, at the length of new
+  passwords, and at a reverse proxy that sets only `X-Real-IP`.
+- From v2.0.0-rc.1: the same, and before it
+  [what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
+  The first start can take minutes. **Replace the agents within 30 days of
+  their enrollment**, [with one command on each host](upgrading.md#agents-of-v200-rc1):
+  **Upgrade…** fails for most of them.
+
+### Not there yet
+
+- **No desktop app to download yet.** Use the web UI, or
+  [build the app](../README.md#build-the-desktop-app) from the source.
 - **The Python client** comes to PyPI with v2.1.0. Until then
   [build it from the source](../sdk/python/README.md). Its calls will become fewer
   and shorter by then, so scripts will need changes.
-- **Upgrade the agents after the server.** Agents of v2.0.0-rc.2 do it with
-  **Upgrade…** in the web UI. What needs the new agent is marked below with
-  **(updated agent)**.
-- **No desktop app to download yet.** Use the web UI, or
-  [build the app](../README.md#build-the-desktop-app) from the source.
 
-## What is new
+## What is new since v2.0.0-rc.3
 
-- [Stop an agent, or remove a host](agent-link.md#stopping-an-agent-or-removing-a-host)
-  together with its agent (updated agent), from the page of the host. A stopped agent stays
-  stopped after a reboot. A removed one deletes its files, and the page names what
-  is left.
-- [When an agent was installed again](agent-link.md#when-an-agent-was-installed-again),
-  the page of the new host offers to replace the old one, which keeps its name,
-  tags and history. You can also keep both.
-- [A webhook can send the details of a host](alert-webhook.md#send-a-host-to-another-system),
-  such as its addresses, tags and hardware, for example when it comes online. So
-  another system can take it in by itself. Off until you switch it on.
+- The search of the activity log finds every word of a complete command, for
+  those who may see it. Commands from before the upgrade stay short.
+- The projects page has **New project**, and shows how many hosts each project
+  has and how many are online.
+- Some things moved. The list of all servers opens with **Manage all…** in the
+  server switcher. **AI agents** is a button in the top bar. **Admin** is in the
+  menu behind your initials, with links to the documentation and to the form to
+  report a problem. On a phone, all three are in that menu.
 
 ## What works now
 
-- What you type or paste right after opening a terminal arrives. The first
-  characters were lost until the connection was there, and the rest of the
-  command ran.
-- An enrollment token with *Restrict to machine* (updated agent). It refused every host.
-- The page of a host shows the new version of its agent within seconds after an
-  upgrade, and no longer calls a current agent outdated.
-- *Processes* says what went wrong, where it said "No processes". Pages with the
-  data of a plugin that lacks a permission name that permission.
-- The [activity log](transfers.md) has every change of a file, and reads of a part of
-  a file, such as a video in the browser. An open video has to be opened again
-  after the upgrade. With PostgreSQL, rows with unusual text are no longer missing.
+- A server that was restored from an older backup takes its hosts back. It
+  refused every host whose agent had renewed its certificate since the backup.
+  Hosts that were added after the backup still have to be installed again.
+- **Windows**: *Files* opens junctions and folders with a volume in them (updated
+  agent). *File integrity* is no longer collected there: it gave only warnings, as its
+  paths are those of Linux.
+- The mark "Weak identity" on a host is now called "No machine ID", and says what
+  that means.
+
+## If you know version 1
+
+Version 1 was a reverse shell manager. Version 2 is a different program, for
+administering your own hosts. There is no upgrade: nothing from version 1 is
+taken over, neither its `config.yml` nor its connections. [Install](install.md)
+version 2 as a new program and add each host with **Enroll agent**.
+
+- **An agent runs on each host** and connects to the server over TLS. A new host
+  waits until you approve it. The server no longer listens for reverse shells.
+- **You work in the browser**, with users, roles and projects. The prompt of
+  version 1, with commands such as `Jump` and `Interact`, is gone.
+- **The REST API is a different one.** Scripts for version 1 and its Python SDK do
+  not work with it. See [Using the REST API](api.md).
+
+Version 1 gets no more fixes. Its last release,
+[v1.5.1](https://github.com/WangYihang/Platypus/releases/tag/v1.5.1), stays on
+GitHub.

@@ -24,6 +24,11 @@ type ClusterRelay struct {
 	// this replica holds.
 	LogLevel func(projectID string, level logfwd.Level)
 	Tunnels  *operations.Tunnels
+	// Hosts are those that carry others: what changed about them.
+	Hosts interface {
+		OnNotify(others func())
+		NotifyLocal()
+	}
 }
 
 // LogLevelEvent is a project's log-forwarding level change as it
@@ -41,7 +46,7 @@ func WireClusterBus(b cluster.Bus, h ClusterRelay) {
 	wireAuthRelay(b, h.Verifier, h.Notify)
 	wireNotifyRelay(b, h.Notify)
 	if h.Settings != nil {
-		wireSettingsRelay(b, h.Settings)
+		wireSettingsRelay(b, h.Settings, h.Verifier)
 	}
 	if h.Transfers != nil {
 		h.Transfers.WithRemote(func(id string) { b.Publish(cluster.TopicTransferCancel, id) })
@@ -55,6 +60,10 @@ func WireClusterBus(b cluster.Bus, h ClusterRelay) {
 		h.Tunnels.OnRecheck(func() { b.Publish(cluster.TopicTunnelRecheck, struct{}{}) })
 		b.Subscribe(cluster.TopicTunnelRecheck, func(json.RawMessage) { h.Tunnels.RecheckLocal() })
 		b.OnResync(h.Tunnels.RecheckLocal)
+	}
+	if h.Hosts != nil {
+		h.Hosts.OnNotify(func() { b.Publish(cluster.TopicRelayHosts, struct{}{}) })
+		b.Subscribe(cluster.TopicRelayHosts, func(json.RawMessage) { h.Hosts.NotifyLocal() })
 	}
 	if h.LogLevel != nil {
 		onBus(b, cluster.TopicLogForwardLevel, func(ev LogLevelEvent) { h.LogLevel(ev.ProjectID, ev.Level) })
@@ -107,10 +116,14 @@ func wireNotifyRelay(b cluster.Bus, n *NotifyHub) {
 }
 
 // wireSettingsRelay: an admin settings change drops the cached value
-// on every replica.
-func wireSettingsRelay(b cluster.Bus, s *settings.Registry) {
+// on every replica, and the cached sessions when it says who must have a second
+// factor.
+func wireSettingsRelay(b cluster.Bus, s *settings.Registry, v *TokenVerifier) {
 	s.OnChange(func(key string) { b.Publish(cluster.TopicSettingInvalidate, key) })
-	onBus(b, cluster.TopicSettingInvalidate, s.InvalidateLocal)
+	onBus(b, cluster.TopicSettingInvalidate, func(key string) {
+		s.InvalidateLocal(key)
+		recheckSecondFactor(v, key)
+	})
 	b.OnResync(func() { s.InvalidateLocal("") })
 }
 

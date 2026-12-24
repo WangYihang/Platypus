@@ -36,7 +36,8 @@ boot() {
     running && { echo "already running" >&2; exit 1; }
     local disk=$1 accel=(-accel "tcg,thread=multi,tb-size=1024" -cpu Skylake-Client-v4,-smap) ; shift
     [ -w /dev/kvm ] && accel=(-accel kvm -cpu host)
-    qemu-system-x86_64 -machine q35 "${accel[@]}" -smp "$CPUS,sockets=1" -m "$MEM" -rtc base=utc \
+    # Windows finds no SMBIOS 3 table under SeaBIOS, which is the default of newer QEMU.
+    qemu-system-x86_64 -machine q35,smbios-entry-point-type=32 "${accel[@]}" -smp "$CPUS,sockets=1" -m "$MEM" -rtc base=utc \
         -drive "file=$disk,if=none,id=disk,cache=unsafe,discard=unmap" -device ide-hd,drive=disk,bus=ide.0 \
         -netdev user,id=net,hostfwd=tcp:127.0.0.1:15985-:5985 -device e1000e,netdev=net \
         -vga std -display none -usb -device usb-tablet \

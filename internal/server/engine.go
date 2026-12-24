@@ -176,10 +176,12 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier := api.NewTokenVerifier(db, authTokenCache)
 	cl.sharedTickets(auth, db)
 	auth.SetOpaqueVerifier(tokenVerifier)
+	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
-		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
+		WithCodes(auth.Codes())
 	cl.sharedLogins(authH, db)
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the
@@ -203,11 +205,12 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	hostsH := api.NewHostsHandler(db).WithAgentLinks(agentLinkSvc).WithSettings(settingsReg).WithDistributor(dist)
 	sessionsH := api.NewSessionsV2Handler(agentLinkSvc)
 
-	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg)
+	enrollSvc := enrollment.New(db).WithPKI(pkiSvc).WithSettings(settingsReg).WithFirstRefusal(api.FirstRefusal())
 	enrollTokensH := api.NewEnrollmentTokensHandler(db, enrollSvc)
 	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
+	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
 
 	// /api/v1/install/<token> and /v1/manifest/* now live on the same
@@ -216,7 +219,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// admin-minted install links copy straight into `curl -k ... | sh`.
 	distributorBase := "https://" + api.PublicAddr
 	allowAgentHost := agentHostAllowlist(cfg)
-	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost)
+	installH := api.NewInstallTokensHandler(db, enrollSvc, distributorBase, dist).WithAllowedHosts(allowAgentHost).WithSettings(settingsReg)
 	enrollV2H := api.NewEnrollV2Handler(enrollSvc, pkiSvc, linkKeys.Resolve).
 		WithAllowedHosts(allowAgentHost).
 		WithDB(db).
@@ -241,6 +244,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// because SessionsV2Handler also depends on it for
 	// project-dispatch.
 	agentLinkH := api.NewAgentLinkHandler(agentLinkSvc, caPool.ProjectCAFn(), linkKeys.Resolve).
+		WithSettings(settingsReg).
 		WithAllowedHosts(allowAgentHost).
 		WithAnnouncedKeys(linkKeys.Live).
 		WithDB(db).
@@ -265,6 +269,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
+	go db.PermissionUses().Run(ctx, func(err error) {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	})
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
 		notifyHub.CloseMoved()
@@ -319,6 +326,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)
 	api.RegisterV1ProjectSecretRoutes(rest, projectSecretsH, rbac)
 	api.RegisterV1AccountPATRoutes(rest, accountPATH, rbac)
+	api.RegisterV1AccessDocumentRoutes(rest, accessDocumentsH, rbac)
 	api.RegisterV1AdminRolesRoutes(rest, adminRolesH, rbac)
 	api.RegisterV1InstallTokenRoutes(rest, installH, rbac)
 	api.RegisterV1SystemPluginsRoutes(rest, api.NewSystemPluginsHandler(systemBundle), rbac)
@@ -434,6 +442,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
+	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,
 		RBAC:    rbac,
@@ -444,6 +453,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		relay: api.ClusterRelay{
 			Verifier: tokenVerifier, Notify: notifyHub, Settings: settingsReg,
 			Transfers: transferCancels, Runner: resumableRunner, LogLevel: logHub.SetProjectLevel, Tunnels: tunnels,
+			Hosts: db.Relay(),
 		},
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})

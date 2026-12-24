@@ -37,6 +37,16 @@ type InstallArtifact struct {
 	TargetOS               string
 	TargetArch             string
 	MaxUses                int
+	// Through is set where a host may enroll through others (#595).
+	Through *InstallThrough
+}
+
+// InstallThrough is how a host that does not reach the server gets there.
+// Like the download token, the ticket is never shown again.
+type InstallThrough struct {
+	Ticket    string
+	ExpiresAt time.Time
+	Gateways  []storage.RelayGateway
 }
 
 // MintInstallArtifactInput groups the admin-supplied knobs. ServerEndpoint
@@ -170,7 +180,7 @@ type ConsumeContext struct {
 func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx ConsumeContext) (*ConsumeResult, error) {
 	id, secret, err := parseInstallToken(raw)
 	if err != nil {
-		s.logInstallEvent(ctx, "", cctx, "", "malformed", "")
+		s.logRefusedInstall(ctx, "", cctx, "malformed")
 		return &ConsumeResult{Outcome: "malformed"}, ErrMalformed
 	}
 
@@ -178,7 +188,7 @@ func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx C
 	// avoids minting a throwaway PAT against an invalid request.
 	tok, err := s.db.InstallDownloadTokens().Get(ctx, id)
 	if err != nil {
-		s.logInstallEvent(ctx, id, cctx, "", "unknown_id", "")
+		s.logRefusedInstall(ctx, id, cctx, "unknown_id")
 		return &ConsumeResult{Outcome: "unknown_id"}, nil
 	}
 
@@ -186,7 +196,7 @@ func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx C
 	// without minting the PAT.
 	hash := sha256.Sum256(secret)
 	if !bytesEqualCT(hash[:], tok.SecretHash) {
-		s.logInstallEvent(ctx, id, cctx, "", "invalid_secret", "")
+		s.logRefusedInstall(ctx, id, cctx, "invalid_secret")
 		return &ConsumeResult{Outcome: "invalid_secret"}, nil
 	}
 
@@ -278,6 +288,13 @@ func (s *Service) revokeUnused(ctx context.Context, tokenID, issuer, outcome str
 	defer cancel()
 	if err := s.RevokeEnrollmentToken(ctx, tokenID, issuer, "install download failed: "+outcome); err != nil {
 		log.L.Error("install.token_not_revoked", "token_id", tokenID, "error", err.Error())
+	}
+}
+
+// logRefusedInstall is for what anybody can cause.
+func (s *Service) logRefusedInstall(ctx context.Context, id string, cctx ConsumeContext, outcome string) {
+	if s.firstRefusal == nil || s.firstRefusal(outcome, cctx.ClientIP) {
+		s.logInstallEvent(ctx, id, cctx, "", outcome, "")
 	}
 }
 

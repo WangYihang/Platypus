@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ipAttribution, publicAddress } from "./ipinfo";
+import { countryFlag, ipAttribution, publicAddress } from "./ipinfo";
 
 describe("ipAttribution", () => {
     const text = (info: object) => ipAttribution({ ip: "192.0.2.1", ...info }).text;
@@ -41,5 +41,16 @@ describe("publicAddress", () => {
         expect(publicAddress({ egress_ip: "10.0.0.1", egress_ip_info: { ip: "10.0.0.1", is_private: true } })).toBeUndefined();
         expect(publicAddress({ egress_ip: "::1", egress_ip_info: { ip: "::1", is_loopback: true } })).toBeUndefined();
         expect(publicAddress({})).toBeUndefined();
+    });
+});
+
+describe("countryFlag", () => {
+    it("is the flag of the country's code", () => {
+        expect(countryFlag("DE")).toBe("🇩🇪");
+        expect(countryFlag("US")).toBe("🇺🇸");
+    });
+
+    it("is nothing without a code, or for what is none", () => {
+        for (const code of [undefined, "", "0", "de", "D", "DEU", "德国"]) expect(countryFlag(code)).toBeUndefined();
     });
 });

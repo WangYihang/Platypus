@@ -75,13 +75,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/auth.go",
-      "func": "(*Auth).Middleware",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_activities_v1.go",
       "func": "parseActivityListQuery",
       "score": 39
@@ -96,16 +89,9 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/handler_file_archive_v2.go",
-      "func": "v2FileDownloadTracked",
-      "score": 54
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_file_archive_v2_range.go",
       "func": "serveFsReadRange",
-      "score": 22
+      "score": 20
     },
     {
       "lang": "go",

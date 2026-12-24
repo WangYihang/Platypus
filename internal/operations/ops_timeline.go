@@ -184,15 +184,9 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err := checkChangeFilter(req.Kinds, req.Changes, req.Severities); err != nil {
 		return nil, err
 	}
-	since, until := req.SinceUnix, req.UntilUnix
-	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
-		return nil, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
-	}
-	if until == 0 {
-		until = s.now().Add(timelineAhead).Unix()
-	}
-	if since == 0 && strings.TrimSpace(req.Query) != "" {
-		since = max(until-timelineSearchDays*24*3600, 0)
+	since, until, err := s.timelineRange(req)
+	if err != nil {
+		return nil, err
 	}
 	canSee, err := s.canSeeValues(ctx, c)
 	if err != nil {
@@ -219,6 +213,22 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	}, nil
 }
 
+// timelineRange is the time that req asks for. A search without a beginning
+// goes back timelineSearchDays.
+func (s *Service) timelineRange(req *HostTimelineRequest) (since, until int64, err error) {
+	since, until = req.SinceUnix, req.UntilUnix
+	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
+		return 0, 0, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
+	}
+	if until == 0 {
+		until = s.now().Add(timelineAhead).Unix()
+	}
+	if since == 0 && strings.TrimSpace(req.Query) != "" {
+		since = max(until-timelineSearchDays*24*3600, 0)
+	}
+	return since, until, nil
+}
+
 // timelineNotActions are the actions the timeline leaves out: the views of a
 // host's pages, also those that never share a row, and that its agent
 // connected, which is in the connections.
@@ -239,7 +249,7 @@ func (s *Service) timelineAccess(ctx context.Context, c *Call, req *HostTimeline
 	out := make([]TimelineSource, len(timelineSources))
 	for i, src := range timelineSources {
 		asked := slices.Contains(req.Sources, src.name)
-		ok, err := s.mayRead(ctx, c, src.needs)
+		ok, err := s.allowed(ctx, c, src.needs)
 		if err != nil {
 			return nil, err
 		}

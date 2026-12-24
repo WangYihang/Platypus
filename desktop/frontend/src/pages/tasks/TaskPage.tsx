@@ -245,6 +245,7 @@ function requestFacts(task: BulkTask): DataListItem[] {
     const facts: [string, DataListItem["value"] | undefined][] = [
         [t("tasks:request.command"), mono(line)],
         [t("tasks:request.through"), through],
+        [t("tasks:request.target"), task.kind === "connect_check" && mono(task.title)],
         [t("tasks:request.directory"), mono(r.cwd)],
         [t("tasks:request.timeout"), r.timeout_ms && t("tasks:request.perHost", { time: formatSeconds(r.timeout_ms / 1000) })],
         [t("tasks:request.environment"), mono(r.env_names?.join(", "))],

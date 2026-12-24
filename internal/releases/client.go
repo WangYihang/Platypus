@@ -84,6 +84,19 @@ func ReleaseURL(base, repo, tag string) string {
 	return strings.TrimRight(base, "/") + "/" + repo + "/releases/download/" + tag
 }
 
+// ClientFor returns a client for the release tag of repo, or why there can be
+// none: base is --release-url, which may be off, and the key is of this build.
+func ClientFor(base, repo, tag string) (*Client, error) {
+	if base == "" || base == "off" {
+		return nil, errors.New("release downloads are off (--release-url)")
+	}
+	key, err := ParsePublicKey(PublicKey)
+	if err != nil {
+		return nil, errors.New("this build has no release signing key to verify downloads with")
+	}
+	return &Client{URL: ReleaseURL(base, repo, tag), Key: key}, nil
+}
+
 func (c *Client) httpClient() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP

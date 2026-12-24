@@ -15,6 +15,7 @@ now*.
 | <a id="autostart"></a>[Autostart](inventory/software.md#autostart): what starts by itself, and what sudo allows | Security & network → Autostart | day |
 | <a id="containers"></a>[Containers](inventory/software.md#containers) and images; <a id="what-the-collector-may-run"></a>[what the collector may run](inventory/software.md#what-the-collector-may-run) | System → Containers | day |
 | <a id="updates-and-package-trust"></a>[Updates](inventory/software.md#updates-and-package-trust) and package repositories; <a id="changed-programs-and-libraries"></a>[changed programs](inventory/software.md#changed-programs-and-libraries) | System → Updates & trust | day |
+| [Known vulnerabilities](inventory/software.md#known-vulnerabilities) of packages; off by default | Security & network → Vulnerabilities | day |
 | <a id="developer-tools"></a>[Developer tools](inventory/software.md#developer-tools) and their versions | System → Developer tools | day |
 | <a id="git-repositories"></a>[Git repositories](inventory/software.md#git-repositories) | System → Repositories | day |
 | <a id="network"></a>[Network](inventory/network.md#network): open ports and the processes behind them | Security & network → Network | read live, not stored |
@@ -26,7 +27,7 @@ now*.
 | <a id="file-integrity"></a>[File integrity](inventory/changes.md#file-integrity): which important files changed | Security & network → File integrity | hour |
 
 For all hosts of a project, *Inventory* has [search and
-export](#fleet-search-and-export), <a id="problems"></a>[problems](inventory/health.md#problems),
+export](#fleet-search-and-export), [vulnerabilities](inventory/software.md#known-vulnerabilities), <a id="problems"></a>[problems](inventory/health.md#problems),
 <a id="comparing-hosts"></a>[compare](inventory/changes.md#comparing-hosts), file changes and
 network machines. <a id="changes"></a>[Changes](inventory/changes.md#changes) says what appeared,
 went or changed between two collections.
@@ -49,7 +50,7 @@ went or changed between two collections.
 | `inventory:secrets` | See what is masked: values of variables; commands of the SSH audit, autostart and containers; serial numbers, module parameters and the kernel command line; [names in failed logins that may be passwords](inventory/access.md#names-that-may-be-passwords) | operator, admin |
 | `inventory:history` | Read and search the command history and the logins | operator, admin |
 | `inventory:refresh` | *Collect now* | operator, admin |
-| `inventory:accept` | Accept [changes of watched files](inventory/changes.md#file-integrity); mark [problems](inventory/health.md#problems) as expected | operator, admin |
+| `inventory:accept` | Accept [changes of watched files](inventory/changes.md#file-integrity); mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | operator, admin |
 | `inventory:policy` | Change the policy, the watched files and the [backup checks](inventory/health.md#backups) | admin |
 
 The *Network* view, *Read now* in a comparison and the kernel's messages need

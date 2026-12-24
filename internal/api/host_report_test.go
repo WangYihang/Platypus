@@ -1,15 +1,18 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/hostreport"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -67,6 +70,15 @@ func TestHostReportOverREST(t *testing.T) {
 		t.Errorf("json: %d %s", w.Code, w.Body)
 	}
 
+	w = probeReqWithPath(r, "GET", full+"?format=pdf&lang=zh-CN", tok, nil)
+	if w.Code != 200 || w.Header().Get("Content-Type") != "application/pdf" || !strings.HasPrefix(w.Body.String(), "%PDF-") ||
+		!strings.Contains(w.Body.String(), "/Lang (zh-CN)") || !strings.HasSuffix(w.Header().Get("Content-Disposition"), `.pdf"`) {
+		t.Errorf("pdf: %d %v", w.Code, w.Header())
+	}
+	if page := probeReqWithPath(r, "GET", full+"?lang=zh-CN", tok, nil).Body.String(); !strings.Contains(page, `<html lang="zh-CN">`) {
+		t.Errorf("html in Chinese: %.300s", page)
+	}
+
 	for _, query := range []string{"", "?download=true", "?format=json"} {
 		w := probeReqWithPath(r, "GET", full+query, viewerTok, nil)
 		body := w.Body.String()
@@ -92,7 +104,8 @@ func TestHostReportOverREST(t *testing.T) {
 		body              any
 		want              int
 	}{
-		"unknown format":           {"GET", full + "?format=pdf", tok, nil, 400},
+		"unknown format":           {"GET", full + "?format=doc", tok, nil, 400},
+		"unknown language":         {"GET", full + "?format=pdf&lang=xx", tok, nil, 400},
 		"unknown section":          {"POST", base, tok, gin.H{"sections": []string{"nope"}}, 400},
 		"no JSON":                  {"POST", base, tok, "x", 400},
 		"values without the right": {"POST", base, viewerTok, gin.H{"values": true}, 403},
@@ -137,6 +150,13 @@ func TestHostReportIsTheSameInEveryFormat(t *testing.T) {
 		}
 		tokens[role] = mintBearerForUserID(t, db, u.ID, user.RoleViewer)
 	}
+	inFile := func(r *operations.HostReport) string {
+		var b bytes.Buffer
+		if err := hostreport.WritePDF(&b, r, hostreport.English); err != nil {
+			t.Fatal(err)
+		}
+		return b.String()
+	}
 	heading := regexp.MustCompile(`<h2 id="([a-z]+)">`)
 	for role, want := range map[string]string{"admin": all, "operator": all, "viewer": "findings alerts config"} {
 		url := "/api/v1/projects/" + proj.ID + "/hosts/" + host.ID + "/reports/all"
@@ -148,9 +168,19 @@ func TestHostReportIsTheSameInEveryFormat(t *testing.T) {
 		for _, m := range heading.FindAllStringSubmatch(shown, -1) {
 			inPage = append(inPage, m[1])
 		}
+		// The page has the long lists last.
+		order := strings.Fields(all)
+		slices.SortFunc(inPage, func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
 		var data map[string]json.RawMessage
 		if err := json.Unmarshal(probeReqWithPath(r, "GET", url+"?format=json", tokens[role], nil).Body.Bytes(), &data); err != nil {
 			t.Fatal(err)
+		}
+		var res operations.HostReport
+		if err := json.Unmarshal(probeReqWithPath(r, "GET", url+"?format=json", tokens[role], nil).Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		if probeReqWithPath(r, "GET", url+"?format=pdf", tokens[role], nil).Body.String() != inFile(&res) {
+			t.Errorf("%s: the PDF is not that of the JSON", role)
 		}
 		for name := range strings.FieldsSeq(all) {
 			if data[name] != nil {

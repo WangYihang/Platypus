@@ -10,8 +10,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// defaultKinds are collected without a policy.
-var defaultKinds = slices.DeleteFunc(slices.Clone(Kinds), storage.OptIn)
+// defaultKinds are collected without a policy or a setting.
+var defaultKinds = slices.DeleteFunc(slices.Clone(Kinds), func(kind string) bool {
+	return storage.OptIn(kind) || kind == storage.InventoryKindVulnerabilities
+})
 
 // TestRegistry_Complete: every registered kind has a policy switch, a
 // default collector and its collectors among the held-back checks.

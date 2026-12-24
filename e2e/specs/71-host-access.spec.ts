@@ -136,7 +136,32 @@ test("Containers shows runtimes, containers and images, each list with its own s
 
     await view.getByRole("button", { name: "Collect now" }).click();
     await expect(page.getByText("Collected 4 containers, 3 images, 3 findings")).toBeVisible();
-    expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh"]);
+    // The first when the page was opened: the last collection was 2 hours ago.
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh", "POST /hosts/host-web/containers/refresh"]);
+});
+
+test("A container shows its log, and starts and stops", async ({ page }) => {
+    const fleet = await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.goto(`${H}/host-web/containers`);
+
+    await page.getByRole("button", { name: "Logs of migrate" }).click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByRole("log")).toContainText("cannot read tls.key");
+    await sheet.getByRole("switch", { name: "Live" }).click();
+    await expect(sheet.getByRole("log")).toContainText("GET /cart 200");
+    await sheet.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(page.getByText("migrate was started")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Made with --rm: the server refuses, and the page asks once more.
+    await page.getByRole("button", { name: "Actions for traefik" }).click();
+    await page.getByRole("menuitem", { name: "Stop" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Stop", exact: true }).click();
+    await page.getByRole("button", { name: "Stop and delete" }).click();
+    await expect(page.getByText("traefik was stopped")).toBeVisible();
+    const [migrate, traefik] = ["d", "b"].map((c) => `/hosts/host-web/containers/${c.repeat(64)}`);
+    expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh", `POST ${migrate}/start`, `POST ${traefik}/stop`, `POST ${traefik}/stop`]);
 });
 
 test("Autostart and the live lists lead to each other", async ({ page }) => {
@@ -191,6 +216,7 @@ test("a host without the collectors says what to install", async ({ page }) => {
     }
     await page.getByRole("link", { name: "Open Plugins" }).click();
     await expect(page).toHaveURL(`${H}/host-web/plugins`);
+    await expect(page.getByTestId("host-view-body-plugins")).toContainText("com.platypus.sys-info");
 });
 
 test("a host never collected from says so", async ({ page }) => {

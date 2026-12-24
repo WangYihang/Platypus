@@ -533,7 +533,7 @@ func TestBulkAuthorizedAgainPerHost(t *testing.T) {
 		op := *f.callers["operator"]
 		op.Token, op.TokenID, op.Origin = true, "pat-1", OriginREST
 		if err := f.db.AuthTokens().CreatePAT(ctx, &storage.PAT{
-			TokenID: "pat-1", SecretHash: []byte("x"), UserID: op.UserID, Name: "n", Scopes: scopes, ScopesEnforced: true,
+			TokenID: "pat-1", SecretHash: []byte("x"), UserID: op.UserID, Name: "n", Scopes: scopes, ScopesEnforced: true, Projects: storage.TokenProjects{All: true},
 			CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 		}); err != nil {
 			t.Fatal(err)
@@ -571,6 +571,16 @@ func TestBulkAuthorizedAgainPerHost(t *testing.T) {
 			change: func(f *fixture) error {
 				_, err := f.db.ExecContext(ctx, `UPDATE auth_tokens SET scopes = '["hosts:read"]' WHERE token_id = 'pat-1'`)
 				return err
+			},
+			code: bulkCodeForbidden, others: storage.BulkCancelled,
+		},
+		"token for another project": {
+			caller: func(f *fixture) *Caller { return pat(f, "hosts:exec") },
+			change: func(f *fixture) error {
+				return f.db.AuthTokens().UpdatePAT(ctx, "pat-1", func(p *storage.PAT) error {
+					p.Projects = storage.TokenProjects{IDs: []string{"B"}}
+					return nil
+				})
 			},
 			code: bulkCodeForbidden, others: storage.BulkCancelled,
 		},

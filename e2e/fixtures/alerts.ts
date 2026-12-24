@@ -26,9 +26,11 @@ const RULES = [
     ["host_health", "Host health", "high", true, { min_severity: "high" }, undefined],
     ["service_failed", "Failed service", "high", true, { min_severity: "medium" }, undefined],
     ["backup_problem", "Backup problem", "high", true, { min_severity: "medium" }, undefined],
+    ["vulnerability_new", "New vulnerability", "high", true, { min_severity: "high" }, undefined],
     ["oom_kill", "Out of memory", "medium", true, {}, 40 * MIN],
     ["item_new", "New on a host", "medium", false, { items: ["entry", "container", "port"] }, undefined],
     ["file_changed", "Watched file changed", "high", true, { min_severity: "high" }, undefined],
+    ["machine_changed", "Different machine", "medium", false, {}, undefined],
 ] as const;
 
 function rules() {

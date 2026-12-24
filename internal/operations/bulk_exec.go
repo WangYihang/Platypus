@@ -63,7 +63,7 @@ type BulkTaskOptions struct {
 type BulkExecOutput struct {
 	StdoutTruncated bool
 	StderrTruncated bool
-	// StdoutBytes / StderrBytes are the sizes of the full output.
+	// StdoutBytes / StderrBytes are the sizes of what the host sent.
 	StdoutBytes int
 	StderrBytes int
 }
@@ -396,8 +396,8 @@ func clipBulkExec(ex *v2pb.ExecResponse) *BulkExecOutput {
 	out := &BulkExecOutput{StdoutBytes: len(ex.Stdout), StderrBytes: len(ex.Stderr)}
 	stdout := clipUTF8(ex.Stdout, MaxBulkExecOutputBytes)
 	stderr := clipUTF8(ex.Stderr, MaxBulkExecOutputBytes)
-	out.StdoutTruncated = len(stdout) < len(ex.Stdout)
-	out.StderrTruncated = len(stderr) < len(ex.Stderr)
+	out.StdoutTruncated = ex.StdoutTruncated || len(stdout) < len(ex.Stdout)
+	out.StderrTruncated = ex.StderrTruncated || len(stderr) < len(ex.Stderr)
 	ex.Stdout, ex.Stderr = stdout, stderr
 	return out
 }

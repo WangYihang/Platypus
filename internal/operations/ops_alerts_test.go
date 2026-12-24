@@ -60,7 +60,7 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
-	viewer := []string{storage.AlertBackupProblem, storage.AlertFileChanged, storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostOffline, storage.AlertItemNew, storage.AlertOomKill, storage.AlertServiceFailed, storage.AlertSSHKeyAdded, storage.AlertUsageHigh}
+	viewer := []string{storage.AlertBackupProblem, storage.AlertFileChanged, storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostIndirect, storage.AlertHostOffline, storage.AlertItemNew, storage.AlertMachineChanged, storage.AlertOomKill, storage.AlertServiceFailed, storage.AlertSSHKeyAdded, storage.AlertUsageHigh, storage.AlertVulnerabilityNew}
 	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures, storage.AlertScriptFailed}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
@@ -159,7 +159,7 @@ func TestAlertsPages(t *testing.T) {
 	ctx, op := context.Background(), f.callers["operator"]
 	seen := map[string]bool{}
 	cursor := ""
-	for range 7 {
+	for range (len(alerts.Kinds) + 1) / 2 {
 		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", Limit: "2", Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
@@ -170,7 +170,7 @@ func TestAlertsPages(t *testing.T) {
 		cursor = page.NextCursor
 	}
 	if len(seen) != len(alerts.Kinds) || cursor != "" {
-		t.Fatalf("seven pages of 2 have %d alerts, cursor %q", len(seen), cursor)
+		t.Fatalf("the pages of 2 have %d alerts, cursor %q", len(seen), cursor)
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {

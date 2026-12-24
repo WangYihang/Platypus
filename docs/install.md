@@ -10,8 +10,8 @@ with the [demo in containers](#just-have-a-look), which you can remove with one 
 | [Docker Compose](#docker-compose) | You want to keep it running with Docker |
 | [Helm](#helm) | You have a Kubernetes cluster |
 
-All of them install 2.0.0-rc.3, which is a test version: try it on a private
-network and keep it off the open internet.
+All of them install 2.0.0. Read [hardening](hardening.md) before the server faces a
+network that you do not trust.
 
 Put the name or address of your server in place of `platypus.example.com`:
 browsers and hosts must reach it there on port 9443, and it goes into every
@@ -70,7 +70,7 @@ Full guide: [quickstart](quickstart.md).
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.0.0-rc.3
+  ghcr.io/wangyihang/platypus-server:v2.0.0
 ```
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
@@ -125,12 +125,13 @@ key they are lost, so keep a copy of it somewhere else:
 docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
 
-**Upgrade.** [Back up](upgrading.md) first. The file names the newest release,
-so fetch it again and start it:
+**Upgrade.** This says what will happen, and then backs up, upgrades, and goes back if
+the new version does not start ([more](upgrading.md#with-one-command)):
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
-docker compose up -d --wait
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
 ```
 
 **Remove**, all data and the key included:
@@ -149,7 +150,7 @@ You need `helm` 3.14 or later, a default StorageClass and a cluster that gives a
 LoadBalancer an address:
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.3 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false

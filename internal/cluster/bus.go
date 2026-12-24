@@ -41,6 +41,7 @@ const (
 	TopicLogForwardLevel    = "logfwd.level"
 	TopicWSTicketInvalidate = "wsticket.invalidate"
 	TopicTunnelRecheck      = "tunnel.recheck"
+	TopicRelayHosts         = "relay.hosts"
 )
 
 // busVersion is the envelope version. Receivers drop envelopes of a

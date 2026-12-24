@@ -14,14 +14,23 @@ import (
 // manifest, so the host runtime still gates each call independently.
 const execPluginID = "com.platypus.sys-process"
 
-// Exec runs a command through the plugin. Its output passes through JSON
-// strings, so output that is not UTF-8 changes.
+// What is kept of the output of a command. Both have to fit into one frame
+// (link.FrameMaxBytes). The guide and platypus-cli name these numbers.
+const (
+	maxStdoutBytes = 900 << 10
+	maxStderrBytes = 100 << 10
+)
+
+// Exec runs a command through the plugin. The output goes past it, see
+// plugin.ExecOutput; what the plugin has as Stderr is why the command was
+// stopped.
 func Exec(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 	return func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 		envCopy := map[string]string{}
 		maps.Copy(envCopy, req.GetEnv())
 		var resp execJSONResponse
-		pluginErr, err := invokeJSON(ctx, reg, execPluginID, "exec", execJSONRequest{
+		out := &plugin.ExecOutput{Stdout: plugin.Head{Limit: maxStdoutBytes}, Stderr: plugin.Head{Limit: maxStderrBytes}}
+		pluginErr, err := invokeJSON(plugin.KeepExecOutput(ctx, out), reg, execPluginID, "exec", execJSONRequest{
 			Command:   req.GetCommand(),
 			Args:      req.GetArgs(),
 			Env:       envCopy,
@@ -34,11 +43,17 @@ func Exec(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ExecRequest)
 		if pluginErr != "" {
 			return &v2pb.ExecResponse{Error: pluginErr}
 		}
+		stdout, stderr := out.Stdout.Bytes, out.Stderr.Bytes
+		if !req.GetRaw() {
+			stdout, stderr = out.Stdout.Text(), out.Stderr.Text()
+		}
 		return &v2pb.ExecResponse{
-			Stdout:   []byte(resp.Stdout),
-			Stderr:   []byte(resp.Stderr),
-			ExitCode: resp.ExitCode,
-			Error:    resp.Error,
+			Stdout:          stdout,
+			Stderr:          append(stderr, resp.Stderr...),
+			ExitCode:        resp.ExitCode,
+			Error:           resp.Error,
+			StdoutTruncated: out.Stdout.Truncated,
+			StderrTruncated: out.Stderr.Truncated,
 		}
 	}
 }
@@ -52,8 +67,8 @@ type execJSONRequest struct {
 }
 
 type execJSONResponse struct {
-	ExitCode int32  `json:"exit_code,omitempty"`
-	Stdout   string `json:"stdout,omitempty"`
-	Stderr   string `json:"stderr,omitempty"`
-	Error    string `json:"error,omitempty"`
+	ExitCode int32 `json:"exit_code,omitempty"`
+	// Stderr has only what host_exec adds to it: that the time was up.
+	Stderr string `json:"stderr,omitempty"`
+	Error  string `json:"error,omitempty"`
 }

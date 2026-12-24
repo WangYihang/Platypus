@@ -64,6 +64,8 @@ type InstalledPlugin struct {
 	// with their declared scope; absent from agents built before #475,
 	// for which an upgrade's scope change is unknown.
 	DeclaredScopes []pluginbundle.CapabilityScope `json:"declared_scopes,omitempty"`
+	// Methods are those of the manifest; absent from older agents.
+	Methods []string `json:"methods,omitempty"`
 }
 
 // PluginList is one page of the agent's installed plugins, in the
@@ -248,7 +250,7 @@ func installedPlugin(p *v2pb.PluginInfo) InstalledPlugin {
 	out := InstalledPlugin{
 		ID: p.GetId(), Name: p.GetName(), Version: p.GetVersion(), Author: p.GetAuthor(), Enabled: p.GetEnabled(),
 		GrantedCapabilities: p.GetCapabilities(), InstallUnix: p.GetInstallUnix(), SourceURL: p.GetSourceUrl(),
-		PublisherKeyID: p.GetPublisherKeyId(),
+		PublisherKeyID: p.GetPublisherKeyId(), Methods: p.GetMethods(),
 	}
 	if out.GrantedCapabilities == nil {
 		out.GrantedCapabilities = []string{}

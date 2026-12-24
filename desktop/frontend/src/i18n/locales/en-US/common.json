@@ -41,6 +41,14 @@
         "wrongCurrentPassword": "Current password is wrong",
         "wrongBootstrapSecret": "Wrong server secret"
     },
+    "code": {
+        "get": "Get a code",
+        "again": "Get a new code",
+        "left": "Works once, for {{seconds}} more seconds.",
+        "server": "Your terminal must show {{server}}. If it shows another address, do not paste the code.",
+        "over": "This code was used or is too old."
+    },
+    "saveCertificate": "Your computer does not trust this server's certificate by itself. Save this file in the folder where you run the command:",
     "language": "Language",
     "host": {
         "pending": "Pending approval",
@@ -198,7 +206,9 @@
         "version_one": "version",
         "version_other": "versions",
         "script_one": "script",
-        "script_other": "scripts"
+        "script_other": "scripts",
+        "vulnerability_one": "vulnerability",
+        "vulnerability_other": "vulnerabilities"
     },
     "count": {
         "AI agent_one": "{{n}} AI agent",
@@ -332,7 +342,9 @@
         "version_one": "{{n}} version",
         "version_other": "{{n}} versions",
         "script_one": "{{n}} script",
-        "script_other": "{{n}} scripts"
+        "script_other": "{{n}} scripts",
+        "vulnerability_one": "{{n}} vulnerability",
+        "vulnerability_other": "{{n}} vulnerabilities"
     },
     "state": {
         "loading": "Loading {{what}}…",
@@ -398,7 +410,10 @@
         "lost": "Cannot reach {{server}}",
         "connecting": "Connecting to {{server}}",
         "connected": "Connected<to> to {{server}}</to>",
-        "answerTime": "The server's answer time"
+        "answerTime": "The server's answer time",
+        "backupDue": "Time for a server backup",
+        "newVersion": "{{version}} is out",
+        "securityFix": "{{version}}: security update"
     },
     "missingPart": {
         "title": "Part of the page could not be loaded",
@@ -528,7 +543,8 @@
         "no_space": "The host's disk has no room for it.",
         "request_timeout": "The request did not arrive in time. Try again.",
         "too_large": "The request is larger than the server accepts.",
-        "unsupported_plugin": "No agent can run this plugin."
+        "unsupported_plugin": "No agent can run this plugin.",
+        "second_factor_setup_required": "This server requires a second factor. Set one up first."
     },
     "copy": {
         "done": "Copied to clipboard",
@@ -646,5 +662,30 @@
         "on": "On",
         "at": "At",
         "zone": "Time zone"
+    },
+    "secondFactor": {
+        "name": "Second factor",
+        "enter": "Enter the code",
+        "on": "On",
+        "off": "Not set up",
+        "code": "Code",
+        "intro": "The password is right. Open the authenticator app on your phone and enter the 6 digits it shows for Platypus.",
+        "noPhone": "No phone at hand? A recovery code works here too. Without either, ask an administrator to remove your second factor.",
+        "missing": "Enter the code of your authenticator app.",
+        "wrong": "Wrong code. Try the next one that the app shows. The server's clock says {{time}}: if your phone is more than 30 seconds off, set its clock first.",
+        "used": "This code was used already. Wait for the next one.",
+        "locked": "Too many wrong codes. Wait {{wait}}, or use a recovery code.",
+        "lockedNow": "Too many wrong codes. Wait, or use a recovery code.",
+        "newWrong": "Wrong code. Is it from the entry you just added?",
+        "clocksDiffer": "The clocks of your phone and the server differ by about {{by}}. Set the one that is wrong, then try again.",
+        "notice": {
+            "wrongCodes_one": "{{count}} wrong code since your last sign-in",
+            "wrongCodes_other": "{{count}} wrong codes since your last sign-in",
+            "changePassword": "Whoever entered it had the right password. If that was not you, change your password now.",
+            "codesLeft_one": "You used a recovery code. {{count}} is left",
+            "codesLeft_other": "You used a recovery code. {{count}} are left",
+            "newPhone": "If your phone is gone, set up the new one.",
+            "open": "Open sign-in settings"
+        }
     }
 }

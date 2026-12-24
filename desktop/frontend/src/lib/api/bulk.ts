@@ -35,6 +35,9 @@ export type BulkTaskRequest = {
     source?: string;
     publisher_key_id?: string;
     granted_capabilities?: string[];
+    address?: string;
+    port?: number;
+    tls?: boolean;
     /** Of package updates. */
     security_only?: boolean;
     restart?: boolean;
@@ -47,6 +50,8 @@ export type BulkTaskHost = api.BulkTaskHostResponse;
 export type BulkExecOutput = api.BulkExecResult;
 
 export type BulkExecRequest = api.BulkExecRequest;
+
+export type ConnectionCheck = api.ConnectionCheck;
 
 /** Server-side bounds of a bulk call. */
 export const MAX_BULK_AGENTS = 500;
@@ -68,6 +73,11 @@ export function postJSON<T>(path: string, body: object): Promise<T> {
 /** Runs a command on many hosts. */
 export function startBulkExec(pid: string, body: BulkExecRequest): Promise<BulkTask> {
     return postJSON(`${base(pid)}/agents/bulk/exec`, { ...body, async: true });
+}
+
+/** Asks hosts whether they reach one address and port (#606). */
+export function startConnectionCheck(pid: string, body: api.BulkConnectRequest): Promise<BulkTask> {
+    return postJSON(`${base(pid)}/agents/bulk/connect`, body);
 }
 
 export interface BulkTaskQuery {

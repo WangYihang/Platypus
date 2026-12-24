@@ -31,7 +31,7 @@ describe("host views", () => {
     });
 
     it("leave out what someone may not use", () => {
-        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => !["Files", "Disk space", "Port forwarding"].includes(t)));
+        expect(titles("linux", false)).toEqual(titles("linux").filter((t) => !["Files", "Disk space", "Reachability", "Port forwarding"].includes(t)));
     });
 
     it("know which plugins are missing, per OS", () => {

@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
     listProjects: vi.fn(),
     listUsers: vi.fn(),
     removeProjectMember: vi.fn(),
+    removeSecondFactorOf: vi.fn(),
     updateUser: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
@@ -112,5 +113,22 @@ describe("<AdminUsers>", () => {
         await waitFor(() => expect(within(dialog).getByRole("button", { name: "Remove from Web" })).toBeEnabled());
         await user.click(within(dialog).getByRole("button", { name: "Remove from Web" }));
         await waitFor(() => expect(api.removeProjectMember).toHaveBeenCalledWith("p1", "ada"));
+    });
+
+    it("shows who has a second factor, and removes that of others", async () => {
+        api.listUsers.mockResolvedValue([
+            { ...row("u-me", "admin"), second_factor: true },
+            { ...row("ada", "viewer"), second_factor: true },
+            { ...row("bob", "viewer"), second_factor: false },
+        ]);
+        api.removeSecondFactorOf.mockResolvedValue(undefined);
+        const user = open();
+        // Not for oneself, and not where there is none.
+        const button = await screen.findByRole("button", { name: "Remove second factor" });
+        expect(within(screen.getByRole("row", { name: /bob/ })).getByText("Not set up")).toBeInTheDocument();
+        await user.click(button);
+        expect(screen.getByText("First make sure that it is really ada who asks, for example by calling them.")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Remove" }));
+        await waitFor(() => expect(api.removeSecondFactorOf).toHaveBeenCalledWith("ada"));
     });
 });

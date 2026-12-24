@@ -1,11 +1,12 @@
 #!/bin/sh
-# Install platypus-server from the official GitHub Release.
+# Install platypus-server, or platypus-cli, from the official GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
-#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.0.0-rc.3 sh       # a given release
+#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.0.0 sh       # a given release
 #   curl -fsSL …/install.sh | sh -s -- --service                     # then run it under systemd
+#   curl -fsSL …/install.sh | sh -s -- --cli                         # platypus-cli, for your own computer
 #
-# It downloads platypus-server_<os>_<arch> and checksums.txt, checks the
+# It downloads <program>_<os>_<arch> and checksums.txt, checks the
 # binary's sha256, and installs it to $PLATYPUS_INSTALL_DIR
 # (/usr/local/bin). When OpenSSL 3 is available it also verifies the
 # Ed25519 signature on checksums.txt with the project's release key,
@@ -13,7 +14,7 @@
 # refuses to install when the signature cannot be checked.
 #
 # Environment:
-#   PLATYPUS_VERSION         release tag (default: the newest v2+ release, pre-releases included)
+#   PLATYPUS_VERSION         release tag (default: the highest final v2+ release)
 #   PLATYPUS_INSTALL_DIR     where the binary goes (default /usr/local/bin)
 #   PLATYPUS_RELEASE_PUBKEY  another base64 release public key, for a fork;
 #                            a signature is required then
@@ -31,13 +32,20 @@ RELEASE_PUBKEY="9Q+Z2fb0BhtANOLoWp/c9r1E4MDpmrgqGxRTby08Ngw="
 INSTALL_DIR="${PLATYPUS_INSTALL_DIR:-/usr/local/bin}"
 UNSIGNED=""
 SERVICE=0
+PROGRAM=platypus-server
 for arg in "$@"; do
   case "$arg" in
     --service) SERVICE=1 ;;
-    -h | --help) sed -n '2,25p' "$0"; exit 0 ;;
+    --cli) PROGRAM=platypus-cli ;;
+    -h | --help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "install.sh: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
+
+if [ "$SERVICE$PROGRAM" = 1platypus-cli ]; then
+  echo "install.sh: --service is for the server, not for --cli" >&2
+  exit 2
+fi
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "install.sh: $*"; exit 1; }
@@ -68,7 +76,11 @@ detect_platform() {
 resolve_version() {
   [ -n "${PLATYPUS_VERSION:-}" ] && { VERSION="$PLATYPUS_VERSION"; return; }
   fetch "https://api.github.com/repos/$REPO/releases?per_page=30" "$TMP/releases.json"
-  VERSION="$(sed -n 's/.*"tag_name": *"\(v[2-9][0-9.]*[^"]*\)".*/\1/p' "$TMP/releases.json" | head -n 1)"
+  sed -n 's/.*"tag_name": *"\(v[2-9][0-9.]*[^"]*\)".*/\1/p' "$TMP/releases.json" >"$TMP/tags"
+  # The highest final version, also when a repair of an older one came later.
+  # A pre-release has a "-" in its tag. It is taken only while there is no final one.
+  VERSION="$(grep -v -e - "$TMP/tags" | sort -t . -k 1.2,1nr -k 2,2nr -k 3,3nr | head -n 1)"
+  [ -n "$VERSION" ] || VERSION="$(head -n 1 "$TMP/tags")"
   [ -n "$VERSION" ] || die "could not find a v2 release; set PLATYPUS_VERSION"
 }
 
@@ -113,8 +125,8 @@ main() {
   trap 'rm -rf "$TMP"' EXIT
   resolve_version
   BASE="${PLATYPUS_DOWNLOAD_BASE:-https://github.com}/$REPO/releases/download/$VERSION"
-  ASSET="platypus-server_${OS}_${ARCH}"
-  say "platypus-server $VERSION for $OS/$ARCH"
+  ASSET="${PROGRAM}_${OS}_${ARCH}"
+  say "$PROGRAM $VERSION for $OS/$ARCH"
   fetch "$BASE/checksums.txt" "$TMP/checksums.txt"
   fetch "$BASE/$ASSET" "$TMP/$ASSET"
   verify_signature
@@ -128,11 +140,13 @@ main() {
   # install, not mv: the file must belong to whoever owns the install
   # (root under sudo), not to the user who downloaded it. The rename
   # then replaces a running binary in one step.
-  $SUDO install -m 0755 "$TMP/$ASSET" "$INSTALL_DIR/.platypus-server.new"
-  $SUDO mv -f "$INSTALL_DIR/.platypus-server.new" "$INSTALL_DIR/platypus-server"
-  say "installed $INSTALL_DIR/platypus-server ($("$INSTALL_DIR/platypus-server" --version))"
+  $SUDO install -m 0755 "$TMP/$ASSET" "$INSTALL_DIR/.$PROGRAM.new"
+  $SUDO mv -f "$INSTALL_DIR/.$PROGRAM.new" "$INSTALL_DIR/$PROGRAM"
+  say "installed $INSTALL_DIR/$PROGRAM ($("$INSTALL_DIR/$PROGRAM" --version))"
   if [ "$SERVICE" = 1 ]; then
     $SUDO "$INSTALL_DIR/platypus-server" install
+  elif [ "$PROGRAM" = platypus-cli ]; then
+    say "next: platypus-cli login https://<your server>"
   else
     say "next: run platypus-server (state goes to ./data), or sudo platypus-server install for a systemd service"
   fi

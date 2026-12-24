@@ -1,5 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
+import type { InstalledPlugin, PluginCompatJSON } from "@/lib/api/schema.gen";
+
 import { hostTimeline } from "./timeline";
 import { fakeCompare } from "./compare";
 import { fileIntegrity } from "./file_integrity";
@@ -9,6 +11,7 @@ import { hostListeners } from "./listeners";
 import { fakeDiskSpace } from "./disk_space";
 import { fakeBackups } from "./backups";
 import { fakeProblems } from "./problems";
+import { fakeVulnerabilities } from "./vulnerabilities";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
@@ -33,6 +36,18 @@ const INSTALLED = sys(
     "users-linux", "disk-linux", "mounts-linux", "env-linux", "security", "ssh-audit-linux", "logins-linux",
     "autostart-linux", "containers-linux", "credential-files-linux", "net-security-linux", "pkg-audit-linux", "hardware-linux", "devtools-linux", "git-repos-linux", "security-windows", "pkg-audit-windows", "net-linux", "firewall-linux", "file-caps-linux", "journald-linux", "command-history-linux",
 );
+
+const installedPlugin = (id: string): InstalledPlugin => ({
+    id,
+    name: id,
+    author: "Platypus",
+    version: "1.0.0",
+    enabled: true,
+    granted_capabilities: [],
+    install_unix: now() - 30 * DAY,
+    publisher_key_id: "9f2c1ab4",
+    publisher_status: "system",
+});
 
 type FakeTag = { key: string; value?: string };
 type FakeHost = Record<string, unknown> & {
@@ -84,7 +99,7 @@ function hosts(): FakeHost[] {
             primary_mac: "02:00:5e:10:0b:11",
             egress_ip: "192.0.2.11",
             public_ipv4: "192.0.2.11",
-            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "德国", province: "黑森州", city: "法兰克福", isp: "Hetzner Online" },
+            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "Germany", country_code: "DE", province: "Hesse", city: "Frankfurt am Main", isp: "Hetzner Online" },
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
@@ -796,6 +811,16 @@ function containerList(params: URLSearchParams, hidden: boolean) {
     return { host_id: "host-web", redaction: hidden ? "all" : "none", masked_values: 0, commands_searched: !hidden, total: list.length, containers: list };
 }
 
+// containerLogs are two lines, and one more for each question about newer ones.
+function containerLogs(params: URLSearchParams) {
+    const at = (n: number) => new Date(Date.UTC(2026, 0, 2, 3, 4, n)).toISOString();
+    const since = params.get("since");
+    const lines = since
+        ? [{ time: at(new Date(since).getUTCSeconds() + 1), text: "GET /cart 200" }]
+        : [{ time: at(1), text: "ready" }, { time: at(2), text: "cannot read tls.key", stderr: true }];
+    return { lines, masked_values: 0, too_large: false, incomplete: false };
+}
+
 function containerImages(params: URLSearchParams) {
     const image = { runtime: "docker", digests: null, created: new Date((now() - 20 * DAY) * 1000).toISOString() };
     const all = [
@@ -914,17 +939,20 @@ export interface FleetOptions {
     more?: number;
     // The project has no hosts.
     noHosts?: boolean;
+    // Nobody turned the comparison with known vulnerabilities on.
+    vulnerabilitiesOff?: boolean;
 }
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true } = options;
+    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true, vulnerabilitiesOff = false } = options;
     const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
     const diskSpace = fakeDiskSpace();
     const problems = fakeProblems({ role, empty });
     const backups = fakeBackups({ role, empty });
+    const vulnerabilities = fakeVulnerabilities({ role, empty, off: vulnerabilitiesOff });
     const machines = fakeMachines({ collecting: neighbours, role, empty: empty || !neighbours });
     const hidden = role === "viewer";
     const reply = (route: Route, body: unknown, status = 200) =>
@@ -967,6 +995,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 { ...kind("neighbours", "", false), auto_collect: neighbours },
                 kind("services", sys("systemd-linux")[0], noCollectors),
                 kind("backups", sys("files-read")[0], noCollectors),
+                kind("vulnerabilities", sys("pkg-linux")[0], false),
             ],
         };
     };
@@ -1057,6 +1086,14 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, containerList(url.searchParams, hidden));
             case "/containers/images":
                 return reply(route, containerImages(url.searchParams));
+            case `/containers/${"d".repeat(64)}/logs`:
+                return reply(route, containerLogs(url.searchParams));
+            case `/containers/${"d".repeat(64)}/start`:
+                return reply(route, { state: "running" });
+            case `/containers/${"b".repeat(64)}/stop`:
+                return url.searchParams.has("delete")
+                    ? reply(route, { state: "" })
+                    : route.fulfill({ status: 409, json: { code: "would_delete", error: "stopping it deletes it" } });
             case "/containers/refresh":
                 return reply(route, { containers: 4, images: 3, findings: { critical: 1, high: 1, medium: 1, low: 0, info: 0 } });
             case "/credential-files":
@@ -1104,6 +1141,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, failedServices());
             case "/services/refresh":
                 return reply(route, { items: 87, findings: { critical: 0, high: 1, medium: 1, low: 0, info: 0 } });
+            case "/vulnerabilities/refresh":
+                return reply(route, vulnerabilities.list(new URLSearchParams({ host_id: host.id })).host);
             case "/backups":
             case "/backups/refresh":
                 return reply(route, backups.ofHost(host.id));
@@ -1156,7 +1195,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
             if (rest === "/plugins") {
                 if (role !== "admin") return denied(route, "plugins:read");
                 const have = noCollectors ? INSTALLED.filter((p) => !/ssh-audit|logins|autostart|containers|credential-files|net-security|pkg-audit|hardware|devtools|git-repos/.test(p)) : INSTALLED;
-                return reply(route, { plugins: have.map((p) => ({ id: p, version: "1.0.0", enabled: true, granted_capabilities: [] })) });
+                return reply(route, { plugins: have.map(installedPlugin) });
+            }
+            if (rest === "/plugin_compat") {
+                return reply(route, { agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] } satisfies PluginCompatJSON);
             }
             return route.fallback();
         }
@@ -1226,9 +1268,15 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         const method = route.request().method();
         if (method === "GET") return reply(route, problems.list(params));
         calls.push(`${method} /problems/expected`);
-        if (method === "PUT") problems.expect(route.request().postDataJSON() as Parameters<typeof problems.expect>[0]);
-        else problems.unexpect(params);
+        const mark = method === "PUT" ? (route.request().postDataJSON() as Parameters<typeof problems.expect>[0] & { kind: string }) : null;
+        const of = (mark?.kind ?? params.get("kind")) === "vulnerabilities" ? vulnerabilities : problems;
+        if (mark) of.expect(mark);
+        else of.unexpect(params);
         return route.fulfill({ status: 204 });
+    });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/vulnerabilities(\/|\?|$)/, (route) => {
+        const { pathname, searchParams } = new URL(route.request().url());
+        return reply(route, pathname.endsWith("/hosts") ? vulnerabilities.hosts(searchParams) : vulnerabilities.list(searchParams));
     });
     const compare = fakeCompare();
     await page.route(/\/api\/v1\/projects\/[^/]+\/inventory\/compare(\/|\?|$)/, (route) => {

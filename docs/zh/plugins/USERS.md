@@ -357,7 +357,8 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins
       "granted_capabilities": ["fs.read", "net.http"],
       "install_unix": 1714737600,
       "publisher_key_id": "ABCDEF1234567890",
-      "publisher_status": "trusted"
+      "publisher_status": "trusted",
+      "methods": ["report"]
     }
   ]
 }
@@ -368,6 +369,11 @@ GET /api/v1/projects/:pid/agents/:agent_id/plugins
 MCP 不能安装或升级插件，也不能信任密钥（[MCP 工具](../mcp.md)）。
 
 系统插件（随 Platypus 自带的）也在这个列表里，网页界面会用标记把它们区分开；它们不能卸载。
+
+### 插件发现了什么
+
+不随 Platypus 提供的插件在侧边栏里没有自己的页面。如果它有 `report` 方法，它所在的行会有**查看报告**按钮。
+这需要 `rpc:invoke` 权限；每次都会询问主机，调用会记入审计日志。[Web 服务器](WEB_SERVERS.md)和[数据库](DATABASES.md)就是这样的插件。
 
 ## 停用和重新启用
 

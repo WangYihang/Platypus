@@ -200,6 +200,7 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
                                 host={host}
                                 disabled={rejectMu.isPending}
                                 approving={approveMu.isPending}
+                                opensReplaced
                                 onApprove={() => approveMu.mutate({ hid: host.id, reason: "" })}
                             />
                             <RejectButton

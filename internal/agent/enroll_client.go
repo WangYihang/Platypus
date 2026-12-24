@@ -101,6 +101,7 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		Hostname:        opts.Hostname,
 		MachineId:       opts.MachineID,
 		TokenMachineId:  MachineID(),
+		Hardware:        MachineHardware(ctx),
 		BuildVersion:    opts.BuildVersion,
 		BuildCommit:     opts.BuildCommit,
 		BuildDate:       opts.BuildDate,
@@ -210,6 +211,8 @@ func postSealedEnroll(ctx context.Context, opts EnrollOptions, reqBody []byte) (
 	return payload, nil
 }
 
+const enrollTimeout = 30 * time.Second
+
 // enrollHTTPClient returns opts.HTTPClient or a fresh client using
 // opts.TLSConfig (system roots when nil).
 func enrollHTTPClient(opts EnrollOptions) *http.Client {
@@ -221,7 +224,7 @@ func enrollHTTPClient(opts EnrollOptions) *http.Client {
 		tlsCfg = &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{ALPNAgent}}
 	}
 	return &http.Client{
-		Timeout: 30 * time.Second,
+		Timeout: enrollTimeout,
 		Transport: &http.Transport{
 			Proxy:           http.ProxyFromEnvironment,
 			TLSClientConfig: tlsCfg,

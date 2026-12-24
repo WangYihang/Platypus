@@ -55,7 +55,10 @@ systemd units, and hooks of package managers, network managers and git.
 
 ## Containers
 
-*Containers* lists containers and images as of the last collection.
+*Containers* lists containers and images as of the last collection. Opening the page
+collects them again if that was over a minute ago and you have `inventory:refresh`.
+Containers of Docker and Podman also have their [log](#container-logs) and
+[buttons to start and stop them](#container-actions).
 
 | Runtime | Asked with | Tested with |
 |---|---|---|
@@ -99,6 +102,40 @@ asked only while it runs, because a question to its socket would start it and
 all containers that restart always. **A Docker with a `--pidfile` of its own
 shows as `stopped`**, and its containers are not listed. Where `podman` was
 never used, asking it creates its storage directory.
+
+<a id="container-logs"></a>
+### The log of a container
+
+**Logs** shows the last 200, 1000 or 5000 lines, read from the host now and stored
+nowhere. It needs `files:read` and the plugin `sys-process`. **Live** asks for new lines
+every 2 seconds. A mark at the side: the program wrote the line to standard error, which
+many programs use for everything.
+
+**A log can hold passwords and keys**, and everyone with `files:read` sees them. With a
+[policy](../host-inventory.md#policy) that masks values, what looks like a secret in a line
+is masked, such as `password=…`. Others stay: a secret without a name before it, one that goes
+over several lines, or one the policy does not know. Masking is no reason to log secrets.
+
+A line is cut at 8 KiB, and all together have 2 MiB at most; older ones are then left
+out, and the page says so. It says so too when a busy container writes over 1000 lines
+between two questions. Colours and control characters are removed. A container whose log
+goes elsewhere (such as `--log-driver none`) has none to read; the page shows what Docker or Podman says.
+
+<a id="container-actions"></a>
+### Start, stop and restart
+
+They need `hosts:exec` and `sys-process`. Stop and restart ask first.
+
+- **A container made with `--rm` is deleted when it stops.** The page asks a second time then.
+- One container is meant, not what depends on it, nor the whole Compose project.
+- systemd may start a container again that it runs (Quadlet). Stop it under *Services*.
+- Docker and Podman kill a container that does not stop by itself, usually after 10 seconds. After 2
+  minutes the page says that it is still not done.
+- Containers of Kubernetes have no buttons: use `kubectl`.
+- An agent without root reaches only the containers that it lists: with Podman its own user's.
+
+The [activity log](../permissions.md) has each start, stop and restart, and who read a log: one
+entry in 5 minutes per person and container, without the lines.
 
 ### What the collector may run
 
@@ -147,8 +184,8 @@ What is not known shows as *Not known*, with the reason, never as zero:
 No automatic updates, and a key that is valid for all repositories, are shown
 without a severity.
 
-**Not covered**: updates that came out after the lists were refreshed; known
-holes by version (CVE); services that still use an old library; Snap, Flatpak,
+**Not covered**: updates that came out after the lists were refreshed; [known
+vulnerabilities](#known-vulnerabilities) by version; services that still use an old library; Snap, Flatpak,
 pip, npm and container images; whether the release still gets updates; revoked
 or expired keys.
 
@@ -224,6 +261,78 @@ a host with 838 packages. After 80 seconds it stops and stores nothing.
 
 An [inspection](../inspections.md#checks) can judge the last result with
 `changed_files`.
+
+## Known vulnerabilities
+
+*Vulnerabilities*, on a host's page and for all hosts under *Inventory*, lists the
+installed packages that have a known vulnerability according to their
+distribution, how serious it is, and the version that repairs it. It is **off**
+until an admin turns it on under *Admin → Settings → Known vulnerabilities*.
+
+**The lists of packages never leave the server.** It gets the data of the
+distributions and compares by itself. Once a day it asks for a new file, only for
+distributions that your hosts have, through the [proxy](../configuration.md) that the server
+uses for everything. The other side sees the address of the server and which file
+it wants. The first comparison follows within minutes; after that a host is
+compared again when its packages or the data changed.
+
+- **The list starts with what an update repairs**, the worst first. Two boxes add
+  what has no repair yet and the Linux kernel, which has more than all the rest.
+- **A repair that the distribution took over into its older version counts.**
+  `openssl 3.0.18-1~deb12u2` is compared with what Debian 12 says about it, not
+  with the newest OpenSSL.
+- A repair that needs **Ubuntu Pro** is named, but does not count as a repair.
+- Of several kernels only the newest installed one counts. If the host still runs
+  an older one, [*Updates & trust*](#updates-and-package-trust) says that it needs a restart.
+- **Mark as expected** what does not matter to you, on one host or on all. It
+  leaves the list and opens no alert.
+- **Turning it off** deletes the results, the data in the database and the downloaded
+  files, and ends the alerts. The marks and the files that you copied stay.
+- A new serious one that has a repair opens an [alert](../alerts.md), what the first
+  comparison finds does not.
+
+| System | Releases | Data from |
+|---|---|---|
+| Debian | 12 and newer; 7 to 11 only what has a security advisory | Debian (CC-BY 4.0) |
+| Ubuntu | 14.04 and newer | Canonical (CC-BY-SA 4.0) |
+| Alpine Linux | 3.2 and newer | Alpine (CC-BY-SA 4.0) |
+| Rocky Linux, AlmaLinux | 8, 9, 10 | Rocky (BSD), AlmaLinux (MIT) |
+| Red Hat Enterprise Linux | to 10, without extended support | Red Hat (CC-BY 4.0) |
+
+All but Ubuntu's come from the collection of [OSV](https://osv.dev).
+
+**An empty list means something only where a host was compared.** The page says how
+many hosts were not, and why. For Debian, Ubuntu and Alpine the packages plugin
+(`com.platypus.sys-pkg-linux`) has to be 1.4.0 or newer: an older one does not say
+what a package was built from. For Rocky and Red Hat an older one finds only a part.
+
+**Not covered**: other systems; packages that are not from the distribution; Snap,
+Flatpak, pip, npm and container images; whether a flaw can be used on your host.
+Rocky publishes some repairs late, and Red Hat's modules, such as Node.js, are
+compared by the start of their version, so a few are missing.
+
+### Without internet
+
+Turn *Download the data* off, and copy the files into the directory
+`vulnerabilities` of the server's [data directory](../configuration.md). The server reads a file
+within a minute after it changed. Copy it under another name first and then
+rename it, so that no half of a file is read.
+
+| Name | From |
+|---|---|
+| `debian.zip` | `https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip` |
+| `alpine.zip` | the same with `Alpine` |
+| `rocky.zip` | the same with `Rocky%20Linux` |
+| `almalinux.zip` | the same with `AlmaLinux` |
+| `redhat.zip` | the same with `Red%20Hat` |
+| `ubuntu.tar.xz` | `https://security-metadata.canonical.com/osv/osv-all.tar.xz` |
+
+With several servers, copy them to each. The files take up to 95 MB each. To read
+that of Ubuntu takes about a minute of one core and up to 150 MB of memory more, the
+others up to 20 seconds and 100 MB. A whole small server had 236 MB at most meanwhile.
+
+What the server downloads is in `vulnerabilities/downloaded`. Copy nothing into it:
+it is deleted when you turn the feature off. A download never replaces your copy.
 
 ## Developer tools
 

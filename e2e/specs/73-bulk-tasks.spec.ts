@@ -224,7 +224,7 @@ test.describe("roles", () => {
         expect(asked).toEqual([]);
     });
 
-    test("an operator runs commands and updates, and has no other action", async ({ page }) => {
+    test("an operator runs commands and is offered no other change", async ({ page }) => {
         await fakeFleet(page);
         await loginAsMember(page, "operator");
         await page.goto("/projects/default/hosts");

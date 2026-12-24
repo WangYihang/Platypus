@@ -26,7 +26,9 @@
         "egressIp": "Egress IP",
         "machineId": "Machine ID",
         "machineType": "Machine type",
-        "security": "Security"
+        "security": "Security",
+        "machine": "Machine model",
+        "machineShort": "Machine"
     },
     "archived": {
         "when": "Archived",
@@ -135,7 +137,9 @@
     "conflict": {
         "field": {
             "machine_id": "machine id",
-            "fingerprint": "fingerprint"
+            "fingerprint": "fingerprint",
+            "hardware_id": "hardware ID",
+            "serial_number": "model and serial number"
         },
         "identity": "identity",
         "badgeWhy": "This agent reported the {{field}} of host {{host}}, which belongs to another agent. Approve it as a new host, or let it replace {{host}} if that machine reinstalled its agent.",
@@ -151,19 +155,28 @@
         "idOfHost": "Reported, but it is that of host <name>{{host}}</name>",
         "idOfAnother": "Reported, but it is that of another host",
         "badge": "Installed again?",
-        "badgeHint": "It has the machine id of a host that is offline. Open it to decide.",
+        "badgeHint": "It has the machine ID or the hardware of a host that is offline. Open it to decide.",
         "banner": "This may be your host {{host}}, installed again",
-        "bannerWhy": "Both have the same machine id, and the old host <name>{{host}}</name> was last seen <time/>. Someone who manages hosts can let this one replace it, or keep both.",
-        "bannerYours": "Both have the same machine id, and the old host <name>{{host}}</name> was last seen <time/>. Let this one replace it, or keep both.",
+        "bannerWhy": "{{same}} The old host <name>{{host}}</name> was last seen <time/>. Someone who manages hosts can let this one replace it, or keep both.",
+        "bannerYours": "{{same}} The old host <name>{{host}}</name> was last seen <time/>. Let this one replace it, or keep both.",
         "choose": "Choose…",
         "title": "Was the agent installed again, or is this a copy?",
         "again": "<strong>The same machine, with the agent installed again:</strong> replace the old host <name>{{host}}</name>. The old host keeps its id, name, tags and history and gets this agent.",
         "copy": "<strong>A copy of that machine</strong>, such as a cloned virtual machine or a restored image: keep both. You are not asked again.",
         "lost": "If you replace the old host, the sessions, recordings and transfers of this one move to it. The tags and notes of this one, and what was collected since it was added (<time/>), are deleted. Open terminals and transfers end.",
-        "claim": "Whoever has an enrollment token can claim any machine id. Replace only a machine that you know was installed again.",
+        "claim": "Whoever has an enrollment token can claim any machine ID or hardware ID. Replace only a machine that you know was installed again.",
         "keep": "Keep both",
         "kept": "Both hosts stay",
-        "replace": "Replace the old host"
+        "replace": "Replace the old host",
+        "same": {
+            "machine_id": "Both have the same machine ID.",
+            "hardware_id": "Same hardware ID, new system.",
+            "serial_number": "Same model and serial number, new system."
+        },
+        "cloneOf": "Same as on <name>{{host}}</name>, but other hardware: a clone.",
+        "clone": "Same as on another host, but other hardware: a clone.",
+        "cloneFix": "For an ID of its own, delete <code>/etc/machine-id</code>, run <code>systemd-machine-id-setup</code> and restart the agent.",
+        "sameAs": "same as the old host {{host}}"
     },
     "pending": {
         "enrolled": "Enrolled <time/>",
@@ -197,6 +210,18 @@
             "typed": "A command",
             "saved": "Script: {{name}}",
             "savedNote": "{{interpreter}}, up to {{time}} per host. Hosts with another system are left out."
+        },
+        "connect": {
+            "menu": "Check a connection…",
+            "title_one": "Check a connection from {{count}} host",
+            "title_other": "Check a connection from {{count}} hosts",
+            "submit_one": "Check from {{count}} host",
+            "submit_other": "Check from {{count}} hosts",
+            "which": "Each host connects to the address and closes again. It sends no data.",
+            "target": "Address and port",
+            "targetHint": "One name or IP address, such as db.internal:5432 or [2001:db8::1]:443",
+            "targetError": "Write one address and one port, such as db.internal:5432",
+            "tls": "Also check TLS and the certificate"
         },
         "tag": {
             "menu": "Tag…",
@@ -283,5 +308,10 @@
             "all": "All updates",
             "allHint": "Everything that has a newer version."
         }
+    },
+    "machines": {
+        "count": "{{hosts}}, {{machines}}",
+        "hint": "Several hosts share a machine, as told by their hardware. Show them.",
+        "shared": "With several hosts"
     }
 }

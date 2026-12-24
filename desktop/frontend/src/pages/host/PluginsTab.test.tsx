@@ -18,6 +18,7 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("../../lib/api/agents/plugins", () => ({
+    REPORT_METHOD: "report",
     listPlugins: vi.fn(),
     enablePlugin: vi.fn(),
     uninstallPlugin: vi.fn(),
@@ -53,6 +54,7 @@ import {
 import { pluginVersions } from "../../lib/api/marketplace";
 import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
+import { MemoryRouter } from "react-router-dom";
 import PluginsTab from "./PluginsTab";
 
 function makeClient(): QueryClient {
@@ -67,7 +69,11 @@ function makeClient(): QueryClient {
 function renderTab(active = true, hostOS = "linux") {
     const client = makeClient();
     function Wrapper({ children }: { children: ReactNode }) {
-        return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+        return (
+            <MemoryRouter>
+                <QueryClientProvider client={client}>{children}</QueryClientProvider>
+            </MemoryRouter>
+        );
     }
     return render(
         <PluginsTab
@@ -192,6 +198,22 @@ describe("<PluginsTab>", () => {
         const row = await screen.findByTestId("held-back-com.platypus.sys-env-linux");
         expect(row).toHaveTextContent("Affects: Environment.");
         expect(row).toHaveTextContent("Upgrade the agent");
+    });
+
+    it("offers the report of a plugin that has one and is not built in", async () => {
+        const plugin = {
+            id: "io.github.ann.disk", name: "Disk", version: "1.0.0", author: "Ann", enabled: true,
+            install_unix: 1, publisher_key_id: "abcd", publisher_status: "trusted",
+        } as const;
+        mocked.listPlugins.mockResolvedValueOnce([
+            { ...plugin, granted_capabilities: [], methods: ["report"] },
+            { ...plugin, id: "off", enabled: false, granted_capabilities: [], methods: ["report"] },
+            { ...plugin, id: "built-in", publisher_status: "system", granted_capabilities: [], methods: ["report"] },
+            { ...plugin, id: "without", granted_capabilities: [], methods: ["scan"] },
+            { ...plugin, id: "old-agent", granted_capabilities: [], methods: undefined },
+        ]);
+        renderTab();
+        expect(await screen.findByRole("link", { name: "Show report" })).toHaveAttribute("href", "/?report=io.github.ann.disk");
     });
 
     it("shows no held-back notice when nothing is blocked", async () => {

@@ -21,6 +21,10 @@ func TestDeleteProjectTakesEveryTable(t *testing.T) {
 	if err := db.Users().Create(ctx, &user.User{ID: "u", Username: "u", Role: user.RoleAdmin, CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
+	// What hosts of all projects share, like the user, has to be there first.
+	if _, err := db.ExecContext(ctx, `INSERT INTO vulnerable_packages (id, package, installed) VALUES ('shared', 'bash', '5.2')`); err != nil {
+		t.Fatal(err)
+	}
 	s := readLinks(t, db)
 	s.fill(t, db)
 

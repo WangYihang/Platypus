@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "x", name: "X" }) }));
 vi.mock("./HostTags", () => ({ default: () => null }));
+vi.mock("@/lib/api", async (original) => ({
+    ...(await original<typeof import("@/lib/api")>()),
+    getRelayPolicy: async () => ({ enabled: false, server_enabled: false, never_hosts: [], refusing_hosts: [] }),
+}));
 
 import type { Host } from "@/lib/api";
 import type { Permission } from "@/lib/permissions";
@@ -36,6 +40,7 @@ const menu = async () => {
     const more = screen.queryByRole("button", { name: "More actions" });
     if (!more) return [];
     await userEvent.click(more);
+    await waitFor(() => expect(screen.queryByText("Loading…")).toBeNull());
     return screen.getAllByRole("menuitem").map((item) => item.textContent);
 };
 

@@ -1,0 +1,15 @@
+[package]
+name = "report"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# What the optional plugins with a method `report` share
+# (docs/design/optional-plugin-pages.md). Not a plugin itself.
+
+[dependencies]
+collector = { path = "../collector", features = ["host_call"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+collector = { path = "../collector", features = ["fake"] }

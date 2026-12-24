@@ -1,34 +1,22 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { HeartPulse } from "lucide-react";
-import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
 import Commands from "@/components/Commands";
 import DataList from "@/components/DataList";
 import DataTable, { type FilterLook, type FilterValues, type ServerColumn } from "@/components/DataTable";
-import Field from "@/components/Field";
-import FormDialog from "@/components/FormDialog";
 import HostLink from "@/components/HostLink";
-import OptionSelect from "@/components/OptionSelect";
 import { PageBody } from "@/components/PageShell";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { type T, useT, word } from "@/i18n";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import {
-    type Problem,
-    type ProblemCoverage,
-    type ProblemsPage as Page,
-    expectProblem,
-    listProblems,
-    unexpectProblem,
-} from "@/lib/api";
+import { type Problem, type ProblemCoverage, type ProblemsPage as Page, listProblems } from "@/lib/api";
 import { inventoryLabel } from "@/lib/inventoryKinds";
-import { useHostFilter, useHostFilters } from "@/lib/queries/hosts";
+import { useHostFilter } from "@/lib/queries/hosts";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
 import { severityOptions, severityTone } from "@/lib/severity";
@@ -36,6 +24,8 @@ import { withWord } from "@/lib/shellWord";
 import { sortOf, useTableState } from "@/lib/useTableState";
 import { useIsPhone } from "@/lib/useMediaQuery";
 
+import ExpectDialog from "./ExpectDialog";
+import TagFilter from "./TagFilter";
 import { PROBLEM_VIEWS, problemDetail, problemsTitled, problemText } from "./problemText";
 
 const FILTERS = ["severity", "kind", "host_id", "tag", "expected"] as const;
@@ -106,7 +96,9 @@ export default function ProblemsPage() {
             />
             {marking && (
                 <ExpectDialog
-                    problem={marking}
+                    of={marking}
+                    what={marking.name ? t("problems:mark.what", { title: problemText(marking).title, name: marking.name }) : problemText(marking).title}
+                    expected={marking.expected}
                     projectID={project.id}
                     close={() => setMarking(null)}
                     done={() => {
@@ -116,23 +108,6 @@ export default function ProblemsPage() {
                 />
             )}
         </PageBody>
-    );
-}
-
-function TagFilter({ projectID, value, onChange }: { projectID: string; value: string; onChange: (tag: string) => void }) {
-    const t = useT();
-    const { data } = useHostFilters(projectID);
-    const tags = data?.tag.map((t) => t.value) ?? [];
-    if (tags.length === 0 && !value) return null;
-    if (value && !tags.includes(value)) tags.push(value);
-    return (
-        <OptionSelect
-            size="sm"
-            aria-label={t("problems:tagLabel")}
-            value={value}
-            onChange={onChange}
-            options={[{ value: "", label: t("problems:allTags") }, ...tags]}
-        />
     );
 }
 
@@ -287,44 +262,5 @@ function Details({ problem: p, mark }: { problem: Problem; mark?: (p: Problem) =
             />
             {mark && <MarkButton problem={p} mark={mark} />}
         </div>
-    );
-}
-
-function ExpectDialog({ problem, projectID, close, done }: { problem: Problem; projectID: string; close: () => void; done: () => void }) {
-    const { host_id, kind, item, problem: id, expected } = problem;
-    const t = useT();
-    const [note, setNote] = useState("");
-    const [everywhere, setEverywhere] = useState(false);
-    const key = { kind, item, problem: id };
-    const what = problem.name ? t("problems:mark.what", { title: problemText(problem).title, name: problem.name }) : problemText(problem).title;
-    const save = async () => {
-        if (expected) await unexpectProblem(projectID, expected.everywhere ? key : { ...key, host_id });
-        else await expectProblem(projectID, everywhere ? key : { ...key, host_id }, note.trim());
-        toast.success(t(expected ? "problems:mark.undone" : "problems:mark.done"));
-        done();
-    };
-    return (
-        <FormDialog
-            open
-            onOpenChange={(open) => !open && close()}
-            title={t(expected ? "problems:mark.undoTitle" : "problems:mark.do")}
-            description={t(
-                !expected ? "problems:mark.description" : expected.everywhere ? "problems:mark.undoAll" : "problems:mark.undoHost",
-                { what },
-            )}
-            submitLabel={t(expected ? "problems:mark.undoSubmit" : "problems:mark.do")}
-            onSubmit={save}
-        >
-            {!expected && (
-                <>
-                    <Field label={t("problems:mark.why")} hint={t("problems:mark.whyHint")}>
-                        <Input placeholder={t("problems:mark.whyExample")} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} autoFocus />
-                    </Field>
-                    <CheckboxLabel checked={everywhere} onChange={setEverywhere}>
-                        {t("problems:mark.everywhere")}
-                    </CheckboxLabel>
-                </>
-            )}
-        </FormDialog>
     );
 }

@@ -63,6 +63,7 @@ describe("events", () => {
         expect(login({ kind: "sudo", target_user: "root", command: "/usr/bin/id" })).toBe("sudo as root: /usr/bin/id");
         expect(login({ kind: "boot" })).toBe("Boot");
         expect(titleOf(event("changes", at(9), { change: { change: "removed", title: "Cron job" } }))).toBe("Removed: Cron job");
+        expect(titleOf(event("changes", at(9), { change: { change: "changed", item: "machine", title: "x" } }))).toBe("Different machine");
         expect(titleOf(event("platypus", at(9), { activity: { action: "file.write", target_label: "/etc/hosts" } }))).toBe("file.write /etc/hosts");
     });
 

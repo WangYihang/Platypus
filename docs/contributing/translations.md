@@ -39,8 +39,9 @@ type `TextKey`, or make the table in a function.
   in as `{{name}}`; for two cases that differ in more than a value, write two
   texts.
 - Elements inside of a sentence are tags in the text, filled in by
-  `<Trans k="hosts:none" parts={{ link: <Link to="…" /> }} />` from
-  `@/i18n/Trans`: `Nothing here. <link>Enroll a host</link>.`
+  `<Trans k="hosts:none" parts={{ to: <Link to="…" /> }} />` from
+  `@/i18n/Trans`: `Nothing here. <to>Enroll a host</to>.` The names `link`,
+  `source` and others that HTML never closes leave the element empty.
 - What depends on a number has `count` and two forms in English,
   `hosts_one` and `hosts_other`. Chinese has only `hosts_other`. The code
   names `hosts`. For large numbers pass the written number as well:
@@ -90,6 +91,13 @@ makes the Chinese from the group `sentence` of the same file. A code has one
 format; for another sentence take another code. The group `warning` has the
 warnings of the collectors whose code always comes with the same words; others
 are shown as they are sent. The same test covers both groups.
+
+The server makes the PDF and the HTML of a [host report](../host-report.md) in
+the reader's language itself. The texts of its own are in
+`internal/hostreport/texts/zh-CN.json`, by the English that the code has. The
+sections, findings and words are those of the web UI, copied by
+`go test ./scripts/finding_texts -update`; that test fails while the copy is
+old.
 
 ## What stays as it is
 

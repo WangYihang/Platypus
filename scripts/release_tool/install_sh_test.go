@@ -118,6 +118,35 @@ func TestInstallScriptKey(t *testing.T) {
 	}
 }
 
+// TestInstallScriptNewest: without a version it takes the highest final v2
+// release, and a pre-release only while there is no final one.
+func TestInstallScriptNewest(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("install.sh supports linux and darwin")
+	}
+	for want, tags := range map[string][]string{
+		"v2.1.0":      {"v2.2.0-rc.1", "v2.0.1", "v2.1.0", "v2.0.0", "v1.6.0"},
+		"v2.10.0":     {"v2.9.0", "v2.10.0", "v2.9.1"},
+		"v2.0.0-rc.3": {"v2.0.0-rc.3", "v2.0.0-rc.2", "v1.6.0"},
+	} {
+		list := "["
+		for _, tag := range tags {
+			list += fmt.Sprintf("\n  {\n    \"tag_name\": %q,\n  }", tag)
+		}
+		tools := t.TempDir()
+		// Gives the list of releases, and no file of any release.
+		curl := "#!/bin/sh\nfor a; do case $a in https://api.github.com/*) printf '%s' '" + list + "' >\"$5\"; exit;; esac; done\nexit 22\n"
+		if err := os.WriteFile(filepath.Join(tools, "curl"), []byte(curl), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "../install.sh")
+		cmd.Env = append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"), "PLATYPUS_VERSION=", "PLATYPUS_INSTALL_DIR="+t.TempDir())
+		if out, _ := cmd.CombinedOutput(); !strings.Contains(string(out), "platypus-server "+want+" for ") {
+			t.Errorf("of %v: %s, want %s", tags, out, want)
+		}
+	}
+}
+
 // TestInstallScriptUnsigned: without OpenSSL 3 the release installs, and
 // a warning is the last line on stderr; PLATYPUS_REQUIRE_SIGNATURE refuses.
 func TestInstallScriptUnsigned(t *testing.T) {
@@ -156,6 +185,34 @@ func TestInstallScriptUnsigned(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(bin); len(entries) != 0 {
 		t.Errorf("refused, but the install dir holds %v", entries)
+	}
+}
+
+// TestInstallScriptCLI: --cli installs platypus-cli and nothing else.
+func TestInstallScriptCLI(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("install.sh supports linux and darwin")
+	}
+	dist, pub := fakeSignedRelease(t, fmt.Sprintf("platypus-cli_%s_%s", runtime.GOOS, runtime.GOARCH))
+	srv := httptest.NewServer(http.StripPrefix("/o/r/releases/download/v9.9.9", http.FileServer(http.Dir(dist))))
+	defer srv.Close()
+	bin := t.TempDir()
+	install := func(args ...string) (string, error) {
+		cmd := exec.Command("sh", append([]string{"../install.sh"}, args...)...)
+		cmd.Env = append(os.Environ(), "PLATYPUS_VERSION=v9.9.9", "PLATYPUS_REPO=o/r",
+			"PLATYPUS_DOWNLOAD_BASE="+srv.URL, "PLATYPUS_INSTALL_DIR="+bin, "PLATYPUS_RELEASE_PUBKEY="+pub)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+	if out, err := install("--cli", "--service"); err == nil {
+		t.Errorf("the CLI was installed as a service:\n%s", out)
+	}
+	out, err := install("--cli")
+	if err != nil || !strings.Contains(out, "platypus-cli login") {
+		t.Fatalf("install.sh --cli: %v\n%s", err, out)
+	}
+	if entries, _ := os.ReadDir(bin); len(entries) != 1 || entries[0].Name() != "platypus-cli" {
+		t.Errorf("install dir holds %v, want only platypus-cli", entries)
 	}
 }
 

@@ -33,7 +33,7 @@ start:
     folder: Run these commands in an empty folder.
     see: The last line says “Healthy”.
   helm:
-    needs: You need <code>helm</code> 3.14 or later, <code>git</code>, a default StorageClass and a cluster that gives a LoadBalancer an address. The chart cannot be pulled yet, so the first two commands get it from the source code.
+    needs: You need <code>helm</code> 3.14 or later, a default StorageClass and a cluster that gives a LoadBalancer an address.
     see: 'Helm says “STATUS: deployed”. Then point the name at the address that <code>kubectl -n platypus get service platypus</code> shows.'
 admin:
   h: Create the first admin

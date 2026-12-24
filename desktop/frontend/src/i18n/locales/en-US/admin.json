@@ -9,7 +9,6 @@
         "role": {
             "created": "Role created",
             "new": "New role",
-            "newNote": "Slugs are stable identifiers stored in users.role and project_members.role. Use lowercase letters and hyphens.",
             "create": "Create role",
             "example": "On-call Operator",
             "global": "Assignable globally",
@@ -18,8 +17,6 @@
             "editBuiltin": "Edit builtin role: {{role}}",
             "edit": "Edit role: {{role}}",
             "editBuiltinNote": "Builtin role names and slot affinity are locked. The permission set can still be tuned.",
-            "editNote": "Name and permission set are editable.",
-            "openFailed": "Couldn't open role: {{error}}",
             "deleted": "Role deleted",
             "none": "No roles defined",
             "noneHint": "Builtin roles (viewer / operator / admin) ship with the server. Create custom roles to fit your team.",
@@ -33,7 +30,10 @@
             "type": "Type",
             "builtin": "builtin",
             "custom": "custom",
-            "deleteOne": "Delete {{role}}"
+            "deleteOne": "Delete {{role}}",
+            "newSubtitle": "A role is a list of what somebody can do.",
+            "where": "Can be given",
+            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes."
         }
     },
     "users": {
@@ -80,6 +80,13 @@
             "title": "Delete user {{user}}?",
             "description": "Their refresh tokens are revoked and they can no longer log in."
         },
+        "secondFactor": {
+            "do": "Remove second factor",
+            "title": "Remove the second factor of {{user}}?",
+            "description": "{{user}} then signs in with the password alone and can set up a new phone. Their sessions end now; their tokens stay.",
+            "whoAsks": "First make sure that it is really {{user}} who asks, for example by calling them.",
+            "removed": "Removed the second factor of {{user}}"
+        },
         "reset": {
             "done": "Password updated; existing sessions revoked",
             "title": "Reset password",
@@ -118,6 +125,23 @@
         "built": "Built",
         "webCommit": "Web UI commit",
         "ingress": "Ingress"
+    },
+    "newVersion": {
+        "title": "{{version}} is out",
+        "security": "Upgrade soon: this server has a known security problem that is fixed in newer versions.",
+        "links": "<news>What is new</news> · <guide>How to upgrade the server</guide>",
+        "hide": "Hide for this version",
+        "hideFailed": "Could not hide the notice: {{error}}"
+    },
+    "backup": {
+        "title": "Backup",
+        "failed": "Could not load the last backup",
+        "last": "Last backup",
+        "never": "None yet",
+        "size": "Size",
+        "old_one": "The last backup is more than a day old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
+        "old_other": "The last backup is more than {{count}} days old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
+        "none": "This server has no backup yet. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>."
     },
     "publishers": {
         "trust": {
@@ -195,17 +219,34 @@
             "inspections": "inspections",
             "uploads": "uploads",
             "metrics": "metrics",
-            "tunnels": "Port forwarding"
+            "tunnels": "Port forwarding",
+            "vulnerabilities": "Known vulnerabilities",
+            "relay": "Hosts behind hosts",
+            "backup": "Backup",
+            "updates": "New versions"
         },
         "what": "settings",
+        "option": {
+            "nobody": "Nobody",
+            "administrators": "Administrators",
+            "everybody": "Everybody"
+        },
+        "secondFactor": {
+            "yoursFirst": "Set up <account>your own second factor</account> first.",
+            "without_one": "{{count}} of {{users}} users has none. Once you save, they can only set one up, and their terminals and tunnels end within 15 seconds. Tokens are not affected.",
+            "without_other": "{{count}} of {{users}} users have none. Once you save, they can only set one up, and their terminals and tunnels end within 15 seconds. Tokens are not affected.",
+            "allHave": "Everybody this asks has one already."
+        },
         "label": {
             "auth.access_token_ttl": "Access token TTL",
             "auth.refresh_token_ttl": "Refresh token TTL",
             "auth.pat_default_ttl": "PAT default TTL",
+            "auth.require_second_factor": "Require a second factor",
             "distributor.channel": "Default release channel",
             "distributor.presigned_ttl": "Presigned URL TTL",
             "audit.retention_days": "Retention (days)",
             "bulk_tasks.retention_days": "Finished bulk task retention (days)",
+            "backup.warn_days": "Warn without a backup for (days)",
             "alerts.retention_days": "Finished alert retention (days)",
             "resumable.retention_days": "Finished job retention (days)",
             "sessions.retention_days": "Closed session retention (days)",
@@ -233,22 +274,28 @@
             "metrics.interval_minutes": "Interval (minutes)",
             "metrics.minutes_retention_days": "Detailed usage retention (days)",
             "metrics.hours_retention_days": "Hourly usage retention (days)",
+            "relay.enabled": "Reach hosts through other hosts",
             "tunnels.enabled": "Port forwarding",
             "tunnels.max_per_user": "Tunnels per user",
             "tunnels.max_per_host": "Tunnels per host",
             "tunnels.max_per_server": "Tunnels in all",
             "tunnels.connection_idle_minutes": "Idle connection ends after (minutes)",
             "tunnels.idle_minutes": "Unused tunnel ends after (minutes)",
-            "tunnels.max_hours": "Longest life of a tunnel (hours)"
+            "tunnels.max_hours": "Longest life of a tunnel (hours)",
+            "vulnerabilities.enabled": "Known vulnerabilities",
+            "vulnerabilities.download": "Download the data",
+            "updates.notice": "Tell administrators about new versions"
         },
         "description": {
             "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
             "auth.refresh_token_ttl": "Lifetime of an issued refresh JWT, in seconds.",
             "auth.pat_default_ttl": "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.",
+            "auth.require_second_factor": "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once. Administrators are those with the role admin or another global role with an admin: permission.",
             "distributor.channel": "Channel shipped in agent install scripts (e.g. stable, beta, dev).",
             "distributor.presigned_ttl": "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
             "audit.retention_days": "Delete audit entries older than this many days. 0 = keep forever.",
             "bulk_tasks.retention_days": "Delete finished bulk tasks, with the output of their commands, older than this many days. 0 = keep forever.",
+            "backup.warn_days": "Administrators see a warning when platypus-server backup has not run for this many days. 0 = never.",
             "alerts.retention_days": "Delete resolved alerts, and acknowledged ones about something that happened, older than this many days. 0 = keep forever.",
             "resumable.retention_days": "Delete finished (done / failed / cancelled) resumable jobs older than this many days. 0 = keep forever.",
             "sessions.retention_days": "Delete closed (disconnected) sessions older than this many days. 0 = keep forever.",
@@ -276,13 +323,17 @@
             "metrics.interval_minutes": "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
+            "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",
             "tunnels.max_per_host": "How many tunnels may be open through one host. 0 = no limit.",
             "tunnels.max_per_server": "How many tunnels may be open on the server. 0 = no limit.",
             "tunnels.connection_idle_minutes": "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
             "tunnels.idle_minutes": "A tunnel without a connection for this long ends. 0 = never.",
-            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit."
+            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit.",
+            "vulnerabilities.enabled": "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results and what was downloaded, but not what was marked as expected.",
+            "vulnerabilities.download": "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read.",
+            "updates.notice": "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from."
         }
     }
 }

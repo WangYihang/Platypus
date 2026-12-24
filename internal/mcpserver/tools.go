@@ -91,7 +91,7 @@ func tools(ops *operations.Service) []Tool {
 			fmt.Sprintf("Run a command on a host as the agent's user and return its exit code and output (each stream cut at %d bytes). No shell: to use pipes or globs run sh with args [\"-c\", \"...\"]. This changes the host and can destroy data; it is recorded in the activity log. The host must be online.", operations.MaxExecOutputBytes)+untrusted,
 			execSummary),
 			"--mcp-allow-exec", func(o Options) bool { return o.AllowExec }),
-	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
+	}, slices.Concat(inventoryTools(ops), devtoolsGitTools(ops), networkMachineTools(ops), serviceTools(ops), backupTools(ops), problemTools(ops), vulnerabilityTools(ops), inventoryChangesTools(ops), fileIntegrityTools(ops), timelineTools(ops), diskSpaceTools(ops), pluginTools(ops), alertTools(ops), inspectionTools(ops))...)
 }
 
 // pluginTools are the read-only plugin tools: what a host has
@@ -352,7 +352,7 @@ func inventoryTools(ops *operations.Service) []Tool {
 			}),
 		withGate(toolFor(ops.RefreshHostContainers,
 			"Ask a host's container runtimes for their containers and images now and store them; answers with their number, findings by severity, and what could not be read. Rate limited and recorded in the activity log. The host must be online."+untrusted,
-			func(_ *operations.RefreshRequest, r *operations.ContainersRefreshed) string {
+			func(_ *operations.ContainersRefreshRequest, r *operations.ContainersRefreshed) string {
 				return fmt.Sprintf("collected: %d containers, %d images%s", r.Containers, r.Images, partial(r.InventoryHead))
 			}),
 			actionsGate, actionsEnabled),

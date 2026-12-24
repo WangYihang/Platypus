@@ -14,6 +14,11 @@ runtime:
   entry: {{.EntryWasm}}
   abi: extism/1
   lang: rust
+{{- if .FixedCommands }}
+  os_targets: [linux]
+
+requires_features: [fixed_commands]
+{{- end }}
 
 rpc:
   - name: hello

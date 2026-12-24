@@ -7,11 +7,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"text/template"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	tmpls "github.com/WangYihang/Platypus/internal/cmd/cli/templates"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -50,7 +51,7 @@ type pluginNewCmd struct {
 	AuthorEmail  string   `name:"author-email"`
 	License      string   `default:"Apache-2.0"`
 	Description  string   `default:"A Platypus plugin scaffolded by platypus-cli."`
-	Capabilities []string `help:"Capability families: log, kv, sysinfo, exec, fs.read, fs.write, net.http, process, net.dial, net.listen."`
+	Capabilities []string `help:"Capability families: log, kv, sysinfo, exec, commands, fs.read, fs.write, net.http, process, net.dial, net.listen."`
 	WithConfig   bool     `name:"with-config" default:"true" help:"Include a starter config: block."`
 	Force        bool     `help:"Add files into a non-empty output directory."`
 }
@@ -71,6 +72,7 @@ type templateContext struct {
 	CrateName        string // hyphenated lowercase, derived from the rightmost id segment
 	EntryWasm        string // "<crate-name>.wasm" — matches the cargo crate output
 	CapabilitiesYAML string
+	FixedCommands    bool // the manifest then has to name the feature and Linux
 	CapabilityHints  string
 	CapabilityList   string
 }
@@ -146,6 +148,7 @@ func (c *pluginNewCmd) buildContext(caps []pluginbundle.CapabilityID) templateCo
 		CrateName:        crate,
 		EntryWasm:        crate + ".wasm",
 		CapabilitiesYAML: renderCapabilitiesYAML(caps),
+		FixedCommands:    slices.Contains(caps, pluginbundle.CapCommands),
 		CapabilityHints:  renderCapHints(caps),
 		CapabilityList:   renderCapabilityList(caps),
 	}
@@ -311,6 +314,7 @@ func (c *pluginNewCmd) runWizard() error {
 		huh.NewOption("kv — key-value store (plugin's own scope)", "kv"),
 		huh.NewOption("sysinfo — read-only host snapshot", "sysinfo"),
 		huh.NewOption("exec — run commands from an allowlist", "exec"),
+		huh.NewOption("commands — run fixed command lines (Linux)", "commands"),
 		huh.NewOption("fs.read — read files from a path allowlist", "fs.read"),
 		huh.NewOption("fs.write — write files in a path allowlist", "fs.write"),
 		huh.NewOption("net.http — outbound HTTP to host allowlist", "net.http"),

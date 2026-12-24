@@ -22,8 +22,9 @@ role's permissions under *Admin → Access control*.
   be deleted, and their role cannot lose that permission.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
-  account: password, sessions, tokens, role. That needs a browser session
-  (403, `session_required`). It can only end itself.
+  account (password, sessions, tokens, role), a second factor, or who must
+  have one. That needs a browser session (403, `session_required`). It can
+  only end itself.
 - A refused call answers 403 and names the missing permission
   (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
   unless the caller is not in the project at all.
@@ -41,12 +42,12 @@ role lost [reading files](#reading-files).
 |---|---|:-:|:-:|:-:|
 | `projects:read` | See a project and its members | ✓ | ✓ | ✓ |
 | `hosts:read` | List hosts, read their details, notes and tags, processes, sessions, scan results, the upgrade summary; filter by tag; list bulk tasks (only those of a kind the user may run), [alerts](alerts.md#permissions) and alert rules (only those on data the user may read), [inspections](inspections.md#permissions) and their results; read the [timeline](host-timeline.md#sources) of a host as far as they may read its sources; make a [host report](host-report.md) of what they may see, read those of others [as far as they may see what is in them](host-report.md#who-may-read-a-report), delete their own | ✓ | ✓ | ✓ |
-| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the list of transfers | | ✓ | ✓ |
+| `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -55,7 +56,7 @@ role lost [reading files](#reading-files).
 | `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](inventory/changes.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used; [complete commands](#commands-in-the-activity-log) in the activity log | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
-| `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) as expected | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
@@ -182,6 +183,31 @@ possible each minute, and each try is in the project's activity log.
 
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
+
+## Roles as JSON
+
+A role can be written as a document, to keep it in Git or to copy it to
+another server. The page of a role shows it under *JSON*, where you can also
+paste one:
+
+```json
+{
+  "version": 1,
+  "kind": "role",
+  "slug": "deployer",
+  "name": "Deployer",
+  "is_global": false,
+  "is_project": true,
+  "permissions": ["files:*", "hosts:read", "projects:read"]
+}
+```
+
+`POST /api/v1/admin/roles` takes it for a new role and
+`PUT /api/v1/admin/roles/{slug}` for a change. The rules are those of the web UI:
+it takes `admin:roles`, and you cannot give a permission that you do not hold. How
+to check a document first, and what `files:*` means, is in the
+[API guide](api.md#tokens-for-chosen-projects). The document only allows: to
+forbid something, leave it out.
 
 ## Where they are described
 

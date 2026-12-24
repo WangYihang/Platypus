@@ -7,6 +7,8 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -191,6 +193,10 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.id))), Name: "own", State: "running"}
+	must(t, s.db.Containers().Save(ctx, &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte(`{"states":{},"runtimes":[]}`), ContentHash: "h"},
+		[]*storage.Container{container}, nil, nil))
+	o["containers/:cid"] = container.ID
 	changed := &storage.FileVersion{
 		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
 		State: storage.FileState{Type: storage.FileTypeFile},
@@ -291,11 +297,17 @@ func (s *accessServer) sessionOf(t *testing.T, userID string) string {
 // token makes a personal access token of userID with scopes.
 func (s *accessServer) token(t *testing.T, userID string, scopes ...string) string {
 	t.Helper()
+	return s.tokenFor(t, userID, storage.TokenProjects{All: true}, scopes...)
+}
+
+// tokenFor is token, for some projects.
+func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.TokenProjects, scopes ...string) string {
+	t.Helper()
 	id, _, hash, token, err := optoken.Generate(optoken.PATPrefix)
 	must(t, err)
 	now := time.Now().UTC()
 	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true,
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true, Projects: projects,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}))
 	return token
@@ -303,6 +315,11 @@ func (s *accessServer) token(t *testing.T, userID string, scopes ...string) stri
 
 // do sends a request; body is JSON, "" for none.
 func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
+	return s.doWith(method, path, token, body, nil)
+}
+
+// doWith is do with more headers.
+func (s *accessServer) doWith(method, path, token, body string, headers http.Header) *httptest.ResponseRecorder {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	r := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
@@ -310,6 +327,7 @@ func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRe
 		r.Header.Set("Content-Type", "application/json")
 	}
 	r.Header.Set("Accept", "application/json, text/event-stream")
+	maps.Copy(r.Header, headers)
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}

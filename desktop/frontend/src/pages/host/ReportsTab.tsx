@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Eye, FileText, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Eye, FileText, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -11,6 +11,7 @@ import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import {
+    REPORT_FORMATS,
     type HostReport,
     type HostReportsPage,
     type ReportFormat,
@@ -28,9 +29,29 @@ import { clockTime } from "@/lib/time";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "./plugins/registry";
-import { t, useT } from "@/i18n";
+import { language, t, translated, useLanguage, useT } from "@/i18n";
 
 const secondary = "text-text-secondary";
+
+// useDownload saves a report as a file, and says which one is on its way.
+function useDownload(projectID: string, hostID: string) {
+    const [saving, setSaving] = useState<{ id: string; format: ReportFormat } | null>(null);
+    const download = useCallback(
+        async (id: string, format: ReportFormat) => {
+            setSaving({ id, format });
+            try {
+                const { blob, filename } = await downloadHostReport(projectID, hostID, id, format, language());
+                saveBlob(blob, filename);
+            } catch (e) {
+                toast.error(t("host:reports.downloadFailed", { error: humanizeError(e) }));
+            } finally {
+                setSaving(null);
+            }
+        },
+        [projectID, hostID],
+    );
+    return { saving, download };
+}
 
 // ReportsTab is the reports made on a host, or the one named in the URL.
 export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIProps, "projectID" | "hostID" | "active">) {
@@ -39,6 +60,7 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
     const [params, setParams] = useSearchParams();
     const opened = active ? params.get("report") : null;
     const [deleting, setDeleting] = useState<HostReport | null>(null);
+    const { saving, download } = useDownload(projectID, hostID);
     const page = usePagedList<HostReport, HostReportsPage>(qk.hostReports(projectID, hostID), (cursor) =>
         listHostReports(projectID, hostID, cursor),
     );
@@ -80,12 +102,19 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
                         <Button size="sm" variant="outline" onClick={() => setParams({ report: r.id })}>
                             <Eye /> {t("host:reports.open")}
                         </Button>
+                        <IconButton
+                            label={t("host:reports.download", { format: "PDF" })}
+                            icon={<Download />}
+                            loading={saving?.id === r.id}
+                            disabled={saving !== null}
+                            onClick={() => void download(r.id, "pdf")}
+                        />
                         {r.can_delete && <IconButton label={t("common:actions.delete")} icon={<Trash2 />} onClick={() => setDeleting(r)} />}
                     </span>
                 ),
             },
         ],
-        [setParams, t],
+        [download, saving, setParams, t],
     );
     const days = page.first?.retention_days;
 
@@ -132,7 +161,8 @@ export default function ReportsTab({ projectID, hostID, active }: Pick<PluginUIP
 }
 
 function contentsOf(r: HostReport): string {
-    const sections = r.sections.join(t("common:comma")) || t("host:reports.noData");
+    const names = r.section_ids.map((id, i) => translated("host:report.sections", id, r.sections[i] ?? id));
+    const sections = names.join(t("common:comma")) || t("host:reports.noData");
     if (!r.commands && !r.values) return sections;
     const extra = r.commands && r.values ? "both" : r.commands ? "commands" : "values";
     return t(`host:reports.with.${extra}`, { sections });
@@ -142,40 +172,30 @@ function contentsOf(r: HostReport): string {
 // nothing and has no access to this one.
 function ReportViewer({ projectID, hostID, id, onClose }: { projectID: string; hostID: string; id: string; onClose: () => void }) {
     const t = useT();
+    const lang = useLanguage();
     const page = useQuery({
-        queryKey: qk.hostReport(projectID, hostID, id),
-        queryFn: () => getHostReportPage(projectID, hostID, id),
+        queryKey: qk.hostReport(projectID, hostID, id, lang),
+        queryFn: () => getHostReportPage(projectID, hostID, id, lang),
         // It never changes, and each reading is in the activity log.
         staleTime: Infinity,
         refetchOnWindowFocus: false,
         retry: false,
     });
-    const [saving, setSaving] = useState<ReportFormat | null>(null);
-    async function download(format: ReportFormat) {
-        setSaving(format);
-        try {
-            const { blob, filename } = await downloadHostReport(projectID, hostID, id, format);
-            saveBlob(blob, filename);
-        } catch (e) {
-            toast.error(t("host:reports.downloadFailed", { error: humanizeError(e) }));
-        } finally {
-            setSaving(null);
-        }
-    }
+    const { saving, download } = useDownload(projectID, hostID);
     return (
         <div className="flex flex-col gap-3" data-testid="host-report-viewer">
             <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="ghost" className="mr-auto" onClick={onClose}>
                     <ArrowLeft /> {t("host:reports.all")}
                 </Button>
-                {(["json", "html"] as const).map((format) => (
+                {REPORT_FORMATS.map((format) => (
                     <Button
                         key={format}
                         size="sm"
-                        variant="outline"
+                        variant={format === "pdf" ? "default" : "outline"}
                         disabled={!page.data || saving !== null}
-                        loading={saving === format}
-                        onClick={() => void download(format)}
+                        loading={saving?.format === format}
+                        onClick={() => void download(id, format)}
                     >
                         {t("host:reports.download", { format: format.toUpperCase() })}
                     </Button>
@@ -186,7 +206,6 @@ function ReportViewer({ projectID, hostID, id, onClose }: { projectID: string; h
             ) : (
                 <StateView state="loading" what={t("host:reports.this")} error={page.error} onRetry={page.refetch} />
             )}
-            <p className="text-xs text-text-secondary">{t("host:reports.pdf")}</p>
         </div>
     );
 }

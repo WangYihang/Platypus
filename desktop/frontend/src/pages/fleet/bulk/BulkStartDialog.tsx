@@ -31,9 +31,9 @@ interface Props extends BulkDialogProps {
     description?: ReactNode;
     disabled?: boolean;
     // Asked before it starts: the number of hosts, typed in when there is
-    // more than one, or a question in a dialog of its own. "none" is for what
-    // changes nothing.
-    confirm: "count" | "none" | { title: (count: number) => string; label: string; description: ReactNode };
+    // more than one, or a question in a dialog of its own. Nothing for an
+    // action that changes nothing.
+    confirm?: "count" | { title: (count: number) => string; label: string; description: ReactNode };
     start: (agentIDs: string[]) => Promise<{ id: string }>;
     extraActions?: ReactNode;
     children?: ReactNode;
@@ -67,7 +67,6 @@ export default function BulkStartDialog({
     const n = agentIDs.length;
     const tooMany = n - MAX_BULK_AGENTS;
     const byCount = confirm === "count";
-    const question = typeof confirm === "object" ? confirm : undefined;
 
     async function go() {
         const task = await start(agentIDs).catch((e: unknown) => {
@@ -102,7 +101,7 @@ export default function BulkStartDialog({
                 submitDisabled={disabled || n === 0 || tooMany > 0 || (byCount && !countTyped(n, typed))}
                 destructive={byCount}
                 wide
-                onSubmit={question ? () => setAsking(true) : go}
+                onSubmit={typeof confirm === "object" ? () => setAsking(true) : go}
                 extraActions={extraActions}
                 data-testid={testID}
             >
@@ -115,13 +114,13 @@ export default function BulkStartDialog({
                 )}
                 {byCount && <TypedCount n={n} typed={typed} onChange={setTyped} />}
             </FormDialog>
-            {question && (
+            {typeof confirm === "object" && (
                 <ConfirmDialog
                     open={asking}
                     onOpenChange={setAsking}
-                    title={question.title(n)}
-                    description={question.description}
-                    confirmLabel={question.label}
+                    title={confirm.title(n)}
+                    description={confirm.description}
+                    confirmLabel={confirm.label}
                     onConfirm={go}
                 />
             )}

@@ -56,6 +56,9 @@
     --color-info-solid: #0070f3;
     --color-info-soft: color-mix(in srgb, var(--color-info-solid) 18%, transparent);
     --color-on-solid: #ffffff;
+    /* What a camera reads: the same in every theme. */
+    --color-qr-light: #ffffff;
+    --color-qr-dark: #000000;
 
     /* Hues that tell things apart and mean nothing: server and host
        tiles (brand-fg text on top), file-type icons. */

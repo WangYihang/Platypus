@@ -110,6 +110,7 @@ export const PROJECT_NAV = named([
             { path: "inventory", label: "layout:nav.search" },
             { path: "inventory/problems", label: "layout:nav.problems", keywords: "health broken failed raid disk memory hardware" },
             { path: "inventory/backups", label: "layout:nav.backups", keywords: "restic borg dump rsync snapshot restore" },
+            { path: "inventory/vulnerabilities", label: "layout:nav.vulnerabilities", keywords: "cve packages updates patch" },
             { path: "inventory/compare", label: "layout:nav.compare", keywords: "hosts diff difference drift packages services" },
             { path: "inventory/file-changes", label: "layout:nav.fileChanges", keywords: "integrity tamper modified passwd sudoers" },
             { path: "inventory/machines", label: "layout:nav.networkMachines", keywords: "neighbours arp mac discovery without agent unknown" },
@@ -120,7 +121,7 @@ export const PROJECT_NAV = named([
         label: "layout:nav.settings",
         keywords: "project",
         children: [
-            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete" },
+            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete relay gateway through other hosts" },
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
@@ -205,7 +206,7 @@ export function inspectionRunHref(slug: string, runID: string, query: readonly [
 // enroll dialog open.
 export function hostsHref(
     slug: string,
-    query: { status?: "online" | "offline"; agent?: "outdated"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
+    query: { status?: "online" | "offline"; agent?: "outdated"; machine?: "shared"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
 ): string {
     const search = new URLSearchParams(query).toString();
     return projectHref(slug, search ? `hosts?${search}` : "hosts");

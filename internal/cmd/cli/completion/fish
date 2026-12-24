@@ -1,0 +1,14 @@
+# platypus-cli completion for fish. In ~/.config/fish/config.fish:
+#   platypus-cli completion fish | source
+function __platypus_cli_complete
+    set -l words (commandline -opc)
+    set -e words[1]
+    set -l current (commandline -ct)
+    set -l found (platypus-cli __complete $words "$current." 2>/dev/null)
+    if set -q found[1]
+        printf '%s\n' $found
+    else
+        __fish_complete_path "$current"
+    end
+end
+complete -c platypus-cli -f -a '(__platypus_cli_complete)'

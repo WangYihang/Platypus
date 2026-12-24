@@ -26,7 +26,9 @@
         "egressIp": "出口 IP",
         "machineId": "机器 ID",
         "machineType": "机器类型",
-        "security": "安全"
+        "security": "安全",
+        "machine": "机器型号",
+        "machineShort": "机器"
     },
     "archived": {
         "when": "归档时间",
@@ -125,7 +127,9 @@
     "conflict": {
         "field": {
             "machine_id": "机器 ID",
-            "fingerprint": "指纹"
+            "fingerprint": "指纹",
+            "hardware_id": "硬件 ID",
+            "serial_number": "型号和序列号"
         },
         "identity": "身份信息",
         "badgeWhy": "这个 agent 上报的{{field}}与主机 {{host}} 相同，而那台主机属于另一个 agent。可以把它批准为新主机；如果是那台机器重装了 agent，就让它替换 {{host}}。",
@@ -141,19 +145,28 @@
         "idOfHost": "已上报，但属于主机 <name>{{host}}</name>",
         "idOfAnother": "已上报，但属于另一台主机",
         "badge": "重新安装？",
-        "badgeHint": "它的机器 ID 与一台离线主机相同。打开它来决定。",
+        "badgeHint": "它的机器 ID 或硬件与一台离线主机相同。打开它来决定。",
         "banner": "这可能是重新安装后的主机 {{host}}",
-        "bannerWhy": "两台主机的机器 ID 相同，旧主机 <name>{{host}}</name> 最近一次在线：<time/>。有主机管理权限的人可以让这台替换它，也可以两台都保留。",
-        "bannerYours": "两台主机的机器 ID 相同，旧主机 <name>{{host}}</name> 最近一次在线：<time/>。可以让这台替换它，也可以两台都保留。",
+        "bannerWhy": "{{same}}旧主机 <name>{{host}}</name> 最近一次在线：<time/>。有主机管理权限的人可以让这台替换它，也可以两台都保留。",
+        "bannerYours": "{{same}}旧主机 <name>{{host}}</name> 最近一次在线：<time/>。可以让这台替换它，也可以两台都保留。",
         "choose": "选择…",
         "title": "是重新安装了 agent，还是机器的副本？",
         "again": "<strong>同一台机器，重新安装了 agent：</strong>替换旧主机 <name>{{host}}</name>。旧主机保留 ID、名称、标签和历史记录，改用这个 agent。",
         "copy": "<strong>那台机器的副本</strong>，例如克隆的虚拟机或用镜像恢复的机器：两台都保留，以后不再询问。",
         "lost": "替换后，这台主机的会话、录像和传输记录会转到旧主机。这台的标签、备注和添加以来（<time/>）采集的数据会被删除，打开的终端和正在进行的传输会中断。",
-        "claim": "拿到注册令牌的人可以谎报任何机器 ID，所以只替换你确定重装过的机器。",
+        "claim": "拿到注册令牌的人可以谎报任何机器 ID 或硬件 ID。只有确定机器重装过时才能替换。",
         "keep": "两台都保留",
         "kept": "两台主机都已保留",
-        "replace": "替换旧主机"
+        "replace": "替换旧主机",
+        "same": {
+            "machine_id": "两台主机的机器 ID 相同。",
+            "hardware_id": "硬件 ID 相同，系统是新装的。",
+            "serial_number": "型号和序列号相同，系统是新装的。"
+        },
+        "cloneOf": "与 <name>{{host}}</name> 相同，但硬件不同：这台是克隆。",
+        "clone": "与另一台主机相同，但硬件不同：这台是克隆。",
+        "cloneFix": "如需自己的 ID，删除 <code>/etc/machine-id</code>，运行 <code>systemd-machine-id-setup</code>，然后重启 agent。",
+        "sameAs": "与旧主机 {{host}} 相同"
     },
     "pending": {
         "enrolled": "<time/>注册",
@@ -185,6 +198,16 @@
             "typed": "一条命令",
             "saved": "脚本：{{name}}",
             "savedNote": "{{interpreter}}，每台主机最多 {{time}}。系统不符的主机不会运行。"
+        },
+        "connect": {
+            "menu": "检查连通性…",
+            "title_other": "从 {{count}} 台主机检查连通性",
+            "submit_other": "从 {{count}} 台主机检查",
+            "which": "每台主机连接到这个地址后就关闭，不发送任何数据。",
+            "target": "地址和端口",
+            "targetHint": "一个名称或 IP 地址，例如 db.internal:5432 或 [2001:db8::1]:443",
+            "targetError": "写一个地址和一个端口，例如 db.internal:5432",
+            "tls": "同时检查 TLS 和证书"
         },
         "tag": {
             "menu": "标签…",
@@ -254,5 +277,10 @@
             "all": "全部更新",
             "allHint": "所有有新版本的软件包。"
         }
+    },
+    "machines": {
+        "count": "{{hosts}}，{{machines}}",
+        "hint": "有几台主机的硬件相同，属于同一台机器。点击查看。",
+        "shared": "有多台主机"
     }
 }

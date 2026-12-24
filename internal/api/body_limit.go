@@ -56,11 +56,12 @@ type bodyRule struct {
 // bodyRules names, by method and route, what does not take the default
 // limit. TestEveryRouteLimitsItsBody holds it to the routes of the server.
 var bodyRules = map[string]bodyRule{
-	"POST /api/v1/auth/login":     {limit: signInBodyLimit},
-	"POST /api/v1/auth/bootstrap": {limit: signInBodyLimit},
-	"POST /api/v1/auth/refresh":   {limit: signInBodyLimit},
-	"POST /api/v1/auth/token":     {limit: signInBodyLimit},
-	"POST /api/v1/agents/enroll":  {limit: maxEnrollRequestBytes, sealed: true},
+	"POST /api/v1/auth/login":              {limit: signInBodyLimit},
+	"POST /api/v1/auth/bootstrap":          {limit: signInBodyLimit},
+	"POST /api/v1/auth/refresh":            {limit: signInBodyLimit},
+	"POST /api/v1/auth/token":              {limit: signInBodyLimit},
+	"POST /api/v1/auth/cli-codes/exchange": {limit: signInBodyLimit},
+	"POST /api/v1/agents/enroll":           {limit: maxEnrollRequestBytes, sealed: true},
 
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins":   {limit: pluginBodyLimit, slow: true},
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin": {limit: pluginBodyLimit, slow: true},

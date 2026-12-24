@@ -71,7 +71,7 @@ Capabilities are a small, fixed set defined in
 `internal/pluginbundle/manifest.go`:
 
 ```
-log         kv          sysinfo     exec        fs.read
+log         kv          sysinfo     exec        commands    fs.read
 fs.write    net.http    process     net.dial    net.listen
 ```
 
@@ -205,6 +205,23 @@ only ever runs `smartctl --json=c -H -A -i -n standby DEVICE`, with a device
 from its own list of the host's disks, but **the permission covers the program,
 not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
 others start a test or change its settings.
+
+The optional plugin for [web servers](WEB_SERVERS.md) reads
+`/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
+them. It and the one for [databases](DATABASES.md) have no `exec`: they ask for fixed commands.
+
+## Fixed commands (`commands`)
+
+`capabilities.commands` lists whole command lines, with the user and a time limit. The plugin says a name; it can
+change or add nothing. Before an installation each is shown as one line, and an upgrade that changes one
+needs a new approval. It does not include `exec`. Linux agents only ([design](../design/fixed-commands.md)).
+
+- The program, and each directory and link on the way, must belong to root and be writable by nobody else. The agent
+  starts the file it checked. Set-user-id programs are refused; for a script its interpreter is checked too.
+- The command has no terminal, no input, and only `PATH`, `LC_ALL=C` and `HOME=/dev/null` in its environment.
+- To run it as another user, the agent must run as root.
+
+Read the lines all the same: `sh -c` with a harmful script is a fixed command too, and the plugin sees all the output.
 
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole

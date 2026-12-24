@@ -28,17 +28,20 @@ const (
 	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
 	AlertItemNew            = "item_new"
+	AlertMachineChanged     = "machine_changed"
 	AlertFileChanged        = "file_changed"
 	AlertServiceFailed      = "service_failed"
 	// AlertScriptFailed: a scheduled run of a script failed. It is about a
 	// script, which is the subject, and no host.
-	AlertScriptFailed  = "script_failed"
-	AlertBackupProblem = "backup_problem"
+	AlertScriptFailed     = "script_failed"
+	AlertBackupProblem    = "backup_problem"
+	AlertHostIndirect     = "host_indirect"
+	AlertVulnerabilityNew = "vulnerability_new"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
 // something that happened and cannot end: acknowledging finishes them.
-const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `'`
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `', '` + AlertMachineChanged + `'`
 
 // States of an alert.
 const (
@@ -58,6 +61,8 @@ const (
 	AlertSourceSecurityScan = "security_scan"
 	AlertSourceOomKills     = "oom_kills"
 	AlertSourceFiles        = InventoryKindFileIntegrity
+	// AlertSourceMachine: a host runs on another machine (noteOtherMachine).
+	AlertSourceMachine = "machine"
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it
@@ -942,6 +947,17 @@ func (r *AlertsRepo) ReturnedHosts(ctx context.Context, ruleID string, seenFrom 
 		ruleID, seenFrom.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("alerts: returned hosts: %w", err)
+	}
+	return scanStrings(rows)
+}
+
+// DirectHosts returns the hosts with an active alert of a host_indirect rule
+// whose last link went to the server directly.
+func (r *AlertsRepo) DirectHosts(ctx context.Context, ruleID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT a.host_id FROM alerts a JOIN host_relay h ON h.host_id = a.host_id
+		WHERE a.active_key IS NOT NULL AND a.rule_id = ? AND h.next_agent_id = ''`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: direct hosts: %w", err)
 	}
 	return scanStrings(rows)
 }

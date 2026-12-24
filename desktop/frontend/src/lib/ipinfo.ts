@@ -51,3 +51,13 @@ export function ipAttribution(info?: RemoteIpInfo | null): IpAttribution {
     const known = place === isp || places.includes(isp) ? "" : isp;
     return { place, isp: known, text: [place, known].filter(Boolean).join(" · ") };
 }
+
+/**
+ * countryFlag is the emoji of a country's flag, from its ISO code. An older
+ * ip2region file has no code, so there is no flag then. Windows has no such
+ * emoji and shows the two letters.
+ */
+export function countryFlag(code?: string): string | undefined {
+    if (!code || !/^[A-Z]{2}$/.test(code)) return undefined;
+    return String.fromCodePoint(...Array.from(code, (c) => c.charCodeAt(0) - 0x41 + 0x1f1e6));
+}

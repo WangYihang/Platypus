@@ -37,6 +37,8 @@ var (
 		[]string{"os", "agent_version"}, nil)
 	jobsDesc = prometheus.NewDesc(namespace+"_resumable_jobs",
 		"Resumable plugin jobs by state.", []string{"state"}, nil)
+	lastBackupDesc = prometheus.NewDesc(namespace+"_last_backup_timestamp_seconds",
+		"When platypus-server backup last wrote an encrypted backup. Absent before the first one.", nil, nil)
 )
 
 // storeCollector reads gauges from the store at scrape time. A failed
@@ -48,6 +50,7 @@ func (c *storeCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- schemaVersionDesc
 	ch <- enrolledDesc
 	ch <- jobsDesc
+	ch <- lastBackupDesc
 }
 
 func (c *storeCollector) Collect(ch chan<- prometheus.Metric) {
@@ -56,6 +59,21 @@ func (c *storeCollector) Collect(ch chan<- prometheus.Metric) {
 	c.collectSchema(ctx, ch)
 	c.collectEnrolled(ctx, ch)
 	c.collectJobs(ctx, ch)
+	c.collectBackup(ctx, ch)
+}
+
+func (c *storeCollector) collectBackup(ctx context.Context, ch chan<- prometheus.Metric) {
+	start := time.Now()
+	var last storage.LastBackup
+	ok, err := c.db.State(ctx, storage.StateLastBackup, &last)
+	ObserveDBQuery("last_backup", start)
+	if err != nil {
+		log.L.Debug("metrics.last_backup_failed", "error", err.Error())
+		return
+	}
+	if ok {
+		ch <- prometheus.MustNewConstMetric(lastBackupDesc, prometheus.GaugeValue, float64(last.At.Unix()))
+	}
 }
 
 func (c *storeCollector) collectSchema(ctx context.Context, ch chan<- prometheus.Metric) {

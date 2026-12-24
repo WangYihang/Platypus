@@ -49,9 +49,7 @@ func newEnder(opts *options.Options, data, installed string, end context.CancelF
 	if opts.DataDir != "" {
 		args = append(args, "--data-dir", data)
 	}
-	if opts.NoForwarding {
-		args = append(args, noForwardingFlag)
-	}
+	args = append(args, refusals(opts)...)
 	home, _ := pluginrt.HomeDir()
 	e := &ending.Ender{
 		Data: data, Program: program, OwnProgram: isServiceProgram(program),

@@ -542,7 +542,9 @@ type SysInfoResponse struct {
 	// a missing sys-info plugin is one of the things it then fixes.
 	// Absent on agents built before #406; the server treats those as
 	// "legacy" (see internal/plugincompat).
-	AgentSupport  *AgentSupport `protobuf:"bytes,150,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
+	AgentSupport *AgentSupport `protobuf:"bytes,150,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
+	// What tells the machine below the system. Set by the agent itself.
+	Hardware      *MachineHardware `protobuf:"bytes,160,opt,name=hardware,proto3" json:"hardware,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -962,6 +964,104 @@ func (x *SysInfoResponse) GetAgentSupport() *AgentSupport {
 	return nil
 }
 
+func (x *SysInfoResponse) GetHardware() *MachineHardware {
+	if x != nil {
+		return x.Hardware
+	}
+	return nil
+}
+
+// MachineHardware are the values by which a server recognises a machine that
+// was installed again (#634), as the firmware has them. It is only a claim.
+type MachineHardware struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// SMBIOS UUID, or the IOPlatformUUID of a Mac.
+	Uuid   string `protobuf:"bytes,1,opt,name=uuid,proto3" json:"uuid,omitempty"`
+	Serial string `protobuf:"bytes,2,opt,name=serial,proto3" json:"serial,omitempty"`
+	// The vendor and model that the serial number belongs to.
+	Vendor string `protobuf:"bytes,3,opt,name=vendor,proto3" json:"vendor,omitempty"`
+	Model  string `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	// The agent sees that this is a virtual machine.
+	Virtual bool `protobuf:"varint,5,opt,name=virtual,proto3" json:"virtual,omitempty"`
+	// Why uuid and serial are empty: "container" (the values would be those of
+	// the machine below), "no_permission" or "none".
+	Missing       string `protobuf:"bytes,6,opt,name=missing,proto3" json:"missing,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MachineHardware) Reset() {
+	*x = MachineHardware{}
+	mi := &file_sys_info_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MachineHardware) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MachineHardware) ProtoMessage() {}
+
+func (x *MachineHardware) ProtoReflect() protoreflect.Message {
+	mi := &file_sys_info_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MachineHardware.ProtoReflect.Descriptor instead.
+func (*MachineHardware) Descriptor() ([]byte, []int) {
+	return file_sys_info_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *MachineHardware) GetUuid() string {
+	if x != nil {
+		return x.Uuid
+	}
+	return ""
+}
+
+func (x *MachineHardware) GetSerial() string {
+	if x != nil {
+		return x.Serial
+	}
+	return ""
+}
+
+func (x *MachineHardware) GetVendor() string {
+	if x != nil {
+		return x.Vendor
+	}
+	return ""
+}
+
+func (x *MachineHardware) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *MachineHardware) GetVirtual() bool {
+	if x != nil {
+		return x.Virtual
+	}
+	return false
+}
+
+func (x *MachineHardware) GetMissing() string {
+	if x != nil {
+		return x.Missing
+	}
+	return ""
+}
+
 // AgentSupport is what an agent advertises about its plugin runtime,
 // so the server can avoid pushing a plugin version the agent cannot
 // load or a request shape it would reject.
@@ -980,7 +1080,7 @@ type AgentSupport struct {
 
 func (x *AgentSupport) Reset() {
 	*x = AgentSupport{}
-	mi := &file_sys_info_proto_msgTypes[6]
+	mi := &file_sys_info_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -992,7 +1092,7 @@ func (x *AgentSupport) String() string {
 func (*AgentSupport) ProtoMessage() {}
 
 func (x *AgentSupport) ProtoReflect() protoreflect.Message {
-	mi := &file_sys_info_proto_msgTypes[6]
+	mi := &file_sys_info_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1005,7 +1105,7 @@ func (x *AgentSupport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentSupport.ProtoReflect.Descriptor instead.
 func (*AgentSupport) Descriptor() ([]byte, []int) {
-	return file_sys_info_proto_rawDescGZIP(), []int{6}
+	return file_sys_info_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AgentSupport) GetHostFunctions() []string {
@@ -1066,7 +1166,7 @@ const file_sys_info_proto_rawDesc = "" +
 	"\x06bus_id\x18\b \x01(\tR\x05busId\x12\x12\n" +
 	"\x04uuid\x18\t \x01(\tR\x04uuid\x12\x14\n" +
 	"\x05index\x18\n" +
-	" \x01(\rR\x05index\"\x85\x10\n" +
+	" \x01(\rR\x05index\"\xc0\x10\n" +
 	"\x0fSysInfoResponse\x12\x0e\n" +
 	"\x02os\x18\x01 \x01(\tR\x02os\x12\x12\n" +
 	"\x04arch\x18\x02 \x01(\tR\x04arch\x12\x1a\n" +
@@ -1135,10 +1235,18 @@ const file_sys_info_proto_rawDesc = "" +
 	"\fbios_version\x18\x87\x01 \x01(\tR\vbiosVersion\x12,\n" +
 	"\x11container_runtime\x18\x88\x01 \x01(\tR\x10containerRuntime\x12)\n" +
 	"\x04gpus\x18\x8c\x01 \x03(\v2\x14.platypus.v2.GPUInfoR\x04gpus\x12?\n" +
-	"\ragent_support\x18\x96\x01 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x1aD\n" +
+	"\ragent_support\x18\x96\x01 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x129\n" +
+	"\bhardware\x18\xa0\x01 \x01(\v2\x1c.platypus.v2.MachineHardwareR\bhardware\x1aD\n" +
 	"\x16NetworkInterfacesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"Q\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x9f\x01\n" +
+	"\x0fMachineHardware\x12\x12\n" +
+	"\x04uuid\x18\x01 \x01(\tR\x04uuid\x12\x16\n" +
+	"\x06serial\x18\x02 \x01(\tR\x06serial\x12\x16\n" +
+	"\x06vendor\x18\x03 \x01(\tR\x06vendor\x12\x14\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x18\n" +
+	"\avirtual\x18\x05 \x01(\bR\avirtual\x12\x18\n" +
+	"\amissing\x18\x06 \x01(\tR\amissing\"Q\n" +
 	"\fAgentSupport\x12%\n" +
 	"\x0ehost_functions\x18\x01 \x03(\tR\rhostFunctions\x12\x1a\n" +
 	"\bfeatures\x18\x02 \x03(\tR\bfeaturesB2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
@@ -1155,7 +1263,7 @@ func file_sys_info_proto_rawDescGZIP() []byte {
 	return file_sys_info_proto_rawDescData
 }
 
-var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_sys_info_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_sys_info_proto_goTypes = []any{
 	(*SysInfoRequest)(nil),   // 0: platypus.v2.SysInfoRequest
 	(*NetworkInterface)(nil), // 1: platypus.v2.NetworkInterface
@@ -1163,21 +1271,23 @@ var file_sys_info_proto_goTypes = []any{
 	(*UserSession)(nil),      // 3: platypus.v2.UserSession
 	(*GPUInfo)(nil),          // 4: platypus.v2.GPUInfo
 	(*SysInfoResponse)(nil),  // 5: platypus.v2.SysInfoResponse
-	(*AgentSupport)(nil),     // 6: platypus.v2.AgentSupport
-	nil,                      // 7: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	(*MachineHardware)(nil),  // 6: platypus.v2.MachineHardware
+	(*AgentSupport)(nil),     // 7: platypus.v2.AgentSupport
+	nil,                      // 8: platypus.v2.SysInfoResponse.NetworkInterfacesEntry
 }
 var file_sys_info_proto_depIdxs = []int32{
-	7, // 0: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
+	8, // 0: platypus.v2.SysInfoResponse.network_interfaces:type_name -> platypus.v2.SysInfoResponse.NetworkInterfacesEntry
 	1, // 1: platypus.v2.SysInfoResponse.interfaces:type_name -> platypus.v2.NetworkInterface
 	2, // 2: platypus.v2.SysInfoResponse.disks:type_name -> platypus.v2.DiskPartition
 	3, // 3: platypus.v2.SysInfoResponse.users:type_name -> platypus.v2.UserSession
 	4, // 4: platypus.v2.SysInfoResponse.gpus:type_name -> platypus.v2.GPUInfo
-	6, // 5: platypus.v2.SysInfoResponse.agent_support:type_name -> platypus.v2.AgentSupport
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	7, // 5: platypus.v2.SysInfoResponse.agent_support:type_name -> platypus.v2.AgentSupport
+	6, // 6: platypus.v2.SysInfoResponse.hardware:type_name -> platypus.v2.MachineHardware
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_sys_info_proto_init() }
@@ -1191,7 +1301,7 @@ func file_sys_info_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_sys_info_proto_rawDesc), len(file_sys_info_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

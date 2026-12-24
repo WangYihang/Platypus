@@ -120,7 +120,7 @@ func (c *itCluster) start(id string) *itReplica {
 		inv := resumable.NewRPCInvoker(r.links)
 		r.runner = resumable.New(db, inv, inv, resumable.WithLogger(logger), ResumableRelay(bus), resumable.WithConfig(*c.runner))
 	}
-	WireClusterBus(bus, ClusterRelay{Verifier: r.verifier, Notify: r.notify, Runner: r.runner})
+	WireClusterBus(bus, ClusterRelay{Verifier: r.verifier, Notify: r.notify, Runner: r.runner, Hosts: db.Relay()})
 
 	recMgr := recording.NewWithStore(db, objstoretest.S3(t), "recordings", t.TempDir(), true)
 	engine := gin.New()
@@ -314,6 +314,17 @@ func TestMultiReplicaCluster(t *testing.T) {
 	status, body := itGet(t, b.srv.URL+prefix+"/fs/list?path=/tmp", token)
 	if status != http.StatusOK || !strings.Contains(string(body), "on-"+agentID) {
 		t.Fatalf("RPC through b: %d %s", status, body)
+	}
+
+	// What a person changes about hosts that carry others is known on b at once.
+	changed := b.db.Relay().Changed()
+	if err := a.db.Relay().SetEnabled(ctx, proj.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-changed:
+	case <-time.After(5 * time.Second):
+		t.Error("b did not hear of the switch")
 	}
 
 	// 2. ... and a stream: a terminal opened on c, recorded by c.

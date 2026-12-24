@@ -17,7 +17,8 @@ const (
 // routes that need it. A new route fails TestEveryRouteHasARule until it
 // is here, and TestRoutesNeedTheirPermission checks that the line is true.
 // Permissions are those of docs/permissions.md. A caller needs all of
-// those in a line; after "everywhere", also the admin role on the server.
+// those in a line; after "everywhere", also the admin role on the server, and
+// after "a person" no access token will do.
 const routeRules = `
 nothing
 	GET /
@@ -25,6 +26,7 @@ nothing
 	POST /api/v1/agents/enroll
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
+	POST /api/v1/auth/cli-codes/exchange
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
@@ -42,6 +44,9 @@ nothing
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 signed in
+	POST /api/v1/access/check
+	GET /api/v1/access/levels
+	GET /api/v1/access/schema.json
 	GET /api/v1/account/access
 	GET /api/v1/account/mcp
 	GET /api/v1/account/pat
@@ -66,10 +71,21 @@ signed in
 	POST /api/v1/ws/ticket
 	GET /notify
 a person
+	POST /api/v1/account/cli-codes
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
+	PUT /api/v1/account/pat/:tid
+	POST /api/v1/account/pat/:tid/secret
+	DELETE /api/v1/account/pat/:tid/old_secret
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
+	GET /api/v1/account/second-factor
+	PUT /api/v1/account/second-factor
+	POST /api/v1/account/second-factor/new
+	POST /api/v1/account/second-factor/recovery-codes
+	POST /api/v1/account/second-factor/remove
+a person admin:users
+	DELETE /api/v1/users/:id/second-factor
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -91,7 +107,12 @@ admin:roles
 	DELETE /api/v1/admin/roles/:slug
 	GET /api/v1/admin/roles/:slug
 	PATCH /api/v1/admin/roles/:slug
+	PUT /api/v1/admin/roles/:slug
 admin:settings
+	GET /api/v1/admin/backup
+	GET /api/v1/admin/new-version
+	POST /api/v1/admin/new-version/:version/hide
+	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
@@ -125,6 +146,7 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs
 	GET /api/v1/projects/:pid/hosts/:hid/disk-space
 	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
@@ -171,9 +193,13 @@ hosts:enroll
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
+	POST /api/v1/projects/:pid/agents/bulk/connect
 	POST /api/v1/projects/:pid/agents/bulk/exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/start
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/stop
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
@@ -313,6 +339,8 @@ inventory:read
 	GET /api/v1/projects/:pid/inventory/ssh-keys/search
 	GET /api/v1/projects/:pid/network-machines
 	GET /api/v1/projects/:pid/problems
+	GET /api/v1/projects/:pid/vulnerabilities
+	GET /api/v1/projects/:pid/vulnerabilities/hosts
 inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/auth-events/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/autostart/refresh
@@ -325,6 +353,7 @@ inventory:refresh
 	POST /api/v1/projects/:pid/hosts/:hid/git-repositories/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/hardware/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/backups/refresh
+	POST /api/v1/projects/:pid/hosts/:hid/vulnerabilities/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/services/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/neighbours/refresh
 	POST /api/v1/projects/:pid/hosts/:hid/network-security/refresh
@@ -359,6 +388,7 @@ projects:pki
 projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
+	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/roles
 	GET /api/v1/projects/:pid/tunnel_policy
 	GET /api/v1/projects/:pid/tunnels
@@ -372,6 +402,8 @@ projects:settings
 	PATCH /api/v1/projects/:pid
 	POST /api/v1/projects/:pid/members
 	DELETE /api/v1/projects/:pid/members/:uid
+	PUT /api/v1/projects/:pid/hosts/:hid/relay
+	PUT /api/v1/projects/:pid/relay_policy
 	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id
@@ -449,6 +481,8 @@ inventory:read
 	list_host_neighbours
 	list_network_machines
 	list_problems
+	list_vulnerabilities
+	list_vulnerability_hosts
 	list_inventory_changes
 	list_host_hardware
 	list_backup_check_hosts
@@ -480,6 +514,7 @@ inventory:refresh
 	refresh_host_hardware
 	refresh_host_backups
 	refresh_host_services
+	refresh_host_vulnerabilities
 	refresh_host_network_security
 	refresh_host_package_audit
 	refresh_host_ssh_audit

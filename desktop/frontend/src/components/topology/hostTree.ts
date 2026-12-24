@@ -96,6 +96,12 @@ export function linksOf({ hosts, others }: HostTree, host: TreeHost): { to?: str
     ];
 }
 
+/** How many hosts are connected through a host, also over others. */
+export function countBehind({ hosts }: HostTree, id: string): number {
+    const direct = hosts.filter((h) => h.parent === id);
+    return direct.reduce((n, h) => n + 1 + countBehind({ hosts, others: [] }, h.id), 0);
+}
+
 /** What a link is between, by name. */
 export function endsOf({ hosts, others }: HostTree, link: TopologyLink): [string?, string?] {
     const host = hosts.find((h) => h.link === link);

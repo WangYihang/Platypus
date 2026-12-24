@@ -1195,6 +1195,9 @@
         "cpu_busy": {
             "text": "CPU 占用 {{percent}}%"
         },
+        "direct_again": {
+            "text": "主机重新直接连接到服务端了。"
+        },
         "disk_full": {
             "text": "磁盘 {{disk}} 已用 {{percent}}%"
         },
@@ -1258,6 +1261,12 @@
         "incomplete_why": {
             "text": "上次采集不完整：{{reason}}"
         },
+        "indirect": {
+            "text": "主机不能直接连接服务端"
+        },
+        "indirect_through": {
+            "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
+        },
         "item_new": {
             "text": "新增：{{name}}"
         },
@@ -1294,6 +1303,12 @@
         "logins_failed_before": {
             "text": "这个地址在登录前 {{minutes}} 分钟内失败了 {{count}} 次。"
         },
+        "machine_changed": {
+            "text": "换到了另一台机器上"
+        },
+        "machine_when": {
+            "text": "硬件在 {{from}} 到 {{to}} 之间变了。"
+        },
         "memory_used": {
             "text": "内存已用 {{percent}}%"
         },
@@ -1320,6 +1335,9 @@
         },
         "offline": {
             "text": "主机离线"
+        },
+        "offline_behind": {
+            "text": "经由它连接、也一起离线的主机：{{count}} 台。"
         },
         "oom_container_limit": {
             "text": "它达到了容器的内存上限。"
@@ -1371,6 +1389,84 @@
         },
         "problems_per_part": {
             "text": "现在按部件分别报告故障，见“故障”页面。"
+        },
+        "report_alerts_hidden": {
+            "text": "没有权限查看这几类告警：{{kinds}}。"
+        },
+        "report_audit_failed": {
+            "text": "审计失败：{{error}}"
+        },
+        "report_check_failed": {
+            "text": "检查 {{check}} 失败：{{error}}"
+        },
+        "report_check_partial": {
+            "text": "检查 {{check}} 没有覆盖全部内容。"
+        },
+        "report_collection_failed": {
+            "text": "最近一次采集失败：{{error}}"
+        },
+        "report_collection_off": {
+            "text": "自动采集已关闭。"
+        },
+        "report_held_back": {
+            "text": "没有安装采集器：{{reason}}。"
+        },
+        "report_inventory_only": {
+            "text": "这台主机从未扫描过：这里只有从主机资产中发现的问题。"
+        },
+        "report_kernel_threads": {
+            "text": "没有列出 {{count}} 个内核线程。"
+        },
+        "report_lacks_permissions": {
+            "text": "采集器在主机上缺少权限：{{permissions}}。"
+        },
+        "report_list_cut": {
+            "text": "只从主机读取了 {{read}} 项，共 {{total}} 项。"
+        },
+        "report_log_gaps": {
+            "text": "日志没有读取完整，有 {{gaps}} 处缺失。"
+        },
+        "report_more_alerts": {
+            "text": "还有更多告警没有写进报告。"
+        },
+        "report_more_notes": {
+            "text": "还有更多。"
+        },
+        "report_never_audited": {
+            "text": "从未检查过配置文件。"
+        },
+        "report_never_collected": {
+            "text": "从未采集过。"
+        },
+        "report_never_read": {
+            "text": "从未从主机读取过这个列表。"
+        },
+        "report_never_scanned": {
+            "text": "这台主机从未扫描过。"
+        },
+        "report_no_collector": {
+            "text": "主机上没有采集器，或者采集器已停用。"
+        },
+        "report_no_ssh_settings": {
+            "text": "审计结果里没有 sshd 的设置。"
+        },
+        "report_no_sshd": {
+            "text": "没有安装 sshd。"
+        },
+        "report_scan_failed": {
+            "text": "扫描失败：{{error}}"
+        },
+        "report_size_limit": {
+            "text": "采集的数据达到了大小上限。"
+        },
+        "report_ssh_cut": {
+            "text": "sshd 的配置没有采集完整。"
+        },
+        "report_ssh_derived": {
+            "text": "sshd 没有输出它的设置：这里的设置是根据配置文件推断的，不包括算法。"
+        },
+        "report_unreadable": {
+            "text": "服务端无法读取这部分数据。"
         },
         "rule_deleted": {
             "text": "规则已删除。"
@@ -1443,6 +1539,24 @@
         },
         "usage_since": {
             "text": "连续 {{minutes}} 分钟不低于 {{limit}}%，截至 {{time}}。"
+        },
+        "vulnerabilities_in": {
+            "text": "{{package}} 有漏洞"
+        },
+        "vulnerabilities_new": {
+            "text": "{{count}} 个软件包有新的漏洞"
+        },
+        "vulnerabilities_off": {
+            "text": "不再把这台主机的软件包和已知漏洞比对。"
+        },
+        "vulnerability_gone": {
+            "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+        },
+        "vulnerability_new": {
+            "text": "{{package}} 有新的漏洞"
+        },
+        "vulnerability_repair": {
+            "text": "更新这个软件包即可修复。"
         },
         "was_severity": {
             "text": "之前的严重程度是{{severity}}。"

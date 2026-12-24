@@ -18,6 +18,7 @@
         "neighbours": "Neighbours",
         "services": "Services",
         "backups": "Backups",
+        "vulnerabilities": "Known vulnerabilities",
         "metrics": "Usage (CPU, memory, disks, network)"
     },
     "compare": {

@@ -1,0 +1,109 @@
+package operations
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
+)
+
+// Signing a command line in. The browser session chooses what the token may do
+// and gets a code; whoever has the code gets the token within a minute, once.
+// The token is made for that session, as if it had asked for it itself, so
+// what issue_pat checks holds here too, both times.
+
+// NewCLICode is a code just issued.
+type NewCLICode struct {
+	Code      string
+	ExpiresAt time.Time
+}
+
+// ExchangeCLICodeRequest gives a code for its token.
+type ExchangeCLICodeRequest struct {
+	Code string
+}
+
+func (*ExchangeCLICodeRequest) scope() Scope { return Scope{} }
+
+// CLISignIn is the token of a code, and whose it is.
+type CLISignIn struct {
+	NewPAT
+	Username string
+}
+
+func (s *Service) registerCLICodes() {
+	refusals := patAudit("pat.issue")
+	refusals.FailuresOnly = true // the exchange records the token
+	s.IssueCLICode = define(s, Spec{
+		Name: "issue_cli_code", Action: authz.ChangeAccount, SideEffect: Additive, Audit: refusals,
+	}, s.issueCLICode)
+	// The code is the credential. It stands for the session that asked for it.
+	s.ExchangeCLICode = define(s, Spec{
+		Name: "exchange_cli_code", Action: authz.Public, SideEffect: Additive, Audit: patAudit("pat.issue"),
+	}, s.exchangeCLICode)
+}
+
+func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATRequest) (*NewCLICode, error) {
+	if s.codes == nil {
+		return nil, Errorf(apierror.CodeNotConfigured, "signing in with a code is not configured")
+	}
+	if req.Document != nil { // it would not be in the stored code, nor its limits
+		return nil, Errorf(apierror.CodeInvalidArgument, "a code cannot be for a document")
+	}
+	if _, _, err := s.newPAT(ctx, c, req); err != nil {
+		return nil, err
+	}
+	wanted, err := json.Marshal(req)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "encode the token", Err: err}
+	}
+	session := &authn.Principal{Kind: authn.PrincipalUser, UserID: c.Caller.UserID, TokenID: c.Caller.TokenID}
+	expires := time.Now().UTC().Add(authn.TicketTTL)
+	code, err := s.codes.IssueCode(session, string(wanted))
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store the code", Err: err}
+	}
+	return &NewCLICode{Code: code, ExpiresAt: expires}, nil
+}
+
+func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLICodeRequest) (*CLISignIn, error) {
+	if s.codes == nil {
+		return nil, Errorf(apierror.CodeNotConfigured, "signing in with a code is not configured")
+	}
+	// By address, as a wrong code names no user.
+	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, "code from "+c.Caller.IP)
+	if end == nil {
+		s.refusedByAddress(c, "rate limit exceeded")
+		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong codes — wait a moment and try again", RetryAfter: retryAfter}
+	}
+	defer end(LoginUnchecked)
+	session, data, ok := s.codes.ConsumeCode(req.Code)
+	var wanted IssuePATRequest
+	if !ok || session == nil || json.Unmarshal([]byte(data), &wanted) != nil {
+		end(LoginFailed)
+		c.setOutcome(storage.OutcomeDenied, "wrong code")
+		return nil, Errorf(apierror.CodeUnauthenticated, "the code is wrong, too old or was used before")
+	}
+	end(LoginSucceeded)
+	owner := &authz.Principal{UserID: session.UserID, TokenID: session.TokenID}
+	if s.refresh != nil {
+		var err error
+		if owner, err = s.refresh(ctx, owner, c.Caller.IP); err != nil {
+			return nil, fromAuthz(err)
+		}
+	}
+	c.Caller.Principal = *owner
+	if err := s.authz.Authorize(ctx, owner, authz.ChangeAccount, authz.Resource{}); err != nil {
+		return nil, fromAuthz(err)
+	}
+	c.setMeta("with", "code")
+	pat, err := s.issuePAT(ctx, c, &wanted)
+	if err != nil {
+		return nil, err
+	}
+	return &CLISignIn{NewPAT: *pat, Username: owner.Username}, nil
+}

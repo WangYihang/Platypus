@@ -93,6 +93,12 @@ func (r *ProjectRepo) GetBySlug(ctx context.Context, slug string) (*Project, err
 		  FROM projects WHERE slug = ?`, slug)
 }
 
+// Slugs returns the slugs of the projects with ids, by id. A project that
+// is gone is not in it.
+func (r *ProjectRepo) Slugs(ctx context.Context, ids []string) (map[string]string, error) {
+	return queryNames(ctx, r.db, `SELECT id, slug FROM projects WHERE id IN `, ids)
+}
+
 func (r *ProjectRepo) List(ctx context.Context) ([]*Project, error) {
 	rows, err := r.db.QueryContext(ctx, `
 		SELECT id, name, slug, created_at, created_by, ai_summaries_enabled, log_forward_level

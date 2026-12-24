@@ -40,8 +40,8 @@ beforeEach(() => {
 
 describe("who may do what", () => {
     it.each([
-        ["admin", ["Run command…", "Install updates…", "Tag…", "Upgrade…", "Install plugin…"]],
-        ["operator", ["Run command…", "Install updates…"]],
+        ["admin", ["Run command…", "Check a connection…", "Install updates…", "Tag…", "Upgrade…", "Install plugin…"]],
+        ["operator", ["Run command…", "Check a connection…", "Install updates…"]],
         ["viewer", []],
     ])("%s", (name, labels) => {
         role.value = name;
