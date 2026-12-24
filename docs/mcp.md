@@ -11,8 +11,8 @@ passwords. So start with *Look at hosts*, and read the [security notes](#securit
 
 ## Connecting an agent
 
-In the web UI, open **Account → AI agents** (also in the menu under your name) and choose **Connect an AI
-agent**:
+In the web UI, open **Account → AI agents** (the button **AI agents** in the top bar; on a phone, in
+the menu under your initials) and choose **Connect an AI agent**:
 
 1. Choose your client.
 2. Choose what it may do, and for how long.

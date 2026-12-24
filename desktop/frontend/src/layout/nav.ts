@@ -145,6 +145,8 @@ export const GLOBAL_NAV = named([
     },
 ]);
 
+export const ADMIN_PAGE = GLOBAL_NAV.find((p) => p.path === "admin")!;
+
 // MOVED_PAGES are project pages that used to live elsewhere. What
 // followed the old path, and the query, stay.
 export const MOVED_PAGES: Readonly<Record<string, string>> = {

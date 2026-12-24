@@ -12,6 +12,7 @@ import { useHostSuggestions } from "@/lib/queries/hosts";
 import { hostState } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 
+import AgentsLink from "./AgentsLink";
 import { CrumbSlash, SwitchCrumb } from "./Crumb";
 import { hostHref, sameSectionHref } from "./nav";
 import { useShell } from "./ProjectShell";
@@ -31,7 +32,7 @@ interface Props {
 }
 
 // TopBar is the first row of the header: where you are (server, project,
-// host, each with its switcher), search, refresh, and the user menu. On a phone the
+// host, each with its switcher), search, AI agents, refresh, and the user menu. On a phone the
 // server is left to the command palette.
 export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
     const t = useT();
@@ -70,6 +71,7 @@ export default function TopBar({ user, serverURL, onCreateProject, onAddServer, 
             </nav>
             <div className="flex shrink-0 items-center gap-3">
                 <SearchButton onClick={onSearch} />
+                <AgentsLink variant="outline" className="aria-[current=page]:bg-accent max-md:hidden dark:aria-[current=page]:bg-accent" />
                 <RefreshButton />
                 <UserMenu user={user} serverURL={serverURL} />
             </div>

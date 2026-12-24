@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, Bot, ExternalLink, Globe, LogOut, MessageSquareWarning, SlidersHorizontal, SquareCode, User } from "lucide-react";
+import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
@@ -7,7 +7,11 @@ import { GITHUB_URL, NEW_ISSUE_URL, websiteDocsURL, websiteURL } from "../lib/do
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAccess } from "@/lib/useAccess";
 import { useLanguage, useT, word } from "@/i18n";
+
+import AgentsLink from "./AgentsLink";
+import { ADMIN_PAGE, mayOpen } from "./nav";
 
 const ITEM = "w-full justify-start px-2 font-normal";
 
@@ -17,10 +21,12 @@ interface Props {
 }
 
 // UserMenu is the menu behind the user's initials. Account is what the server knows of the
-// user, Preferences what only this browser keeps. Admin is a tab.
+// user, Preferences what only this browser keeps. Admin is
+// the tab of the server's pages, which a project does not show.
 export default function UserMenu({ user, serverURL }: Props) {
     const t = useT();
     const lang = useLanguage();
+    const access = useAccess();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
     const [menuOpen, setMenuOpen] = useState(false);
     const navigate = useNavigate();
@@ -60,12 +66,15 @@ export default function UserMenu({ user, serverURL }: Props) {
                     {t("layout:user.preferences")}
                 </Link>
             </Button>
-            <Button asChild variant="ghost" size="sm" className={ITEM}>
-                <Link to="/account/ai-agents" onClick={() => setMenuOpen(false)}>
-                    <Bot />
-                    {t("layout:user.agents")}
-                </Link>
-            </Button>
+            {mayOpen(access, ADMIN_PAGE) && (
+                <Button asChild variant="ghost" size="sm" className={ITEM}>
+                    <Link to={`/${ADMIN_PAGE.path}`} onClick={() => setMenuOpen(false)}>
+                        <ShieldUser />
+                        {ADMIN_PAGE.label}
+                    </Link>
+                </Button>
+            )}
+            <AgentsLink variant="ghost" className={`${ITEM} md:hidden`} onClick={() => setMenuOpen(false)} />
             <div className="my-1 border-y border-border py-1">
                 {links.map(({ href, icon, text }) => (
                     <Button key={href} asChild variant="ghost" size="sm" className={ITEM}>

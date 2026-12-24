@@ -8,10 +8,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Added
 
 - (ui) The menu behind your initials links to the documentation, the website, GitHub
-  and the form to report a problem.
+  and the form to report a problem. **Admin** is there as well, for those who may open it.
 
 ### Changed
 
+- (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
+  your initials.
 - (security) **The activity log keeps complete commands**, up to 64 KiB each,
   and shows them to those with `inventory:history`: operators and admins. It
   kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone

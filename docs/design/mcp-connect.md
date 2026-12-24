@@ -22,7 +22,7 @@ to connect without reading the docs.
 * **Account → AI agents** (`/account/ai-agents`): the user's agents with
   state, access, client, last use, expiry, a link to the activity log, and
   revoke. Below, what the server allows and the option behind each setting.
-  The user menu's entry opens it. The account tabs get addresses.
+  A button in the top bar opens it, on a phone an entry of the user menu. The account tabs get addresses.
 * **Connect an AI agent** (`/account/ai-agents/connect`): client, access,
   copy. After "Create the configuration" the same page shows the token, the
   steps for the client, and whether it has connected.
