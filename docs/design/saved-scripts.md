@@ -1,0 +1,170 @@
+# Saved scripts, schedules and package updates (#615, #616)
+
+**Status: proposed.** Nothing here is built. The open questions are [at the end](#open-questions).
+
+One engine, the [bulk tasks](../hosts.md#bulk-tasks), for two things: a script that is written once
+and can run by itself, and a button that installs the updates the server already lists.
+
+## What exists, and what is missing
+
+| Exists | Used for |
+|---|---|
+| Bulk tasks: stored and sealed request, one claim for each host, output kept, cancel, retry, the creator's right checked again before each host | Every run of a script and every update |
+| At most N hosts of a task at once | Groups. **Missing: stop after failures** |
+| Schedules of inspections: day or week, time, time zone, changes of the clocks, one leader | The same code, moved to a package that both use |
+| `storedCaller`: work that runs later runs with the present rights of who set it up | Schedules |
+| Alerts and channels | A failed run. **Missing: an alert that is about no host** |
+| Activity log with complete commands up to 64 KiB, for `inventory:history` | The text of each run |
+| `package_audit` (#451): pending updates, security or not, whether a restart is needed | The list with the button, and the result afterwards |
+| Resumable jobs | Not used: they call one plugin method in parts, on one host for each job |
+| One command: 5 minutes at most on the server; the agent allows an hour | **The limit for scripts becomes an hour** |
+
+From others:
+
+- **Rundeck**: a scheduled job [runs as the user who last saved it](https://docs.rundeck.com/docs/administration/security/authorization.html). Taken.
+- **AWX**: schedules [with a time zone](https://docs.ansible.com/projects/awx/en/24.6.1/userguide/scheduling.html). Taken. Its
+  inventories, surveys, projects and workflows are not: tags are our inventory.
+- **Cockpit**: [all or only security updates, and a switch for the restart](https://docs.oracle.com/en/operating-systems/oracle-linux/cockpit/cockpit-softwaremanage_manage_manual_software_updates.html). Taken. Its PackageKit
+  is not: servers often do not have it.
+
+## The engine gets one thing: stop after failures
+
+A bulk task may have `stop_after`: when that many hosts are `failed` or `unknown`, the queued ones
+become `cancelled` with the code `stopped`. The transaction that stores a host's result does it, so no host is
+claimed after it. `offline` does not count. *Retry* offers the stopped hosts too.
+
+"Groups of 5" are 5 hosts at a time: the next host starts when one is done, not when all five are.
+When one fails, at most four others are under way, as with fixed groups, and one slow host holds up nobody.
+
+## Scripts (#615)
+
+A script is one row: name, text (64 KiB), interpreter (`sh`, `bash`, `python3`, `powershell`), time
+limit (5 minutes, up to 60), hosts (all, or by tag as in alert rules), and a schedule or none.
+
+- **One schedule for each script, in the same row**, as with inspections. For a second time or
+  other hosts, duplicate the script. This saves a table and a form, and it settles whose right counts.
+- The text is passed as an argument (`bash -c`), so nothing is left on the host. PowerShell takes about 12,000
+  characters that way. The process list of the host shows the text while it runs: no passwords in scripts.
+- `sh`, `bash` and `python3` run on all but Windows, `powershell` only on Windows. Other hosts are left out, and the
+  dialog says how many. A host without the interpreter fails.
+- Stored sealed with the KEK, as bulk commands are.
+- **No versions.** Each change and each run has the full text in the activity log, and each run keeps its own. The script
+  shows who changed it last and when. Whoever saves an outdated copy is told so and overwrites nothing.
+- **No parameters.** See question 2.
+
+### Who may do what
+
+`hosts:exec` for everything: read, write, run, schedule, delete. Whoever has it can run any text on every
+host of the project already, so a finer split would protect nothing. Viewers do not see scripts.
+
+**A schedule runs with the right of whoever saved the script last**, with the text, the hosts
+or the time: the form shows all three, so who saves it answers for all three. Hence nobody's text runs with somebody else's
+right. The right is checked when a run starts and again before each host. When that user, their role or the access token they used is
+gone, the schedule turns off, says why, and opens an alert. Anybody with the permission opens it, reads it and saves it to
+take it over.
+
+By hand, a script runs with the right of who starts it, on its hosts or on those ticked in the host list, where
+*Run command…* gets a choice of saved scripts.
+
+### A scheduled run
+
+- **When:** every day, or on one day of the week, at a time in a time zone. The leader moves `next_run_at` first and creates
+  the task after that: a crash in between loses a run and never doubles one.
+- **Server was down:** a run that is up to an hour late is made up for, a later one is not. A cleaning meant for 3 at night should not
+  start at 10 in the morning. (An inspection only reads, so it always catches up.)
+- **Hosts:** those that match at that moment, approved and not archived. No limit of 500.
+- **Offline host:** `offline`, not run later, and no failure. The run shows it and has *Retry*.
+- **Overlap:** while the last run has unfinished hosts, the new one is left out, and the script says so.
+- **Output:** 16 KiB each of output and errors for a host, as today. The last 30 runs of a schedule are kept, or fewer
+  with `bulk_tasks.retention_days`. The activity log keeps text and counts for longer.
+- **Connection lost:** `unknown`, as for commands now. The script may have run.
+
+### Alert
+
+A new built-in rule *Scheduled script failed*, medium, on by default. **One alert for each script**, not for each host: "Clean old logs
+failed on 3 of 40 hosts: web-1, web-2, web-7", with a link to the run. A run without failures resolves it. A schedule that
+turned itself off uses the same rule. Reading it needs `hosts:exec`. An alert without a host is new for the list, the
+page and the channels: `host_id` is empty.
+
+This is also the comparison with the run before that #615 asks for: failed now, and good again. Comparing output is left out.
+
+## Installing updates (#616)
+
+It is a kind of bulk task of its own, `package_update`, with scripts that are part of the server. So the engine is the same, but it is not a row in the
+list of scripts: nobody can edit it, it has to survive a lost connection, and it has a result that is more than text. No
+plugin changes, as it goes through the same command call.
+
+1. **Check.** *Install updates…* on a host's *Updates* or for ticked hosts: security updates or all. A
+   first task refreshes the package lists on each host and simulates. It installs nothing.
+2. **See.** Its page shows how many packages change on each host, and for a host each package with old and new version, what is new,
+   what is held back, and what would be removed.
+3. **Install** on the hosts of that check, if it is not older than a day: 5 at a time, stop after 1 failure, restart or not.
+   The host works the list out again by the same rule, and the result says what really changed.
+4. Afterwards the server collects `package_audit` for that host again, so the finding goes away.
+
+| | apt | dnf 4 and 5 |
+|---|---|---|
+| Refresh | `apt-get update` | `dnf makecache` |
+| Security | names from `apt list --upgradable -a` with a suite ending in `-security`, as #451 counts them, then `apt-get install --only-upgrade --no-remove <names>` | `dnf upgrade --security` |
+| All | `apt-get upgrade --with-new-pkgs`, which removes nothing | `dnf upgrade` |
+| Simulate | the same with `-s` | the same with `--assumeno` |
+| Held | names of `apt-mark showhold` are left out and shown | dnf leaves out what is locked or excluded |
+| Lock | `DPkg::Lock::Timeout`, and `apt-get update` is tried again, for 5 minutes, then `busy` | dnf waits; the time limit ends it |
+| Configuration files | `DEBIAN_FRONTEND=noninteractive`, `--force-confdef`, `--force-confold`: a changed file stays, the new one is beside it as `.dpkg-dist` | rpm never asks: `.rpmnew` |
+
+Tried in containers (Debian 11 and 12, Ubuntu 22.04 and 24.04, Rocky Linux 9, Fedora 40 and 41):
+
+- `apt-get upgrade <names>` upgrades **everything**, not only the names. Hence `install --only-upgrade`.
+- That refuses to run when one name is held, so held names have to be taken out first.
+- It also marks the packages as installed by hand, so they would never be cleaned up. The script marks them `auto` again.
+- `DPkg::Lock::Timeout` waits for the lock of dpkg, but not for that of the lists: `apt-get update` fails at once.
+- `--security` of dnf 5 has to come after `upgrade`.
+- Not tried yet: `systemd-run`, a lost connection, a restart, unattended-upgrades at work, questions about configuration files. They are tests of the build.
+
+**A connection that breaks.** The update does not run under the agent: `systemd-run --unit=platypus-update` starts it, without
+systemd `setsid`. It writes its output and exit code to `/var/lib/platypus-update`. The server asks every few seconds
+until it is done, for up to an hour, and simply goes on when the agent is back. So a restart of the agent does not stop it either.
+If the *server* restarts, the host becomes `unknown`; *Retry* finds the update that runs or ended, and starts no second one.
+
+**Restart.** Never, unless "Restart if needed" is ticked. Then the host restarts when the collection says that it is needed, and counts as done
+when its agent is back within 10 minutes, else as failed (`not_back`), which stops the others. Services: packages restart their own;
+`needrestart` only lists and restarts nothing.
+
+**Not possible:** an agent that is not root, and hosts without apt or dnf. The dialog names them and leaves them out. Permission:
+`hosts:exec`. Where security updates cannot be told apart (a dnf repository without advisories), the dialog offers only
+"all".
+
+## Left out of the first version
+
+Versions, parameters, several schedules for a script, cron syntax, hourly and monthly, catching up for offline hosts, comparing output,
+steps and conditions, scripts from Git, MCP tools. For updates: choosing single packages, updates on a schedule (the systems have
+`unattended-upgrades` and `dnf-automatic`), zypper, pacman, apk, yum on RHEL 7, Windows, undoing.
+
+## Storage and API
+
+Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` and `stop_after`. 000126 is kept for #616, which may not
+need it. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete), `scripts/{id}/run`; `package-updates/check` and
+`package-updates/install`. Runs are bulk tasks and need no new routes. All of it is in the activity log.
+
+## Pictures
+
+| | 1440 | 390 |
+|---|---|---|
+| Scripts, beside *Tasks* | ![](saved-scripts/1-scripts-1440.webp) | ![](saved-scripts/1-scripts-390.webp) |
+| One script with its runs | ![](saved-scripts/2-script-1440.webp) | ![](saved-scripts/2-script-390.webp) |
+| The form | ![](saved-scripts/3-form-1440.webp) | ![](saved-scripts/3-form-390.webp) |
+| What will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
+| Installing, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
+
+## Open questions
+
+1. **Versions?** Recommended: no, "last changed by" and the full text in the activity log. #615 names them, so the owner decides.
+2. **Parameters?** Recommended: no. Two scripts do for 7 and 30 days. Later as environment variables, never pasted into the text. #615 names them, so the owner decides.
+3. **One schedule for each script?** Recommended: yes.
+4. **A permission of its own for schedules or updates?** Recommended: no, `hosts:exec`. The owner decides whether operators may do both.
+5. **A host that was offline at 3?** Recommended: not later.
+6. **A run the server missed?** Recommended: made up for within an hour.
+7. **How long is output kept?** Recommended: 30 runs of a schedule.
+8. **One alert for each script or for each host?** Recommended: each script.
+9. **Fixed groups, or 5 at a time?** Recommended: 5 at a time.
+10. **Where in the menu?** Recommended: *Activity → Scripts*, beside *Tasks*.
