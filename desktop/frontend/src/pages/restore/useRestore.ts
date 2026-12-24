@@ -128,12 +128,15 @@ async function outcome(up: RestoreUpload, signal: AbortSignal): Promise<RestoreV
     const info = await probeServer(up.server).catch(() => undefined);
     signal.throwIfAborted();
     if (!info) return undefined;
-    if (info.admin_bootstrapped) return { step: "done" };
     try {
         const restore = await getRestore(up, signal);
         return restore.state === "failed" ? { step: "failed", restore, restarted: true } : undefined;
     } catch (error) {
         signal.throwIfAborted();
-        return statusOf(error) === 404 ? { step: "failed", ended: true, restarted: true } : undefined;
+        const status = statusOf(error);
+        // Only a server that kept its data knows the upload: it got an account meanwhile.
+        if (info.admin_bootstrapped && status === 409) return { step: "failed", error, restarted: true };
+        if (status !== 404) return undefined;
+        return info.admin_bootstrapped ? { step: "done" } : { step: "failed", ended: true, restarted: true };
     }
 }

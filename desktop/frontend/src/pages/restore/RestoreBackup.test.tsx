@@ -18,7 +18,9 @@ class NewServer {
     info = { product: "platypus", admin_bootstrapped: false, can_restore: true };
     /** What becomes of the whole file, and of the confirmed restore. */
     checked: Partial<Restore> = { state: "ready", about };
-    restored = () => { this.info.admin_bootstrapped = true; };
+    restored = () => { this.info.admin_bootstrapped = true; this.key = ""; };
+    key = KEY;
+    refusal = 404;
     /** The next parts that arrive without an answer. */
     lost = 0;
     parts: string[] = [];
@@ -33,7 +35,7 @@ class NewServer {
             this.state.size = Number(body.size);
             return Response.json({ key: KEY, part_size: PART });
         }
-        if (new Headers(init.headers).get("Authorization") !== `Bearer ${KEY}`) return new Response(null, { status: 404 });
+        if (new Headers(init.headers).get("Authorization") !== `Bearer ${this.key}`) return Response.json({ error: "refused" }, { status: this.refusal });
         switch (step) {
             case "PUT /part":
                 await this.part(Number(new URL(url).searchParams.get("offset")), init.body as Blob);
@@ -145,6 +147,15 @@ describe("RestoreBackup", () => {
         click("Restore and start again");
         await screen.findByText(/the disk is read-only/);
         expect(screen.getByText(/has a new server secret/)).toBeTruthy();
+    });
+
+    it("does not say that it is done when somebody made an account meanwhile", async () => {
+        server.restored = () => { Object.assign(server, { key: "", refusal: 409 }).info.admin_bootstrapped = true; };
+        await fill();
+        await screen.findByText("The backup is complete");
+        click("Restore and start again");
+        await screen.findByText(/refused/);
+        expect(screen.queryByText("The backup is restored")).toBeNull();
     });
 
     it("takes no backup on a server with accounts", async () => {
