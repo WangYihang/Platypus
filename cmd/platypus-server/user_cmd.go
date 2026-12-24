@@ -61,6 +61,7 @@ func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io
 		At: time.Now().UTC(), ActorType: storage.ActorTypeSystem, ActorUser: "system:command-line",
 		Category: storage.CategoryUser, Action: "user.second_factor_remove", Outcome: storage.OutcomeSuccess,
 		TargetType: "user", TargetID: u.ID, TargetLabel: u.Username,
+		Meta: fmt.Sprintf(`{"sessions_revoked":%d}`, n),
 	})
 	if err != nil {
 		return fmt.Errorf("it is removed, but the activity log has no entry: %w", err)

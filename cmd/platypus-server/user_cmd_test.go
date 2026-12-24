@@ -54,7 +54,7 @@ func TestRemoveSecondFactor(t *testing.T) {
 		}
 	}
 	rows, _, err := db.Activities().List(ctx, storage.ActivityFilter{Limit: 5})
-	if err != nil || len(rows) != 1 || rows[0].Action != "user.second_factor_remove" || rows[0].TargetLabel != "alice" {
+	if err != nil || len(rows) != 1 || rows[0].Action != "user.second_factor_remove" || rows[0].TargetLabel != "alice" || rows[0].Meta != `{"sessions_revoked":1}` {
 		t.Errorf("activity log: %+v, %v", rows, err)
 	}
 }

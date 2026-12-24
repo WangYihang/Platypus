@@ -88,9 +88,23 @@ func (s *Service) authorizeInterceptor(next Handler) Handler {
 			return nil, refuse(Errorf(apierror.CodeInvalidArgument, "missing request"))
 		}
 		if err := s.authorize(ctx, c); err != nil {
+			s.nameUser(ctx, c)
 			return nil, refuse(err)
 		}
 		return next(ctx, c)
+	}
+}
+
+// nameUser makes the user whom a refused call is about the target of its
+// activity row. An operation that runs does that itself.
+func (s *Service) nameUser(ctx context.Context, c *Call) {
+	g := c.Request.scope().Grants
+	if c.Spec.Audit == nil || g == nil || g.UserRole == "" {
+		return
+	}
+	c.setTarget("user", g.UserRole, "")
+	if u, err := s.db.Users().GetByID(ctx, g.UserRole); err == nil {
+		c.setTarget("user", u.ID, u.Username)
 	}
 }
 

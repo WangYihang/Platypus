@@ -151,6 +151,7 @@ func TestRemoveSecondFactorOfOthers(t *testing.T) {
 	if got := remove("u-none", root); got != http.StatusNotFound && got != http.StatusForbidden {
 		t.Errorf("of nobody: %d", got)
 	}
+	s.wantDenied(t, root, s.root.ID, s.root.Username)
 	if got := remove("u-lee", desk); got != http.StatusNoContent {
 		t.Fatalf("of an equal: %d", got)
 	}
@@ -171,6 +172,27 @@ func TestRemoveSecondFactorOfOthers(t *testing.T) {
 		if u.SecondFactor != (u.ID == s.root.ID) {
 			t.Errorf("%s: %v", u.ID, u.SecondFactor)
 		}
+	}
+}
+
+// wantDenied waits for the row of a refused removal, which names the user.
+func (s *accessServer) wantDenied(t *testing.T, as, id, name string) {
+	t.Helper()
+	var log struct {
+		Items []struct {
+			TargetID    string `json:"target_id"`
+			TargetLabel string `json:"target_label"`
+		}
+	}
+	for range 50 { // rows are written after the answer
+		s.get(t, "/api/v1/activities?action=user.second_factor_remove&outcome=denied", as, &log)
+		if len(log.Items) > 0 {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if len(log.Items) != 1 || log.Items[0].TargetID != id || log.Items[0].TargetLabel != name {
+		t.Errorf("rows of the refused removal: %+v, want one about %s", log.Items, name)
 	}
 }
 
