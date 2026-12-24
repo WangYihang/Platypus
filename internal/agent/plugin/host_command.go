@@ -18,8 +18,8 @@ import (
 // can add nothing: see docs/design/fixed-commands.md.
 
 // commandEnv is the whole environment. PATH has no /usr/local, where a group
-// may write on Debian. Without a home no file with settings or passwords of a
-// user is found.
+// may write on Debian. Without a home most programs find no file with
+// settings or passwords of a user; psql before 15 still does.
 var commandEnv = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C", "HOME=/dev/null"}
 
 // Why a command does not run. A plugin tells them apart by the first word.

@@ -20,7 +20,7 @@ gets in where the database lets a local user in by itself:
 | Redis | `redis-cli INFO` on 127.0.0.1:6379 | no `requirepass` | with a password, only TLS, or another port |
 
 Where it does not work, the page says *lets nobody in without a password*. That is an answer, not an error.
-The home directory is `/dev/null` for all of them and `--no-defaults` is set, so that a password in `~/.pgpass`, `~/.my.cnf` or `/etc/mysql`
+The home directory is `/dev/null` for all of them, and `--no-defaults` and `passfile=/dev/null` are set, so that a password in `~/.pgpass`, `~/.my.cnf` or `/etc/mysql`
 is never used by chance.
 
 ## What is asked

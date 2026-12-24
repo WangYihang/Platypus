@@ -208,6 +208,12 @@ mod tests {
         );
     }
 
+    /// Clients before 15 find ~/.pgpass without HOME.
+    #[test]
+    fn no_password_file_is_read() {
+        assert!(include_str!("../plugin.yaml").contains(" passfile=/dev/null\n"));
+    }
+
     /// Its command names one port, and what is not asked is said.
     #[test]
     fn another_server_is_only_named() {

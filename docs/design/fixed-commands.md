@@ -43,7 +43,8 @@ a pattern would be one more thing to get wrong, and the databases do without:
 2. **User.** The agent switches itself, with the group and further groups of that user, without a login. An agent that is
    not root can only be the user it is, and refuses others (`cannot_switch_user`).
 3. **Surroundings.** Standard input is empty. The environment is always `PATH` (system directories), `LC_ALL=C`
-   and `HOME=/dev/null`, so no file of a user with settings or passwords is found; nothing of the agent's environment is
+   and `HOME=/dev/null`, so a program that asks `HOME` finds no file of a user with settings or passwords. Some ask the system instead,
+   as `psql` before 15 does for `.pgpass`: their command line has to rule that out. Nothing of the agent's environment is
    passed on. The directory is `/`. A session of its own, so there is no terminal to type into. At the time limit its process group is killed.
 4. **Output** over the limit is cut at the start, and the plugin is told.
 
@@ -69,7 +70,8 @@ What this does **not** do: a command that is shown may still be harmful. `sh -c`
 what it is. And the plugin sees all the output, so a query that reads secrets hands them to the plugin; who
 installs it has to read the lines. A plugin may repeat a command as often as it is called.
 What a program loads by itself is its own affair: on Debian, Perl looks for modules in `/usr/local` first, where the group `staff` may
-write on older systems. And a process that leaves its group, as a daemon does, outlives the time limit.
+write on older systems. And a process that a command leaves in the background
+outlives it: only what runs when the time limit comes is killed, and only in the same group.
 
 ## Old agents and servers
 

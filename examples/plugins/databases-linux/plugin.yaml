@@ -34,7 +34,7 @@ capabilities:
     # have created in `public`, and that would run as the superuser. -X and -w:
     # no file of the user, and no question for a password. A replica that lost
     # its primary has applied all it received, so it only is up to date if it is
-    # connected too.
+    # connected too. Clients before 15 look for .pgpass without asking HOME.
     - name: postgresql
       user: postgres
       program: [/usr/bin/psql, /usr/local/bin/psql]
@@ -46,7 +46,7 @@ capabilities:
         - "5432"
         - -d
         - >-
-          dbname=postgres application_name=platypus connect_timeout=3
+          dbname=postgres application_name=platypus connect_timeout=3 passfile=/dev/null
           options='-c search_path=pg_catalog,pg_temp -c default_transaction_read_only=on -c statement_timeout=5000'
         - -c
         - >-
