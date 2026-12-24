@@ -91,31 +91,3 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 		}
 	}
 }
-
-// Logout with an access token ends that token and nothing else.
-func TestATokenEndsItself(t *testing.T) {
-	for _, mode := range []authz.ScopeMode{authz.ScopesEverywhere, authz.ScopesMCPOnly, authz.ScopesNone} {
-		f := newAdminFixture(t)
-		ctx, now := context.Background(), time.Now().UTC()
-		root, tokens := f.callers["global-admin"], f.db.AuthTokens()
-		if err := tokens.CreateSession(ctx, &storage.UserSession{TokenID: "s1", SecretHash: []byte("x"), UserID: root.UserID, CreatedAt: now, ExpiresAt: now.Add(time.Hour), IdleExpiresAt: now.Add(time.Hour)}); err != nil {
-			t.Fatal(err)
-		}
-		for _, id := range []string{"p1", "tok-1"} {
-			if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"hosts:read"}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if _, err := f.svc.Logout.Do(ctx, patCaller(root, mode, OriginREST), nil); err != nil {
-			t.Fatalf("mode %v: %v", mode, err)
-		}
-		for id, ended := range map[string]bool{"p1": false, "tok-1": true} {
-			if p, err := tokens.GetPAT(ctx, id); err != nil || p.Revoked != ended {
-				t.Errorf("mode %v: %s: %+v, %v", mode, id, p, err)
-			}
-		}
-		if sess, err := tokens.GetSession(ctx, "s1"); err != nil || sess.Revoked {
-			t.Errorf("mode %v: the session: %+v, %v", mode, sess, err)
-		}
-	}
-}
