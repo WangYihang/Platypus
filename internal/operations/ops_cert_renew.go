@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -79,8 +80,8 @@ func (s *Service) registerCertRenew() {
 // than that of the link, once half of its lifetime has passed and while it is
 // valid. So each certificate is renewed once.
 func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCertRequest) (*RenewedCert, error) {
-	leaf, err := x509.ParseCertificate(req.Cert)
-	if err != nil || !leaf.SerialNumber.IsInt64() {
+	leaf, key, err := linkCert(req.Cert)
+	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "unreadable link certificate")
 	}
 	serial := leaf.SerialNumber.Int64()
@@ -94,12 +95,15 @@ func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCe
 	if !ok {
 		return nil, Errorf(apierror.CodeInvalidArgument, "link certificate key is %T, want Ed25519", leaf.PublicKey)
 	}
-	basis, err := s.renewable(ctx, c, req, serial)
+	basis, err := s.renewable(ctx, c, req, serial, key)
 	if err != nil {
 		return nil, err
 	}
 	now := s.now()
 	notBefore, notAfter := validity(basis)
+	if leaf.NotAfter.After(notAfter) { // the link's certificate could not be recorded
+		notBefore, notAfter = leaf.NotBefore, leaf.NotAfter
+	}
 	if !now.Before(notAfter) {
 		return nil, Errorf(apierror.CodeForbidden, "certificate expired at %s", notAfter.UTC().Format(time.RFC3339))
 	}
@@ -129,21 +133,16 @@ func (s *Service) renewAgentCert(ctx context.Context, c *Call, req *RenewAgentCe
 }
 
 // renewable re-applies the link's admission rules from the database:
-// the certificate is one this server issued to this agent and has not
-// revoked, and the agent's host is recorded and neither rejected,
+// the certificate is known (authn.KnownCert), and the agent's host is recorded and neither rejected,
 // pending nor archived. It returns the certificate a renewal extends:
 // the newest unrevoked one of the same agent and key.
-func (s *Service) renewable(ctx context.Context, c *Call, req *RenewAgentCertRequest, serial int64) (*storage.IssuedCert, error) {
-	row, err := s.db.IssuedCerts().Get(ctx, req.Project, serial)
+func (s *Service) renewable(ctx context.Context, c *Call, req *RenewAgentCertRequest, serial int64, key string) (*storage.IssuedCert, error) {
+	row, err := authn.KnownCert(ctx, s.db, authz.Agent{AgentID: req.AgentID, ProjectID: req.Project}, serial, key)
 	switch {
-	case errors.Is(err, storage.ErrNotFound):
-		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d was not issued by this server", serial)
+	case errors.Is(err, authn.ErrAgentDenied):
+		return nil, Errorf(apierror.CodeForbidden, "%v", err)
 	case err != nil:
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "look up issued certificate", Err: err}
-	case row.AgentID != req.AgentID:
-		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d belongs to another agent", serial)
-	case row.RevokedAt != nil:
-		return nil, Errorf(apierror.CodeForbidden, "certificate serial %d is revoked", serial)
 	}
 	h := c.Host
 	switch {

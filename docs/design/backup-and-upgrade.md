@@ -1,6 +1,6 @@
 # Backup, upgrade and the notice of a new version
 
-**Status: accepted.** Backup and restore are built; the rest is not yet. [#620](https://github.com/WangYihang/Platypus/issues/620) backup and restore, [#640](https://github.com/WangYihang/Platypus/issues/640) upgrade, [#639](https://github.com/WangYihang/Platypus/issues/639) notice, in this order, all after v2.0.0.
+**Status: built** on a branch that waits for v2.0.0, see [Before the merge](#before-the-merge). [#620](https://github.com/WangYihang/Platypus/issues/620) backup and restore, [#640](https://github.com/WangYihang/Platypus/issues/640) upgrade, [#639](https://github.com/WangYihang/Platypus/issues/639) notice, in this order, all after v2.0.0.
 
 ## In short
 
@@ -135,9 +135,10 @@ We take the script and keep it thin. What needs thought is a Go command of the *
 4. Pull by digest while the old server runs.
 5. Back up with `--no-encryption`, since the KEK does not move. No password is needed.
 6. Change the version, `docker compose up -d --wait`, until it is healthy.
-7. Say what is left to do: upgrade the agents.
+7. Compare the link key, which is in the database and which agents know the server by, with the one from before: with an empty database a server is healthy too. If it is another one, go back.
+8. Say what is left to do: upgrade the agents.
 
-**Going back**, when 6 fails:
+**Going back**, when 6 or 7 fails:
 
 1. Show the last lines of the log. Put the old version back and start it on the database as it is.
 2. Only if it refuses because of a contract migration, restore the backup. What was written since the backup is lost; the script says from when.
@@ -193,3 +194,20 @@ Few and exact tests in Go: a backup taken during writes and restored; each refus
 2. **PostgreSQL stays with `pg_dump`.**
 3. **The notice is on by default**, with a switch.
 4. **The image tag `v2.0.0-rc.1`** was moved by hand and gets deleted. Nothing pushes there by itself.
+
+## Before the merge
+
+1. **After v2.0.0**, not before.
+2. **Migration numbers.** `server_state` is 000121. The migration lint fails until 000113 and 000115 to 000120 are on `main`. If one of them is not needed after all, give this one the next free number.
+3. **`scripts/secure-from`** says v2.0.0. Look at it before the first release that has a `release.json`; it must name v2.0.0-rc.3 or later.
+4. **Changelog.** The entries stand under "Unreleased". A merge of `main` after a release can move them under that release without a conflict.
+5. **The guides** say v2.1.0 for the first version that can be upgraded with the script. Change that if the release gets another number.
+6. **Run `scripts/task check`** once more on the result.
+
+**For the web UI (#642, #643)** also look at these:
+
+- **The second factor (#610).** Making and downloading a backup ask for the password of the account. After the merge both must use the one check of the person that #610 brings, with the code.
+- **The rule for the password** of a new backup is `backup.CheckNewPassword`, for the command and the page. Do not let a merge bring back a copy.
+- **The key of the server.** With systemd, Kubernetes and Compose from a checkout, a restore in the web UI needs the KEK of the backup put in place first. It could seal the data again with the key of the new server instead: the CA keys, link keys, project secrets, alert channels and bulk tasks. The price is small. File integrity and inventory changes start from a new baseline, and a broken disk is reported anew, without its "expected" mark, for its name is a digest made with the KEK.
+
+Not tried yet, so look at them with the first release: `release.sh` with real images for both processors and the upload of `release.json`; arm64; a real S3 bucket; several replicas; the look for the newest version from inside a container.

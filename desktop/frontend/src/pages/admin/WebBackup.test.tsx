@@ -33,7 +33,7 @@ describe("WebBackup", () => {
         ["nothing yet", file(), /does not replace/, ["Back up now"]],
         ["the copy of the database", file({}), /Copying the database/, ["Stop"]],
         ["the packing", file({ packed: 100 }), /50%/, ["Stop"]],
-        ["a file", file({ state: "done", bytes: 2048, ended_at: "2026-01-01T00:00:00Z", expires_at: "2026-01-02T00:00:00Z" }), /ready: 2(\.0)? KiB/, ["Download", "Make a new one", "Delete"]],
+        ["a file", file({ state: "done", bytes: 2048, ended_at: "2026-01-01T00:00:00Z", expires_at: "2026-01-02T00:00:00Z" }), /ready: 2(\.0)? KiB.*replaces the backup of .*\d\d:\d\d/, ["Download", "Make a new one", "Delete"]],
         ["a full disk", file({ state: "failed", no_space: true, error: "write /data/x: no space" }), /disk is full/, ["Back up now"]],
         ["another failure", file({ state: "failed", error: "the KEK is gone" }), /the KEK is gone/, ["Back up now"]],
         ["a stopped server", file({ state: "interrupted" }), /The server stopped/, ["Back up now"]],

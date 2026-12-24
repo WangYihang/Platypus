@@ -196,6 +196,34 @@ func (r *IssuedCertRepo) LatestActiveForKey(ctx context.Context, projectID, agen
 	return c, err
 }
 
+// RecordRenewed records c, a certificate this server issued to the agent and
+// key of known but has no row of. False when it is recorded by now, or when
+// its serial is another certificate's. ErrNotFound when known was revoked.
+func (r *IssuedCertRepo) RecordRenewed(ctx context.Context, known, c *IssuedCert) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	// The lock makes a revocation of the key find c too.
+	err = r.LockActiveTx(ctx, tx, known.ProjectID, known.Serial, known.AgentID)
+	if errors.Is(err, ErrCertSuperseded) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var taken int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM issued_certs WHERE project_id = ? AND serial = ?`,
+		c.ProjectID, c.Serial).Scan(&taken); err != nil || taken > 0 {
+		return false, err
+	}
+	if err := r.InsertTx(ctx, tx, c); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
 // RevokeKey revokes a certificate and every other one of the same agent and
 // key in the project, in one transaction, and returns the serials, so that the
 // caller can close their links. ErrNotFound when serial was never issued; one

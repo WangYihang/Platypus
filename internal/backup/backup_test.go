@@ -156,6 +156,13 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 	write(t, filepath.Join(src.DataDir, "cert.pem"), "renewed")
 	write(t, filepath.Join(src.DataDir, "releases/a"), "new")
 	write(t, filepath.Join(src.DataDir, "recordings/b"), "new")
+	// Left by a command that was killed.
+	killed := filepath.Join(src.DataDir, ".backup-1")
+	write(t, filepath.Join(killed, "half"), "copy")
+	yesterday := time.Now().Add(-25 * time.Hour)
+	if err := os.Chtimes(killed, yesterday, yesterday); err != nil {
+		t.Fatal(err)
+	}
 	if err := restore(src, true, data); err != nil {
 		t.Fatal(err)
 	}

@@ -92,6 +92,7 @@ func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if opts.Running {
 		b.room = roomIn(l.dataDir)
 	}
+	removeOldWork(l.dataDir)
 	work, err := os.MkdirTemp(cmp.Or(opts.WorkDir, l.dataDir), workPrefix)
 	if err != nil {
 		return nil, err

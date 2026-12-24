@@ -64,4 +64,12 @@ func TestBackupCommand(t *testing.T) {
 	if err := makeBackup(ctx, cfg, backupCmd{Output: filepath.Join(cfg.DataDir, "x"), NoEncryption: true}, nil, io.Discard); err == nil {
 		t.Error("wrote into the data directory")
 	}
+	// Eleven characters, though more bytes. A restore takes any password.
+	short := passwordFlags{Password: "éééééééé123"}
+	if err := makeBackup(ctx, cfg, backupCmd{passwordFlags: short, Output: out}, nil, io.Discard); err == nil || !strings.Contains(err.Error(), "12 characters") {
+		t.Errorf("a short password: %v", err)
+	}
+	if _, err := short.password(ctx, io.Discard, false); err != nil {
+		t.Errorf("a short password for a restore: %v", err)
+	}
 }

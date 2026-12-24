@@ -13,6 +13,7 @@ import { type ServerBackupJob, deleteServerBackup, getServerBackupFile } from "@
 import { formatBytes } from "@/lib/format";
 import { palette } from "@/layout/theme";
 import { qk } from "@/lib/queryKeys";
+import { clockTime } from "@/lib/time";
 
 import { DownloadBackupDialog, StartBackupDialog } from "./ServerBackupDialogs";
 
@@ -38,6 +39,7 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
     if (!file.supported) return <p className="text-sm text-text-secondary"><Trans k="admin:backup.web.postgres" parts={{ guide }} /></p>;
     const { job } = file;
     const running = job?.state === "running";
+    const madeAt = job?.state === "done" && clockTime(job.ended_at);
 
     return (
         <div className="flex flex-col gap-3" data-testid="web-backup">
@@ -46,7 +48,7 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
             <p className="text-sm text-text-secondary">
                 <Trans k="admin:backup.web.intro" values={{ hours: file.keep_hours }} parts={{ guide }} />
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 {job?.state === "done" && <Button onClick={() => setDialog("download")}>{t("admin:backup.web.download")}</Button>}
                 {!running && (
                     <Button variant={job?.state === "done" ? "outline" : "default"} onClick={() => setDialog("start")}>
@@ -57,6 +59,9 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
                     <Button variant="outline" onClick={() => setDialog("delete")}>
                         {t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
                     </Button>
+                )}
+                {madeAt && (
+                    <span className="text-xs text-text-muted">{t("admin:backup.web.replaces", { time: madeAt })}</span>
                 )}
             </div>
             {dialog === "start" && (

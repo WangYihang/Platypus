@@ -41,7 +41,9 @@ Look at that list once: what you miss there is not in the file.
 ## Make a backup
 
 The command asks for the password on a terminal. Elsewhere give it in the
-variable `PLATYPUS_BACKUP_PASSWORD` or in a file with `--password-file`.
+variable `PLATYPUS_BACKUP_PASSWORD` or in a file with `--password-file`. It needs at
+least 12 characters. Encrypting takes about 320 MB of memory for a moment, on top of
+what the server uses: mind that where the container has a memory limit.
 
 **Docker Compose**, in the folder of the Compose file:
 
@@ -189,11 +191,10 @@ install the agents again.
 
 What happened after the backup is gone:
 
-- Hosts that were added since have to be installed again. So do hosts whose agent renewed
-  its certificate since, which each one does about every 60 days: their agent stops with
-  `certificate serial … was not issued by this server`.
-- Users, tokens and certificates that were removed or revoked since are valid again:
-  remove them once more.
+- Hosts that were added since have to be installed again: their agent stops with
+  `certificate serial … was not issued by this server`. All others connect by themselves.
+- Hosts, users, tokens and certificates that were removed or revoked since are valid
+  again: remove or revoke them once more.
 
 So the newer the backup, the better.
 

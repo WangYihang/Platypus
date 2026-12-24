@@ -138,6 +138,7 @@
         "web": {
             "make": "Back up now",
             "makeNew": "Make a new one",
+            "replaces": "A new one replaces the backup of {{time}}.",
             "intro": "Makes one encrypted file for you to download. It stays on this server for {{hours}} hours, so it does not replace <guide>a backup every night</guide> to another machine.",
             "postgres": "This server keeps its data in PostgreSQL. Back it up with pg_dump: <guide>how to do it</guide>.",
             "loadFailed": "Could not load the backup",

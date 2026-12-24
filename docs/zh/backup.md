@@ -36,7 +36,8 @@ platypus-server restore platypus.tar.gz.age
 ## 做一次备份
 
 在终端里运行时，命令会问你密码。其他情况下，用环境变量 `PLATYPUS_BACKUP_PASSWORD` 提供密码，
-或者用 `--password-file` 指定一个写有密码的文件。
+或者用 `--password-file` 指定一个写有密码的文件。密码至少要有 12 个字符。
+加密时会短暂占用约 320 MB 内存（不含服务端本身的用量），如果容器设置了内存上限，请留意这一点。
 
 **Docker Compose**，在 Compose 文件所在的文件夹里：
 
@@ -164,9 +165,9 @@ sudo systemctl start platypus-server
 
 备份之后发生的事情都会丢失：
 
-- 备份之后添加的主机需要重新安装 agent。备份之后续期过证书的主机也一样（每台主机大约每 60 天续期一次）：
-  它的 agent 会停止，并提示 `certificate serial … was not issued by this server`。
-- 备份之后删除或吊销的用户、令牌和证书会重新生效，需要再删除一次。
+- 备份之后添加的主机需要重新安装 agent：它的 agent 会停止，并提示
+  `certificate serial … was not issued by this server`。其他主机会自动重新连接。
+- 备份之后移除的主机、删除的用户，以及吊销的令牌和证书会重新生效，需要再移除或吊销一次。
 
 所以备份越新越好。
 

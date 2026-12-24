@@ -2,10 +2,14 @@ package operations
 
 import (
 	"context"
+	"encoding/pem"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -231,8 +235,45 @@ func (s *Service) acceptAgentLink(ctx context.Context, c *Call, req *AcceptAgent
 		l.Welcome = link.Welcome{Status: link.WelcomeRejected, Message: "enrollment rejected by administrator"}
 	case storage.HostApprovalPending:
 		l.Welcome = link.Welcome{Status: link.WelcomePending, Message: "awaiting admin approval; retry later"}
+	default:
+		if err := s.recordForgottenCert(ctx, c.Caller, l); err != nil {
+			log.L.Warn("link.cert_not_recorded", "agent_id", req.AgentID, "project_id", req.Project, "error", err.Error())
+		}
 	}
 	return l, nil
+}
+
+// recordForgottenCert records the certificate of l when only an older one of
+// the same key let it in (authn.KnownCert), so that it can be listed, revoked
+// and renewed like any other.
+func (s *Service) recordForgottenCert(ctx context.Context, caller *Caller, l *AgentLink) error {
+	leaf, key, err := linkCert(l.cert)
+	if err != nil {
+		return err
+	}
+	serial := leaf.SerialNumber.Int64()
+	known, err := authn.KnownCert(ctx, s.db, l.agent, serial, key)
+	if err != nil || known.Serial == serial {
+		return err
+	}
+	recorded, err := s.db.IssuedCerts().RecordRenewed(ctx, known, &storage.IssuedCert{
+		Serial: serial, ProjectID: l.agent.ProjectID, AgentID: l.agent.AgentID,
+		CertPEM:   string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: l.cert})),
+		PubKeyPEM: key, IssuedAt: leaf.NotBefore, NotBefore: leaf.NotBefore, NotAfter: leaf.NotAfter,
+		IssuedReason: "rotation",
+	})
+	if err != nil || !recorded {
+		return err
+	}
+	target := l.agent.ProjectID + "/" + strconv.FormatInt(serial, 10)
+	in := activity.Input{
+		ProjectID: &l.agent.ProjectID, Category: storage.CategoryAgent, Action: "cert.record",
+		TargetType: "issued_cert", TargetID: target, TargetLabel: target, Outcome: storage.OutcomeSuccess,
+		Meta: map[string]any{"serial": serial, "known_serial": known.Serial},
+	}
+	setActor(&in, caller)
+	activity.RecordWithContext(ctx, in)
+	return nil
 }
 
 // recordUnknownHost gives an agent whose host is not recorded a pending

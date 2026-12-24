@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -77,12 +79,9 @@ func linkRevoked(ctx context.Context, db *storage.DB, cred core.LinkCredential, 
 		return "certificate expired", true
 	}
 	if cred.Serial != 0 {
-		row, err := db.IssuedCerts().Get(ctx, cred.ProjectID, cred.Serial)
-		switch {
-		case errors.Is(err, storage.ErrNotFound):
-			return "certificate not issued here", true
-		case err == nil && row.RevokedAt != nil:
-			return "certificate revoked", true
+		ag := authz.Agent{AgentID: cred.AgentID, ProjectID: cred.ProjectID}
+		if _, err := authn.KnownCert(ctx, db, ag, cred.Serial, cred.Key); errors.Is(err, authn.ErrAgentDenied) {
+			return err.Error(), true
 		}
 	}
 	h, err := db.Hosts().GetByAgentID(ctx, cred.AgentID)

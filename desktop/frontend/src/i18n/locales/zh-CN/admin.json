@@ -137,6 +137,7 @@
         "web": {
             "make": "立即备份",
             "makeNew": "重新备份",
+            "replaces": "重新备份会替换 {{time}} 的备份。",
             "intro": "生成一个加密的文件供你下载。文件只在服务端保留 {{hours}} 小时，不能代替<guide>每晚自动备份</guide>到另一台机器。",
             "postgres": "这个服务端的数据在 PostgreSQL 里，请用 pg_dump 备份：<guide>操作方法</guide>。",
             "loadFailed": "无法加载备份信息",

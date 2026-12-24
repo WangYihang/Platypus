@@ -11,11 +11,13 @@ import (
 // stops the next connect.
 
 // LinkCredential is what a live link was let in with: the agent, its
-// project and the serial and expiry of the certificate it proved.
+// project and the serial, key and expiry of the certificate it proved.
 type LinkCredential struct {
 	AgentID   string
 	ProjectID string
 	Serial    int64
+	// Key is that certificate's public key as pki.PublicKeyPEM writes it.
+	Key string
 	// NotAfter is when that certificate expires; zero when unknown.
 	NotAfter time.Time
 }
