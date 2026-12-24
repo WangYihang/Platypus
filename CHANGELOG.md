@@ -76,6 +76,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (terminal) What you type or paste right after opening a terminal arrives. The
   first characters were lost until the connection was there, more of them the
   farther away the server is, and the rest of the command ran.
+- (activity) With PostgreSQL, the activity log keeps every row. A row whose text
+  the database refuses, for example a byte that is not UTF-8, was missing.
+- (security) Behind a trusted proxy, `X-Real-IP` no longer counts when
+  `X-Forwarded-For` is there. The hardening guide says what the proxy must set.
 - (processes) The *Processes* page says what went wrong when a host cannot list
   its processes, for example because the plugin failed or lacks a permission.
   It said "No processes".
