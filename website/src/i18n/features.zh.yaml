@@ -2,62 +2,62 @@
 # 再运行 "pnpm zh:done"。`new` 是 `missing_in` 那个版本里还没有的内容，新版本
 # 发布后标记会自动消失。
 title: 功能，Platypus
-description: Platypus 能对一台和多台主机做什么，怎样安装和扩展，以及相应的文档。
+description: Platypus 的单主机和多主机管理功能、安装与扩展方式，以及相应的文档。
 crumb: 功能
 h1: 功能
-lead: 这里介绍 Platypus 能做什么，每一项都附有文档链接。
+lead: Platypus 的功能列表，每项均附有文档链接。
 missing_in: v2.0.0-rc.1
 next: 下个版本
-note: "标有 {next} 的内容不在当前版本 {version} 里。"
+note: "标有 {next} 的内容未包含在当前版本 {version} 中。"
 groups:
   - h: 管理一台主机
     items:
       - id: terminal
         h: 终端和文件
-        p: 打开主机的终端，浏览、上传和下载文件。终端会话会录下来，之后可以回放。连接由 agent 主动发起，所以在 NAT 或防火墙后面的主机不用开放入站端口。
-        new: 大文件上传中途断线，恢复后会接着传。在终端里可以用 <code>sz</code> 和 <code>rz</code> 跟自己的电脑互传文件。
+        p: 打开主机的终端，浏览、上传和下载文件。终端会话自动录制，可以回放。连接由 agent 主动发起，因此 NAT 或防火墙后面的主机无需开放入站端口。
+        new: 大文件上传支持断线续传。在终端中可用 <code>sz</code> 和 <code>rz</code> 与本地电脑互传文件。
         more: '<a href="/docs/terminal/">终端</a>、<a href="/docs/transfers/">文件传输</a>、<a href="/docs/agent-link/">连接的原理</a>'
         alt: 上传和下载列表：两个等待继续，一个因磁盘已满失败，两个已完成
       - id: information
         h: 主机信息
         p: 查看主机的进程、软件包、服务、账号、磁盘、开放的端口、环境变量和命令历史。
-        new: 还会列出容器、硬件、开发工具和 Git 仓库。可以查看是什么占用了磁盘空间、对比多台主机，也可以导出一台主机的报告。
+        new: 还可列出容器、硬件、开发工具和 Git 仓库，分析磁盘空间占用，对比多台主机，以及导出单台主机的报告。
         more: '<a href="/docs/host-inventory/">主机资产清单</a>、<a href="/docs/hosts/#disk-space">磁盘空间</a>、<a href="/docs/host-report/">主机报告</a>'
         alt: 主机页面：CPU、内存、负载、磁盘和运行时间，一条备注，以及系统信息
       - id: security
         h: 安全检查
-        p: 扫描主机上的安全问题，例如写在配置文件里的密码和密钥，并把结果列出来。
-        new: 还会检查 SSH 配置和密钥、其他主机能访问到的端口，以及快到期的证书。登录、登录失败和 sudo 的使用记录按时间列出。
+        p: 扫描主机上的安全问题，例如配置文件中的密码和密钥，并列出结果。
+        new: 还会检查 SSH 配置和密钥、可被其他主机访问的端口，以及即将到期的证书，并按时间列出登录、登录失败和 sudo 的使用记录。
         more: '<a href="/docs/inventory/access/#ssh-audit">SSH 检查</a>、<a href="/docs/inventory/access/#login-timeline">登录记录</a>、<a href="/docs/inventory/network/#network-security">网络安全</a>、<a href="/docs/inventory/changes/#file-integrity">文件变化</a>、<a href="/docs/inspections/">巡检</a>'
         alt: 一台主机的登录记录：登录和失败的次数、失败最多的地址，以及按时间排列的记录
       - id: forwarding
         h: 端口转发
-        new: 从自己的电脑访问主机所在网络里的服务。例如把本机的 5432 端口连到数据库 <code>db.internal:5432</code>，再用 <code>psql -h 127.0.0.1</code> 打开它。需要用到命令行工具 platypus-cli。端口转发默认关闭，由管理员开启，能访问哪些目标由每个项目列出。
+        new: 从本地电脑访问主机所在网络中的服务。例如，将本机的 5432 端口转发到数据库 <code>db.internal:5432</code>，再用 <code>psql -h 127.0.0.1</code> 连接。需要命令行工具 platypus-cli。端口转发默认关闭，由管理员开启，允许访问的目标由各项目列出。
         more: '<a href="/docs/port-forwarding/">端口转发</a>'
         alt: 主机页面上打开隧道的表单，目标是 db.internal:5432
   - h: 管理多台主机
     items:
       - id: bulk
         h: 批量操作
-        new: 给主机打标签，按标签筛选，然后在选中的主机上执行命令、升级 agent 或安装插件。关掉网页后任务会继续，当时离线的主机可以之后重试。
+        new: 为主机添加标签并按标签筛选，然后在选中的主机上执行命令、升级 agent 或安装插件。关闭网页后任务继续执行，离线的主机可稍后重试。
         more: '<a href="/docs/hosts/#notes-and-tags">标签</a>、<a href="/docs/hosts/#bulk-actions">批量操作</a>'
         alt: 主机列表，按在线状态和标签 env=prod 筛选
       - id: alerts
         h: 资源用量、故障和告警
-        new: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。所有主机的故障集中在一个列表里：失败的服务、缺失或太旧的备份、缺盘的 RAID 和将要损坏的磁盘。磁盘健康检查还没有在物理磁盘上试过。出现这些故障、新的 SSH 密钥、可疑登录、严重的安全问题，磁盘快满，或者进程因内存不足被杀时，都可以告警。告警可以发到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
+        new: 每台主机每分钟记录一次 CPU、内存、磁盘和网络用量。所有主机的故障集中在一个列表中：失败的服务、缺失或过旧的备份、缺少磁盘的 RAID 和即将损坏的磁盘。磁盘健康检查尚未在物理磁盘上测试。出现上述故障、新的 SSH 密钥、可疑登录、严重安全问题、磁盘空间不足，或进程因内存不足被终止时，均可告警。告警可发送到 Slack、Telegram、Discord、飞书、邮箱、手机或 webhook。
         more: '<a href="/docs/hosts/#usage">资源用量</a>、<a href="/docs/inventory/health/#problems">故障</a>、<a href="/docs/alerts/">告警</a>'
         alt: 接收告警的渠道：Slack、工单系统和飞书
   - h: 安装和扩展
     small:
       - h: 安装
-        p: 服务端是一个可执行文件，自带网页界面和数据库。也可以用 Docker、Docker Compose 或 Helm 运行。
-        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">只想先看看</a>、<a href="/download/">下载</a>'
+        p: 服务端是一个可执行文件，内置网页界面和数据库，也可用 Docker、Docker Compose 或 Helm 运行。
+        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">演示环境</a>、<a href="/download/">下载</a>'
       - h: 支持的系统
-        p: agent 有 Linux、macOS 和 Windows 版，在 {distributions} 个 Linux 发行版上做过测试。
+        p: agent 有 Linux、macOS 和 Windows 版，已在 {distributions} 个 Linux 发行版上测试。
         more: '<a href="/platforms/">各系统支持的功能</a>'
       - h: 插件
-        p: agent 的大部分功能来自签过名的 WebAssembly 插件，插件在沙箱里运行。每个插件都会列出自己使用的命令和路径，不能访问其他的。
+        p: agent 的大部分功能由已签名的 WebAssembly 插件提供，插件在沙箱中运行。每个插件都列出所用的命令和路径，无法访问其他命令和路径。
         more: '<a href="/plugins/">查看插件</a>、<a href="/docs/plugins/users/">安装插件</a>'
       - h: AI 客户端
-        p: Claude Code 等 MCP 客户端可以查看你的主机，权限与所用令牌的用户相同。默认不能执行命令，需要你开启。
+        p: Claude Code 等 MCP 客户端可以查看主机，权限与所用令牌的用户相同。默认不允许执行命令，需手动开启。
         more: '<a href="/docs/mcp/">接入 AI 客户端</a>'

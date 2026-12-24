@@ -2,10 +2,10 @@
 # change the Chinese too, then run "pnpm zh:done". The commands come from
 # docs/install.md, the facts about the containers from
 # deploy/compose/demo/compose.yaml.
-title: Just have a look, Platypus
+title: Demo, Platypus
 description: Start the Platypus server and three demo hosts in Docker containers, look around, and remove everything with one command.
-crumb: Just have a look
-h1: Just have a look
+crumb: Demo
+h1: Demo
 lead: The server and three demo hosts, all of them in containers. Nothing is installed on your computer, and one command removes it all.
 needs: 'You need Docker 28 or later with Docker Compose, about 230 MB of downloads and 500 MB of free memory. All settings are in <a href="{file}">one file</a> that you can read first.'
 start:
@@ -45,7 +45,7 @@ safe:
     - No container has the special rights of root, and none can get them later. Memory, CPU and the number of processes are limited.
   limits:
     h: What this does not protect you from
-    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. If that is too much for you, run this in a virtual machine.
+    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. For stronger isolation, run this in a virtual machine.
   leaves:
     h: What leaves your computer
     p: Docker downloads the images from Docker Hub and ghcr.io. After that we recorded what the containers send, and what the browser asks for while you look around, and nothing went to the internet. The agent on each demo host tries to ask ipify.org and ident.me for its public IP address, and gets no answer.

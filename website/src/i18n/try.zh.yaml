@@ -1,52 +1,52 @@
 # /zh/try/ 的中文文字，键与 try.en.yaml 相同。英文改了以后，先改这里，再运行
 # "pnpm zh:done"。命令来自 docs/install.md，容器的设置见
 # deploy/compose/demo/compose.yaml。
-title: 只想先看看，Platypus
-description: 用 Docker 容器启动 Platypus 服务端和三台演示主机，看完用一条命令全部删除。
-crumb: 只想先看看
-h1: 只想先看看
-lead: 服务端和三台演示主机都在容器里运行，不会在你的电脑上安装任何程序，看完用一条命令就能全部删除。
-needs: '需要 Docker 28 或更新版本（带 Docker Compose），下载约 230 MB，运行时约占 500 MB 内存。所有设置都写在<a href="{file}">一个文件</a>里，可以先看一遍再运行。'
+title: 演示环境，Platypus
+description: 用 Docker 容器启动 Platypus 服务端和三台演示主机，并可用一条命令全部删除。
+crumb: 演示环境
+h1: 演示环境
+lead: 服务端和三台演示主机均在容器中运行，不会在电脑上安装任何程序，可用一条命令全部删除。
+needs: '需要 Docker 28 或更新版本（含 Docker Compose），下载约 230 MB，运行时约占用 500 MB 内存。所有设置均在<a href="{file}">一个文件</a>中，可在运行前查看。'
 start:
   h: 启动
-  p: 在一个空目录里运行下面的命令。在 Windows PowerShell 里，请把 <code>curl</code> 写成 <code>curl.exe</code>。
-  see: 最后几行显示“Started”。镜像下载完以后，几秒钟就能启动。
-  port: '如果 9443 端口已被占用，请打开 <code>compose.yaml</code>，把 <code>127.0.0.1:9443:9443</code> 改成 <code>127.0.0.1:9444:9443</code>，再运行一次 <code>docker compose up -d</code>，访问地址里的端口也换成 9444。'
+  p: 在空目录中运行以下命令。在 Windows PowerShell 中，请将 <code>curl</code> 替换为 <code>curl.exe</code>。
+  see: 最后几行显示“Started”。镜像下载完成后，启动需要几秒钟。
+  port: '如果 9443 端口已被占用，请打开 <code>compose.yaml</code>，将 <code>127.0.0.1:9443:9443</code> 改为 <code>127.0.0.1:9444:9443</code>，重新运行 <code>docker compose up -d</code>，并将访问地址中的端口改为 9444。'
 login:
   h: 登录
-  p: 下面的命令会显示用户名和密码。密码是第一次启动时随机生成的：
-  open: '打开 <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>。服务端使用自己生成的证书，所以浏览器会提示证书不受信任，选择继续访问即可。然后点击 <strong>Get started</strong> 和 <strong>Continue</strong>，输入用户名和密码登录。'
-  see: 有一个名为 Default 的项目，它的 <strong>Hosts</strong> 页面里列出了 web-1、db-1 和 cache-1，三台都在线。
-  own: 页面上的 CPU、内存和磁盘是你自己电脑的数据，因为容器和电脑共用这些资源。容器里没有 systemd，所以服务和日志页面是空的。容器的权限受到限制（见下文），所以在终端里即使是 root，有些操作也会被拒绝。
+  p: 以下命令显示用户名和密码。密码在首次启动时随机生成：
+  open: '打开 <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>。服务端使用自签名证书，因此浏览器会提示证书不受信任，请选择继续访问。然后点击 <strong>Get started</strong> 和 <strong>Continue</strong>，输入用户名和密码登录。'
+  see: 项目列表中有一个名为 Default 的项目，其 <strong>Hosts</strong> 页面列出 web-1、db-1 和 cache-1，三台主机均在线。
+  own: 页面上的 CPU、内存和磁盘数据来自当前电脑，因为容器与电脑共用这些资源。容器中没有 systemd，因此服务和日志页面为空。容器的权限受到限制（见下文），因此终端中的 root 用户也无法执行某些操作。
 look:
-  h: 可以看什么
-  p: '点击一台主机，上方是它的文件，下方会自动打开终端。左边的图标对应其他页面，鼠标移上去会显示名称。在这个演示里，web-1 是一家网店的 Web 服务器，db-1 是它的数据库，cache-1 是它的缓存。里面的配置错误、密码、密钥和名字全部是编造的。'
+  h: 演示内容
+  p: '点击一台主机，上方显示其文件，下方自动打开终端。左侧图标对应其他页面，鼠标悬停时显示名称。在本演示中，web-1 是一家网店的 Web 服务器，db-1 是其数据库，cache-1 是其缓存。其中的配置错误、密码、密钥和名称均为虚构。'
   items:
-    - 'web-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：网店的 <code>.env</code> 里写着 API 密钥，有一个 SSH 私钥所有用户都能读取，命令历史里还留着密码。'
-    - 'db-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：PostgreSQL 的配置允许其他主机不输密码就连接。'
-    - 'cache-1 的 <strong>Security</strong> 页面，点击 <strong>Run scan</strong>：SSH 接受空密码，<code>/usr/local/bin</code> 里的程序任何用户都能替换。'
-    - 'web-1 的 <strong>Cron</strong> 页面：每天夜里的备份任务把数据库密码直接写在了命令里。'
-    - 'cache-1 的 <strong>Users</strong> 页面，切换到 <strong>Sudoers</strong> 标签：用户 deploy 不用输密码就能取得 root 权限。'
-    - '页面顶部导航栏里的 <strong>Security</strong>：把各台主机点击 <strong>Run scan</strong> 得到的结果汇总在一张列表里。'
-  real: 有两类结果不是编造的：sysctl.posture 这一项检查反映的是你电脑的内核设置（使用 Docker Desktop 时，是它的虚拟机的内核设置）；cache-1 上带 setgid 权限的程序是 Ubuntu 镜像自带的。
+    - 'web-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：网店的 <code>.env</code> 中包含 API 密钥，一个 SSH 私钥可被所有用户读取，命令历史中留有密码。'
+    - 'db-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：PostgreSQL 的配置允许其他主机无需密码即可连接。'
+    - 'cache-1 的 <strong>Security</strong> 页面，点击 <strong>Run scan</strong>：SSH 接受空密码，<code>/usr/local/bin</code> 中的程序可被任何用户替换。'
+    - 'web-1 的 <strong>Cron</strong> 页面：每晚执行的备份任务在命令中直接写有数据库密码。'
+    - 'cache-1 的 <strong>Users</strong> 页面，切换到 <strong>Sudoers</strong> 标签：用户 deploy 无需密码即可取得 root 权限。'
+    - '页面顶部导航栏中的 <strong>Security</strong>：在一个列表中汇总各主机点击 <strong>Run scan</strong> 后的结果。'
+  real: 有两类结果并非虚构：检查项 sysctl.posture 反映当前电脑的内核设置（使用 Docker Desktop 时，为其虚拟机的内核设置）；cache-1 上带 setgid 权限的程序是 Ubuntu 镜像自带的。
 end:
   h: 删除
-  p: 在同一个目录里运行下面的命令，会删除容器、网络和所有数据：
-  images: 下载的镜像会保留。如果镜像也要删除，请改用下面这条命令，其他容器正在使用的镜像不会被删除：
-  file: 最后删掉这个目录即可。
+  p: 在同一目录中运行以下命令，删除容器、网络和所有数据：
+  images: 下载的镜像会保留。如需同时删除镜像，请改用以下命令；其他容器正在使用的镜像不会被删除：
+  file: 最后删除该目录。
 safe:
-  h: 这些容器能做什么
+  h: 容器的权限范围
   items:
-    - 网页界面只能从你自己的电脑上打开，除此之外没有开放别的端口。
-    - 容器里看不到你电脑上的任何目录，也控制不了 Docker。
-    - 演示主机只能连接服务端，连不上互联网，也连不上你的电脑和局域网。
-    - 服务端同样连不上互联网，但能连接你电脑上那些对网络开放的程序。
-    - 所有容器都去掉了 root 的特权，运行中也无法再取得；内存、CPU 和进程数量都有上限。
+    - 网页界面只能从当前电脑打开，未开放其他端口。
+    - 容器无法访问电脑上的任何目录，也无法控制 Docker。
+    - 演示主机只能连接服务端，无法连接互联网、当前电脑和局域网。
+    - 服务端同样无法连接互联网，但可以连接当前电脑上对网络开放的程序。
+    - 所有容器均已移除 root 的特权，运行期间也无法重新获得；内存、CPU 和进程数量均有上限。
   limits:
-    h: 哪些风险仍然存在
-    p: 容器和你的电脑共用一个内核（使用 Docker Desktop 时，共用的是它的虚拟机的内核）。如果内核或 Docker 有漏洞，容器里的程序就有可能突破容器的限制。如果不放心，可以在虚拟机里运行。
+    h: 仍然存在的风险
+    p: 容器与当前电脑共用内核（使用 Docker Desktop 时，共用其虚拟机的内核）。如果内核或 Docker 存在漏洞，容器中的程序可能突破容器的限制。如需更强的隔离，可在虚拟机中运行。
   leaves:
-    h: 哪些数据会离开你的电脑
-    p: Docker 会从 Docker Hub 和 ghcr.io 下载镜像。我们记录了启动以后容器发出的数据，以及浏览网页界面时浏览器的请求，没有发现任何数据发往互联网。演示主机上的 agent 会尝试向 ipify.org 和 ident.me 查询自己的公网 IP，但连不上，所以查不到。
-more: '想用 Platypus 管理自己的机器，请看<a href="{quickstart}">快速开始</a>。其他功能和对应的文档见<a href="/features/">功能</a>页。'
-see: 正常情况
+    h: 对外传输的数据
+    p: Docker 从 Docker Hub 和 ghcr.io 下载镜像。测试中记录了启动后容器发出的数据，以及浏览网页界面时浏览器的请求，未发现发往互联网的数据。演示主机上的 agent 会尝试通过 ipify.org 和 ident.me 查询公网 IP，但由于无法连接，查询不会成功。
+more: '管理实际主机的步骤见<a href="{quickstart}">快速开始</a>，其他功能及相应文档见<a href="/features/">功能</a>页。'
+see: 预期结果

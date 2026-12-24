@@ -4,57 +4,57 @@ title: 快速开始，Platypus
 description: 在 Linux、macOS、Windows、Docker 或 Kubernetes 上安装 Platypus 服务端，创建管理员，添加第一台主机。
 crumb: 快速开始
 h1: 快速开始
-lead: 从安装服务端到添加第一台主机，按顺序做下面三步。
-see: 正常情况
+lead: 按以下三个步骤安装服务端、创建管理员并添加主机。
+see: 预期结果
 look:
-  h: 只想先看看？
-  p: 服务端和三台演示主机都在容器里运行，看完用一条命令就能全部删除。
-  link: 用容器看看
+  h: 演示环境
+  p: 服务端和三台演示主机均在容器中运行，可用一条命令全部删除。
+  link: 在容器中运行演示
 start:
   h: 安装并启动服务端
-  choose: 请按运行服务端的那台机器来选，它不一定是你现在用的这台电脑。如果那台机器上有 Docker 或 Kubernetes，也可以选 Docker、Docker Compose 或 Helm。
-  label: 服务端运行在哪里
-  yours: 你的系统
-  name: 请把 <code>platypus.example.com</code> 换成服务器的域名或 IP 地址，浏览器和主机都要通过它连接服务端。
+  choose: 请选择运行服务端的机器所用的系统，该机器不一定是当前这台电脑。如果其中已有 Docker 或 Kubernetes，也可以选择 Docker、Docker Compose 或 Helm。
+  label: 服务端的运行环境
+  yours: 当前系统
+  name: 请把 <code>platypus.example.com</code> 替换为服务器的域名或 IP 地址，浏览器和主机都通过该地址连接服务端。
   file:
-    install: 安装程序。脚本会把程序放到 <code>/usr/local/bin</code>，可能会要求输入密码。
-    run: 启动服务端。数据保存在当前目录下新建的 <code>data</code> 文件夹里。
-    see: 终端里显示“Platypus is running”，下面有一个链接。关闭终端后，服务端也会停止。
-    service: '在 Linux 上也可以<a href="/zh/docs/install/#one-file">作为系统服务运行</a>。'
-  macos: 目前还没有在 macOS 上的测试记录。
+    install: 安装程序。脚本将程序安装到 <code>/usr/local/bin</code>，可能要求输入密码。
+    run: 启动服务端。数据保存在当前目录下新建的 <code>data</code> 文件夹中。
+    see: 终端显示“Platypus is running”，下方有一个链接。关闭终端后，服务端随之停止。
+    service: '在 Linux 上也可<a href="/zh/docs/install/#one-file">作为系统服务运行</a>。'
+  macos: 目前尚无 macOS 上的测试记录。
   windows:
-    get: 下载 {amd64}。如果电脑是 ARM 处理器，请下载 {arm64}，并把下面命令里的文件名换成它。
-    run: 在文件所在的文件夹里打开 PowerShell，启动服务端。数据保存在这里新建的 <code>data</code> 文件夹里。
-    untested: 目前还没有在 Windows 上的测试记录。
+    get: 下载 {amd64}。ARM 处理器的电脑请下载 {arm64}，并相应修改下面命令中的文件名。
+    run: 在文件所在的文件夹中打开 PowerShell，启动服务端。数据保存在该处新建的 <code>data</code> 文件夹中。
+    untested: 目前尚无 Windows 上的测试记录。
   docker:
-    see: Docker 会输出新容器的 ID，几秒后服务端就可以访问了。
+    see: Docker 输出新容器的 ID，几秒后即可访问服务端。
   compose:
-    folder: 在一个空目录里运行：
+    folder: 在空目录中运行：
     see: 最后一行显示“Healthy”。
   helm:
-    needs: 需要 <code>helm</code>（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群。
-    see: 'Helm 显示“STATUS: deployed”。然后用 <code>kubectl -n platypus get service platypus</code> 查看服务的地址，让域名指向它。'
+    needs: 需要 <code>helm</code>（3.14 或更新版本）、默认的 StorageClass，以及能为 LoadBalancer 分配地址的集群。
+    see: 'Helm 显示“STATUS: deployed”。然后用 <code>kubectl -n platypus get service platypus</code> 查看服务的地址，并将域名指向该地址。'
 admin:
   h: 创建管理员
-  file: 在浏览器里打开终端中显示的链接。链接里 <code>#bootstrap=</code> 后面的部分是密钥，稍后要用。
-  open: 在浏览器里打开 <code>https://platypus.example.com:9443</code>（换成你自己的域名或地址）。下面的命令会显示密钥，稍后要用：
-  form: 服务端使用自己生成的证书，所以浏览器会提示证书不受信任，选择继续访问即可。页面会先让你确认服务器地址（已经填好），然后让你粘贴密钥，并设置管理员的用户名和密码。
-  see: 自动登录，并看到一个名为 Default 的项目。
+  file: 在浏览器中打开终端显示的链接。链接中 <code>#bootstrap=</code> 之后的部分是密钥，后续步骤需要使用。
+  open: 在浏览器中打开 <code>https://platypus.example.com:9443</code>（替换为实际的域名或地址）。以下命令显示密钥，后续步骤需要使用：
+  form: 服务端使用自签名证书，因此浏览器会提示证书不受信任，请选择继续访问。然后在页面上确认服务器地址（已自动填写），粘贴密钥，并设置管理员的用户名和密码。
+  see: 自动登录，并显示名为 Default 的项目。
 host:
   h: 添加主机
   enroll: 打开项目，进入 <strong>Hosts</strong> 页面，点击 <strong>Enroll agent</strong>，选择主机的系统，再点击 <strong>Generate</strong>。
-  run: 页面上会出现一条安装命令，在要添加的主机上运行它。这条命令是临时生成的，几分钟内有效，只能用一次，所以这里没有可以复制的命令。主机要能访问服务端的 9443 端口。
-  see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 里，等待批准。点击 <strong>1 pending</strong>，再点击 <strong>Approve</strong>，就可以打开它的终端了。
-  own: "只添加你自己的或你有权管理的主机，并限制谁能访问服务端：控制了服务端，就能控制所有主机。"
+  run: 页面显示一条安装命令，请在要添加的主机上运行。该命令临时生成，仅在几分钟内有效且只能使用一次，因此本页不提供可复制的命令。主机必须能够访问服务端的 9443 端口。
+  see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 页面，等待批准。点击 <strong>1 pending</strong>，再点击 <strong>Approve</strong>，即可打开该主机的终端。
+  own: "请只添加自有或已获授权管理的主机，并限制服务端的访问范围：控制服务端即可控制所有主机。"
   guest:
-    h: 手头没有合适的机器，或者还不放心？
-    p: 可以在任何一台装了 Docker 的机器上，用一个容器当作主机。下面的命令会打开容器里的 shell，把服务端给出的安装命令粘贴进去运行即可。输入 <code>exit</code> 退出后，容器会自动删除。
-    after: 如果安装命令里的地址是 <code>localhost</code>，容器是连不上的，请先用 <code>--external-addr</code> 或环境变量 <code>PLATYPUS_EXTERNAL_ADDR</code> 把服务端的地址设为那台机器的 IP 地址。容器删除后，这台主机仍在列表里，显示为离线；打开它，点击右上角的 <strong>Archive host</strong> 就能移出列表。
+    h: 使用容器作为主机
+    p: 没有合适的机器时，可在任意一台装有 Docker 的机器上使用容器作为主机。以下命令打开容器中的 shell，请在其中粘贴并运行服务端给出的安装命令。输入 <code>exit</code> 退出后，容器自动删除。
+    after: 如果安装命令中的地址是 <code>localhost</code>，容器无法连接，请先用 <code>--external-addr</code> 或环境变量 <code>PLATYPUS_EXTERNAL_ADDR</code> 将服务端的地址设为所在机器的 IP 地址。容器删除后，该主机仍保留在列表中，显示为离线；打开主机页面，点击右上角的 <strong>Archive host</strong> 即可将其移出列表。
 more:
   h: 详细说明和问题反馈
   items:
-    - '<a href="/zh/docs/install/">安装</a>：每种安装方式的数据和密钥放在哪里，怎样升级和卸载。'
-    - '<a href="/zh/docs/quickstart/">单个文件的详细说明</a>：服务端启动时会创建什么，怎样作为系统服务运行，服务端访问不了 GitHub 时怎么办。'
-    - '<a href="/platforms/">兼容性</a>：支持哪些系统、处理器和版本，以及测试过哪些。'
+    - '<a href="/zh/docs/install/">安装</a>：各安装方式的数据和密钥位置，以及升级和卸载方法。'
+    - '<a href="/zh/docs/quickstart/">单个文件的详细说明</a>：服务端启动时创建的内容、作为系统服务运行的方法，以及服务端无法访问 GitHub 时的处理方法。'
+    - '<a href="/platforms/">兼容性</a>：支持的系统、处理器和版本，以及测试情况。'
     - '<a href="/zh/download/">下载</a>：全部程序，附 sha256 和签名。'
-    - '遇到问题时，可以先在 <a href="{repository}/issues">GitHub 的 issue</a> 里搜索，没有找到再新建一个。'
+    - '遇到问题时，请先搜索 <a href="{repository}/issues">GitHub issue</a>，没有相关内容时再新建。'
