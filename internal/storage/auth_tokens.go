@@ -192,10 +192,36 @@ func (r *AuthTokenRepo) ListPATsForUser(ctx context.Context, userID string, incl
 // the DB will reject any inconsistency, but a Go-side check gives the
 // caller a precise error message instead of a generic CHECK failure.
 func (r *AuthTokenRepo) CreateSession(ctx context.Context, s *UserSession) error {
+	return insertSession(ctx, r.db, s)
+}
+
+// CreateSessionIf is CreateSession for a user who has signed in with the
+// password of this hash, or ErrPasswordChanged: a new password ends the
+// sessions there are, and would miss this one.
+func (r *AuthTokenRepo) CreateSessionIf(ctx context.Context, s *UserSession, passwordHash string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	same, err := txCount(ctx, tx, `SELECT COUNT(*) FROM users WHERE id = ? AND password_hash = ?`, s.UserID, passwordHash)
+	if err != nil {
+		return err
+	}
+	if same == 0 {
+		return ErrPasswordChanged
+	}
+	if err := insertSession(ctx, tx, s); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func insertSession(ctx context.Context, db execer, s *UserSession) error {
 	if err := validateSession(s); err != nil {
 		return err
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := db.ExecContext(ctx, `
 		INSERT INTO auth_tokens (
 			token_id, kind, secret_hash, user_id,
 			user_agent,

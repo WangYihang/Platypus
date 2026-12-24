@@ -157,6 +157,23 @@ func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) erro
 	return r.UpdatePasswordHashIf(ctx, id, hash, nil)
 }
 
+// ErrPasswordChanged says that the user has another password by now.
+var ErrPasswordChanged = errors.New("storage: the password has changed")
+
+// ReplacePasswordHash is UpdatePasswordHash while the user still has the old
+// one, or ErrPasswordChanged.
+func (r *UserRepo) ReplacePasswordHash(ctx context.Context, id, old, hash string) error {
+	res, err := checkedExec(ctx, r.db, `UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, hash, id, old)
+	if err != nil {
+		return err
+	}
+	err = expectOneRow(res)
+	if errors.Is(err, ErrNotFound) {
+		return ErrPasswordChanged
+	}
+	return err
+}
+
 // UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
 func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, check RoleCheck) error {
 	tx, err := checkedTx(ctx, r.db)

@@ -50,3 +50,26 @@ func TestAWriteHoldsItsSession(t *testing.T) {
 		t.Errorf("it was written: %v", err)
 	}
 }
+
+// A sign-in or a change that was checked against a password which has been
+// replaced since does nothing.
+func TestTheCheckedPasswordIsStillTheOne(t *testing.T) {
+	db, ctx := newTestDB(t), t.Context()
+	u := seedUser(t, db, "somebody", user.RoleViewer)
+	old := u.PasswordHash
+	if err := db.AuthTokens().CreateSessionIf(ctx, sessionRow("ses_1", u.ID), old); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Users().ReplacePasswordHash(ctx, u.ID, old, "second"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AuthTokens().CreateSessionIf(ctx, sessionRow("ses_2", u.ID), old); !errors.Is(err, storage.ErrPasswordChanged) {
+		t.Errorf("sign in with the old one: %v", err)
+	}
+	if err := db.Users().ReplacePasswordHash(ctx, u.ID, old, "third"); !errors.Is(err, storage.ErrPasswordChanged) {
+		t.Errorf("replace the old one: %v", err)
+	}
+	if now, err := db.Users().GetByID(ctx, u.ID); err != nil || now.PasswordHash != "second" {
+		t.Errorf("%v %v", now, err)
+	}
+}
