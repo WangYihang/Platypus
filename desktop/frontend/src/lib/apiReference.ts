@@ -109,8 +109,9 @@ const JSON_TYPE = "application/json";
 const PLACES: readonly string[] = ["path", "query", "header"];
 const METHODS = ["get", "post", "put", "patch", "delete", "head"];
 
-/** Lines end where the source code wraps them; an empty line is a new paragraph. */
-const prose = (text = "") => text.trim().split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, " ")).join("\n\n");
+/** Lines end where the source code wraps them; an empty line is a new paragraph.
+ *  The number of an issue is for those who read the code. */
+const prose = (text = "") => text.replace(/\s\(#\d+\)/g, "").trim().split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, " ")).join("\n\n");
 
 /** The definition behind a reference, and what is said next to the reference. */
 function resolve(spec: Spec, schema: Schema): Schema {

@@ -302,8 +302,7 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Description holds limit hosts (default 50, at most 200); pass next_cursor
 // @Description back as cursor for the next page (absent on the last page), with the
 // @Description same filters and order.
-// @Description total counts the matching hosts over all pages. Before #518
-// @Description this route returned every host in one response.
+// @Description total counts the matching hosts over all pages.
 // @Description Repeat tag to filter: tag=key keeps hosts
 // @Description with that tag (any value), tag=key=value those with exactly that
 // @Description value; several tags mean all of them. Keys and values match as

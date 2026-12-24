@@ -18,6 +18,7 @@
     }
   },
   "files": [
+    "../desktop/frontend/src/lib/apiReference.ts",
     "../desktop/frontend/src/lib/capabilityData.ts",
     "../desktop/frontend/src/lib/cssValue.ts",
     "../desktop/frontend/src/lib/docsLinks.ts",

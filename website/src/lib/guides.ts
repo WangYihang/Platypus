@@ -36,6 +36,14 @@ export const hash = (text: string) => createHash("sha256").update(text.replace(/
 export const rootOf = (v: Version) => (v.tag ? path.join(WEB, ".versions", v.tag) : REPO);
 export const has = (v: Version, file: string) => published.has(file) && existsSync(path.join(rootOf(v), "docs", file));
 
+/** From the first version on whose API description has groups: older ones lack most that a page shows. */
+export const hasReference = (v: Version) => {
+    const file = path.join(rootOf(v), "docs/swagger.json");
+    return existsSync(file) && "tags" in JSON.parse(read(file));
+};
+const REFERENCE = "api-reference";
+export const referenceUrl = (v: Version, group?: string) => `/${v.path}/${REFERENCE}/${group ? `${group}/` : ""}`;
+
 /** The files in docs/zh of a version, by their path below it. The first releases have none. */
 export function translatedIn(v: Version): string[] {
     const dir = path.join(rootOf(v), "docs/zh");

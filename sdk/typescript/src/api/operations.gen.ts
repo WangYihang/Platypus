@@ -1882,8 +1882,7 @@ export class Operations {
      * holds limit hosts (default 50, at most 200); pass next_cursor
      * back as cursor for the next page (absent on the last page), with the
      * same filters and order.
-     * total counts the matching hosts over all pages. Before #518
-     * this route returned every host in one response.
+     * total counts the matching hosts over all pages.
      * Repeat tag to filter: tag=key keeps hosts
      * with that tag (any value), tag=key=value those with exactly that
      * value; several tags mean all of them. Keys and values match as

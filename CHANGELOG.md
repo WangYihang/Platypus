@@ -25,6 +25,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the downloads. New alert rule `vulnerability_new`,
   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
   `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+  website: every route with its parameters, answers, errors, the permission it
+  needs, whether a token may call it, and an example with curl, the SDKs and
+  `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml) (#663).
 - (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
   same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
