@@ -242,7 +242,7 @@ func (r *AuthTokenRepo) ListSessionsForUser(ctx context.Context, userID string) 
 }
 
 // RevokeAllSessionsForUser ends all sessions of a user and returns how many.
-// Other tokens of the user stay valid.
+// Other tokens of the user stay valid. byUser is empty for a command on the server.
 func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, byUser, reason string, at time.Time) (int, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE auth_tokens
@@ -250,7 +250,7 @@ func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, by
 		 WHERE kind = 'user_session'
 		   AND user_id = ?
 		   AND revoked_at IS NULL`,
-		at.UTC(), byUser, nullableString(reason), userID)
+		at.UTC(), nullableString(byUser), nullableString(reason), userID)
 	if err != nil {
 		return 0, err
 	}

@@ -13,8 +13,8 @@ export default function QRCode({ text, label }: { text: string; label: string })
             shapeRendering="crispEdges"
             className="size-50 shrink-0 rounded-md"
         >
-            <rect width={size} height={size} fill="#fff" />
-            <path d={dark.join("")} fill="#000" />
+            <rect width={size} height={size} className="fill-qr-light" />
+            <path d={dark.join("")} className="fill-qr-dark" />
         </svg>
     );
 }

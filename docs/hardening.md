@@ -49,6 +49,11 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
 - **Somebody lost the phone and the codes**: an administrator removes the
   second factor under **Admin → Users**. Make sure who is asking, for example
   by calling them.
+- **The last administrator lost them**: run
+  `platypus-server user remove-second-factor NAME` on the server, with its
+  configuration and account, for example after
+  `docker compose exec platypus-server`. The server can keep running. It ends
+  the sessions of that user, within 30 seconds.
 - **Access tokens are not affected**, also where it is required. Look through
   them when you turn it on: a token still works without a code.
 - **The clocks** of the server and the phones must agree to about 30 seconds.
