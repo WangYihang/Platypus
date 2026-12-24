@@ -142,19 +142,22 @@ func TestBackupFromTheWebUI(t *testing.T) {
 func (s *accessServer) noPasswords(t *testing.T) {
 	t.Helper()
 	var rows []string
-	for len(rows) < 6 { // the log is written in the background
+	for len(rows) < 7 { // the log is written in the background
 		all, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Categories: []string{storage.CategoryAdmin}, Limit: 50})
 		must(t, err)
 		rows = nil
 		for _, a := range all {
-			rows = append(rows, a.Action+" "+a.Outcome+" "+a.Meta+a.Error)
+			rows = append(rows, strings.Join([]string{a.Action, a.Outcome, a.ActorIP, a.Meta, a.Error}, " "))
 		}
 	}
 	log := strings.Join(rows, "\n")
-	for _, want := range []string{"backup.start success", "backup.start denied", "backup.done success", "backup.download denied", "backup.download success"} {
+	for _, want := range []string{"backup.start success", "backup.start denied", "backup.done success", "backup.link denied", "backup.link success", "backup.download success 192.0.2.1"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("no row %q in\n%s", want, log)
 		}
+	}
+	if n := strings.Count(log, "backup.download"); n != 1 {
+		t.Errorf("%d rows for the downloads from one address", n)
 	}
 	files, err := filepath.Glob(filepath.Join(s.dir, "*"))
 	must(t, err)

@@ -32,7 +32,8 @@ type backupLink struct {
 	caller Caller
 	jobID  string
 	usedAt time.Time
-	open   int // downloads that run
+	open   int    // downloads that run
+	ip     string // of the last download
 	// sent is how much of the start of the file went out, over all downloads.
 	sent int64
 }
@@ -72,18 +73,20 @@ func (b *ServerBackups) prune() {
 	})
 }
 
-// use counts a download on a link; the caller calls done with what it sent, and
-// is told how much of the start of the file went out so far.
-func (b *ServerBackups) use(key string) (jobID string, done func(from, to int64) int64, err error) {
+// use counts a download on a link from an address, which is another than the one
+// before when moved. The caller calls done with what it sent, and is told how
+// much of the start of the file went out so far.
+func (b *ServerBackups) use(key, ip string) (jobID string, moved bool, done func(from, to int64) int64, err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.prune()
 	l := b.links[key]
 	if l == nil {
-		return "", nil, errNoBackupLink()
+		return "", false, nil, errNoBackupLink()
 	}
 	l.open++
-	return l.jobID, func(from, to int64) int64 {
+	moved, l.ip = l.ip != ip, ip
+	return l.jobID, moved, func(from, to int64) int64 {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		l.open--

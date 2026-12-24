@@ -91,11 +91,11 @@ func (s *Service) registerServerBackups() {
 		Name: "delete_backup", Action: authz.BackUpServer, SideEffect: Destructive, Audit: audit("backup.delete"),
 	}, s.deleteBackup)
 	s.LinkBackup = define(s, Spec{
-		Name: "link_backup", Action: authz.BackUpServer, SideEffect: Additive, Audit: audit("backup.download"),
+		Name: "link_backup", Action: authz.BackUpServer, SideEffect: Additive, Audit: audit("backup.link"),
 	}, s.linkBackup)
-	failed := audit("backup.download")
-	failed.FailuresOnly = true // the link has the row, and a browser may ask for many parts
-	s.OpenBackupDownload = define(s, Spec{Name: "open_backup_download", Action: authz.BackUpServer, Audit: failed}, s.openBackupDownload)
+	s.OpenBackupDownload = define(s, Spec{
+		Name: "open_backup_download", Action: authz.BackUpServer, Audit: audit("backup.download"),
+	}, s.openBackupDownload)
 }
 
 func (s *Service) needBackups() (*ServerBackups, error) {
@@ -184,7 +184,7 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 	if err != nil {
 		return nil, err
 	}
-	jobID, done, err := b.use(req.Key)
+	jobID, moved, done, err := b.use(req.Key, c.Caller.IP)
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +192,10 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 	if err != nil {
 		done(0, 0)
 		return nil, serverBackupError(err)
+	}
+	c.setTarget("server_backup", jobID, "")
+	if !moved {
+		c.skipAudit() // a browser may ask for many parts
 	}
 	caller, action, res := *c.Caller, c.Spec.Action, c.Resource
 	access := &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
