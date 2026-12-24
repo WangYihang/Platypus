@@ -1,6 +1,7 @@
 import { runBackup } from "./backup";
 import { changed } from "./changes";
 import { hash, hex } from "./random";
+import { BACKUP_AT, BACKUP_TAKES, type Rhythm, rhythm } from "./rhythm";
 import { DAY, MB, OPENED, ago, now } from "./time";
 import type { Disk } from "./tree";
 import { Tree } from "./tree";
@@ -98,6 +99,8 @@ export interface Facts {
 
 const KERNEL_MEMORY = 310 * MB;
 
+const NIGHTLY_JOB = new Set(["files", "db"]);
+
 export class Host {
     readonly files: Tree;
     readonly services: Service[] = [];
@@ -109,11 +112,14 @@ export class Host {
     private readonly shells = new Map<number, Process>();
     private lastPid = 2100;
 
+    private readonly rhythm: Rhythm;
+
     constructor(
         readonly facts: Facts,
         disks: Disk[],
         readonly seed: number,
     ) {
+        this.rhythm = rhythm(seed, facts.role, facts.place.timezone);
         this.files = new Tree(disks);
         this.tags = [
             { key: "env", value: facts.env },
@@ -229,28 +235,29 @@ export class Host {
         changed();
     }
 
-    /** How busy the host is at a time, about 1 on average: by day more, and never quite even. */
-    activity(at = now()): number {
-        const minute = Math.floor(at / 60);
-        const noise = (step: number) => {
-            const [from, part] = [Math.floor(minute / step), (minute % step) / step];
-            return hash(this.seed, step, from) * (1 - part) + hash(this.seed, step, from + 1) * part;
-        };
-        const day = 1 + 0.35 * Math.sin(((at / 3600 - 8) / 24) * 2 * Math.PI);
-        return day * (0.6 + 0.35 * noise(45) + 0.25 * noise(7) + 0.2 * noise(1));
+    /** How busy the host is at a time, about 1 on average. */
+    activity = (at = now()): number => this.rhythm.visits(at);
+
+    /** From 0 to 1, how hard the nightly backup is at work. The one that failed ended at once. */
+    backingUp(at = now()): number {
+        const since = (at % DAY) - BACKUP_AT;
+        if (!NIGHTLY_JOB.has(this.facts.role) || since < 0 || since > BACKUP_TAKES) return 0;
+        const failed = this.facts.role === "files" && OPENED - at < DAY;
+        return failed ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
     }
 
     /** In percent of all cores. */
     cpuPercent(at = now()): number {
         const cores = this.processes().reduce((sum, p) => sum + p.cpu, 0) / this.facts.cores;
-        return Math.min(100, 0.8 + cores * this.activity(at));
+        return Math.min(100, 0.8 + cores * this.activity(at) + 5 * this.rhythm.hourly(at) + (55 / this.facts.cores) * this.backingUp(at));
     }
 
     memoryUsed(at = now()): number {
         const used = KERNEL_MEMORY + this.processes().reduce((sum, p) => sum + p.memory, 0);
-        // The past had a little less or more; now it is what the processes add up to.
-        const drift = 1 + 0.04 * Math.sin(at / 9000 + this.seed) * Math.min(1, Math.max(0, OPENED - at) / 3600);
-        return Math.min(this.facts.memory, used * drift);
+        // The past had less or more, as there was more to do; now it is what the processes add up to.
+        const past = Math.min(1, Math.max(0, OPENED - at) / (3 * 3600));
+        const slow = [0, 1, 2, 3].reduce((sum, i) => sum + this.activity(at - i * 900), 0) / 4;
+        return Math.min(this.facts.memory, used * (1 + past * (0.035 * Math.min(2.5, slow) - 0.05)));
     }
 
     load(at = now()): number {

@@ -20,8 +20,8 @@ function found(host: Host): Found[] {
     const usage = full.map(({ disk, percent }): Found => {
         const values = { disk: disk.mountpoint, percent: percent.toFixed(0) };
         // As the curve of the disk has it.
-        const over = host.files.usedAt(disk, OPENED) - (disk.total * LIMIT) / 100;
-        const since = Math.round(OPENED - Math.max(0, (over / disk.dailyGrowth) * DAY)) + 15 * MINUTE;
+        let since = OPENED;
+        while (OPENED - since < 90 * DAY && host.files.usedAt(disk, since) >= (disk.total * LIMIT) / 100) since -= 15 * MINUTE;
         return {
             host, since, id: `alert-usage-${host.facts.name}-${disk.mountpoint}`, kind: "usage_high", rule_name: "High usage", severity: "high", title: `Disk ${values.disk} is ${values.percent}% full`,
             detail: `At ${LIMIT}% or more for 15 min, up to ${time(since)}.`,

@@ -23,6 +23,16 @@ const replace: Plugin = {
     },
 };
 
+/** A frame without an origin may not load modules, but it may load one plain script. */
+const plainScript: Plugin = {
+    name: "demo-plain-script",
+    transformIndexHtml: {
+        order: "post",
+        handler: (html) => html.replace('<script type="module" crossorigin', "<script defer").replace('rel="stylesheet" crossorigin', 'rel="stylesheet"'),
+    },
+};
+const ONE_FILE = { assetsInlineLimit: Infinity, cssCodeSplit: false };
+
 const asIndex: Plugin = {
     name: "demo-index",
     enforce: "post",
@@ -32,13 +42,21 @@ const asIndex: Plugin = {
     },
 };
 
+// With --mode one-file it is one script, for a sandboxed frame on a server without CORS headers.
 // The web UI on made-up data, as static files for any folder: see demo/README.md.
 export default defineConfig((env) => {
+    const oneFile = env.mode === "one-file";
     const { build, plugins: _, ...product } = web({ ...env, mode: "web" });
     return mergeConfig(product, {
         base: "./",
-        plugins: [replace, ...(web({ ...env, mode: "web" }).plugins ?? []).filter((p) => !(p && "name" in p && p.name === "size-limits")), asIndex],
+        plugins: [replace, ...(web({ ...env, mode: "web" }).plugins ?? []).filter((p) => !(p && "name" in p && p.name === "size-limits")), asIndex, oneFile && plainScript],
         // The polyfill for old browsers fetches, which the demo's page does not allow.
-        build: { ...build, outDir: "dist-demo", modulePreload: { polyfill: false }, rolldownOptions: { ...build?.rolldownOptions, input: at("demo.html") } },
+        build: {
+            ...build,
+            ...(oneFile && ONE_FILE),
+            outDir: "dist-demo",
+            modulePreload: { polyfill: false },
+            rolldownOptions: { ...build?.rolldownOptions, input: at("demo.html"), ...(oneFile && { output: { format: "iife", codeSplitting: false } }) },
+        },
     });
 });
