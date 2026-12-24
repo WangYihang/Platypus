@@ -81,13 +81,6 @@ func (r *SecondFactorRepo) Users(ctx context.Context) (map[string]bool, error) {
 	return out, rows.Err()
 }
 
-// Unlock ends the count and the lock of wrong codes. Not for the user's own
-// password change: whoever knows the password could then guess without a limit.
-func (r *SecondFactorRepo) Unlock(ctx context.Context, userID string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE user_totp SET failures = 0, locked_until_ms = 0 WHERE user_id = ?`, userID)
-	return err
-}
-
 // SecondFactorTx is the second factor of one user within a transaction.
 type SecondFactorTx struct {
 	// Current is nil if the user has none.

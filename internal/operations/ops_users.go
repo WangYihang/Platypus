@@ -365,10 +365,6 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string)
 	c.setMeta("sessions_revoked", sessions)
 	c.setMeta("tokens_revoked", len(pats))
 	s.userChanged(id)
-	// The wrong codes were guessed with the old password.
-	if err := s.db.SecondFactors().Unlock(ctx, id); err != nil {
-		return &Error{Kind: apierror.CodeInternal, Msg: "unlock the second factor", Err: err}
-	}
 	return nil
 }
 

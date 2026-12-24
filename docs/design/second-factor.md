@@ -98,9 +98,10 @@ each user, whatever the address, in the row of the second factor:
 - Reading the row, comparing and writing are one write transaction. These run
   one after the other, also over several replicas, so parallel guesses and the
   same code twice at once do not get through.
-- A recovery code works during the lock. A reset of the password by an
-  administrator ends it. A change by the user does not: whoever has the
-  password could change it after every five guesses.
+- A recovery code works during the lock. The lock ends with time, with a
+  recovery code, or when an administrator removes the second factor. No new
+  password ends it, whoever sets it: they could set one after every five
+  guesses.
 - After signing in, the page says "4 wrong codes since your last sign-in.
   Somebody may know your password", with a link to change it.
 
@@ -298,8 +299,8 @@ service may draw it.
 - The same code twice, also at the same moment and on two replicas: one
   session.
 - Parallel wrong codes count each; the lock grows, survives a restart, and
-  ends with a right code or a reset by an administrator, not with one's own
-  password change. A recovery code works during it.
+  ends with a right code, not with a new password by the user or an
+  administrator. A recovery code works during it, and ends it.
 - A recovery code works once; new ones end the old ones.
 - `internal/server/access`: every route, WebSocket and MCP tool with a session
   that must set up first is refused, but for setup and signing out. A token of

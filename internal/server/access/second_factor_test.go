@@ -412,7 +412,7 @@ func TestWrongCodesLock(t *testing.T) {
 	if a := u.login(u.code(0)); a.RetryAfter != "60" {
 		t.Errorf("after six: %s, %s", a, a.RetryAfter)
 	}
-	// Else whoever knows the password guesses without a limit.
+	// No new password ends it, else whoever can set one guesses without a limit.
 	pw := "li-has-a-new-Passw0rd"
 	if a := u.send(http.MethodPatch, "/auth/password", u.session, map[string]string{"old_password": u.pw, "new_password": pw}); a.Status != http.StatusNoContent {
 		t.Fatal(a)
@@ -424,8 +424,8 @@ func TestWrongCodesLock(t *testing.T) {
 	if a := u.send(http.MethodPatch, "/users/"+u.id(), u.sessionOf(t, u.root.ID), map[string]string{"password": pw}); a.Status != http.StatusOK {
 		t.Fatal(a)
 	}
-	if a := u.login(u.code(0)); a.Status != http.StatusOK {
-		t.Errorf("a reset by an administrator does not end the lock: %s", a)
+	if a := u.login(u.code(0)); !a.is(429, "rate_limited", "locked") {
+		t.Errorf("a reset by an administrator ends the lock: %s", a)
 	}
 }
 
