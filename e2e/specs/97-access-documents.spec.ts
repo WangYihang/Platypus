@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { loginAsAdmin } from "../fixtures/auth";
-import { backendURL } from "../fixtures/env";
+import { ADMIN_PASSWORD, ADMIN_USERNAME, backendURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 
 // Roles and tokens, as a form and as JSON, against the real server.
@@ -68,4 +68,30 @@ test("a role pasted as JSON, with its mistakes in their lines", async ({ page })
     await expect(page.getByRole("listitem").filter({ hasText: "files:delete" }).getByLabel("Removed")).toBeVisible();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText("Role updated")).toBeVisible();
+});
+
+test("a link that fills in the form, opened before signing in", async ({ page, context }) => {
+    await page.goto("/account/tokens/new");
+    await page.getByLabel("Name", { exact: true }).fill("watch");
+    await page.getByRole("radio", { name: "Monitoring" }).click();
+    await page.getByRole("radio", { name: "Every project" }).click();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.getByRole("button", { name: "Copy a link to this form" }).click();
+    const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+    expect(link.origin).toBe(backendURL);
+
+    await page.evaluate(() => localStorage.removeItem("platypus.sessions"));
+    // A new document, as from a mail: only the part after # differs otherwise.
+    await page.goto("about:blank");
+    await page.goto(link.pathname + link.hash);
+    await expect(page).toHaveURL(/\/login/);
+    await page.getByLabel("Username", { exact: true }).fill(ADMIN_USERNAME);
+    await page.getByLabel("Password", { exact: true }).fill(ADMIN_PASSWORD);
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
+    await expect(page.getByText("A link filled in this form")).toBeVisible();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("watch");
+    await expect(page.getByRole("radio", { name: "Monitoring" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Every project" })).not.toBeChecked();
+    await expect(page.getByText("Still missing: the projects.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Issue token" })).toBeDisabled();
 });

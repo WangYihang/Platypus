@@ -1,31 +1,32 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
-import Field from "@/components/Field";
-import NumberInput from "@/components/NumberInput";
 import StateView from "@/components/StateView";
-import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import { changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
 import { ACCESS_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
-import AccessEditor from "@/pages/access/AccessEditor";
+import AccessEditor, { type Change } from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_TOKEN, writeDocument } from "@/pages/access/document";
-import { asDay, dayIn } from "@/pages/access/Summary";
+import { asDay } from "@/pages/access/Summary";
 import { type AccessData, useAccessData } from "@/pages/access/useAccessData";
 
 import IssuedAccountPATDialog from "../IssuedAccountPATDialog";
 import { TOKENS_PATH } from "./paths";
-import ProjectsField from "./ProjectsField";
+import { LinkNotice, ShareLink } from "./LinkParts";
+import TemplateCard from "./TemplateCard";
+import TokenFields from "./TokenFields";
+import { documentFromLink } from "./tokenLink";
 
 // TokenPage makes a token, or changes the one in the address.
 export default function TokenPage() {
     const { tokenID } = useParams();
+    const { hash } = useLocation();
     const { data, error, retry } = useAccessData("token");
     if (!data) return <StateView state="loading" error={error} onRetry={retry} />;
-    return tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken data={data} />;
+    return tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken key={hash} data={data} link={hash} />;
 }
 
 function useCommon(data: AccessData) {
@@ -35,23 +36,29 @@ function useCommon(data: AccessData) {
         data,
         back: { to: TOKENS_PATH, label: t("account:tokens.title") },
         docsURL: ACCESS_JSON_DOCS_URL,
-        fields: (doc: AccessDocument, change: (part: Partial<AccessDocument>) => void) => (
+        fields: (doc: AccessDocument, change: Change) => (
             <TokenFields doc={doc} change={change} data={data} />
         ),
     };
 }
 
-function NewToken({ data }: { data: AccessData }) {
+function NewToken({ data, link }: { data: AccessData; link: string }) {
     const t = useT();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     // The secret is in this state only, and gone with the page.
     const [issued, setIssued] = useState<IssueAccountPATResponse | null>(null);
+    const linked = link ? documentFromLink(link, data.all) : undefined;
     return (
         <>
             <AccessEditor
                 {...useCommon(data)}
-                start={writeDocument(NEW_TOKEN)}
+                start={writeDocument(linked ?? NEW_TOKEN)}
+                notice={linked !== undefined && <LinkNotice filled={linked !== null} />}
+                before={(doc, change) => (
+                    <TemplateCard data={data} permissions={doc.permissions} onChange={(permissions) => change({ permissions })} />
+                )}
+                extra={(doc) => doc.permissions.length > 0 && <ShareLink doc={doc} />}
                 title={t("account:tokens.new.title")}
                 subtitle={t("account:tokens.new.subtitle")}
                 saveLabel={t("account:tokens.issue")}
@@ -96,41 +103,5 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
             }}
             reload={token.refetch}
         />
-    );
-}
-
-function TokenFields({ doc, change, data }: { doc: AccessDocument; change: (part: Partial<AccessDocument>) => void; data: AccessData }) {
-    const t = useT();
-    const days = doc.expires_in_days;
-    return (
-        <>
-            <div className="grid items-start gap-4 sm:grid-cols-2">
-                <Field label={t("common:labels.name")}>
-                    <Input
-                        placeholder={t("account:tokens.new.example")}
-                        value={doc.name}
-                        onChange={(e) => change({ name: e.target.value })}
-                    />
-                </Field>
-                {/* Only a new token has it. */}
-                {days !== undefined && (
-                    <Field label={t("account:tokens.new.days")} hint={days > 0 && t("access:summary.ends", { date: dayIn(days) })}>
-                        <NumberInput
-                            min={1}
-                            max={365}
-                            value={days || undefined}
-                            onChange={(n) => change({ expires_in_days: Math.min(365, Math.max(0, Math.trunc(n ?? 0))) })}
-                        />
-                    </Field>
-                )}
-            </div>
-            <Field label={t("common:labels.descriptionOptional")}>
-                <Input
-                    value={doc.description ?? ""}
-                    onChange={(e) => change({ description: e.target.value || undefined })}
-                />
-            </Field>
-            <ProjectsField projects={data.projects} value={doc.projects} onChange={(projects) => change({ projects })} />
-        </>
     );
 }

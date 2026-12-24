@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import Card from "@/components/Card";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
@@ -23,12 +25,13 @@ interface Props extends SaveProps {
     formFits: boolean;
     check: CheckedText;
     explain: (problem: AccessProblem) => string;
+    extra?: (doc: AccessDocument) => ReactNode;
 }
 
 // SidePanel says what the document does, or changes, and what is wrong with
 // it; then it can be saved.
 export default function SidePanel(props: Props) {
-    const { target, start, text, data, asText, check, explain } = props;
+    const { target, start, text, doc, data, asText, check, explain } = props;
     const t = useT();
     const problems = check.current ? check.answer?.problems : undefined;
     const changed = text !== start;
@@ -45,6 +48,7 @@ export default function SidePanel(props: Props) {
                 exec={check.answer?.added.includes("hosts:exec") ?? false}
             />
             <SaveButtons {...props} ready={problems?.length === 0 && (!target || changed)} />
+            {doc && props.extra?.(doc)}
         </aside>
     );
 }

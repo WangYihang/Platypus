@@ -58,7 +58,24 @@
         "projects": "项目",
         "everyProject": "全部",
         "noProject": "无",
-        "older": "旧令牌：权限范围只在 MCP 里起作用。"
+        "older": "旧令牌：权限范围只在 MCP 里起作用。",
+        "template": {
+            "title": "从模板开始",
+            "note": "选了以后还可以改",
+            "read": "只读",
+            "monitor": "监控",
+            "deploy": "部署文件",
+            "empty": "空白",
+            "missing": "不包括你的角色没有的权限：{{missing}}。",
+            "agents": "如果是给 Claude Code 等 AI 客户端用，请改用<agents>连接 AI 客户端</agents>。"
+        },
+        "link": {
+            "filled": "这个表单是由链接填写的",
+            "filledNote": "确定知道链接是谁做的，再继续。请检查令牌能做什么，并自己选择项目。有人向你要令牌时，不要给。",
+            "unreadable": "链接里有这个服务端不认识的内容，所以什么都没有填。",
+            "copy": "复制填好表单的链接",
+            "copyNote": "别人打开链接，表单就会填好，但不包括项目。链接里没有密钥。"
+        }
     },
     "agents": {
         "server": {

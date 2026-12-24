@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
     getTokenDocument: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
-vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u", role: "viewer" }) }));
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u", role: "viewer" }), getSession: () => ({ serverURL: "https://p.example" }) }));
 vi.mock("@uiw/react-codemirror", () => ({
     default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
         <textarea aria-label="text" value={value} onChange={(e) => onChange(e.target.value)} />
@@ -125,6 +125,50 @@ describe("a new token", () => {
     });
 });
 
+describe("templates", () => {
+    it("choose the permissions, only what the user holds", async () => {
+        const user = open("/account/tokens/new");
+        await user.type(await screen.findByLabelText("Name"), "ci");
+        expect(row("Start from a template").getByRole("radio", { name: "Empty" })).toBeChecked();
+        await user.click(row("Start from a template").getByRole("radio", { name: "Deploy files" }));
+        expect(screen.getByLabelText("Name")).toHaveValue("ci");
+        expect(row("Hosts").getByRole("radio", { name: "View" })).toBeChecked();
+        expect(row("Files").getByRole("radio", { name: "View" })).toBeChecked();
+        expect(screen.getByText("Without what your roles do not include: files:delete and files:write.")).toBeInTheDocument();
+        expect(screen.getByRole("radio", { name: /Only chosen/ })).not.toBeChecked();
+        // What is changed after is no template any more.
+        await user.click(row("Hosts").getByRole("radio", { name: "None" }));
+        for (const r of row("Start from a template").getAllByRole("radio")) expect(r).not.toBeChecked();
+    });
+});
+
+describe("a link", () => {
+    const link = (doc: object) =>
+        `/account/tokens/new#${encodeURIComponent(JSON.stringify({ version: 1, kind: "token", name: "ci", permissions: ["hosts:read"], ...doc }))}`;
+
+    it("fills in the form, says so, chooses no projects and saves nothing", async () => {
+        const user = open(link({ projects: "all", permissions: ["hosts:exec", "hosts:read"], expires_in_days: 7 }));
+        expect(await screen.findByText("A link filled in this form")).toBeInTheDocument();
+        expect(screen.getByLabelText("Name")).toHaveValue("ci");
+        expect(screen.getByRole("checkbox", { name: /Run commands/ })).toBeChecked();
+        expect(screen.getByRole("radio", { name: /Every project/ })).not.toBeChecked();
+        expect(screen.getByRole("radio", { name: /Only chosen/ })).not.toBeChecked();
+        await waitFor(() => expect(api.checkAccess).toHaveBeenCalled());
+        expect(api.checkAccess.mock.lastCall?.[0]).not.toContain("projects");
+        expect(api.createToken).not.toHaveBeenCalled();
+        // Still there in the other view.
+        await user.click(screen.getByRole("tab", { name: "JSON" }));
+        expect(screen.getByText("A link filled in this form")).toBeInTheDocument();
+    });
+
+    it("fills in nothing if it has something unknown", async () => {
+        open(link({ addresses: ["203.0.113.0/24"] }));
+        expect(await screen.findByText(/nothing was filled in/)).toBeInTheDocument();
+        expect(screen.getByLabelText("Name")).toHaveValue("");
+        expect(row("Hosts").getByRole("radio", { name: "None" })).toBeChecked();
+    });
+});
+
 describe("changing a token", () => {
     const document = { version: 1, kind: "token", name: "deploy", projects: ["gone", "web"], permissions: ["hosts:read"] };
 
@@ -146,6 +190,7 @@ describe("changing a token", () => {
         expect(await screen.findByText("Nothing yet.")).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
         expect(screen.queryByLabelText("Valid for (days)")).toBeNull();
+        expect(screen.queryByText("Start from a template")).toBeNull();
         // A project the user is no longer in can be taken away.
         expect(screen.getByRole("checkbox", { name: /gone/ })).toBeChecked();
 
