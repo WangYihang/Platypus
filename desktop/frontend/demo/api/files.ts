@@ -1,0 +1,75 @@
+import { type V2FileEntry } from "@/platform/App.web";
+
+import { DIR_SIZE, type Node, bytesOf, nameOf } from "../world/files";
+import { GB, iso, now } from "../world/time";
+import { AGENT, type Call, Refusal, type Routes, liveHost } from "./server";
+
+const DIRECTORY = 0o040000;
+const REGULAR = 0o100000;
+// A browser would have to hold the whole file.
+const MOST_READ = 0.05 * GB;
+
+function entry(name: string, node: Node): V2FileEntry {
+    const dir = node.kind === "dir";
+    return { name, mode: (dir ? DIRECTORY : REGULAR) | node.mode, mode_known: true, size: dir ? DIR_SIZE : node.size, mtime_unix_nano: node.mtime * 1e9 };
+}
+
+const path = ({ query }: Call, name = "path") => {
+    const p = query.get(name);
+    if (!p?.startsWith("/")) throw new Refusal(400, "invalid_argument", `${name} is not absolute`);
+    return p === "/" ? p : p.replace(/\/+$/, "");
+};
+const on = ({ query }: Call, name: string) => ["1", "true"].includes(query.get(name) ?? "");
+const extension = (name: string) => (name.includes(".", 1) ? name.slice(name.lastIndexOf(".") + 1) : "");
+
+const SORTS: Record<string, (e: V2FileEntry) => string | number> = {
+    name: (e) => e.name, size: (e) => e.size, mtime: (e) => e.mtime_unix_nano, mode: (e) => e.mode, type: (e) => extension(e.name),
+};
+
+function list(c: Call) {
+    const at = path(c);
+    const dir = liveHost(c).files.dir(at);
+    const q = (c.query.get("q") ?? "").toLowerCase();
+    const all = [...dir.entries].map(([name, node]) => entry(name, node)).filter((e) => e.name.toLowerCase().includes(q) && !(on(c, "hide_hidden") && e.name.startsWith(".")));
+    const by = SORTS[c.query.get("sort") ?? "name"] ?? SORTS.name!;
+    const down = on(c, "desc") ? -1 : 1;
+    const isDir = (e: V2FileEntry) => (e.mode & DIRECTORY && !(e.mode & REGULAR) ? 0 : 1);
+    all.sort((a, b) => (on(c, "dirs_first") && isDir(a) - isDir(b)) || (by(a) < by(b) ? -down : by(a) > by(b) ? down : a.name < b.name ? -1 : 1));
+    const offset = Number(c.query.get("offset")) || 0;
+    const entries = all.slice(offset, offset + (Number(c.query.get("limit")) || 10_000));
+    return {
+        entries, complete: true, paged: true, browse: on(c, "browse"), snapshot: `${at} ${dir.mtime}`, total: all.length, dir_total: dir.entries.size, offset,
+        has_more: offset + entries.length < all.length, taken_at: iso(now()),
+    };
+}
+
+function read(c: Call) {
+    const file = liveHost(c).files.file(path(c));
+    const [offset, length] = [Number(c.query.get("offset")) || 0, Number(c.query.get("length")) || file.size];
+    if (Math.min(length, file.size - offset) > MOST_READ) throw new Refusal(400, "too_large", "The demo has only the size of this file, not its content.");
+    const bytes = bytesOf(file, offset, length);
+    return new Response(bytes, { headers: { "Content-Type": "application/octet-stream", "Content-Length": String(bytes.length) } });
+}
+
+export const fileRoutes: Routes = {
+    [`GET ${AGENT}/fs/list`]: list,
+    [`GET ${AGENT}/fs/read`]: read,
+    [`GET ${AGENT}/fs/stat`]: (c) => ({ entry: entry(nameOf(path(c)), liveHost(c).files.get(path(c))) }),
+    [`DELETE ${AGENT}/fs/remove`]: (c) => {
+        liveHost(c).files.remove(path(c), { recursive: on(c, "recursive") });
+        return { ok: true };
+    },
+    [`POST ${AGENT}/fs/rename`]: (c) => {
+        liveHost(c).files.rename(path(c, "from"), path(c, "to"));
+        return { ok: true };
+    },
+    [`POST ${AGENT}/fs/mkdir`]: (c) => {
+        liveHost(c).files.mkdir(path(c), { parents: on(c, "mkdirs"), mode: Number(c.query.get("mode")) || 0o755 });
+        return { ok: true };
+    },
+    [`PATCH ${AGENT}/fs/mode`]: (c) => {
+        liveHost(c).files.get(path(c)).mode = Number(c.query.get("mode")) & 0o7777;
+        return { ok: true };
+    },
+};
+

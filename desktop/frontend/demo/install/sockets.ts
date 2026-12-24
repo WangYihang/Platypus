@@ -1,0 +1,90 @@
+import { SERVER } from "../api/server";
+import { Session } from "../shell/session";
+import type { Host } from "../world/host";
+import { hostByID } from "../world/world";
+
+/** The server's end of a socket: what it does with a message, and when the page closes it. */
+interface End {
+    message?: (data: Uint8Array) => void;
+    close: () => void;
+}
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+/** The socket for news stays silent: DemoFrame reads all pages again after a change. */
+const QUIET: End = { close: () => undefined };
+
+// The first byte of a message; App.web.ts has the protocol.
+const [INPUT, SIZE, SHELL] = [0x30, 0x31, 0x34];
+
+function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void): End {
+    let session: Session | undefined;
+    const frame = (kind: number, text: string) => send(Uint8Array.from([kind, ...encoder.encode(text)]).buffer);
+    const resize = (columns: number) => {
+        if (session) return session.resize(columns);
+        frame(SHELL, "/bin/bash");
+        session = new Session(host, columns, (text) => frame(INPUT, text), end);
+    };
+    return {
+        message(data) {
+            const text = decoder.decode(data.subarray(1));
+            if (data[0] === SIZE) resize((JSON.parse(text) as { columns: number }).columns);
+            else if (data[0] === INPUT) session?.input(text);
+        },
+        close: () => session?.close(),
+    };
+}
+
+/** A WebSocket whose other end is in this page. */
+export class DemoSocket extends EventTarget {
+    static readonly CONNECTING = 0;
+    static readonly OPEN = 1;
+    static readonly CLOSING = 2;
+    static readonly CLOSED = 3;
+
+    readyState = DemoSocket.CONNECTING;
+    binaryType: BinaryType = "blob";
+    readonly bufferedAmount = 0;
+    readonly extensions = "";
+    readonly protocol: string;
+    private end?: End;
+
+    constructor(
+        readonly url: string,
+        protocols: string | string[] = [],
+    ) {
+        super();
+        this.protocol = [protocols].flat()[0] ?? "";
+        queueMicrotask(() => this.open());
+    }
+
+    private open() {
+        if (this.readyState !== DemoSocket.CONNECTING) return;
+        const { origin, pathname } = new URL(this.url);
+        const host = hostByID(/\/agents\/([^/]+)\/terminal\/ws$/.exec(pathname)?.[1]);
+        const send = (data: ArrayBuffer) => this.readyState === DemoSocket.OPEN && this.dispatchEvent(new MessageEvent("message", { data }));
+        if (origin !== SERVER.replace("http", "ws") || (pathname !== "/notify" && !host?.online)) {
+            this.dispatchEvent(new Event("error"));
+            this.close(1006);
+            return;
+        }
+        this.readyState = DemoSocket.OPEN;
+        this.end = pathname === "/notify" ? QUIET : terminal(host!, send, () => this.close());
+        this.dispatchEvent(new Event("open"));
+    }
+
+    send(data: string | ArrayBufferView | ArrayBuffer) {
+        const bytes = typeof data === "string" ? encoder.encode(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        // Never within the call, as with a real one.
+        const copy = bytes.slice();
+        queueMicrotask(() => this.end?.message?.(copy));
+    }
+
+    close(code = 1000, reason = "") {
+        if (this.readyState === DemoSocket.CLOSED) return;
+        this.readyState = DemoSocket.CLOSED;
+        this.end?.close();
+        queueMicrotask(() => this.dispatchEvent(new CloseEvent("close", { code, reason, wasClean: code === 1000 })));
+    }
+}

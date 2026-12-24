@@ -1,0 +1,109 @@
+import { SITE, command, expect, test } from "./site";
+
+const FULL = "hosts/host-files-01";
+const BACKUP = "share-before-migration-2025-03.tar.gz";
+
+test("finds the old backup in the terminal, and the page shows the space at once", async ({ page, demo }) => {
+    await demo.open(`${FULL}/disks`);
+    const disk = page.getByRole("row", { name: /\/srv/ });
+    await expect(disk).toContainText("99%");
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    const screen = page.locator(".xterm-rows");
+    await expect(screen).toContainText("root@files-01:~#");
+    await command(page, "du -h -d 1 /srv/backup");
+    await expect(screen).toContainText("149G /srv/backup/old");
+    await command(page, `rm /srv/backup/old/${BACKUP}`);
+    await expect(disk).toContainText("69%");
+    // The alert about the disk is over, the others stay.
+    await expect(page.getByRole("link", { name: /^Alerts/ })).toContainText("2");
+});
+
+test("finds it by the page Disk space, and deletes it in the file browser", async ({ page, demo }) => {
+    await demo.open(`${FULL}/disk-space`);
+    await page.getByRole("button", { name: "Search what uses the space" }).click();
+    await expect(page.getByText(`/srv/backup/old/${BACKUP}`).first()).toBeVisible();
+
+    await demo.open(`${FULL}/files`);
+    const files = page.getByTestId("host-view-body-files");
+    for (const dir of ["srv", "backup", "old"]) await files.getByText(dir, { exact: true }).dblclick();
+    await files.getByText(BACKUP).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("dialog").or(page.getByRole("alertdialog")).getByRole("button", { name: /Delete/ }).click();
+    await expect(files.getByText(BACKUP)).toBeHidden();
+    await page.getByRole("link", { name: "Disks", exact: true }).click();
+    await expect(page.getByRole("row", { name: /\/srv/ })).toContainText("69%");
+});
+
+test("shows a file that was uploaded in the terminal", async ({ page, demo }) => {
+    await demo.open("hosts/host-web-01/files");
+    const files = page.getByTestId("host-view-body-files");
+    await files.getByText("home", { exact: true }).dblclick();
+    await expect(files.getByText("deploy")).toBeVisible();
+    const dropped = await page.evaluateHandle(() => {
+        const data = new DataTransfer();
+        data.items.add(new File(["from my own disk\n"], "hello.txt", { type: "text/plain" }));
+        return data;
+    });
+    for (const event of ["dragenter", "dragover", "drop"]) await files.getByText("Modified").dispatchEvent(event, { dataTransfer: dropped });
+    await expect(files.getByText("hello.txt")).toBeVisible();
+    await page.getByTestId("transfers-drawer").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("root@web-01:~#");
+    await command(page, "cat /home/hello.txt");
+    await expect(page.locator(".xterm-rows")).toContainText("from my own disk");
+});
+
+test("starts again after signing out", async ({ page, demo }) => {
+    await demo.open("overview");
+    await page.getByText("AD", { exact: true }).click();
+    await page.getByText("Log out", { exact: true }).click();
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect(page.getByText("Needs attention")).toBeVisible();
+});
+
+test("runs in a frame without storage", async ({ page, demo: _ }) => {
+    await page.route("https://site.example.com/some/folder/frame", (route) =>
+        route.fulfill({ contentType: "text/html", body: `<iframe sandbox="allow-scripts" src="${SITE}" style="width:1300px;height:800px"></iframe>` }),
+    );
+    await page.goto(`${SITE}frame`);
+    const frame = page.frameLocator("iframe");
+    await expect(frame.getByRole("heading", { name: "Office" })).toBeVisible();
+    await frame.getByRole("link", { name: "Hosts", exact: true }).click();
+    await expect(frame.getByText("files-01").last()).toBeVisible();
+});
+
+const PAGES = [
+    "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "inventory/problems", "hosts/host-ci-01/info",
+    ...["info", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs"].map((v) => `hosts/host-web-01/${v}`),
+];
+for (const at of PAGES) {
+    test(`has data for ${at}`, async ({ page, demo }) => {
+        await demo.open(at);
+        await expect(page.getByTestId("demo-bar")).toBeVisible();
+        await expect(page.locator("#main")).not.toContainText("Loading");
+        await expect(page.getByText("not part of the demo")).toHaveCount(0);
+        await page.waitForLoadState("networkidle");
+    });
+}
+
+test.describe("what is not in the demo", () => {
+    for (const at of ["settings/general", "activity/events", "security", "hosts/host-web-01/packages", "hosts/enrollment/install"]) {
+        test(at, async ({ page, demo }) => {
+            await demo.open(at, "zh");
+            await expect(page.getByText("演示不包含此功能。")).toBeVisible();
+        });
+    }
+});
+
+test("says that reports are not in the demo", async ({ page, demo }) => {
+    await demo.open(`${FULL}/info`);
+    await page.getByRole("button", { name: "Report", exact: true }).click();
+    await expect(page.getByRole("dialog")).toContainText("This is not part of the demo.");
+});
+
+test("fits a phone", async ({ page, demo }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await demo.open(`${FULL}/info`, "zh");
+    await expect(page.getByRole("heading", { name: "files-01" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});

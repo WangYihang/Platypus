@@ -9,6 +9,7 @@
         "e2e:ui": "playwright test --ui",
         "screenshots": "playwright test --config playwright.screenshots.config.ts",
         "perf": "playwright test --config playwright.perf.config.ts",
+        "browser-demo": "playwright test --config playwright.browser-demo.config.ts",
         "demos": "playwright test --config playwright.demos.config.ts && tsx scripts/build-demos.ts"
     },
     "devDependencies": {
