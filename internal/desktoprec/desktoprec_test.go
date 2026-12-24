@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -221,6 +222,26 @@ func TestSparsePictures(t *testing.T) {
 		t.Errorf("kept %q, want %q", blocks, want)
 	} else if heads[1].kind != kindSeek|kindSparse || heads[2].kind != kindSeek {
 		t.Errorf("%+v", heads)
+	}
+}
+
+// Full pictures that are too much themselves are left out until the time has made
+// up for them.
+func TestLargeFullPictures(t *testing.T) {
+	p, dir := newPictures(t)
+	p.update(0, true, "F1 ")
+	p.budget = -maxBehind - hourly/360 // 10 s more
+	for ms := int64(sparseEvery); ms <= 4*sparseEvery; ms += sparseEvery {
+		if asked := p.wantsFull(ms); asked != (ms == 15_000) {
+			t.Errorf("at %d ms asks for a full picture: %v", ms, asked)
+		}
+		p.asked = ms
+		p.update(ms, true, "F"+strconv.FormatInt(ms/1000, 10)+" ")
+	}
+	must(t, p.close(30_000))
+	blocks, heads := contents(t, dir)
+	if want := []string{"SF1 ", "SF15 ", "SF20 "}; !slices.Equal(blocks, want) || heads[1].kind&kindSparse == 0 {
+		t.Errorf("kept %q, want %q: %+v", blocks, want, heads)
 	}
 }
 

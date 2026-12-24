@@ -28,6 +28,8 @@ const (
 	hourly      = 1 << 30
 	sparseEvery = 5_000
 	reserve     = 10 * hourly / 3600
+	// maxBehind over that, there are none: full pictures alone can be too much.
+	maxBehind = 256 << 20
 
 	// maxUpdate is more than the largest screen needs. An update that does not end
 	// would pass the limit above, and what a head of a block can say.
@@ -112,7 +114,7 @@ func (p *pictures) beginUpdate(ms int64, size []byte) {
 	}
 	onlyFull := p.sparse || p.broken
 	awaited := p.lastFull < 0 || p.asked > p.lastFull && ms-p.asked < answerWait
-	p.candidate = awaited && (!onlyFull || ms-p.lastFull >= sparseEvery)
+	p.candidate = awaited && (!onlyFull || ms-p.lastFull >= sparseEvery) && p.left(ms) > -maxBehind
 	p.keep = !p.ended && (p.candidate || !onlyFull)
 }
 
@@ -229,7 +231,7 @@ func (p *pictures) wantsFull(ms int64) bool {
 	if p.sparse || p.broken {
 		every = sparseEvery
 	}
-	if p.changed < changes || ms-max(p.lastFull, p.asked) < every {
+	if p.changed < changes || ms-max(p.lastFull, p.asked) < every || p.left(ms) <= -maxBehind {
 		return false
 	}
 	p.asked = ms

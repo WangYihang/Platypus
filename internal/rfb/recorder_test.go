@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 // kept is a recorder that keeps all as text, and the pictures as they are.
@@ -99,7 +101,7 @@ func TestRecordedPicturesNeedNoHistory(t *testing.T) {
 		return p
 	}
 	var tight, zrle stream
-	first, second, zFirst, zSecond := pixels(1, w*h*3), pixels(2, w*h*3), pixels(3, 100_000), pixels(4, 100_000)
+	first, second, zFirst, zSecond := pixels(1, w*h*3), pixels(2, w*h*3), rawTiles(w, h, 3), rawTiles(w, 50, 4)
 	zBody := func(p []byte) []byte { packed := zrle.pack(t, p); return append(be32(int32(len(packed))), packed...) }
 	k := &kept{}
 	_, err := recorded(t, k, screen,
@@ -189,12 +191,127 @@ func TestRecordingRefuses(t *testing.T) {
 	}{
 		"more than the picture has": {append(be32(int32(len(bombed))), bombed...), encZRLE},
 		"garbage":                   {append(be32(3), 1, 2, 3), encZRLE},
+		"an unknown tile":           {packedZRLE(t, 17), encZRLE},
+		"a run past the end":        {packedZRLE(t, slices.Concat([]byte{128, 1, 2, 3}, bytes.Repeat([]byte{255}, 17), []byte{0})...), encZRLE},
+		"a tile without its end":    {packedZRLE(t, 0, 1, 2, 3), encZRLE},
 		"too little":                {endless.tight(t, 0, []byte("short")), encTight},
 	} {
 		_, err := recorded(t, &kept{}, Screen{64, 64}, updateOf(rectangle(0, 0, 64, 64, c.enc, c.body...)))
 		if err == nil || !strings.Contains(err.Error(), "cannot be unpacked") {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func packedZRLE(t *testing.T, plain ...byte) []byte {
+	packed := new(stream).pack(t, plain)
+	return append(be32(int32(len(packed))), packed...)
+}
+
+func rawTiles(w, h int, seed byte) (plain []byte) {
+	for y := 0; y < h; y += tileSide {
+		for x := 0; x < w; x += tileSide {
+			plain = append(plain, 0)
+			for i := range min(tileSide, w-x) * min(tileSide, h-y) * tilePixel {
+				plain = append(plain, byte(i/7)^seed)
+			}
+		}
+	}
+	return plain
+}
+
+// anyTiles has all kinds of tiles, with random colors.
+func anyTiles(rnd *rand.ChaCha8, w, h int) (plain []byte) {
+	random := func(n int) []byte { p := make([]byte, n); _, _ = rnd.Read(p); return p }
+	kinds := []int{0, 1, 2, 3, 4, 5, 16, 128, 130, 255}
+	for y := 0; y < h; y += tileSide {
+		for x := 0; x < w; x += tileSide {
+			tw, th := min(tileSide, w-x), min(tileSide, h-y)
+			kind := kinds[0]
+			kinds = append(kinds[1:], kind)
+			plain = append(plain, byte(kind))
+			switch {
+			case kind == 0:
+				plain = append(plain, random(tw*th*3)...)
+			case kind == 1:
+				plain = append(plain, random(3)...)
+			case kind <= 16:
+				bits := map[int]int{2: 1, 3: 2, 4: 2, 5: 4, 16: 4}[kind]
+				plain = append(plain, random(kind*3+(tw*bits+7)/8*th)...)
+			case kind == 128: // one of 1, one of the rest
+				plain = append(append(plain, random(3)...), 0)
+				plain = append(plain, random(3)...)
+				plain = appendRun(plain, tw*th-1)
+			default:
+				plain = append(append(plain, random((kind-128)*3)...), 1) // one of 1
+				plain = appendRun(append(plain, 0x80), tw*th-1)
+			}
+		}
+	}
+	return plain
+}
+
+func appendRun(to []byte, n int) []byte {
+	for n--; n >= 255; n -= 255 {
+		to = append(to, 255)
+	}
+	return append(to, byte(n))
+}
+
+// ZRLE is recorded in pieces of whole rows of tiles, however slowly it comes.
+func TestLargeZRLEIsRecordedInPieces(t *testing.T) {
+	const w, h = 1000, 1100
+	rnd := rand.NewChaCha8([32]byte{})
+	var z stream
+	k := &kept{}
+	var want [][]byte
+	var updates []byte
+	for range 3 {
+		plain := anyTiles(rnd, w, h)
+		packed := z.pack(t, plain)
+		want = append(want, plain)
+		updates = append(updates, updateOf(rectangle(0, 0, w, h, encZRLE, append(be32(int32(len(packed))), packed...)...))...)
+	}
+	browser := &bytes.Buffer{}
+	d := &desktopSide{Reader: iotest.HalfReader(bytes.NewReader(updates))}
+	s := NewSession(struct {
+		io.Reader
+		io.Writer
+	}{nil, browser}, d, true)
+	s.screen = Screen{w, h}
+	s.Record(k)
+	if err := s.fromDesktop(d); !errors.Is(err, io.EOF) {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(browser.Bytes(), updates) {
+		t.Error("the browser got something else")
+	}
+	for i, msgs := range k.pictures {
+		body, y := []byte{0x78, 0x01}, 0
+		for _, msg := range msgs {
+			r := parseRect(msg[4:])
+			if len(msg) > 2*messageSize || r.y != y || r.w != w || y%tileSide != 0 {
+				t.Fatalf("%d bytes with %+v at row %d", len(msg), r, y)
+			}
+			body, y = append(body, msg[4+rectHead+4:]...), y+r.h
+		}
+		unpacked, err := zlib.NewReader(bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := io.ReadAll(unpacked); y != h || len(msgs) < 2 || !k.full[i] || !bytes.Equal(got, want[i]) {
+			t.Errorf("picture %d: %d rows in %d pieces, full %v", i, y, len(msgs), k.full[i])
+		}
+	}
+}
+
+// A picture in pieces counts once.
+func TestPartOfTheScreenIsNotFull(t *testing.T) {
+	const w, h = 1000, 1000
+	k := &kept{}
+	_, err := recorded(t, k, Screen{w, h}, updateOf(rectangle(0, 0, w, 600, encRaw, make([]byte, w*600*bytesPerPixel)...)))
+	if !errors.Is(err, io.EOF) || !slices.Equal(k.full, []bool{false}) {
+		t.Errorf("full %v, %v", k.full, err)
 	}
 }
 

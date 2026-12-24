@@ -214,7 +214,8 @@ does not end because of its recording, which has no limit of size or time.
 1. More than 1 GB an hour, with 10 s in reserve: a VNC recording keeps only full
    pictures, one every 5 s, until it is calmer. Tried: such a file plays and
    jumps like any other. The person at work notices nothing. The player marks
-   the stretch. RDP needs only its 5 pictures a second.
+   the stretch. If these alone are 256 MB too much, there are none until time has
+   made up for it. RDP needs only its 5 pictures a second.
 2. **Parts.** After 64 MB the next full picture begins another file: `<id>/000001.desktop`,
    and so on, and the same for the input after 4 MB. One after the other they are the file
    as above, so the player sees one recording. A complete part goes to the store at once.
@@ -222,7 +223,9 @@ does not end because of its recording, which has no limit of size or time.
    pictures are left out until one can be written again; the block after that says so, and
    the player shows it. Up to 1 MB of input waits in memory. A terminal goes on too.
 4. **Memory.** The packer writes to the file as the pictures come; the index is a file until
-   the end. What is held for a desktop is one rectangle and the packer's window of 8 MB.
+   the end. What is held for a desktop is a piece of a picture, about 256 kB, or one
+   rectangle of Tight, at most 4 MB, and the packer's window of 8 MB. Ten desktops that each
+   send pictures of 5120x4096 in one rectangle of ZRLE take about 270 MB together.
 
 **Playing.** Speeds 0.5 to 8, "skip pauses" (longer than 2 s, on at first), a time
 line with the stretches in which something changed, from the block headers. The

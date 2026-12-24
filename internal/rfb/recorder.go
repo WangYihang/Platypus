@@ -33,7 +33,7 @@ type Recorder interface {
 func (s *Session) Record(r Recorder) { s.recorder = r }
 
 const (
-	// maxRect bounds one rectangle unpacked, which is held as a whole.
+	// maxRect bounds what is held of an update.
 	maxRect = 64 << 20
 	// messageSize is about how much of an update is held: the recording gets it as
 	// several updates.
@@ -50,7 +50,8 @@ type tape struct {
 	rects int // in msg
 	area  int // painted without the old picture
 	tight [4]inflater
-	zrle  inflater
+	tiles zrleReader
+	aside bool // what is read is not for msg
 }
 
 func (t *tape) start(kind byte) {
@@ -61,7 +62,7 @@ func (t *tape) start(kind byte) {
 }
 
 func (t *tape) read(p []byte) error {
-	if t == nil || !t.on {
+	if t == nil || !t.on || t.aside {
 		return nil
 	}
 	t.msg = append(t.msg, p...)
@@ -88,11 +89,16 @@ func (t *tape) painted(r rect) {
 	if t == nil {
 		return
 	}
-	if t.rects++; len(t.msg) >= messageSize {
-		t.give()
-	}
+	t.complete()
 	if r.enc >= 0 && r.enc != encCopyRect && r.enc != encVMwareCursor {
 		t.area += r.w * r.h
+	}
+}
+
+// complete counts a rectangle in msg.
+func (t *tape) complete() {
+	if t.rects++; len(t.msg) >= messageSize {
+		t.give()
 	}
 }
 
@@ -116,7 +122,7 @@ func (t *tape) split(at int, r rect, rows int) {
 		return
 	}
 	binary.BigEndian.PutUint16(t.msg[at+6:], uint16(rows)) //nolint:gosec // G115: from 16 bits
-	t.painted(rect{r.x, r.y, r.w, rows, r.enc})
+	t.complete()
 	for _, n := range []int{r.x, r.y + rows, r.w, r.h - rows} {
 		t.msg = binary.BigEndian.AppendUint16(t.msg, uint16(n)) //nolint:gosec // G115: from 16 bits
 	}
@@ -128,20 +134,6 @@ func (t *tape) last() {
 	if t != nil {
 		t.msg = t.msg[:len(t.msg)-rectHead]
 	}
-}
-
-// repackZRLE unpacks the data whose length is at from.
-func (t *tape) repackZRLE(from int, r rect) error {
-	if t == nil {
-		return nil
-	}
-	plain, err := t.zrle.all(t.msg[from+4:], int(min(maxPacked(r), maxRect)))
-	if err != nil {
-		return err
-	}
-	t.msg = binary.BigEndian.AppendUint32(t.msg[:from], uint32(storedSize(len(plain)))) //nolint:gosec // G115: at most maxPacked
-	t.msg = appendStored(t.msg, plain)
-	return t.checkSize()
 }
 
 // resetTight starts the streams anew that the control byte names.
@@ -206,26 +198,6 @@ func (f *inflater) exactly(p []byte, size int) ([]byte, error) {
 	out := make([]byte, size)
 	if _, err := io.ReadFull(f.z, out); err != nil || f.in.Len() > maxLeft {
 		return nil, errPacked
-	}
-	f.shrink()
-	return out, nil
-}
-
-// all unpacks p up to limit. Nobody says how long it is, but the sender flushes
-// after each rectangle: when the input is used up, all of it has been read.
-func (f *inflater) all(p []byte, limit int) ([]byte, error) {
-	if err := f.feed(p); err != nil {
-		return nil, errPacked
-	}
-	var out []byte
-	for f.in.Len() > 0 {
-		// At least a window of deflate, so that no output stays inside.
-		out = slices.Grow(out, 64<<10)
-		n, err := f.z.Read(out[len(out):cap(out)])
-		out = out[:len(out)+n]
-		if err != nil || len(out) > limit {
-			return nil, errPacked
-		}
 	}
 	f.shrink()
 	return out, nil

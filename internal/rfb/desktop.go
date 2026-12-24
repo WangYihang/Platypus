@@ -250,7 +250,6 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 	case encCopyRect:
 		return d.pass(4)
 	case encZRLE:
-		from := d.tape.mark()
 		n, err := d.u32()
 		if err == nil && int64(n) > maxPacked(r) {
 			err = broken("the desktop sent a picture that is too large")
@@ -258,10 +257,10 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 		if err != nil {
 			return err
 		}
-		if err := d.pass(int(n)); err != nil {
-			return err
+		if d.tape == nil {
+			return d.pass(int(n))
 		}
-		return d.tape.repackZRLE(from, r)
+		return d.tape.zrle(d, int(n), r)
 	}
 	return tight(d, r)
 }
