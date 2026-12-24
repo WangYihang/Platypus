@@ -55,6 +55,15 @@ type Manifest struct {
 	LeftOut []string `json:"left_out"`
 	// Bucket has the objects of a server with S3 storage.
 	Bucket string `json:"bucket,omitempty"`
+	// Parts are what Create wrote, for people to look at.
+	Parts []Part `json:"-"`
+}
+
+// Part is the database, the keys, or an entry of the data directory.
+type Part struct {
+	Name  string
+	Files int
+	Bytes int64
 }
 
 // neverIn is what the server fetches or makes again, and what is of no use

@@ -67,3 +67,9 @@ func (db *DB) InstalledAt(ctx context.Context) (time.Time, error) {
 	err := db.QueryRowContext(ctx, `SELECT COALESCE(MIN(applied_at), 0) FROM schema_migrations`).Scan(&at)
 	return time.Unix(at, 0), err
 }
+
+// CountHosts counts the hosts of all projects.
+func (db *DB) CountHosts(ctx context.Context) (n int, err error) {
+	err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM hosts`).Scan(&n)
+	return n, err
+}

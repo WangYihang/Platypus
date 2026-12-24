@@ -103,6 +103,12 @@ systemd_prepare() {
   # platypus.env or a drop-in can name another one, and this script does not know it.
   tr '\0' '\n' <"/proc/$(systemctl show -p MainPID --value "$SERVICE")/environ" | grep -qx PLATYPUS_DATA_DIR=/var/lib/platypus \
     || die "the data directory of $SERVICE is not /var/lib/platypus. Upgrade by hand: $GUIDE#single-binary"
+  # systemd_server reads that file only: with a database named elsewhere it would back up another one.
+  for name in $(tr '\0' '\n' <"/proc/$(systemctl show -p MainPID --value "$SERVICE")/environ" | sed -n 's/^\(PLATYPUS_[A-Z0-9_]*\)=.*/\1/p'); do
+    case "$name" in PLATYPUS_DATA_DIR | PLATYPUS_CA_KEK_FILE | PLATYPUS_EXTERNAL_ADDR) continue ;; esac
+    grep -q "^[[:space:]]*$name=" /etc/platypus/platypus.env 2>/dev/null \
+      || die "$name is set in the unit or a drop-in. Move it into /etc/platypus/platypus.env, restart $SERVICE, and start this script again"
+  done
 }
 # systemd-run, as it reads the settings in platypus.env like the service.
 systemd_server() {
@@ -150,22 +156,34 @@ ask() {
   case "$answer" in y | Y | yes) ;; *) die "stopped; nothing was changed" ;; esac
 }
 
-go_back() {
+# When it was set up, and its number of hosts.
+identity() { "${KIND}_server" upgrade-check --identity; }
+# Running is not enough: with an empty database a server runs too.
+same_server() { NOW=$(identity) && [ "${NOW% *}" = "${WAS% *}" ]; }
+runs_again() {
+  same_server || die "$(value from) runs again, but not with the data of before, which should be set up at ${WAS% *}${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"
+  die "$(value to) $1. $(value from) runs again, $2. It is the same server, set up at ${NOW% *}, hosts: ${NOW#* }"
+}
+
+not_ready() {
   step "$(value to) does not start"
   "${KIND}_logs"
   if "${KIND}_starting"; then
     die "it still runs, perhaps with a long migration, and is not stopped. Look at its log. $GUIDE#when-an-upgrade-fails"
   fi
+  go_back "did not start"
+}
+go_back() {
   step "Going back to $(value from)"
   "${KIND}_switch" old
   if "${KIND}_start"; then
-    die "$(value to) did not start. $(value from) runs again, and nothing is lost"
+    runs_again "$1" "and nothing is lost"
   fi
   [ "$(value back)" = backup ] || { "${KIND}_logs"; die "$(value from) does not start either. $GUIDE#when-an-upgrade-fails"; }
   step "The database is changed already: restoring the backup of $TAKEN"
   "${KIND}_restore" "$BACKUP" || die "that failed; the backup is $BACKUP. $GUIDE#when-an-upgrade-fails"
   "${KIND}_start" || { "${KIND}_logs"; die "$(value from) does not start. $GUIDE#when-an-upgrade-fails"; }
-  die "$(value to) did not start. $(value from) runs again, with the data of $TAKEN"
+  runs_again "$1" "with the data of $TAKEN"
 }
 
 interrupted() {
@@ -199,6 +217,8 @@ main() {
   "${KIND}_server" upgrade-check --help >/dev/null 2>&1 \
     || die "$("${KIND}_server" --version) is too old for this script. Upgrade it by hand once: $GUIDE"
   "${KIND}_check"
+  WAS=$(identity) || die "cannot read the database"
+  say "Set up        ${WAS% *}, hosts: ${WAS#* }"
   if [ "$(value back)" != dump ]; then
     BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
     say "Backup        $BACKUP, up to $(value need_mb) MB, not encrypted"
@@ -219,9 +239,10 @@ main() {
   step "Starting $(value to)"
   trap interrupted HUP INT TERM
   "${KIND}_switch" new
-  "${KIND}_start" || go_back
+  "${KIND}_start" || not_ready
+  same_server || go_back "runs without the data of before"
 
-  step "$("${KIND}_server" --version) runs"
+  step "$("${KIND}_server" --version) runs. It is the same server, set up at ${NOW% *}, hosts: ${NOW#* }"
   [ -z "${BACKUP:-}" ] || say "Delete the backup when everything works; it is not encrypted: $BACKUP"
   say "Next, upgrade the agents: $GUIDE#upgrading-agents"
 }

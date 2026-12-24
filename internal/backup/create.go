@@ -85,6 +85,7 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 	if err := pw.fill(l, cfg.CAKEK, m, copied); err != nil {
 		return nil, err
 	}
+	m.Parts = pw.parts
 	for _, c := range slices.Backward(closers) {
 		if err := c.Close(); err != nil {
 			return nil, err
@@ -200,6 +201,21 @@ type packer struct {
 	tw   *tar.Writer
 	at   time.Time
 	sums strings.Builder
+	// parts are in the order of the tar, so only the last one grows.
+	parts []Part
+}
+
+func (p *packer) count(name string, size int64) {
+	part, _, _ := strings.Cut(strings.TrimPrefix(name, filesPrefix), "/")
+	if part == manifestName || part == sumsName {
+		return
+	}
+	if n := len(p.parts); n == 0 || p.parts[n-1].Name != part {
+		p.parts = append(p.parts, Part{Name: part})
+	}
+	last := &p.parts[len(p.parts)-1]
+	last.Files++
+	last.Bytes += size
 }
 
 func (p *packer) fill(l layout, kek string, m *Manifest, database string) error {
@@ -312,6 +328,7 @@ func (p *packer) entry(name string, size int64, at time.Time, r io.Reader) error
 		return errors.New("the file became shorter while it was read; try again")
 	}
 	fmt.Fprintf(&p.sums, "%s  %s\n", hex.EncodeToString(sum.Sum(nil)), name)
+	p.count(name, size)
 	return nil
 }
 

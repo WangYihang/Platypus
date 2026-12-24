@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -101,6 +102,27 @@ func TestUpgradeCheck(t *testing.T) {
 		if raw, err := os.ReadFile(saved); string(raw) != program {
 			t.Errorf("saved %q, %v", raw, err)
 		}
+	}
+	var before, same, fresh bytes.Buffer
+	identity := func(cfg *config.Options, out *bytes.Buffer) {
+		if err := upgradeCheck(t.Context(), cfg, upgradeCheckCmd{Identity: true}, out, io.Discard); err != nil {
+			t.Error(err)
+		}
+	}
+	identity(cfg, &before)
+	identity(cfg, &same)
+	other := &config.Options{DataDir: t.TempDir()}
+	otherDB, err := storage.Open(other.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = otherDB.Close() }()
+	if _, err := otherDB.ExecContext(t.Context(), `UPDATE schema_migrations SET applied_at = applied_at + 60`); err != nil {
+		t.Fatal(err)
+	}
+	identity(other, &fresh)
+	if before.String() != same.String() || before.String() == fresh.String() || !strings.HasSuffix(before.String(), "Z 0\n") {
+		t.Errorf("identity %q, again %q, of another server %q", &before, &same, &fresh)
 	}
 	version.Version = "main-9daf17f9"
 	if to, err := upgradeTarget(t.Context(), ""); err == nil {

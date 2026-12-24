@@ -27,6 +27,14 @@ func TestBackupCommand(t *testing.T) {
 	if err := os.WriteFile(secret, []byte("correct horse\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Join(cfg.DataDir, "plugin-artifacts/a"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"plugin-artifacts/a/1", "plugin-artifacts/2"} {
+		if err := os.WriteFile(filepath.Join(cfg.DataDir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	flags := passwordFlags{PasswordFile: secret}
 	out := filepath.Join(dir, "server.tar.gz.age")
 
@@ -36,6 +44,11 @@ func TestBackupCommand(t *testing.T) {
 	}
 	if n := strings.Count(said.String(), passwordWarning); n != 2 {
 		t.Errorf("warned %d times of the password, want before and after:\n%s", n, &said)
+	}
+	for _, want := range []string{"In it        platypus.db, files: 1, ", "In it        keys, files: 1, ", "In it        plugin-artifacts, files: 2, "} {
+		if !strings.Contains(said.String(), want) {
+			t.Errorf("does not say %q:\n%s", want, &said)
+		}
 	}
 	st, err := os.Stat(out)
 	if err != nil || st.Mode().Perm() != 0o600 {

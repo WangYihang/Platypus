@@ -22,8 +22,9 @@ import (
 )
 
 type upgradeCheckCmd struct {
-	To   string `arg:"" optional:"" placeholder:"VERSION" help:"The new version, as v2.1.0; the newest one without it."`
-	Save string `name:"save" placeholder:"PATH" help:"Also download the program of that version, checked, to this file."`
+	To       string `arg:"" optional:"" placeholder:"VERSION" help:"The new version, as v2.1.0; the newest one without it."`
+	Save     string `name:"save" placeholder:"PATH" help:"Also download the program of that version, checked, to this file."`
+	Identity bool   `name:"identity" help:"Only print when this server was set up, which never changes, and its number of hosts."`
 }
 
 func runUpgradeCheck(cfg *config.Options, cmd upgradeCheckCmd) int {
@@ -39,6 +40,9 @@ func runUpgradeCheck(cfg *config.Options, cmd upgradeCheckCmd) int {
 // upgradeCheck writes key=value lines for scripts/upgrade.sh to out, and says
 // the same to people.
 func upgradeCheck(ctx context.Context, cfg *config.Options, cmd upgradeCheckCmd, out, say io.Writer) error {
+	if cmd.Identity {
+		return printIdentity(ctx, cfg, out)
+	}
 	to, err := upgradeTarget(ctx, cmd.To)
 	if err != nil {
 		return err
@@ -77,6 +81,22 @@ func upgradeCheck(ctx context.Context, cfg *config.Options, cmd upgradeCheckCmd,
 		}
 	}
 	_, err = fmt.Fprintf(out, "from=%s\nto=%s\nimage=%s\nback=%s\nneed_mb=%d\n", version.Version, to, next.Images["server"], back, need>>20+1)
+	return err
+}
+
+// printIdentity tells this server from another one, such as one that started
+// with an empty database.
+func printIdentity(ctx context.Context, cfg *config.Options, out io.Writer) error {
+	db, err := storage.OpenExisting(cfg.DatabaseDSN())
+	if err != nil {
+		return err
+	}
+	at, errAt := db.InstalledAt(ctx)
+	hosts, errHosts := db.CountHosts(ctx)
+	if err := errors.Join(errAt, errHosts, db.Close()); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, at.UTC().Format(time.RFC3339), hosts)
 	return err
 }
 

@@ -25,6 +25,8 @@ case "$*" in
   "image inspect "*) echo repo/server@sha256:old ;;
   "inspect -f {{.State"*) echo "${STATE:-restarting 3}" ;;
   *"upgrade-check --help") ;;
+  *"upgrade-check --identity")
+    case "${EMPTY:-} $version" in "1 v2"*) echo 2026-02-02T00:00:00Z 0 ;; *) echo 2026-01-01T00:00:00Z 3 ;; esac ;;
   *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
   *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data ;;
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
@@ -65,6 +67,7 @@ old='A=1\nB=2\nPLATYPUS_VERSION=v1@sha256:old'
 
 ARGS=--dry-run expect "dry run changes nothing" 0 "" "$same"
 ARGS="--yes v2" expect "good version" 0 "backup,up v2@sha256:new" "$new"
+ARGS=--yes EMPTY=1 expect "runs, but with an empty database" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 expect "broken version" 1 "backup,up v2@sha256:new,up v1@sha256:old" "$old"
 ARGS=--yes BROKEN=1 CONTRACT=1 BACK=backup \
   expect "broken after a contract migration" 1 "backup,up v2@sha256:new,up v1@sha256:old,restore data,up v1@sha256:old" "$old"
