@@ -25,6 +25,8 @@ type (
 		// Link is the ID of a place in the PDF that it leads to. PageOf
 		// is one whose page number is the text.
 		Link, PageOf string
+		// Whole is for one that does not break over lines.
+		Whole bool
 	}
 	line []span
 )

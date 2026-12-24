@@ -124,7 +124,7 @@ func TestUsualReportIsShort(t *testing.T) {
 
 	pages := pagesOf(t, pdf(t, r, English))
 	appendix := slices.IndexFunc(pages, func(p string) bool { return strings.HasPrefix(p, "Appendix A  Section packages\n") })
-	if appendix < 0 || appendix > 7 || len(pages) > 14 {
+	if appendix < 0 || appendix > 9 || len(pages) > 25 {
 		t.Fatalf("%d pages, the appendix after %d", len(pages), appendix)
 	}
 	first, rest := strings.Join(pages[:appendix], ""), strings.Join(pages[appendix:], "")
@@ -185,15 +185,15 @@ func TestPDFOfEndlessLines(t *testing.T) {
 	}
 	file := pdf(t, r, Chinese)
 	pages := pagesOf(t, file)
-	if len(pages) > 500 { // without the limit: 17,000
+	if len(pages) > 700 { // without the limit: more than 17,000
 		t.Errorf("%d pages", len(pages))
 	}
 	if bytes.Contains(file, []byte("/Dest [1 0 R")) {
 		t.Error("a link leads nowhere")
 	}
 	cut := slices.IndexFunc(pages, func(p string) bool { return strings.Contains(p, "内容在此截断") }) + 1
-	if want := fmt.Sprintf("2.1  安全问题，页码 %d", cut); cut == 0 || !strings.Contains(strings.ReplaceAll(pages[0], "\n", ""), want) {
-		t.Errorf("the cover does not say %q: %s", want, pages[0])
+	if want := fmt.Sprintf("2.1  安全问题  在第 %d 页截断", cut); cut == 0 || !strings.Contains(strings.ReplaceAll(pages[1], "\n", ""), want) || !strings.Contains(pages[0], "有 1 节在 PDF 中被截断") {
+		t.Errorf("the contents do not say %q, or the cover nothing: %s", want, pages[1])
 	}
 	if all := strings.Join(pages, ""); !strings.Contains(all, "libexample4999-dev") {
 		t.Error("the last section is not whole")

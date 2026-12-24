@@ -303,10 +303,10 @@ func (w writer) tally(top []operations.AuthTally) block {
 }
 
 func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []block {
-	cols := w.withCommand(4, col(w.t("Kind"), 1.3), col(w.t("Name"), 5), col(w.t("User"), 1), col(w.t("When"), 2.6))
+	cols := w.withCommand(4, col(w.t("Kind"), 1.8), col(w.t("Name"), 4.8), col(w.t("User"), 1.3), col(w.t("When"), 2.8))
 	flagged := slices.ContainsFunc(l.Items, func(e operations.ReportEntry) bool { return len(e.Flags) > 0 })
 	if flagged {
-		cols = append(cols, col(w.t("Flags"), 1.5))
+		cols = append(cols, col(w.t("Flags"), 1.8))
 	}
 	return listed(w, *l, tabled(cols...), func(e operations.ReportEntry) []cell {
 		name := line{{Text: e.Name}}
@@ -342,7 +342,7 @@ func (w writer) flags(group string, ids []string) cell {
 
 func (w writer) containers(l *operations.ReportContainers) []block {
 	out := []block{para(text(w.count(l.Images, "%s image on the host.", "%s images on the host.")))}
-	cols := w.withCommand(4, col(w.t("Name"), 2), col(w.t("Image"), 3), col(w.t("State"), 1), col(w.t("Ports"), 2), col(w.t("Flags"), 1.5))
+	cols := w.withCommand(4, col(w.t("Name"), 2), col(w.t("Image"), 3), col(w.t("State"), 1), col(w.t("Ports"), 2), col(w.t("Flags"), 1.8))
 	return append(out, listed(w, l.ReportList, tabled(cols...), func(c operations.ReportContainer) []cell {
 		name, image := txt(c.Name), txt(c.Image)
 		if c.Pod != "" {

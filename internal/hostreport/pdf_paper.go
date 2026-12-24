@@ -25,13 +25,16 @@ type paper struct {
 	links map[string]int
 	pages map[string]int
 	later []laterLine
+	// entries are the lines of the contents, look is that of the cover while
+	// it is drawn.
+	entries []entry
+	look    *coverLook
 	budget
 }
 
 type laterLine struct {
 	page       int
 	x, y, size float64
-	right      bool
 	glyphs     []glyph
 }
 
@@ -45,7 +48,7 @@ func newPaper(b *book) (*paper, error) {
 	f.SetCreationDate(b.Made)
 	f.SetModificationDate(b.Made)
 	f.SetCatalogSort(true)
-	p := &paper{pdf: f, language: b.Language, size: tableSize, runs: map[int]string{}, links: map[string]int{}, pages: map[string]int{}}
+	p := &paper{pdf: f, language: b.Language, size: tableSize, runs: map[int]string{}, links: map[string]int{}, pages: map[string]int{}, budget: budget{cuts: map[string]int{}}}
 	for _, font := range []struct {
 		face   **face
 		name   string
@@ -94,7 +97,7 @@ func (p *paper) draw(x, y float64, gs []glyph, size float64) {
 		for i, o := range gs[:n] {
 			run[i] = o.r
 		}
-		c, width := colourOf(g.of.Style), widthOf(gs[:n])
+		c, width := p.colourOf(g.of.Style), widthOf(gs[:n])
 		if g.of.Link != "" {
 			c = linked
 			p.pdf.Link(x, y, width, size*leading, p.link(g.of.Link))
@@ -131,26 +134,23 @@ func (p *paper) mark(id string) {
 
 // finish writes what needs the number of pages, and then the file.
 func (p *paper) finish(w io.Writer, footer string) error {
-	p.listCuts()
+	p.writeContents()
 	for _, l := range p.later {
 		p.goTo(l.page)
 		gs := p.withPages(l.glyphs, l.size)
-		if l.right {
-			l.x -= widthOf(gs)
-		}
 		p.draw(l.x, l.y, gs, l.size)
 	}
-	const size = 8.0
+	const size, top, bottom = 8.5, 44.0, pageHeight - 52
 	total := p.pdf.PageCount()
 	name := p.wrap(styled(footer, soft), size, textWidth-80, false)[0]
 	for i := 2; i <= total; i++ { // not on the cover
 		p.goTo(i)
-		p.logo(marginX, 36, 11)
-		p.set(marginX+16, 36, p.glyphs(line{{Text: "Platypus", Style: strong}}, size), size)
-		p.setRight(36, styled(p.runs[i], soft), size)
-		p.fill(marginX, 52, textWidth, .4, ink)
-		p.set(marginX, pageHeight-44, name, size)
-		p.setRight(pageHeight-44, styled(fmt.Sprintf("%d / %d", i, total), soft), size)
+		p.logo(marginX, top, 12, inkLogo)
+		p.set(marginX+18, top, p.glyphs(line{{Text: "Platypus", Style: strong}}, size), size)
+		p.setRight(top, styled(p.runs[i], soft), size, 0)
+		p.fill(marginX, top+19, textWidth, .4, ink)
+		p.set(marginX, bottom, name, size)
+		p.setRight(bottom, styled(fmt.Sprintf("%d / %d", i, total), soft), size, 0)
 	}
 	return p.pdf.Output(w)
 }
@@ -176,7 +176,7 @@ func (p *paper) withPages(gs []glyph, size float64) []glyph {
 	return out
 }
 
-func (p *paper) setRight(y float64, l line, size float64) {
+func (p *paper) setRight(y float64, l line, size, room float64) {
 	gs := p.glyphs(l, size)
-	p.set(pageWidth-marginX-widthOf(gs), y, gs, size)
+	p.set(pageWidth-marginX-room-widthOf(gs), y, gs, size)
 }

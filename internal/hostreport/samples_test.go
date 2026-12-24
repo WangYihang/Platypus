@@ -1,10 +1,12 @@
 package hostreport
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -147,4 +149,15 @@ func TestSamples(t *testing.T) {
 	fill(reflect.ValueOf(hr).Elem(), hostile+"loooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooong ")
 	hr.Sections, hr.GeneratedAtUnix = secs, now
 	save("hostile", hr)
+}
+
+// The dark cover waits for a choice; until then it must at least be drawn.
+func TestDarkCover(t *testing.T) {
+	var b bytes.Buffer
+	if err := writeBook(&b, newBook(filled("text"), Chinese), darkCover); err != nil {
+		t.Fatal(err)
+	}
+	if cover := pagesOf(t, b.Bytes())[0]; !strings.Contains(cover, "主机报告") || !strings.Contains(cover, website) {
+		t.Errorf("cover: %s", cover)
+	}
 }

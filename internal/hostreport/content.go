@@ -129,7 +129,7 @@ func (w writer) origin() line {
 
 func (w writer) contents() block {
 	out := block{Kind: table, Columns: []column{
-		{Name: w.t("Section"), Share: 2}, {Name: w.t("Data from"), Share: 1.4}, {Name: w.t("Shown"), Number: true, Share: 1.3}, {Name: w.t("State"), Share: 4},
+		{Name: w.t("Section"), Share: 2.3}, {Name: w.t("Data from"), Share: 2.1}, {Name: w.t("Shown"), Number: true, Share: 1.3}, {Name: w.t("State"), Share: 3.8},
 	}}
 	appendix := [][]cell{{one(span{Text: w.t("Appendix: lists"), Style: strong}), {}, {}, {}}}
 	for i := range w.r.Sections {

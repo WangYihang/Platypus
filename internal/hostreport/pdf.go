@@ -8,18 +8,20 @@ import (
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 
-// A4 in points, its margins and the sizes of the type.
+// A4 in points, its margins (27 mm at the sides, so that a line has 40 Chinese
+// characters) and the sizes of the type.
 const (
 	pageWidth, pageHeight = 595.28, 841.89
-	marginX               = 56.0
-	marginTop             = 68.0
-	pageEnd               = pageHeight - 62
+	marginX               = 78.0
+	marginTop             = 96.0
+	pageEnd               = pageHeight - 88
 	textWidth             = pageWidth - 2*marginX
 
-	bodySize  = 10.0
-	tableSize = 8.5
-	smallSize = 6.5 // of tables in the appendix, and of long lists
-	leading   = 1.45
+	bodySize  = 11.0
+	codeSize  = 9.0
+	tableSize = 9.5
+	smallSize = 7.5 // of tables in the appendix
+	leading   = 1.6
 )
 
 type colour [3]int
@@ -47,6 +49,18 @@ func colourOf(s style) colour {
 	return ink
 }
 
+// colourOf is another one on a dark cover.
+func (p *paper) colourOf(s style) colour {
+	switch c := colourOf(s); {
+	case p.look == nil:
+		return c
+	case c == grey:
+		return p.look.names
+	default:
+		return p.look.text
+	}
+}
+
 func isBold(s style) bool { return s == strong || strings.HasPrefix(string(s), "sev ") }
 
 // drawing: one PDF at a time, since it takes a processor and up to some 200 MB
@@ -55,14 +69,17 @@ var drawing sync.Mutex
 
 // WritePDF writes the report as a PDF for A4 paper.
 func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
+	return writeBook(w, newBook(r, l), lightCover)
+}
+
+func writeBook(w io.Writer, b *book, look coverLook) error {
 	drawing.Lock()
 	defer drawing.Unlock()
-	b := newBook(r, l)
 	p, err := newPaper(b)
 	if err != nil {
 		return err
 	}
-	if err := p.cover(b); err != nil {
+	if err := p.cover(b, look); err != nil {
 		return err
 	}
 	p.contents(b)
@@ -73,36 +90,43 @@ func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
 }
 
 func (p *paper) chapter(c *chapter) {
+	p.running = c.heading()
 	if c.Appendix {
 		p.size = smallSize
 	}
-	p.heading(&c.part, 0, 16, c.NewPage)
+	// A short list in the appendix does not take a page of its own.
+	if c.NewPage || p.y > pageHeight/2 {
+		p.newPage()
+		p.gap(26)
+	} else {
+		p.gap(40)
+	}
+	p.title(&c.part, 0, 24)
+	p.gap(20)
 	p.limited(&c.part)
 	for i := range c.Parts {
-		p.heading(&c.Parts[i], 1, 12.5, false)
-		p.limited(&c.Parts[i])
+		h := &c.Parts[i]
+		if len(c.Blocks) > 0 || i > 0 {
+			p.gap(26)
+		}
+		p.need(50 + p.opening(h.Blocks, 120))
+		p.title(h, 1, 15.5)
+		p.gap(9)
+		p.limited(h)
 	}
 }
 
-// heading starts a chapter or a section.
-func (p *paper) heading(h *part, level int, size float64, newPage bool) {
-	if level == 0 {
-		p.running = h.heading()
-	}
-	switch {
-	case newPage:
-		p.newPage()
-	case p.y > marginTop:
-		p.gap(1.5 * size)
-		p.need(110)
-	}
+// title is that of a chapter or a section.
+func (p *paper) title(h *part, level int, size float64) {
 	if p.y == marginTop {
 		p.runs[p.pdf.PageNo()] = p.running
 	}
 	p.mark(h.ID)
 	p.pdf.Bookmark(h.heading(), level, p.y)
-	p.write(line{{Text: h.heading(), Style: strong}}, size)
-	p.gap(.3 * size)
+	for _, gs := range p.wrap(styled(h.heading(), strong), size, textWidth, false) {
+		p.set(marginX, p.y, gs, size)
+		p.gap(size * 1.4)
+	}
 }
 
 func (p *paper) gap(h float64) { p.y += h }
@@ -130,18 +154,12 @@ func (p *paper) block(b *block) {
 	switch b.Kind {
 	case paragraph:
 		p.write(b.Line, bodySize)
-		p.gap(4)
+		p.gap(7)
 	case heading:
-		p.gap(6)
-		p.need(50)
-		bold := make(line, len(b.Line))
-		for i, s := range b.Line {
-			if bold[i] = s; s.Style == plain {
-				bold[i].Style = strong
-			}
-		}
-		p.write(bold, bodySize)
-		p.gap(2)
+		p.gap(12)
+		p.need(80)
+		p.write(emphasised(b.Line), bodySize)
+		p.gap(5)
 	case preformatted, warning:
 		p.boxed(b.Line, tint, nil)
 	case note:
@@ -157,15 +175,30 @@ func (p *paper) block(b *block) {
 	}
 }
 
+func emphasised(l line) line {
+	out := make(line, len(l))
+	for i, s := range l {
+		if out[i] = s; s.Style == plain {
+			out[i].Style = strong
+		}
+	}
+	return out
+}
+
+const findingSize = 12.5
+
+// finding has its number and title in a line, and the name of its check below.
 func (p *paper) finding(b *block) {
-	p.gap(3)
-	p.need(80)
+	head := b.Blocks[0].Line
+	name := head[len(head)-1]
+	p.gap(8)
+	p.need(60 + p.opening(b.Blocks[1:], mostKept))
 	p.mark(b.ID)
-	head := b.Blocks[0]
-	head.Line = append(line{{Text: b.Number + "  ", Style: strong}}, head.Line...)
-	p.block(&head)
+	p.write(append(line{{Text: b.Number + "  ", Style: strong}}, emphasised(head[:len(head)-1])...), findingSize)
+	p.write(line{name}, codeSize)
+	p.gap(6)
 	p.blocks(b.Blocks[1:])
-	p.gap(3)
+	p.gap(16)
 }
 
 // write writes a line of text, wrapped, over as many pages as it takes.
@@ -180,21 +213,30 @@ func (p *paper) write(l line, size float64) {
 	}
 }
 
+const boxPad = 10.0
+
 // boxed writes text on a ground, with a bar at the left.
 func (p *paper) boxed(l line, ground colour, bar *colour) {
-	const pad, size, h = 7.0, 8.0, 8 * leading
-	p.gap(1)
-	for _, gs := range p.wrap(l, size, textWidth-2*pad, true) {
+	const size, h, edge = codeSize, codeSize * leading, 6.0
+	p.gap(3)
+	back := func(height float64) {
+		p.fill(marginX, p.y, textWidth, height+.2, ground)
+		if bar != nil {
+			p.fill(marginX, p.y, 2, height+.2, *bar)
+		}
+	}
+	p.need(h + 2*edge)
+	back(edge)
+	p.gap(edge)
+	for _, gs := range p.wrap(l, size, textWidth-2*boxPad, true) {
 		if p.full() {
 			break
 		}
 		p.need(h)
-		p.fill(marginX, p.y, textWidth, h+.2, ground)
-		if bar != nil {
-			p.fill(marginX, p.y, 2, h+.2, *bar)
-		}
-		p.set(marginX+pad, p.y, gs, size)
+		back(h)
+		p.set(marginX+boxPad, p.y, gs, size)
 		p.gap(h)
 	}
-	p.gap(5)
+	back(edge)
+	p.gap(edge + 10)
 }

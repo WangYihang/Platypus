@@ -22,13 +22,25 @@ func (w *bookWriter) write(p *part) []block {
 	case placeHost, placeData:
 		return nil
 	case placeFacts:
-		return w.captioned(p.Title, append([]block{para(w.presence())}, w.host()...))
+		return w.captioned(p.Title, append([]block{para(w.presence())}, known(w.host())...))
 	case placeSources:
 		return w.sources()
 	case placeVersions:
 		return w.versions()
 	}
 	return w.report(p)
+}
+
+// known leaves out the facts that the agent could not tell.
+func known(blocks []block) []block {
+	for i := range blocks {
+		if blocks[i].Kind == facts {
+			blocks[i].Rows = slices.DeleteFunc(blocks[i].Rows, func(r []cell) bool {
+				return len(r[1].Lines) == 1 && len(r[1].Lines[0]) == 1 && r[1].Lines[0][0].Text == "unknown"
+			})
+		}
+	}
+	return blocks
 }
 
 // report is a section of the report, with what refers to it.
@@ -203,7 +215,7 @@ func (w *bookWriter) sources() []block {
 // versions are those of the programs that made the data and the report.
 func (w *bookWriter) versions() []block {
 	unknown := w.t("Not stored in this report")
-	t := block{Kind: table, Caption: w.t("Versions"), Columns: []column{col(w.t("Component"), 4), col(w.t("Version"), 3.6), col(w.t("Data"), 2.6)}}
+	t := block{Kind: table, Caption: w.t("Versions"), Columns: []column{col(w.t("Component"), 4.3), col(w.t("Version"), 3.9), col(w.t("Data"), 2.4)}}
 	add := func(name, version string, sections ...string) {
 		data := ""
 		for i := range w.r.Sections {

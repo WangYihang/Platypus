@@ -2,6 +2,7 @@ package hostreport
 
 import (
 	"fmt"
+	"math"
 
 	"codeberg.org/go-pdf/fpdf"
 	"rsc.io/qr"
@@ -12,42 +13,101 @@ import (
 // has the same.
 const website = "https://platypus.execve.workers.dev"
 
-func (p *paper) cover(b *book) error {
-	p.pdf.AddPage()
-	const mark = 40.0
-	p.logo((pageWidth-mark)/2, 120, mark)
-	p.y = 168
-	p.centred("Platypus", soft, 11, 1)
-	p.y = 232
-	p.centred(b.Kind, strong, 26, 1)
-	p.gap(10)
-	p.centred(b.Title, plain, 17, 3)
-	p.y = max(p.y+34, 350)
+// coverLook has the colours of a cover. The lines of its background run out
+// into the ground.
+type coverLook struct {
+	ground, lines, text, names colour
+	logo                       logoLook
+}
 
-	const left, names, size = 128.0, 92.0, 10.0
-	const width = pageWidth - 2*left
-	p.fill(left, p.y, width, .8, ink)
-	p.gap(7)
-	for _, f := range b.Cover {
-		p.set(left, p.y, p.glyphs(f[0], size), size)
-		for _, gs := range p.short(f[1], size, width-names, 2) {
-			p.set(left+names, p.y, gs, size)
-			p.gap(size * leading)
-		}
-		p.gap(3)
-	}
+type logoLook struct{ ground, mark colour }
+
+var (
+	inkLogo    = logoLook{colour{10, 10, 10}, white}
+	lightCover = coverLook{white, colour{120, 152, 190}, ink, grey, inkLogo}
+	darkCover  = coverLook{colour{16, 32, 54}, colour{112, 152, 200}, colour{240, 244, 250}, colour{158, 176, 200}, logoLook{colour{240, 244, 250}, colour{16, 32, 54}}}
+)
+
+func (p *paper) cover(b *book, look coverLook) error {
+	p.pdf.AddPage()
+	p.look = &look
+	defer func() { p.look = nil }()
+	p.fill(0, 0, pageWidth, pageHeight, look.ground)
+	p.waves(look)
+
+	p.y = 400
+	p.lines(styled(b.Kind, strong), 42, 1, 1.35)
 	p.gap(4)
-	p.fill(left, p.y, width, .8, ink)
-	p.gap(16)
+	p.lines(styled(b.Title, plain), 20, 2, 1.4)
+	p.y = max(p.y+26, 540)
+	const names, size = 104.0, 10.0
+	for _, f := range b.Cover {
+		p.set(marginX, p.y, p.glyphs(f[0], size), size)
+		for _, gs := range p.short(f[1], size, textWidth-names, 1) {
+			p.set(marginX+names, p.y, gs, size)
+		}
+		p.gap(18)
+	}
 	p.cutNote = p.y
 
-	const square, foot = 58.0, pageHeight - 128
-	if err := p.qrCode(marginX, foot, square); err != nil {
-		return err
+	const square, foot = 44.0, pageHeight - 96
+	p.logo(marginX, foot+12, 20, look.logo)
+	p.set(marginX+29, foot+12, p.glyphs(styled("Platypus", strong), 12), 12)
+	p.setRight(foot+8, styled(b.About, soft), 8, square+14)
+	p.setRight(foot+23, styled(website, softCode), 7.5, square+14)
+	return p.qrCode(pageWidth-marginX-square, foot, square)
+}
+
+// lines writes at most n lines.
+func (p *paper) lines(l line, size float64, n int, height float64) {
+	for _, gs := range p.short(l, size, textWidth, n) {
+		p.set(marginX, p.y, gs, size)
+		p.gap(size * height)
 	}
-	p.set(marginX+square+12, foot+16, p.glyphs(styled(b.About, plain), 9), 9)
-	p.set(marginX+square+12, foot+31, p.glyphs(styled(website, softCode), 8), 8)
-	return nil
+}
+
+// waves draws the background, the same on every cover: fine lines like those
+// of water on a chart, which run out towards the title.
+func (p *paper) waves(look coverLook) {
+	const count, step, shades = 58, 9.0, 12
+	p.pdf.SetLineWidth(.55)
+	for i := range count {
+		k := float64(i) / count
+		at := func(x float64) (y, strength float64) {
+			u := x / pageWidth
+			y = -70 + 480*k + 62*math.Sin(2.6*u+3.4*k+.4) + 34*math.Sin(5.3*u-4.2*k+1.1)*(1-.5*k) + 13*math.Sin(10.5*u+6*k)
+			down := 1 - max(0, y-60)/330
+			return y, max(0, min(1, down)) * (.35 + .65*u)
+		}
+		for x := 0.0; x < pageWidth; {
+			shade := func(x float64) float64 {
+				_, s := at(x + step)
+				return math.Ceil(s * shades)
+			}
+			now := shade(x)
+			if now == 0 {
+				x += step
+				continue
+			}
+			c := mix(look.ground, look.lines, .8*now/shades)
+			p.pdf.SetDrawColor(c[0], c[1], c[2])
+			y, _ := at(x)
+			p.pdf.MoveTo(x, y)
+			for ; x < pageWidth && shade(x) == now; x += step { // a piece in one shade
+				y, _ = at(x + step)
+				p.pdf.LineTo(x+step, y)
+			}
+			p.pdf.DrawPath("D")
+		}
+	}
+}
+
+func mix(a, b colour, share float64) colour {
+	var out colour
+	for i := range out {
+		out[i] = a[i] + int(math.Round(share*float64(b[i]-a[i])))
+	}
+	return out
 }
 
 // short is text in at most n lines. A host can send names of any length.
@@ -61,19 +121,12 @@ func (p *paper) short(l line, size, width float64, n int) [][]glyph {
 	return lines
 }
 
-func (p *paper) centred(s string, st style, size float64, n int) {
-	for _, gs := range p.short(styled(s, st), size, textWidth, n) {
-		p.set((pageWidth-widthOf(gs))/2, p.y, gs, size)
-		p.gap(size * leading)
-	}
-}
-
 // logo is website/public/favicon.svg.
-func (p *paper) logo(x, y, size float64) {
+func (p *paper) logo(x, y, size float64, look logoLook) {
 	unit := size / 20
-	p.pdf.SetFillColor(10, 10, 10)
+	p.pdf.SetFillColor(look.ground[0], look.ground[1], look.ground[2])
 	p.pdf.RoundedRect(x, y, size, size, 4*unit, "1234", "F")
-	p.pdf.SetDrawColor(255, 255, 255)
+	p.pdf.SetDrawColor(look.mark[0], look.mark[1], look.mark[2])
 	p.pdf.SetLineWidth(2 * unit)
 	p.pdf.SetLineJoinStyle("round")
 	at := func(px, py float64) fpdf.PointType { return fpdf.PointType{X: x + px*unit, Y: y + py*unit} }
@@ -81,12 +134,14 @@ func (p *paper) logo(x, y, size float64) {
 	p.pdf.Polygon([]fpdf.PointType{at(10, 4), at(16, 10), at(10, 16), at(4, 10), at(10, 4), at(16, 10)}, "D")
 }
 
+// qrCode is dark on white on every cover: not all readers take the opposite.
 func (p *paper) qrCode(x, y, size float64) error {
 	c, err := qr.Encode(website, qr.M)
 	if err != nil {
 		return fmt.Errorf("QR code: %w", err)
 	}
 	unit := size / float64(c.Size)
+	p.fill(x-4*unit, y-4*unit, size+8*unit, size+8*unit, white)
 	for row := range c.Size {
 		for from := 0; from < c.Size; from++ {
 			to := from
@@ -100,37 +155,4 @@ func (p *paper) qrCode(x, y, size float64) error {
 		}
 	}
 	return nil
-}
-
-// contents has the chapters and sections with their pages.
-func (p *paper) contents(b *book) {
-	p.running = b.ContentsTitle
-	p.newPage()
-	p.write(line{{Text: b.ContentsTitle, Style: strong}}, 16)
-	p.gap(8)
-	for i := range b.Chapters {
-		c := &b.Chapters[i]
-		p.gap(5)
-		p.contentsLine(&c.part, 0, strong)
-		for j := range c.Parts {
-			p.contentsLine(&c.Parts[j], 18, plain)
-		}
-	}
-}
-
-func (p *paper) contentsLine(h *part, indent float64, st style) {
-	const size, right = 10.5, pageWidth - marginX
-	p.need(size * leading)
-	name := p.glyphs(line{{Text: h.heading(), Style: st}}, size)
-	p.draw(marginX+indent, p.y, name, size)
-	dot := p.glyphs(styled(" .", soft), size)
-	from := marginX + indent + widthOf(name)
-	step := widthOf(dot)
-	for x := right - 30 - step; x > from; x -= step {
-		p.draw(x, p.y, dot, size)
-	}
-	p.pdf.Link(marginX, p.y, textWidth, size*leading, p.link(h.ID))
-	page := p.glyphs(line{{PageOf: h.ID, Style: st}}, size)
-	p.later = append(p.later, laterLine{page: p.pdf.PageNo(), x: right, y: p.y, size: size, right: true, glyphs: page})
-	p.gap(size * 1.6)
 }

@@ -102,10 +102,13 @@ func (w *bookWriter) outline() []chapter {
 		return first
 	}
 	out := []chapter{
-		{part: part{ID: placeSummary, Number: "1", Title: w.t("Summary")}, NewPage: true},
+		{part: part{ID: placeSummary, Number: "1", Title: w.t("Summary")}},
 		{part: part{ID: placeAttention, Number: "2", Title: w.t("What needs attention")}, Parts: parts("2", nil, "findings", "alerts", "config")},
 		{part: part{ID: placeHost, Number: "3", Title: w.t("The host")}, Parts: parts("3", []part{{ID: placeFacts, Title: w.t("System")}}, "ssh", "logins", "containers", "listeners")},
 		{part: part{ID: placeData, Number: "4", Title: w.t("State of the data")}, Parts: parts("4", []part{{ID: placeSources, Title: w.t("Sources")}, {ID: placeVersions, Title: w.t("Versions")}})},
+	}
+	for i := range out {
+		out[i].NewPage = true
 	}
 	appendix := 'A'
 	for i := range w.r.Sections {
@@ -195,7 +198,11 @@ func (w *bookWriter) with(sentence string, parts ...line) line {
 // ref refers to a place, with its page. The number of the page comes from the
 // layout.
 func (w *bookWriter) ref(id string) line {
-	return leadsTo(w.with("%s, page %s", text(w.names[id]), line{{PageOf: id}}), id)
+	out := leadsTo(w.with("%s, page %s", text(w.names[id]), line{{PageOf: id}}), id)
+	for i := range out {
+		out[i].Whole = true
+	}
+	return out
 }
 
 // refs refers to the first few places.

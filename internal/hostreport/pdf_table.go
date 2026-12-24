@@ -2,15 +2,15 @@ package hostreport
 
 import "math"
 
-const cellGap = 8.0
+const cellGap = 12.0
 
 // columns has short texts in columns, read from left to right.
 func (p *paper) columns(b *block) {
-	n := 4
+	n := 3
 	if b.Caption == "" { // the places of a problem
-		n = 3
+		n = 2
 		defer func(size float64) { p.size = size }(p.size)
-		p.size = 7.5
+		p.size = smallSize
 	}
 	n = max(1, min(n, len(b.Items)))
 	rows := make([][]cell, 0, len(b.Items)/n+1)
@@ -24,17 +24,13 @@ func (p *paper) columns(b *block) {
 	p.table(b.Caption, make([]column, n), rows)
 }
 
-// facts are two names with their values in a row.
+// facts are names with their values.
 func (p *paper) facts(b *block) {
-	rows := make([][]cell, 0, len(b.Rows)/2+1)
-	for i := 0; i < len(b.Rows); i += 2 {
-		row := make([]cell, 4)
-		for j, pair := range b.Rows[i:min(i+2, len(b.Rows))] {
-			row[2*j], row[2*j+1] = cell{Lines: []line{styled(pair[0].Lines[0][0].Text, soft)}}, pair[1]
-		}
-		rows = append(rows, row)
+	rows := make([][]cell, len(b.Rows))
+	for i, pair := range b.Rows {
+		rows[i] = []cell{{Lines: []line{styled(pair[0].Lines[0][0].Text, soft)}}, pair[1]}
 	}
-	p.table(b.Caption, []column{{Share: 1}, {Share: 2.2}, {Share: 1}, {Share: 2.2}}, rows)
+	p.table(b.Caption, []column{{Share: 1}, {Share: 2.6}}, rows)
 }
 
 // grid is a table being drawn, with lines as in papers: above, below its head
@@ -68,7 +64,10 @@ func (p *paper) table(caption string, cols []column, rows [][]cell) {
 	if hasHead {
 		g.head = g.wrapRow(names)
 	}
-	p.need(8 * p.size * leading)
+	if g.ruled {
+		p.gap(10)
+	}
+	p.need(g.kept(rows))
 	if g.ruled {
 		p.caption(caption)
 	}
@@ -84,18 +83,37 @@ func (p *paper) table(caption string, cols []column, rows [][]cell) {
 		g.row(cells)
 	}
 	g.rule(.8)
-	p.gap(9)
+	p.gap(18)
+}
+
+// kept is how much of the table should be on the page where it starts: all of
+// it if it is small.
+func (g *grid) kept(rows [][]cell) float64 {
+	const caption = 50
+	if !g.ruled {
+		return 3 * g.size * leading
+	}
+	if len(rows) > fewRows {
+		return caption + someRows
+	}
+	h := 0.0
+	for _, r := range rows {
+		h += g.height(g.wrapRow(r))
+	}
+	if h > mostKept {
+		return caption + someRows
+	}
+	return caption + h
 }
 
 func (p *paper) caption(s string) {
-	p.gap(5)
 	p.tables++
-	const size = 8.5
+	const size = 9.5
 	for _, gs := range p.wrap(line{{Text: p.language.t("Table %d", p.tables) + "  ", Style: strong}, {Text: s}}, size, textWidth, false) {
 		p.set(marginX+(textWidth-widthOf(gs))/2, p.y, gs, size)
 		p.gap(size * leading)
 	}
-	p.gap(2)
+	p.gap(5)
 }
 
 func (g *grid) rule(h float64) {
@@ -137,10 +155,13 @@ func (g *grid) wrapRow(r []cell) []wrapped {
 
 // pad is above and below a row.
 func (g *grid) pad() float64 {
-	if g.head == nil {
-		return .4
+	switch {
+	case g.size > smallSize:
+		return 3.5
+	case g.head == nil:
+		return 1
 	}
-	return 1.3
+	return 1.8
 }
 
 func (g *grid) height(r []wrapped) float64 {

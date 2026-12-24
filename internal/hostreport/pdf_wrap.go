@@ -83,10 +83,10 @@ func (p *paper) wrap(l line, size, width float64, keep bool) [][]glyph {
 	return out
 }
 
-// lineEnd is how much of gs goes on a line: up to a space if there is one,
-// else to a sign of a path or between Chinese characters, else what fits.
+// lineEnd is how much of gs goes on a line: up to a space or a Chinese
+// character if there is one, else to a sign of a path, else what fits.
 func lineEnd(gs []glyph, width float64) int {
-	used, space, sign := 0.0, 0, 0
+	used, word, sign := 0.0, 0, 0
 	for i, g := range gs {
 		if g.r == '\n' {
 			return i
@@ -95,24 +95,56 @@ func lineEnd(gs []glyph, width float64) int {
 			switch {
 			case g.r == ' ':
 				return i
-			case space > i/2:
-				return space
+			case word > i/2:
+				return word
 			}
-			return cmp.Or(max(space, sign), i)
+			return cmp.Or(max(word, sign), i)
 		}
 		used += float64(g.w)
-		if g.r == ' ' {
-			space = i + 1
-		} else if breaksAfter(g.r) && (i+1 == len(gs) || !strings.ContainsRune(closing, gs[i+1].r)) {
+		switch breakAfter(gs, i) {
+		case betweenWords:
+			word = i + 1
+		case atSign:
 			sign = i + 1
 		}
 	}
 	return len(gs)
 }
 
-// closing are signs that start no line in Chinese.
-const closing = "，。；：、）！？”》」"
+const (
+	noBreak = iota
+	atSign
+	betweenWords
+)
 
-func breaksAfter(r rune) bool {
-	return strings.ContainsRune("/,;:&|=-_.)"+closing, r) || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+// breakAfter is the kind of place for a new line after gs[i].
+func breakAfter(gs []glyph, i int) int {
+	r, next := gs[i].r, ' '
+	if i+1 < len(gs) {
+		next = gs[i+1].r
+		if gs[i].of.Whole && gs[i+1].of.Whole && gs[i].of.Link == gs[i+1].of.Link {
+			return noBreak
+		}
+	}
+	switch {
+	case r == ' ':
+		return betweenWords
+	case strings.ContainsRune(closing, next) || strings.ContainsRune(opening, r):
+		return noBreak
+	case isEastAsian(r) || isEastAsian(next) || strings.ContainsRune(closing, r) || strings.ContainsRune(opening, next):
+		return betweenWords
+	case strings.ContainsRune("/,;:&|=-_.)", r):
+		return atSign
+	}
+	return noBreak
+}
+
+// Signs that start no line in Chinese, and those that end none.
+const (
+	closing = "，。；：、）！？”》」"
+	opening = "（“《「"
+)
+
+func isEastAsian(r rune) bool {
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
 }
