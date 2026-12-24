@@ -4,15 +4,16 @@ import { useT } from "@/i18n";
 import { getSession } from "@/lib/auth";
 import type { AccessDocument } from "@/pages/access/document";
 
-import { tokenLink } from "./tokenLink";
+import { type Linked, tokenLink } from "./tokenLink";
 
 // LinkNotice is there because anybody can make such a link.
-export function LinkNotice({ filled }: { filled: boolean }) {
+export function LinkNotice({ linked }: { linked: Linked | null }) {
     const t = useT();
-    if (!filled) return <Alert tone="danger">{t("account:tokens.link.unreadable")}</Alert>;
+    if (!linked) return <Alert tone="danger">{t("account:tokens.link.unreadable")}</Alert>;
     return (
         <Alert tone="warning" title={t("account:tokens.link.filled")}>
             {t("account:tokens.link.filledNote")}
+            {linked.left.length > 0 && <p>{t("account:tokens.link.left", { permissions: linked.left.join(", ") })}</p>}
         </Alert>
     );
 }

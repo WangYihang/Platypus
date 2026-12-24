@@ -117,6 +117,8 @@ not sent to the server, so it is in no log.
 
 * The link never chooses the projects, also if the document names them, and it
   creates nothing: a person checks the form and sends it.
+* Nor does it tick a permission for the whole server, such as `admin:users`. The page
+  names those that the link asks for, and a person can tick them.
 * The page says that a link filled it in. Go on only if you know who made the link.
 * If the document has something the server does not know, nothing is filled in.
 

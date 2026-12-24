@@ -24,7 +24,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**
   *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
   link to the form with the permissions ticked; the link never chooses
-  projects and creates nothing, and the page says that a link filled it in. See
+  projects or permissions for the whole server and creates nothing, and the page says that a link filled it in. See
   [a link that fills in the form](docs/api.md#a-link-that-fills-in-the-form).
 - (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
   /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with

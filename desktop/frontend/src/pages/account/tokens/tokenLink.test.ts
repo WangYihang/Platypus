@@ -7,6 +7,7 @@ import { TEMPLATES, wanted } from "./templates";
 import { documentFromLink, tokenLink } from "./tokenLink";
 
 const ALL = allPermissions(LEVELS);
+const SERVER = LEVELS.server;
 const doc = {
     version: 1 as const,
     kind: "token" as const,
@@ -22,15 +23,22 @@ it("brings a document into the form, but no projects", () => {
         const link = tokenLink("https://p.example", { ...doc, projects });
         expect(link).toMatch(/^https:\/\/p\.example\/account\/tokens\/new#[^#\s"]+$/);
         expect(link).not.toContain("projects");
-        expect(documentFromLink(new URL(link).hash, ALL)).toEqual(doc);
+        expect(documentFromLink(new URL(link).hash, ALL, SERVER)).toEqual({ doc, left: [] });
         // One made by hand may name them.
-        expect(documentFromLink(hash({ ...doc, projects }), ALL)).toEqual(doc);
+        expect(documentFromLink(hash({ ...doc, projects }), ALL, SERVER)).toEqual({ doc, left: [] });
     }
 });
 
 it("may leave out what has a default", () => {
-    const read = documentFromLink(hash({ version: 1, kind: "token", permissions: ["files:*"] }), ALL);
-    expect(read).toEqual({ version: 1, kind: "token", name: "", permissions: ["files:delete", "files:read", "files:write"], expires_in_days: 90 });
+    const read = documentFromLink(hash({ version: 1, kind: "token", permissions: ["files:*"] }), ALL, SERVER);
+    expect(read?.doc).toEqual({ version: 1, kind: "token", name: "", permissions: ["files:delete", "files:read", "files:write"], expires_in_days: 90 });
+});
+
+it("leaves out permissions for the whole server, and says which", () => {
+    for (const asked of ["admin:users", "admin:*"]) {
+        const read = documentFromLink(hash({ ...doc, permissions: [asked, "hosts:exec"] }), ALL, SERVER);
+        expect(read).toEqual({ doc: { ...doc, permissions: ["hosts:exec"] }, left: ["admin:users"] });
+    }
 });
 
 it("is refused as a whole if the form does not know all of it", () => {
@@ -46,7 +54,7 @@ it("is refused as a whole if the form does not know all of it", () => {
         hash({ ...doc, permissions: ["hosts:future"] }),
         hash({ ...doc, permissions: ["*"] }),
     ]) {
-        expect(documentFromLink(bad, ALL), bad).toBeNull();
+        expect(documentFromLink(bad, ALL, SERVER), bad).toBeNull();
     }
 });
 

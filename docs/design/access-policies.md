@@ -257,7 +257,8 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
 
 1. **Step 1 (L).** As above.
 2. **Templates and link (S).** The link only fills the form and never names
-   projects; the person chooses those and presses Create. The page says that
+   projects; the person chooses those and presses Create. It ticks no permission
+   for the whole server, and the page names those it asks for. The page says that
    a link filled it. A template sets the permissions only, and gives what the
    user holds of it. If a link has something the form cannot show, nothing is
    filled in: it may be a limit that this server does not know.
@@ -301,7 +302,7 @@ Tests of step 1:
 |---|---|
 | A stolen token (A2) | Fewer projects, later addresses; it cannot end its owner's sessions |
 | A pasted document gives more than it seems | Strict parser, `*` written out, changes shown, sensitive permissions marked |
-| A link gets somebody to create a strong token for an attacker | It creates nothing and names no project; the secret is shown only to the person. A person who then passes it on is not stopped |
+| A link gets somebody to create a strong token for an attacker | It creates nothing, names no project and ticks nothing for the whole server; the secret is shown only to the person. A person who then passes it on is not stopped |
 | Asking for slugs to learn which projects exist | "Does not exist" and "you are not in it" have one answer |
 | A project admin gives themselves more through a role | Roles need `admin:roles`, and nobody gives more than they hold |
 | A limit is lost by an old replica or a new code path | The other hash; nil limits are refused |

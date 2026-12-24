@@ -26,7 +26,7 @@ export default function TokenPage() {
     const { hash } = useLocation();
     const { data, error, retry } = useAccessData("token");
     if (!data) return <StateView state="loading" error={error} onRetry={retry} />;
-    return tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken key={hash} data={data} link={hash} />;
+    return tokenID ? <ChangeToken key={tokenID} id={tokenID} data={data} /> : <NewToken data={data} link={hash} />;
 }
 
 function useCommon(data: AccessData) {
@@ -46,15 +46,17 @@ function NewToken({ data, link }: { data: AccessData; link: string }) {
     const t = useT();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    // The secret is in this state only, and gone with the page.
+    // The secret is in this state only, and gone with the page. Another link
+    // fills in the form again, but does not take the secret away.
     const [issued, setIssued] = useState<IssueAccountPATResponse | null>(null);
-    const linked = link ? documentFromLink(link, data.all) : undefined;
+    const linked = link ? documentFromLink(link, data.all, data.levels.server) : undefined;
     return (
         <>
             <AccessEditor
+                key={link}
                 {...useCommon(data)}
-                start={writeDocument(linked ?? NEW_TOKEN)}
-                notice={linked !== undefined && <LinkNotice filled={linked !== null} />}
+                start={writeDocument(linked?.doc ?? NEW_TOKEN)}
+                notice={linked !== undefined && <LinkNotice linked={linked} />}
                 before={(doc, change) => (
                     <TemplateCard data={data} permissions={doc.permissions} onChange={(permissions) => change({ permissions })} />
                 )}
