@@ -24,3 +24,31 @@ sidebar:
   - title: Plugins
     zh: 插件
     pages: [plugins/USERS.md, plugins/SECURITY.md]
+# "Related" at the end of a guide: what somebody needs next who has read it, 2 to
+# 4 pages or sections that its text does not lead to. A guide may do without when
+# its text has links to at least 3 others (scripts/docs.test.ts).
+related:
+  install.md: [hosts.md, configuration.md, database.md]
+  whats-new.md: [quickstart.md, hosts.md, alerts.md, hardening.md]
+  configuration.md: [database.md, object-storage.md, observability.md, hardening.md]
+  deploy-compose.md: [database.md#postgresql, performance.md, alerts.md]
+  deploy-kubernetes.md: [database.md#postgresql, performance.md, hardening.md]
+  database.md: [performance.md#sqlite-or-postgresql, performance.md#growth-of-the-database, configuration.md, deploy-kubernetes.md#several-replicas]
+  object-storage.md: [terminal.md#recordings, configuration.md, database.md]
+  observability.md: [performance.md, alerts.md, configuration.md#platypus-server-settings]
+  performance.md: [observability.md#server-metrics, configuration.md, deploy-kubernetes.md#several-replicas]
+  terminal.md: [transfers.md, port-forwarding.md, hosts.md#run-a-command, permissions.md]
+  transfers.md: [terminal.md#sending-files-with-rz-and-sz, hosts.md#disk-space, permissions.md#reading-files]
+  port-forwarding.md: [terminal.md, inventory/network.md#network, api.md#tokens]
+  host-report.md: [host-timeline.md, inspections.md, permissions.md]
+  host-timeline.md: [host-report.md, inspections.md, terminal.md#recordings]
+  alert-webhook.md: [inspections.md#telling-channels, notifications.md, permissions.md]
+  inspections.md: [inventory/health.md#problems, host-report.md, permissions.md]
+  notifications.md: [alert-webhook.md, observability.md#health-checks, configuration.md]
+  inventory/health.md: [hosts.md#usage, hosts.md#disk-space, inspections.md]
+  inventory/access.md: [inventory/changes.md#file-integrity, host-timeline.md, alerts.md, inspections.md]
+  inventory/software.md: [inventory/changes.md#changes, alerts.md, inventory/health.md#services]
+  inventory/network.md: [port-forwarding.md, inventory/access.md#ssh-audit, inspections.md#checks]
+  inventory/environment.md: [inventory/access.md#credential-files, host-timeline.md, permissions.md]
+  agent-link.md: [hosts.md, performance.md#one-agent, hardening.md]
+  plugins/SECURITY.md: [permissions.md#calling-a-plugin-by-id-and-method, agent-link.md#keys, hardening.md]

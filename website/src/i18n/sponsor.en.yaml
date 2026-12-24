@@ -35,6 +35,6 @@ other:
     - h: Report bugs
       p: 'Write down what you did, what happened and which version you use. <a href="{repository}/issues/new/choose">Report a bug on GitHub</a>. Please report security problems <a href="{repository}/blob/main/SECURITY.md">in private</a>.'
     - h: Test on Windows and macOS
-      p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there.'
+      p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there. <a href="/platforms/">Compatibility</a> shows what was tested so far.'
     - h: Translate
       p: 'The web interface is in English and Chinese, and so are most pages of this website. The texts are in the repository: <a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">web interface</a>, <a href="{repository}/tree/main/website/src/i18n">website</a> and <a href="{repository}/tree/main/docs/zh">guides</a>. Send corrections and new translations as a <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a>.'

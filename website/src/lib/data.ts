@@ -40,7 +40,7 @@ const Limit = z.object({ on: z.array(z.string()), status: z.literal("unsupported
 export type Limit = z.infer<typeof Limit>;
 const Feature = z.object({
     id: z.string(), title: z.string(), os: z.array(Os).optional(), check: z.string().optional(), needs: z.array(z.string()).optional(),
-    reads: z.string().optional(), limits: z.array(Limit).optional(), impossible: Limit.optional(),
+    reads: z.string().optional(), limits: z.array(Limit).optional(), impossible: Limit.optional(), guide: z.union([z.string(), z.array(z.string())]).optional(), part: z.string().optional(),
 });
 export type Feature = z.infer<typeof Feature>;
 export const readFeatures = () => readYaml(z.object({ groups: z.array(z.object({ title: z.string(), features: z.array(Feature) })) }), "website/data/features.yaml").groups;
@@ -118,7 +118,7 @@ export const readChineseDirectory = () => readYaml(Directory, CHINESE_DIRECTORY)
 
 const Version = z.object({ id: z.string(), path: z.string(), tag: z.string().optional(), label: z.string(), note: z.string().optional() });
 export type Version = z.infer<typeof Version>;
-export const readDocs = () => readYaml(z.object({ versions: z.array(Version), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })) }), "website/data/docs.yaml");
+export const readDocs = () => readYaml(z.object({ versions: z.array(Version), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })), related: z.record(z.string(), z.array(z.string())) }), "website/data/docs.yaml");
 
 /** Remembers the English text each translation was made from (scripts/zh.ts). */
 export const RECORD = "website/src/i18n/zh.json";

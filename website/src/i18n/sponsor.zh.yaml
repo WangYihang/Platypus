@@ -35,6 +35,6 @@ other:
     - h: 报告问题
       p: '请写明你做了什么、出现了什么结果，以及使用的版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试
-      p: 'agent 有 Windows 版和 macOS 版，但这两个系统上都还没有测试记录。需要测试的内容列在 <a href="{repository}/issues/489">issue 489</a> 里，测试结果也可以写在那里。'
+      p: 'agent 有 Windows 版和 macOS 版，但这两个系统上都还没有测试记录。需要测试的内容列在 <a href="{repository}/issues/489">issue 489</a> 里，测试结果也可以写在那里。已有的测试结果见<a href="/platforms/">兼容性</a>。'
     - h: 翻译
       p: '网页界面有中英文两种语言，本站的大部分页面也有中文版。文字都在代码仓库里：<a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">网页界面</a>、<a href="{repository}/tree/main/website/src/i18n">网站</a>和<a href="{repository}/tree/main/docs/zh">文档</a>。欢迎通过 <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a> 提交修改或新的翻译。'

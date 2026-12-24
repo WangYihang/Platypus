@@ -28,7 +28,7 @@ groups:
         h: 安全检查
         p: 扫描主机上的安全问题，例如写在配置文件里的密码和密钥，并把结果列出来。
         new: 还会检查 SSH 配置和密钥、其他主机能访问到的端口，以及快到期的证书。登录、登录失败和 sudo 的使用记录按时间列出。
-        more: '<a href="/docs/inventory/access/#ssh-audit">SSH 检查</a>、<a href="/docs/inventory/access/#login-timeline">登录记录</a>、<a href="/docs/inventory/network/#network-security">网络安全</a>'
+        more: '<a href="/docs/inventory/access/#ssh-audit">SSH 检查</a>、<a href="/docs/inventory/access/#login-timeline">登录记录</a>、<a href="/docs/inventory/network/#network-security">网络安全</a>、<a href="/docs/inventory/changes/#file-integrity">文件变化</a>、<a href="/docs/inspections/">巡检</a>'
         alt: 一台主机的登录记录：登录和失败的次数、失败最多的地址，以及按时间排列的记录
       - id: forwarding
         h: 端口转发
@@ -51,13 +51,13 @@ groups:
     small:
       - h: 安装
         p: 服务端是一个可执行文件，自带网页界面和数据库。也可以用 Docker、Docker Compose 或 Helm 运行。
-        more: '<a href="/zh/quickstart/">快速开始</a>'
+        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">只想先看看</a>、<a href="/download/">下载</a>'
       - h: 支持的系统
         p: agent 有 Linux、macOS 和 Windows 版，在 {distributions} 个 Linux 发行版上做过测试。
         more: '<a href="/platforms/">各系统支持的功能</a>'
       - h: 插件
         p: agent 的大部分功能来自签过名的 WebAssembly 插件，插件在沙箱里运行。每个插件都会列出自己使用的命令和路径，不能访问其他的。
-        more: '<a href="/plugins/">查看插件</a>'
+        more: '<a href="/plugins/">查看插件</a>、<a href="/docs/plugins/users/">安装插件</a>'
       - h: AI 客户端
         p: Claude Code 等 MCP 客户端可以查看你的主机，权限与所用令牌的用户相同。默认不能执行命令，需要你开启。
         more: '<a href="/docs/mcp/">接入 AI 客户端</a>'

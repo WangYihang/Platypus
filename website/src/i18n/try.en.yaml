@@ -49,5 +49,5 @@ safe:
   leaves:
     h: What leaves your computer
     p: Docker downloads the images from Docker Hub and ghcr.io. After that we recorded what the containers send, and what the browser asks for while you look around, and nothing went to the internet. The agent on each demo host tries to ask ipify.org and ident.me for its public IP address, and gets no answer.
-more: 'To use Platypus with your own machines, go on with the <a href="{quickstart}">quick start</a>.'
+more: 'To use Platypus with your own machines, go on with the <a href="{quickstart}">quick start</a>. <a href="/features/">Features</a> shows what else there is, with links to the guides.'
 see: What you see

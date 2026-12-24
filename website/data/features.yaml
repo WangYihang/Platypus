@@ -5,20 +5,28 @@
 # scripts/test-platforms.ts speaks for it, not a test of its plugins.
 # `impossible` says why a feature cannot exist on a system. Without it the
 # platform page says that it is not written for that system.
+# `guide` is where docs/ has the most about it, with the section, or a list, and `part` the
+# part of /features/ (its id in src/i18n/features.en.yaml). The pages of the
+# plugins and the matrix link to them.
 groups:
   - title: Core
     features:
       - id: install
         title: Install with one command
+        guide: agent-link.md#install-commands
         os: [linux, darwin, windows]
         reads: The script from an install link, POSIX sh or PowerShell. It checks the sha256 of the agent before it runs it.
       - id: link
         title: Connect and receive the plugins
+        guide: agent-link.md
+        part: terminal
         os: [linux, darwin, windows]
         check: core.link
         reads: The agent enrolls, opens its encrypted link and gets every system plugin that is meant for it.
       - id: terminal
         title: Open a web terminal
+        guide: terminal.md
+        part: terminal
         os: [linux, darwin, windows]
         check: core.terminal
         reads: An interactive shell on a pseudo terminal, with resize. With the package lrzsz on the host, sz and rz move files through it.
@@ -27,21 +35,28 @@ groups:
             text: Runs on ConPTY, which needs Windows 10 1809 or Server 2019. sz and rz do not work there.
       - id: exec
         title: Run a command
+        guide: hosts.md#run-a-command
+        part: bulk
         os: [linux, darwin, windows]
         check: core.exec
         reads: One command on one host or on many, with its exit code and output.
       - id: files
         title: Browse and move files
+        guide: transfers.md
+        part: terminal
         os: [linux, darwin, windows]
         check: core.files
         reads: List, read, write, upload, download, rename and delete as the user the agent runs as. An upload of more than 8 MiB goes on after a lost connection.
       - id: reboot
         title: Come back after a reboot
+        guide: agent-link.md#reboot-persistence-and-self-upgrade
         os: [linux]
         needs: [cron, root]
         reads: An @reboot job in /etc/cron.d starts the installed agent. Without a cron daemon it has no effect.
       - id: upgrade
         title: Upgrade itself
+        guide: upgrading.md#upgrading-agents
+        part: bulk
         os: [linux, darwin, windows]
         reads: The agent takes a newer build only after checking the signed release manifest and the sha256 of the build.
         limits:
@@ -49,63 +64,75 @@ groups:
             text: Only an agent that runs as a service, which the install command makes it. One started by hand refuses.
   - title: Look at a host
     features:
-      - { id: host-info, title: See system information }
+      - { id: host-info, title: See system information, guide: permissions.md#calling-a-plugin-by-id-and-method, part: information }
       - id: usage
         title: Follow usage over time
+        guide: hosts.md#usage
+        part: alerts
         os: [linux, darwin, windows]
         check: core.usage
         reads: CPU, memory, load, disks and network traffic, measured by the agent itself once a minute. On Linux also what the host waits for and what the kernel ended for lack of memory.
         limits:
           - on: [windows]
             text: Has no load average.
-      - { id: hardware, title: See hardware and kernel health }
-      - { id: processes, title: See processes }
-      - { id: disks, title: See disk usage }
+      - { id: hardware, title: See hardware and kernel health, guide: inventory/health.md#hardware, part: information }
+      - { id: processes, title: See processes, guide: host-report.md#what-is-in-it, part: information }
+      - { id: disks, title: See disk usage, guide: hosts.md#usage, part: information }
       - id: disk-space
         title: Find what uses the space of a disk
+        guide: hosts.md#disk-space
+        part: information
         os: [linux]
         reads: The names and sizes of all files of one file system, when somebody asks for it. The agent opens no file and searches no network file system.
       - id: backups
         title: Check that backups are there
+        guide: inventory/health.md#backups
+        part: alerts
         os: [linux]
         reads: sys-files-read looks at the name, size and time of the newest file under a path, and the state of systemd units says when a job last ended well. No backup is opened, so it does not say whether one can be restored.
-      - { id: mounts, title: See mounts and volumes }
-      - { id: network, title: See open ports and connections }
-      - { id: users, title: See local accounts }
-      - { id: packages, title: See packages and updates }
-      - { id: logs, title: Read system logs }
+      - { id: mounts, title: See mounts and volumes, guide: permissions.md#calling-a-plugin-by-id-and-method, part: information }
+      - { id: network, title: See open ports and connections, guide: inventory/network.md#network, part: information }
+      - { id: users, title: See local accounts, guide: permissions.md#calling-a-plugin-by-id-and-method, part: information }
+      - { id: packages, title: See packages and updates, guide: inventory/software.md#updates-and-package-trust, part: information }
+      - { id: logs, title: Read system logs, guide: permissions.md#calling-a-plugin-by-id-and-method, part: information }
   - title: Manage a host
     features:
-      - { id: services, title: See and control services }
-      - { id: scheduled, title: See scheduled jobs }
-      - { id: firewall, title: See firewall rules }
+      - { id: services, title: See and control services, guide: inventory/health.md#services, part: information }
+      - { id: scheduled, title: See scheduled jobs, guide: inventory/software.md#autostart, part: information }
+      - { id: firewall, title: See firewall rules, guide: inventory/network.md#network-security, part: security }
       - id: port-forwarding
         title: Reach a service in the host's network
+        guide: port-forwarding.md
+        part: forwarding
         os: [linux, darwin, windows]
         reads: The agent connects to the addresses and ports that the project lists, and passes on what is sent. Off until it is turned on for the server and the project.
   - title: Audit a host
     features:
-      - { id: security, title: Scan for security problems }
-      - { id: config-audit, title: Find secrets in configuration files }
-      - { id: ssh-audit, title: Audit SSH settings and keys }
-      - { id: logins, title: Follow logins and sudo }
-      - { id: autostart, title: See what starts by itself }
-      - { id: credential-files, title: See who can read credential files }
-      - { id: package-audit, title: See missing updates and trusted package sources }
-      - { id: network-security, title: See what can be reached and which certificates expire }
-      - { id: environment, title: Collect environment variables }
-      - { id: history, title: Collect command history }
+      - { id: security, title: Scan for security problems, guide: [host-report.md#what-is-in-it, hosts.md#security-checks-on-windows], part: security }
+      - { id: config-audit, title: Find secrets in configuration files, guide: host-report.md#what-is-in-it, part: security }
+      - { id: ssh-audit, title: Audit SSH settings and keys, guide: inventory/access.md#ssh-audit, part: security }
+      - { id: logins, title: Follow logins and sudo, guide: inventory/access.md#login-timeline, part: security }
+      - { id: autostart, title: See what starts by itself, guide: inventory/software.md#autostart, part: security }
+      - { id: credential-files, title: See who can read credential files, guide: inventory/access.md#credential-files, part: security }
+      - { id: package-audit, title: See missing updates and trusted package sources, guide: inventory/software.md#updates-and-package-trust, part: security }
+      - { id: network-security, title: See what can be reached and which certificates expire, guide: inventory/network.md#network-security, part: security }
+      - { id: environment, title: Collect environment variables, guide: inventory/environment.md#environment, part: information }
+      - { id: history, title: Collect command history, guide: inventory/environment.md#command-history, part: information }
       - id: file-caps
         title: Find files with extra capabilities
+        guide: permissions.md#calling-a-plugin-by-id-and-method
+        part: security
         impossible: { on: [darwin, windows], text: Capabilities of files are a feature of Linux. }
-      - { id: containers, title: See containers and their risks }
-      - { id: devtools, title: See developer tools and their versions }
+      - { id: containers, title: See containers and their risks, guide: inventory/software.md#containers, part: information }
+      - { id: devtools, title: See developer tools and their versions, guide: inventory/software.md#developer-tools, part: information }
       - id: file-integrity
         title: Notice changes of important files
+        guide: inventory/changes.md#file-integrity
+        part: security
         os: [linux]
         check: core.file-integrity
         reads: sys-files-read reads accounts, sudo, SSH, PAM, jobs, services and the paths an admin adds. The content of password files and private keys stays on the host.
-      - { id: git-repos, title: See Git repositories and their remotes }
+      - { id: git-repos, title: See Git repositories and their remotes, guide: inventory/software.md#git-repositories, part: information }
   - title: Housekeeping
     features:
-      - { id: home-proof, title: Prove control of a host }
+      - { id: home-proof, title: Prove control of a host, guide: permissions.md#calling-a-plugin-by-id-and-method }

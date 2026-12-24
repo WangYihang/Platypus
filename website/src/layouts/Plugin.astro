@@ -6,10 +6,11 @@ import Mark from "../components/Mark.astro";
 import Risk from "../components/Risk.astro";
 import { short } from "../../scripts/plugins.ts";
 import { type DirectoryEntry, textsIn } from "../lib/directory.ts";
+import { guideLinks } from "../lib/related.ts";
 import { langOf } from "../lib/i18n.ts";
 import { cellOf, targets } from "../lib/matrix.ts";
 import { everything } from "../lib/permissions.ts";
-import { must } from "../lib/util.ts";
+import { listOf, must, unique } from "../lib/util.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
@@ -21,6 +22,8 @@ const some = p.packages.filter((q) => q.optional).flatMap((q) => q.systems);
 const w = words("plugins", lang, { repository: REPOSITORY, title: p.title, author: first.author, version: first.version }), t = w.page;
 const on = (text: string, systems: string[]) => text.replace("{systems}", systems.join(w.and));
 const { status } = textsIn(lang);
+const guides = await guideLinks(unique(p.rows.flatMap((r) => listOf(r.guide))), lang);
+const parts = words("features", lang).groups.flatMap((g) => g.items ?? []).filter((x) => p.rows.some((r) => r.part === x.id));
 ---
 <Base title={t.title} description={about.text} crumb={w.crumb}>
   <div class="wrap page">
@@ -38,6 +41,17 @@ const { status } = textsIn(lang);
             <p class="note">{some.length < p.systems.length && <><strong>{some.length > 0 ? on(t.nothing_on, p.systems.filter((s) => !some.includes(s))) : t.nothing}</strong>{w.gap}{t.brings}{w.gap}</>}{some.length > 0 && on(t.optional, some)}</p>
           ) : <p class="note" set:html={p.kind === "registry" ? t.others : t.example} />}
         </section>
+
+        {p.rows.length > 0 && (
+          <section>
+            <h2>{t.read}</h2>
+            <dl class="read">
+              {guides.length > 0 && <><dt>{t.guide}</dt><dd>{guides.map((x) => <a href={x.href}>{x.text}</a>)}</dd></>}
+              {parts.length > 0 && <><dt>{t.part}</dt><dd>{parts.map((x) => <a href={`/features/#${x.id}`}>{x.h}</a>)}</dd></>}
+              <dt>{t.limits}</dt><dd>{p.rows.map((r) => <a href={`/platforms/#about-${r.id}`}>{r.title}</a>)}</dd>
+            </dl>
+          </section>
+        )}
 
         {p.packages.map((q) => (
           <section id={short(q.id)}>
@@ -81,7 +95,6 @@ const { status } = textsIn(lang);
             <ul class="where">{targets.map((x) => <li><Mark status={cellOf(r, x).status} />{x.name}<span class="soft">{status[cellOf(r, x).status]}</span></li>)}</ul>
           </section>
         ))}
-        {p.rows.length > 0 && <p class="small"><a href="/platforms/">{t.limits}</a></p>}
       </aside>
     </div>
   </div>
@@ -102,6 +115,8 @@ const { status } = textsIn(lang);
   details p { margin-top: 12px; }
   dl { font-size: 15px; display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px 12px; }
   dt { color: var(--color-text-secondary); }
+  .read { grid-template-columns: auto minmax(0, 1fr); gap: 10px 24px; }
+  .read dd { display: grid; gap: 6px; justify-items: start; }
   .perms { list-style: none; padding: 0; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
   .perms > li { padding: 16px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .perms > li + li { border-top: 1px solid var(--color-border); }

@@ -48,5 +48,5 @@ safe:
   leaves:
     h: 哪些数据会离开你的电脑
     p: Docker 会从 Docker Hub 和 ghcr.io 下载镜像。我们记录了启动以后容器发出的数据，以及浏览网页界面时浏览器的请求，没有发现任何数据发往互联网。演示主机上的 agent 会尝试向 ipify.org 和 ident.me 查询自己的公网 IP，但连不上，所以查不到。
-more: '想用 Platypus 管理自己的机器，请看<a href="{quickstart}">快速开始</a>。'
+more: '想用 Platypus 管理自己的机器，请看<a href="{quickstart}">快速开始</a>。其他功能和对应的文档见<a href="/features/">功能</a>页。'
 see: 正常情况

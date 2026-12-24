@@ -60,4 +60,7 @@ page:
   asked: 安装时，服务端会再次显示这份列表，agent 只允许插件使用你授予的权限。
   scale: '风险等级表示恶意插件拿到这项权限后能做什么（<a href="/plugins/#risk">说明</a>）。发布者的签名同时覆盖代码和这份权限列表。'
   risk: 风险等级
+  read: 了解更多
+  guide: 文档
+  part: 功能介绍
   limits: 限制和测试记录
