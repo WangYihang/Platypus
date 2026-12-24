@@ -10,6 +10,7 @@ const OS_NAMES: Record<string, string> = {
     openeuler: "openEuler",
     anolis: "Anolis OS", // i18n-ignore: a name
     opencloudos: "OpenCloudOS",
+    openkylin: "openKylin",
 };
 
 // osName is "Ubuntu 24.04", or as much of it as the agent reported. A Mac

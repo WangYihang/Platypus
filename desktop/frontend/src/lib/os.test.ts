@@ -15,6 +15,7 @@ describe("osName", () => {
         expect(name("openEuler", "24.03")).toBe("openEuler 24.03");
         expect(name("anolis", "8.8")).toBe("Anolis OS 8.8");
         expect(name("opencloudos", "9.0")).toBe("OpenCloudOS 9.0");
+        expect(name("openkylin", "3.0")).toBe("openKylin 3.0");
     });
 
     it("calls a Mac by the system its version is of", () => {
