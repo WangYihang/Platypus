@@ -84,7 +84,7 @@ func compatTestDB(t *testing.T, agentID string) *storage.DB {
 func TestReconcile_HoldsBackIncompatibleVersionUntilAgentAdvertises(t *testing.T) {
 	const (
 		agentID  = "agent-compat"
-		pluginID = "com.platypus.sys-net-linux"
+		pluginID = "com.example.compat"
 	)
 	ctx := context.Background()
 	db := compatTestDB(t, agentID)

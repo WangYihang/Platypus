@@ -83,7 +83,8 @@ func ChosenPlugin(id string) bool { return !slices.Contains(MandatorySystemPlugi
 // UpdateOfChosen is the grant with which an installed plugin that somebody
 // chose is brought to the build with manifest, signed by keyID, and whether
 // that needs no approval: the build asks for nothing that the installed one
-// did not.
+// did not. An agent older than v2.0.0 does not say what that asked for: there
+// the update goes on as it always did, and grants no family that is new.
 func UpdateOfChosen(installed *v2pb.PluginInfo, manifest []byte, keyID string) (granted []string, free bool, err error) {
 	m, err := pluginbundle.ParseManifest(manifest)
 	if err != nil {
@@ -93,5 +94,8 @@ func UpdateOfChosen(installed *v2pb.PluginInfo, manifest []byte, keyID string) (
 		return nil, false, err
 	}
 	ch := computeScopeChange(installed, m, keyID, granted)
+	if !ch.Known {
+		return granted, !ch.PublisherChanged, nil
+	}
 	return granted, !ch.Widens && len(ch.NewlyDeclared) == 0, nil
 }

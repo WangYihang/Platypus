@@ -410,7 +410,8 @@ what the agent runs now, from a live list (#475):
   (actor `system:reconcile`) with the change.
 - [Those that somebody chose](USERS.md#included-with-the-server) for a host are not
   exempt. Reconcile upgrades one only if the new version declares nothing more, with the
-  capabilities it was given. Everything else waits for an approval, as above.
+  capabilities it was given. An agent older than v2.0.0 does not say what the installed one
+  declares; it gets the new version with the capabilities it was given. Everything else waits for an approval, as above.
 
 The web UI never sends `confirm_scope_change` on its own: its upgrade,
 install and bulk dialogs show the change from the server and send the

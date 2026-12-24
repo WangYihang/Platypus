@@ -412,7 +412,8 @@ func TestReconcileSystemPlugins_Chosen(t *testing.T) {
 		"with less than it asks": {"1.0.0", scopes("sysinfo"), nil, false, true},
 		"switched off":           {"1.0.0", scopes("sysinfo"), []string{"sysinfo"}, true, false},
 		"asks for more":          {"1.0.0", scopes("fs.read"), []string{"fs.read"}, false, false},
-		"did not say":            {"1.0.0", nil, []string{"sysinfo"}, false, false},
+		"agent before v2.0.0":    {"1.0.0", nil, []string{"sysinfo"}, false, true},
+		"the same, granted less": {"1.0.0", nil, nil, false, true},
 		"has it already":         {"1.0.1", scopes("sysinfo"), []string{"sysinfo"}, false, false},
 	} {
 		t.Run(name, func(t *testing.T) {
