@@ -324,15 +324,9 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	admin, err := s.isAdministrator(ctx, u)
+	confirmed, err := s.confirmReset(ctx, c, u, req)
 	if err != nil {
 		return nil, err
-	}
-	confirmed := req.Password != nil && admin
-	if confirmed {
-		if err := s.confirmAdministrator(ctx, c, req.Proof, insteadOfReset); err != nil {
-			return nil, err
-		}
 	}
 	if req.Role != nil && role != u.Role {
 		set := func(now bool) error {
@@ -353,6 +347,19 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		c.setMeta("password_changed", true)
 	}
 	return &UserRow{User: u}, nil
+}
+
+// confirmReset asks for the proof if req sets the password of an administrator,
+// also of one whose role it takes away.
+func (s *Service) confirmReset(ctx context.Context, c *Call, u *user.User, req *UpdateUserRequest) (confirmed bool, err error) {
+	if req.Password == nil {
+		return false, nil
+	}
+	admin, err := s.isAdministrator(ctx, u)
+	if err != nil || !admin {
+		return false, err
+	}
+	return true, s.confirmAdministrator(ctx, c, req.Proof, insteadOfReset)
 }
 
 // parseUserChange validates the role and hashes the password of req, as
