@@ -1,6 +1,6 @@
 # What is new in 2.0.0
 
-What the next release has for you depends on the version that you have now:
+What v2.0.0 has for you depends on the version that you have now:
 
 - **v2.0.0-rc.3**: some repairs and a few changes. This page has them.
 - **v2.0.0-rc.1 or v2.0.0-rc.2**: also what the versions in between brought. The
