@@ -32,7 +32,8 @@ from your hosts.
 **Not in it:**
 
 - terminal recordings, as they can be large: add `--recordings`;
-- what the server fetches or makes again: agent binaries from GitHub, geo data;
+- what the server fetches or makes again: agent binaries from GitHub, geo data, the
+  downloaded lists of known vulnerabilities;
 - a PostgreSQL database and the objects in an S3 bucket: [see below](#postgresql-and-s3).
 
 The command lists what is in the backup, with the number of files, and what it left out.

@@ -1787,7 +1787,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -3178,6 +3178,62 @@ func (c *Client) ListUsers(ctx context.Context) (*ListUsersAnswer, error) {
 	return call[ListUsersAnswer](ctx, c, request{method: "GET", path: "/api/v1/users"})
 }
 
+// ListVulnerabilitiesQuery is what ListVulnerabilities can be asked for.
+type ListVulnerabilitiesQuery struct {
+	// Only those of this host
+	HostID string `url:"host_id"`
+	// Only in this package
+	Package string `url:"package"`
+	// critical | high | medium | low; may be repeated
+	Severity []string `url:"severity"`
+	// Only those that a version repairs
+	Repaired *bool `url:"repaired"`
+	// Without the Linux kernel
+	NoKernel *bool `url:"no_kernel"`
+	// Only hosts with this tag: a key, or key=value
+	Tag string `url:"tag"`
+	// Part of the CVE or the package
+	Q string `url:"q"`
+	// Also those that are marked as expected on every host
+	Expected *bool `url:"expected"`
+	// severity (default) | hosts | since
+	Sort string `url:"sort"`
+	// Largest first, with sort
+	Desc *bool `url:"desc"`
+	// Per page (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListVulnerabilities: Known vulnerabilities of a project's hosts
+// One page of the vulnerabilities that the installed packages have according to their
+// distribution, one for each CVE and package, the worst first. Repairs that a distribution
+// took over into an older version count. states says of how many hosts nothing is known.
+// Packages that are not of the distribution are never compared. Needs inventory:read.
+func (c *Client) ListVulnerabilities(ctx context.Context, pid string, q *ListVulnerabilitiesQuery) (*Vulnerabilities, error) {
+	return call[Vulnerabilities](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/vulnerabilities", query: query(q)})
+}
+
+// ListVulnerabilityHostsQuery is what ListVulnerabilityHosts can be asked for.
+type ListVulnerabilityHostsQuery struct {
+	// Only hosts with this tag: a key, or key=value
+	Tag string `url:"tag"`
+	// Per page (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListVulnerabilityHosts: Hosts with a vulnerability
+// One page of the hosts that have a vulnerability in a package, with the installed version
+// and the one that repairs it. Needs inventory:read.
+// vulnerability: Id of the vulnerability
+// package_: Package
+func (c *Client) ListVulnerabilityHosts(ctx context.Context, pid string, vulnerability string, package_ string, q *ListVulnerabilityHostsQuery) (*VulnerableHosts, error) {
+	return call[VulnerableHosts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/vulnerabilities/hosts", query: query(q, "vulnerability", vulnerability, "package", package_)})
+}
+
 // ListWatchedFilesQuery is what ListWatchedFiles can be asked for.
 type ListWatchedFilesQuery struct {
 	// Substring of the path
@@ -3456,6 +3512,13 @@ func (c *Client) RefreshHostServices(ctx context.Context, pid string, hid string
 // read. Rate limited.
 func (c *Client) RefreshHostSSHAudit(ctx context.Context, pid string, hid string) (*SSHAuditRefreshed, error) {
 	return call[SSHAuditRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/ssh-audit/refresh"})
+}
+
+// RefreshHostVulnerabilities: Read the host's packages now
+// Reads the list of installed packages from the host. The server compares it with the known
+// vulnerabilities within a minute; the answer is how the last comparison went. Rate limited.
+func (c *Client) RefreshHostVulnerabilities(ctx context.Context, pid string, hid string) (*HostVulnerabilityCheck, error) {
+	return call[HostVulnerabilityCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/vulnerabilities/refresh"})
 }
 
 // RefreshMarketplaceAnswer is the answer of RefreshMarketplace.

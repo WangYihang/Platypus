@@ -7,7 +7,7 @@ many failed ones, a failing disk. You find them under *Alerts*, and they can be
 
 ## Rules
 
-A rule says what opens an alert. Every project has these thirteen, under *Alerts → Rules*:
+A rule says what opens an alert. Every project has these fifteen, under *Alerts → Rules*:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -21,6 +21,7 @@ A rule says what opens an alert. Every project has these thirteen, under *Alerts
 | Host health (`host_health`) | the collection of [hardware](inventory/health.md#hardware) finds a [problem](inventory/health.md#problems) that is high or worse and was not there before, such as a failing disk, a RAID without a disk or failing memory | the problem's | yes |
 | Failed service (`service_failed`) | a [service or timed job](inventory/health.md#services) of a Linux host fails, or restarts by itself 3 times or more within 15 minutes | high, or medium for one that keeps restarting | yes |
 | Backup problem (`backup_problem`) | a [backup check](inventory/health.md#backups) finds that a backup is missing, too old, empty or much smaller than before | high, or medium for a smaller one | yes |
+| New vulnerability (`vulnerability_new`) | an installed package has a new [known vulnerability](inventory/software.md#known-vulnerabilities) that is high or worse and has a repair, or the repair is new. Needs the comparison, which is off by default | the vulnerability's | yes |
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
@@ -52,6 +53,9 @@ its content.
 
 **Host health, failed services and backups** open one alert for each thing. It ends when the thing is well again, or when
 somebody marks the problem as expected under *Inventory → Problems*.
+
+**New vulnerability** (`vulnerability_new`) opens one alert for each package of a host. It ends when the package is
+updated, or its vulnerabilities are marked as expected.
 
 When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.
 
@@ -317,7 +321,7 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | `alerts:ack` | acknowledge alerts | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
 
-You see only alerts about data that you may read: keys, health, services, backups, new things and
+You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who
 acknowledged an alert or changed a rule or channel.
 

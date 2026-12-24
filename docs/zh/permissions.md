@@ -32,7 +32,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `activity:read` | 查看项目的活动日志，[较长的命令只显示一部分](#活动日志里的命令) | ✓ | ✓ | ✓ |
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
 | `recordings:read` | 列出、播放和下载终端录像 | ✓ | ✓ | ✓ |
-| `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务和备份；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
+| `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务、备份和[已知漏洞](inventory/software.md#已知漏洞)；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
 | `hosts:exec` | 打开终端，运行命令，启动和停止服务，更换主机的控制权证明令牌，**批量运行命令**，检查连接；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
 | `files:delete` | 删除文件 | | ✓ | ✓ |
@@ -42,7 +42,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `inventory:secrets` | 查看环境变量的值；查看 SSH 审计、自启动项和容器里的命令，以及 SSH 密钥选项的值；查看硬件信息里的序列号、UUID、内核模块参数和内核命令行；查看主机[变化](inventory/changes.md#变化)里的命令、密钥选项、序列号和内核命令行；查看登录失败记录中可能是密码的用户名 | | ✓ | ✓ |
 | `inventory:history` | 查看和搜索命令历史和登录时间线；查看 SSH 密钥最近一次使用的时间；查看活动日志里的[完整命令](#活动日志里的命令) | | ✓ | ✓ |
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
-| `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)标记为预期内 | | ✓ | ✓ |
+| `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
 | `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它 | | ✓ | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](inspections.md) | | | ✓ |

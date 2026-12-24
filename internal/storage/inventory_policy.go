@@ -93,6 +93,7 @@ var inventoryPolicyColumns = []struct{ kind, column string }{
 	{InventoryKindNeighbours, "collect_neighbours"},
 	{InventoryKindServices, "collect_services"},
 	{InventoryKindBackups, "collect_backups"},
+	{InventoryKindVulnerabilities, "collect_vulnerabilities"},
 }
 
 // InventoryPolicyKinds lists the kinds the policy has a switch for.

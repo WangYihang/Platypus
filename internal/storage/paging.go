@@ -242,7 +242,7 @@ func queryPageOf[T any](ctx context.Context, db *sql.DB, q string, args []any, s
 }
 
 // queryRows reads all that q returns, about n rows.
-func queryRows[T any](ctx context.Context, db *sql.DB, q string, args []any, n int, scan func(rowScanner) (T, error)) ([]T, error) {
+func queryRows[T any](ctx context.Context, db queryer, q string, args []any, n int, scan func(rowScanner) (T, error)) ([]T, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

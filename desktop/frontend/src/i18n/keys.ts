@@ -38,6 +38,7 @@ interface Texts {
     topology: typeof import("./locales/en-US/topology.json");
     transfers: typeof import("./locales/en-US/transfers.json");
     tunnels: typeof import("./locales/en-US/tunnels.json");
+    vulnerabilities: typeof import("./locales/en-US/vulnerabilities.json");
 }
 
 type Names<T> = keyof T & string;

@@ -71,6 +71,7 @@ are.
 | `host_health` | A thing on a host gets a problem of at least severity S that the collection of `hardware` finds, one alert for each thing (#581) | S (high) | the problem's | **yes** |
 | `service_failed` (#583) | A service or timed job fails, or restarts by itself 3 times within 15 minutes, of at least severity S, one alert for each | S (medium) | the problem's | **yes** |
 | `backup_problem` (#585) | A backup check finds that a backup is missing, too old, empty or much smaller, of at least severity S, one alert for each check and host, also at its first look | S (medium) | the problem's | **yes** |
+| `vulnerability_new` (#603) | The server learns of a vulnerability of at least severity S in an installed package, or of its repair; only with a repair, one alert for each package and host ([design](known-vulnerabilities.md#alerts)) | S (high) | the vulnerability's | **yes**, while the comparison is on |
 | `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 | `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
 | `machine_changed` (#634, later) | A host reports other hardware than before ([design](machine-identity.md)) | none | medium | no |

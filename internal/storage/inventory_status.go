@@ -43,6 +43,9 @@ const (
 	InventoryKindServices = "services"
 	// InventoryKindBackups: how the project's backup checks went.
 	InventoryKindBackups = "backups"
+	// InventoryKindVulnerabilities: the installed packages, compared with the
+	// known vulnerabilities (#603).
+	InventoryKindVulnerabilities = "vulnerabilities"
 )
 
 // Collection triggers recorded in host_inventory_status.last_trigger.

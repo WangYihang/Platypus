@@ -44,7 +44,7 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 			t.Errorf("viewer sees more than the name of %+v", sec)
 		}
 	}
-	if len(viewer.Alerts.Items) != 12 || viewer.Alerts.Total != 12 || !strings.Contains(asJSON(viewer.Sections), "Not permitted: alerts of the kinds login_after_failures, login_failures.") {
+	if len(viewer.Alerts.Items) != 13 || viewer.Alerts.Total != 13 || !strings.Contains(asJSON(viewer.Sections), "Not permitted: alerts of the kinds login_after_failures, login_failures.") {
 		t.Errorf("viewer's alerts: %s", asJSON(viewer.Alerts))
 	}
 
@@ -57,7 +57,7 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 	// What the author could not see stays missing.
 	limited := f.makeReport(t, f.callers["viewer"], CreateHostReportRequest{Commands: true})
 	r := f.readReport(t, admin, limited.ID)
-	if r.state("logins") != ReportNotPermitted || r.Logins != nil || r.state("ssh") != ReportIncluded || len(r.Alerts.Items) != 12 ||
+	if r.state("logins") != ReportNotPermitted || r.Logins != nil || r.state("ssh") != ReportIncluded || len(r.Alerts.Items) != 13 ||
 		strings.Count(asJSON(r.Sections), "alerts of the kinds") != 1 {
 		t.Errorf("a viewer's report read by an admin: %s", asJSON(r.Sections))
 	}

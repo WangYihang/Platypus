@@ -139,6 +139,12 @@ const TABLE = [
         plugins: { linux: sys("security"), darwin: sys("security"), windows: sys("security-windows") },
     },
     {
+        key: "vulnerabilities",
+        group: "security",
+        plugins: { linux: sys("pkg-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "ssh",
         group: "security",
         plugins: { linux: sys("ssh-audit-linux") },

@@ -6,6 +6,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -101,6 +102,17 @@ var registry = []KindSpec{
 	hostNeighbours.spec(),
 	hostServices.spec(),
 	hostBackups.spec(),
+	{
+		Kind:    storage.InventoryKindVulnerabilities,
+		Plugins: map[string]string{"": packagesPluginID},
+		// The server compares the stored list within a minute.
+		Collect: func(ctx context.Context, svc *core.AgentLinkService, db *storage.DB, host *storage.Host) ([]string, error) {
+			if host.OS != "" && host.OS != "linux" {
+				return nil, ErrLinuxOnly
+			}
+			return nil, CollectHostList(ctx, svc, db, host, storage.HostListPackages)
+		},
+	},
 }
 
 // Kinds lists the inventory kinds in collection order.
@@ -132,14 +144,18 @@ func Collects(kind, os string) bool {
 }
 
 // Wanted says whether a host has something to collect of kind: backups are looked
-// at only where a check of the project applies.
+// at only where a check of the project applies, and packages are compared with
+// known vulnerabilities only where an admin turned that on.
 func Wanted(ctx context.Context, db *storage.DB, hostID, kind string) bool {
-	if kind != storage.InventoryKindBackups {
-		return true
+	switch kind {
+	case storage.InventoryKindBackups:
+		hosts, err := db.Backups().Hosts(ctx, hostID)
+		_, ok := hosts[hostID]
+		return ok && err == nil
+	case storage.InventoryKindVulnerabilities:
+		return settings.New(db, nil).VulnerabilitiesEnabled()
 	}
-	hosts, err := db.Backups().Hosts(ctx, hostID)
-	_, ok := hosts[hostID]
-	return ok && err == nil
+	return true
 }
 
 // canAsk is false for a host whose agent never collects kind itself. A missing

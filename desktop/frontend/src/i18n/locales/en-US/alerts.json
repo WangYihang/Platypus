@@ -16,6 +16,7 @@
         "host_health": "Host health",
         "service_failed": "Failed service",
         "backup_problem": "Backup problem",
+        "vulnerability_new": "New vulnerability",
         "file_changed": "Watched file changed",
         "machine_changed": "Different machine"
     },
@@ -34,6 +35,7 @@
         "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
         "service_failed": "A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of {{severity}}. Each has its own alert, which ends when it runs again or somebody marks it as expected.",
         "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
+        "vulnerability_new": "The server learns of a new vulnerability in an installed package of a host, or of the version that repairs it, of {{severity}}. Only when the distribution has a repair. Each package has one alert on a host, which ends when the package is updated or somebody marks it as expected. What the first comparison finds opens none. Only while known vulnerabilities are turned on in the server settings.",
         "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone.",
         "machine_changed": "A host reports other hardware than before, such as after its disk was moved to another server. The alert has no hardware ID or serial number."
     },
@@ -287,6 +289,8 @@
             "findings_other": "{{count}} findings of that severity now{{where}}",
             "problems_one": "{{count}} problem of that severity now{{where}}",
             "problems_other": "{{count}} problems of that severity now{{where}}",
+            "vulnerabilities_one": "{{count}} vulnerability of that severity with a repair now{{where}}",
+            "vulnerabilities_other": "{{count}} vulnerabilities of that severity with a repair now{{where}}",
             "items_one": "{{count}} new in the last 7 days{{where}}",
             "items_other": "{{count}} new in the last 7 days{{where}}",
             "files_one": "{{count}} open change of that severity now{{where}}",
@@ -302,6 +306,7 @@
             "usage": "After the rule is turned on it takes as many minutes as it says before the first one opens.",
             "findings": "These are the baseline and open no alerts, only later ones do.",
             "problems": "These open no alerts, only later ones do. More than 10 in one collection open one alert.",
+            "vulnerabilities": "These open no alerts, only later ones do. More than 10 packages at once open one alert.",
             "items": "More than 10 of a kind in one collection open one alert.",
             "files": "These open no alerts, only later ones do. More than 10 in one scan open one alert.",
             "keys": "These are the baseline and open no alerts, only later ones do. Earlier audits are not stored, so the past cannot be replayed.",

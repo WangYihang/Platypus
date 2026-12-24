@@ -464,7 +464,7 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		t.Fatalf("status = %+v", res)
 	}
 	for _, k := range res.Kinds {
-		if on := !storage.OptIn(k.Kind); k.AutoCollect != on || k.LastAttemptUnix != 0 || (k.NextRunUnix != 0) != (on && k.Kind != storage.InventoryKindBackups) {
+		if on := !storage.OptIn(k.Kind); k.AutoCollect != on || k.LastAttemptUnix != 0 || (k.NextRunUnix != 0) != (on && k.Kind != storage.InventoryKindBackups && k.Kind != storage.InventoryKindVulnerabilities) {
 			t.Fatalf("fresh kind = %+v", k)
 		}
 	}
@@ -519,8 +519,8 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 		if k.Kind == storage.InventoryKindServices {
 			want = 300
 		}
-		if k.Kind == storage.InventoryKindBackups {
-			want = 0 // no check applies
+		if k.Kind == storage.InventoryKindBackups || k.Kind == storage.InventoryKindVulnerabilities {
+			want = 0 // no check applies, turned off
 		}
 		if k.IntervalSeconds != want {
 			t.Errorf("%s is collected every %d s, want %d", k.Kind, k.IntervalSeconds, want)

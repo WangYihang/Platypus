@@ -51,7 +51,7 @@ func TestTypescriptOperations(t *testing.T) {
 			"get": {"operationId": "list_rows", "summary": "List rows", "description": "All.",
 				"parameters": [
 					{"name": "agent_id", "in": "path", "required": true, "type": "string"},
-					{"name": "from", "in": "query", "required": true, "type": "string", "description": "Where"},
+					{"name": "package", "in": "query", "required": true, "type": "string", "description": "Where"},
 					{"name": "tag", "in": "query", "type": "array", "items": {"type": "string"}, "collectionFormat": "multi", "description": "Of the host"},
 					{"name": "X-Id", "in": "header", "type": "string"}
 				],
@@ -78,8 +78,8 @@ func TestTypescriptOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"    /**\n     * List rows\n     * All.\n     * @param from Where\n     */\n    listRows(agentId: string, from: string, query?: ListRowsQuery): Promise<t.Page> {\n" +
-			"        return this.#http.json(\"GET\", `/p/${encodeURIComponent(agentId)}/rows`, { query: { from: from, ...query }, headers: [\"X-Id\"] });\n",
+		"    /**\n     * List rows\n     * All.\n     * @param package_ Where\n     */\n    listRows(agentId: string, package_: string, query?: ListRowsQuery): Promise<t.Page> {\n" +
+			"        return this.#http.json(\"GET\", `/p/${encodeURIComponent(agentId)}/rows`, { query: { package: package_, ...query }, headers: [\"X-Id\"] });\n",
 		"export interface ListRowsQuery {\n    /** Of the host */\n    tag?: string[];\n    \"X-Id\"?: string;\n}\n",
 		"putRow(agentId: string, body?: t.Row): Promise<void> {\n        return this.#http.none(",
 		"getFile(): Promise<Answer> {\n        return this.#http.send(\"GET\", `/file`);\n",

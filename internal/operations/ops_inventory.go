@@ -153,6 +153,7 @@ func (s *Service) registerInventory() {
 	s.registerFileIntegrity()
 	s.registerNeighbours()
 	s.registerProblems()
+	s.registerVulnerabilities()
 	s.registerInventoryCompare()
 	s.registerHostReport()
 	s.registerTimeline()
@@ -467,7 +468,7 @@ type SetInventoryPolicyRequest struct {
 	// collection per inventory kind ("environment", "command_history",
 	// "ssh_audit", "auth_events", "autostart", "containers",
 	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-	// "git_repositories", "neighbours", "services", "backups") and of resource usage
+	// "git_repositories", "neighbours", "services", "backups", "vulnerabilities") and of resource usage
 	// ("metrics", #553). An omitted kind is on for the first two (#461)
 	// and left as it is for the others, which older
 	// clients do not know.

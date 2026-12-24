@@ -139,7 +139,8 @@
         "update_other": "更新",
         "user_other": "用户",
         "variable_other": "变量",
-        "version_other": "版本"
+        "version_other": "版本",
+        "vulnerability_other": "漏洞"
     },
     "count": {
         "AI agent_other": "{{n}} 个 AI 客户端",
@@ -206,7 +207,8 @@
         "update_other": "{{n}} 个更新",
         "user_other": "{{n}} 个用户",
         "variable_other": "{{n}} 个变量",
-        "version_other": "{{n}} 个版本"
+        "version_other": "{{n}} 个版本",
+        "vulnerability_other": "{{n}} 个漏洞"
     },
     "state": {
         "loading": "正在加载{{what}}…",

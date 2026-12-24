@@ -9,7 +9,7 @@
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "3047a4240d6f1073",
-  "docs/zh/quickstart.md": "cd20bdca7d2ea7e1",
+  "docs/zh/quickstart.md": "7bb9e649df974ac6",
   "website/data/changelog.yaml#zh": "0c24c1855a8a1894",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
@@ -140,15 +140,15 @@
     "date": "2026-12-24"
   },
   "docs/zh/alerts.md": {
-    "hash": "0edf9ed1825c8ac0",
+    "hash": "43b986b9b6f2bf17",
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "42ded45d188637bf",
+    "hash": "1af91a09339548b5",
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "29ce2852f363237a",
+    "hash": "8ef0f8787cc19452",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
@@ -176,7 +176,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "b10c1d9dcd3c5835",
+    "hash": "1a1a4793f3a29fb1",
     "date": "2026-12-24"
   },
   "docs/zh/host-report.md": {
@@ -220,11 +220,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "8b5718a67c000751",
-    "date": "2026-12-23"
+    "hash": "b4ee2fb6073383be",
+    "date": "2026-12-24"
   },
   "docs/zh/mcp.md": {
-    "hash": "cb43423a975b57c7",
+    "hash": "65aedd4da6105850",
     "date": "2026-12-24"
   },
   "docs/zh/notifications.md": {
@@ -244,7 +244,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "b5cbbcf70d7eda4d",
+    "hash": "e06bc7f81fcbac31",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
