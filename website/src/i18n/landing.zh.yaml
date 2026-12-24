@@ -50,7 +50,7 @@ figures:
   note: "截至 [day]。下载次数中第 1 版 [downloads1] 次，第 2 版 [downloads2] 次。"
 comments:
   h: GitHub 上的评论
-  p: 这些评论说的是第 1 版，当时是反弹 shell 管理工具。第 2 版是重新写的程序。
+  p: 以下评论针对 1.x 版本（反弹 shell 管理工具）。2.0 版本已完全重写，定位为主机管理系统。
   contributor: 贡献者
   original: 在 GitHub 上查看 [name] 的评论
   translation: 译文：
