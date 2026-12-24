@@ -144,6 +144,17 @@ it("cannot be made from a text that has no summary", async () => {
     expect(create).toBeDisabled();
 });
 
+it("tells two projects of one name apart", async () => {
+    api.listProjects.mockResolvedValue([
+        { id: "1", slug: "staging", name: "Staging" },
+        { id: "2", slug: "prod-db", name: "Staging" },
+    ]);
+    const user = open("/account/tokens/new");
+    await user.click(await screen.findByRole("radio", { name: /Only chosen/ }));
+    await user.click(screen.getByRole("checkbox", { name: /prod-db/ }));
+    expect(screen.getByText("Works only in Staging (prod-db)")).toBeInTheDocument();
+});
+
 describe("changing a token", () => {
     const document = { version: 1, kind: "token", name: "deploy", projects: ["gone", "web"], permissions: ["hosts:read"] };
 
