@@ -1,10 +1,11 @@
 import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { lazyPart } from "@/components/lazyPart";
 import CopyButton from "@/components/CopyButton";
 import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
@@ -30,9 +31,13 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import { RemoveHostDialog, StopAgentDialog } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import ReportDialog from "./ReportDialog";
 import Trans from "@/i18n/Trans";
-import { useT } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
+
+const ReportDialog = lazyPart(
+    withTexts(() => import("./ReportDialog"), "host"),
+    ({ onClose }) => ({ open: true, onOpenChange: (open) => !open && onClose() }),
+);
 
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
@@ -128,7 +133,11 @@ function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "l
                 <FileText />
                 {t("host:header.report")}
             </Button>
-            {open && <ReportDialog host={host} canRefresh={live && access.can("inventory:refresh")} onClose={() => setOpen(false)} />}
+            {open && (
+                <Suspense>
+                    <ReportDialog host={host} canRefresh={live && access.can("inventory:refresh")} onClose={() => setOpen(false)} />
+                </Suspense>
+            )}
         </>
     );
 }

@@ -8,7 +8,7 @@
         "components/StateView.tsx": 1,
         "components/ui/button.tsx": 1,
         "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
-        "pages/fleet/HostConflict.tsx": 1,
+        "pages/fleet/ConflictDecisionDialog.tsx": 1,
         "pages/fleet/enroll/EnrollAgentWizard.tsx": 1,
         "pages/host/SecurityTab.tsx": 1,
         "pages/host/plugins/InstallFromFilesDialog.tsx": 1,

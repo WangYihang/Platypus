@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostHref } from "@/layout/nav";
 import { hostName } from "@/lib/hostName";
-import { useT } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 import { fieldLabel, useConflictTarget, useHost } from "./conflictTarget";
@@ -85,7 +85,7 @@ export function ConflictBadge({ host }: { host: Host }) {
 }
 
 // Loaded when somebody opens it: most hosts have no conflict.
-const ConflictDecisionDialog = lazyPart(() => import("./ConflictDecisionDialog"), asDialog);
+const ConflictDecisionDialog = lazyPart(withTexts(() => import("./ConflictDecisionDialog"), "hosts"), asDialog);
 
 const reason = ({ conflict_field: f }: Host) => (f === "hardware_id" || f === "serial_number" ? f : "machine_id");
 
