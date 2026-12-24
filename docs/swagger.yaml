@@ -240,38 +240,6 @@ definitions:
     - CodePluginNotInstalled
     - CodeUploadPosition
     - CodeNoSpace
-  github_com_WangYihang_Platypus_internal_containers.Runtime:
-    properties:
-      message:
-        description: |-
-          Message says why it could not be asked, or, with StatusOK, what it
-          does not tell.
-        type: string
-      open_api:
-        description: OpenAPI is where the Docker API listens without client certificates.
-        items:
-          type: string
-        type: array
-      runtime:
-        enum:
-        - docker
-        - podman
-        - cri
-        type: string
-      status:
-        enum:
-        - ok
-        - missing
-        - stopped
-        - denied
-        - error
-        type: string
-      version:
-        type: string
-    required:
-    - runtime
-    - status
-    type: object
   github_com_WangYihang_Platypus_internal_core_plugin.PluginRow:
     properties:
       author:
@@ -346,7 +314,64 @@ definitions:
     - wasm_sha256_hex
     - wasm_url
     type: object
-  github_com_WangYihang_Platypus_internal_credentialfiles.File:
+  github_com_WangYihang_Platypus_internal_geoplace.Precision:
+    enum:
+    - city
+    - province
+    - country
+    type: string
+    x-enum-varnames:
+    - City
+    - Province
+    - Country
+  github_com_WangYihang_Platypus_internal_hostaudit.Warning:
+    properties:
+      code:
+        type: string
+      line:
+        type: integer
+      message:
+        type: string
+      path:
+        type: string
+    required:
+    - code
+    - message
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_containers.Runtime:
+    properties:
+      message:
+        description: |-
+          Message says why it could not be asked, or, with StatusOK, what it
+          does not tell.
+        type: string
+      open_api:
+        description: OpenAPI is where the Docker API listens without client certificates.
+        items:
+          type: string
+        type: array
+      runtime:
+        enum:
+        - docker
+        - podman
+        - cri
+        type: string
+      status:
+        enum:
+        - ok
+        - missing
+        - stopped
+        - denied
+        - error
+        type: string
+      version:
+        type: string
+    required:
+    - runtime
+    - status
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_credentialfiles.File:
     properties:
       certain:
         description: 'Certain: the name says it holds a credential; else it only may.'
@@ -395,7 +420,7 @@ definitions:
     - size
     - user
     type: object
-  github_com_WangYihang_Platypus_internal_devtools.Tool:
+  github_com_WangYihang_Platypus_internal_hostfacts_devtools.Tool:
     properties:
       arch:
         type: string
@@ -428,7 +453,7 @@ definitions:
     - user
     - version
     type: object
-  github_com_WangYihang_Platypus_internal_fileintegrity.Line:
+  github_com_WangYihang_Platypus_internal_hostfacts_fileintegrity.Line:
     properties:
       new:
         type: integer
@@ -451,7 +476,7 @@ definitions:
     - op
     - text
     type: object
-  github_com_WangYihang_Platypus_internal_fileintegrity.Unread:
+  github_com_WangYihang_Platypus_internal_hostfacts_fileintegrity.Unread:
     properties:
       path:
         type: string
@@ -461,17 +486,7 @@ definitions:
     - path
     - reason
     type: object
-  github_com_WangYihang_Platypus_internal_geoplace.Precision:
-    enum:
-    - city
-    - province
-    - country
-    type: string
-    x-enum-varnames:
-    - City
-    - Province
-    - Country
-  github_com_WangYihang_Platypus_internal_gitrepos.Remote:
+  github_com_WangYihang_Platypus_internal_hostfacts_gitrepos.Remote:
     properties:
       credential:
         type: boolean
@@ -484,7 +499,7 @@ definitions:
     - name
     - url
     type: object
-  github_com_WangYihang_Platypus_internal_gitrepos.Repository:
+  github_com_WangYihang_Platypus_internal_hostfacts_gitrepos.Repository:
     properties:
       branch:
         type: string
@@ -514,7 +529,7 @@ definitions:
       remotes:
         description: Remotes are at most 20.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Remote'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_gitrepos.Remote'
         type: array
       state:
         type: string
@@ -548,7 +563,7 @@ definitions:
     - type
     - user
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Array:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Array:
     properties:
       action:
         type: string
@@ -560,7 +575,7 @@ definitions:
         type: string
       members:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.ArrayMember'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.ArrayMember'
         type: array
       mismatches:
         type: integer
@@ -578,7 +593,7 @@ definitions:
     - kind
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.ArrayMember:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.ArrayMember:
     properties:
       errors:
         type: integer
@@ -589,7 +604,7 @@ definitions:
     required:
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Attribute:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Attribute:
     properties:
       id:
         type: integer
@@ -601,7 +616,7 @@ definitions:
     - name
     - value
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Boot:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Boot:
     properties:
       boot_id:
         type: string
@@ -611,7 +626,7 @@ definitions:
         type: string
       crash_dumps:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.CrashDump'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.CrashDump'
         type: array
       installed_kernels:
         items:
@@ -626,7 +641,7 @@ definitions:
       taint:
         type: integer
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.CPU:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.CPU:
     properties:
       cores:
         type: integer
@@ -642,10 +657,10 @@ definitions:
         type: string
       vulnerabilities:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Vulnerability'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Vulnerability'
         type: array
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.CrashDump:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.CrashDump:
     properties:
       mtime_unix:
         type: integer
@@ -654,7 +669,7 @@ definitions:
     required:
     - path
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.DIMM:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.DIMM:
     properties:
       bank:
         type: string
@@ -675,10 +690,10 @@ definitions:
     required:
     - size_bytes
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Disk:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Disk:
     properties:
       health:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Health'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Health'
       kind:
         type: string
       mapped_name:
@@ -689,7 +704,7 @@ definitions:
         type: string
       partitions:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Partition'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Partition'
         type: array
       raid_level:
         type: string
@@ -713,7 +728,7 @@ definitions:
     - kind
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Growth:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Growth:
     properties:
       at_unix:
         type: integer
@@ -726,11 +741,11 @@ definitions:
     - counter
     - from
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Health:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Health:
     properties:
       attributes:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Attribute'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Attribute'
         type: array
       cable_errors:
         type: integer
@@ -740,7 +755,7 @@ definitions:
         type: string
       grew:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Growth'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Growth'
         type: array
       media_errors:
         type: integer
@@ -774,7 +789,7 @@ definitions:
       wear_percent:
         type: integer
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Memory:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Memory:
     properties:
       corrected_errors:
         type: integer
@@ -787,14 +802,14 @@ definitions:
       uncorrected_errors:
         type: integer
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Module:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Module:
     properties:
       name:
         type: string
       parameters:
         description: A withheld value never left the host.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Parameter'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Parameter'
         type: array
       size_bytes:
         type: integer
@@ -809,7 +824,7 @@ definitions:
     required:
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Node:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Node:
     properties:
       cpus:
         type: string
@@ -820,7 +835,7 @@ definitions:
     required:
     - id
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.PCI:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.PCI:
     properties:
       address:
         type: string
@@ -843,7 +858,7 @@ definitions:
     required:
     - address
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Parameter:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Parameter:
     properties:
       name:
         type: string
@@ -855,33 +870,33 @@ definitions:
     required:
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Part:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Part:
     properties:
       array:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Array'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Array'
       boot:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Boot'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Boot'
       cpu:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.CPU'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.CPU'
       dimm:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.DIMM'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.DIMM'
       disk:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Disk'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Disk'
       flags:
         description: Flags are the rules that apply to it.
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
         type: array
       memory:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Memory'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Memory'
       module:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Module'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Module'
       node:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Node'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Node'
       pci:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.PCI'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.PCI'
       system:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.System'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.System'
       type:
         enum:
         - boot
@@ -897,11 +912,11 @@ definitions:
         - module
         type: string
       usb:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.USB'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.USB'
     required:
     - type
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Partition:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Partition:
     properties:
       name:
         type: string
@@ -910,7 +925,7 @@ definitions:
     required:
     - name
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.System:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.System:
     properties:
       bios_date:
         type: string
@@ -941,7 +956,7 @@ definitions:
       version:
         type: string
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.USB:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.USB:
     properties:
       address:
         type: string
@@ -960,7 +975,7 @@ definitions:
     required:
     - address
     type: object
-  github_com_WangYihang_Platypus_internal_hardware.Vulnerability:
+  github_com_WangYihang_Platypus_internal_hostfacts_hardware.Vulnerability:
     properties:
       name:
         type: string
@@ -970,22 +985,7 @@ definitions:
     - name
     - state
     type: object
-  github_com_WangYihang_Platypus_internal_hostaudit.Warning:
-    properties:
-      code:
-        type: string
-      line:
-        type: integer
-      message:
-        type: string
-      path:
-        type: string
-    required:
-    - code
-    - message
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_hostbackups.Backup:
+  github_com_WangYihang_Platypus_internal_hostfacts_hostbackups.Backup:
     properties:
       description:
         type: string
@@ -994,7 +994,7 @@ definitions:
       files:
         description: Files are the newest ones, the newest first.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.NewestFile'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hostbackups.NewestFile'
         type: array
       found:
         description: 'Found: the directory or unit was here once.'
@@ -1055,7 +1055,7 @@ definitions:
     - state
     - target
     type: object
-  github_com_WangYihang_Platypus_internal_hostbackups.NewestFile:
+  github_com_WangYihang_Platypus_internal_hostfacts_hostbackups.NewestFile:
     properties:
       mtime_unix:
         type: integer
@@ -1068,7 +1068,7 @@ definitions:
     - path
     - size
     type: object
-  github_com_WangYihang_Platypus_internal_hostservices.Restarts:
+  github_com_WangYihang_Platypus_internal_hostfacts_hostservices.Restarts:
     properties:
       count:
         type: integer
@@ -1078,7 +1078,7 @@ definitions:
     - count
     - seen_at_unix
     type: object
-  github_com_WangYihang_Platypus_internal_hostservices.Service:
+  github_com_WangYihang_Platypus_internal_hostfacts_hostservices.Service:
     properties:
       active:
         type: string
@@ -1106,7 +1106,7 @@ definitions:
       recent_restarts:
         description: Recent are the automatic restarts within loopWindow.
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostservices.Restarts'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hostservices.Restarts'
         type: array
       restarts:
         description: Restarts counts the automatic ones. A manual start sets it to
@@ -1132,6 +1132,971 @@ definitions:
     - active
     - name
     - type
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_neighbours.Address:
+    properties:
+      address:
+        type: string
+      last_seen_unix:
+        type: integer
+    required:
+    - address
+    - last_seen_unix
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_neighbours.Neighbour:
+    properties:
+      addresses:
+        description: Addresses, the last answered first.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_neighbours.Address'
+        type: array
+      host_id:
+        description: |-
+          HostID and HostName are the host with its MAC or, for host_address, with
+          its address.
+        type: string
+      host_name:
+        type: string
+      interface:
+        type: string
+      last_seen_unix:
+        type: integer
+      mac:
+        type: string
+      made_up:
+        description: |-
+          MadeUp: software chose the MAC, not the maker of a card, as virtual
+          machines, containers and phones do. It may have another one tomorrow.
+        type: boolean
+      note:
+        type: string
+      router:
+        description: |-
+          Router: a route of the host goes through it, or it says that it passes
+          packets on.
+        type: boolean
+      state:
+        description: |-
+          State is one of storage.MachineStates, or empty for a machine that the
+          project no longer keeps.
+        enum:
+        - agent
+        - expected
+        - on_server
+        - router
+        - host_address
+        - no_agent
+        type: string
+    required:
+    - addresses
+    - interface
+    - last_seen_unix
+    - mac
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Certificate:
+    properties:
+      ca:
+        type: boolean
+      error:
+        description: Error says why it could not be read; then nothing else is set.
+        type: string
+      issuer:
+        type: string
+      key:
+        type: string
+      more:
+        description: More certificates are after it in the file.
+        type: integer
+      names:
+        items:
+          type: string
+        type: array
+      names_total:
+        type: integer
+      not_after_unix:
+        type: integer
+      not_before_unix:
+        type: integer
+      path:
+        type: string
+      self_signed:
+        type: boolean
+      signature:
+        type: string
+      subject:
+        type: string
+    required:
+    - ca
+    - more
+    - names
+    - names_total
+    - path
+    - self_signed
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Firewall:
+    properties:
+      backend:
+        type: string
+      family:
+        enum:
+        - ipv4
+        - ipv6
+        type: string
+      reason:
+        type: string
+      rules:
+        type: integer
+      state:
+        description: 'State: DefaultDeny, Partial, Open, NoTool or Unknown.'
+        enum:
+        - default_deny
+        - partial
+        - open
+        - no_tool
+        - unknown
+        type: string
+    required:
+    - family
+    - rules
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Item:
+    properties:
+      certificate:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Certificate'
+      firewall:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Firewall'
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      listener:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Listener'
+      resolver:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Resolver'
+      resolver_file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.ResolverFile'
+      setting:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Setting'
+      type:
+        enum:
+        - firewall
+        - listener
+        - resolver
+        - resolver_file
+        - setting
+        - certificate
+        type: string
+    required:
+    - flags
+    - type
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Listener:
+    properties:
+      address:
+        type: string
+      port:
+        type: integer
+      programs:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Program'
+        type: array
+        x-nullable: true
+      proto:
+        type: string
+      scope:
+        enum:
+        - all
+        - public
+        - private
+        - link_local
+        - loopback
+        type: string
+      service:
+        description: Service is what usually has the port.
+        type: string
+    required:
+    - address
+    - port
+    - programs
+    - proto
+    - scope
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Program:
+    properties:
+      name:
+        type: string
+      unit:
+        type: string
+      user:
+        type: string
+    required:
+    - name
+    - user
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Resolver:
+    properties:
+      address:
+        type: string
+      line:
+        type: integer
+      operator:
+        description: Operator is known for the big public ones.
+        type: string
+      path:
+        type: string
+      scope:
+        enum:
+        - all
+        - public
+        - private
+        - link_local
+        - loopback
+        type: string
+    required:
+    - address
+    - line
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.ResolverFile:
+    properties:
+      mode:
+        type: integer
+      path:
+        type: string
+      target:
+        type: string
+      uid:
+        type: integer
+    required:
+    - mode
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Setting:
+    properties:
+      line:
+        type: integer
+      name:
+        type: string
+      path:
+        type: string
+      value:
+        type: string
+    required:
+    - line
+    - name
+    - path
+    - value
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Automatic:
+    properties:
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Setting'
+        type: array
+      state:
+        enum:
+        - "on"
+        - lists_only
+        - "off"
+        - not_known
+        type: string
+    required:
+    - settings
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.ChangedFile:
+    properties:
+      path:
+        type: string
+    required:
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.File:
+    properties:
+      gid:
+        type: integer
+      is_dir:
+        type: boolean
+      mode:
+        type: integer
+      path:
+        type: string
+      uid:
+        type: integer
+    required:
+    - is_dir
+    - mode
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.FileCheck:
+    properties:
+      changed_total:
+        type: integer
+      checked_at_unix:
+        type: integer
+      manager:
+        type: string
+      not_read:
+        type: integer
+    required:
+    - changed_total
+    - checked_at_unix
+    - manager
+    - not_read
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Item:
+    properties:
+      automatic_updates:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Automatic'
+      changed_file:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.ChangedFile'
+      file:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.File'
+        description: One that others than root can change.
+      file_check:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.FileCheck'
+      flags:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
+        type: array
+      key:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Key'
+      patch:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Patch'
+      repository:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Repository'
+      restart:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Restart'
+      type:
+        enum:
+        - updates
+        - automatic_updates
+        - restart
+        - patch
+        - update
+        - repository
+        - key
+        - file
+        - file_check
+        - changed_file
+        type: string
+      update:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Update'
+      updates:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Updates'
+    required:
+    - flags
+    - type
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Key:
+    properties:
+      all_repositories:
+        type: boolean
+      created_unix:
+        type: integer
+      error:
+        description: Error says why it could not be read; then there is no fingerprint.
+        type: string
+      fingerprint:
+        type: string
+      manager:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+    required:
+    - all_repositories
+    - manager
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Patch:
+    properties:
+      name:
+        type: string
+      severity:
+        type: string
+    required:
+    - name
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Repository:
+    properties:
+      enabled:
+        type: boolean
+      keys:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+      line:
+        type: integer
+      login:
+        type: boolean
+      manager:
+        type: string
+      name:
+        type: string
+      path:
+        type: string
+      plain_http:
+        type: boolean
+      setting:
+        type: string
+      signed:
+        enum:
+        - "yes"
+        - "no"
+        - not_known
+        type: string
+      urls:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+      urls_total:
+        type: integer
+    required:
+    - enabled
+    - keys
+    - line
+    - login
+    - manager
+    - name
+    - path
+    - plain_http
+    - signed
+    - urls
+    - urls_total
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Restart:
+    properties:
+      guessed:
+        type: boolean
+      newest:
+        type: string
+      reason:
+        type: string
+      running:
+        type: string
+      state:
+        enum:
+        - needed
+        - not_needed
+        - not_known
+        type: string
+    required:
+    - reason
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Setting:
+    properties:
+      name:
+        type: string
+      path:
+        type: string
+      value:
+        type: string
+    required:
+    - name
+    - value
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Update:
+    properties:
+      advisory:
+        type: string
+      arch:
+        type: string
+      available:
+        type: string
+      installed:
+        type: string
+      name:
+        type: string
+      repository:
+        type: string
+      security:
+        enum:
+        - "yes"
+        - "no"
+        - not_marked
+        type: string
+      severity:
+        type: string
+    required:
+    - available
+    - name
+    - security
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Updates:
+    properties:
+      installed_unix:
+        type: integer
+      listed:
+        description: Listed is lower than Total when there are too many.
+        type: integer
+      manager:
+        type: string
+      not_marked:
+        type: integer
+      refreshed_unix:
+        description: RefreshedUnix is 0 when not known.
+        type: integer
+      repository:
+        type: string
+      security:
+        enum:
+        - known
+        - partly_known
+        - not_known
+        type: string
+      security_reason:
+        type: string
+      security_total:
+        type: integer
+      total:
+        type: integer
+      unknown:
+        type: string
+    required:
+    - listed
+    - security
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Account:
+    properties:
+      authorized_keys:
+        description: AuthorizedKeys counts the account's keys that were kept.
+        type: integer
+      authorized_keys_files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.File'
+        type: array
+      client_configs:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.ClientFile'
+        type: array
+      client_hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.ClientHost'
+        type: array
+      gid:
+        type: integer
+      home:
+        type: string
+      home_dir:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.DirState'
+      incomplete:
+        description: 'Incomplete: some of the account''s items were left out.'
+        type: boolean
+      invalid_key_lines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.InvalidKeys'
+        type: array
+      known_hosts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.KnownHosts'
+        type: array
+      login_shell:
+        type: boolean
+      private_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.PrivateKey'
+        type: array
+      shell:
+        type: string
+      source:
+        description: |-
+          Source is "passwd", or "home_dir" for a directory in /home of no
+          account in /etc/passwd.
+        type: string
+      ssh_dir:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.DirState'
+      uid:
+        type: integer
+      user:
+        type: string
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Warning'
+        type: array
+    required:
+    - authorized_keys
+    - home
+    - home_dir
+    - login_shell
+    - shell
+    - source
+    - ssh_dir
+    - user
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.ClientFile:
+    properties:
+      gid:
+        type: integer
+      hosts:
+        type: integer
+      includes:
+        type: integer
+      invalid_lines:
+        type: integer
+      mode:
+        type: integer
+      other_settings:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      truncated:
+        type: boolean
+      uid:
+        type: integer
+    required:
+    - hosts
+    - includes
+    - invalid_lines
+    - mode
+    - other_settings
+    - path
+    - truncated
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.ClientHost:
+    properties:
+      block:
+        type: string
+      dropped:
+        additionalProperties:
+          type: integer
+        type: object
+      file:
+        type: string
+      hostname:
+        type: string
+      identity_files:
+        items:
+          type: string
+        type: array
+      line:
+        type: integer
+      patterns:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+      port:
+        type: string
+      proxy_jump:
+        type: string
+      remote_user:
+        type: string
+      truncated:
+        type: boolean
+    required:
+    - block
+    - file
+    - line
+    - patterns
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Config:
+    properties:
+      effective:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Effective'
+        description: What applies to an ordinary user, and to root.
+      effective_root:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Effective'
+      external_key_sources:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.KeySource'
+        type: array
+        x-nullable: true
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.File'
+        type: array
+        x-nullable: true
+      host_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.HostKey'
+        type: array
+        x-nullable: true
+      match_blocks:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.MatchBlock'
+        type: array
+        x-nullable: true
+      private_host_keys:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.File'
+        type: array
+        x-nullable: true
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Setting'
+        type: array
+        x-nullable: true
+      sshd:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.SSHD'
+      truncated:
+        type: boolean
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Warning'
+        type: array
+        x-nullable: true
+    required:
+    - effective
+    - effective_root
+    - external_key_sources
+    - files
+    - host_keys
+    - match_blocks
+    - private_host_keys
+    - settings
+    - sshd
+    - truncated
+    - warnings
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.DirState:
+    properties:
+      gid:
+        type: integer
+      mode:
+        type: integer
+      status:
+        type: string
+      uid:
+        type: integer
+    required:
+    - mode
+    - status
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Effective:
+    properties:
+      settings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.EffectiveSetting'
+        type: array
+        x-nullable: true
+      source:
+        description: |-
+          sshd: printed by sshd -T. derived: worked out from the files, without
+          the algorithm lists. none: nothing to report.
+        enum:
+        - sshd
+        - derived
+        - none
+        type: string
+    required:
+    - settings
+    - source
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.EffectiveSetting:
+    properties:
+      keyword:
+        type: string
+      origin:
+        enum:
+        - sshd
+        - config
+        - default
+        type: string
+      value:
+        type: string
+    required:
+    - keyword
+    - origin
+    - value
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.File:
+    properties:
+      gid:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      uid:
+        type: integer
+    required:
+    - mode
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.HostKey:
+    properties:
+      bits:
+        type: integer
+        x-nullable: true
+      fingerprint:
+        type: string
+      path:
+        type: string
+      type:
+        type: string
+    required:
+    - bits
+    - fingerprint
+    - path
+    - type
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.InvalidKeys:
+    properties:
+      count:
+        type: integer
+      file:
+        type: string
+      last_line:
+        type: integer
+      line:
+        type: integer
+      reason:
+        type: string
+    required:
+    - count
+    - file
+    - last_line
+    - line
+    - reason
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.KeySource:
+    properties:
+      keyword:
+        type: string
+      match:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+      value:
+        type: string
+    required:
+    - keyword
+    - match
+    - value
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.KnownHosts:
+    properties:
+      gid:
+        type: integer
+      hashed:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      sha256:
+        type: string
+      size:
+        type: integer
+      total:
+        type: integer
+      truncated:
+        type: boolean
+      uid:
+        type: integer
+    required:
+    - hashed
+    - mode
+    - path
+    - total
+    - truncated
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.MatchBlock:
+    properties:
+      file:
+        type: string
+      line:
+        type: integer
+      match:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+    required:
+    - file
+    - line
+    - match
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.PrivateKey:
+    properties:
+      encrypted:
+        type: boolean
+        x-nullable: true
+      gid:
+        type: integer
+      mode:
+        type: integer
+      path:
+        type: string
+      uid:
+        type: integer
+    required:
+    - encrypted
+    - mode
+    - path
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.SSHD:
+    properties:
+      config_present:
+        type: boolean
+      installed:
+        type: boolean
+        x-nullable: true
+      path:
+        type: string
+      version:
+        type: string
+        x-nullable: true
+    required:
+    - config_present
+    - installed
+    - path
+    - version
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Setting:
+    properties:
+      file:
+        type: string
+      keyword:
+        type: string
+      line:
+        type: integer
+      match:
+        items:
+          type: string
+        type: array
+        x-nullable: true
+      shadowed:
+        type: boolean
+      value:
+        type: string
+    required:
+    - file
+    - keyword
+    - line
+    - match
+    - shadowed
+    - value
+    type: object
+  github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Warning:
+    properties:
+      code:
+        type: string
+      line:
+        type: integer
+      message:
+        type: string
+      path:
+        type: string
+    required:
+    - code
+    - message
     type: object
   github_com_WangYihang_Platypus_internal_inventory.CompareState:
     enum:
@@ -1285,261 +2250,6 @@ definitions:
     - message
     - source
     - time
-    type: object
-  github_com_WangYihang_Platypus_internal_neighbours.Address:
-    properties:
-      address:
-        type: string
-      last_seen_unix:
-        type: integer
-    required:
-    - address
-    - last_seen_unix
-    type: object
-  github_com_WangYihang_Platypus_internal_neighbours.Neighbour:
-    properties:
-      addresses:
-        description: Addresses, the last answered first.
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_neighbours.Address'
-        type: array
-      host_id:
-        description: |-
-          HostID and HostName are the host with its MAC or, for host_address, with
-          its address.
-        type: string
-      host_name:
-        type: string
-      interface:
-        type: string
-      last_seen_unix:
-        type: integer
-      mac:
-        type: string
-      made_up:
-        description: |-
-          MadeUp: software chose the MAC, not the maker of a card, as virtual
-          machines, containers and phones do. It may have another one tomorrow.
-        type: boolean
-      note:
-        type: string
-      router:
-        description: |-
-          Router: a route of the host goes through it, or it says that it passes
-          packets on.
-        type: boolean
-      state:
-        description: |-
-          State is one of storage.MachineStates, or empty for a machine that the
-          project no longer keeps.
-        enum:
-        - agent
-        - expected
-        - on_server
-        - router
-        - host_address
-        - no_agent
-        type: string
-    required:
-    - addresses
-    - interface
-    - last_seen_unix
-    - mac
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Certificate:
-    properties:
-      ca:
-        type: boolean
-      error:
-        description: Error says why it could not be read; then nothing else is set.
-        type: string
-      issuer:
-        type: string
-      key:
-        type: string
-      more:
-        description: More certificates are after it in the file.
-        type: integer
-      names:
-        items:
-          type: string
-        type: array
-      names_total:
-        type: integer
-      not_after_unix:
-        type: integer
-      not_before_unix:
-        type: integer
-      path:
-        type: string
-      self_signed:
-        type: boolean
-      signature:
-        type: string
-      subject:
-        type: string
-    required:
-    - ca
-    - more
-    - names
-    - names_total
-    - path
-    - self_signed
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Firewall:
-    properties:
-      backend:
-        type: string
-      family:
-        enum:
-        - ipv4
-        - ipv6
-        type: string
-      reason:
-        type: string
-      rules:
-        type: integer
-      state:
-        description: 'State: DefaultDeny, Partial, Open, NoTool or Unknown.'
-        enum:
-        - default_deny
-        - partial
-        - open
-        - no_tool
-        - unknown
-        type: string
-    required:
-    - family
-    - rules
-    - state
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Item:
-    properties:
-      certificate:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Certificate'
-      firewall:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Firewall'
-      flags:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
-        type: array
-      listener:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Listener'
-      resolver:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Resolver'
-      resolver_file:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile'
-      setting:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Setting'
-      type:
-        enum:
-        - firewall
-        - listener
-        - resolver
-        - resolver_file
-        - setting
-        - certificate
-        type: string
-    required:
-    - flags
-    - type
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Listener:
-    properties:
-      address:
-        type: string
-      port:
-        type: integer
-      programs:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Program'
-        type: array
-        x-nullable: true
-      proto:
-        type: string
-      scope:
-        enum:
-        - all
-        - public
-        - private
-        - link_local
-        - loopback
-        type: string
-      service:
-        description: Service is what usually has the port.
-        type: string
-    required:
-    - address
-    - port
-    - programs
-    - proto
-    - scope
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Program:
-    properties:
-      name:
-        type: string
-      unit:
-        type: string
-      user:
-        type: string
-    required:
-    - name
-    - user
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Resolver:
-    properties:
-      address:
-        type: string
-      line:
-        type: integer
-      operator:
-        description: Operator is known for the big public ones.
-        type: string
-      path:
-        type: string
-      scope:
-        enum:
-        - all
-        - public
-        - private
-        - link_local
-        - loopback
-        type: string
-    required:
-    - address
-    - line
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.ResolverFile:
-    properties:
-      mode:
-        type: integer
-      path:
-        type: string
-      target:
-        type: string
-      uid:
-        type: integer
-    required:
-    - mode
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_networksecurity.Setting:
-    properties:
-      line:
-        type: integer
-      name:
-        type: string
-      path:
-        type: string
-      value:
-        type: string
-    required:
-    - line
-    - name
-    - path
-    - value
     type: object
   github_com_WangYihang_Platypus_internal_operations.AcceptFileChangesRequest:
     properties:
@@ -2267,7 +2977,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_credentialfiles.File'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_credentialfiles.File'
         type: array
       masked_values:
         type: integer
@@ -2315,7 +3025,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_devtools.Tool'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_devtools.Tool'
         type: array
       masked_values:
         type: integer
@@ -2363,7 +3073,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_gitrepos.Repository'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_gitrepos.Repository'
         type: array
       masked_values:
         type: integer
@@ -2411,7 +3121,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hardware.Part'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hardware.Part'
         type: array
       masked_values:
         type: integer
@@ -2459,7 +3169,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostservices.Service'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hostservices.Service'
         type: array
       masked_values:
         type: integer
@@ -2507,7 +3217,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_neighbours.Neighbour'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_neighbours.Neighbour'
         type: array
       masked_values:
         type: integer
@@ -2555,7 +3265,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_networksecurity.Item'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_networksecurity.Item'
         type: array
       masked_values:
         type: integer
@@ -2603,7 +3313,7 @@ definitions:
         type: array
       items:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Item'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_packageaudit.Item'
         type: array
       masked_values:
         type: integer
@@ -3065,7 +3775,7 @@ definitions:
       hostname:
         type: string
       result:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.Backup'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hostbackups.Backup'
       state:
         enum:
         - good
@@ -4036,7 +4746,7 @@ definitions:
         type: string
       lines:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_fileintegrity.Line'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_fileintegrity.Line'
         type: array
       path:
         type: string
@@ -4610,7 +5320,7 @@ definitions:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.BackupCheck'
       result:
         allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostbackups.Backup'
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_hostbackups.Backup'
         description: Result is missing before the first look.
       state:
         description: State is that of Result, stale, or empty before the first look.
@@ -4789,7 +5499,7 @@ definitions:
         type: string
       runtimes:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_containers.Runtime'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_containers.Runtime'
         type: array
       states:
         additionalProperties:
@@ -5000,7 +5710,7 @@ definitions:
         type: string
       unread:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_fileintegrity.Unread'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_fileintegrity.Unread'
         type: array
       warnings:
         items:
@@ -5405,7 +6115,7 @@ definitions:
     properties:
       accounts:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Account'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Account'
         type: array
       authorized_keys:
         type: integer
@@ -5417,7 +6127,7 @@ definitions:
       collected_at_unix:
         type: integer
       config:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Config'
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Config'
       cut:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.InventoryCut'
       errors:
@@ -5467,7 +6177,7 @@ definitions:
         type: boolean
       warnings:
         items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_hostfacts_sshaudit.Warning'
         type: array
     required:
     - accounts
@@ -8542,280 +9252,6 @@ definitions:
     required:
     - files
     type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Automatic:
-    properties:
-      settings:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Setting'
-        type: array
-      state:
-        enum:
-        - "on"
-        - lists_only
-        - "off"
-        - not_known
-        type: string
-    required:
-    - settings
-    - state
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile:
-    properties:
-      path:
-        type: string
-    required:
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.File:
-    properties:
-      gid:
-        type: integer
-      is_dir:
-        type: boolean
-      mode:
-        type: integer
-      path:
-        type: string
-      uid:
-        type: integer
-    required:
-    - is_dir
-    - mode
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.FileCheck:
-    properties:
-      changed_total:
-        type: integer
-      checked_at_unix:
-        type: integer
-      manager:
-        type: string
-      not_read:
-        type: integer
-    required:
-    - changed_total
-    - checked_at_unix
-    - manager
-    - not_read
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Item:
-    properties:
-      automatic_updates:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Automatic'
-      changed_file:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.ChangedFile'
-      file:
-        allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.File'
-        description: One that others than root can change.
-      file_check:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.FileCheck'
-      flags:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AuditFlag'
-        type: array
-      key:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Key'
-      patch:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Patch'
-      repository:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Repository'
-      restart:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Restart'
-      type:
-        enum:
-        - updates
-        - automatic_updates
-        - restart
-        - patch
-        - update
-        - repository
-        - key
-        - file
-        - file_check
-        - changed_file
-        type: string
-      update:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Update'
-      updates:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_packageaudit.Updates'
-    required:
-    - flags
-    - type
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Key:
-    properties:
-      all_repositories:
-        type: boolean
-      created_unix:
-        type: integer
-      error:
-        description: Error says why it could not be read; then there is no fingerprint.
-        type: string
-      fingerprint:
-        type: string
-      manager:
-        type: string
-      name:
-        type: string
-      path:
-        type: string
-    required:
-    - all_repositories
-    - manager
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Patch:
-    properties:
-      name:
-        type: string
-      severity:
-        type: string
-    required:
-    - name
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Repository:
-    properties:
-      enabled:
-        type: boolean
-      keys:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      line:
-        type: integer
-      login:
-        type: boolean
-      manager:
-        type: string
-      name:
-        type: string
-      path:
-        type: string
-      plain_http:
-        type: boolean
-      setting:
-        type: string
-      signed:
-        enum:
-        - "yes"
-        - "no"
-        - not_known
-        type: string
-      urls:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      urls_total:
-        type: integer
-    required:
-    - enabled
-    - keys
-    - line
-    - login
-    - manager
-    - name
-    - path
-    - plain_http
-    - signed
-    - urls
-    - urls_total
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Restart:
-    properties:
-      guessed:
-        type: boolean
-      newest:
-        type: string
-      reason:
-        type: string
-      running:
-        type: string
-      state:
-        enum:
-        - needed
-        - not_needed
-        - not_known
-        type: string
-    required:
-    - reason
-    - state
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Setting:
-    properties:
-      name:
-        type: string
-      path:
-        type: string
-      value:
-        type: string
-    required:
-    - name
-    - value
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Update:
-    properties:
-      advisory:
-        type: string
-      arch:
-        type: string
-      available:
-        type: string
-      installed:
-        type: string
-      name:
-        type: string
-      repository:
-        type: string
-      security:
-        enum:
-        - "yes"
-        - "no"
-        - not_marked
-        type: string
-      severity:
-        type: string
-    required:
-    - available
-    - name
-    - security
-    type: object
-  github_com_WangYihang_Platypus_internal_packageaudit.Updates:
-    properties:
-      installed_unix:
-        type: integer
-      listed:
-        description: Listed is lower than Total when there are too many.
-        type: integer
-      manager:
-        type: string
-      not_marked:
-        type: integer
-      refreshed_unix:
-        description: RefreshedUnix is 0 when not known.
-        type: integer
-      repository:
-        type: string
-      security:
-        enum:
-        - known
-        - partly_known
-        - not_known
-        type: string
-      security_reason:
-        type: string
-      security_total:
-        type: integer
-      total:
-        type: integer
-      unknown:
-        type: string
-    required:
-    - listed
-    - security
-    type: object
   github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityID:
     enum:
     - log
@@ -8927,442 +9363,6 @@ definitions:
     - section
     - source
     - type
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.Account:
-    properties:
-      authorized_keys:
-        description: AuthorizedKeys counts the account's keys that were kept.
-        type: integer
-      authorized_keys_files:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
-        type: array
-      client_configs:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientFile'
-        type: array
-      client_hosts:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.ClientHost'
-        type: array
-      gid:
-        type: integer
-      home:
-        type: string
-      home_dir:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState'
-      incomplete:
-        description: 'Incomplete: some of the account''s items were left out.'
-        type: boolean
-      invalid_key_lines:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys'
-        type: array
-      known_hosts:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts'
-        type: array
-      login_shell:
-        type: boolean
-      private_keys:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey'
-        type: array
-      shell:
-        type: string
-      source:
-        description: |-
-          Source is "passwd", or "home_dir" for a directory in /home of no
-          account in /etc/passwd.
-        type: string
-      ssh_dir:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.DirState'
-      uid:
-        type: integer
-      user:
-        type: string
-      warnings:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
-        type: array
-    required:
-    - authorized_keys
-    - home
-    - home_dir
-    - login_shell
-    - shell
-    - source
-    - ssh_dir
-    - user
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.ClientFile:
-    properties:
-      gid:
-        type: integer
-      hosts:
-        type: integer
-      includes:
-        type: integer
-      invalid_lines:
-        type: integer
-      mode:
-        type: integer
-      other_settings:
-        type: integer
-      path:
-        type: string
-      sha256:
-        type: string
-      size:
-        type: integer
-      truncated:
-        type: boolean
-      uid:
-        type: integer
-    required:
-    - hosts
-    - includes
-    - invalid_lines
-    - mode
-    - other_settings
-    - path
-    - truncated
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.ClientHost:
-    properties:
-      block:
-        type: string
-      dropped:
-        additionalProperties:
-          type: integer
-        type: object
-      file:
-        type: string
-      hostname:
-        type: string
-      identity_files:
-        items:
-          type: string
-        type: array
-      line:
-        type: integer
-      patterns:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      port:
-        type: string
-      proxy_jump:
-        type: string
-      remote_user:
-        type: string
-      truncated:
-        type: boolean
-    required:
-    - block
-    - file
-    - line
-    - patterns
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.Config:
-    properties:
-      effective:
-        allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective'
-        description: What applies to an ordinary user, and to root.
-      effective_root:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Effective'
-      external_key_sources:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.KeySource'
-        type: array
-        x-nullable: true
-      files:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
-        type: array
-        x-nullable: true
-      host_keys:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.HostKey'
-        type: array
-        x-nullable: true
-      match_blocks:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock'
-        type: array
-        x-nullable: true
-      private_host_keys:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.File'
-        type: array
-        x-nullable: true
-      settings:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Setting'
-        type: array
-        x-nullable: true
-      sshd:
-        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.SSHD'
-      truncated:
-        type: boolean
-      warnings:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.Warning'
-        type: array
-        x-nullable: true
-    required:
-    - effective
-    - effective_root
-    - external_key_sources
-    - files
-    - host_keys
-    - match_blocks
-    - private_host_keys
-    - settings
-    - sshd
-    - truncated
-    - warnings
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.DirState:
-    properties:
-      gid:
-        type: integer
-      mode:
-        type: integer
-      status:
-        type: string
-      uid:
-        type: integer
-    required:
-    - mode
-    - status
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.Effective:
-    properties:
-      settings:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting'
-        type: array
-        x-nullable: true
-      source:
-        description: |-
-          sshd: printed by sshd -T. derived: worked out from the files, without
-          the algorithm lists. none: nothing to report.
-        enum:
-        - sshd
-        - derived
-        - none
-        type: string
-    required:
-    - settings
-    - source
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.EffectiveSetting:
-    properties:
-      keyword:
-        type: string
-      origin:
-        enum:
-        - sshd
-        - config
-        - default
-        type: string
-      value:
-        type: string
-    required:
-    - keyword
-    - origin
-    - value
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.File:
-    properties:
-      gid:
-        type: integer
-      mode:
-        type: integer
-      path:
-        type: string
-      sha256:
-        type: string
-      size:
-        type: integer
-      uid:
-        type: integer
-    required:
-    - mode
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.HostKey:
-    properties:
-      bits:
-        type: integer
-        x-nullable: true
-      fingerprint:
-        type: string
-      path:
-        type: string
-      type:
-        type: string
-    required:
-    - bits
-    - fingerprint
-    - path
-    - type
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.InvalidKeys:
-    properties:
-      count:
-        type: integer
-      file:
-        type: string
-      last_line:
-        type: integer
-      line:
-        type: integer
-      reason:
-        type: string
-    required:
-    - count
-    - file
-    - last_line
-    - line
-    - reason
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.KeySource:
-    properties:
-      keyword:
-        type: string
-      match:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      value:
-        type: string
-    required:
-    - keyword
-    - match
-    - value
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.KnownHosts:
-    properties:
-      gid:
-        type: integer
-      hashed:
-        type: integer
-      mode:
-        type: integer
-      path:
-        type: string
-      sha256:
-        type: string
-      size:
-        type: integer
-      total:
-        type: integer
-      truncated:
-        type: boolean
-      uid:
-        type: integer
-    required:
-    - hashed
-    - mode
-    - path
-    - total
-    - truncated
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.MatchBlock:
-    properties:
-      file:
-        type: string
-      line:
-        type: integer
-      match:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-    required:
-    - file
-    - line
-    - match
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.PrivateKey:
-    properties:
-      encrypted:
-        type: boolean
-        x-nullable: true
-      gid:
-        type: integer
-      mode:
-        type: integer
-      path:
-        type: string
-      uid:
-        type: integer
-    required:
-    - encrypted
-    - mode
-    - path
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.SSHD:
-    properties:
-      config_present:
-        type: boolean
-      installed:
-        type: boolean
-        x-nullable: true
-      path:
-        type: string
-      version:
-        type: string
-        x-nullable: true
-    required:
-    - config_present
-    - installed
-    - path
-    - version
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.Setting:
-    properties:
-      file:
-        type: string
-      keyword:
-        type: string
-      line:
-        type: integer
-      match:
-        items:
-          type: string
-        type: array
-        x-nullable: true
-      shadowed:
-        type: boolean
-      value:
-        type: string
-    required:
-    - file
-    - keyword
-    - line
-    - match
-    - shadowed
-    - value
-    type: object
-  github_com_WangYihang_Platypus_internal_sshaudit.Warning:
-    properties:
-      code:
-        type: string
-      line:
-        type: integer
-      message:
-        type: string
-      path:
-        type: string
-    required:
-    - code
-    - message
     type: object
   github_com_WangYihang_Platypus_internal_storage.AlertScope:
     properties:

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

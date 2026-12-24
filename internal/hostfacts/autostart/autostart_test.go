@@ -53,7 +53,7 @@ func TestRules(t *testing.T) {
 
 // Every flag of the collector has a rule, and the other way round.
 func TestRules_CoverTheCollector(t *testing.T) {
-	src, err := os.ReadFile("../../plugins/system/sys-autostart-linux/src/flags.rs")
+	src, err := os.ReadFile("../../../plugins/system/sys-autostart-linux/src/flags.rs")
 	if err != nil {
 		t.Fatal(err)
 	}

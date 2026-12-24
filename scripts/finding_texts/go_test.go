@@ -31,7 +31,11 @@ func goTexts(t *testing.T, into texts) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, dir := range dirs {
+	facts, err := filepath.Glob(root + "internal/hostfacts/*")
+	if err != nil || len(facts) == 0 {
+		t.Fatalf("no packages of facts: %v", err)
+	}
+	for _, dir := range append(dirs, facts...) {
 		p := base
 		if filepath.Base(dir) != hostaudit {
 			p = parseGo(t, dir)

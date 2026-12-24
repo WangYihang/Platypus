@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

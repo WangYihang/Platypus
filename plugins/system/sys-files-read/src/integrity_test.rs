@@ -187,7 +187,7 @@ fn pages_go_on_where_the_last_ended_and_limits_are_named() {
     assert_eq!(all.len(), MAX_FILES);
 }
 
-/// The server has the same table: internal/fileintegrity/covers_test.go.
+/// The server has the same table: internal/hostfacts/fileintegrity/covers_test.go.
 #[test]
 fn covers() {
     for (pattern, exclude, path, want) in [

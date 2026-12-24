@@ -6,11 +6,11 @@ import { formatModeOctal } from "../../files/paths";
 import { flagsColumn } from "../shared/flags";
 import { type T, t, type TextKey, word } from "@/i18n";
 
-// The kinds of internal/credentialfiles.
+// The kinds of internal/hostfacts/credentialfiles.
 const KINDS = ["cloud", "cluster", "registry", "git", "database", "gpg", "mail", "tls_key", "network", "env_file"] as const;
 
 // The flags of the collector, in the order of
-// internal/credentialfiles/rules.go.
+// internal/hostfacts/credentialfiles/rules.go.
 const FLAGS: Record<string, TextKey> = {
     readable_by_everyone: "collected:credentials.flags.readable_by_everyone",
     writable_by_everyone: "collected:credentials.flags.writable_by_everyone",

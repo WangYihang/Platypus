@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

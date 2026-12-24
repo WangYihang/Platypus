@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"

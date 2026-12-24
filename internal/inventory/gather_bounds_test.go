@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/sshaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )

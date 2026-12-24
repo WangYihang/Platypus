@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/fileintegrity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

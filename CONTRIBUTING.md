@@ -156,7 +156,7 @@ In `internal`, besides `agent`:
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
-  `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
+  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and

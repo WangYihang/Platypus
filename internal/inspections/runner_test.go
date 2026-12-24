@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/networksecurity"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"

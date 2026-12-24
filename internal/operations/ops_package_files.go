@@ -5,8 +5,8 @@ import (
 	"errors"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

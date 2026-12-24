@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/fileintegrity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

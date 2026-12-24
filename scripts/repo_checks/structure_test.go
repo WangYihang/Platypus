@@ -28,9 +28,14 @@ func TestMapNamesInternalDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	facts, err := os.ReadDir(filepath.Join(root, "internal/hostfacts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries = append(entries, facts...)
 	for _, e := range entries {
 		if e.IsDir() && !strings.Contains(layout, "`"+e.Name()+"`") {
-			t.Errorf("internal/%s is not in the section Layout of CONTRIBUTING.md", e.Name())
+			t.Errorf("%s, a directory of internal or internal/hostfacts, is not in the section Layout of CONTRIBUTING.md", e.Name())
 		}
 	}
 }

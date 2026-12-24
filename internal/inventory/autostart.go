@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

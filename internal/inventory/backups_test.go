@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )

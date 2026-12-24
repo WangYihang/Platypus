@@ -22,7 +22,7 @@ func TestItem(t *testing.T) {
 }
 
 func TestTools_AreThoseOfTheCollector(t *testing.T) {
-	src, err := os.ReadFile("../../plugins/system/sys-devtools-linux/src/tools.rs")
+	src, err := os.ReadFile("../../../plugins/system/sys-devtools-linux/src/tools.rs")
 	if err != nil {
 		t.Fatal(err)
 	}

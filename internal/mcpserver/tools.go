@@ -5,12 +5,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
-	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hardware"
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
-	"github.com/WangYihang/Platypus/internal/networksecurity"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
 )
 
 // untrusted is appended to the description of every tool that returns

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/autostart"
-	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/sshaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
+	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
