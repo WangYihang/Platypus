@@ -24,7 +24,8 @@ const t = en ? {
   guide: "升级指南", one: "第 1 版", oneText: "1.0.0 到 1.5.1 是另一个程序，不在这份日志里。", oneMore: "第 1 版的说明", releases: "GitHub 上的所有版本",
 };
 const entries = new Map((await getCollection("changelog")).map((e) => [e.id, e.data]));
-const versions = readLog().map((v) => must(entries.get(v.heading), v.heading));
+// The next version is only in the preview (astro dev) until it is released.
+const versions = readLog().filter((v) => v.date || import.meta.env.DEV).map((v) => must(entries.get(v.heading), v.heading));
 const name = (v: CollectionEntry<"changelog">["data"]) => (v.date ? v.heading : t.next);
 // Links inside English text need no mark that they are English.
 const english = (html: string) => (en ? html : html.replaceAll('<a href="/', '<a hreflang="en" href="/'));

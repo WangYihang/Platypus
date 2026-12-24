@@ -6,6 +6,72 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "Work on many hosts: save [scripts](docs/scripts.md) and run them by hand or on a schedule, [install package updates](docs/inventory/software.md#installing-updates) with apt or dnf, and [check whether hosts reach an address and port](docs/hosts.md#check-a-connection)."
+        - "Containers: see the [logs](docs/inventory/software.md#container-logs) of Docker and Podman containers, and start, stop and restart them."
+        - "[Known vulnerabilities](docs/inventory/software.md#known-vulnerabilities): see which installed packages have one, how serious it is and which version repairs it. It is off until an administrator turns it on."
+        - "Two optional plugins look at [web servers](docs/plugins/WEB_SERVERS.md) (Nginx and Caddy) and [databases](docs/plugins/DATABASES.md) (PostgreSQL, MySQL, MariaDB and Redis). They change nothing on the host."
+        - "[Hosts behind other hosts](docs/hosts-behind-hosts.md): a host that cannot reach the server connects through another host of its project. It is off until an administrator turns it on."
+        - "`platypus-cli forward --vpn` opens a [whole network of a host](docs/port-forwarding.md#a-whole-network-as-with-a-vpn), as with a VPN. It is for TCP, and was not tried on macOS and Windows yet."
+        - "[Alerts](docs/alerts.md#mutes) can be muted for a while, for example during maintenance. The same alert on three or more hosts is one line in a message, and a scheduled script that fails opens an alert."
+        - "[Host reports](docs/host-report.md) can be downloaded as PDF. They are in English or Chinese, and what needs attention comes first."
+        - "A [second factor](docs/hardening.md#a-second-factor) for signing in: a code of an authenticator app besides the password. An administrator can require it."
+        - "Roles and access tokens have pages of their own. A token can be limited to [chosen projects](docs/api.md#tokens-for-chosen-projects) and to addresses, get a [new secret](docs/api.md#a-new-secret-for-a-token), and shows which of its permissions it uses."
+        - "[Back up and restore](docs/backup.md) the server with one command or in the web UI, as one encrypted file. This is for SQLite; PostgreSQL stays with `pg_dump`."
+        - "[Upgrade the server with one command](docs/upgrading.md#with-one-command), with Docker Compose or systemd, from this version on. If the new version does not start, the old one comes back."
+        - "`platypus-cli` signs in once, and then lists hosts, runs commands, opens terminals and copies files. See the [command line](docs/command-line.md)."
+        - "Clients for [Python](sdk/python/README.md), [Go](sdk/go/README.md) and [TypeScript](sdk/typescript/README.md) with the same short calls, and terminals for programs."
+        - "Downloads of files are some eight times faster where the network allows it, and go on after a broken connection. This needs upgraded agents."
+        - "When a system was installed again, Platypus recognises the machine [by its hardware](docs/agent-link.md#how-a-machine-is-recognised) and offers to replace the old host."
+        - "The Compose files and the Helm chart are files of each release, under its signature."
+      upgrade:
+        - "Back up the database and the key that encrypts the CA (the KEK)."
+        - "After the server, upgrade the agents with Upgrade… in the web UI, first on one host. Much of what is new needs it."
+        - "Upgrade the desktop app and `platypus-cli` before you use a second factor or a new sign-in code: older ones do not know them."
+        - "The server now asks GitHub once a day for the list of releases, to tell administrators of a new version. It sends nothing about itself. The setting `updates.notice` switches it off. See [hearing of new versions](docs/upgrading.md#hearing-of-new-versions)."
+        - "Access tokens that you have work as before. Look on their pages which permissions they never use. What [older tokens](docs/permissions.md#older-tokens) can do is in the guide."
+      breaking:
+        - "An access token can no longer make, change or remove administrators. In a script, use `platypus-server user make-admin` and `set-password` on the server. See [administrators from a script](docs/hardening.md#administrators-from-a-script)."
+        - "A change to an administrator asks for your password again, and for a code if you have a second factor. A program that uses a session gets 403 with the code `confirmation_required`."
+        - "Recordings show and download what was on the screen. The file with [what was typed](docs/terminal.md#what-was-typed) needs the permission `recordings:read-input`, which only Admin has. Roles of your own do not get it by themselves."
+        - "In the API, `.../recordings/{id}/cast` leaves the input out and takes no `Range` header. The complete file is `cast_with_input`."
+        - "In the Python client, every operation of the API is now a method of `client.api`, and `wait_for_task` is gone: use `task.results()`."
+        - "The slug of a new role has only lowercase letters, digits and hyphens. A request for a new token with an unknown field is refused."
+    zh:
+      new:
+        - "一次操作多台主机：保存[脚本](docs/scripts.md)，手动或定时运行；用 apt 或 dnf [安装软件包更新](docs/inventory/software.md#installing-updates)；[检查主机能否连上某个地址和端口](docs/hosts.md#check-a-connection)。"
+        - "容器：查看 Docker 和 Podman 容器的[日志](docs/inventory/software.md#container-logs)，也可以启动、停止和重启容器。"
+        - "[已知漏洞](docs/inventory/software.md#known-vulnerabilities)：查看哪些已安装的软件包有漏洞、有多严重、哪个版本修复了它。默认关闭，由管理员开启。"
+        - "两个可选插件可以检查 [Web 服务器](docs/plugins/WEB_SERVERS.md)（Nginx 和 Caddy）和[数据库](docs/plugins/DATABASES.md)（PostgreSQL、MySQL、MariaDB 和 Redis），不会改动主机上的任何内容。"
+        - "[经由其他主机连接](docs/hosts-behind-hosts.md)：不能直接访问服务端的主机，可以通过同一项目里的另一台主机连接。默认关闭，由管理员开启。"
+        - "`platypus-cli forward --vpn` 可以像 VPN 一样访问[主机所在的整个网络](docs/port-forwarding.md#a-whole-network-as-with-a-vpn)。只支持 TCP，还没有在 macOS 和 Windows 上试过。"
+        - "[告警](docs/alerts.md#mutes)可以静音一段时间，例如在维护期间。三台或更多主机的同一种告警在消息里合成一行；定时脚本失败时会告警。"
+        - "[主机报告](docs/host-report.md)可以下载为 PDF，有中文和英文，需要注意的内容排在最前面。"
+        - "登录可以使用[第二步验证](docs/hardening.md#a-second-factor)：除了密码，还要输入验证器应用里的验证码。管理员可以要求必须使用。"
+        - "角色和访问令牌有了自己的页面。令牌可以只用于[指定的项目](docs/api.md#tokens-for-chosen-projects)和地址，可以[更换密钥](docs/api.md#a-new-secret-for-a-token)，页面还会显示它用过哪些权限。"
+        - "用一条命令或在网页界面里[备份和恢复](docs/backup.md)服务端，备份是一个加密的文件。只支持 SQLite；PostgreSQL 仍然使用 `pg_dump`。"
+        - "使用 Docker Compose 或 systemd 时，从这个版本开始可以[用一条命令升级服务端](docs/upgrading.md#with-one-command)。如果新版本不能启动，会自动退回旧版本。"
+        - "`platypus-cli` 只需登录一次，就可以列出主机、运行命令、打开终端和复制文件。参见[命令行工具](docs/command-line.md)。"
+        - "[Python](sdk/python/README.md)、[Go](sdk/go/README.md) 和 [TypeScript](sdk/typescript/README.md) 客户端有同样简短的调用，程序也可以使用终端。"
+        - "网络足够快时，下载文件的速度大约是以前的八倍；连接断开后可以接着下载。需要先升级 agent。"
+        - "重新安装系统以后，Platypus 可以[根据硬件认出机器](docs/agent-link.md#how-a-machine-is-recognised)，并提示替换旧主机。"
+        - "每个版本的发布文件里都有 Compose 文件和 Helm chart，并且有签名保护。"
+      upgrade:
+        - "先备份数据库和加密 CA 的密钥（KEK）。"
+        - "升级服务端以后，在网页界面里用“升级…”升级 agent，先升级一台。很多新功能需要新的 agent。"
+        - "使用第二步验证或新的登录代码之前，请先升级桌面应用和 `platypus-cli`，旧版本不认识它们。"
+        - "服务端现在每天向 GitHub 查询一次版本列表，有新版本时告诉管理员，不会发送自己的任何信息。可以用设置 `updates.notice` 关闭。见[新版本提醒](docs/upgrading.md#hearing-of-new-versions)。"
+        - "已有的访问令牌照常可用。请在令牌的页面上看看哪些权限从来没有用过。[旧令牌](docs/permissions.md#older-tokens)能做什么，说明里有介绍。"
+      breaking:
+        - "访问令牌不能再创建、修改或删除管理员。脚本请在服务端上使用 `platypus-server user make-admin` 和 `set-password`。见[用脚本添加管理员](docs/hardening.md#administrators-from-a-script)。"
+        - "修改管理员时，要再次输入你自己的密码；如果你有第二步验证，还要输入验证码。使用会话的程序会收到 403，`code` 是 `confirmation_required`。"
+        - "播放和下载录像时，只有屏幕上显示过的内容。包含[输入内容](docs/terminal.md#what-was-typed)的文件需要 `recordings:read-input` 权限，只有 Admin 有。你自己创建的角色不会自动得到它。"
+        - "在 API 里，`.../recordings/{id}/cast` 不包含输入的内容，也不支持 `Range` 请求头。完整的文件是 `cast_with_input`。"
+        - "在 Python 客户端里，所有 API 操作都改成了 `client.api` 的方法；`wait_for_task` 已经去掉，请用 `task.results()`。"
+        - "新角色的标识只能用小写字母、数字和连字符。创建令牌的请求里如果有服务端不认识的字段，会被拒绝。"
   - heading: v2.0.0
     slug: v2.0.0
     en:
