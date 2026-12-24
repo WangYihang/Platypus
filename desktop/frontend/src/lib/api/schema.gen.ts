@@ -4598,6 +4598,11 @@ export interface IssuedCertItem {
     serial: number;
 }
 
+export interface JoinedByLink {
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+}
+
 export interface Key {
     all_repositories: boolean;
     created_unix?: number;
@@ -7710,6 +7715,8 @@ export interface UserBody {
 
 export interface UserListing {
     id: string;
+    /** JoinedByLink is there for a user who joined with an invitation link. */
+    joined_by_link?: JoinedByLink;
     /** OtherProjects counts the user's projects the caller cannot see. */
     other_projects: number;
     /** Those the caller can see. */

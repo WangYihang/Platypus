@@ -69,6 +69,13 @@ type userListing struct {
 	OtherProjects int `json:"other_projects"`
 	// SecondFactor says whether signing in takes a code too.
 	SecondFactor bool `json:"second_factor"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *joinedByLink `json:"joined_by_link,omitempty"`
+}
+
+type joinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
 }
 
 type userProject struct {
@@ -110,6 +117,9 @@ func (h *UsersHandler) List(c *gin.Context) {
 	out := make([]userListing, 0, len(res.Users))
 	for _, u := range res.Users {
 		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor}
+		if u.ByLink {
+			row.JoinedByLink = &joinedByLink{MadeBy: u.InvitedBy}
+		}
 		for _, p := range u.Projects {
 			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role, EndsAt: endsAt(p.EndsAt)})
 		}

@@ -35,6 +35,10 @@ type UserListing struct {
 	Projects      []*storage.UserProject
 	OtherProjects int
 	SecondFactor  bool
+	// ByLink: they joined with an invitation link, which InvitedBy made ("" when
+	// that user is gone).
+	ByLink    bool
+	InvitedBy string
 }
 
 // AssignableRole is a role and whether the caller may give it.
@@ -167,6 +171,9 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID]}
 		byID[u.ID], out.Users = l, append(out.Users, l)
 	}
+	if err := s.addInviters(ctx, byID); err != nil {
+		return nil, err
+	}
 	for _, m := range memberships {
 		l := byID[m.UserID]
 		switch {
@@ -178,6 +185,25 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 		}
 	}
 	return out, nil
+}
+
+// addInviters says of the users, by id, who joined with whose link.
+func (s *Service) addInviters(ctx context.Context, users map[string]*UserListing) error {
+	invitedBy, err := s.db.Users().InvitedBy(ctx)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "list who invited", Err: err}
+	}
+	for id, by := range invitedBy {
+		l := users[id]
+		if l == nil {
+			continue
+		}
+		l.ByLink = true
+		if maker := users[by]; maker != nil {
+			l.InvitedBy = maker.User.Username
+		}
+	}
+	return nil
 }
 
 // listGlobalRoles lists the roles a user can have on the server.
@@ -260,8 +286,8 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		if _, refused := errors.AsType[*Error](err); refused {
 			return nil, err
 		}
-		if storage.IsUniqueViolation(err) {
-			return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
+		if errors.Is(err, storage.ErrUsernameTaken) {
+			return nil, errUsernameTaken()
 		}
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "create user", Err: err}
 	}

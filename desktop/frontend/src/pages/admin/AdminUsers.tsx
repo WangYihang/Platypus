@@ -186,6 +186,15 @@ const userColumns = (
         ),
     },
     {
+        id: "joined_by_link",
+        header: t("admin:users.joined.title"),
+        phone: "below",
+        sort: (u) => joinedText(t, u),
+        search: (u) => joinedText(t, u),
+        className: "text-text-secondary",
+        cell: (u) => joinedText(t, u) ?? <span className="max-md:hidden">—</span>,
+    },
+    {
         id: "actions",
         header: t("common:column.actions"),
         actions: true,
@@ -209,6 +218,10 @@ const userColumns = (
         ),
     },
 ];
+
+function joinedText(t: T, u: UserRow): string | undefined {
+    return u.joined_by_link && t("admin:users.joined.link", { user: u.joined_by_link.made_by || t("admin:links.nobody") });
+}
 
 function projectsText(t: T, u: UserRow): string {
     if (u.role === "admin") return t("admin:users.projects.all");

@@ -61,13 +61,8 @@ func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, with strin
 		return err
 	}
 	return r.write(ctx, func(tx *sql.Tx) error {
-		// It changes nothing, but on PostgreSQL a reset at the same time waits for the row.
-		live, err := execCount(ctx, tx, `UPDATE auth_tokens SET revoked_at = revoked_at WHERE token_id = ? AND revoked_at IS NULL`, with)
-		if err != nil {
+		if err := holdToken(ctx, tx, with); err != nil {
 			return err
-		}
-		if live == 0 {
-			return ErrSignedOut
 		}
 		if l.UserID != "" {
 			err = check.ofUser(ctx, tx, l.UserID)
@@ -94,10 +89,27 @@ func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, with strin
 	})
 }
 
+// holdToken refuses a session or token that has ended, and lets nobody end it
+// before the transaction is over. The update changes nothing, but on PostgreSQL
+// a reset at the same time waits for the row.
+func holdToken(ctx context.Context, tx *sql.Tx, id string) error {
+	live, err := execCount(ctx, tx, `UPDATE auth_tokens SET revoked_at = revoked_at WHERE token_id = ? AND revoked_at IS NULL`, id)
+	if err == nil && live == 0 {
+		return ErrSignedOut
+	}
+	return err
+}
+
 // UseInvitation ends the link and creates u with the memberships, or does
 // neither. ErrNotFound when the link is no longer there.
 func (r *AccountLinkRepo) UseInvitation(ctx context.Context, l *AccountLink, now time.Time, u *user.User, check RoleCheck, memberships ...Membership) error {
-	return r.use(ctx, l, now, func(tx *sql.Tx) error { return createUser(ctx, tx, u, check, memberships) })
+	return r.use(ctx, l, now, func(tx *sql.Tx) error {
+		if err := createUser(ctx, tx, u, check, memberships); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `UPDATE users SET invited_by = ? WHERE id = ?`, l.MadeBy, u.ID)
+		return err
+	})
 }
 
 // UseForPassword ends the link and sets the password of its user, or does
@@ -169,6 +181,18 @@ func (r *AccountLinkRepo) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	return expectOneRow(res)
+}
+
+// DeleteAll ends every link in the SQLite database of a backup. An older one
+// has no such table.
+func (r *AccountLinkRepo) DeleteAll(ctx context.Context) error {
+	var exists bool
+	err := r.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'account_links')`).Scan(&exists)
+	if err != nil || !exists {
+		return err
+	}
+	_, err = r.db.ExecContext(ctx, `DELETE FROM account_links`)
+	return err
 }
 
 const accountLinkCols = `id, secret_hash, user_id, recipient, role, projects, made_by, token_id, confirmed, created_at, expires_at`

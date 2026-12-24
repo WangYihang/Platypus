@@ -4372,6 +4372,11 @@ type IssuedCertItem struct {
 	Serial        int64  `json:"serial"`
 }
 
+type JoinedByLink struct {
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+}
+
 type Key struct {
 	AllRepositories bool  `json:"all_repositories"`
 	CreatedUnix     int64 `json:"created_unix,omitzero"`
@@ -7344,6 +7349,8 @@ type UserBody struct {
 
 type UserListing struct {
 	ID string `json:"id"`
+	// JoinedByLink is there for a user who joined with an invitation link.
+	JoinedByLink *JoinedByLink `json:"joined_by_link,omitzero"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int64 `json:"other_projects"`
 	// Those the caller can see.

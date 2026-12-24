@@ -111,9 +111,9 @@ func (s *Service) useInvitation(ctx context.Context, c *Call, req *UseInvitation
 	}
 	u := &user.User{ID: uuid.NewString(), Username: name, PasswordHash: hashed, Role: user.Role(l.Role), CreatedAt: time.Now().UTC()}
 	err = s.db.AccountLinks().UseInvitation(ctx, l, s.now(), u, noAdministrator, gives...)
-	if storage.IsUniqueViolation(err) {
+	if errors.Is(err, storage.ErrUsernameTaken) {
 		end(LoginFailed) // or it would be a way to try names
-		return nil, Errorf(apierror.CodeAlreadyExists, "username already exists")
+		return nil, errUsernameTaken()
 	}
 	if err := linkUsed(err, "create user"); err != nil {
 		return nil, err

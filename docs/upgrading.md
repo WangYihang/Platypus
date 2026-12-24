@@ -410,6 +410,10 @@ password alone is enough to sign in, also for users who have one. The same holds
 replica runs, and an older release ignores the ends. Before going back to one, remove
 the members whose access should end.
 
+**While you update several replicas to v2.3.0**, reset no passwords until all of them are new. An
+older replica does not end the [links](permissions.md#links-to-join-and-for-a-new-password) that the
+user made, nor an open link for their password, so they would go on working after the reset.
+
 ## Version skew
 
 During a rollout, and while a canary partition holds, replicas of two

@@ -37,6 +37,10 @@
         }
     },
     "users": {
+        "joined": {
+            "title": "加入方式",
+            "link": "{{user}} 的邀请链接"
+        },
         "new": {
             "usernameRequired": "填写用户名",
             "roleRequired": "选择角色",
@@ -378,7 +382,7 @@
     },
     "links": {
         "title": "未使用的链接",
-        "whoUsed": "谁在什么时候用了链接，只能在活动日志里查到。",
+        "whoUsed": "谁在什么时候用了链接，可以在活动日志里查到。",
         "how": "加入方式",
         "invite": "发邀请链接",
         "typePassword": "自己设置密码",

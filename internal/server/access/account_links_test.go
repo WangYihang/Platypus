@@ -322,3 +322,53 @@ func TestNoLinkFromASessionThatEnded(t *testing.T) {
 		t.Errorf("links after the reset: %v", links)
 	}
 }
+
+// A name that differs only in case would pass for that of somebody else.
+func TestNewNameInAnotherCase(t *testing.T) {
+	s := newLinkScene(t)
+	s.session(t, "Élodie", "viewer", "", "")
+	root := s.sessionOf(t, s.root.ID)
+	secret := s.invite(t, s.maker, "viewer")
+	for _, name := range []string{"MAKER", "éLODIE"} {
+		if w := s.do(http.MethodPost, "/api/v1/users", root, `{"username":"`+name+`","password":"long enough","role":"viewer"}`); w.Code != http.StatusConflict {
+			t.Errorf("a new user %s: %d %s", name, w.Code, w.Body)
+		}
+		if code, msg := s.use("/account", secret, `,"username":"`+name+`","password":"long enough"`); code != http.StatusConflict {
+			t.Errorf("joining as %s: %d %s", name, code, msg)
+		}
+	}
+}
+
+// The list says who joined with a link and who made it, also when that user is gone.
+func TestListSaysWhoJoinedByALink(t *testing.T) {
+	s := newLinkScene(t)
+	root := s.sessionOf(t, s.root.ID)
+	if code, msg := s.use("/account", s.invite(t, s.maker, "viewer"), ann); code >= 300 {
+		t.Fatalf("%d %s", code, msg)
+	}
+	joined := func() map[string]string {
+		var out struct {
+			Users []struct {
+				Username     string
+				JoinedByLink *struct {
+					MadeBy string `json:"made_by"`
+				} `json:"joined_by_link"`
+			}
+		}
+		must(t, json.Unmarshal(s.do(http.MethodGet, "/api/v1/users", root, "").Body.Bytes(), &out))
+		by := map[string]string{}
+		for _, u := range out.Users {
+			if u.JoinedByLink != nil {
+				by[u.Username] = u.JoinedByLink.MadeBy
+			}
+		}
+		return by
+	}
+	if by := joined(); len(by) != 1 || by["ann"] != "maker" {
+		t.Errorf("joined by a link: %v", by)
+	}
+	must(t, s.db.Users().Delete(t.Context(), "u-maker"))
+	if made, is := joined()["ann"]; !is || made != "" {
+		t.Errorf("after the maker is gone: %q, %v", made, is)
+	}
+}

@@ -13981,6 +13981,14 @@ definitions:
     - pubkey_pem
     - serial
     type: object
+  internal_api.joinedByLink:
+    properties:
+      made_by:
+        description: MadeBy is empty when that user was deleted.
+        type: string
+    required:
+    - made_by
+    type: object
   internal_api.leakResponse:
     properties:
       auditor_id:
@@ -15947,6 +15955,11 @@ definitions:
     properties:
       id:
         type: string
+      joined_by_link:
+        allOf:
+        - $ref: '#/definitions/internal_api.joinedByLink'
+        description: JoinedByLink is there for a user who joined with an invitation
+          link.
       other_projects:
         description: OtherProjects counts the user's projects the caller cannot see.
         type: integer

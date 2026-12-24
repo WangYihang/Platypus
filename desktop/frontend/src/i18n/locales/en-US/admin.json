@@ -37,6 +37,10 @@
         }
     },
     "users": {
+        "joined": {
+            "title": "Joined",
+            "link": "By a link of {{user}}"
+        },
         "new": {
             "usernameRequired": "username is required",
             "roleRequired": "role is required",
@@ -380,7 +384,7 @@
     },
     "links": {
         "title": "Links not used yet",
-        "whoUsed": "Who used a link, and when, is only in the activity log.",
+        "whoUsed": "Who used a link, and when, is in the activity log.",
         "how": "How they get in",
         "invite": "Send an invitation link",
         "typePassword": "Set a password myself",

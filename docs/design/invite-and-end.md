@@ -9,7 +9,8 @@ Pictures (and on a phone): [new user](invite-and-end/1-invite-1440.webp) ([390](
 [forgotten password](invite-and-end/5-forgotten-1440.webp) ([390](invite-and-end/5-forgotten-390.webp)),
 [members](invite-and-end/6a-members-1440.webp) ([390](invite-and-end/6a-members-390.webp)),
 [the end of one](invite-and-end/6b-end-1440.webp) ([390](invite-and-end/6b-end-390.webp)),
-[projects of a user](invite-and-end/7-projects-1440.webp) ([390](invite-and-end/7-projects-390.webp)).
+[projects of a user](invite-and-end/7-projects-1440.webp) ([390](invite-and-end/7-projects-390.webp)),
+[who joined by a link](invite-and-end/8-joined-1440.webp).
 
 **In short.** *New user* and *Reset password* make a link in place of a password. Whoever opens it chooses the password.
 A link gives no session: the page then signs in the usual way, with the code of a second factor, or with its setup if
@@ -79,14 +80,17 @@ and nobody becomes administrator with an end in a project that has none without.
 ## Storage, upgrade, API
 
 - **133** `account_links`: id, hash, user (password link; deleted with the user), what it gives as JSON, for whom, maker and
-  their token, confirmed or not, created, expires. **134** `project_members.ends_at`, default 0. 135 stays free.
+  their token, confirmed or not, created, expires. **134** `project_members.ends_at`, default 0. **135** `users.invited_by`.
 - An older server would ignore an end. So none can be set until every replica knows it (`FormatReady`, as for the second factor).
   After going back to an older release, ended access would count again: the upgrade guide says to remove those members first.
 - `GET/POST /account-links`, `DELETE /account-links/{id}` and `POST /users/{id}/password-link` with `admin:users`; public:
   `POST /auth/link` (what it is for), `/auth/link/account` and `/auth/link/password`. `ends_at` in the member and user calls. A change of the role alone keeps the end,
   `no_end` takes it away.
+- After the review: a new user name has no characters that nobody sees and does not differ from another one only in case; the
+  list of users says who joined with a link and who made it (`users.invited_by`, migration 000135); `restore` ends all links;
+  a link is stored only while the session or token of its maker works.
 - Activity: a link made or taken back; used, it is `user.create` with `project.member_add`, or `user.update`, with maker and id. Only
-  there one sees who used a link: the list and the dialog say so.
+  there one sees when a link was used: the list and the dialog say so.
 
 **For the review:** one link used twice at once, or against taking it back; an administrator out of a link after a role edit or
 a promotion; outliving one's own end; the secret in logs, activity, `Referer`; a query that forgets the end; a project left

@@ -70,6 +70,16 @@ describe("<AdminUsers>", () => {
         api.removeProjectMember.mockResolvedValue(undefined);
     });
 
+    it("says who joined by whose link", async () => {
+        api.listUsers.mockResolvedValue([
+            { ...row("ann", "viewer"), joined_by_link: { made_by: "lee" } },
+            { ...row("bob", "viewer"), joined_by_link: { made_by: "" } },
+        ]);
+        open();
+        expect(await screen.findByText("By a link of lee")).toBeInTheDocument();
+        expect(screen.getByText("By a link of a deleted user")).toBeInTheDocument();
+    });
+
     it("creates a user with a role in a project", async () => {
         const user = open();
         await user.click(await screen.findByRole("button", { name: "New user" }));

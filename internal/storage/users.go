@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/user"
@@ -53,6 +54,31 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 	return tx.Commit()
 }
 
+// ErrUsernameTaken refuses a new user with the name of another one, also when
+// it differs in upper and lower case: people would take one for the other.
+var ErrUsernameTaken = errors.New("storage: the user name is taken")
+
+// onlyOneInAnyCase runs after the insert, which holds the write lock: of two
+// such names at the same time, the second sees the first. The databases fold
+// letters beyond ASCII differently, so it is done here.
+func onlyOneInAnyCase(ctx context.Context, tx *sql.Tx, u *user.User) error {
+	rows, err := tx.QueryContext(ctx, `SELECT username FROM users WHERE id != ?`, u.ID)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return err
+		}
+		if strings.EqualFold(name, u.Username) {
+			return ErrUsernameTaken
+		}
+	}
+	return rows.Err()
+}
+
 func createUser(ctx context.Context, tx *sql.Tx, u *user.User, check RoleCheck, memberships []Membership) error {
 	var lastLogin any
 	if u.LastLoginAt != nil {
@@ -61,7 +87,12 @@ func createUser(ctx context.Context, tx *sql.Tx, u *user.User, check RoleCheck, 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO users (id, username, password_hash, role, created_at, last_login_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
-		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin); err != nil {
+		u.ID, u.Username, u.PasswordHash, string(u.Role), u.CreatedAt.UTC(), lastLogin); IsUniqueViolation(err) {
+		return ErrUsernameTaken
+	} else if err != nil {
+		return err
+	}
+	if err := onlyOneInAnyCase(ctx, tx, u); err != nil {
 		return err
 	}
 	for _, m := range memberships {
@@ -120,6 +151,25 @@ func (r *UserRepo) GetByUsername(ctx context.Context, username string) (*user.Us
 // those of deleted users, are left out.
 func (r *UserRepo) Names(ctx context.Context, ids []string) (map[string]string, error) {
 	return queryNames(ctx, r.db, `SELECT id, username FROM users WHERE id IN `, ids)
+}
+
+// InvitedBy is who made the link with which a user joined, by the id of the
+// user. Those who joined in another way are left out.
+func (r *UserRepo) InvitedBy(ctx context.Context) (map[string]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id, invited_by FROM users WHERE invited_by != ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, by string
+		if err := rows.Scan(&id, &by); err != nil {
+			return nil, err
+		}
+		out[id] = by
+	}
+	return out, rows.Err()
 }
 
 // List returns human users — the "system" pseudo-user seeded at

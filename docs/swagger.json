@@ -44123,6 +44123,18 @@
                 }
             }
         },
+        "internal_api.joinedByLink": {
+            "type": "object",
+            "required": [
+                "made_by"
+            ],
+            "properties": {
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.leakResponse": {
             "type": "object",
             "required": [
@@ -46827,6 +46839,14 @@
             "properties": {
                 "id": {
                     "type": "string"
+                },
+                "joined_by_link": {
+                    "description": "JoinedByLink is there for a user who joined with an invitation link.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.joinedByLink"
+                        }
+                    ]
                 },
                 "other_projects": {
                     "description": "OtherProjects counts the user's projects the caller cannot see.",

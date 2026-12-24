@@ -247,7 +247,10 @@ A link to join comes from **New user**, one for a forgotten password from
   the password of an administrator takes your own password and code when you make it.
 - **A second factor stays.** After a new password, signing in still takes the code. The
   new password ends the sessions and tokens of the user.
-- Who made, took back or used a link, and when, is in the activity log.
+- Who made, took back or used a link, and when, is in the activity log. The column *Joined* in the
+  list of users says who joined with a link, and who made it.
+- A new user name cannot differ from another one only in upper and lower case. Users who have such
+  names already keep them.
 
 ## Roles as JSON
 
