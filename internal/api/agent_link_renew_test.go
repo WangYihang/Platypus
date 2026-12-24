@@ -1,13 +1,17 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"log/slog"
+	"math/big"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -19,6 +23,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -426,4 +431,49 @@ func waitTrackedSerials(t *testing.T, svc *core.AgentLinkService, serial int64) 
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatalf("tracked links %+v, want one with serial %d", svc.Tracked(), serial)
+}
+
+type lockedLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
+// Until its certificate is checked, an agent can be anybody.
+func TestRefusedLinkIsLoggedShort(t *testing.T) {
+	e := newRenewEnv(t, true)
+	a := e.enroll(t, "agent-known", 0)
+	id := strings.Repeat("x", 9000)
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), URIs: []*url.URL{
+		{Scheme: "platypus", Host: "agent", Path: "/" + id}, {Scheme: "platypus", Host: "project", Path: "/" + id},
+	}}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, a.key.Public(), a.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := e.tls.dialOptions(t, e.srv.URL)
+	if opts.Static, err = link.StaticKeyFromEd25519(a.key); err != nil {
+		t.Fatal(err)
+	}
+	opts.Cert = der
+	var logged lockedLog
+	log.SetHandler(slog.NewTextHandler(&logged, nil))
+	t.Cleanup(func() { _ = log.Init(log.FileConfig{}) })
+	if _, err := link.Dial(dialCtx(t), opts); !errors.Is(err, link.ErrLinkDenied) {
+		t.Fatal(err)
+	}
+	if got := logged.String(); !strings.Contains(got, "link.refused") || len(got) > 2048 {
+		t.Errorf("%d bytes: %.300s", len(got), got)
+	}
 }
