@@ -259,7 +259,8 @@ What the prototype taught:
 | Upload in parts | later | with `cp` | later |
 
 About 200 lines each. All refuse `http://` except to this computer (Python refuses it always today), and none has a
-way to turn off the certificate check. In the browser a certificate cannot be given, so TypeScript takes a `fetch` of your own.
+way to turn off the certificate check. TypeScript is for Node.js only, and sends with `node:https`: `fetch` can neither take
+a certificate authority nor wait longer than 5 minutes, and the server answers no other origin, so a web page could not use it.
 **One file, `sdk/cases.json`, holds the behaviour**: answers of a server, and what
 the client must do (repeat, wait how long, which error). The tests of the
 three languages read the same file.
@@ -348,7 +349,7 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | I | CLI: `terminal`, tried on Windows too | M | G, D |
 | J | CLI: `cp` | M | G, E for going on |
 | K | `install.sh`, Homebrew, Scoop, Go tag in `release.sh`, guide "Command line" | M | G |
-| L | TypeScript: operations, layer, package | M | A, B |
+| L | TypeScript: operations, [the calls](client-front-door.md), package. **Done** | M | A, B |
 | M | Guide for other languages, Ansible inventory, nightly check | S | B |
 
 ```

@@ -1,7 +1,7 @@
 # A small library in front (#627)
 
 **Status: accepted** (2026-12-24), with all three [questions](#questions) answered as recommended. The marks on the
-operations of the web UI, the Go library but for `host.Dial`, and the Python library are done. It changes section 3 of
+operations of the web UI, the Go library but for `host.Dial`, and the Python and TypeScript libraries are done. It changes section 3 of
 [The command line and the client libraries](cli-and-sdk.md#3-the-clients).
 
 **In short.** Today every operation of the API is a method of the client: 312. In their place come
@@ -348,7 +348,7 @@ places that name 2.0.0 for PyPI have to change: the client's README, the changel
 | Go: generated part into `api`, the calls with tests, against a real server too | L | after |
 | E, as decided: downloads that go on, used by `Download`. **Done** | M | after |
 | Python: the calls, bytes for uploads. **Done** | M | after Go |
-| TypeScript, with step L | M | last |
+| TypeScript, with step L. **Done** | M | last |
 
 The CLI loses about as much as Go gains: names, pages, tasks and copies would be written there otherwise. The cases in
 `sdk/calls.json` have the behaviour of the 21 calls, so the three languages cannot drift apart.

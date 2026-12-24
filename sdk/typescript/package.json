@@ -1,0 +1,36 @@
+{
+  "name": "platypus-client",
+  "version": "0.0.0-dev",
+  "description": "Client for the REST API of a Platypus server",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/WangYihang/Platypus/blob/main/sdk/typescript/README.md",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/WangYihang/Platypus.git",
+    "directory": "sdk/typescript"
+  },
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "platypus-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "lint": "tsc",
+    "test": "node --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "typescript": "^7.1.2"
+  }
+}

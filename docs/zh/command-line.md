@@ -192,5 +192,5 @@ platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").ti
 | fish | `~/.config/fish/config.fish` | `platypus-cli completion fish \| source` |
 | PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
 
-如果要写自己的程序，还有 [Go](../../sdk/go/README.md) 和
-[Python](../../sdk/python/README.md) 的客户端（英文）。
+如果要写自己的程序，还有 [Go](../../sdk/go/README.md)、
+[Python](../../sdk/python/README.md) 和 [TypeScript](../../sdk/typescript/README.md) 的客户端（英文）。

@@ -43,7 +43,7 @@ The web UI is built into the server: open its address in a browser.
 - Sandboxed, signed [plugins](./docs/plugins/USERS.md)
 - Bearer-token-authenticated [REST API](./docs/api.md)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
-- [Python client](./sdk/python/README.md) for the REST API
+- Clients for the REST API in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md)
 - Graceful shutdown (drains connections on SIGINT/SIGTERM, `--shutdown-grace`)
 
 ## Quick start
@@ -298,7 +298,7 @@ terminal, files and what the plugins collect.
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
 * [Third-party notices](./THIRD_PARTY_NOTICES.md): artwork and data that ship with it, and their licences
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas
-* [Python client](./sdk/python/README.md): list hosts, run a command on a tagged group, read the findings
+* Clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md): list hosts, run a command on a tagged group, copy files
 
 ## Other materials
 

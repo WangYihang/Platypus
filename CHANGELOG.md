@@ -87,6 +87,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `client.api`, no longer of `client`, and `wait_for_task` is gone: use
   `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
   v2.0.0 (#627).
+- (sdk) A [TypeScript client](sdk/typescript/README.md) for Node.js, with the
+  same 21 calls and every operation of the API. It needs no other package, and
+  takes the certificate authority of a server. It comes to npm as
+  `platypus-client` with v2.1.0 (#627).
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 version: 2
 
-# Manifests in this repo: two Go modules, three npm projects, a Python client, and one
+# Manifests in this repo: three Go modules, four npm projects, a Python client, and one
 # Cargo.lock per wasm plugin crate under plugins/ and examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
@@ -144,6 +144,19 @@ updates:
       prefix: "build(deps)"
     groups:
       website-all:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: "/sdk/typescript"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      sdk-all:
         patterns:
           - "*"
 

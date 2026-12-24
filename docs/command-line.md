@@ -214,4 +214,4 @@ Commands, options and names of hosts:
 | PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
 
 For programs of your own, there is also a client for
-[Go](../sdk/go/README.md) and for [Python](../sdk/python/README.md).
+[Go](../sdk/go/README.md), [Python](../sdk/python/README.md) and [TypeScript](../sdk/typescript/README.md).
