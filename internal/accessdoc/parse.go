@@ -98,10 +98,11 @@ func Parse(text []byte, kind string, perms []string) *Parsed {
 
 // member reads one field.
 func (p *Parsed) member(m member, seen map[string]bool) {
+	path := pointer("", m.name)
 	if m.name == "$schema" {
+		p.readText(path, m.value)
 		return
 	}
-	path := pointer("", m.name)
 	i := slices.IndexFunc(fields, func(f field) bool { return f.name == m.name && f.in(p.Document.Kind) })
 	switch {
 	case i < 0:

@@ -28,10 +28,12 @@ interface Props extends SaveProps {
 // SidePanel says what the document does, or changes, and what is wrong with
 // it; then it can be saved.
 export default function SidePanel(props: Props) {
-    const { target, start, text, data, asText, check, explain } = props;
+    const { target, start, text, doc, data, asText, check, explain } = props;
     const t = useT();
     const problems = check.current ? check.answer?.problems : undefined;
     const changed = text !== start;
+    // Without a doc there is no summary, and nobody saves what they were not told.
+    const ready = doc !== null && problems?.length === 0 && (!target || changed);
     return (
         <aside className="grid min-w-0 gap-4 lg:sticky lg:top-0">
             <About {...props} changed={changed} />
@@ -44,7 +46,7 @@ export default function SidePanel(props: Props) {
                 explain={explain}
                 exec={check.answer?.added.includes("hosts:exec") ?? false}
             />
-            <SaveButtons {...props} ready={problems?.length === 0 && (!target || changed)} />
+            <SaveButtons {...props} ready={ready} />
         </aside>
     );
 }

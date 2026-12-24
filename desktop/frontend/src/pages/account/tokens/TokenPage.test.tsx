@@ -125,6 +125,25 @@ describe("a new token", () => {
     });
 });
 
+it("cannot be made from a text that has no summary", async () => {
+    const user = open("/account/tokens/new");
+    await user.click(await screen.findByRole("tab", { name: "JSON" }));
+    const text = await screen.findByLabelText("text");
+    const paste = async (kind: string) => {
+        await user.clear(text);
+        await user.click(text);
+        await user.paste(`{"version":1,"kind":"${kind}","name":"ci","projects":"all","permissions":["hosts:read"]}`);
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(expect.stringContaining(`"kind":"${kind}"`), undefined));
+    };
+    const create = screen.getByRole("button", { name: "Issue token" });
+    await paste("token");
+    await waitFor(() => expect(create).toBeEnabled());
+    // The server has no problem with a role; this page cannot tell what it does.
+    await paste("role");
+    expect(await screen.findByText(/The form can only show JSON/)).toBeInTheDocument();
+    expect(create).toBeDisabled();
+});
+
 describe("changing a token", () => {
     const document = { version: 1, kind: "token", name: "deploy", projects: ["gone", "web"], permissions: ["hosts:read"] };
 
