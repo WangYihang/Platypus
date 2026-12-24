@@ -73,6 +73,9 @@ type StoredHostReportRequest struct {
 	// Download and Format are for the activity log.
 	Download bool
 	Format   string
+	// Render makes the file while the report has its place, because that
+	// takes the most memory.
+	Render func(*HostReport) error
 }
 
 func (r *StoredHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -226,11 +229,20 @@ func (s *Service) getHostReport(ctx context.Context, c *Call, req *StoredHostRep
 		c.action = "host.report.download"
 		c.setMeta("format", req.Format)
 	}
+	done, err := s.reporting.take(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	stored, err := s.storedHostReport(ctx, c, req.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.openHostReport(ctx, c, stored)
+	report, err := s.openHostReport(ctx, c, stored)
+	if err == nil && req.Render != nil {
+		err = req.Render(report)
+	}
+	return report, err
 }
 
 // collectorsOf leaves out those of sections that the caller may not see.

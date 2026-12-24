@@ -13947,6 +13947,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "503": {
+                        "description": "busy with other reports for 10 seconds; try again",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             },

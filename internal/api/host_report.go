@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/codec/json"
 
 	"github.com/WangYihang/Platypus/internal/hostreport"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -132,6 +133,7 @@ func (h *HostsHandler) ListHostReports(c *gin.Context) {
 // @Failure     400 {object} errorJSON "unknown format or language"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON
+// @Failure     503 {object} errorJSON "busy with other reports for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports/{rid} [get]
 func (h *HostsHandler) GetHostReport(c *gin.Context) {
@@ -145,34 +147,32 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 		badRequest(c, "lang must be en-US or zh-CN")
 		return
 	}
+	var file bytes.Buffer
+	contentType := "application/json; charset=utf-8"
 	res, err := h.ops.GetHostReport.Do(c.Request.Context(), restCaller(c), &operations.StoredHostReportRequest{
 		HostTarget: restHostTarget(c), ID: c.Param("rid"), Download: queryBool(c, "download"), Format: format,
+		Render: func(r *operations.HostReport) error {
+			switch format {
+			case "pdf":
+				contentType = "application/pdf"
+				return hostreport.WritePDF(&file, r, lang)
+			case "html":
+				contentType = "text/html; charset=utf-8"
+				return hostreport.WriteHTML(&file, r, lang)
+			}
+			return json.API.NewEncoder(&file).Encode(r)
+		},
 	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	var file bytes.Buffer
-	contentType := "application/pdf"
-	switch format {
-	case "pdf":
-		err = hostreport.WritePDF(&file, res, lang)
-	case "html":
-		contentType = "text/html; charset=utf-8"
-		err = hostreport.WriteHTML(&file, res, lang)
-	}
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	// Always an attachment, so that it never runs as a page of the server.
 	attachmentNamed(c, "report-"+plainFilename(res.Host.Hostname), format, time.Unix(res.GeneratedAtUnix, 0))
-	if format == "json" {
-		writeInventoryJSON(c, res)
-		return
+	if format != "json" {
+		// Should a browser show it all the same, then without scripts and requests.
+		c.Header("Content-Security-Policy", hostreport.ContentSecurityPolicy+"; sandbox; frame-ancestors 'none'")
 	}
-	// Should a browser show it all the same, then without scripts and requests.
-	c.Header("Content-Security-Policy", hostreport.ContentSecurityPolicy+"; sandbox; frame-ancestors 'none'")
 	writeInventoryBody(c, contentType, file.Bytes())
 }
 

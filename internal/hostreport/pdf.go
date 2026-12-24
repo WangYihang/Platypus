@@ -3,7 +3,6 @@ package hostreport
 import (
 	"io"
 	"strings"
-	"sync"
 
 	"github.com/WangYihang/Platypus/internal/operations"
 )
@@ -49,37 +48,16 @@ func colourOf(s style) colour {
 	return ink
 }
 
-// colourOf is another one on a dark cover.
-func (p *paper) colourOf(s style) colour {
-	switch c := colourOf(s); {
-	case p.look == nil:
-		return c
-	case c == grey:
-		return p.look.names
-	default:
-		return p.look.text
-	}
-}
-
 func isBold(s style) bool { return s == strong || strings.HasPrefix(string(s), "sev ") }
-
-// drawing: one PDF at a time, since it takes a processor and up to some 200 MB
-// when a host filled every text (pdf_budget.go).
-var drawing sync.Mutex
 
 // WritePDF writes the report as a PDF for A4 paper.
 func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
-	return writeBook(w, newBook(r, l), lightCover)
-}
-
-func writeBook(w io.Writer, b *book, look coverLook) error {
-	drawing.Lock()
-	defer drawing.Unlock()
+	b := newBook(r, l)
 	p, err := newPaper(b)
 	if err != nil {
 		return err
 	}
-	if err := p.cover(b, look); err != nil {
+	if err := p.cover(b); err != nil {
 		return err
 	}
 	p.contents(b)

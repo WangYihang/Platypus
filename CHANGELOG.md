@@ -8,17 +8,26 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 ### Added
 
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
-  button of a report and is in the list too. It has contents, page numbers and
-  bookmarks, and its text can be searched. HTML and JSON stay. In the API it is
-  `format=pdf`; without `format` the answer is still HTML. The server program
-  grows by 2.6 MB, for the font.
+  button of a report and is in the list too. It is a technical report with a
+  cover, contents, numbered chapters and tables, references with their pages,
+  and appendices. HTML and JSON stay. In the API it is `format=pdf`; without
+  `format` the answer is still HTML. The server program grows by 4.3 MB, most
+  of it fonts.
+- (reports) **A report names the versions** of the server, the agent and the
+  plugins that collect its data: `server_version` and `collectors` in the JSON,
+  which also has the `id` of the report.
 - (reports) **What needs attention comes first**: long lists, such as packages,
   are in an appendix in small type, and a secret found in many places is there
-  once. A usual host has about 15 pages, 5 or 6 before the appendix. This is in
-  the HTML too; the JSON is as it was.
+  once. This is in the HTML too.
 - (reports) **Reports are in the language of the reader**, English or Chinese:
   the page, the PDF and the HTML, and the sections in the list. In the API it
   is `lang=zh-CN`. Notes and most findings of older reports stay English.
+
+### Fixed
+
+- (reports) **Many readers of a large report no longer end a small server**: it
+  opened all of them at the same time, which took more than 512 MB. Now it makes
+  or opens one report at a time; others wait up to 10 seconds, then get `503`.
 
 ## v2.0.0-rc.3 (2026-12-24)
 

@@ -25,10 +25,8 @@ type paper struct {
 	links map[string]int
 	pages map[string]int
 	later []laterLine
-	// entries are the lines of the contents, look is that of the cover while
-	// it is drawn.
+	// entries are the lines of the contents.
 	entries []entry
-	look    *coverLook
 	budget
 }
 
@@ -97,7 +95,7 @@ func (p *paper) draw(x, y float64, gs []glyph, size float64) {
 		for i, o := range gs[:n] {
 			run[i] = o.r
 		}
-		c, width := p.colourOf(g.of.Style), widthOf(gs[:n])
+		c, width := colourOf(g.of.Style), widthOf(gs[:n])
 		if g.of.Link != "" {
 			c = linked
 			p.pdf.Link(x, y, width, size*leading, p.link(g.of.Link))
@@ -145,7 +143,7 @@ func (p *paper) finish(w io.Writer, footer string) error {
 	name := p.wrap(styled(footer, soft), size, textWidth-80, false)[0]
 	for i := 2; i <= total; i++ { // not on the cover
 		p.goTo(i)
-		p.logo(marginX, top, 12, inkLogo)
+		p.logo(marginX, top, 12)
 		p.set(marginX+18, top, p.glyphs(line{{Text: "Platypus", Style: strong}}, size), size)
 		p.setRight(top, styled(p.runs[i], soft), size, 0)
 		p.fill(marginX, top+19, textWidth, .4, ink)

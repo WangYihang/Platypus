@@ -22,9 +22,9 @@ import (
 // read from the agent. Who may read a stored report: host_reports.go.
 
 const (
-	// maxHostReports are made at a time: each has the host's whole
-	// snapshots in memory.
-	maxHostReports = 2
+	// maxHostReports are made or read at a time: one of a host that filled
+	// every text takes about 200 MB (hostreport/pdf_budget.go).
+	maxHostReports = 1
 	// reportOldAfter is the age from which a section is called old.
 	reportOldAfter = storage.SSHAuditStaleAfter
 )

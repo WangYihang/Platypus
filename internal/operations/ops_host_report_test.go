@@ -362,9 +362,12 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		}
 		defer done()
 	}
-	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
-	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
-		t.Errorf("busy: %v", err)
+	_, making := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
+	_, reading := f.svc.GetHostReport.Do(context.Background(), f.callers["admin"], &StoredHostReportRequest{Host: f.hostA.ID, ID: "any"})
+	for _, err := range []error{making, reading} {
+		if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
+			t.Errorf("busy: %v", err)
+		}
 	}
 }
 

@@ -13,27 +13,12 @@ import (
 // has the same.
 const website = "https://platypus.execve.workers.dev"
 
-// coverLook has the colours of a cover. The lines of its background run out
-// into the ground.
-type coverLook struct {
-	ground, lines, text, names colour
-	logo                       logoLook
-}
+// waveColour is that of the lines behind the title, which run out into white.
+var waveColour = colour{120, 152, 190}
 
-type logoLook struct{ ground, mark colour }
-
-var (
-	inkLogo    = logoLook{colour{10, 10, 10}, white}
-	lightCover = coverLook{white, colour{120, 152, 190}, ink, grey, inkLogo}
-	darkCover  = coverLook{colour{16, 32, 54}, colour{112, 152, 200}, colour{240, 244, 250}, colour{158, 176, 200}, logoLook{colour{240, 244, 250}, colour{16, 32, 54}}}
-)
-
-func (p *paper) cover(b *book, look coverLook) error {
+func (p *paper) cover(b *book) error {
 	p.pdf.AddPage()
-	p.look = &look
-	defer func() { p.look = nil }()
-	p.fill(0, 0, pageWidth, pageHeight, look.ground)
-	p.waves(look)
+	p.waves()
 
 	p.y = 400
 	p.lines(styled(b.Kind, strong), 42, 1, 1.35)
@@ -51,7 +36,7 @@ func (p *paper) cover(b *book, look coverLook) error {
 	p.cutNote = p.y
 
 	const square, foot = 44.0, pageHeight - 96
-	p.logo(marginX, foot+12, 20, look.logo)
+	p.logo(marginX, foot+12, 20)
 	p.set(marginX+29, foot+12, p.glyphs(styled("Platypus", strong), 12), 12)
 	p.setRight(foot+8, styled(b.About, soft), 8, square+14)
 	p.setRight(foot+23, styled(website, softCode), 7.5, square+14)
@@ -68,7 +53,7 @@ func (p *paper) lines(l line, size float64, n int, height float64) {
 
 // waves draws the background, the same on every cover: fine lines like those
 // of water on a chart, which run out towards the title.
-func (p *paper) waves(look coverLook) {
+func (p *paper) waves() {
 	const count, step, shades = 58, 9.0, 12
 	p.pdf.SetLineWidth(.55)
 	for i := range count {
@@ -89,7 +74,7 @@ func (p *paper) waves(look coverLook) {
 				x += step
 				continue
 			}
-			c := mix(look.ground, look.lines, .8*now/shades)
+			c := fade(waveColour, .8*now/shades)
 			p.pdf.SetDrawColor(c[0], c[1], c[2])
 			y, _ := at(x)
 			p.pdf.MoveTo(x, y)
@@ -102,12 +87,12 @@ func (p *paper) waves(look coverLook) {
 	}
 }
 
-func mix(a, b colour, share float64) colour {
-	var out colour
-	for i := range out {
-		out[i] = a[i] + int(math.Round(share*float64(b[i]-a[i])))
+// fade mixes the share of a colour with white.
+func fade(c colour, share float64) colour {
+	for i := range c {
+		c[i] = 255 - int(math.Round(share*float64(255-c[i])))
 	}
-	return out
+	return c
 }
 
 // short is text in at most n lines. A host can send names of any length.
@@ -122,11 +107,11 @@ func (p *paper) short(l line, size, width float64, n int) [][]glyph {
 }
 
 // logo is website/public/favicon.svg.
-func (p *paper) logo(x, y, size float64, look logoLook) {
+func (p *paper) logo(x, y, size float64) {
 	unit := size / 20
-	p.pdf.SetFillColor(look.ground[0], look.ground[1], look.ground[2])
+	p.pdf.SetFillColor(10, 10, 10)
 	p.pdf.RoundedRect(x, y, size, size, 4*unit, "1234", "F")
-	p.pdf.SetDrawColor(look.mark[0], look.mark[1], look.mark[2])
+	p.pdf.SetDrawColor(255, 255, 255)
 	p.pdf.SetLineWidth(2 * unit)
 	p.pdf.SetLineJoinStyle("round")
 	at := func(px, py float64) fpdf.PointType { return fpdf.PointType{X: x + px*unit, Y: y + py*unit} }
@@ -134,14 +119,12 @@ func (p *paper) logo(x, y, size float64, look logoLook) {
 	p.pdf.Polygon([]fpdf.PointType{at(10, 4), at(16, 10), at(10, 16), at(4, 10), at(10, 4), at(16, 10)}, "D")
 }
 
-// qrCode is dark on white on every cover: not all readers take the opposite.
 func (p *paper) qrCode(x, y, size float64) error {
 	c, err := qr.Encode(website, qr.M)
 	if err != nil {
 		return fmt.Errorf("QR code: %w", err)
 	}
 	unit := size / float64(c.Size)
-	p.fill(x-4*unit, y-4*unit, size+8*unit, size+8*unit, white)
 	for row := range c.Size {
 		for from := 0; from < c.Size; from++ {
 			to := from
