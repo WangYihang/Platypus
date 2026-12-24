@@ -1,10 +1,11 @@
 import { runBackup } from "./backup";
 import { changed } from "./changes";
-import { hash, hex } from "./random";
+import { hash, hashOf, hex } from "./random";
 import { BACKUP_AT, BACKUP_TAKES, type Rhythm, rhythm } from "./rhythm";
 import { DAY, MB, OPENED, ago, now } from "./time";
 import type { Disk } from "./tree";
 import { Tree } from "./tree";
+import type { Failure, Visit } from "./visits";
 
 /** What runs, and what it uses: cpu in percent of one core, on average. */
 export interface Program {
@@ -89,10 +90,15 @@ export interface Facts {
     system: System;
     place: Place;
     ip: string;
+    /** Of the router in front of it, if it has no address of its own on the internet. */
+    publicIP?: string;
     cores: number;
     memory: number;
     latency: number;
+    installedAt: number;
     bootedAt: number;
+    /** A machine of its own, and its model. */
+    hardware?: { vendor: string; model: string; cpu: string };
     /** Since when nothing was heard of it. */
     offlineSince?: number;
 }
@@ -107,6 +113,9 @@ export class Host {
     readonly containers: Container[] = [];
     readonly journal: LogLine[] = [];
     readonly tags: { key: string; value?: string }[];
+    /** Who was here before the page was opened, and who tried to be. */
+    visits: Visit[] = [];
+    failures: Failure[] = [];
     note = "";
     noteAt = ago(20 * DAY);
     private readonly shells = new Map<number, Process>();
@@ -120,7 +129,7 @@ export class Host {
         readonly seed: number,
     ) {
         this.rhythm = rhythm(seed, facts.role, facts.place.timezone);
-        this.files = new Tree(disks);
+        this.files = new Tree(disks, facts.installedAt);
         this.tags = [
             { key: "env", value: facts.env },
             { key: "role", value: facts.role },
@@ -139,6 +148,21 @@ export class Host {
         return this.facts.offlineSince === undefined;
     }
 
+    private uneven = (text: string, n: number) => hashOf(text, this.seed, n);
+
+    /** What a program uses is not the same on any two hosts. */
+    private measured = (p: Program): Program => ({ ...p, cpu: p.cpu * (0.8 + 0.4 * this.uneven(p.command, 2)), memory: Math.round(p.memory * (0.9 + 0.16 * this.uneven(p.command, 3))) });
+
+    /** The name of the service for ssh is not the same everywhere. */
+    get sshd() {
+        return this.facts.system.family === "rhel" ? "sshd.service" : "ssh.service";
+    }
+
+    /** What an account typed, the oldest first: through Platypus everybody is root. */
+    typed(account: string): { at: number; command: string; visit: Visit }[] {
+        return this.visits.filter((v) => (v.via === "platypus" ? "root" : v.who.account) === account).flatMap((visit) => visit.steps.map(({ at, command }) => ({ at, command, visit })));
+    }
+
     newPid(): number {
         this.lastPid += 1 + Math.floor(hash(this.seed, this.lastPid) * 40);
         return this.lastPid;
@@ -149,14 +173,15 @@ export class Host {
     }
 
     add(service: Omit<Service, "state" | "since" | "pid"> & Partial<Service>) {
-        const added: Service = { state: "active", since: this.facts.bootedAt + 9, ...service };
+        const added: Service = { state: "active", since: this.facts.bootedAt + 7 + Math.floor(9 * this.uneven(service.name, 1)), ...service };
+        added.program = added.program && this.measured(added.program);
         if (added.state === "active" && added.program) added.pid = this.newPid();
         this.services.push(added);
         if (added.pid) this.log(added.name, `Started ${added.name} - ${added.description}.`, 6, added.since);
     }
 
     run(container: Omit<Container, "pid">) {
-        this.containers.push({ ...container, pid: container.state === "running" ? this.newPid() : undefined });
+        this.containers.push({ ...container, program: this.measured(container.program), pid: container.state === "running" ? this.newPid() : undefined });
     }
 
     service(name: string): Service | undefined {
@@ -195,7 +220,7 @@ export class Host {
 
     processes(): Process[] {
         const first: Process = {
-            pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.1, memory: 13 * MB, started: this.facts.bootedAt,
+            pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.07, memory: 13 * MB, started: this.facts.bootedAt,
         };
         const running = [
             ...this.services.map((s) => ({ ...s, started: s.since })),

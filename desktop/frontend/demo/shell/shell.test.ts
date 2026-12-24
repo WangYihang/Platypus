@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { newFleet } from "../world/fleet";
 import { OLD_BACKUP } from "../world/roles";
-import { GB } from "../world/time";
 import { complete } from "./complete";
 import { Shell } from "./shell";
 
@@ -29,9 +28,9 @@ describe("the story of files-01", () => {
         expect(await run("systemctl start backup; echo $?")).toContain("Job for backup.service failed");
 
         const [disk] = host.files.disks.filter((d) => d.mountpoint === "/srv");
-        const before = host.files.used(disk!);
+        const [before, backup] = [host.files.used(disk!), host.files.size(OLD_BACKUP)];
         expect(await run("rm /srv/backup/old/*.tar.gz && df -h /srv")).toContain(" 69% /srv");
-        expect(before - host.files.used(disk!)).toBe(148 * GB);
+        expect(before - host.files.used(disk!)).toBe(backup);
         expect(await run("systemctl start backup && systemctl is-active backup")).toBe("inactive\n");
         expect(await run("journalctl -u backup -n 1")).toContain("Deactivated successfully");
     });
@@ -50,6 +49,10 @@ describe("the language", () => {
         ["cd /etc; ls *.conf", "resolv.conf\n"],
         ["echo '*' \\* nothing*", "* * nothing*\n"],
         ["echo a; # a remark", "a\n"],
+        ["echo 'a b a' | sed 's/a/c/'", "c b a\n"],
+        ["echo 'a b a' | sed -E 's/(a) (b)/\\2 [&]/g'", "b [a b] a\n"],
+        ["cat /etc/passwd | sed -n '1p;$p' | wc -l", "2\n"],
+        ["echo one > f; echo two >> f; sed -i '/one/d;s|two|2|' f; cat f", "2\n"],
         ["echo |", "bash: syntax error near unexpected token `newline'\n"],
         ["echo 'open", "bash: unexpected end of line while looking for matching `''\n"],
         ["cat nothing > /tmp/x; ls -A /tmp", "cat: nothing: No such file or directory\nx\n"],

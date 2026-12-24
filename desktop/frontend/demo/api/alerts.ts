@@ -1,69 +1,65 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import type { Host } from "../world/host";
-import { DAY, HOUR, MINUTE, OPENED, iso, now } from "../world/time";
+import { ADA } from "../world/people";
+import { DISK_FAILED } from "../world/story";
+import { HOUR, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
-import { SERVICE_FAILED, failedServices } from "./collected";
-import { collectedAt } from "./hosts";
-import { USER } from "./project";
+import { USER } from "./about";
+import { type Raised, raised } from "./alert_rules";
+import { collectedAt } from "./audits";
+import { failedServices } from "./collected";
+import { bySeverity, countSeverities, textsOf } from "./findings";
+import { has, lets, page } from "./pages";
 import { P, type Routes, notFound } from "./server";
-
-const LIMIT = 90;
-const sentence = (code: string, values: Record<string, string>) => [{ code, values }];
-const time = (unix: number) => iso(unix).slice(0, 16).replace("T", " ") + " UTC";
-
-type Found = Pick<api.AlertView, "id" | "kind" | "severity" | "title" | "detail" | "texts" | "rule_name"> & { host: Host; since: number };
-
-/** What an alert says as long as it is true on the host. */
-function found(host: Host): Found[] {
-    const full = host.files.disks.map((disk) => ({ disk, percent: (host.files.used(disk) / disk.total) * 100 })).filter((d) => d.percent >= LIMIT);
-    const usage = full.map(({ disk, percent }): Found => {
-        const values = { disk: disk.mountpoint, percent: percent.toFixed(0) };
-        // As the curve of the disk has it.
-        let since = OPENED;
-        while (OPENED - since < 90 * DAY && host.files.usedAt(disk, since) >= (disk.total * LIMIT) / 100) since -= 15 * MINUTE;
-        return {
-            host, since, id: `alert-usage-${host.facts.name}-${disk.mountpoint}`, kind: "usage_high", rule_name: "High usage", severity: "high", title: `Disk ${values.disk} is ${values.percent}% full`,
-            detail: `At ${LIMIT}% or more for 15 min, up to ${time(since)}.`,
-            texts: { title: sentence("disk_full", values), detail: sentence("usage_since", { limit: String(LIMIT), minutes: "15", time: time(since) }) },
-        };
-    });
-    const services = failedServices(host).map((s): Found => ({
-        host, since: s.since + 5 * MINUTE, id: `alert-service-${host.facts.name}-${s.name}`, kind: "service_failed", rule_name: "Failed service", severity: "high",
-        title: `Service failed: ${s.name}`, detail: `exit code ${s.exitCode}.`,
-        texts: { title: sentence("problem_of", { finding: "services.service_failed", name: s.name }), detail: sentence("problem_detail", { detail: `exit code ${s.exitCode}` }) },
-    }));
-    const offline: Found[] = host.online ? [] : [{
-        host, since: host.lastSeen() + 15 * MINUTE, id: `alert-offline-${host.facts.name}`, kind: "host_offline", rule_name: "Host offline", severity: "medium", title: "Host is offline",
-        detail: `Last seen ${time(host.lastSeen())}.`, texts: { title: sentence("offline", {}), detail: sentence("last_seen", { time: time(host.lastSeen()) }) },
-    }];
-    return [...usage, ...services, ...offline];
-}
+import { sessions } from "./sessions";
 
 // Alerts stay in the list after they are over: opened once, acknowledged and resolved here.
 const alerts = new Map<string, api.AlertView>();
 
-function open({ host, since, ...is }: Found): api.AlertView {
+/** The disk is ordered, so ada took this one. */
+const TAKEN: Record<string, number> = { "db-02 raid": DISK_FAILED + 5 * HOUR + 733 };
+
+function open({ host, rule, since, id, severity = rule.severity, count = 1, title, detail, texts }: Raised): api.AlertView {
     const at = since * 1000;
-    return { ...is, project_id: PROJECT, rule_id: `rule-${is.kind}`, default_name: true, host_id: host.id, hostname: host.facts.name, state: "open", count: 1, opened_at_ms: at, last_seen_at_ms: at };
+    rule.last_alert_at_ms = Math.max(rule.last_alert_at_ms ?? 0, at);
+    const taken = TAKEN[`${host.facts.name} ${id}`];
+    const sent = rule.channels.map((c): api.AlertDeliveryView => ({ id: `sent-${host.facts.name}-${since}`, channel_id: c.id, channel_name: c.name, event: "opened", state: "sent", attempts: 1, finished_at_ms: at + 1840 }));
+    return {
+        id: `alert-${rule.id}-${host.facts.name}-${id.replace(/\W+/g, "-")}`, title, detail, texts, severity, count, kind: rule.kind, rule_id: rule.id, rule_name: rule.name, default_name: rule.default_name, project_id: PROJECT, host_id: host.id, hostname: host.facts.name,
+        state: taken ? "acknowledged" : "open", opened_at_ms: at, last_seen_at_ms: at, deliveries: sent, deliveries_total: sent.length, ...(taken && { acknowledged_at_ms: taken * 1000, acknowledged_by: ADA.id, acknowledged_by_name: ADA.name }),
+    };
 }
 
-function current(): api.AlertView[] {
-    const all = fleet.flatMap(found);
-    for (const f of all) {
-        const known = alerts.get(f.id);
-        if (!known || known.state === "resolved") alerts.set(f.id, open(f));
-        else Object.assign(known, { title: f.title, texts: f.texts, last_seen_at_ms: now() * 1000 });
+/** Each time an agent was away for longer than the rule allows, and came back. */
+for (const s of sessions) {
+    const next = sessions.filter((n) => n.host_id === s.host_id && n.connected_at > s.connected_at).at(-1);
+    const [gone, back] = [Date.parse(s.disconnected_at ?? ""), Date.parse(next?.connected_at ?? "")];
+    if (!(back - gone > 15 * 60_000)) continue;
+    const time = new Date(gone).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+    const at = gone + 15 * 60_000;
+    alerts.set(`offline ${s.id}`, {
+        id: `alert-offline-${s.id}`, project_id: PROJECT, kind: "host_offline", rule_id: "rule-host_offline", rule_name: "Host offline", default_name: true, host_id: s.host_id, hostname: s.host_name!, state: "resolved", severity: "medium", count: 1,
+        title: "Host is offline", detail: `Last seen ${time}.`, opened_at_ms: at, last_seen_at_ms: at, resolved_at_ms: back, resolved_reason: "The host is back online.",
+        texts: { title: [{ code: "offline" }], detail: [{ code: "last_seen", values: { time } }], resolved_reason: [{ code: "back_online" }] },
+    });
+}
+
+export function current(): api.AlertView[] {
+    const all = new Map(raised().map((r) => [`${r.rule.id} ${r.host.id} ${r.id}`, r]));
+    for (const [key, r] of all) {
+        const known = alerts.get(key);
+        if (!known || known.state === "resolved") alerts.set(key, open(r));
+        else Object.assign(known, { title: r.title, texts: r.texts });
     }
-    for (const alert of alerts.values()) {
-        if (alert.state !== "resolved" && !all.some((f) => f.id === alert.id)) Object.assign(alert, { state: "resolved", resolved_at_ms: now() * 1000 });
+    for (const [key, alert] of alerts) {
+        if (alert.state !== "resolved" && !all.has(key)) Object.assign(alert, { state: "resolved", resolved_at_ms: now() * 1000 });
     }
     return [...alerts.values()].sort((a, b) => b.opened_at_ms - a.opened_at_ms);
 }
 
 function list(query: URLSearchParams): api.AlertsPage {
-    const any = (name: string, value: string) => !query.get(name) || query.get(name)!.split(",").includes(value);
-    return { alerts: current().filter((a) => any("state", a.state) && any("severity", a.severity) && any("kind", a.kind) && any("host_id", a.host_id)) };
+    const { items, next_cursor } = page(current().filter((a) => lets(query, "state", a.state) && lets(query, "severity", a.severity) && lets(query, "kind", a.kind) && lets(query, "host_id", a.host_id) && lets(query, "rule_id", a.rule_id)), query);
+    return { alerts: items, next_cursor };
 }
 
 function summary(): api.AlertsSummary {
@@ -77,18 +73,17 @@ function acknowledge(ids: string[]): { acknowledged: number } {
     return { acknowledged: found.length };
 }
 
-function problems(query: URLSearchParams): api.Problems {
+async function problems(query: URLSearchParams): Promise<api.Problems> {
+    const { title, description, remediation } = await textsOf("services.service_failed");
     const all = fleet.flatMap((h) =>
         failedServices(h).map((s): api.Problem => ({
-            host_id: h.id, hostname: h.facts.name, kind: "services", item: s.name, name: s.name, problem: "service_failed", severity: "high", detail: `exit code ${s.exitCode}`, ...SERVICE_FAILED,
+            host_id: h.id, hostname: h.facts.name, kind: "services", item: s.name, name: s.name, problem: "service_failed", severity: "high", detail: `exit code ${s.exitCode}`, title, description, remediation,
             first_seen_unix: s.since, checked_at_unix: collectedAt(h),
         })),
     );
-    const any = (name: string, value: string) => !query.has(name) || query.getAll(name).includes(value);
-    const q = (query.get("q") ?? "").toLowerCase();
-    const shown = all.filter((p) => any("host_id", p.host_id!) && any("kind", p.kind) && any("severity", p.severity) && any("problem", p.problem) && `${p.hostname} ${p.item}`.toLowerCase().includes(q));
+    const shown = all.filter((p) => lets(query, "host_id", p.host_id) && lets(query, "kind", p.kind) && lets(query, "severity", p.severity) && lets(query, "problem", p.problem) && has(query, p.hostname, p.item)).sort(bySeverity);
     return {
-        problems: shown, hosts: new Set(shown.map((p) => p.host_id)).size, counts: { critical: 0, high: shown.length, medium: 0, low: 0, info: 0 }, kinds: { services: shown.length }, all_kinds: ["services"],
+        problems: shown, hosts: new Set(shown.map((p) => p.host_id)).size, counts: countSeverities(shown), kinds: { services: shown.length }, all_kinds: ["services"],
         coverage: [{ kind: "services", checked: fleet.length, failed: 0, never: 0 }], can_mark: false, expected: 0,
     };
 }
@@ -102,6 +97,5 @@ export const alertRoutes: Routes = {
         if (!alert) throw notFound("alert");
         return alert;
     },
-    [`GET ${P}/alert_rules`]: (): api.AlertRulesPage => ({ rules: [], collection_interval_sec: HOUR }),
     [`GET ${P}/problems`]: ({ query }) => problems(query),
 };

@@ -22,8 +22,12 @@ const OVERHEAD = 0.004;
 export class Tree {
     readonly root: Dir;
 
-    constructor(readonly disks: Disk[]) {
-        this.root = newDir(now());
+    constructor(
+        readonly disks: Disk[],
+        /** When the system came onto the host. */
+        readonly installed: number,
+    ) {
+        this.root = newDir(installed);
     }
 
     find(path: string): Node | undefined {

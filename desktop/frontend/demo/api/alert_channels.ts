@@ -1,0 +1,36 @@
+import type * as api from "@/lib/api/schema.gen";
+
+import { texts } from "../texts";
+import { language } from "@/i18n";
+import { ADA } from "../world/people";
+import { DAY } from "../world/time";
+import { PROJECT } from "../world/world";
+import { current } from "./alerts";
+import { STARTED } from "./project";
+import { P, Refusal, type Routes } from "./server";
+
+const made = (STARTED + 3 * DAY + 512) * 1000;
+const phone: api.AlertChannelView = {
+    id: "channel-phone", project_id: PROJECT, kind: "ntfy", name: "Phone of ada", enabled: true, events: ["host.pending"], host_events: false, settings: ["server", "topic"], target: "ntfy.example.com", created_at_ms: made, updated_at_ms: made,
+    updated_by: ADA.id, updated_by_name: ADA.name,
+};
+
+function deliveries(): api.AlertChannelDelivery[] {
+    return current().filter((a) => a.deliveries?.length).map((a) => ({ id: a.deliveries![0]!.id!, attempts: 1, created_at_ms: a.opened_at_ms, finished_at_ms: a.opened_at_ms + 1840, state: "sent", opened: 1, resolved: 0, events: 0, hosts_offline: 0, hosts_online: 0 }));
+}
+
+const nothingIsSent = () => {
+    throw new Refusal(400, "unsupported", texts(language()).nothingIsSent);
+};
+
+export const alertChannelRoutes: Routes = {
+    [`GET ${P}/alert_channels`]: (): api.AlertChannelsPage => ({ channels: [{ ...phone, last_ok_at_ms: deliveries()[0]?.finished_at_ms }], server_bot: false, unavailable: {} }),
+    [`GET ${P}/alert_channels/:channel/deliveries`]: (): api.AlertChannelDeliveriesPage => ({ deliveries: deliveries() }),
+    [`PATCH ${P}/alert_channels/:channel`]: async (c) => {
+        const { enabled, name, events } = await c.json<api.AlertChannelFields>();
+        return Object.assign(phone, { enabled: enabled ?? phone.enabled, name: name ?? phone.name, events: events ?? phone.events });
+    },
+    [`POST ${P}/alert_channels`]: nothingIsSent,
+    [`DELETE ${P}/alert_channels/:channel`]: nothingIsSent,
+    [`POST ${P}/alert_channels/:channel/test`]: nothingIsSent,
+};

@@ -15,7 +15,7 @@ test("finds the old backup in the terminal, and the page shows the space at once
     await command(page, `rm /srv/backup/old/${BACKUP}`);
     await expect(disk).toContainText("69%");
     // The alert about the disk is over, the others stay.
-    await expect(page.getByRole("link", { name: /^Alerts/ })).toContainText("2");
+    await expect(page.getByRole("link", { name: /^Alerts/ })).toContainText("4");
 });
 
 test("finds it by the page Disk space, and deletes it in the file browser", async ({ page, demo }) => {
@@ -53,6 +53,40 @@ test("shows a file that was uploaded in the terminal", async ({ page, demo }) =>
     await expect(page.locator(".xterm-rows")).toContainText("from my own disk");
 });
 
+test("records a terminal, and plays it", async ({ page, demo }) => {
+    await demo.open("hosts/host-web-02/info");
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("root@web-02:~#");
+    await command(page, "hostname && exit");
+    await page.getByRole("link", { name: "Activity", exact: true }).click();
+    await page.getByRole("link", { name: "Recordings", exact: true }).click();
+    const mine = page.getByRole("row", { name: /web-02/ });
+    await expect(mine).toContainText("completed");
+    await mine.getByRole("button", { name: "Preview" }).click();
+    await expect(page.locator(".ap-player, .asciinema-player, .ap-terminal").first()).toBeVisible();
+});
+
+test("closes the findings about mail-01 when sshd takes no passwords", async ({ page, demo }) => {
+    await demo.open("hosts/host-mail-01/ssh");
+    await expect(page.getByText("sshd accepts passwords")).toBeVisible();
+    await page.getByRole("button", { name: "Open terminal", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("root@mail-01:~#");
+    await command(page, "sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config && systemctl reload sshd");
+    await expect(page.getByText("sshd accepts passwords")).toBeHidden();
+    await page.getByRole("link", { name: "File integrity", exact: true }).click();
+    await expect(page.locator("#main")).toContainText("No change to review");
+});
+
+test("a rule that is off closes its alerts", async ({ page, demo }) => {
+    await demo.open("alerts/rules");
+    const badge = page.getByRole("link", { name: /^Alerts/ }).first();
+    await expect(badge).toContainText("5");
+    await page.getByRole("row", { name: /Many failed logins/ }).getByRole("switch").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+    await expect(page.getByRole("row", { name: /Many failed logins/ }).getByRole("switch")).not.toBeChecked();
+    await expect(badge).toContainText("4");
+});
+
 test("starts again after signing out", async ({ page, demo }) => {
     await demo.open("overview");
     await page.getByText("AD", { exact: true }).click();
@@ -73,8 +107,9 @@ test("runs in a frame without storage", async ({ page, demo: _ }) => {
 });
 
 const PAGES = [
-    "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "inventory/problems", "hosts/host-ci-01/info",
-    ...["info", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs"].map((v) => `hosts/host-web-01/${v}`),
+    "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "inventory/problems", "inventory/file-changes", "hosts/host-ci-01/info",
+    ...["sessions", "events", "recordings", "tasks", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections",
+    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config"].map((v) => `hosts/host-web-01/${v}`),
 ];
 for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
@@ -87,7 +122,7 @@ for (const at of PAGES) {
 }
 
 test.describe("what is not in the demo", () => {
-    for (const at of ["settings/general", "activity/events", "security", "hosts/host-web-01/packages", "hosts/enrollment/install"]) {
+    for (const at of ["settings/members", "hosts/host-web-01/packages", "hosts/enrollment/install"]) {
         test(at, async ({ page, demo }) => {
             await demo.open(at, "zh");
             await expect(page.getByText("演示不包含此功能。")).toBeVisible();

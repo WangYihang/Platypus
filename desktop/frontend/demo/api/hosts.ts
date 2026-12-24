@@ -5,19 +5,27 @@ import type { Host } from "../world/host";
 import { hex } from "../world/random";
 import { DAY, OPENED, iso, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
-import { USER, VERSION, placeID } from "./project";
+import { USER, VERSION } from "./about";
+import { collectedAt } from "./audits";
+import { placeID } from "./places";
 import { HOST, P, type Routes, hostOf, liveHost, notFound } from "./server";
 
 const CPU = { amd64: "Virtual CPU 2.6 GHz", arm64: "Virtual CPU (Arm) 2.8 GHz" } as Record<string, string>;
 
-const info = ({ facts: { ip, place } }: Host): api.Info => ({ ip, version: 4, country: place.country, country_code: place.code, province: place.province, city: place.city });
+const publicIP = (h: Host) => h.facts.publicIP ?? h.facts.ip;
+const info = (h: Host, ip = publicIP(h), { place } = h.facts): api.Info => ({ ip, version: 4, country: place.country, country_code: place.code, province: place.province, city: place.city });
+
+const machineType = (h: Host) => (h.facts.hardware ? "physical" : "vm");
+
+/** When its agent came: Platypus is younger than most of the hosts. */
+export const joined = (h: Host) => Math.max(h.facts.installedAt + 2210, OPENED - 207 * DAY + h.seed * 1931);
 
 /** What an answer about the host and one about its system have in common. */
 const system = (h: Host) => ({
     os: "linux", arch: h.facts.system.arch, hostname: h.facts.name, platform: h.facts.system.platform, platform_family: h.facts.system.family,
-    platform_version: h.facts.system.version, kernel_version: h.facts.system.kernel, machine_id: hex(h.id, 32), machine_type: "vm",
-    product_vendor: "Example Cloud", product_name: "Virtual Machine", num_cpu: h.facts.cores, cpu_model: CPU[h.facts.system.arch], boot_time_unix: h.facts.bootedAt,
-    primary_ip: h.facts.ip, primary_mac: baseMAC(h), public_ip: h.facts.ip, public_ipv4: h.facts.ip, timezone: h.facts.place.timezone, current_user: "root",
+    platform_version: h.facts.system.version, kernel_version: h.facts.system.kernel, machine_id: hex(h.id, 32), machine_type: machineType(h),
+    product_vendor: h.facts.hardware?.vendor ?? "Example Cloud", product_name: h.facts.hardware?.model ?? "Virtual Machine", num_cpu: h.facts.cores, cpu_model: h.facts.hardware?.cpu ?? CPU[h.facts.system.arch], boot_time_unix: h.facts.bootedAt,
+    primary_ip: h.facts.ip, primary_mac: baseMAC(h), public_ip: publicIP(h), public_ipv4: publicIP(h), timezone: h.facts.place.timezone, current_user: "root",
     build_version: VERSION, protocol_version: 2,
 });
 
@@ -25,9 +33,9 @@ export function hostView(h: Host): api.HostResponse {
     const { disk, percent } = h.fullest();
     return {
         ...system(h), id: h.id, agent_id: h.agentID, project_id: PROJECT, approval_status: "approved", approval_decided_by: USER.id,
-        approval_decided_at: iso(OPENED - 200 * DAY), first_seen_at: iso(OPENED - 200 * DAY), last_seen_at: iso(h.lastSeen()), online: h.online,
+        approval_decided_at: iso(joined(h)), first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()), online: h.online,
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: false, mem_total_bytes: h.facts.memory,
-        egress_ip: h.facts.ip, egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
+        egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
         tags: h.tags, ...(h.online && { latency_ms: h.facts.latency }),
         usage: { at: h.lastSeen(), cpu: h.cpuPercent(h.lastSeen()), memory: (h.memoryUsed(h.lastSeen()) / h.facts.memory) * 100, disk: percent, disk_mount: disk.mountpoint },
     };
@@ -49,7 +57,7 @@ function matches(h: Host, query: URLSearchParams): boolean {
     const { name, ip, system, place } = h.facts;
     const text = [name, ip, system.name, place.city, ...h.tags.map(tagText)].join(" ").toLowerCase();
     return (
-        text.includes((query.get("q") ?? "").toLowerCase()) && any("status", [h.online ? "online" : "offline"]) && any("os", ["linux"]) && any("machine_type", ["vm"]) &&
+        text.includes((query.get("q") ?? "").toLowerCase()) && any("status", [h.online ? "online" : "offline"]) && any("os", ["linux"]) && any("machine_type", [machineType(h)]) &&
         any("tag", h.tags.flatMap((t) => [t.key, tagText(t)])) && any("place", [placeID(h)])
     );
 }
@@ -65,7 +73,7 @@ function list(query: URLSearchParams): api.HostListResponse {
 function facets(): api.HostFacets {
     const count = (values: string[]): api.HostFacet[] => [...Map.groupBy(values, (v) => v)].map(([value, all]) => ({ value, count: all.length })).sort((a, b) => (a.value < b.value ? -1 : 1));
     return {
-        status: count(fleet.map((h) => (h.online ? "online" : "offline"))), os: count(fleet.map(() => "linux")), machine_type: count(fleet.map(() => "vm")),
+        status: count(fleet.map((h) => (h.online ? "online" : "offline"))), os: count(fleet.map(() => "linux")), machine_type: count(fleet.map(machineType)),
         tag: count(fleet.flatMap((h) => h.tags.map(tagText))),
     };
 }
@@ -75,7 +83,7 @@ function sysinfo(h: Host): api.SysInfoResponse {
     const used = Math.round(h.memoryUsed());
     const { memory } = h.facts;
     return {
-        ...system(h), num_cpu_physical: h.facts.cores, cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(now() - 300), load15: h.load(now() - 900),
+        ...system(h), num_cpu_physical: h.facts.hardware?.vendor === "Example Computers" ? h.facts.cores / 2 : h.facts.cores, cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(now() - 300), load15: h.load(now() - 900),
         mem_total: memory, mem_used: used, mem_free: Math.round((memory - used) * 0.4), mem_available: memory - used, swap_total: 0, swap_used: 0,
         disk_total: disk.total, disk_used: h.files.used(disk),
         disks: h.files.disks.map((d) => ({ device: d.device, mountpoint: d.mountpoint, fstype: d.fstype, total_bytes: d.total, used_bytes: h.files.used(d) })),
@@ -83,7 +91,7 @@ function sysinfo(h: Host): api.SysInfoResponse {
             { name: "eth0", addrs: [`${h.facts.ip}/24`], mac: baseMAC(h), mtu: 1500, flags: "up|broadcast|multicast", is_up: true },
             { name: "lo", addrs: ["127.0.0.1/8"], mtu: 65536, flags: "up|loopback", is_up: true, is_loopback: true },
         ],
-        default_gateway: `${h.facts.ip.slice(0, h.facts.ip.lastIndexOf("."))}.1`, virtualization: "kvm", container_runtime: h.containers.length > 0 ? "docker" : undefined,
+        default_gateway: `${h.facts.ip.slice(0, h.facts.ip.lastIndexOf("."))}.1`, virtualization: h.facts.hardware ? "" : "kvm", container_runtime: h.containers.length > 0 ? "docker" : undefined,
         process_count: h.processes().length, uptime_seconds: now() - h.facts.bootedAt, sampled_at_unix: now(),
         users: [], agent_support: { features: [], host_functions: [] },
     };
@@ -101,16 +109,19 @@ function processes(h: Host, query: URLSearchParams): api.ProcessListResponse {
 
 const annotations = (h: Host): api.HostAnnotationsResult => ({ can_edit: true, note: { note: h.note, ...(h.note && { updated_by: USER.username, updated_at_unix: h.noteAt }) }, tags: h.tags });
 
+const KINDS: [kind: api.InventoryKindStatus["kind"], plugin: string][] = [
+    ["environment", "env"], ["command_history", "command-history"], ["ssh_audit", "ssh-audit"], ["auth_events", "logins"], ["autostart", "autostart"], ["containers", "containers"], ["credential_files", "credential-files"],
+    ["network_security", "net-security"], ["package_audit", "pkg-audit"], ["hardware", "hardware"], ["developer_tools", "devtools"], ["git_repositories", "git-repos"], ["file_integrity", "files"], ["neighbours", "neighbours"],
+    ["services", "systemd"], ["backups", "files"],
+];
+
 function inventoryStatus(h: Host): api.InventoryStatusResult {
     const kind = (name: api.InventoryKindStatus["kind"], plugin: string): api.InventoryKindStatus => ({
         kind: name, plugin_id: `com.platypus.sys-${plugin}-linux`, auto_collect: true, consecutive_failures: 0, interval_seconds: 3600, last_trigger: "schedule",
         last_attempt_unix: collectedAt(h), last_success_unix: collectedAt(h), next_run_unix: collectedAt(h) + 3600,
     });
-    return { host_id: h.id, online: h.online, policy_mode: "masked", schedule_interval_seconds: 3600, kinds: [kind("services", "systemd"), kind("containers", "containers")] };
+    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, kinds: KINDS.map(([name, plugin]) => kind(name, plugin)) };
 }
-
-/** What is stored of a host is as new as its last word. */
-export const collectedAt = (h: Host) => h.lastSeen() - 30;
 
 const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: PROJECT, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });
 

@@ -1,5 +1,5 @@
 import { connections } from "../api/plugins";
-import { listeners } from "../api/collected";
+import { listeners } from "../api/listeners";
 import { baseMAC } from "../world/address";
 import { hash } from "../world/random";
 import { fleet } from "../world/world";

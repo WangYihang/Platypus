@@ -3,7 +3,8 @@ import { language } from "@/i18n";
 const TEXTS = {
     en: {
         notInDemo: "This is not part of the demo.",
-        notInDemoMore: "It is in Platypus itself. The demo has the overview, the hosts with their usage, files, services and terminal, alerts and problems.",
+        notInDemoMore: "It is in Platypus itself.",
+        nothingIsSent: "The demo sends no messages, so it has only this channel.",
         toOverview: "To the overview",
         signedOut: "You are signed out of the demo.",
         again: "Start again",
@@ -15,7 +16,8 @@ const TEXTS = {
     },
     "zh-CN": {
         notInDemo: "演示不包含此功能。",
-        notInDemoMore: "Platypus 本身提供此功能。演示包含概览、主机（用量、文件、服务和终端）、告警和故障。",
+        notInDemoMore: "Platypus 本身提供此功能。",
+        nothingIsSent: "演示不会发送消息，因此只有这一个渠道。",
         toOverview: "前往概览",
         signedOut: "已退出演示。",
         again: "重新开始",

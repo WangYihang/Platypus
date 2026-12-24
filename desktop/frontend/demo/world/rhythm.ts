@@ -1,6 +1,7 @@
 // What makes a host busy, and when. Nothing here is a smooth wave: people come by the hour,
 // jobs start on the minute, and a weekend is not a working day.
 
+import { ahead } from "./clock";
 import { hash } from "./random";
 import { DAY, HOUR, MINUTE } from "./time";
 
@@ -11,16 +12,10 @@ const HOURS = {
 };
 /** From Sunday on. */
 const DAYS = { shop: [1.16, 0.98, 0.94, 0.96, 0.99, 1.02, 1.12], office: [0.12, 1, 1.05, 1.04, 1, 0.86, 0.16] };
-const OFFICE = new Set(["files", "mail", "ci"]);
+const OFFICE = new Set(["files", "mail", "ci", "pickup"]);
 
 export const BACKUP_AT = 2.5 * HOUR;
 export const BACKUP_TAKES = 1900;
-
-/** How far the clock of a place is ahead of UTC. */
-function ahead(timezone: string): number {
-    const there = new Date(Math.floor(Date.now() / 60_000) * 60_000);
-    return (Date.parse(`${there.toLocaleString("en-US", { timeZone: timezone })} UTC`) - there.getTime()) / 1000;
-}
 
 export interface Rhythm {
     /** How much there is to do, about 1 on average. */

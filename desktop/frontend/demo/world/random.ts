@@ -9,8 +9,13 @@ export function hash(...input: number[]): number {
     return (h >>> 0) / 2 ** 32;
 }
 
+const seedOf = (text: string) => Array.from(text).reduce((sum, c) => Math.imul(sum, 31) + c.charCodeAt(0), 7);
+
+/** The same for a text. */
+export const hashOf = (text: string, ...more: number[]): number => hash(seedOf(text), ...more);
+
 /** Hex digits made from a text, for ids and keys. */
 export function hex(text: string, length: number): string {
-    const seed = Array.from(text).reduce((sum, c) => Math.imul(sum, 31) + c.charCodeAt(0), 7);
+    const seed = seedOf(text);
     return Array.from({ length }, (_, i) => Math.floor(hash(seed, i) * 16).toString(16)).join("");
 }

@@ -1,6 +1,10 @@
+import { shellOpened } from "../api/activities";
+import { record } from "../api/recordings";
 import { SERVER } from "../api/server";
 import { Session } from "../shell/session";
 import type { Host } from "../world/host";
+import { ADA } from "../world/people";
+import { now } from "../world/time";
 import { hostByID } from "../world/world";
 
 /** The server's end of a socket: what it does with a message, and when the page closes it. */
@@ -21,18 +25,34 @@ const [INPUT, SIZE, SHELL] = [0x30, 0x31, 0x34];
 function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void): End {
     let session: Session | undefined;
     const frame = (kind: number, text: string) => send(Uint8Array.from([kind, ...encoder.encode(text)]).buffer);
-    const resize = (columns: number) => {
+    let ended: (() => void) | undefined;
+    const resize = (columns: number, rows: number) => {
         if (session) return session.resize(columns);
         frame(SHELL, "/bin/bash");
-        session = new Session(host, columns, (text) => frame(INPUT, text), end);
+        const [recording, closed] = [record(host, columns, rows), shellOpened(host, ADA, now())];
+        ended = () => {
+            recording.end();
+            closed(now());
+            ended = undefined;
+        };
+        const show = (text: string) => {
+            recording.output(text);
+            frame(INPUT, text);
+        };
+        session = new Session(host, columns, show, end);
     };
     return {
         message(data) {
             const text = decoder.decode(data.subarray(1));
-            if (data[0] === SIZE) resize((JSON.parse(text) as { columns: number }).columns);
-            else if (data[0] === INPUT) session?.input(text);
+            if (data[0] === SIZE) {
+                const size = JSON.parse(text) as { Columns: number; Rows: number };
+                resize(size.Columns, size.Rows);
+            } else if (data[0] === INPUT) session?.input(text);
         },
-        close: () => session?.close(),
+        close: () => {
+            session?.close();
+            ended?.();
+        },
     };
 }
 

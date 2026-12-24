@@ -5,7 +5,7 @@ import type { Host, LogLine } from "../world/host";
 import { hash } from "../world/random";
 import { DAY, OPENED } from "../world/time";
 import { hostByID } from "../world/world";
-import { listeners } from "./collected";
+import { listeners } from "./listeners";
 import { AGENT, P, type Routes, hostOf } from "./server";
 
 const id = (name: string) => `com.platypus.sys-${name}`;
@@ -14,7 +14,7 @@ const IDS = [...new Set(HOST_VIEWS.flatMap((view) => viewPlugins(view, "linux") 
 
 const installed = (): api.InstalledPlugin[] =>
     IDS.map((plugin) => ({
-        id: plugin, name: plugin.split(".").pop()!, version: "2.0.0", author: "Platypus", enabled: true, granted_capabilities: [], install_unix: OPENED - 27 * DAY, publisher_key_id: "", publisher_status: "system",
+        id: plugin, name: plugin.split(".").pop()!, version: "2.0.0", author: "Platypus", enabled: true, granted_capabilities: [], install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
     }));
 
 type Method = (h: Host, asked: Record<string, unknown>) => object;

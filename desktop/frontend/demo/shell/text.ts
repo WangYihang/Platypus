@@ -20,6 +20,14 @@ function texts(c: Context, paths: string[], step: (text: string, path?: string) 
     return 0;
 }
 
+/** Changes the text of each file, on the screen or in the file itself. */
+export function edited(c: Context, paths: string[], change: (text: string) => string, inPlace: boolean): number {
+    return texts(c, paths, (text, path) => {
+        if (inPlace && path !== undefined) attempt(path, () => c.files.write(resolvePath(path, c.cwd), change(text)));
+        else c.out(change(text));
+    });
+}
+
 const cat: Command = {
     help: "show a file (-n with line numbers)",
     run(c) {
@@ -64,10 +72,15 @@ const tail: Command = {
 };
 
 function matcher(expression: string, has: (...n: string[]) => boolean): RegExp {
-    // Without -E a shell has ( ) | + ? { } as plain characters.
-    const plain = has("F") ? /[.*+?^${}()|[\]\\]/g : /[+?{}()|]/g;
+    const text = has("F") ? expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : expression;
+    return regular(text, has("E", "F"), has("i") ? "gi" : "g");
+}
+
+export function regular(expression: string, extended: boolean, flags = ""): RegExp {
+    // Without -E, ( ) | + ? { } are plain characters, and special only behind a backslash.
+    const text = extended ? expression : expression.replace(/\\?[+?{}()|]/g, (c) => (c.length > 1 ? c.slice(1) : `\\${c}`));
     try {
-        return new RegExp(has("E") ? expression : expression.replace(plain, "\\$&"), has("i") ? "gi" : "g");
+        return new RegExp(text, flags);
     } catch {
         throw new Failure(`invalid regular expression: ${expression}`, 2);
     }

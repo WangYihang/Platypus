@@ -1,6 +1,6 @@
 import type { ServerProfile } from "@/lib/servers";
 
-import { USER } from "../api/project";
+import { USER } from "../api/about";
 import { SERVER } from "../api/server";
 
 /** Signs in: what the pages would have stored after a login. */
