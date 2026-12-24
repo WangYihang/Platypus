@@ -159,6 +159,16 @@ Agents reconnect by themselves if the server has the same address as before. For
 another address, see `--external-addr` in the [configuration](configuration.md) and
 install the agents again.
 
+What happened after the backup is gone:
+
+- Hosts that were added since have to be installed again. So do hosts whose agent renewed
+  its certificate since, which each one does about every 60 days: their agent stops with
+  `certificate serial … was not issued by this server`.
+- Users, tokens and certificates that were removed or revoked since are valid again:
+  remove them once more.
+
+So the newer the backup, the better.
+
 ## PostgreSQL and S3
 
 **PostgreSQL** has its own tool, or your provider makes the backups. Dump the

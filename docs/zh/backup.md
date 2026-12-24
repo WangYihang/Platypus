@@ -141,6 +141,14 @@ sudo systemctl start platypus-server
 服务端的地址不变时，agent 会自己重新连接。如果地址变了，见[配置参考](configuration.md)里的
 `--external-addr`，并重新安装 agent。
 
+备份之后发生的事情都会丢失：
+
+- 备份之后添加的主机需要重新安装 agent。备份之后续期过证书的主机也一样（每台主机大约每 60 天续期一次）：
+  它的 agent 会停止，并提示 `certificate serial … was not issued by this server`。
+- 备份之后删除或吊销的用户、令牌和证书会重新生效，需要再删除一次。
+
+所以备份越新越好。
+
 ## PostgreSQL 和 S3
 
 **PostgreSQL** 有自己的备份工具，或者由你的云服务商备份。先导出数据库，再备份其余的内容：
