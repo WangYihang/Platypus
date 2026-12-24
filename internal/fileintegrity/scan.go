@@ -242,7 +242,19 @@ func severityOf(e *storage.FileWatchEntry, st *storage.FileState) string {
 	return e.Severity
 }
 
+// withOwner is f with the owner known before, when the agent does not say it:
+// that of v2.0.0-rc.1 does not, and may come back to a host.
+func withOwner(f *Seen, was *storage.WatchedFile) *Seen {
+	if was == nil || f.UID != nil || f.GID != nil || f.Type != was.State.Type {
+		return f
+	}
+	of := *f
+	of.UID, of.GID = was.State.UID, was.State.GID
+	return &of
+}
+
 func (c *comparison) file(f *Seen, e *storage.FileWatchEntry, was *storage.WatchedFile) error {
+	f = withOwner(f, was)
 	v := &storage.FileVersion{
 		Path: f.Path, SeenAt: c.At, State: f.state(e.OwnerOnly), StateHash: c.Key.stateHash(f, e.OwnerOnly),
 	}
@@ -271,7 +283,7 @@ func (c *comparison) file(f *Seen, e *storage.FileWatchEntry, was *storage.Watch
 
 // describedAnew: the hash is another one because the server has a new key, or
 // looks at more or less than before, or the agent now says who owns the file,
-// which that of v2.0.0-rc.1 does not, and nothing else differs.
+// and nothing else differs.
 func (c *comparison) describedAnew(was *storage.WatchedFile, now *storage.FileState) bool {
 	a, b := was.State, *now
 	ownerKnown := a.UID == nil && a.GID == nil && b.UID != nil
