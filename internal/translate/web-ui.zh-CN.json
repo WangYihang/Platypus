@@ -1,5 +1,23 @@
 {
  "words": {
+  "alert_kind": {
+   "backup_problem": "备份故障",
+   "file_changed": "受监控的文件有变化",
+   "finding_new": "新的安全问题",
+   "host_health": "主机健康",
+   "host_indirect": "主机经由其他主机连接",
+   "host_offline": "主机离线",
+   "item_new": "主机上的新内容",
+   "login_after_failures": "多次失败后登录成功",
+   "login_failures": "大量登录失败",
+   "machine_changed": "换了机器",
+   "oom_kill": "内存耗尽",
+   "script_failed": "定时脚本失败",
+   "service_failed": "服务失败",
+   "ssh_key_added": "新的 SSH 密钥",
+   "usage_high": "用量过高",
+   "vulnerability_new": "新的漏洞"
+  },
   "alert_state": {
    "acknowledged": "已确认",
    "open": "未处理",
@@ -106,6 +124,25 @@
    "info": "提示",
    "low": "低",
    "medium": "中"
+  },
+  "task_kind": {
+   "agent_upgrade": "agent 升级",
+   "connect_check": "连通性检查",
+   "exec": "命令",
+   "package_check": "检查更新",
+   "package_install": "安装更新",
+   "plugin_install": "插件安装",
+   "plugin_upgrade": "插件升级"
+  },
+  "task_outcome": {
+   "cancelled": "已取消",
+   "failed": "失败",
+   "needs_approval": "需要审批",
+   "offline": "离线",
+   "queued": "等待中",
+   "running": "运行中",
+   "succeeded": "成功",
+   "unknown": "结果未知"
   },
   "value_item": {
    "container": "容器",
@@ -1694,6 +1731,9 @@
    },
    "vulnerability_gone": {
     "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+   },
+   "vulnerability_ids": {
+    "text": "{{names}}。"
    },
    "vulnerability_new": {
     "text": "{{package}} 有新的漏洞"

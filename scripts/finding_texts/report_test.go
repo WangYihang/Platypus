@@ -8,10 +8,32 @@ import (
 )
 
 // webUICopy has the Chinese of the web UI that the server needs for host
-// reports: Go cannot embed files of another module.
-const webUICopy = "internal/hostreport/texts/web-ui.zh-CN.json"
+// reports and alert messages: Go cannot embed files of another module.
+const webUICopy = "internal/translate/web-ui.zh-CN.json"
 
-// reportWords are groups of words of the web UI by their names in reports.
+// detailForms are the forms of the details of problems, in the web UI and for
+// the server.
+const (
+	detailForms     = "desktop/frontend/src/i18n/locales/zh-CN/details.json"
+	detailFormsCopy = "internal/translate/details.zh-CN.json"
+)
+
+func TestServerHasTheDetailsOfTheWebUI(t *testing.T) {
+	want, err := os.ReadFile(root + detailForms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *update {
+		if err := os.WriteFile(root+detailFormsCopy, want, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.ReadFile(root + detailFormsCopy); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("%s is not up to date (%v); run: go test ./scripts/finding_texts -update", detailFormsCopy, err)
+	}
+}
+
+// reportWords are groups of words of the web UI by their names in the server.
 // Those with value_ are for the values of sentences.
 var reportWords = map[string][]string{
 	"section":           {"host", "report", "sections"},
@@ -23,6 +45,9 @@ var reportWords = map[string][]string{
 	"autostart_kind":    {"system", "autostart", "kinds"},
 	"autostart_trigger": {"system", "autostart", "triggers"},
 	"autostart_flag":    {"system", "autostart", "flags"},
+	"alert_kind":        {"alerts", "kind"},
+	"task_kind":         {"tasks", "kind"},
+	"task_outcome":      {"tasks", "outcome"},
 	"value_severity":    {"common", "severity"},
 	"value_item":        {"alerts", "item"},
 	"value_kind":        {"inventory", "kind"},

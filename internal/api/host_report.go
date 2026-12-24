@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hostreport"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // Host report routes: thin adapters over the host report operations.
@@ -142,7 +143,7 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 		badRequest(c, "format must be html, pdf or json")
 		return
 	}
-	lang, ok := hostreport.ParseLanguage(c.Query("lang"))
+	lang, ok := translate.Parse(c.Query("lang"))
 	if !ok {
 		badRequest(c, "lang must be en-US or zh-CN")
 		return
@@ -155,10 +156,10 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 			switch format {
 			case "pdf":
 				contentType = "application/pdf"
-				return hostreport.WritePDF(&file, r, lang)
+				return hostreport.WritePDF(&file, r, hostreport.Language(lang))
 			case "html":
 				contentType = "text/html; charset=utf-8"
-				return hostreport.WriteHTML(&file, r, lang)
+				return hostreport.WriteHTML(&file, r, hostreport.Language(lang))
 			}
 			return json.API.NewEncoder(&file).Encode(r)
 		},

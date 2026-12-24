@@ -1,0 +1,19 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it } from "vitest";
+
+import { loadTexts, setLanguage } from "@/i18n";
+
+import examples from "../../../../internal/translate/testdata/details.json";
+import { detailText } from "./detailText";
+
+afterEach(() => setLanguage("en-US"));
+
+// The server is tested with the same examples, which have every form.
+it("says the details of problems as the server does", async () => {
+    await loadTexts("findings");
+    expect(detailText("12 corrected errors")).toBe("12 corrected errors");
+    await setLanguage("zh-CN");
+    expect(Object.fromEntries(Object.keys(examples).map((sent) => [sent, detailText(sent)]))).toEqual(examples);
+    expect(detailText("No file matches /b/*.gz.")).toBe("没有文件匹配 /b/*.gz。");
+    expect(detailText("mds: Vulnerable: no microcode.")).toBe("mds: Vulnerable: no microcode.");
+});

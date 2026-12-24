@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // What a channel is told about an alert.
@@ -63,6 +65,8 @@ type AlertChannel struct {
 	// Target says where it sends to, without what is secret.
 	Target  string
 	Enabled bool
+	// Language is that of its messages.
+	Language translate.Language
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool
 	// Events are those of ChannelEvents it is told of.
@@ -139,13 +143,13 @@ type AlertDelivery struct {
 	FinishedAt    int64
 }
 
-const alertChannelCols = `id, project_id, name, kind, target, enabled, host_events, events, setting_names, last_ok_at, last_error, last_error_at,
+const alertChannelCols = `id, project_id, name, kind, target, enabled, language, host_events, events, setting_names, last_ok_at, last_error, last_error_at,
 	created_by, created_at, updated_by, updated_at`
 
 func scanAlertChannel(s rowScanner) (*AlertChannel, error) {
 	w := &AlertChannel{}
 	var names, events string
-	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.HostEvents, &events, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
+	err := s.Scan(&w.ID, &w.ProjectID, &w.Name, &w.Kind, &w.Target, &w.Enabled, &w.Language, &w.HostEvents, &events, &names, &w.LastOKAt, &w.LastError, &w.LastErrorAt,
 		&w.CreatedBy, &w.CreatedAt, &w.UpdatedBy, &w.UpdatedAt)
 	w.Settings, w.Events = splitNames(names), splitNames(events)
 	return w, err
@@ -216,10 +220,10 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	}
 	ms := now.UnixMilli()
 	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
-		(id, project_id, name, kind, target, setting_names, settings, enabled, host_events, events, created_by, created_at, updated_by, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
+		(id, project_id, name, kind, target, setting_names, settings, enabled, language, host_events, events, created_by, created_at, updated_by, updated_at)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
 		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
-		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, by, ms, w.ProjectID, w.ProjectID, most)
+		id.String(), w.Name, w.Kind, w.Target, names, sealed, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, by, ms, w.ProjectID, w.ProjectID, most)
 	if err != nil {
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
@@ -230,8 +234,8 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 	return nil
 }
 
-// UpdateChannel stores the name, target, Enabled, HostEvents and Events of
-// w, and changes the settings that change has: "" removes one. Turning it,
+// UpdateChannel stores the name, target, Enabled, Language, HostEvents and
+// Events of w, and changes the settings that change has: "" removes one. Turning it,
 // HostEvents or an event off gives up what was not sent yet.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
 	return r.inTx(ctx, "update channel", func(tx *sql.Tx) error {
@@ -240,8 +244,8 @@ func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change 
 		}
 		ms := now.UnixMilli()
 		// First, so its row lock makes two changes take turns.
-		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
-			w.Name, w.Target, boolInt(w.Enabled), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, language = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,
+			w.Name, w.Target, boolInt(w.Enabled), string(w.Language), boolInt(w.HostEvents), strings.Join(w.Events, ","), by, ms, w.ID); err != nil {
 			return err
 		}
 		if err := changeSettings(ctx, tx, w.ID, change); err != nil {

@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setLanguage } from "@/i18n";
 import type { AlertChannel } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
 import { nth } from "@/lib/list";
@@ -14,7 +15,7 @@ vi.mock("@/lib/auth", async (original) => ({ ...(await original<object>()), auth
 const send = vi.mocked(authJSON);
 const sentBody = () => JSON.parse(nth(send.mock.calls, 0)[1]!.body as string) as unknown;
 
-const stored: AlertChannel = { id: "w1", project_id: "p1", created_at_ms: 1, updated_at_ms: 1, name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], settings: ["signing_key", "url"] };
+const stored: AlertChannel = { id: "w1", project_id: "p1", created_at_ms: 1, updated_at_ms: 1, name: "Pager", kind: "json", target: "pager.example", enabled: true, host_events: true, events: [], language: "en-US", settings: ["signing_key", "url"] };
 
 describe("<AlertChannelDialog>", () => {
     beforeEach(() => send.mockReset().mockResolvedValue({}));
@@ -82,7 +83,31 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.type(screen.getByLabelText(/Chat id/), "@ops");
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], settings: { bot_token: "1:a", chat_id: "@ops" }, kind: "telegram" });
+        expect(sentBody()).toEqual({ name: "Ops", host_events: false, events: [], settings: { bot_token: "1:a", chat_id: "@ops" }, language: "en-US", kind: "telegram" });
+    });
+
+    it("changes the language of the messages, which JSON does not have", async () => {
+        const slack: AlertChannel = { ...stored, kind: "slack", settings: ["url"] };
+        const { unmount } = renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={slack} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("combobox", { name: "Language of the messages" }));
+        await userEvent.click(await screen.findByRole("option", { name: "简体中文" }));
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ language: "zh-CN" });
+        unmount();
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
+        expect(screen.queryByRole("combobox")).toBeNull();
+    });
+
+    it("suggests Chinese for a new channel in the Chinese UI", async () => {
+        await setLanguage("zh-CN");
+        try {
+            renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={null} onClose={vi.fn()} onSaved={vi.fn()} />);
+            expect(screen.getByRole("combobox", { name: "消息语言" })).toHaveTextContent("简体中文");
+        } finally {
+            cleanup();
+            await setLanguage("en-US");
+        }
     });
 
     it("says why a kind is not available, and adds none", async () => {
@@ -128,6 +153,6 @@ describe("<AlertChannelDialog>", () => {
         await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
         await userEvent.click(add);
         await waitFor(() => expect(send).toHaveBeenCalled());
-        expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], settings: { url: "https://hooks.example/x" }, kind: "slack" });
+        expect(sentBody()).toEqual({ name: "Chat", host_events: true, events: [], settings: { url: "https://hooks.example/x" }, language: "en-US", kind: "slack" });
     });
 });

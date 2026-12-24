@@ -59,3 +59,14 @@ test("a viewer reads the list and marks nothing", async ({ page }) => {
     await expect(page.getByTestId("problems-table").locator("tbody tr")).toHaveCount(6);
     await expect(page.getByRole("button", { name: "Mark as expected" })).toHaveCount(0);
 });
+
+test("the details are Chinese in Chinese", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    await page.evaluate(() => localStorage.setItem("platypus.lang", "zh-CN"));
+    await page.goto(PAGE);
+    const table = page.getByTestId("problems-table");
+    await expect(table).toContainText("md0（raid1）：缺少 1 块磁盘");
+    await expect(table).toContainText("backup-db.service：退出码 1");
+    await expect(table).toContainText("只有 2 MiB，之前的 5 个约为 840 MiB。");
+});

@@ -1,6 +1,7 @@
 package hostreport
 
 import (
+	"bytes"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
@@ -78,6 +79,33 @@ func TestOwnTextsAreTranslated(t *testing.T) {
 	for s := range own {
 		if !literals[s] {
 			t.Errorf("no code uses the text %q", s)
+		}
+	}
+}
+
+func TestEvidenceOfHardwareIsTranslated(t *testing.T) {
+	const raid, own = "md0 (raid1): 1 missing", "md1 (raid1): 1 missing"
+	r := filled("x")
+	r.Findings.Items = []operations.ReportFinding{
+		{CheckID: "hardware.raid_degraded", Severity: "high", Evidence: raid + "\nsda: offline"},
+		{CheckID: "auth.sudoers", Severity: "high", Evidence: own},
+	}
+	for language, want := range map[Language][]string{
+		English: {raid, "sda: offline", own},
+		Chinese: {"md0（raid1）：缺少 1 块磁盘", "sda：离线", own},
+	} {
+		var page bytes.Buffer
+		if err := WriteHTML(&page, r, language); err != nil {
+			t.Fatal(err)
+		}
+		file := strings.ReplaceAll(strings.Join(pagesOf(t, pdf(t, r, language)), ""), "\n", "")
+		for _, s := range want {
+			if !strings.Contains(page.String(), s) {
+				t.Errorf("%s HTML has no %q", language, s)
+			}
+			if !strings.Contains(file, s) {
+				t.Errorf("%s PDF has no %q", language, s)
+			}
 		}
 	}
 }

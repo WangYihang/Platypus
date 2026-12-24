@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/ipinfo"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 type recordingNotifier struct {
@@ -83,7 +84,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	}
 
 	notifier := &recordingNotifier{}
-	m, err := NewHostPresenceMonitor(db, notifier, HostPresenceConfig{WebURL: "https://platypus.example.com/"})
+	m, err := NewHostPresenceMonitor(db, notifier, HostPresenceConfig{Language: translate.Chinese, WebURL: "https://platypus.example.com/"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 }
 
 func TestHostPresenceTemplates(t *testing.T) {
-	tmpls, err := parsePresenceTemplates(
+	tmpls, err := parsePresenceTemplates(translate.English,
 		"{{if .Online}}UP {{.Host}}{{else}}DOWN {{.Host}}{{end}}",
 		"{{.Event}} {{.Project}} {{.URL}}",
 	)

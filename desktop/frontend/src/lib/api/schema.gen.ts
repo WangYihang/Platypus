@@ -290,6 +290,11 @@ export interface AlertChannelCreateRequest {
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN";
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -336,6 +341,11 @@ export interface AlertChannelFields {
     events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended")[];
     /** HostEvents has the channel told of hosts that go online or offline. */
     host_events?: boolean;
+    /**
+     * Language is that of the messages, en-US for a new channel that names
+     * none. json has no other: it is for programs.
+     */
+    language?: "en-US" | "zh-CN";
     name?: string;
     /**
      * Settings depend on the kind. All but telegram and email have url;
@@ -365,6 +375,8 @@ export interface AlertChannelView {
     host_events: boolean;
     id: string;
     kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord";
+    /** Language is that of its messages. Those of json are always in English. */
+    language: "en-US" | "zh-CN";
     /**
      * LastError is why the last message did not arrive, absent once one
      * arrived again.

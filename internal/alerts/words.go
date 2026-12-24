@@ -1,0 +1,156 @@
+package alerts
+
+import (
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
+)
+
+// The words of messages. The titles and details of alerts are sentences
+// (internal/sentence) instead, whose Chinese is that of the web UI.
+
+// amount is a number of things, for one and for many.
+type amount struct{ one, many, chinese string }
+
+func (a amount) in(l translate.Language, n int) string {
+	if n == 1 {
+		return translate.Both(a.one, a.chinese).In(l, n)
+	}
+	return translate.Both(a.many, a.chinese).In(l, n)
+}
+
+var (
+	newAlerts    = amount{"%d new alert", "%d new alerts", "%d 条新告警"}
+	alertsOver   = amount{"%d alert is over", "%d alerts are over", "%d 条告警已结束"}
+	hostsOffline = amount{"%d host went offline", "%d hosts went offline", "%d 台主机离线"}
+	hostsOnline  = amount{"%d host came online", "%d hosts came online", "%d 台主机上线"}
+
+	newlyFailed = amount{"%d check newly failed", "%d checks newly failed", "%d 项新增未通过"}
+	fixedChecks = amount{"%d fixed", "%d fixed", "%d 项已修复"}
+)
+
+// eventWord is the label of an event, and how a title counts it.
+type eventWord struct {
+	label  translate.Text
+	number amount
+}
+
+var eventWords = map[string]eventWord{
+	storage.EventHostPending: {
+		translate.Both("host waits for approval", "主机等待批准"),
+		amount{"%d host waits for approval", "%d hosts wait for approval", "%d 台主机等待批准"},
+	},
+	storage.EventHostApproved: {
+		translate.Both("host approved", "主机已批准"),
+		amount{"%d host approved", "%d hosts approved", "%d 台主机已批准"},
+	},
+	storage.EventBulkTaskEnded: {
+		translate.Both("bulk task ended", "批量任务已结束"),
+		amount{"%d bulk task ended", "%d bulk tasks ended", "%d 个批量任务已结束"},
+	},
+	storage.EventTerminalOpened: {
+		translate.Both("terminal opened", "打开了终端"),
+		amount{"%d terminal opened", "%d terminals opened", "打开了 %d 个终端"},
+	},
+	storage.EventPluginInstalled: {
+		translate.Both("plugin installed", "安装了插件"),
+		amount{"%d plugin installed", "%d plugins installed", "安装了 %d 个插件"},
+	},
+	storage.EventPluginUpgraded: {
+		translate.Both("plugin upgraded", "升级了插件"),
+		amount{"%d plugin upgraded", "%d plugins upgraded", "升级了 %d 个插件"},
+	},
+	storage.EventEnrollmentTokenCreated: {
+		translate.Both("enrollment token created", "创建了注册令牌"),
+		amount{"%d enrollment token created", "%d enrollment tokens created", "创建了 %d 个注册令牌"},
+	},
+	storage.EventInspectionEnded: {
+		translate.Both("inspection ended", "巡检已结束"),
+		amount{"%d inspection ended", "%d inspections ended", "%d 次巡检已结束"},
+	},
+}
+
+// Titles, links and the frame of a text.
+var (
+	titleIn      = translate.Both("%s in %s", "%[2]s：%[1]s")
+	titleTest    = translate.Both("Test message for %s", "%s 的测试消息")
+	titleDeleted = translate.Both("Alerts in %s that have been deleted since", "%s：告警已被删除")
+	testText     = translate.Both("What this channel is told arrives here.", "这个渠道的消息会发到这里。")
+	restText     = translate.Both("and %d more, %d in all", "还有 %d 条，共 %d 条")
+
+	openHosts    = translate.Both("Open hosts", "查看主机")
+	openDetails  = translate.Both("Open details", "查看详情")
+	openActivity = translate.Both("Open activity", "查看活动")
+	openAlerts   = translate.Both("Open alerts", "查看告警")
+)
+
+// Parts of lines.
+var (
+	comma     = translate.Both(", ", "，")
+	colon     = translate.Both(": ", "：")
+	stop      = translate.Both(". ", "。")
+	andOthers = translate.Both("%s and %d more", "%[1]s 等")
+	betweens  = translate.Both(", ", "、")
+	over      = translate.Both("over", "已结束")
+	online    = translate.Both("online", "上线")
+	offline   = translate.Both("offline", "离线")
+
+	manyAlerts    = translate.Both("[%s] %d hosts (%s): %s", "[%s] %d 台主机（%s）：%s")
+	manyOffline   = translate.Both("[%s] %d hosts offline: %s", "[%s] %d 台主机离线：%s")
+	manyBack      = translate.Both("[%s] %d hosts back online: %s", "[%s] %d 台主机重新上线：%s")
+	manyHosts     = translate.Both("[%s] %d hosts: %s", "[%s] %d 台主机：%s")
+	suchAs        = translate.Both("%s, such as: %s", "%s，例如：%s")
+	isOver        = translate.Both("It is over by now.", "现在已经结束。")
+	isOverSince   = translate.Both("It is over since %s.", "已于 %s 结束。")
+	theyAre       = translate.Both("They are %s by now.", "现在已经%s。")
+	itIsSince     = translate.Both("It is %s since %s.", "之后在 %[2]s %[1]s。")
+	onlineSince   = translate.Both("[%s] %s: since %s", "[%s] %s，上线时间：%s")
+	offlineSince  = translate.Both("[%s] %s: last seen %s", "[%s] %s，最后在线：%s")
+	beforeVersion = translate.Both("before %s", "原版本 %s")
+	likeAnother   = translate.Both("looks like a host that exists", "看起来和已有的一台主机相同")
+	byToken       = translate.Both("by its token", "由注册令牌自动批准")
+	byUser        = translate.Both("by %s", "操作人：%s")
+	hostsFailed   = translate.Both("%s: %d of %d hosts failed", "%[1]s：%[3]d 台主机中有 %[2]d 台未通过")
+	givenUp       = translate.Both("given up before the last host", "没有检查完所有主机就放弃了")
+)
+
+// What only mails say.
+var (
+	mailLate = translate.Both("This mail is late: the first of what it tells was due at %s.", "这封邮件晚到了：其中最早的内容本应在 %s 发送。")
+	mailWhy  = translate.Both("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
+		"你收到这封邮件，是因为 Platypus 上项目“%s”的管理员在渠道“%s”里填写了你的地址。他们可以删除它。")
+)
+
+// words of values that the web UI has no word for. English shows the value.
+var (
+	taskPartly = translate.Both("partial", "部分成功")
+	tokenTypes = map[string]translate.Text{
+		"enrollment_token": translate.Both("enrollment token", "注册令牌"),
+		"install_command":  translate.Both("install command", "安装命令"),
+	}
+)
+
+// taskResult is storage.EventTask.Result in words.
+func taskResult(l translate.Language, result string) string {
+	if result == "partial" {
+		return taskPartly.In(l)
+	}
+	return l.Word("task_outcome", result, result)
+}
+
+// taskHosts is such as "3 succeeded".
+func taskHosts(l translate.Language, n int, state string) string {
+	return translate.Both("%d %s", "%d 台%s").In(l, n, l.Word("task_outcome", state, state))
+}
+
+func severityWord(l translate.Language, severity string) string {
+	return l.Word("severity", severity, severity)
+}
+
+// ruleName is the name of the rule of an alert. The one that its kind gives
+// it is translated.
+func ruleName(l translate.Language, a storage.NoticedAlert) string {
+	if DefaultName(a.Kind, a.RuleName) {
+		return l.Word("alert_kind", a.Kind, a.RuleName)
+	}
+	return a.RuleName
+}

@@ -173,7 +173,7 @@ for notes and findings of a scan, which stay English in them.
   adds about 0.1 kB.
 - Texts that v2.0.0 added or changed: run
   `go test ./scripts/finding_texts -update` for the Chinese words and findings
-  in `internal/hostreport/texts/web-ui.zh-CN.json`, and `task --force gen --
+  in `internal/translate/web-ui.zh-CN.json`, and `task --force gen --
   swagger` for the API files. Tests fail for a missing text.
 - A new section of the report needs a title there, a place in `outline`
   (`book.go`), or in `inAppendix` if it is a long list, and its plugin in

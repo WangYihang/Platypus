@@ -85,7 +85,7 @@ func sendEmail(ctx context.Context, w *Channels, settings storage.ChannelSetting
 			return errUnread
 		}
 		if m.now.Sub(due) > emailLate {
-			m.late = "This mail is late: the first of what it tells was due at " + utc(due) + "."
+			m.late = mailLate.In(m.language, utc(due))
 		}
 	}
 	to := Recipients(settings[settingRecipients])
@@ -153,8 +153,7 @@ func (m message) email(server *notify.SMTP, to, earlier []string) ([]byte, error
 
 // why tells a recipient where the mail comes from.
 func (m message) why() string {
-	return fmt.Sprintf("You get this because an admin of the project %s on Platypus entered your address in the channel %s. They can remove it.",
-		shorten(m.project.Name, 200, plain), m.channel)
+	return mailWhy.In(m.language, shorten(m.project.Name, 200, plain), m.channel)
 }
 
 func (m message) lateLine(end string) string {
@@ -166,13 +165,13 @@ func (m message) lateLine(end string) string {
 
 func (m message) emailText() string {
 	href, label := m.link()
-	return m.title() + "\n\n" + m.lateLine("\n\n") + m.text(emailText, plain) + "\n\n" + label + ": " + href + "\n\n-- \n" + m.why() + "\n"
+	return m.title() + "\n\n" + m.lateLine("\n\n") + m.text(emailText, plain) + "\n\n" + label + colon.In(m.language) + href + "\n\n-- \n" + m.why() + "\n"
 }
 
 func (m message) emailHTML() string {
 	href, label := m.link()
 	lines := strings.Split(m.text(emailText, html.EscapeString), "\n")
-	return "<!DOCTYPE html><html><body style=\"font-family:sans-serif;font-size:14px\">\n<h3>" + html.EscapeString(m.title()) +
+	return "<!DOCTYPE html><html lang=\"" + string(m.language) + "\"><body style=\"font-family:sans-serif;font-size:14px\">\n<h3>" + html.EscapeString(m.title()) +
 		"</h3>\n<p>" + m.lateLine("</p>\n<p>") + strings.Join(lines, "<br>\n") + "</p>\n<p><a href=\"" + html.EscapeString(href) + "\">" + label +
 		"</a></p>\n<p style=\"color:#666;font-size:12px\">" + html.EscapeString(m.why()) + "</p>\n</body></html>\n"
 }
