@@ -402,7 +402,6 @@
         },
         "gives": "会得到",
         "givesPassword": "新密码",
-        "roleIn": "{{project}}：{{role}}",
         "noProject": "没有项目",
         "madeBy": "创建人",
         "nobody": "已删除的用户",

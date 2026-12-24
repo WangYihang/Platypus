@@ -266,11 +266,11 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, c
 	orphaned, err := txCount(ctx, tx, `
 		SELECT COUNT(*) FROM project_members m
 		JOIN role_permissions rp ON rp.role_slug = m.role
-		WHERE m.user_id = ? AND rp.perm_slug = ?
+		WHERE m.user_id = ? AND rp.perm_slug = ? AND m.ends_at = 0
 		  AND NOT EXISTS (
 		    SELECT 1 FROM project_members m2
 		    JOIN role_permissions rp2 ON rp2.role_slug = m2.role
-		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.user_id <> ?
+		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.user_id <> ? AND m2.ends_at = 0
 		  )`, id, adminPerm, adminPerm, id)
 	if err != nil {
 		return err

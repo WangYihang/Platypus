@@ -113,10 +113,10 @@ describe("<AdminUsers>", () => {
         await user.click(screen.getByRole("button", { name: "Projects of ada: Web, 1 you cannot see" }));
         const dialog = screen.getByRole("dialog", { name: "Projects of ada" });
         await choose(user, "Role in Web", "Viewer");
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p1", { user_id: "ada" }, "viewer", undefined));
         await choose(user, "Project", "Database");
         await user.click(within(dialog).getByRole("button", { name: "Add" }));
-        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer"));
+        await waitFor(() => expect(api.addProjectMember).toHaveBeenCalledWith("p2", { user_id: "ada" }, "viewer", undefined));
         await waitFor(() => expect(within(dialog).getByRole("button", { name: "Remove from Web" })).toBeEnabled());
         await user.click(within(dialog).getByRole("button", { name: "Remove from Web" }));
         await waitFor(() => expect(api.removeProjectMember).toHaveBeenCalledWith("p1", "ada"));

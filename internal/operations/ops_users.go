@@ -52,6 +52,8 @@ type AssignableRoles struct {
 type ProjectRole struct {
 	Project string `json:"project"`
 	Role    string `json:"role"`
+	// EndsAt is when it ends by itself; zero for never.
+	EndsAt time.Time `json:"ends_at,omitzero"`
 }
 
 // UserRow is one user account.
@@ -286,14 +288,18 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if slices.ContainsFunc(out, func(m storage.Membership) bool { return m.ProjectID == pr.Project }) {
 			return nil, Errorf(apierror.CodeInvalidArgument, "a project is listed twice")
 		}
-		if err := s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: pr.Project, Role: pr.Role}); err != nil {
+		if err := s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: pr.Project, Role: pr.Role, EndsAt: &pr.EndsAt}); err != nil {
 			return nil, err
 		}
 		role, err := s.assignableRole(ctx, pr.Role, true)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, storage.Membership{ProjectID: pr.Project, Role: role})
+		m := storage.Membership{ProjectID: pr.Project, Role: role, EndsAt: pr.EndsAt}
+		if err := s.checkEnd(ctx, m); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
 	}
 	return out, nil
 }
@@ -305,7 +311,7 @@ func (s *Service) recordNewMember(c *Call, u *user.User, m storage.Membership) {
 	row := &Call{Spec: &spec, Caller: c.Caller, Start: c.Start}
 	row.setProject(m.ProjectID)
 	row.setTarget("user", u.ID, u.Username)
-	row.setMeta("role", string(m.Role))
+	setMembershipMeta(row, m)
 	if by := c.Meta["link_by"]; by != nil {
 		row.setActorUser(u.ID)
 		row.setMeta("link_by", by)
@@ -429,7 +435,7 @@ func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserReques
 	case errors.Is(err, storage.ErrLastGlobalAdmin):
 		return nil, errLastGlobalAdmin()
 	case errors.Is(err, storage.ErrLastProjectAdmin):
-		return nil, Errorf(apierror.CodeConflict, "the user is a project's last admin: reassign that project's admin before deleting them")
+		return nil, Errorf(apierror.CodeConflict, "the user is a project's last admin (one whose access ends does not count): reassign that project's admin before deleting them")
 	case err != nil:
 		return nil, userLookup(err, "delete user")
 	}

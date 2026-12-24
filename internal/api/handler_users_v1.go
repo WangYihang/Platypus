@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -55,6 +56,8 @@ type createUserRequest struct {
 type userProjectRole struct {
 	ProjectID string `json:"project_id" binding:"required"`
 	Role      string `json:"role" binding:"required"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
 }
 
 // userListing is a user in GET /users.
@@ -72,6 +75,8 @@ type userProject struct {
 	ID   string    `json:"id"`
 	Name string    `json:"name"`
 	Role user.Role `json:"role" swaggertype:"string"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
 }
 
 type updateUserRequest struct {
@@ -106,7 +111,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 	for _, u := range res.Users {
 		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor}
 		for _, p := range u.Projects {
-			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role})
+			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role, EndsAt: endsAt(p.EndsAt)})
 		}
 		out = append(out, row)
 	}

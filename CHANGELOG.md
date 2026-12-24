@@ -13,6 +13,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   what its maker may still give when it is used. *Admin → Users* lists the open ones.
   Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
   `/api/v1/auth/link`. Migration 000133.
+- (projects) **Access that ends by itself** (#653): a member of a project can have an
+  end, set in *New user*, in an invitation, in *Add member* and with *Change end*. From
+  then on they and their tokens are refused in this project, and what they have
+  open there closes. Whoever has an end gives nobody more time than that, and a
+  project keeps an admin without one. In the API `ends_at` and `no_end`. During a
+  rolling update no end can be set until every server is upgraded. Migration 000134.
 
 ### Added (v2.1.0)
 

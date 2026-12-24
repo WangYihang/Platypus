@@ -12193,6 +12193,14 @@ definitions:
     type: object
   internal_api.addMemberRequest:
     properties:
+      ends_at:
+        description: |-
+          EndsAt is when the access ends by itself. Without it, a member keeps the
+          end they have, and a new one has none.
+        type: string
+      no_end:
+        description: NoEnd takes the end away.
+        type: boolean
       role:
         type: string
       user_id:
@@ -14320,6 +14328,9 @@ definitions:
     type: object
   internal_api.memberResponse:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself, if it does.
+        type: string
       role:
         type: string
       user_id:
@@ -15961,6 +15972,9 @@ definitions:
     type: object
   internal_api.userProject:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself, if it does.
+        type: string
       id:
         type: string
       name:
@@ -15974,6 +15988,10 @@ definitions:
     type: object
   internal_api.userProjectRole:
     properties:
+      ends_at:
+        description: EndsAt is when the access ends by itself. Without it, it has
+          no end.
+        type: string
       project_id:
         type: string
       role:
@@ -30860,7 +30878,8 @@ paths:
       description: |-
         Name the user by user_id or by username; by username only somebody who is
         not a member yet. The caller must hold every permission of the role, and
-        of the role the member has. Needs projects:settings.
+        of the role the member has; one whose own access ends gives and changes nothing
+        that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
       operationId: add_project_member
       parameters:
       - description: Project ID
@@ -30880,7 +30899,8 @@ paths:
         "204":
           description: No Content
         "400":
-          description: invalid body or role, or no user has the username
+          description: invalid body or role, an end that has passed, or no user has
+            the username
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -30892,7 +30912,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: a member already, or the last admin of the project
+          description: a member already, or the last admin whose access has no end
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "429":
@@ -30901,7 +30921,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Add a member, or change their role
+      summary: Add a member, or change their role or the end of their access
       tags:
       - projects
   /api/v1/projects/{pid}/members/{uid}:

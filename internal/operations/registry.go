@@ -131,7 +131,10 @@ type Scope struct {
 // it into permissions. One that does not exist adds none, and the operation
 // rejects the request itself.
 type GrantRef struct {
-	Role       string
+	Role string
+	// Ends is until when Role is given in the project, zero for never; nil
+	// leaves the end that the member has.
+	Ends       *time.Time
 	UserRole   string // a user id: that user's global role
 	MemberRole string // a user id: that user's role in the call's project
 	EditedRole string // a role slug: that role's current permissions, also wherever a member has it

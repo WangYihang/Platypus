@@ -1,9 +1,15 @@
 # Invite with a link (#657), access that ends by itself (#653)
 
-**Status: accepted**, with the [decisions](#decisions) at the end. Drawings: [new user](invite-and-end/1-invite-1440.webp),
-[the link, shown once](invite-and-end/2-link-1440.webp), [open links](invite-and-end/3-open-links-1440.webp),
-[what the other person sees](invite-and-end/4-pages-1440.webp), [forgotten password](invite-and-end/5-forgotten-1440.webp),
-[members with an end](invite-and-end/6-members-1440.webp).
+**Status: accepted**, with the [decisions](#decisions) at the end. Built in v2.3.0.
+Pictures (and on a phone): [new user](invite-and-end/1-invite-1440.webp) ([390](invite-and-end/1-invite-390.webp)),
+[the link, shown once](invite-and-end/2-link-1440.webp) ([390](invite-and-end/2-link-390.webp)),
+[open links](invite-and-end/3-open-links-1440.webp) ([390](invite-and-end/3-open-links-390.webp)),
+[joining](invite-and-end/4a-join-1440.webp) ([390](invite-and-end/4a-join-390.webp)),
+[a new password](invite-and-end/4b-password-1440.webp) ([390](invite-and-end/4b-password-390.webp)),
+[forgotten password](invite-and-end/5-forgotten-1440.webp) ([390](invite-and-end/5-forgotten-390.webp)),
+[members](invite-and-end/6a-members-1440.webp) ([390](invite-and-end/6a-members-390.webp)),
+[the end of one](invite-and-end/6b-end-1440.webp) ([390](invite-and-end/6b-end-390.webp)),
+[projects of a user](invite-and-end/7-projects-1440.webp) ([390](invite-and-end/7-projects-390.webp)).
 
 **In short.** *New user* and *Reset password* make a link in place of a password. Whoever opens it chooses the password.
 A link gives no session: the page then signs in the usual way, with the code of a second factor, or with its setup if
@@ -49,7 +55,7 @@ invitation, and can be moved in *Members* and in *Projects of …* by who may ch
 
 **The moment itself.** Every query that reads a membership leaves out those that have ended, by the server's clock. So each
 replica says no from then on, whether a job runs or not. The clocks of replicas must agree, as `--cluster` needs already.
-Then the leader deletes the row, writes `project.member_end`, and has tunnels checked at once.
+Then the leader deletes the row, writes `project.member_end`, and has tunnels checked at once, within 5 seconds.
 
 | What they had in the project | Follows, as when a member is removed today |
 |---|---|
@@ -77,7 +83,8 @@ and nobody becomes administrator with an end in a project that has none without.
 - An older server would ignore an end. So none can be set until every replica knows it (`FormatReady`, as for the second factor).
   After going back to an older release, ended access would count again: the upgrade guide says to remove those members first.
 - `GET/POST /account-links`, `DELETE /account-links/{id}` and `POST /users/{id}/password-link` with `admin:users`; public:
-  `POST /auth/link` (what it is for), `/auth/link/account` and `/auth/link/password`. `ends_at` in the member and user calls. A change of the role alone keeps the end.
+  `POST /auth/link` (what it is for), `/auth/link/account` and `/auth/link/password`. `ends_at` in the member and user calls. A change of the role alone keeps the end,
+  `no_end` takes it away.
 - Activity: a link made or taken back; used, it is `user.create` with `project.member_add`, or `user.update`, with maker and id. Only
   there one sees who used a link: the list and the dialog say so.
 

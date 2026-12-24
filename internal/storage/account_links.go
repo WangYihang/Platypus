@@ -40,6 +40,8 @@ type AccountLink struct {
 type LinkProject struct {
 	ProjectID string `json:"project_id"`
 	Role      string `json:"role"`
+	// EndsAt is when the membership will end, not the link; zero for never.
+	EndsAt time.Time `json:"ends_at,omitzero"`
 }
 
 // AccountLinkRepo stores links. Only the one who has the secret can use them.

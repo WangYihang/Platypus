@@ -23,7 +23,7 @@ export async function createUser(user: {
     username: string;
     password: string;
     role: string;
-    projects: { project_id: string; role: string }[];
+    projects: api.UserProjectRole[];
 }): Promise<void> {
     await withProof((proof) =>
         authJSON("/api/v1/users", {

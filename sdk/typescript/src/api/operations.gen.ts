@@ -44,10 +44,11 @@ export class Operations {
     }
 
     /**
-     * Add a member, or change their role
+     * Add a member, or change their role or the end of their access
      * Name the user by user_id or by username; by username only somebody who is
      * not a member yet. The caller must hold every permission of the role, and
-     * of the role the member has. Needs projects:settings.
+     * of the role the member has; one whose own access ends gives and changes nothing
+     * that lasts longer. With ends_at the access ends by itself. Needs projects:settings.
      */
     addProjectMember(pid: string, body: t.AddMemberRequest): Promise<void> {
         return this.#http.none("POST", `/api/v1/projects/${encodeURIComponent(pid)}/members`, { body });

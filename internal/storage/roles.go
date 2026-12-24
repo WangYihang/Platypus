@@ -295,6 +295,7 @@ func (r *RoleRepo) Delete(ctx context.Context, slug string) error {
 		}
 	}()
 
+	// Also members whose access has ended, while the row refers to the role.
 	var inUse int
 	if err := tx.QueryRowContext(ctx, `
 		SELECT

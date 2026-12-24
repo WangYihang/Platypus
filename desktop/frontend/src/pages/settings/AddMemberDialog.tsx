@@ -1,9 +1,10 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 
+import EndField from "@/components/EndField";
 import FormDialog from "@/components/FormDialog";
 import InlineError from "@/components/InlineError";
 import OptionSelect from "@/components/OptionSelect";
@@ -29,11 +30,14 @@ export default function AddMemberDialog({
     project,
     members,
     roles,
+    maxEnd,
     onClose,
 }: {
     project: Project;
     members: readonly ProjectMember[] | undefined;
     roles: readonly RoleChoice[] | undefined;
+    /** The end of the caller's own access: they can give none that is later. */
+    maxEnd: string | undefined;
     onClose: () => void;
 }) {
     const t = useT();
@@ -41,6 +45,7 @@ export default function AddMemberDialog({
     const memberChange = useMemberChange();
     // Set by "Add another" for the submit it makes: the dialog stays open.
     const another = useRef(false);
+    const [endsAt, setEndsAt] = useState(maxEnd);
     const form = useForm<z.infer<typeof schema>>({
         resolver: zodResolver(schema),
         defaultValues: { user: "", role: "viewer" },
@@ -57,7 +62,7 @@ export default function AddMemberDialog({
     async function add({ user, role }: z.infer<typeof schema>, again: boolean) {
         await memberChange(
             project.id,
-            addProjectMember(project.id, seesUsers ? { user_id: user } : { username: user }, role),
+            addProjectMember(project.id, seesUsers ? { user_id: user } : { username: user }, role, endsAt),
             t("settings:addMember.added"),
         );
         if (again) form.reset({ user: "", role });
@@ -116,6 +121,10 @@ export default function AddMemberDialog({
                 >
                     {(field) => <RoleSelect roles={roles} {...field} />}
                 </FormRow>
+                <div className="grid gap-1.5 text-sm">
+                    <span className="font-medium">{t("common:end.label")}</span>
+                    <EndField value={endsAt} onChange={setEndsAt} max={maxEnd} />
+                </div>
             </FormDialog>
         </Form>
     );

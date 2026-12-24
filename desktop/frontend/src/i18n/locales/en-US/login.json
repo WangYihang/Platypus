@@ -22,7 +22,6 @@
         "newPassword": "Set a new password",
         "by": "Invited by",
         "gives": "You can use",
-        "roleIn": "{{project}}: {{role}}",
         "noProject": "No project yet",
         "until": "Works until",
         "usernameHint": "You sign in with it.",

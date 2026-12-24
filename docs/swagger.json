@@ -20801,7 +20801,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has. Needs projects:settings.",
+                "description": "Name the user by user_id or by username; by username only somebody who is\nnot a member yet. The caller must hold every permission of the role, and\nof the role the member has; one whose own access ends gives and changes nothing\nthat lasts longer. With ends_at the access ends by itself. Needs projects:settings.",
                 "consumes": [
                     "application/json"
                 ],
@@ -20811,7 +20811,7 @@
                 "tags": [
                     "projects"
                 ],
-                "summary": "Add a member, or change their role",
+                "summary": "Add a member, or change their role or the end of their access",
                 "operationId": "add_project_member",
                 "parameters": [
                     {
@@ -20836,7 +20836,7 @@
                         "description": "No Content"
                     },
                     "400": {
-                        "description": "invalid body or role, or no user has the username",
+                        "description": "invalid body or role, an end that has passed, or no user has the username",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -20854,7 +20854,7 @@
                         }
                     },
                     "409": {
-                        "description": "a member already, or the last admin of the project",
+                        "description": "a member already, or the last admin whose access has no end",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -41765,6 +41765,14 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, a member keeps the\nend they have, and a new one has none.",
+                    "type": "string"
+                },
+                "no_end": {
+                    "description": "NoEnd takes the end away.",
+                    "type": "boolean"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -44595,6 +44603,10 @@
                 "username"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "role": {
                     "type": "string"
                 },
@@ -46847,6 +46859,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself, if it does.",
+                    "type": "string"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -46865,6 +46881,10 @@
                 "role"
             ],
             "properties": {
+                "ends_at": {
+                    "description": "EndsAt is when the access ends by itself. Without it, it has no end.",
+                    "type": "string"
+                },
                 "project_id": {
                     "type": "string"
                 },

@@ -404,7 +404,6 @@
         },
         "gives": "Gives",
         "givesPassword": "A new password",
-        "roleIn": "{{project}}: {{role}}",
         "noProject": "No project",
         "madeBy": "Made by",
         "nobody": "a deleted user",

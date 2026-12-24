@@ -28,7 +28,8 @@ role's permissions under *Admin → Access control*.
 - **The last admin stays.** The last global admin cannot be deleted or get
   another role. A project keeps at least one member with
   `projects:settings`: the last one cannot be removed, get another role or
-  be deleted, and their role cannot lose that permission.
+  be deleted, and their role cannot lose that permission. A member whose
+  [access ends](#access-that-ends) does not count.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
   account (password, sessions, tokens, role), a second factor, or who must
@@ -205,6 +206,26 @@ possible each minute, and each try is in the project's activity log.
 
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
+
+## Access that ends
+
+Access to a project can end by itself, for example that of a contractor. Choose when under
+**Access ends**: in *New user*, for each project of an invitation, and when you add a member.
+*Settings → Members* shows the end to everybody in the project; **Change end** moves it or
+takes it away. A new role keeps the end.
+
+- From that moment the server refuses the member in this project, and their tokens too. Their
+  terminals, transfers and tunnels there close within about 15 seconds, and their
+  schedules turn off at the next run. The address of a file preview that is open already
+  works for up to 5 minutes more.
+- The account stays, with its other projects. The activity log of the project has
+  `project.member_end`.
+- **Nobody gives more time than they have.** Somebody whose own access ends cannot add, change or
+  remove a member whose access lasts longer, nor move their own end further away. The
+  same holds for the password of such a user and for a role that the project uses.
+- A project keeps an admin whose access has no end. Without one, no admin can be added
+  with an end.
+- The role on the server has no end.
 
 ## Links to join and for a new password
 

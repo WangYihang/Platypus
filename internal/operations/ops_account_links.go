@@ -130,7 +130,7 @@ func (s *Service) createInvitation(ctx context.Context, c *Call, req *CreateInvi
 	}
 	l := &storage.AccountLink{Recipient: recipient, Role: string(role), Projects: []storage.LinkProject{}}
 	for _, m := range memberships {
-		l.Projects = append(l.Projects, storage.LinkProject{ProjectID: m.ProjectID, Role: string(m.Role)})
+		l.Projects = append(l.Projects, storage.LinkProject{ProjectID: m.ProjectID, Role: string(m.Role), EndsAt: m.EndsAt})
 	}
 	c.setMeta("role", l.Role)
 	c.setMeta("projects", projectRoles(memberships))
@@ -285,7 +285,7 @@ func (s *Service) mayStillGive(ctx context.Context, l *storage.AccountLink, aski
 		if _, err := s.db.Projects().GetByID(ctx, p.ProjectID); err != nil {
 			return nil, broken(lookupError(err, "project", "lookup project"))
 		}
-		roles = append(roles, ProjectRole{Project: p.ProjectID, Role: p.Role})
+		roles = append(roles, ProjectRole{Project: p.ProjectID, Role: p.Role, EndsAt: p.EndsAt})
 	}
 	memberships, err := s.newMemberships(ctx, &Call{Caller: maker}, roles)
 	return memberships, broken(err)

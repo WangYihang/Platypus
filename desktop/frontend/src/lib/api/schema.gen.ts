@@ -223,6 +223,13 @@ export interface ActivityView {
 }
 
 export interface AddMemberRequest {
+    /**
+     * EndsAt is when the access ends by itself. Without it, a member keeps the
+     * end they have, and a new one has none.
+     */
+    ends_at?: string;
+    /** NoEnd takes the end away. */
+    no_end?: boolean;
     role: string;
     user_id?: string;
     username?: string;
@@ -4848,6 +4855,8 @@ export interface McpSettings {
 }
 
 export interface MemberResponse {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     role: string;
     user_id: string;
     username: string;
@@ -7712,12 +7721,16 @@ export interface UserListing {
 }
 
 export interface UserProject {
+    /** EndsAt is when the access ends by itself, if it does. */
+    ends_at?: string;
     id: string;
     name: string;
     role: string;
 }
 
 export interface UserProjectRole {
+    /** EndsAt is when the access ends by itself. Without it, it has no end. */
+    ends_at?: string;
     project_id: string;
     role: string;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { type OpenLink, type RoleChoice, deleteAccountLink, listAccountLinks } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
-import { roleName } from "@/lib/useRoles";
+import { roleName, roleUntil } from "@/lib/useRoles";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { type T, useT } from "@/i18n";
 
@@ -64,7 +64,7 @@ const linkColumns = (t: T, roles: readonly RoleChoice[] | undefined, takeBack: (
     field("recipient", t("admin:links.recipient"), { primary: true, text: recipientOf }),
     field("kind", t("admin:links.kind"), { phone: "beside", cell: (l) => t(`admin:links.kinds.${l.kind}`) }),
     { id: "gives", header: t("admin:links.gives"), phone: "below", cell: (l) => givesText(t, roles, l) },
-    field("made_by", t("admin:links.madeBy"), { phone: "below", cell: (l) => l.made_by || t("admin:links.nobody") }),
+    field("made_by", t("admin:links.madeBy"), { phone: "below", cell: (l) => <Labelled label={t("admin:links.madeBy")}>{l.made_by || t("admin:links.nobody")}</Labelled> }),
     {
         ...field("expires_at", t("admin:links.until"), {
             phone: "below",
@@ -74,7 +74,7 @@ const linkColumns = (t: T, roles: readonly RoleChoice[] | undefined, takeBack: (
                         {l.refused === "maker" ? t("admin:links.refused.maker", { user: l.made_by || t("admin:links.nobody") }) : t("admin:links.refused.changed")}
                     </Badge>
                 ) : (
-                    clockTime(l.expires_at)
+                    <Labelled label={t("admin:links.until")}>{clockTime(l.expires_at)}</Labelled>
                 ),
         }),
     },
@@ -91,9 +91,19 @@ const linkColumns = (t: T, roles: readonly RoleChoice[] | undefined, takeBack: (
     },
 ];
 
+// Labelled says what a value is on a phone, where no column does.
+function Labelled({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <span className="inline-flex gap-2">
+            <span className="md:hidden">{label}</span>
+            {children}
+        </span>
+    );
+}
+
 function givesText(t: T, roles: readonly RoleChoice[] | undefined, l: OpenLink): string {
     if (l.kind === "password") return t("admin:links.givesPassword");
-    const parts = l.projects.map((p) => t("admin:links.roleIn", { project: p.name, role: roleName(roles, p.role) }));
+    const parts = l.projects.map((p) => roleUntil({ project: p.name, role: roleName(roles, p.role), endsAt: p.ends_at }));
     if (l.other_projects > 0) parts.push(t("admin:users.projects.notSeen", { n: l.other_projects }));
     return parts.join(t("common:comma")) || t("admin:links.noProject");
 }

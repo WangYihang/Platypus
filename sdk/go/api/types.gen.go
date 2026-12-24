@@ -195,6 +195,11 @@ type ActivityView struct {
 }
 
 type AddMemberRequest struct {
+	// EndsAt is when the access ends by itself. Without it, a member keeps the
+	// end they have, and a new one has none.
+	EndsAt *string `json:"ends_at,omitzero"`
+	// NoEnd takes the end away.
+	NoEnd    *bool   `json:"no_end,omitzero"`
 	Role     string  `json:"role"`
 	UserID   *string `json:"user_id,omitzero"`
 	Username *string `json:"username,omitzero"`
@@ -4614,6 +4619,8 @@ type McpSettings struct {
 }
 
 type MemberResponse struct {
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt   string `json:"ends_at,omitzero"`
 	Role     string `json:"role"`
 	UserID   string `json:"user_id"`
 	Username string `json:"username"`
@@ -7348,14 +7355,18 @@ type UserListing struct {
 }
 
 type UserProject struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Role string `json:"role"`
+	// EndsAt is when the access ends by itself, if it does.
+	EndsAt string `json:"ends_at,omitzero"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Role   string `json:"role"`
 }
 
 type UserProjectRole struct {
-	ProjectID string `json:"project_id"`
-	Role      string `json:"role"`
+	// EndsAt is when the access ends by itself. Without it, it has no end.
+	EndsAt    *string `json:"ends_at,omitzero"`
+	ProjectID string  `json:"project_id"`
+	Role      string  `json:"role"`
 }
 
 type UserSession struct {

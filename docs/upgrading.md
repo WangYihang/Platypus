@@ -405,7 +405,10 @@ this way so far: compressed environment snapshots
 ([host inventory](host-inventory.md#storage-lifecycle)), and the
 [second factor](hardening.md#a-second-factor): nobody can set one up while a
 replica of a release without it runs. After going back to such a release, the
-password alone is enough to sign in, also for users who have one.
+password alone is enough to sign in, also for users who have one. The same holds for
+[access that ends](permissions.md#access-that-ends): no end can be set while such a
+replica runs, and an older release ignores the ends. Before going back to one, remove
+the members whose access should end.
 
 ## Version skew
 
