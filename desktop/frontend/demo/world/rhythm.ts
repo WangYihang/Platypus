@@ -16,6 +16,23 @@ const DAYS = { shop: [1.16, 0.98, 0.94, 0.96, 0.99, 1.02, 1.12], office: [0.12, 
 export const BACKUP_AT = 2.5 * HOUR;
 export const BACKUP_TAKES = 1900;
 
+/** From -0.5 to 0.5: a line through random points, so many seconds apart. */
+export function drift(seed: number, at: number, step: number): number {
+    const [from, part] = [Math.floor(at / step), (at % step) / step];
+    return hash(seed, step, from) * (1 - part) + hash(seed, step, from + 1) * part - 0.5;
+}
+
+/** No program is busy all the time: from half to twice as much, about 1 on average. */
+export const unrest = (seed: number, at: number) => Math.exp(0.8 * drift(seed, at, 4) + 0.6 * drift(seed, at, 37)) / 1.03;
+
+/** One moment in each stretch of so many seconds: a random one, or always so many seconds after its begin. */
+export function* moments(from: number, to: number, every: number, salt: number, after?: number): Generator<[at: number, pick: (n: number) => number]> {
+    for (let slot = Math.floor(from / every); slot <= to / every; slot++) {
+        const at = Math.floor(slot * every + (after ?? hash(salt, slot) * every));
+        if (at > from && at <= to) yield [at, (n) => hash(salt, slot, n)];
+    }
+}
+
 export interface Rhythm {
     /** How much there is to do, about 1 on average. */
     visits: (at: number) => number;
@@ -25,11 +42,7 @@ export interface Rhythm {
 
 export function rhythm(seed: number, kind: keyof typeof HOURS, timezone: string): Rhythm {
     const offset = ahead(timezone);
-    /** A line through random points, so many minutes apart. */
-    const noise = (minute: number, step: number) => {
-        const [from, part] = [Math.floor(minute / step), (minute % step) / step];
-        return hash(seed, step, from) * (1 - part) + hash(seed, step, from + 1) * part - 0.5;
-    };
+    const noise = (minute: number, step: number) => drift(seed, minute, step);
     /** A crowd for a few minutes, now and then. */
     const burst = (minute: number) => {
         let sum = 0;

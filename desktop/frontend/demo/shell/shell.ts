@@ -1,4 +1,6 @@
 import { FileError, resolvePath, textOf } from "../world/files";
+import { catchUp } from "../world/live";
+import { now } from "../world/time";
 import type { Host } from "../world/host";
 import { type Command, type Context, Failure } from "./command";
 import { commands } from "./commands";
@@ -47,6 +49,7 @@ export class Shell {
 
     /** Runs a line to its end and returns the exit code. */
     async run(line: string, signal: AbortSignal): Promise<number> {
+        catchUp([this.host], now());
         try {
             for (const { commands: all, after } of parse(line)) {
                 const worked = this.env.get("?") === "0";

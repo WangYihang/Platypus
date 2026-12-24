@@ -4,6 +4,7 @@ import type { Host } from "../world/host";
 import { DAY, HOUR, OPENED, iso, now } from "../world/time";
 import type { ProjectData } from "../world/contract";
 import { world } from "../world/current";
+import { drift, unrest } from "../world/rhythm";
 import { fleet, hostsIn } from "../world/world";
 import { USER, VERSION } from "./about";
 import { joined } from "./hosts";
@@ -26,7 +27,7 @@ const ref = (h: Host): api.StorageHostRef => ({ id: h.id, hostname: h.facts.name
 
 function serverInfo(): api.ServerInfoResponse {
     return {
-        version: VERSION, commit: "", date: "", git_repo: "", public_addr: "platypus.example.com:443", goroutines: 214, cpu_percent: 1.4, mem_alloc_bytes: 61e6,
+        version: VERSION, commit: "", date: "", git_repo: "", public_addr: "platypus.example.com:443", goroutines: 214 + Math.round(9 * drift(1, now(), 5)), cpu_percent: 1.4 * unrest(2, now()), mem_alloc_bytes: 61e6 * (1 + 0.3 * drift(3, now(), 40)),
         host_count: fleet.length, live_host_count: online().length, live_session_count: online().length, session_count: online().length,
         total_session_count: sessions.length, started_at: iso(SERVER_STARTED), started_at_unix: SERVER_STARTED,
     };
@@ -46,7 +47,7 @@ function topology({ at: { project: project_id = "" } }: Call): api.TopologySnaps
     return {
         project_id, generated_at: at,
         mesh_nodes: [{ node_id: "server", kind: "self" }, ...online(hosts).map((h): api.TopologyNode => ({ node_id: h.agentID, kind: "agent", host_id: h.id, project_id }))],
-        links: online(hosts).map((h) => ({ a: "server", b: h.agentID, up: true, rtt_ns: h.facts.latency * 1e6 })),
+        links: online(hosts).map((h) => ({ a: "server", b: h.agentID, up: true, rtt_ns: Math.round(h.latency() * 1e6) })),
         machines: hosts.map((h) => ({
             project_id, host_id: h.id, hostname: h.facts.name, fingerprint: "", approval_status: "approved" as const, os: "linux", online: h.online,
             first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()),
@@ -72,7 +73,7 @@ export const projectRoutes: Routes = {
     [`GET ${P}/hosts/pending/count`]: () => ({ pending: 0 }),
     [`GET ${P}/hosts/pending`]: () => ({ hosts: [] }),
     [`GET ${P}/topology`]: topology,
-    [`GET ${P}/topology/traffic`]: (): api.TopologyTraffic => ({ known: false, links: [] }),
+    [`GET ${P}/topology/traffic`]: ({ at }): api.TopologyTraffic => ({ known: true, links: online(hostsIn(at.project)).map((h) => ({ node_id: h.agentID, from_host: Math.round(3800 * unrest(h.seed, now())), to_host: Math.round(620 * unrest(h.seed + 500, now())) })) }),
     [`GET ${P}/agent_upgrades/summary`]: (): api.UpgradeSummary => ({
         latest_agent_version: VERSION, affected_hosts: 0, online_affected_hosts: 0, held_back_hosts: 0, outdated_hosts: 0, held_back_plugin_count: 0, held_back_plugins: [], hosts: [],
     }),

@@ -1,9 +1,7 @@
-import { stamp } from "../world/base";
-import type { Host, LogLine, Service } from "../world/host";
+import type { LogLine, Service } from "../world/host";
+import { asText, catchUp } from "../world/live";
 import { DAY, HOUR, iso, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options, pause } from "./command";
-
-const line = (h: Host, l: LogLine) => `${stamp(l.at)} ${h.facts.name} ${l.unit.replace(/\.service$/, "")}: ${l.message}\n`;
 
 /** How long ago, as systemctl says it. */
 function since(unix: number): string {
@@ -27,7 +25,7 @@ function status(c: Context, name: string) {
     c.out(`${DOT[s.state]} ${s.name} - ${s.description}\n     Loaded: loaded (/usr/lib/systemd/system/${s.name}; enabled)\n     Active: ${STATE[s.state]} since ${since(s.since)}\n`);
     if (s.exitCode !== undefined) c.out(`    Process: (code=exited, status=${s.exitCode}${s.exitCode ? "/FAILURE" : "/SUCCESS"})\n`);
     if (process) c.out(`   Main PID: ${process.pid} (${process.name})\n     Memory: ${human(process.memory)}\n`);
-    c.out(`\n${c.host.journal.filter((l) => l.unit === s.name).slice(-10).map((l) => line(c.host, l)).join("")}`);
+    c.out(`\n${c.host.journal.filter((l) => l.unit === s.name).slice(-10).map((l) => asText(c.host, l)).join("")}`);
     return s.state === "active" ? 0 : 3;
 }
 
@@ -94,11 +92,12 @@ const journalctl: Command = {
         const wanted = (l: LogLine) => (!unit || l.unit === unit || l.unit === `${unit}.service`) && l.priority <= level;
         const all = c.host.journal.filter(wanted).slice(-Number(value("n", "lines") ?? 1000));
         if (has("r")) all.reverse();
-        c.out(all.map((l) => line(c.host, l)).join("") || "-- No entries --\n");
+        c.out(all.map((l) => asText(c.host, l)).join("") || "-- No entries --\n");
         if (!has("f", "follow")) return;
         let seen = c.host.journal.length;
         while (!(await pause(500, c.signal))) {
-            c.out(c.host.journal.slice(seen).filter(wanted).map((l) => line(c.host, l)).join(""));
+            catchUp([c.host], now());
+            c.out(c.host.journal.slice(seen).filter(wanted).map((l) => asText(c.host, l)).join(""));
             seen = c.host.journal.length;
         }
         return 130;
@@ -117,20 +116,41 @@ function dockerList(c: Context, all: boolean) {
     c.out(columns([["CONTAINER ID", "IMAGE", "CREATED", "STATUS", "PORTS", "NAMES"], ...rows]));
 }
 
+async function dockerLogs(c: Context, args: string[]) {
+    const { has, value, rest } = options(args, "f follow n: tail: since: t");
+    const container = containerOf(c, rest[0] ?? "");
+    const all = () => container.log ?? [];
+    c.out(all().slice(-Number(value("n", "tail") ?? 200)).map((l) => `${l.message}\n`).join(""));
+    if (!has("f", "follow")) return;
+    let seen = all().length;
+    while (!(await pause(500, c.signal))) {
+        catchUp([c.host], now());
+        c.out(all().slice(seen).map((l) => `${l.message}\n`).join(""));
+        seen = all().length;
+    }
+    return 130;
+}
+
+function containerOf(c: Context, name: string) {
+    const container = c.host.containers.find((x) => x.name === name || (name && c.host.containerID(x).startsWith(name)));
+    if (!container) throw new Failure(`Error response from daemon: No such container: ${name}`);
+    return container;
+}
+
 const docker: Command = {
-    help: "containers: ps -a, images, start, stop, restart",
+    help: "containers: ps -a, logs -f, images, start, stop, restart",
     run(c) {
         if (c.host.containers.length === 0) throw new Failure("command not found", 127);
         const [action, ...names] = c.args;
         if (action === "ps") return dockerList(c, options(names, "a all q").has("a", "all"));
+        if (action === "logs") return dockerLogs(c, names);
         if (action === "images") {
             const images = [...new Set(c.host.containers.map((x) => x.image))].map((i) => [...i.split(/:(?=[^:]+$)/), "412MB"]);
             return c.out(columns([["REPOSITORY", "TAG", "SIZE"], ...images]));
         }
-        if (!["start", "stop", "restart"].includes(action ?? "")) throw new Failure(`'${action ?? ""}' is not part of the demo; it has ps, images, start, stop and restart`);
+        if (!["start", "stop", "restart"].includes(action ?? "")) throw new Failure(`'${action ?? ""}' is not part of the demo; it has ps, logs, images, start, stop and restart`);
         return each(c, names, (name) => {
-            const container = c.host.containers.find((x) => x.name === name || c.host.containerID(x).startsWith(name));
-            if (!container) throw new Failure(`Error response from daemon: No such container: ${name}`);
+            const container = containerOf(c, name);
             if (action !== "start") c.host.stopContainer(container);
             if (action !== "stop") c.host.startContainer(container);
             c.out(`${name}\n`);

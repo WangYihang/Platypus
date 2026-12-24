@@ -30,11 +30,12 @@ function eventsOf(h: Host): Event[] {
     return [...ofVisits, ...failed, boot].filter((e) => e.ts_us / 1e6 > now() - KEPT).sort((a, b) => b.ts_us - a.ts_us);
 }
 
-const known = new Map<string, Event[]>();
-/** The logins of a host, the newest first. Nothing the visitor does adds one: the terminal is not ssh. */
+const known = new Map<string, { size: number; events: Event[] }>();
+/** The logins of a host, the newest first. */
 export function logins(h: Host): Event[] {
-    if (!known.has(h.id)) known.set(h.id, eventsOf(h));
-    return known.get(h.id)!;
+    const size = h.visits.length + h.failures.length;
+    if (known.get(h.id)?.size !== size) known.set(h.id, { size, events: eventsOf(h) });
+    return known.get(h.id)!.events;
 }
 
 function search(all: Event[], query: URLSearchParams) {

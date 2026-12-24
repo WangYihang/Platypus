@@ -4,7 +4,7 @@ import { HOST_VIEWS, viewPlugins } from "@/pages/host/views";
 import { KERNEL } from "../world/base";
 import type { Host, LogLine } from "../world/host";
 import { hash } from "../world/random";
-import { DAY, OPENED } from "../world/time";
+import { DAY, OPENED, now } from "../world/time";
 import { hostByID } from "../world/world";
 import { listeners } from "./listeners";
 import { caps, cronJobs, firewall, installedPackages, upgradable, users } from "./plugin_lists";
@@ -63,11 +63,12 @@ const query: Method = (h, { priority, lines = 200, kernel, ...asked }) => {
     return { entries: h.journal.map(entry).filter((_, i) => wanted(h.journal[i]!)).slice(-Number(lines)) };
 };
 
-/** Who is connected to the ports of a host, always the same few. */
+/** Who is connected to the ports of a host: each stays for a minute or two. */
 export function connections(h: Host) {
+    const turn = (i: number) => Math.floor((now() + i * 31) / 97);
     return listeners(h).filter((l) => l.exposure === "any" && l.port !== 22).flatMap((l) =>
-        Array.from({ length: 2 + Math.floor(hash(h.seed, l.port) * 5) }, (_, i) => ({
-            proto: l.protocol, localAddr: h.facts.ip, localPort: l.port, peerAddr: `203.0.113.${20 + Math.floor(hash(h.seed, l.port, i) * 200)}`, peerPort: 40_000 + Math.floor(hash(i, l.port, h.seed) * 20_000),
+        Array.from({ length: 2 + Math.floor(hash(h.seed, l.port, turn(0)) * 5) }, (_, i) => ({
+            proto: l.protocol, localAddr: h.facts.ip, localPort: l.port, peerAddr: `203.0.113.${20 + Math.floor(hash(h.seed, l.port, i, turn(i)) * 200)}`, peerPort: 40_000 + Math.floor(hash(i, l.port, h.seed, turn(i)) * 20_000),
             state: "ESTABLISHED", pid: l.owners[0]!.pid, process: l.owners[0]!.name,
         })),
     );

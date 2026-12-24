@@ -3,8 +3,11 @@
 The web UI as it is, on made-up hosts, without a server. `pnpm run build:demo`
 writes static files to `dist-demo/`, for any folder of any website.
 
-- `world/`: the hosts, with their files, disks, processes and services. All
-  answers and all output of the terminal are computed from here.
+- `world/`: the engine: hosts with their files, disks, processes and services.
+  All answers and all output of the terminal are computed from here. It knows no
+  name and no event. `live.ts` has what goes on while the page is open.
+- `worlds/`: the data, a folder for each world. `world/contract.ts` says what a
+  world has. It is loaded only when it is chosen.
 - `api/`: the answers of the server, typed by the generated API schema. A
   request without an answer is refused, and noted in `window.unanswered`.
 - `shell/`: the shell in the terminal.

@@ -2,8 +2,9 @@ import type { ProjectData, Role } from "./contract";
 import { runBackup } from "./backup";
 import { changed } from "./changes";
 import { hash, hashOf, hex } from "./random";
-import { BACKUP_AT, BACKUP_TAKES, type Rhythm, rhythm } from "./rhythm";
-import { DAY, MB, OPENED, ago, now } from "./time";
+import { BACKUP_AT, BACKUP_TAKES, type Rhythm, drift, rhythm, unrest } from "./rhythm";
+import { asText } from "./live";
+import { DAY, HOUR, MB, MINUTE, OPENED, ago, now } from "./time";
 import type { Disk } from "./tree";
 import { Tree } from "./tree";
 import type { Failure, Visit } from "./visits";
@@ -15,6 +16,8 @@ export interface Program {
     cpu: number;
     memory: number;
     threads?: number;
+    /** What makes its curve another one. */
+    salt?: number;
 }
 
 export interface Port {
@@ -48,6 +51,8 @@ export interface Container {
     port?: { host: number; container: number };
     /** Where its compose file is. */
     folder: string;
+    /** What it wrote. */
+    log?: LogLine[];
 }
 
 export interface Process extends Program {
@@ -55,6 +60,8 @@ export interface Process extends Program {
     ppid: number;
     name: string;
     started: number;
+    /** Its share of one core at the moment, in percent. */
+    busy: number;
     service?: string;
 }
 
@@ -130,6 +137,8 @@ export class Host {
     failures: Failure[] = [];
     note = "";
     noteAt = ago(20 * DAY);
+    /** Until when its logs are written; live.ts goes on from there. */
+    toldUntil = 0;
     private readonly shells = new Map<number, Process>();
     private lastPid = 2100;
 
@@ -165,7 +174,7 @@ export class Host {
     private uneven = (text: string, n: number) => hashOf(text, this.seed, n);
 
     /** What a program uses is not the same on any two hosts. */
-    private measured = (p: Program): Program => ({ ...p, cpu: p.cpu * (0.8 + 0.4 * this.uneven(p.command, 2)), memory: Math.round(p.memory * (0.9 + 0.16 * this.uneven(p.command, 3))) });
+    private measured = (p: Program): Program => ({ ...p, salt: Math.floor(this.uneven(p.command, 4) * 1e9), cpu: p.cpu * (0.8 + 0.4 * this.uneven(p.command, 2)), memory: Math.round(p.memory * (0.9 + 0.16 * this.uneven(p.command, 3))) });
 
     /** The name of the service for ssh is not the same everywhere. */
     get sshd() {
@@ -183,7 +192,14 @@ export class Host {
     }
 
     log(unit: string, message: string, priority = 6, at = now()) {
-        this.journal.push({ at, unit, message, priority });
+        const line = { at, unit, message, priority };
+        this.journal.push(line);
+        if (unit !== this.sshd) this.files.append(this.syslog, asText(this, line), at);
+    }
+
+    /** Where the journal is also a file; what sshd says is in one of its own. */
+    get syslog() {
+        return this.facts.system.family === "rhel" ? "/var/log/messages" : "/var/log/syslog";
     }
 
     add(service: Omit<Service, "state" | "since" | "pid"> & Partial<Service>) {
@@ -228,14 +244,13 @@ export class Host {
     openShell(user: string): { pid: number; close: () => void } {
         const pid = this.newPid();
         const agent = this.service("platypus-agent")?.pid ?? 1;
-        this.shells.set(pid, { pid, ppid: agent, name: "bash", command: "/bin/bash -l", user, cpu: 0, memory: 5 * MB, started: now() });
+        this.shells.set(pid, { pid, ppid: agent, name: "bash", command: "/bin/bash -l", user, cpu: 0, busy: 0, memory: 5 * MB, started: now() });
         return { pid, close: () => this.shells.delete(pid) };
     }
 
-    processes(): Process[] {
-        const first: Process = {
-            pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.07, memory: 13 * MB, started: this.facts.bootedAt,
-        };
+    /** What runs, and how busy it is at a time. */
+    processes(at = now()): Process[] {
+        const first = { pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.07, memory: 13 * MB, started: this.facts.bootedAt };
         const running = [
             ...this.services.map((s) => ({ ...s, started: s.since })),
             ...this.containers.map((c) => ({ ...c, started: c.since, name: undefined })),
@@ -243,7 +258,20 @@ export class Host {
         const programs = running.flatMap(({ pid, program, started, name }) =>
             pid && program ? [{ ...program, pid, ppid: 1, name: programName(program.command), started, service: name }] : [],
         );
-        return [first, ...programs, ...this.shells.values()].sort((a, b) => a.pid - b.pid);
+        const visits = this.activity(at);
+        const live = [first, ...programs].map((p: Omit<Process, "busy">) => ({ ...p, busy: p.cpu * visits * unrest(p.salt ?? 1, at), memory: p.memory * (1 + 0.05 * drift(p.salt ?? 1, at, 45)) }));
+        return [...live, ...this.jobs(at), ...this.shells.values()].sort((a, b) => a.pid - b.pid);
+    }
+
+    /** What cron or a timer started, for as long as it takes. */
+    private jobs(at: number): Process[] {
+        const jobs: Process[] = [];
+        const start = (began: number, busy: number, command: string, user: string, memory: number) =>
+            busy > 0 && jobs.push({ pid: 30_000 + (Math.floor(began / 7) % 30_000), ppid: 1, name: programName(command), command, user, cpu: busy, busy, memory, started: began });
+        start(Math.floor(at / HOUR) * HOUR + 17 * MINUTE + 1, 5 * this.facts.cores * this.rhythm.hourly(at), "run-parts --report /etc/cron.hourly", "root", 3 * MB);
+        const { command = "", user = "" } = this.role.nightly ?? {};
+        start(Math.floor(at / DAY) * DAY + BACKUP_AT, 55 * this.backingUp(at), command, user, 38 * MB);
+        return jobs;
     }
 
     kill(pid: number): boolean {
@@ -281,25 +309,30 @@ export class Host {
     backingUp(at = now()): number {
         const since = (at % DAY) - BACKUP_AT;
         if (!this.role.nightly || since < 0 || since > BACKUP_TAKES) return 0;
-        return this.role.nightly === "failed" && OPENED - at < DAY ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
+        return this.role.nightly.failed && OPENED - at < DAY ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
     }
 
-    /** In percent of all cores. */
-    cpuPercent(at = now()): number {
-        const cores = this.processes().reduce((sum, p) => sum + p.cpu, 0) / this.facts.cores;
-        return Math.min(100, 0.8 + cores * this.activity(at) + 5 * this.rhythm.hourly(at) + (55 / this.facts.cores) * this.backingUp(at));
-    }
+    /** In percent of all cores: what its processes take together. */
+    cpuPercent = (at = now()): number => Math.min(100, 0.8 + this.processes(at).reduce((sum, p) => sum + p.busy, 0) / this.facts.cores);
 
     memoryUsed(at = now()): number {
-        const used = KERNEL_MEMORY + this.processes().reduce((sum, p) => sum + p.memory, 0);
+        const used = KERNEL_MEMORY + this.processes(at).reduce((sum, p) => sum + p.memory, 0);
         // The past had less or more, as there was more to do; now it is what the processes add up to.
-        const past = Math.min(1, Math.max(0, OPENED - at) / (3 * 3600));
+        const past = Math.min(1, Math.max(0, OPENED - at) / (3 * HOUR));
         const slow = [0, 1, 2, 3].reduce((sum, i) => sum + this.activity(at - i * 900), 0) / 4;
         return Math.min(this.facts.memory, used * (1 + past * (0.035 * Math.min(2.5, slow) - 0.05)));
     }
 
-    load(at = now()): number {
-        return (this.cpuPercent(at) / 100) * this.facts.cores * 1.08;
+    /** How many programs wanted a core, on average over so many minutes. */
+    load(minutes = 1, at = now()): number {
+        const percent = [0.1, 0.45, 0.8].reduce((sum, part) => sum + this.cpuPercent(Math.floor(at - part * minutes * MINUTE)), 0) / 3;
+        return (percent / 100) * this.facts.cores * 1.08;
+    }
+
+    /** The way to it and back in milliseconds, asked every 20 seconds. */
+    latency(at = now()): number {
+        const slot = Math.floor(at / 20);
+        return this.facts.latency * (0.98 + 0.05 * hash(this.seed, 21, slot)) + 9 * hash(this.seed, 22, slot) ** 7;
     }
 
     /** The file system that is fullest. */
@@ -307,7 +340,9 @@ export class Host {
         return this.files.disks.map((disk) => ({ disk, percent: (this.files.used(disk) / disk.total) * 100 })).sort((a, b) => b.percent - a.percent)[0]!;
     }
 
-    lastSeen = () => (this.facts.offlineSince ?? now() - 2);
+    /** Its agent says every 20 seconds that it is there, and every minute how much it uses. */
+    lastSeen = () => this.facts.offlineSince ?? now() - ((now() + this.seed * 7) % 20);
+    measuredAt = () => this.facts.offlineSince ?? now() - ((now() + this.seed * 13) % MINUTE);
 }
 
 const programName = (command: string) => command.split(" ")[0]!.replace(/:$/, "").split("/").pop()!;

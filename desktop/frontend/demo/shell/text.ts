@@ -1,3 +1,5 @@
+import { catchUp } from "../world/live";
+import { now } from "../world/time";
 import { resolvePath, textOf } from "../world/files";
 import { type Command, type Commands, type Context, Failure, each, options, pause } from "./command";
 import { attempt } from "./files";
@@ -63,6 +65,7 @@ const tail: Command = {
         if (code || !has("f", "F", "follow") || !rest[0]) return code;
         let seen = readFile(c, rest[0]).length;
         while (!(await pause(500, c.signal))) {
+            catchUp([c.host], now());
             const text = readFile(c, rest[0]);
             if (text.length > seen) c.out(text.slice(seen));
             seen = text.length;

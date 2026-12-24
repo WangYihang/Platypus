@@ -11,3 +11,9 @@ export const now = () => Math.floor(Date.now() / 1000);
 export const OPENED = now();
 export const ago = (seconds: number) => OPENED - seconds;
 export const iso = (unix: number) => new Date(unix * 1000).toISOString();
+
+/** The time as a log has it: Mar 04 02:11:09. */
+export function stamp(unix: number): string {
+    const [, day, month, , time] = new Date(unix * 1000).toUTCString().split(" ");
+    return `${month} ${day} ${time}`;
+}

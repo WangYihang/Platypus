@@ -6,6 +6,7 @@ import { world } from "./current";
 import type { Host } from "./host";
 import type { Person } from "./people";
 import { hash, hashOf } from "./random";
+import { moments } from "./rhythm";
 import { DAY, HOUR, OPENED } from "./time";
 
 /** Seconds since the step before, what was typed, and what came back. */
@@ -44,9 +45,17 @@ export function visit(host: string, who: Person, at: number, via: Visit["via"], 
 
 const ALWAYS = ["uptime", "df -h", "free -m", "sudo journalctl -p err -n 20", "ls -l", "sudo apt list --upgradable", "last -n 5", "top"];
 
-/** What people look at on working days, over ssh. */
-export function routine({ facts, seed, role }: Host): Visit[] {
+/** Somebody looks at a host over ssh for some minutes. */
+export function look({ facts, role }: Host, who: Person, at: number, pick: (n: number) => number): Visit {
     const pool = [...role.looks, ...ALWAYS];
+    const list = facts.system.family === "rhel" ? "dnf check-update" : "apt list --upgradable";
+    const steps = Array.from({ length: 2 + Math.floor(pick(14) * 4) }, (_, i): Step => [6 + Math.floor(pick(20 + i) * 95), pool[Math.floor(pick(40 + i) * pool.length)]!.replace("apt list --upgradable", list)]);
+    return visit(facts.name, who, at, "ssh", steps);
+}
+
+/** What people look at on working days, over ssh. */
+export function routine(host: Host): Visit[] {
+    const { facts, seed, role } = host;
     const { clock, visitor } = world;
     const other = world.people.find((p) => p.account && p !== visitor) ?? visitor;
     const visits: Visit[] = [];
@@ -55,8 +64,7 @@ export function routine({ facts, seed, role }: Host): Visit[] {
         if (!clock.isWorkday(day) || pick(1) > 0.3) continue;
         const who = pick(2) < (role.by ? 0.7 : 0.15) ? (role.by ?? other) : visitor;
         const at = Math.floor(clock.at(day, "08:40:00") + pick(3) * 9 * HOUR);
-        const steps = Array.from({ length: 2 + Math.floor(pick(4) * 4) }, (_, i): Step => [6 + Math.floor(pick(20 + i) * 95), pool[Math.floor(pick(40 + i) * pool.length)]!.replace("apt list --upgradable", facts.system.family === "rhel" ? "dnf check-update" : "apt list --upgradable")]);
-        if (at < Math.min(OPENED, facts.offlineSince ?? OPENED)) visits.push(visit(facts.name, who, at, "ssh", steps));
+        if (at < Math.min(OPENED, facts.offlineSince ?? OPENED)) visits.push(look(host, who, at, pick));
     }
     return visits;
 }
@@ -84,12 +92,7 @@ function guesses(host: Host): Failure[] {
 }
 
 /** What every address on the internet gets now and then. */
-function noise({ role, seed }: Host): Failure[] {
-    if (!role.open) return [];
-    const count = 26 + Math.floor(hash(seed, 60) * 30);
-    return Array.from({ length: count }, (_, i): Failure => {
-        return { at: Math.floor(OPENED - 1200 - hash(seed, i, 62) * 29 * DAY), ip: `203.0.113.${60 + Math.floor(hash(seed, i, 63) * 190)}`, port: 30_000 + Math.floor(hash(seed, i, 64) * 30_000), ...guessed(hash(seed, i, 61)), count: 1 };
-    });
-}
+export const noise = ({ role, seed }: Host, from: number, to: number): Failure[] =>
+    !role.open ? [] : [...moments(from, to, HOUR, seed + 6000)].map(([at, pick]) => ({ at, ip: `203.0.113.${60 + Math.floor(pick(63) * 190)}`, port: 30_000 + Math.floor(pick(64) * 30_000), ...guessed(pick(61)), count: 1 }));
 
-export const failuresOn = (host: Host): Failure[] => [...(host.facts.passwordsSince ? guesses(host) : []), ...noise(host)].sort((a, b) => a.at - b.at);
+export const failuresOn = (host: Host): Failure[] => [...(host.facts.passwordsSince ? guesses(host) : []), ...noise(host, OPENED - 29 * DAY, OPENED)].sort((a, b) => a.at - b.at);

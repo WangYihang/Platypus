@@ -17,10 +17,10 @@ function over(read: (at: number) => number, at: number, step: number, h: Host, l
 export function usage(h: Host, since: number, until: number): api.HostMetrics {
     const step = [60, 300, HOUR, 2 * HOUR].find((s) => (until - since) / s < 500) ?? 2 * HOUR;
     const used = h.files.disks.map((disk) => ({ disk, now: h.files.used(disk) }));
-    const last = Math.min(until, h.lastSeen());
+    const last = Math.min(until, h.online ? now() : h.lastSeen());
     const traffic = h.processes().reduce((sum, p) => sum + p.cpu, 0) * 0.02 * MB;
     // The copy of a database goes to another host, a file server keeps its own.
-    const copied = h.role.nightly === "works" ? 22 * MB : 0;
+    const copied = h.role.nightly && !h.role.nightly.failed ? 22 * MB : 0;
     const points: api.HostMetricsPoint[] = [];
     for (let at = Math.max(Math.ceil(since / step) * step, h.facts.bootedAt); at <= last; at += step) {
         // The last point is what is true at this moment.
@@ -31,7 +31,7 @@ export function usage(h: Host, since: number, until: number): api.HostMetrics {
         points.push({
             at: time,
             cpu: curve((t) => h.cpuPercent(t), 100),
-            load: curve((t) => h.load(t)),
+            load: curve((t) => h.load(1, t)),
             memory: curve((t) => (h.memoryUsed(t) / h.facts.memory) * 100, 100),
             swap: { avg: 0, max: 0 },
             receive: curve((t) => traffic * h.activity(t)),

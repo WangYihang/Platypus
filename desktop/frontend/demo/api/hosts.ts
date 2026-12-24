@@ -41,8 +41,8 @@ export function hostView(h: Host): api.HostResponse {
         approval_decided_at: iso(joined(h)), first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()), online: h.online,
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
-        tags: h.tags, ...(h.online && { latency_ms: h.facts.latency }),
-        usage: { at: h.lastSeen(), cpu: h.cpuPercent(h.lastSeen()), memory: (h.memoryUsed(h.lastSeen()) / h.facts.memory) * 100, disk: percent, disk_mount: disk.mountpoint },
+        tags: h.tags, ...(h.online && { latency_ms: Math.round(h.latency()) }),
+        usage: { at: h.measuredAt(), cpu: h.cpuPercent(h.measuredAt()), memory: (h.memoryUsed(h.measuredAt()) / h.facts.memory) * 100, disk: percent, disk_mount: disk.mountpoint },
     };
 }
 
@@ -96,7 +96,7 @@ function sysinfo(h: Host): api.SysInfoResponse {
     const used = Math.round(h.memoryUsed());
     const { memory } = h.facts;
     return {
-        ...system(h), num_cpu_physical: physicalCores(h), cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(now() - 300), load15: h.load(now() - 900),
+        ...system(h), num_cpu_physical: physicalCores(h), cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(5), load15: h.load(15),
         mem_total: memory, mem_used: used, mem_free: Math.round((memory - used) * 0.4), mem_available: memory - used, swap_total: 0, swap_used: 0,
         disk_total: disk.total, disk_used: h.files.used(disk),
         disks: h.files.disks.map((d) => ({ device: d.device, mountpoint: d.mountpoint, fstype: d.fstype, total_bytes: d.total, used_bytes: h.files.used(d) })),
@@ -111,10 +111,9 @@ function sysinfo(h: Host): api.SysInfoResponse {
 }
 
 function processes(h: Host, query: URLSearchParams): api.ProcessListResponse {
-    const busy = h.activity();
     const all = h.processes().map((p): api.ProcessInfo => ({
-        pid: p.pid, ppid: p.ppid, name: p.name, cmdline: p.command, user: p.user, cpu_percent: p.cpu * busy, mem_percent: (p.memory / h.facts.memory) * 100,
-        rss_bytes: Math.round(p.memory), num_threads: p.threads ?? 1, created_at_unix: p.started, status: p.cpu * busy > 50 ? "running" : "sleep",
+        pid: p.pid, ppid: p.ppid, name: p.name, cmdline: p.command, user: p.user, cpu_percent: p.busy, mem_percent: (p.memory / h.facts.memory) * 100,
+        rss_bytes: Math.round(p.memory), num_threads: p.threads ?? 1, created_at_unix: p.started, status: p.busy > 50 ? "running" : "sleep",
     }));
     const by = { mem: (p: api.ProcessInfo) => -p.rss_bytes!, rss: (p: api.ProcessInfo) => -p.rss_bytes!, pid: (p: api.ProcessInfo) => p.pid! }[query.get("sort") ?? ""] ?? ((p: api.ProcessInfo) => -p.cpu_percent!);
     return { processes: all.sort((a, b) => by(a) - by(b)).slice(0, Number(query.get("top")) || 500), total_count: all.length };

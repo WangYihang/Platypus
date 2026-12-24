@@ -7,6 +7,7 @@ import { type Facts, Host } from "./host";
 import { plantFirewall } from "./firewall";
 import { waitsForRestart } from "./packages";
 import { plantSources } from "./sources";
+import { asText } from "./live";
 import { plant, withMeta } from "./spec";
 import { remember } from "./remember";
 import { GB, MB } from "./time";
@@ -42,5 +43,6 @@ export function build(project: ProjectData, row: HostRow, index: number): Host {
     plantFirewall(host);
     if (waitsForRestart(host)) plant(host.files, "/run", { "reboot-required": withMeta({ at: clock(9, "06:21:00", "UTC") + index * 197 }, "*** System restart required ***\n") });
     remember(host);
+    plant(host.files, host.syslog, withMeta({ days: 0 }, host.journal.filter((l) => l.unit !== host.sshd).slice(-60).map((l) => asText(host, l)).join("")));
     return host;
 }

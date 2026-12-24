@@ -9,6 +9,21 @@ import type { Person } from "./people";
 import type { Visit } from "./visits";
 import type { Weight } from "./watched";
 
+/** What a program writes to its log while it runs. */
+export interface Talk {
+    /** The service or container. */
+    by: string;
+    /** Where it writes, if not to the journal or the output of the container. */
+    file?: string;
+    /** Once in so many seconds: at a random one, or always so many after the begin. */
+    every: number;
+    after?: number;
+    /** Also when nobody has anything to do. */
+    steady?: boolean;
+    priority?: number;
+    say: (moment: { at: number; pick: (n: number) => number; host: Host }) => string;
+}
+
 /** What a kind of host does. */
 export interface Role {
     /** Puts its services, containers and files there. */
@@ -22,8 +37,9 @@ export interface Role {
     docker?: boolean;
     /** Everybody on the internet reaches it. */
     open?: boolean;
-    /** Whether its backup of last night worked. */
-    nightly?: "works" | "failed";
+    talks?: Talk[];
+    /** What makes its backup at night, and whether that failed last night. */
+    nightly?: { command: string; user: string; failed?: boolean };
     /** Accounts that its packages bring. */
     accounts?: Account[];
     certificate?: { path: string; name: string; daysLeft: number };

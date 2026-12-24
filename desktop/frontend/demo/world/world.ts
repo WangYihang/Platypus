@@ -2,9 +2,15 @@ import type { ProjectData } from "./contract";
 import { world } from "./current";
 import { build } from "./fleet";
 import type { Host } from "./host";
+import { catchUp } from "./live";
+import { OPENED } from "./time";
 
 /** The hosts, as new each time. */
-export const newFleet = (): Host[] => world.projects.flatMap((p) => p.hosts.map((row) => ({ p, row }))).map(({ p, row }, i) => build(p, row, i));
+export function newFleet(): Host[] {
+    const hosts = world.projects.flatMap((p) => p.hosts.map((row) => ({ p, row }))).map(({ p, row }, i) => build(p, row, i));
+    catchUp(hosts, OPENED);
+    return hosts;
+}
 
 /** The hosts that the API and the terminal share. A reload makes them again. */
 export const fleet: Host[] = newFleet();

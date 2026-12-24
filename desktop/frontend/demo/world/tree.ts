@@ -18,6 +18,13 @@ export interface Disk {
 // What a file system needs for itself.
 const OVERHEAD = 0.004;
 
+function joined(a: Uint8Array, b: Uint8Array): Uint8Array {
+    const all = new Uint8Array(a.length + b.length);
+    all.set(a);
+    all.set(b, a.length);
+    return all;
+}
+
 /** Tree is the files of a host over its disks: the one place where files change. */
 export class Tree {
     readonly root: Dir;
@@ -119,12 +126,20 @@ export class Tree {
         const old = this.find(path);
         if (old?.kind === "dir") throw new FileError("EISDIR", path);
         let file = newFile(content, now(), old?.owner, old?.mode);
-        if (append && old?.data && file.data) file = newFile(new Uint8Array([...old.data, ...file.data]), now(), old.owner, old.mode);
+        if (append && old?.data && file.data) file = newFile(joined(old.data, file.data), now(), old.owner, old.mode);
         const more = file.size - (old?.size ?? 0);
         if (more > this.free(this.diskOf(path))) throw new FileError("ENOSPC", path);
         this.put(path, file);
         if (!old) this.touchDir(path);
         this.note(path, more);
+    }
+
+    /** What a program adds to its log: nobody waits for it, so the pages are not told. */
+    append(path: string, text: string, at: number): void {
+        const file = this.find(path);
+        if (file?.kind !== "file" || !file.data) return;
+        const data = joined(file.data, newFile(text, at).data!);
+        this.put(path, { ...file, data, size: data.length, mtime: at });
     }
 
     remove(path: string, { recursive = false } = {}): void {

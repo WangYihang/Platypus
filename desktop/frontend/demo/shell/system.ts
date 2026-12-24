@@ -1,7 +1,6 @@
 import { groupsOf, usersOf } from "../world/accounts";
-import { stamp } from "../world/base";
 import type { Process } from "../world/host";
-import { DAY, HOUR, MINUTE, now } from "../world/time";
+import { DAY, HOUR, MINUTE, now, stamp } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options } from "./command";
 
 const KB = 1024;
@@ -18,7 +17,7 @@ const started = (unix: number) => (now() - unix > DAY ? stamp(unix).slice(0, 6).
 /** The processes, with the command that shows them: that one runs too. */
 function processes(c: Context): Process[] {
     const shell = c.host.processes().find((p) => String(p.pid) === c.env.get("$"));
-    const self: Process = { pid: c.host.newPid(), ppid: shell?.pid ?? 1, name: c.name, command: [c.name, ...c.args].join(" "), user: "root", cpu: 0, memory: 4e6, started: now() };
+    const self: Process = { pid: c.host.newPid(), ppid: shell?.pid ?? 1, name: c.name, command: [c.name, ...c.args].join(" "), user: "root", cpu: 0, busy: 0, memory: 4e6, started: now() };
     return [...c.host.processes(), self];
 }
 
@@ -30,7 +29,7 @@ const ps: Command = {
         const all = processes(c);
         if (asked.includes("u")) {
             // As ps has it, %CPU is the average since the start; top has the one of now.
-            const rows = all.map((p) => [p.user, String(p.pid), p.cpu.toFixed(1), memory(c, p), String(Math.round((p.memory * 2.6) / KB)), String(Math.round(p.memory / KB)), "?", p.cpu * c.host.activity() > 50 ? "Rl" : "Ss", started(p.started), cpuTime(p), p.command]);
+            const rows = all.map((p) => [p.user, String(p.pid), p.cpu.toFixed(1), memory(c, p), String(Math.round((p.memory * 2.6) / KB)), String(Math.round(p.memory / KB)), "?", p.busy > 50 ? "Rl" : "Ss", started(p.started), cpuTime(p), p.command]);
             return c.out(columns([["USER", "PID", "%CPU", "%MEM", "VSZ", "RSS", "TTY", "STAT", "START", "TIME", "COMMAND"], ...rows], [1, 2, 3, 4, 5, 9]));
         }
         if (/[eA]/.test(asked)) {
@@ -49,7 +48,7 @@ function duration(seconds: number): string {
     return days > 0 ? `${days} day${days > 1 ? "s" : ""}, ${time}` : time;
 }
 
-const loads = (c: Context) => [0, 300, 900].map((s) => c.host.load(now() - s).toFixed(2)).join(", ");
+const loads = (c: Context) => [1, 5, 15].map((m) => c.host.load(m).toFixed(2)).join(", ");
 const uptimeLine = (c: Context) => ` ${stamp(now()).slice(-8)} up ${duration(now() - c.host.facts.bootedAt)},  1 user,  load average: ${loads(c)}\n`;
 
 const top: Command = {
@@ -58,11 +57,11 @@ const top: Command = {
         const { facts } = c.host;
         const [total, used] = [facts.memory, c.host.memoryUsed()];
         const mib = (bytes: number) => (bytes / KB / KB).toFixed(1);
-        const all = processes(c).sort((a, b) => b.cpu - a.cpu);
+        const all = processes(c).sort((a, b) => b.busy - a.busy);
         const busy = c.host.cpuPercent();
-        c.out(`top -${uptimeLine(c)}Tasks: ${all.length} total, ${all.filter((p) => p.cpu > 50).length || 1} running\n`);
+        c.out(`top -${uptimeLine(c)}Tasks: ${all.length} total, ${all.filter((p) => p.busy > 50).length || 1} running\n`);
         c.out(`%Cpu(s): ${(busy * 0.8).toFixed(1)} us, ${(busy * 0.2).toFixed(1)} sy, ${(100 - busy).toFixed(1)} id\nMiB Mem : ${mib(total)} total, ${mib((total - used) * 0.4)} free, ${mib(used)} used, ${mib((total - used) * 0.6)} buff/cache\n\n`);
-        const rows = all.slice(0, 20).map((p) => [String(p.pid), p.user.slice(0, 8), human(p.memory).toLowerCase(), (p.cpu * c.host.activity()).toFixed(1), memory(c, p), cpuTime(p), p.name]);
+        const rows = all.slice(0, 20).map((p) => [String(p.pid), p.user.slice(0, 8), human(p.memory).toLowerCase(), p.busy.toFixed(1), memory(c, p), cpuTime(p), p.name]);
         c.out(columns([["PID", "USER", "RES", "%CPU", "%MEM", "TIME+", "COMMAND"], ...rows], [0, 2, 3, 4, 5]));
     },
 };

@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built, except its Windows and macOS hosts; the [Chinese world](#the-chinese-world) is a proposal. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built, except its Windows and macOS hosts; the [Chinese world](#the-chinese-world) is approved and not built. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 
@@ -49,6 +49,18 @@ Times are counted from the moment the page is opened, so the demo does not age. 
 | Last two nights | An address tries passwords on mail-01, some 1,400 times. None is right |
 | Last night, 02:30 | The backup on files-01 fails: the disk is full |
 | 3 hours ago | ci-01 loses its connection |
+
+## While the page is open
+
+| What | How often |
+|---|---|
+| CPU, memory and load of each process and host | At any moment another value; a record each minute, as in the product. The curves, the process list, `top`, `free` and `uptime` read the same function |
+| Latency, last seen | Every 20 seconds |
+| Lines of nginx, HAProxy, PostgreSQL, mail, cron and the containers | At the pace of each, more while the host is busy; none from a service that is stopped |
+| A colleague comes, by SSH or to the pages of Platypus | About every 12 minutes while the office works, else every 35 |
+| A password is tried on a host that everybody reaches | About once an hour on each |
+
+All of it follows from the time and a fixed seed: whoever asks gets what has happened since the last time. A hidden page asks nothing. None of it raises an alert.
 
 ## The stories
 

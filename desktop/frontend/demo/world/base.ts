@@ -6,7 +6,7 @@ import type { Host } from "./host";
 import type { Person } from "./people";
 import { hash, hex } from "./random";
 import { type Spec, plant, withMeta } from "./spec";
-import { MB, MINUTE, ago } from "./time";
+import { MB } from "./time";
 
 const lines = (...all: string[]) => `${all.join("\n")}\n`;
 
@@ -58,15 +58,6 @@ const usr = {
     share: { doc: { "all.tar": 88 * MB }, locale: { "locale-archive": 214 * MB }, man: { "man.db": 31 * MB } },
 };
 
-const syslog = (host: Host) =>
-    lines(...Array.from({ length: 60 }, (_, i) => `${stamp(ago((60 - i) * 17 * MINUTE))} ${host.facts.name} CRON[${3100 + i * 13}]: (root) CMD (run-parts --report /etc/cron.hourly)`));
-
-/** The time as a log has it: Mar 04 02:11:09. */
-export function stamp(unix: number): string {
-    const [, day, month, , time] = new Date(unix * 1000).toUTCString().split(" ");
-    return `${month} ${day} ${time}`;
-}
-
 /** What differs from host to host without a reason that anybody knows. */
 const about = (host: Host, bytes: number, salt: number) => Math.round(bytes * (0.35 + 1.9 * hash(host.seed, salt)));
 
@@ -95,7 +86,7 @@ export function baseFiles(host: Host) {
         usr,
         var: {
             ...packageFiles(host),
-            log: withMeta({ days: 0 }, { [rhel(host) ? "messages" : "syslog"]: syslog(host), [rhel(host) ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, about(host, 1.8 * MB, 93)), [rhel(host) ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, about(host, 11 * MB, 94)), journal: { "system.journal": about(host, 610 * MB, 92) } }),
+            log: withMeta({ days: 0 }, { [rhel(host) ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, about(host, 1.8 * MB, 93)), [rhel(host) ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, about(host, 11 * MB, 94)), journal: { "system.journal": about(host, 610 * MB, 92) } }),
             tmp: {},
         },
     });

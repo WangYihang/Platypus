@@ -1,5 +1,6 @@
 import { logins } from "./accounts";
 import type { Host } from "./host";
+import { sshLog } from "./live";
 import { plant, withMeta } from "./spec";
 import { OPENED } from "./time";
 import { failuresOn, routine } from "./visits";
@@ -8,13 +9,7 @@ import { failuresOn, routine } from "./visits";
 export function remember(host: Host) {
     host.visits = [...routine(host), ...(host.project.visits[host.facts.name]?.() ?? [])].filter((v) => v.at < (host.facts.offlineSince ?? OPENED)).sort((a, b) => a.at - b.at);
     host.failures = failuresOn(host);
-    const ssh = host.sshd;
-    for (const { via, who, port, at, end, password } of host.visits) {
-        if (via !== "ssh") continue;
-        host.log(ssh, `Accepted ${password ? "password" : "publickey"} for ${who.account} from ${who.ip} port ${port} ssh2${password ? "" : `: ED25519 ${who.key}`}`, 6, at);
-        host.log(ssh, `pam_unix(sshd:session): session closed for user ${who.account}`, 6, end);
-    }
-    for (const { user, known, ip, port, at } of host.failures) host.log(ssh, `Failed password for ${known ? "" : "invalid user "}${user} from ${ip} port ${port} ssh2`, 6, at);
+    for (const l of sshLog(host)) host.log(l.unit, l.message, l.priority, l.at);
     host.journal.sort((a, b) => a.at - b.at);
     for (const account of ["root", ...logins()]) {
         const typed = host.typed(account);

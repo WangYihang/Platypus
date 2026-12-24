@@ -3,7 +3,9 @@ import type { Code } from "@/lib/api/schema.gen";
 import { notInDemo } from "../texts";
 import { FileError } from "../world/files";
 import type { Host } from "../world/host";
-import { hostByID } from "../world/world";
+import { catchUp } from "../world/live";
+import { now } from "../world/time";
+import { fleet, hostByID } from "../world/world";
 
 /** Where the made-up server is. Nothing is ever sent there. */
 export const SERVER = "https://platypus.example.com";
@@ -91,6 +93,7 @@ export function serve(routes: Routes, onUnknown: (request: string) => void = () 
                 method, path: url.pathname, at, query: url.searchParams, body: init.body,
                 json: () => new Response(init.body).json(),
             };
+            catchUp(fleet, now());
             try {
                 const answer = await route.handler(call);
                 init.signal?.throwIfAborted();

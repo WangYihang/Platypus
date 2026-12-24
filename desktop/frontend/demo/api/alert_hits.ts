@@ -37,16 +37,19 @@ const usage: Finder = (h, { metric = "disk", limit_percent: limit = 90, high_min
     const detail = (since: number) => `At ${limit}% or more for ${high_min} min, up to ${time(since)}.`;
     if (metric === "disk") {
         return h.files.disks.flatMap((disk) => {
-            const percent = ((h.files.used(disk) / disk.total) * 100).toFixed(0);
+            const used = h.files.used(disk);
+            const percent = ((used / disk.total) * 100).toFixed(0);
             if (Number(percent) < limit) return [];
             // As the curve of the disk has it.
             let since = OPENED;
-            while (OPENED - since < 90 * DAY && h.files.usedAt(disk, since) >= (disk.total * limit) / 100) since -= 15 * MINUTE;
+            while (OPENED - since < 90 * DAY && h.files.usedAt(disk, since, used) >= (disk.total * limit) / 100) since -= 15 * MINUTE;
             const values = { disk: disk.mountpoint, percent };
             return [{ id: disk.mountpoint, since, title: `Disk ${disk.mountpoint} is ${percent}% full`, detail: detail(since), texts: texts("disk_full", values, since) }];
         });
     }
-    const used = metric === "cpu" ? h.cpuPercent() : metric === "memory" ? (h.memoryUsed() / h.facts.memory) * 100 : 0;
+    // It counts only what has been high all that time.
+    const least = (read: (at: number) => number) => Math.min(...Array.from({ length: high_min }, (_, i) => read(now() - i * MINUTE)));
+    const used = metric === "cpu" ? least((at) => h.cpuPercent(at)) : metric === "memory" ? (least((at) => h.memoryUsed(at)) / h.facts.memory) * 100 : 0;
     if (!h.online || used < limit) return [];
     const [since, percent] = [now() - high_min * 60, used.toFixed(0)];
     return [{ id: metric, since, title: `${metric === "cpu" ? `CPU is ${percent}% busy` : `Memory is ${percent}% used`}`, detail: detail(since), texts: texts(metric === "cpu" ? "cpu_busy" : "memory_used", { percent }, since) }];

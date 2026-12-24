@@ -1,6 +1,7 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
+import { dropIns } from "../world/live";
 import type { Person } from "../world/people";
 import { hash } from "../world/random";
 import { world } from "../world/current";
@@ -101,7 +102,8 @@ for (const project of world.projects) {
             const pick = (n: number) => hash(day, i, n);
             const at = Math.floor(world.clock.workday(day, "08:12:00") + pick(81) * 2.4 * HOUR);
             if (pick(80) < 0.35 || at > OPENED) continue;
-            note(who, at, { project_id: project.id, category: "auth", action: "user.login", target_type: "user", target_id: who.id, target_label: who.name });
+            // Nobody signs in again for each page.
+            if (pick(8) < 0.2) note(who, at, { project_id: project.id, category: "auth", action: "user.login", target_type: "user", target_id: who.id, target_label: who.name });
             if (who.role === "viewer" || pick(82) <= 0.6) continue;
             const host = hosts[Math.floor(pick(83) * hosts.length)]!;
             note(who, at + 400 + Math.floor(pick(84) * 5 * HOUR), { category: "file", action: "file.read", ...on(host), meta: { path: pick(85) > 0.5 ? "/etc/fstab" : "/etc/crontab" } });
@@ -113,7 +115,23 @@ const SOURCES: Record<string, string> = { user: "human", agent: "agent", system:
 
 export const activitiesOn = (host: Host) => activities.filter((a) => a.target_id === host.agentID && a.actor_type === "user");
 
+let told = OPENED - 3 * HOUR;
+/** Those who look at the pages of Platypus while the visitor does. */
+function colleagues() {
+    for (const project of world.projects) {
+        for (const { who, at, host, visit, pick } of dropIns(project, told, now())) {
+            if (visit) continue;
+            // Nobody signs in again for each page.
+            if (pick(8) < 0.2) note(who, at, { project_id: project.id, category: "auth", action: "user.login", target_type: "user", target_id: who.id, target_label: who.name });
+            const h = fleet.find((f) => f.facts.name === host)!;
+            if (who.role !== "viewer") note(who, at, { category: "file", action: "file.read", ...on(h), meta: { path: pick(10) > 0.5 ? "/etc/fstab" : "/etc/crontab" } });
+        }
+    }
+    told = now();
+}
+
 function found({ at, query }: Call): Activity[] {
+    colleagues();
     const [from, to] = ["from", "to"].map((name) => query.get(name) ?? "");
     const actor = (query.get("actor") ?? "").toLowerCase();
     return activities

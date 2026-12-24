@@ -97,17 +97,20 @@ export function human(bytes: number): string {
     return shown + units[unit];
 }
 
-/** Waits, and says whether Ctrl+C ended it. */
+/** Waits, and says whether Ctrl+C ended it. In a hidden tab it goes on waiting. */
 export function pause(ms: number, signal: AbortSignal): Promise<boolean> {
     return new Promise((resolve) => {
         if (signal.aborted) return resolve(true);
-        const timer = setTimeout(() => {
-            signal.removeEventListener("abort", stop);
-            resolve(false);
-        }, ms);
-        const stop = () => {
+        const over = () => {
+            if (globalThis.document?.hidden) timer = setTimeout(over, ms);
+            else end(false);
+        };
+        let timer = setTimeout(over, ms);
+        const stop = () => end(true);
+        const end = (stopped: boolean) => {
             clearTimeout(timer);
-            resolve(true);
+            signal.removeEventListener("abort", stop);
+            resolve(stopped);
         };
         signal.addEventListener("abort", stop, { once: true });
     });

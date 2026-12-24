@@ -1,7 +1,13 @@
 import { DAY, OPENED } from "./time";
 
-/** How far the clock of a place is ahead of UTC. */
+const known = new Map<string, number>();
+/** How far the clock of a place is ahead of UTC, as it was when it was first asked: that is slow. */
 export function ahead(timezone: string): number {
+    if (!known.has(timezone)) known.set(timezone, offsetOf(timezone));
+    return known.get(timezone)!;
+}
+
+function offsetOf(timezone: string): number {
     const there = new Date(Math.floor(Date.now() / 60_000) * 60_000);
     return (Date.parse(`${there.toLocaleString("en-US", { timeZone: timezone })} UTC`) - there.getTime()) / 1000;
 }

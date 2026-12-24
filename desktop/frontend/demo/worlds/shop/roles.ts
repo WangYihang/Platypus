@@ -1,13 +1,13 @@
 // What each kind of host does: its services, containers and files.
 
 import { NIGHTLY, failed, nightlyFile } from "../../world/backup";
-import type { Role } from "../../world/contract";
+import type { Role, Talk } from "../../world/contract";
 import { plantRepo } from "../../world/git";
 import type { Host } from "../../world/host";
 import { hash } from "../../world/random";
 import { BACKUP_TAKES } from "../../world/rhythm";
 import { plant, withMeta } from "../../world/spec";
-import { DAY, GB, HOUR, MB, ago, iso } from "../../world/time";
+import { DAY, GB, HOUR, MB, MINUTE, OPENED, ago, iso, stamp } from "../../world/time";
 import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION } from "./events";
 import { BEN } from "./people";
 import { shopConf } from "./visits";
@@ -15,21 +15,41 @@ import { shopConf } from "./visits";
 /** The copy that nobody needs any more: 148 GB of the disk of files-01. */
 export const OLD_BACKUP = "/srv/backup/old/share-before-migration-2025-03.tar.gz";
 
+/** What the programs of the shop write. */
+const client = (pick: (n: number) => number) => `203.0.113.${10 + Math.floor(pick(2) ** 3 * 60)}`;
+const page = (pick: (n: number) => number) => PAGES[Math.floor(pick(3) * PAGES.length)]!;
+const status = (pick: (n: number) => number) => (pick(1) > 0.97 ? 502 : pick(1) > 0.92 ? 404 : 200);
+/** The number of an order: one more each minute or so. */
+const order = (at: number, pick: (n: number) => number) => 48_213 + Math.floor((at - OPENED) / 71) - Math.floor(pick(5) * 3);
+const ms = (pick: (n: number) => number, most: number) => Math.round(3 + most * pick(6) ** 4);
+
+const TALKS: Record<string, Talk[]> = {
+    web: [
+        { by: "nginx", file: "/var/log/nginx/access.log", every: 5, say: ({ at, pick }) => `${client(pick)} - - [${iso(at).slice(0, 19)}Z] "GET ${page(pick)} HTTP/1.1" ${status(pick)} ${200 + Math.floor(pick(4) * 48000)}` },
+        { by: "shop", every: 7, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z GET ${page(pick)} ${status(pick)} ${ms(pick, 420)}ms` },
+    ],
+    api: [
+        { by: "orders", every: 40, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z order ${order(at, pick)} accepted, ${1 + Math.floor(pick(7) * 5)} items` },
+        { by: "stock", every: 25, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z stock of part ${1000 + Math.floor(pick(7) * 8600)} is ${Math.floor(pick(8) * 240)}` },
+        { by: "worker", every: 45, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z job ${["mail", "invoice", "stock-sync"][Math.floor(pick(7) * 3)]} done in ${ms(pick, 2600)}ms` },
+    ],
+    db: [
+        { by: "postgresql", file: "/var/log/postgresql/postgresql-17-main.log", every: 5 * MINUTE, steady: true, say: ({ at, pick }) => `${iso(at).slice(0, 19).replace("T", " ")} UTC [871] LOG:  checkpoint complete: wrote ${900 + Math.floor(pick(7) * 5200)} buffers (${(0.2 + pick(8)).toFixed(1)}%); 0 WAL file(s) added, 0 removed, ${1 + Math.floor(pick(9) * 4)} recycled` },
+    ],
+    files: [{ by: "smbd", every: 13 * MINUTE, say: ({ pick }) => `connect to service projects from 198.51.100.${70 + Math.floor(pick(7) * 25)}` }],
+    mail: [
+        { by: "postfix", file: "/var/log/maillog", every: 70, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} postfix/smtpd[${2000 + Math.floor(pick(7) * 7000)}]: connect from unknown[${client(pick)}]` },
+        { by: "dovecot", file: "/var/log/maillog", every: 95, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} dovecot[912]: imap-login: Login: user=<${pick(7) > 0.5 ? "ada" : "support"}>, method=PLAIN, rip=198.51.100.${77 + Math.floor(pick(8) * 15)}, TLS` },
+    ],
+    metrics: [{ by: "prometheus", every: 2 * HOUR, steady: true, say: ({ pick }) => `level=INFO source=head.go component=tsdb msg="Head GC completed" duration=${(90 + pick(7) * 160).toFixed(3)}ms` }],
+    edge: [{ by: "haproxy", every: 20, say: ({ pick }) => `${client(pick)}:${30_000 + Math.floor(pick(7) * 30_000)} shop web/web-0${pick(8) > 0.5 ? 1 : 2} 0/0/1/${ms(pick, 300)}/${ms(pick, 320)} ${status(pick)} ${200 + Math.floor(pick(4) * 48000)} "GET ${page(pick)} HTTP/1.1"` }],
+    pickup: [{ by: "label-printer", every: 11 * MINUTE, say: ({ at, pick }) => `label for order ${order(at, pick)} printed` }],
+};
+
 const PAGES = ["/", "/", "/products", "/products/42", "/cart", "/login", "/api/stock", "/assets/app.js"];
 
 const CERTIFICATE = "-----BEGIN CERTIFICATE-----\nThe demo has no certificate here, only its dates.\n-----END CERTIFICATE-----\n";
 const PRIVATE_KEY = "The demo has no key here.\n";
-
-/** Lines of a web server, made up but always the same. */
-function accessLog(host: Host, count: number): string {
-    const line = (i: number) => {
-        const pick = (n: number) => hash(host.seed, i, n);
-        const status = pick(1) > 0.97 ? 502 : pick(1) > 0.92 ? 404 : 200;
-        const time = iso(ago((count - i) * 9)).slice(0, 19);
-        return `203.0.113.${10 + Math.floor(pick(2) ** 3 * 60)} - - [${time}Z] "GET ${PAGES[Math.floor(pick(3) * PAGES.length)]} HTTP/1.1" ${status} ${200 + Math.floor(pick(4) * 48000)}`;
-    };
-    return `${Array.from({ length: count }, (_, i) => line(i)).join("\n")}\n`;
-}
 
 function web(host: Host) {
     host.add({ name: "nginx.service", description: "A high performance web server and a reverse proxy server", program: { command: "nginx: master process /usr/sbin/nginx", user: "root", cpu: 34, memory: 210 * MB, threads: 9 }, ports: [{ port: 80 }, { port: 443 }] });
@@ -44,7 +64,7 @@ function web(host: Host) {
     plant(host.files, "/srv/shop", withMeta({ owner: "deploy", at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: shop\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, "NODE_ENV=production\nAPI_URL=http://192.0.2.21:8080\nSESSION_SECRET=not-a-real-secret\n") }));
     plantRepo(host, "/srv/shop", { owner: "deploy", at: DEPLOYED - 141 * DAY + 5113, fetched: DEPLOYED - 141 * DAY + 5113, remote: "git@git.example.com:shop/deploy.git" });
     plant(host.files, "/var/www", { shop: { "index.html": "<!doctype html>\n<title>Shop</title>\n", assets: { "app.js": 0.8 * MB, "app.css": 96_000 } } });
-    plant(host.files, "/var/log/nginx", withMeta({ days: 0, owner: "www-data", mode: 0o755 }, { "access.log": accessLog(host, 400), "error.log": "", "access.log.1": withMeta({ days: 1 }, 412 * MB) }));
+    plant(host.files, "/var/log/nginx", withMeta({ days: 0, owner: "www-data", mode: 0o755 }, { "access.log": "", "error.log": "", "access.log.1": withMeta({ days: 1 }, 412 * MB) }));
     plant(host.files, "/var/lib/docker", { overlay2: { layers: 6.4 * GB }, volumes: {} });
 }
 
@@ -67,6 +87,7 @@ function api(host: Host) {
 function db(host: Host) {
     host.add({ name: "postgresql.service", description: "PostgreSQL RDBMS", program: { command: "/usr/lib/postgresql/17/bin/postgres -D /var/lib/postgresql/17/main", user: "postgres", cpu: 122, memory: 9.8 * GB, threads: 1 }, ports: [{ port: 5432 }] });
     plant(host.files, "/var/lib/postgresql", withMeta({ owner: "postgres", days: 0, mode: 0o750 }, { "17": { main: { base: { shop: 141 * GB, postgres: 7.6 * MB }, pg_wal: { segments: 4.1 * GB }, PG_VERSION: "17\n" } }, backup: withMeta({ mode: 0o750 }, {}) }));
+    plant(host.files, "/var/log/postgresql", withMeta({ owner: "postgres", days: 0 }, { "postgresql-17-main.log": "" }));
     // Three dumps are kept; the last one is of the night that is over.
     const last = Math.floor(ago(2.5 * HOUR + BACKUP_TAKES) / DAY) * DAY + 2.5 * HOUR + BACKUP_TAKES;
     for (const night of [2, 1, 0]) {
@@ -119,7 +140,7 @@ function ci(host: Host) {
 function mail(host: Host) {
     host.add({ name: "postfix.service", description: "Postfix Mail Transport Agent", program: { command: "/usr/libexec/postfix/master -w", user: "root", cpu: 3, memory: 48 * MB, threads: 1 }, ports: [{ port: 25 }] });
     host.add({ name: "dovecot.service", description: "Dovecot IMAP/POP3 email server", program: { command: "/usr/sbin/dovecot -F", user: "root", cpu: 5, memory: 92 * MB, threads: 6 }, ports: [{ port: 993 }] });
-    plant(host.files, "/var/log", withMeta({ days: 0 }, { maillog: 6.3 * MB }));
+    plant(host.files, "/var/log", withMeta({ days: 0 }, { maillog: "", "maillog-1": withMeta({ days: 1 }, 6.3 * MB) }));
     plant(host.files, "/var/mail", { ada: 1.2 * GB, support: 11.8 * GB });
 }
 
@@ -147,33 +168,33 @@ const versionOf = (h: Host, container: string) => h.containers.find((c) => c.nam
 
 export const ROLES: Record<string, Role> = {
     web: {
-        build: web, by: BEN, docker: true, open: true, certificate: { path: "/etc/nginx/ssl/shop.pem", name: "shop.example.com", daysLeft: 61 },
+        talks: TALKS.web, build: web, by: BEN, docker: true, open: true, certificate: { path: "/etc/nginx/ssl/shop.pem", name: "shop.example.com", daysLeft: 61 },
         looks: ["docker ps", "docker logs --tail 50 shop", "sudo nginx -t", "tail -n 40 /var/log/nginx/error.log", "curl -sI http://127.0.0.1:3000/", "sudo systemctl reload nginx"],
         answers: { 3000: { "/version": (h) => `{"version":"${versionOf(h, "shop")}"}\n`, "/": () => "<!doctype html><title>Bicycle parts</title>\n" } },
     },
     api: {
-        build: api, by: BEN, docker: true, answers: { 8080: { "/health": () => '{"status":"ok"}\n' } },
+        talks: TALKS.api, build: api, by: BEN, docker: true, answers: { 8080: { "/health": () => '{"status":"ok"}\n' } },
         looks: ["docker ps", "docker logs --since 10m orders", "docker logs --tail 100 worker", "docker stats --no-stream", "cat /srv/api/compose.yaml", "curl -s http://127.0.0.1:8080/health"],
     },
     db: {
-        build: db, nightly: "works", accounts: [["postgres", 107, 114, "PostgreSQL administrator", "/var/lib/postgresql", "/bin/bash"]],
+        talks: TALKS.db, build: db, nightly: { command: "pg_dump --format=custom shop", user: "postgres" }, accounts: [["postgres", 107, 114, "PostgreSQL administrator", "/var/lib/postgresql", "/bin/bash"]],
         looks: ["sudo -u postgres psql -c 'select count(*) from pg_stat_activity'", "sudo -u postgres psql -l", "df -h /var/lib/postgresql", "sudo tail -n 50 /var/log/postgresql/postgresql-17-main.log"],
     },
     files: {
-        build: files, office: true, nightly: "failed", accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
+        talks: TALKS.files, build: files, office: true, nightly: { command: "tar --create --gzip --file=/srv/backup/nightly/share.tar.gz /srv/share", user: "root", failed: true }, accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
         looks: ["sudo smbstatus -b", "ls -l /srv/share/projects", "df -h /srv", "ls /srv/backup/nightly"],
     },
     mail: {
-        build: mail, office: true, open: true, certificate: { path: "/etc/pki/tls/certs/mail.pem", name: "mail.example.com", daysLeft: 43 },
+        talks: TALKS.mail, build: mail, office: true, open: true, certificate: { path: "/etc/pki/tls/certs/mail.pem", name: "mail.example.com", daysLeft: 43 },
         accounts: [["postfix", 89, 89, "", "/var/spool/postfix"], ["dovecot", 97, 97, "Dovecot IMAP server", "/usr/libexec/dovecot"], ["dovenull", 996, 994, "Dovecot - unauthorized user", "/usr/libexec/dovecot"]],
         looks: ["mailq", "sudo tail -n 60 /var/log/maillog", "sudo postqueue -p", "sudo doveadm who"],
     },
-    metrics: { build: metrics, accounts: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]], looks: ["promtool check config /etc/prometheus/prometheus.yml", "du -sh /var/lib/prometheus", "sudo systemctl reload prometheus"] },
+    metrics: { talks: TALKS.metrics, build: metrics, accounts: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]], looks: ["promtool check config /etc/prometheus/prometheus.yml", "du -sh /var/lib/prometheus", "sudo systemctl reload prometheus"] },
     ci: { build: ci, by: BEN, office: true, docker: true, looks: ["ls -lt builds", "sudo systemctl status ci-runner", "docker system df", "du -sh builds/cache"] },
     // Its certificate was not renewed.
     edge: {
-        build: edge, open: true, accounts: [["haproxy", 112, 118, "", "/var/lib/haproxy"]], certificate: { path: "/etc/haproxy/certs/shop.pem", name: "shop.example.com", daysLeft: 12 },
+        talks: TALKS.edge, build: edge, open: true, accounts: [["haproxy", 112, 118, "", "/var/lib/haproxy"]], certificate: { path: "/etc/haproxy/certs/shop.pem", name: "shop.example.com", daysLeft: 12 },
         looks: ["sudo haproxy -c -f /etc/haproxy/haproxy.cfg", "echo 'show stat' | sudo socat stdio /run/haproxy/admin.sock", "sudo systemctl reload haproxy"],
     },
-    pickup: { build: pickup, by: BEN, office: true, looks: ["lpstat -p", "sudo systemctl restart cups", "vcgencmd measure_temp"] },
+    pickup: { talks: TALKS.pickup, build: pickup, by: BEN, office: true, looks: ["lpstat -p", "sudo systemctl restart cups", "vcgencmd measure_temp"] },
 };

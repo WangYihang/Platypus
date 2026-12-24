@@ -1,6 +1,5 @@
 import { type Dir, FileError, type Node, bytesOf, joinPath, nameOf, resolvePath, sizeOf } from "../world/files";
-import { stamp } from "../world/base";
-import { DAY, now } from "../world/time";
+import { DAY, now, stamp } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options } from "./command";
 import { find } from "./find";
 import { df, du } from "./space";
