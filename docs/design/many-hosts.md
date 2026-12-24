@@ -52,20 +52,25 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_s
 1. Open the upload. It resolves links and checks target and space.
 2. Compare the target. Same content, owner and mode: "already the same", nothing changes.
 3. Send the parts.
-4. Keep the old file under a second name with a hard link. It has the same owner, mode, label and time, and no bytes are copied. If that fails, nothing changes.
+4. Keep the old file under a second name, in `.platypus` beside it, with a hard link. It has the same owner, mode, label and time, and no bytes are copied. If that fails, nothing changes.
 5. Finish: an atomic rename. A target that somebody changed meanwhile answers `target_changed` and stays.
 
 | Case | Answer |
 | --- | --- |
 | Target ends in `/` | The file's name is added in the dialog, so the full path is visible before |
 | Target is a folder, device or mount point | Fails, nothing changed |
-| Target is a link | The link stays, the file behind it is replaced; the copy lies beside that file |
+| Target is a link | The link stays, the file behind it is replaced; the copy goes beside that file |
 | Folder missing | Fails: a typing mistake should not make folders |
 | Host offline | `offline`, nothing sent; *Retry* while the server holds the file |
 
 **Owner and mode.** Both optional. Empty keeps those of the old file; a new file is `root`, 0644. They are set right after the rename, so for a moment the file has the old ones. Setting them is refused, before anything is sent, in a folder that others than root can write.
 
-**The copy.** `.nginx.conf.platypus-YYYYMMDD-HHMMSS~`. Hidden, so `sites-enabled/*` does not load it, and sudo and cron skip it. **logrotate reads it**, whatever its name ends in (`~`, `.bak`, `.rpmsave`, `.dpkg-old`, `,v` were tried on Rocky 9 and Ubuntu 24.04), so in `/etc/logrotate.d` the copy has to lie elsewhere or the target be refused. *Restore* works as for keys.
+**The copy.** `.platypus/nginx.conf.YYYYMMDD-HHMMSS~`, in a folder of its own beside the target: owned by root, 0700. *Restore* works as for keys.
+
+- Tools that read a folder of settings read its files, not its subfolders. So this needs no list of special folders. As a hidden file beside the target, logrotate would read the copy, whatever its name ends in.
+- It is on the same file system as the target, so the hard link always works. A folder in `/var/lib` can be on another one: then all bytes are copied, and that can fail on a full disk.
+- One exception: Apache told to `Include` a whole folder, without a pattern, reads subfolders too, as it would read any copy in there. The dialog says where the copy goes.
+- If `.platypus` exists and is a link, or is not root's, nothing changes on that host. In a folder that others than root can write, no copy can be protected; *Restore* checks the SHA256 of the copy before it uses it.
 
 **Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended. This changes a promise in the docs (question 3).
 
@@ -111,8 +116,10 @@ The script of the keys ran on Rocky 9 (SELinux enforcing, in a virtual machine),
 
 - Killed before each of its steps, the file was always the old one or the new one, and the next run worked. A full disk, a disk with room for one of two files and a read-only home left it unchanged.
 - The SELinux label was kept, and a new `.ssh` got the right one.
-- A home on NFS with `root_squash` works, since the user writes. A home that several hosts share is changed by whichever comes first; the others find nothing to do, or say `changed_since`.
+- A home on NFS with `root_squash` works, since the user writes (Rocky 9, SELinux enforcing with `use_nfs_home_dirs`). A home that several hosts share is changed by whichever comes first; the others find nothing to do, or say `changed_since`.
 - A link to a file of root was refused, for removing and for adding.
+
+For the copy of a file, tried on Rocky 9 and Ubuntu 24.04, each time with a visible file as the control: logrotate, sudo, cron, `run-parts`, sshd, nginx and Apache with a pattern (`conf.d/*.conf`) all skip `.platypus`; Apache with a whole folder reads it.
 
 Not tried: the upload together with the hard link; that comes first when files are built.
 
