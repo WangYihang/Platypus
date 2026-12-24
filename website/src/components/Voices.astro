@@ -20,7 +20,7 @@ const comments = readComments().flatMap((c) => {
 <section class="comments" aria-labelledby="comments">
   <div class="wrap top">
     <div>
-      <h2 id="comments">{t.h}</h2>
+      <h2 id="comments" tabindex="-1">{t.h}</h2>
       <p class="soft">{t.p}</p>
     </div>
     <button class="btn" type="button" hidden data-pause={pause} data-play={play}>{pause}</button>

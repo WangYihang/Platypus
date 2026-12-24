@@ -18,7 +18,7 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     <nav aria-label={t.label}>
       <div class="foot">
         <ul>{items.map((x, i) => <li><a href={`#screen-${i + 1}`} aria-label={x.h} title={x.h} aria-current={i === 0 ? "true" : undefined} /></li>)}</ul>
-        <a class="past" href="#after-screens">{t.skip}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg></a>
+        <a class="past" href="#comments">{t.skip}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg></a>
       </div>
     </nav>
     {items.map((x, i) => (
@@ -30,7 +30,7 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
       </div>
     ))}
   </div>
-  <div class="below" id="after-screens"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
+  <div class="below"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
 </section>
 <script>
   const root = document.querySelector<HTMLElement>(".screens")!;
@@ -60,6 +60,8 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
   const middle = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) show(texts.findIndex((y) => y === x.target)); }, { rootMargin: "-55% 0px -45%" });
   for (const x of texts) middle.observe(x);
 
+  // Going to a step takes the focus from its link; it comes back, for the next one.
+  for (const a of links) a.addEventListener("click", () => setTimeout(() => a.focus({ preventScroll: true })));
   root.addEventListener("keydown", (e) => {
     const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
     if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
