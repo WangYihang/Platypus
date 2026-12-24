@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -309,6 +310,11 @@ func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.To
 
 // do sends a request; body is JSON, "" for none.
 func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRecorder {
+	return s.doWith(method, path, token, body, nil)
+}
+
+// doWith is do with more headers.
+func (s *accessServer) doWith(method, path, token, body string, headers http.Header) *httptest.ResponseRecorder {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	r := httptest.NewRequestWithContext(ctx, method, path, bytes.NewBufferString(body))
@@ -316,6 +322,7 @@ func (s *accessServer) do(method, path, token, body string) *httptest.ResponseRe
 		r.Header.Set("Content-Type", "application/json")
 	}
 	r.Header.Set("Accept", "application/json, text/event-stream")
+	maps.Copy(r.Header, headers)
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}

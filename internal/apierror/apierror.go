@@ -38,6 +38,7 @@ const (
 // Codes that say more than a general one, where a client acts on it.
 const (
 	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
+	CodeChangedMeanwhile         Code = "changed_meanwhile"           // Somebody saved it after it was read (If-Match).
 	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
 	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
 	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
@@ -72,6 +73,7 @@ var Codes = []Info{
 	{CodeCanceled, http.StatusRequestTimeout, "no"},
 	{CodeRequestTimeout, http.StatusRequestTimeout, "yes"},
 	{CodeConflict, http.StatusConflict, "no"},
+	{CodeChangedMeanwhile, http.StatusConflict, "after reading it again"},
 	{CodeAlreadyExists, http.StatusConflict, "no"},
 	{CodeAlreadyRunning, http.StatusConflict, "once that job has ended"},
 	{CodeNeedsAgentUpgrade, http.StatusConflict, "after upgrading the agent"},

@@ -66,6 +66,39 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
 `scopes` and `ttl_seconds`. That takes the session of a signed-in user.
 
+### Tokens for chosen projects
+
+A token can work in some of your projects only. Then it sees nothing of the
+others, and it has no permission for the whole server, such as `admin:users` or
+`projects:create`, even if you do. Send a document in place of the fields above:
+
+```json
+{
+  "version": 1,
+  "kind": "token",
+  "name": "deploy-web",
+  "projects": ["web", "shop"],
+  "permissions": ["files:*", "hosts:read"],
+  "expires_in_days": 90
+}
+```
+
+* `projects` has the slugs of the projects. `"all"` is every project you are in,
+  also later ones.
+* `files:*` stands for every permission for files there is now. It is written out
+  when the token is saved, so an upgrade adds nothing to it.
+* A field the server does not know is an error, never ignored.
+* If every project of a token is deleted, it works nowhere.
+
+`POST /api/v1/access/check` says what is wrong with a document and what it would
+change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for
+your editor.
+
+To change a token, read it with `GET /api/v1/account/pat/{id}`, change its
+`document` and send that with `PUT`. The token keeps its secret and its end. With
+the `ETag` you read in `If-Match`, the answer is `changed_meanwhile` if somebody
+saved it in between. [Roles](permissions.md#roles-as-json) work the same way.
+
 ## Errors
 
 Every error is JSON with two fields that are always there:
@@ -94,6 +127,7 @@ Every error is JSON with two fields that are always there:
 | `canceled` | 408 | Somebody canceled the transfer. | no |
 | `request_timeout` | 408 | The request body did not arrive in time. | yes |
 | `conflict` | 409 | The current state does not allow this. | no |
+| `changed_meanwhile` | 409 | Somebody saved it after you read it: your `If-Match` is old. | after reading it again |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
 | `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |

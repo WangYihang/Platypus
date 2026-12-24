@@ -55,6 +55,34 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 
 也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话。
 
+### 只用于指定项目的令牌
+
+令牌可以只在你的部分项目里有效。这样的令牌看不到其他项目的任何内容，也没有针对整个服务端的权限，
+例如 `admin:users` 或 `projects:create`，即使你自己有。创建时，用一份 JSON 文档代替上面的字段：
+
+```json
+{
+  "version": 1,
+  "kind": "token",
+  "name": "deploy-web",
+  "projects": ["web", "shop"],
+  "permissions": ["files:*", "hosts:read"],
+  "expires_in_days": 90
+}
+```
+
+* `projects` 填项目的标识（slug）。`"all"` 表示你所在的所有项目，包括以后加入的。
+* `files:*` 表示目前所有的文件权限。保存时会展开成具体的权限，所以升级不会让令牌多出权限。
+* 遇到服务端不认识的字段会报错，不会忽略。
+* 如果令牌的项目全部被删除，它在任何地方都不再有效。
+
+`POST /api/v1/access/check` 会指出文档里的问题，以及保存后会有哪些变化，但不会保存。
+`GET /api/v1/access/schema.json` 是它的 JSON Schema，可以在编辑器里使用。
+
+要修改令牌，先用 `GET /api/v1/account/pat/{id}` 读取，改好其中的 `document`，再用 `PUT` 发回。
+密钥和到期时间不变。如果把读到的 `ETag` 放进 `If-Match`，而期间有人保存过，就会返回 `changed_meanwhile`。
+[角色](permissions.md#用-json-描述角色)也一样。
+
 ## 错误
 
 所有错误都是 JSON，一定有这两个字段：
@@ -80,6 +108,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 | `canceled` | 408 | 有人取消了传输。 | 否 |
 | `request_timeout` | 408 | 没有在规定时间内收到完整的请求体。 | 是 |
 | `conflict` | 409 | 当前的状态不允许这样做。 | 否 |
+| `changed_meanwhile` | 409 | 你读取之后有人保存过：`If-Match` 已经过期。 | 重新读取后 |
 | `already_exists` | 409 | 名称已被使用。 | 否 |
 | `already_running` | 409 | 已经有一个这样的任务在运行：`active_job_id`。 | 那个任务结束后 |
 | `needs_agent_upgrade` | 409 | agent 的版本太旧，不支持这个插件或任务：`missing`。 | 升级 agent 后 |

@@ -7,6 +7,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (tokens) **An access token can be limited to chosen projects.** It sees nothing
+  of the others and has no permission for the whole server. A token can also be
+  changed now, without a new secret. For now in the API: `POST
+  /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
+  /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
+  everywhere, as before. During a rolling update, a server of the version before
+  refuses limited tokens. See
+  [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
+- (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
+  /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
+  a document and what it would change, and `GET /api/v1/access/schema.json` helps an
+  editor. The activity log now names the permissions that a change adds and
+  removes.
 - (agents, web) **Stop an agent, or remove a host with its agent** (#608), in
   the menu of the host's page, or with `POST …/hosts/:hid/stop` and
   `…/remove`. It takes `hosts:manage`. A stopped agent stays stopped after a
@@ -40,6 +53,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (roles) The description and other permissions of the built-in role *Admin* can be
+  changed. Every change was refused, as if it lost `admin:*`.
 - (users) The last global admin can no longer be deleted or get another role,
   and a role can no longer lose `projects:settings` while a project has its
   admins through that role alone. Both answer 409 and change nothing.

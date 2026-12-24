@@ -76,6 +76,11 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 		{"token revoked", true, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodDelete, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"), "")
 		}, 4004, "access_ended"},
+		{"token limited to another project", true, func(t *testing.T, s *tunnelScene) {
+			must(t, s.changeAt.db.Projects().AddMember(t.Context(), s.agentAt.there.id, "u-member", "viewer"))
+			s.do(t, http.MethodPut, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"),
+				`{"version":1,"kind":"token","name":"n","projects":["there"],"permissions":["projects:read"]}`)
+		}, 4004, "access_ended"},
 		{"password set by an admin", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"password":"another-Passw0rd-9"}`)
 		}, 4004, "access_ended"},

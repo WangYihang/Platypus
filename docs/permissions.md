@@ -164,6 +164,30 @@ possible each minute, and each try is in the project's activity log.
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
 
+## Roles as JSON
+
+A role can be written as a document, to keep it in Git or to copy it to
+another server:
+
+```json
+{
+  "version": 1,
+  "kind": "role",
+  "slug": "deployer",
+  "name": "Deployer",
+  "is_global": false,
+  "is_project": true,
+  "permissions": ["files:*", "hosts:read", "projects:read"]
+}
+```
+
+`POST /api/v1/admin/roles` takes it for a new role and
+`PUT /api/v1/admin/roles/{slug}` for a change. The rules are those of the web UI:
+it takes `admin:roles`, and you cannot give a permission that you do not hold. How
+to check a document first, and what `files:*` means, is in the
+[API guide](api.md#tokens-for-chosen-projects). The document only allows: to
+forbid something, leave it out.
+
 ## Where they are described
 
 - Host notes, tags and the bulk actions: [hosts](hosts.md); who may

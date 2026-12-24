@@ -481,8 +481,10 @@ type Service struct {
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	ListPATs          *Op[ListPATsRequest, PATs]
-	GetPAT            *Op[PATRequest, storage.PAT]
+	GetPAT            *Op[PATRequest, PATRow]
 	RevokePAT         *Op[PATRequest, Done]
+	UpdatePAT         *Op[UpdatePATRequest, PATRow]
+	CheckAccess       *Op[CheckAccessRequest, AccessCheck]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
 	GetAccess         *Op[AccessRequest, Access]
 
@@ -612,6 +614,7 @@ func New(d Deps) *Service {
 
 	s.registerAuth()
 	s.registerAccountTokens()
+	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()

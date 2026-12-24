@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/accessdoc"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -24,6 +25,12 @@ type errorJSON = apierror.Body
 type deniedJSON struct {
 	apierror.Body
 	Permission string `json:"permission,omitempty"`
+}
+
+// problemsJSON is the 400 body for the document of a role or a token.
+type problemsJSON struct {
+	apierror.Body
+	Problems []accessdoc.Problem `json:"problems,omitempty"`
 }
 
 // incompatibleJSON is the 409 body of an install the agent cannot run
@@ -114,10 +121,13 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		position     *operations.UploadPosition
 		exists       *operations.UploadTargetExists
 		supervised   *operations.AgentSupervised
+		problems     *accessdoc.Problems
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
 		return deniedJSON{Body: b, Permission: string(authz.PermissionOf(err))}
+	case errors.As(err, &problems):
+		return problemsJSON{Body: b, Problems: problems.List}
 	case errors.As(err, &supervised):
 		return supervisedJSON{Body: b, Supervisor: supervised.Supervisor}
 	case errors.As(err, &incompatible):

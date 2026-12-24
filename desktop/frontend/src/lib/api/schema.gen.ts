@@ -12,6 +12,58 @@ export interface AcceptFileGroupRequest {
     state_hash: string;
 }
 
+export interface AccessCheckJSON {
+    /**
+     * Added and Removed are the permissions that change, for a new role or
+     * token all of them.
+     */
+    added: string[];
+    /**
+     * Document is what would be saved, with files:* and the like written
+     * out; absent while there are problems.
+     */
+    document?: Record<string, unknown>;
+    problems: AccessdocProblem[];
+    /** ProjectsAdded and ProjectsRemoved are slugs, or "all". */
+    projects_added: string[];
+    projects_removed: string[];
+    removed: string[];
+    warnings: AccessdocProblem[];
+}
+
+export interface AccessLevel {
+    change: string[];
+    kind: string;
+    view: string[];
+}
+
+export interface AccessLevelsJSON {
+    levels: AccessLevel[];
+    /** OneByOne are permissions that no level gives. */
+    one_by_one: string[];
+    /**
+     * Server are permissions for the whole server: only a global role
+     * gives them, and no token for chosen projects has them.
+     */
+    server: string[];
+    /** Unused permissions are in older roles and allow nothing. */
+    unused: string[];
+}
+
+export interface AccessdocProblem {
+    /** Code says what, for programs; Value is what it is about. */
+    code: string;
+    /** Line is the line in the text, from 1; 0 if it has none. */
+    line?: number;
+    /** Message says it in English. */
+    message: string;
+    /** Path is where, as a JSON pointer: /permissions/3. */
+    path: string;
+    /** Suggestion is what was probably meant. */
+    suggestion?: string;
+    value?: string;
+}
+
 export interface Account {
     /** AuthorizedKeys counts the account's keys that were kept. */
     authorized_keys: number;
@@ -39,7 +91,43 @@ export interface Account {
     warnings?: SshauditWarning[];
 }
 
+export interface AccountPATDetail {
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
+    expires_at: string;
+    last_used_at?: string;
+    last_used_ip?: string;
+    /**
+     * MCPClient is the AI client that last connected with the token over
+     * MCP: absent for an ordinary token, "" for one made for an AI agent
+     * that has not connected yet.
+     */
+    mcp_client?: string;
+    name: string;
+    projects?: string[];
+    revoked: boolean;
+    revoked_at?: string;
+    scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
+    token_id: string;
+}
+
 export interface AccountPATListItem {
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     description?: string;
     expires_at: string;
@@ -52,9 +140,15 @@ export interface AccountPATListItem {
      */
     mcp_client?: string;
     name: string;
+    projects?: string[];
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -1656,7 +1750,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -3970,9 +4064,15 @@ export interface IssueAccountPATRequest {
 }
 
 export interface IssueAccountPATResponse {
+    /**
+     * AllProjects: it works in every project of its owner; else only in
+     * Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     expires_at: string;
     name: string;
+    projects?: string[];
     scopes: string[];
     /** pat_<id>.<secret> */
     token: string;
@@ -4490,6 +4590,27 @@ export interface OperationsHostRef {
     name?: string;
 }
 
+export interface OperationsProblem {
+    /** CheckedAtUnix is when it was last seen. */
+    checked_at_unix: number;
+    /** Description and Remediation are those of the rule. */
+    description?: string;
+    detail?: string;
+    expected?: ProblemExpected;
+    first_seen_unix: number;
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    hostname: string;
+    item: string;
+    kind: "hardware" | "services" | "backups";
+    /** Name is what people call Item; empty when a host has only one. */
+    name?: string;
+    problem: string;
+    remediation?: string;
+    severity: "critical" | "high" | "medium" | "low" | "info";
+    title: string;
+}
+
 export interface PCI {
     address: string;
     class?: string;
@@ -4908,27 +5029,6 @@ export interface PrivateKey {
     uid?: number;
 }
 
-export interface Problem {
-    /** CheckedAtUnix is when it was last seen. */
-    checked_at_unix: number;
-    /** Description and Remediation are those of the rule. */
-    description?: string;
-    detail?: string;
-    expected?: ProblemExpected;
-    first_seen_unix: number;
-    /** HostID is empty for the problem on every host of the project. */
-    host_id?: string;
-    hostname: string;
-    item: string;
-    kind: "hardware" | "services" | "backups";
-    /** Name is what people call Item; empty when a host has only one. */
-    name?: string;
-    problem: string;
-    remediation?: string;
-    severity: "critical" | "high" | "medium" | "low" | "info";
-    title: string;
-}
-
 export interface ProblemCoverage {
     checked: number;
     /** Failed: the last attempt did not work, what is listed is of the one before. */
@@ -4956,7 +5056,15 @@ export interface Problems {
     hosts: number;
     kinds: Record<string, number>;
     next_cursor?: string;
-    problems: Problem[];
+    problems: OperationsProblem[];
+}
+
+export interface ProblemsJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    problems?: AccessdocProblem[];
 }
 
 export interface ProcessInfo {
@@ -5527,6 +5635,19 @@ export interface RoleChoice {
 export interface RoleDTO {
     created_at: string;
     description?: string;
+    is_builtin: boolean;
+    is_global: boolean;
+    is_project: boolean;
+    name: string;
+    permissions?: string[];
+    slug: string;
+    updated_at: string;
+}
+
+export interface RoleDetail {
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
     is_builtin: boolean;
     is_global: boolean;
     is_project: boolean;

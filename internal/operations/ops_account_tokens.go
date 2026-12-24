@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/accessdoc"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -34,6 +35,8 @@ type IssuePATRequest struct {
 	TTLSeconds  int      `json:"ttl_seconds"`
 	// MCP marks a token made for an AI agent.
 	MCP bool `json:"mcp"`
+	// Document describes the token in place of the fields above.
+	Document *accessdoc.Parsed `json:"-"`
 }
 
 func (*IssuePATRequest) scope() Scope { return Scope{} }
@@ -42,7 +45,7 @@ func (*IssuePATRequest) scope() Scope { return Scope{} }
 // server only here.
 type NewPAT struct {
 	Token string
-	PAT   *storage.PAT
+	PAT   *PATRow
 }
 
 // ListPATsRequest lists the caller's tokens.
@@ -54,7 +57,7 @@ func (*ListPATsRequest) scope() Scope { return Scope{} }
 
 // PATs are tokens of the caller.
 type PATs struct {
-	Tokens []*storage.PAT
+	Tokens []*PATRow
 }
 
 // PATRequest names one of the caller's tokens.
@@ -105,6 +108,9 @@ func (s *Service) registerAccountTokens() {
 	}, s.issuePAT)
 	s.ListPATs = define(s, Spec{Name: "list_pats", Action: authz.Authenticated}, s.listPATs)
 	s.GetPAT = define(s, Spec{Name: "get_pat", Action: authz.Authenticated}, s.getPAT)
+	s.UpdatePAT = define(s, Spec{
+		Name: "update_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.update"),
+	}, s.updatePAT)
 	s.RevokePAT = define(s, Spec{
 		Name: "revoke_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
@@ -143,19 +149,33 @@ func patTTL(seconds int) (time.Duration, error) {
 	return ttl, nil
 }
 
-func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
+// newPAT is the token that req asks for, and how long it works.
+func (s *Service) newPAT(ctx context.Context, c *Call, req *IssuePATRequest) (*storage.PAT, time.Duration, error) {
+	if req.Document != nil {
+		pat := &storage.PAT{Projects: storage.TokenProjects{All: true}}
+		if err := s.applyTokenDocument(ctx, c.Caller, pat, req.Document, true); err != nil {
+			return nil, 0, err
+		}
+		ttl, err := patTTL(req.Document.Document.ExpiresInDays * 24 * 60 * 60)
+		return pat, ttl, err
+	}
 	if req.Name == "" {
-		return nil, Errorf(apierror.CodeInvalidArgument, "name required")
+		return nil, 0, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
+		return nil, 0, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
 	scopes, err := patScopes(req.Scopes, held)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	ttl, err := patTTL(req.TTLSeconds)
+	return &storage.PAT{Name: req.Name, Description: req.Description, Scopes: scopes, Projects: storage.TokenProjects{All: true}}, ttl, err
+}
+
+func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
+	pat, ttl, err := s.newPAT(ctx, c, req)
 	if err != nil {
 		return nil, err
 	}
@@ -164,24 +184,26 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate pat", Err: err}
 	}
 	now := time.Now().UTC()
-	pat := &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: c.Caller.UserID,
-		Name: req.Name, Description: req.Description, Scopes: scopes,
-		CreatedAt: now, ExpiresAt: now.Add(ttl),
-		// Its scopes bind on REST as well as MCP.
-		ScopesEnforced: true,
-		Projects:       storage.TokenProjects{All: true},
-	}
+	pat.TokenID, pat.SecretHash, pat.UserID = id, hash, c.Caller.UserID
+	pat.CreatedAt, pat.ExpiresAt = now, now.Add(ttl)
+	pat.ScopesEnforced = true // on REST as well as MCP
 	if req.MCP {
 		pat.MCPClient = new(string)
 	}
 	c.setTarget("user_pat", id, id)
-	c.setMeta("name", req.Name)
-	c.setMeta("scopes", scopes)
+	c.setMeta("name", pat.Name)
+	c.setMeta("scopes", pat.Scopes)
+	if !pat.Projects.All {
+		c.setMeta("projects", pat.Projects.IDs)
+	}
 	if err := s.db.AuthTokens().CreatePAT(ctx, pat); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}
-	return &NewPAT{Token: plaintext, PAT: pat}, nil
+	rows, err := s.patRows(ctx, pat)
+	if err != nil {
+		return nil, err
+	}
+	return &NewPAT{Token: plaintext, PAT: rows[0]}, nil
 }
 
 func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (*PATs, error) {
@@ -189,12 +211,20 @@ func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pats", Err: err}
 	}
-	return &PATs{Tokens: pats}, nil
+	rows, err := s.patRows(ctx, pats...)
+	if err != nil {
+		return nil, err
+	}
+	return &PATs{Tokens: rows}, nil
 }
 
-func (s *Service) getPAT(_ context.Context, c *Call, _ *PATRequest) (*storage.PAT, error) {
+func (s *Service) getPAT(ctx context.Context, c *Call, _ *PATRequest) (*PATRow, error) {
 	pat, _ := c.Object.(*storage.PAT)
-	return pat, nil
+	rows, err := s.patRows(ctx, pat)
+	if err != nil {
+		return nil, err
+	}
+	return rows[0], nil
 }
 
 // revokePAT revokes one of the caller's tokens. Idempotent.

@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/accessdoc"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -48,22 +49,33 @@ type issueAccountPATRequest struct {
 // immediately (mirrors the `git remote add ... https://ghp_...`
 // experience).
 type issueAccountPATResponse struct {
-	TokenID   string    `json:"token_id"`
-	Token     string    `json:"token"` // pat_<id>.<secret>
-	Name      string    `json:"name"`
-	Scopes    []string  `json:"scopes"`
-	CreatedAt time.Time `json:"created_at"`
-	ExpiresAt time.Time `json:"expires_at"`
+	TokenID string   `json:"token_id"`
+	Token   string   `json:"token"` // pat_<id>.<secret>
+	Name    string   `json:"name"`
+	Scopes  []string `json:"scopes"`
+	// AllProjects: it works in every project of its owner; else only in
+	// Projects, by their slugs.
+	AllProjects bool      `json:"all_projects"`
+	Projects    []string  `json:"projects,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
 }
 
 // accountPATListItem is the redacted shape returned by List / Get.
 // SecretHash never leaves the storage layer; this struct couldn't
 // surface it even by accident.
 type accountPATListItem struct {
-	TokenID     string     `json:"token_id"`
-	Name        string     `json:"name"`
-	Description string     `json:"description,omitempty"`
-	Scopes      []string   `json:"scopes"`
+	TokenID     string   `json:"token_id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Scopes      []string `json:"scopes"`
+	// ScopesEnforced is false for an older token, whose scopes count over
+	// MCP only.
+	ScopesEnforced bool `json:"scopes_enforced"`
+	// AllProjects: the token works in every project of its owner; else
+	// only in Projects, by their slugs.
+	AllProjects bool       `json:"all_projects"`
+	Projects    []string   `json:"projects,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	ExpiresAt   time.Time  `json:"expires_at"`
 	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
@@ -76,19 +88,32 @@ type accountPATListItem struct {
 	MCPClient *string `json:"mcp_client,omitempty"`
 }
 
-func toAccountPATListItem(p *storage.PAT) accountPATListItem {
+// accountPATDetail is one token, also as the document that PUT takes.
+type accountPATDetail struct {
+	accountPATListItem
+	Document accessdoc.Document `json:"document" swaggertype:"object"`
+}
+
+func toAccountPATDetail(p *operations.PATRow) accountPATDetail {
+	return accountPATDetail{accountPATListItem: toAccountPATListItem(p), Document: p.Document()}
+}
+
+func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 	return accountPATListItem{
-		TokenID:     p.TokenID,
-		Name:        p.Name,
-		Description: p.Description,
-		Scopes:      p.Scopes,
-		CreatedAt:   p.CreatedAt,
-		ExpiresAt:   p.ExpiresAt,
-		LastUsedAt:  p.LastUsedAt,
-		LastUsedIP:  p.LastUsedIP,
-		Revoked:     p.Revoked,
-		RevokedAt:   p.RevokedAt,
-		MCPClient:   p.MCPClient,
+		TokenID:        p.TokenID,
+		Name:           p.Name,
+		Description:    p.Description,
+		Scopes:         p.Scopes,
+		ScopesEnforced: p.ScopesEnforced,
+		AllProjects:    p.Projects.All,
+		Projects:       p.ProjectSlugs,
+		CreatedAt:      p.CreatedAt,
+		ExpiresAt:      p.ExpiresAt,
+		LastUsedAt:     p.LastUsedAt,
+		LastUsedIP:     p.LastUsedIP,
+		Revoked:        p.Revoked,
+		RevokedAt:      p.RevokedAt,
+		MCPClient:      p.MCPClient,
 	}
 }
 
@@ -102,37 +127,44 @@ func toAccountPATListItem(p *storage.PAT) accountPATListItem {
 // @Description permissions the caller holds; without any it gets all of them. ttl_seconds
 // @Description is 90 days by default and at most a year. Needs a signed-in session: a
 // @Description token cannot create another one.
+// @Description
+// @Description The body can also be a document of kind token, which can limit it to chosen
+// @Description projects: see /api/v1/access/schema.json. A mistake in it is answered with
+// @Description problems.
 // @ID          issue_pat
 // @Tags        account
 // @Accept      json
 // @Produce     json
 // @Param       body body issueAccountPATRequest true "The token"
 // @Success     201 {object} issueAccountPATResponse
-// @Failure     400 {object} errorJSON "no name, or ttl_seconds too short"
+// @Failure     400 {object} problemsJSON "no name, ttl_seconds too short, or problems in the document"
 // @Failure     403 {object} deniedJSON "a scope the caller does not hold, or not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat [post]
 func (h *AccountPATHandler) Issue(c *gin.Context) {
 	caller := restCaller(c)
 	var req issueAccountPATRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
+	doc, err := readAccessBody(c, accessdoc.KindToken, &req)
+	if err != nil {
 		writeUnparsed(c, h.ops.IssuePAT.Check(c.Request.Context(), caller, nil), "invalid body")
 		return
 	}
 	res, err := h.ops.IssuePAT.Do(c.Request.Context(), caller, &operations.IssuePATRequest{
-		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds, MCP: req.MCP,
+		Name: req.Name, Description: req.Description, Scopes: req.Scopes, TTLSeconds: req.TTLSeconds, MCP: req.MCP, Document: doc,
 	})
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, issueAccountPATResponse{
-		TokenID:   res.PAT.TokenID,
-		Token:     res.Token,
-		Name:      res.PAT.Name,
-		Scopes:    res.PAT.Scopes,
-		CreatedAt: res.PAT.CreatedAt,
-		ExpiresAt: res.PAT.ExpiresAt,
+		TokenID:     res.PAT.TokenID,
+		Token:       res.Token,
+		Name:        res.PAT.Name,
+		Scopes:      res.PAT.Scopes,
+		AllProjects: res.PAT.Projects.All,
+		Projects:    res.PAT.ProjectSlugs,
+		CreatedAt:   res.PAT.CreatedAt,
+		ExpiresAt:   res.PAT.ExpiresAt,
 	})
 }
 
@@ -166,11 +198,13 @@ func (h *AccountPATHandler) List(c *gin.Context) {
 // tokens; anyone else's is "not found".
 //
 // @Summary     Get one of your personal access tokens
+// @Description Its document is what a change starts from; the ETag says which state of it.
 // @ID          get_pat
 // @Tags        account
 // @Produce     json
 // @Param       tid path string true "Token ID"
-// @Success     200 {object} accountPATListItem
+// @Success     200 {object} accountPATDetail
+// @Header      200 {string} ETag "for If-Match"
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat/{tid} [get]
@@ -180,7 +214,46 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, toAccountPATListItem(pat))
+	c.Header("ETag", pat.ETag())
+	c.JSON(http.StatusOK, toAccountPATDetail(pat))
+}
+
+// Update handles PUT /api/v1/account/pat/:tid.
+//
+// @Summary     Change one of your personal access tokens
+// @Description The body is a document of kind token (/api/v1/access/schema.json), without
+// @Description expires_in_days: the token keeps its secret and its end. What it has open is
+// @Description checked again at once. Needs a signed-in session.
+// @ID          update_pat
+// @Tags        account
+// @Accept      json
+// @Produce     json
+// @Param       tid path string true "Token ID"
+// @Param       If-Match header string false "ETag of the token the change was made from"
+// @Param       body body object true "The document"
+// @Success     200 {object} accountPATDetail
+// @Header      200 {string} ETag "for If-Match"
+// @Failure     400 {object} problemsJSON "problems in the document"
+// @Failure     403 {object} deniedJSON "not a session"
+// @Failure     404 {object} errorJSON "no such token of the caller"
+// @Failure     409 {object} errorJSON "changed_meanwhile, or the token is revoked or expired"
+// @Security    BearerAuth
+// @Router      /api/v1/account/pat/{tid} [put]
+func (h *AccountPATHandler) Update(c *gin.Context) {
+	req := &operations.UpdatePATRequest{TokenID: c.Param("tid"), IfMatch: ifMatch(c)}
+	body, err := c.GetRawData()
+	if err != nil {
+		writeUnparsed(c, h.ops.UpdatePAT.Check(c.Request.Context(), restCaller(c), req), "invalid body")
+		return
+	}
+	req.Document = operations.ParseAccessDocument(body, accessdoc.KindToken)
+	pat, err := h.ops.UpdatePAT.Do(c.Request.Context(), restCaller(c), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.Header("ETag", pat.ETag())
+	c.JSON(http.StatusOK, toAccountPATDetail(pat))
 }
 
 // ListMyPermissions handles GET /api/v1/account/permissions: every
@@ -270,8 +343,7 @@ func (h *AccountPATHandler) Revoke(c *gin.Context) {
 
 // RegisterV1AccountPATRoutes mounts the user-self PAT routes and the
 // /api/v1/account/permissions and /access reflectors behind RequireAuth. The
-// operations enforce "browser session only" on POST and DELETE, and
-// ownership on GET and DELETE.
+// operations enforce "browser session only" on changes, and ownership.
 func RegisterV1AccountPATRoutes(engine *gin.Engine, h *AccountPATHandler, rbac *RBAC) {
 	auth := engine.Group("/api/v1/account").Use(rbac.RequireAuth())
 	auth.GET("/permissions", h.ListMyPermissions)
@@ -282,6 +354,7 @@ func RegisterV1AccountPATRoutes(engine *gin.Engine, h *AccountPATHandler, rbac *
 		g.POST("", h.Issue)
 		g.GET("", h.List)
 		g.GET("/:tid", h.Get)
+		g.PUT("/:tid", h.Update)
 		g.DELETE("/:tid", h.Revoke)
 	}
 }

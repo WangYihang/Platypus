@@ -208,6 +208,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	enrollPresetsH := api.NewEnrollmentPresetsHandler(db, dist)
 	projectSecretsH := api.NewProjectSecretsHandler(db)
 	accountPATH := api.NewAccountPATHandler(db, tokenVerifier)
+	accessDocumentsH := api.NewAccessDocumentsHandler(db)
 	adminRolesH := api.NewAdminRolesHandler(db).WithRoleChangeHook(tokenVerifier.InvalidateRole)
 
 	// /api/v1/install/<token> and /v1/manifest/* now live on the same
@@ -319,6 +320,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)
 	api.RegisterV1ProjectSecretRoutes(rest, projectSecretsH, rbac)
 	api.RegisterV1AccountPATRoutes(rest, accountPATH, rbac)
+	api.RegisterV1AccessDocumentRoutes(rest, accessDocumentsH, rbac)
 	api.RegisterV1AdminRolesRoutes(rest, adminRolesH, rbac)
 	api.RegisterV1InstallTokenRoutes(rest, installH, rbac)
 	api.RegisterV1SystemPluginsRoutes(rest, api.NewSystemPluginsHandler(systemBundle), rbac)
