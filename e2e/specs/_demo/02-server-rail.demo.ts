@@ -56,11 +56,11 @@ test("walk: switch between two servers from the rail", async ({ page }) => {
     await pause(page, 700);
 
     await caption(page, "Ctrl+1 jumps back to the first server.", 1100);
-    await page.keyboard.press("Control+1");
+    await page.keyboard.press("Alt+1");
     await pause(page, 900);
 
     await caption(page, "Ctrl+2 returns to Mirror — no extra clicks.", 1100);
-    await page.keyboard.press("Control+2");
+    await page.keyboard.press("Alt+2");
     await pause(page, 900);
 
     await caption(
