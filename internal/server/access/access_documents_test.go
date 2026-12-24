@@ -160,6 +160,21 @@ func TestBrokenDocuments(t *testing.T) {
 	}
 }
 
+// PATCH takes single fields; a document there would lose what it limits.
+func TestPatchTakesNoDocument(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	s.role(t, "deployer", "hosts:read")
+	const path = "/api/v1/admin/roles/deployer"
+	limited := strings.Replace(roleText("deployer", `["files:read"]`), `}`, `,"hosts":{"tags":["role=web"]}}`, 1)
+	if w := s.do(http.MethodPatch, path, root, limited); w.Code != http.StatusBadRequest {
+		t.Errorf("a document: %d %s", w.Code, w.Body)
+	}
+	if w := s.do(http.MethodPatch, path, root, `{"permissions":["files:write"]}`); w.Code != http.StatusOK {
+		t.Errorf("a field: %d %s", w.Code, w.Body)
+	}
+}
+
 func roleText(slug, permissions string) string {
 	return `{"version":1,"kind":"role","slug":"` + slug + `","name":"` + slug + `","is_global":true,"is_project":true,"permissions":` + permissions + `}`
 }

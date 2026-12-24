@@ -263,8 +263,13 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Router      /api/v1/admin/roles/{slug} [patch]
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	var req updateRoleRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "invalid body")
+	doc, err := readAccessBody(c, accessdoc.KindRole, &req)
+	if err != nil || doc != nil {
+		msg := "invalid body"
+		if doc != nil { // read as fields, its limits would be ignored
+			msg = "a document replaces the role: send it with PUT"
+		}
+		writeUnparsed(c, h.ops.UpdateRole.Check(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{Slug: c.Param("slug")}), "%s", msg)
 		return
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
