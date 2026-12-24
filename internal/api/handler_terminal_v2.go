@@ -117,10 +117,12 @@ type termResize struct {
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       shell query string false "The shell, such as /bin/zsh; without it the usual one of the host"
+// @Param       container query string false "The full ID or the name of a Docker or Podman container of the host: the shell, bash or else sh, runs in it"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
-// @Failure     400 {object} errorJSON "not a WebSocket, or a shell name that cannot be one"
+// @Failure     400 {object} errorJSON "not a WebSocket, or a name of a shell or container that cannot be one"
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
-// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline, or no such container on the host"
+// @Failure     409 {object} errorJSON "several containers have the name, or Kubernetes runs it"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/terminal/ws [get]
 func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
@@ -129,6 +131,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 		term, err := ops.OpenTerminal.Do(c.Request.Context(), caller, &operations.TerminalRequest{
 			HostTarget: restAgentTarget(c),
 			Shell:      c.Query("shell"),
+			Container:  c.Query("container"),
 		})
 		if err != nil {
 			writeError(c, err)
@@ -180,6 +183,7 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			HostID:    term.Host.ID,
 			ProjectID: term.Host.ProjectID,
 			UserID:    caller.UserID,
+			Title:     term.RecordingTitle(),
 			// Shell is filled in once runV2Terminal knows which shell
 			// of term.Shells the agent actually started.
 			StartedAt: time.Now().UTC(),
@@ -288,6 +292,9 @@ func truncateCloseReason(s string) string {
 // openTerminalShell opens the PTY on the agent with the first shell of
 // term.Shells it can start, reading each candidate's open ack.
 func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, rows uint32) (io.ReadWriteCloser, string, error) {
+	if term.Container != nil {
+		return openContainerShell(ctx, term, cols, rows)
+	}
 	return openShellWithFallback(term.Shells, func(sh string) (io.ReadWriteCloser, string, error) {
 		st, oerr := term.OpenShell(ctx, &v2pb.ProcessOpenRequest{
 			Command: sh,
@@ -298,13 +305,19 @@ func openTerminalShell(ctx context.Context, term *operations.Terminal, cols, row
 		if oerr != nil {
 			return nil, "", &linkLostError{oerr}
 		}
-		var ack v2pb.ProcessOpenResponse
-		if rerr := link.ReadFrame(st, &ack); rerr != nil {
-			_ = st.Close()
-			return nil, "", &linkLostError{rerr}
-		}
-		return st, ack.Error, nil
+		return awaitProcess(st)
 	})
+}
+
+// awaitProcess reads the agent's answer to the open of a process: its error,
+// if the process did not start. If the link broke, st is closed.
+func awaitProcess(st io.ReadWriteCloser) (io.ReadWriteCloser, string, error) {
+	var ack v2pb.ProcessOpenResponse
+	if err := link.ReadFrame(st, &ack); err != nil {
+		_ = st.Close()
+		return nil, "", &linkLostError{err}
+	}
+	return st, ack.Error, nil
 }
 
 // closeOnDrainExpiry closes a long-lived terminal with the moved

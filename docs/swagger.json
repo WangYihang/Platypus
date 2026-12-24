@@ -7095,6 +7095,12 @@
                         "description": "The shell, such as /bin/zsh; without it the usual one of the host",
                         "name": "shell",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The full ID or the name of a Docker or Podman container of the host: the shell, bash or else sh, runs in it",
+                        "name": "container",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -7102,7 +7108,7 @@
                         "description": "never: it answers 101 and becomes the WebSocket"
                     },
                     "400": {
-                        "description": "not a WebSocket, or a shell name that cannot be one",
+                        "description": "not a WebSocket, or a name of a shell or container that cannot be one",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -7114,7 +7120,13 @@
                         }
                     },
                     "404": {
-                        "description": "no such agent in the project, or it is offline",
+                        "description": "no such agent in the project, or it is offline, or no such container on the host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "several containers have the name, or Kubernetes runs it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

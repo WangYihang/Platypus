@@ -34,6 +34,11 @@ describe("a shell that could not start (#500)", () => {
         });
     });
 
+    it("names the container that has none", () => {
+        reportTerminalEnd("shell_failed: the container has no shell", { host: { id: "h1" }, shell: "", container: { name: "whoami" } });
+        expect(toastError).toHaveBeenCalledWith("No terminal in whoami", expect.objectContaining({ description: expect.stringContaining("no shell") }));
+    });
+
     it("does nothing for an ordinary close", () => {
         rememberShell("h1", "/bin/zsh");
         reportTerminalEnd("", { host: { id: "h1" }, shell: "/bin/zsh" });

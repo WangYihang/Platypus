@@ -135,6 +135,8 @@
             "logs": "日志",
             "more": "{{name}} 的操作",
             "logsOf": "{{name}} 的日志",
+            "terminalOf": "在 {{name}} 里打开终端",
+            "notRunning": "容器没有运行",
             "started": "已启动 {{name}}",
             "stopped": "已停止 {{name}}",
             "restarted": "已重启 {{name}}",

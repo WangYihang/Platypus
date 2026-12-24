@@ -42,7 +42,7 @@ for await (const result of task.results()) {
 | `task`, `tasks` | A task from before; all of them |
 | `task.results`, `cancel`, `retry` | The result of each host as it comes; stop it; again where it failed |
 | `host.exec` | Runs a command and waits for it |
-| `host.terminal` | A shell for a program that answers questions |
+| `host.terminal` | A shell for a program that answers questions; `{ container: "shop-web" }` starts it in a container |
 | `host.upload`, `download` | Copy a file |
 | `host.files`, `readFile` | A directory; the contents of a small file |
 | `alerts`, `acknowledge`, `problems` | What needs attention |

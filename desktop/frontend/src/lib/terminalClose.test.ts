@@ -42,6 +42,10 @@ describe("shell failures (#500)", () => {
         expect(terminalClosedMessage(reason)).toContain("the shell could not start: spawn_pty");
     });
 
+    it("explains a container without a shell", () => {
+        expect(shellFailure("shell_failed: the container has no shell")).toContain("neither bash nor sh");
+    });
+
     it("is null for any other close", () => {
         expect(shellFailure("")).toBeNull();
         expect(shellFailure(undefined)).toBeNull();

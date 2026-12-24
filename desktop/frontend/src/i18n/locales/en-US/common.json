@@ -565,6 +565,13 @@
     "loadMoreFailed": "load more: {{error}}",
     "tooManyServers": "Reached {{n}}-server limit",
     "ownPageOnly": "the server accepts terminals only from its own web page. Open {{server}} in a browser to use one",
+    "containerShell": {
+        "noShell": "The container has no shell: neither bash nor sh. Such images hold only one program. Its log still works.",
+        "notThisShell": "The container does not have this shell.",
+        "notRunning": "The container is stopped or paused. Start it first.",
+        "gone": "The container is gone. Collect the containers again.",
+        "noAnswer": "The container did not start a shell within 30 seconds."
+    },
     "terminalClosed": {
         "moved": "connection moved: the server is restarting for an upgrade. Reopen the terminal to continue.",
         "shellFailed": "the shell could not start: {{error}}",

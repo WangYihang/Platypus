@@ -16,7 +16,7 @@ interface Step {
 }
 interface Case {
     name: string;
-    args?: { shell?: string };
+    args?: { shell?: string; container?: string };
     client: { write?: string; times?: number; resize?: [number, number]; read?: string }[];
     server?: Step[];
     refuse?: { status: number; body: object };
@@ -135,5 +135,5 @@ test("close ends it, and then nothing can be written", async (t) => {
 });
 
 test("no terminal past a transport of your own", async () => {
-    await assert.rejects(new Fake().client.openTerminal("a1", undefined), /transport of its own/);
+    await assert.rejects(new Fake().client.openTerminal("a1", {}), /transport of its own/);
 });

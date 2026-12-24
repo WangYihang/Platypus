@@ -673,20 +673,22 @@ function wsURL(path: string): string {
 }
 
 // terminalWsPath is the terminal endpoint for an agent; shell "" (the
-// default) sends no ?shell= so the server picks the host's default.
-export function terminalWsPath(projectID: string, sessionHash: string, shell = ""): string {
+// default) sends no ?shell= so the server picks the usual one. container is
+// the ID of the container to run it in, "" the host itself.
+export function terminalWsPath(projectID: string, sessionHash: string, shell = "", container = ""): string {
     const path =
         "/api/v1/projects/" + encodeURIComponent(projectID) +
         "/agents/" + encodeURIComponent(sessionHash) + "/terminal/ws";
-    return shell ? path + "?shell=" + encodeURIComponent(shell) : path;
+    const query = Object.entries({ shell, container }).flatMap(([name, value]) => (value ? `${name}=${encodeURIComponent(value)}` : []));
+    return query.length ? `${path}?${query.join("&")}` : path;
 }
 
-export async function OpenTerminal(projectID: string, sessionHash: string, shell = ""): Promise<string> {
+export async function OpenTerminal(projectID: string, sessionHash: string, shell = "", container = ""): Promise<string> {
     const termID = `t${++termSeq}`;
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
     const ws = new WebSocket(
-        wsURL(terminalWsPath(projectID, sessionHash, shell)),
+        wsURL(terminalWsPath(projectID, sessionHash, shell, container)),
         ["tty", "Bearer." + session.sessionToken],
     );
     ws.binaryType = "arraybuffer";

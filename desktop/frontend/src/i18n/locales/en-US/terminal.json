@@ -67,6 +67,7 @@
         "unreadable": "{{file}} cannot be read"
     },
     "ended": {
+        "container": "No terminal in {{name}}",
         "reconnected": "Terminal closed: the agent on {{host}} connected again",
         "reconnectedWhy": "Its new connection replaced the one this terminal used. If this repeats, two agents with the same identity are running: stop one of them, or enroll a copied machine again.",
         "lost": "Terminal closed: the connection to {{host}} was lost",

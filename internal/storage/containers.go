@@ -221,6 +221,15 @@ func (r *ContainersRepo) Find(ctx context.Context, hostID, id string) (*Containe
 	return c, err
 }
 
+// IDsByName returns the IDs of the host's containers with this name.
+func (r *ContainersRepo) IDsByName(ctx context.Context, hostID, name string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT container_id FROM "+containerTable+" WHERE host_id = ? AND name = ? ORDER BY seq", hostID, name)
+	if err != nil {
+		return nil, err
+	}
+	return scanStrings(rows)
+}
+
 func scanContainer(row rowScanner) (*Container, error) {
 	var c Container
 	var details string

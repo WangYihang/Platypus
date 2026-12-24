@@ -32,6 +32,9 @@ The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
 
+In a container of the host, [the button in the list of containers](inventory/software.md#container-terminal)
+opens the shell.
+
 ## How long a terminal stays open
 
 As long as you like, also in a tab in the background. It ends when you close it, sign

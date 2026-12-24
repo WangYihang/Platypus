@@ -329,14 +329,14 @@ describe("the shell of a terminal (#500)", () => {
     it("asks for none by default, and remembers a picked one once it started", async () => {
         renderDock();
         open();
-        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", ""));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "", ""));
         act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), shell: "/bin/zsh" }));
-        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "/bin/zsh"));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "/bin/zsh", ""));
         expect(rememberedShell("h1")).toBe("");
         await started("t2", "/bin/zsh");
         expect(rememberedShell("h1")).toBe("/bin/zsh");
         open();
-        await waitFor(() => expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "a1", "/bin/zsh"));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "a1", "/bin/zsh", ""));
     });
 
     it("forgets a remembered shell the host no longer has", async () => {

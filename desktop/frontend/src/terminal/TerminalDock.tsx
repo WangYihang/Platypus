@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Maximize2, Minimize2, TerminalSquare, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Container, Maximize2, Minimize2, TerminalSquare, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import {
     type KeyboardEvent as ReactKeyboardEvent,
@@ -270,7 +270,7 @@ function DockTabs({
                                 onClick={() => activate(s.id)}
                                 className="rounded-none px-2 data-[state=active]:bg-transparent"
                             >
-                                <TerminalSquare />
+                                {s.container ? <Container /> : <TerminalSquare />}
                                 {s.label}
                                 {s.startedShell && (
                                     <span
@@ -317,6 +317,7 @@ function DockTabs({
                                 projectID={s.projectID}
                                 sessionHash={s.host.agent_id ?? ""}
                                 shell={s.shell}
+                                container={s.container?.id}
                                 focus={open && s.id === activeID ? focus : 0}
                                 onShellStarted={(shell) => setStartedShell(s.id, shell)}
                                 onClose={(reason) => {

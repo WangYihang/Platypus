@@ -32,6 +32,9 @@ type TerminalRequest struct {
 	// verbatim, validated by validateShell; it is not resolved against
 	// what the host has, so a wrong path fails the open.
 	Shell string `json:"shell,omitempty"`
+	// Container is the ID or the name of a container of the host, in which
+	// the shell then runs.
+	Container string `json:"container,omitempty"`
 }
 
 func (r *TerminalRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -45,6 +48,8 @@ type Terminal struct {
 	// caller named a shell, otherwise the host's per-OS fallback chain
 	// (bash then sh, and so on). OpenShell tries them in order.
 	Shells []string
+	// Container is where the shell runs; nil is the host itself.
+	Container *storage.Container
 	hostLink
 	caller Caller
 	opened time.Time
@@ -89,7 +94,7 @@ func (t *Terminal) row(action string) activity.Input {
 }
 
 // OpenShell opens the agent's process stream (a PTY running req), which
-// ends with ctx. It is the only stream a terminal opens.
+// ends with ctx. A terminal opens no other stream.
 func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) (io.ReadWriteCloser, error) {
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
@@ -137,8 +142,15 @@ func (t *Terminal) Closed(runErr error) {
 	dur := time.Since(t.opened).Milliseconds()
 	in := t.row("shell.close")
 	in.DurationMs = &dur
+	meta := map[string]any{}
 	if t.shell != "" {
-		in.Meta = map[string]any{"shell": t.shell, "recorded": t.recording != "", "recording_id": t.recording}
+		meta["shell"], meta["recorded"], meta["recording_id"] = t.shell, t.recording != "", t.recording
+	}
+	if ct := t.Container; ct != nil {
+		meta["container"], meta["container_id"], meta["image"], meta["runtime"] = ct.Name, ct.ID, ct.Image, ct.Runtime
+	}
+	if len(meta) > 0 {
+		in.Meta = meta
 	}
 	if runErr != nil && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, io.EOF) {
 		in.Outcome = storage.OutcomeError
@@ -154,12 +166,8 @@ func (s *Service) registerTerminal() {
 	}, s.openTerminal)
 }
 
-func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest) (*Terminal, error) {
+func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalRequest) (*Terminal, error) {
 	agentID, err := needAgent(c)
-	if err != nil {
-		return nil, err
-	}
-	shells, err := resolveShells(req.Shell, c.Host.OS)
 	if err != nil {
 		return nil, err
 	}
@@ -170,11 +178,24 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 	if !ok {
 		return nil, Errorf(apierror.CodeOffline, "agent %s not connected", agentID)
 	}
+	shells, err := resolveShells(req.Shell, c.Host.OS)
+	if err != nil {
+		return nil, err
+	}
+	var container *storage.Container
+	if req.Container != "" {
+		if container, err = s.terminalContainer(ctx, c, req.Container); err != nil {
+			return nil, err
+		}
+		if req.Shell == "" {
+			shells = []string{"bash", "sh"}
+		}
+	}
 	// The shell.open audit row records the shell the caller asked for,
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS
