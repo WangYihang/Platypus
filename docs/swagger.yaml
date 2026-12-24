@@ -10998,6 +10998,12 @@ definitions:
         type: string
       name:
         type: string
+      permission_use:
+        allOf:
+        - $ref: '#/definitions/internal_api.permissionUseJSON'
+        description: |-
+          PermissionUse is how the token used its permissions; only in the
+          answer of GET.
       projects:
         items:
           type: string
@@ -12960,6 +12966,40 @@ definitions:
     - resource
     - slug
     type: object
+  internal_api.permissionUseItem:
+    properties:
+      permission:
+        type: string
+      refused:
+        description: Refused is how many calls failed for that.
+        type: integer
+      refused_at:
+        description: |-
+          RefusedAt is when a call last failed because this permission was
+          missing, in the token or in the role of its owner.
+        type: string
+      used_at:
+        type: string
+    required:
+    - permission
+    - refused
+    type: object
+  internal_api.permissionUseJSON:
+    properties:
+      permissions:
+        description: Permissions has those that were used or refused since then.
+        items:
+          $ref: '#/definitions/internal_api.permissionUseItem'
+        type: array
+      since:
+        description: |-
+          Since is from when on this is known: nothing says what the token did
+          before.
+        type: string
+    required:
+    - permissions
+    - since
+    type: object
   internal_api.pluginCompatJSON:
     properties:
       agent_support:
@@ -14811,8 +14851,9 @@ paths:
       tags:
       - account
     get:
-      description: Its document is what a change starts from; the ETag says which
-        state of it.
+      description: |-
+        Its document is what a change starts from; the ETag says which state of it.
+        permission_use says when it last used each permission, and which it lacked.
       operationId: get_pat
       parameters:
       - description: Token ID

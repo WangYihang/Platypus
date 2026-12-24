@@ -320,7 +320,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Its document is what a change starts from; the ETag says which state of it.",
+                "description": "Its document is what a change starts from; the ETag says which state of it.\npermission_use says when it last used each permission, and which it lacked.",
                 "produces": [
                     "application/json"
                 ],
@@ -36539,6 +36539,14 @@
                 "name": {
                     "type": "string"
                 },
+                "permission_use": {
+                    "description": "PermissionUse is how the token used its permissions; only in the\nanswer of GET.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.permissionUseJSON"
+                        }
+                    ]
+                },
                 "projects": {
                     "type": "array",
                     "items": {
@@ -39140,6 +39148,49 @@
                     "type": "string"
                 },
                 "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseItem": {
+            "type": "object",
+            "required": [
+                "permission",
+                "refused"
+            ],
+            "properties": {
+                "permission": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused is how many calls failed for that.",
+                    "type": "integer"
+                },
+                "refused_at": {
+                    "description": "RefusedAt is when a call last failed because this permission was\nmissing, in the token or in the role of its owner.",
+                    "type": "string"
+                },
+                "used_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseJSON": {
+            "type": "object",
+            "required": [
+                "permissions",
+                "since"
+            ],
+            "properties": {
+                "permissions": {
+                    "description": "Permissions has those that were used or refused since then.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.permissionUseItem"
+                    }
+                },
+                "since": {
+                    "description": "Since is from when on this is known: nothing says what the token did\nbefore.",
                     "type": "string"
                 }
             }

@@ -322,6 +322,46 @@ describe("changing a token", () => {
         api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document }, etag: '"1"' });
     });
 
+    it("says what it used and lacked, and takes off what it never used", async () => {
+        const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+        const permissions = ["files:read", "hosts:annotate", "hosts:read"];
+        const permission_use = {
+            since: ago(40),
+            permissions: [
+                { permission: "hosts:exec", refused_at: ago(1), refused: 4 },
+                { permission: "hosts:read", used_at: ago(0), refused_at: ago(2), refused: 9 },
+            ],
+        };
+        const answer = (since: string) => ({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions }, permission_use: { ...permission_use, since } }, etag: '"1"' });
+        api.getTokenDocument.mockResolvedValue(answer(ago(40)));
+        const user = open("/account/tokens/pat_a");
+        const lines = within(await screen.findByRole("list", { name: "What it uses" })).getAllByRole("listitem");
+        expect(lines.map((l) => l.textContent)).toEqual([
+            expect.stringMatching(/^Run commands hosts:execRefused 4 times, last .*The token does not have it$/),
+            expect.stringMatching(/files:readNever used$/),
+            expect.stringMatching(/hosts:annotateNever used$/),
+            expect.stringMatching(/hosts:readUsed [^9]*$/),
+        ]);
+        expect(screen.getByText("It never used 2 of its permissions.")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Take them off" }));
+        expect(screen.queryByText(/It never used/)).toBeNull();
+        await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        const saved = JSON.parse(api.changeToken.mock.calls[0]![1] as string) as { permissions: string[] };
+        expect(saved.permissions).toEqual(["hosts:read"]);
+    });
+
+    it("advises nothing before it has watched long enough", async () => {
+        const permission_use = { since: new Date().toISOString(), permissions: [{ permission: "hosts:read", used_at: new Date().toISOString(), refused: 0 }] };
+        api.getTokenDocument.mockResolvedValue({
+            value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions: ["files:read", "hosts:read"] }, permission_use },
+            etag: '"1"',
+        });
+        open("/account/tokens/pat_a");
+        expect(await screen.findByText("Never used")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /Take/ })).toBeNull();
+    });
+
     it("shows what changes, and what the server warns of", async () => {
         api.checkAccess.mockResolvedValue({
             ...NOTHING,

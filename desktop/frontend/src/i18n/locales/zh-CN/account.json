@@ -87,7 +87,19 @@
             "add": "添加",
             "only": "只能从 {{addresses}} 使用"
         },
-        "olderAll": "旧令牌：你能做的事，它都能做。"
+        "olderAll": "旧令牌：你能做的事，它都能做。",
+        "use": {
+            "title": "使用情况",
+            "since": "从 {{date}} 开始统计",
+            "never": "从未使用",
+            "used": "<time/>用过",
+            "refused_other": "被拒绝 {{count}} 次，最近一次是<time/>",
+            "lacks": "令牌没有这个权限",
+            "unused_other": "有 {{count}} 个权限从未用过。",
+            "takeOff_other": "去掉",
+            "all": "显示全部 {{count}} 个",
+            "fewer": "收起"
+        }
     },
     "agents": {
         "server": {

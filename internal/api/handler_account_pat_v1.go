@@ -97,6 +97,45 @@ type accountPATListItem struct {
 type accountPATDetail struct {
 	accountPATListItem
 	Document accessdoc.Document `json:"document" swaggertype:"object"`
+	// PermissionUse is how the token used its permissions; only in the
+	// answer of GET.
+	PermissionUse *permissionUseJSON `json:"permission_use,omitempty"`
+}
+
+// permissionUseJSON says which permissions a token used and which it lacked.
+// What another replica of the server knows is up to a minute late.
+type permissionUseJSON struct {
+	// Since is from when on this is known: nothing says what the token did
+	// before.
+	Since time.Time `json:"since"`
+	// Permissions has those that were used or refused since then.
+	Permissions []permissionUseItem `json:"permissions"`
+}
+
+type permissionUseItem struct {
+	Permission string     `json:"permission"`
+	UsedAt     *time.Time `json:"used_at,omitempty"`
+	// RefusedAt is when a call last failed because this permission was
+	// missing, in the token or in the role of its owner.
+	RefusedAt *time.Time `json:"refused_at,omitempty"`
+	// Refused is how many calls failed for that.
+	Refused int64 `json:"refused"`
+}
+
+// timeOrNil leaves a zero time out of the JSON.
+func timeOrNil(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
+func toPermissionUseJSON(p *operations.PATDetail) *permissionUseJSON {
+	out := &permissionUseJSON{Since: p.UsesSince, Permissions: make([]permissionUseItem, len(p.Uses))}
+	for i, u := range p.Uses {
+		out.Permissions[i] = permissionUseItem{Permission: u.Permission, UsedAt: timeOrNil(u.UsedAt), RefusedAt: timeOrNil(u.RefusedAt), Refused: u.Refused}
+	}
+	return out
 }
 
 func toAccountPATDetail(p *operations.PATRow) accountPATDetail {
@@ -210,6 +249,7 @@ func (h *AccountPATHandler) List(c *gin.Context) {
 //
 // @Summary     Get one of your personal access tokens
 // @Description Its document is what a change starts from; the ETag says which state of it.
+// @Description permission_use says when it last used each permission, and which it lacked.
 // @ID          get_pat
 // @Tags        account
 // @Produce     json
@@ -226,7 +266,9 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 		return
 	}
 	c.Header("ETag", pat.ETag())
-	c.JSON(http.StatusOK, toAccountPATDetail(pat))
+	out := toAccountPATDetail(pat.PATRow)
+	out.PermissionUse = toPermissionUseJSON(pat)
+	c.JSON(http.StatusOK, out)
 }
 
 // Update handles PUT /api/v1/account/pat/:tid.

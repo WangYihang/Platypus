@@ -7,6 +7,8 @@ import type * as api from "./schema.gen";
 
 export type AccessCheck = Omit<api.AccessCheckJSON, "document">;
 export type AccessProblem = api.DocProblem;
+/** When a token used which permission, and which it lacked. */
+export type PermissionUse = api.PermissionUseJSON;
 export type AccessLevel = api.AccessLevel;
 export type AccessLevels = api.AccessLevelsJSON;
 

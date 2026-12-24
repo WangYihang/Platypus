@@ -109,6 +109,11 @@ export interface AccountPATDetail {
      */
     mcp_client?: string;
     name: string;
+    /**
+     * PermissionUse is how the token used its permissions; only in the
+     * answer of GET.
+     */
+    permission_use?: PermissionUseJSON;
     projects?: string[];
     revoked: boolean;
     revoked_at?: string;
@@ -4737,6 +4742,28 @@ export interface PermissionDTO {
     description: string;
     resource: string;
     slug: string;
+}
+
+export interface PermissionUseItem {
+    permission: string;
+    /** Refused is how many calls failed for that. */
+    refused: number;
+    /**
+     * RefusedAt is when a call last failed because this permission was
+     * missing, in the token or in the role of its owner.
+     */
+    refused_at?: string;
+    used_at?: string;
+}
+
+export interface PermissionUseJSON {
+    /** Permissions has those that were used or refused since then. */
+    permissions: PermissionUseItem[];
+    /**
+     * Since is from when on this is known: nothing says what the token did
+     * before.
+     */
+    since: string;
 }
 
 export interface PluginCompatJSON {

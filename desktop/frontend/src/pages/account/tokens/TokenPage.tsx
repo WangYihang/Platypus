@@ -20,6 +20,7 @@ import { TOKENS_PATH } from "./paths";
 import { LinkNotice, ShareLink } from "./LinkParts";
 import TemplateCard from "./TemplateCard";
 import TokenFields from "./TokenFields";
+import UseCard from "./UseCard";
 import { documentFromLink } from "./tokenLink";
 
 // TokenPage makes a token, or changes the one in the address.
@@ -101,6 +102,16 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
             {...common}
             key={etag}
             target={{ token: id }}
+            before={(doc, change) =>
+                value.permission_use && (
+                    <UseCard
+                        use={value.permission_use}
+                        permissions={doc.permissions}
+                        describe={data.describe}
+                        onChange={(permissions) => change({ permissions })}
+                    />
+                )
+            }
             start={writeDocument(value.document as unknown as AccessDocument)}
             title={t("account:tokens.edit.title", { name: value.name })}
             subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(value.expires_at)) })}

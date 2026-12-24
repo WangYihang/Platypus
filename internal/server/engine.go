@@ -266,6 +266,9 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier.OnInvalidateUser(notifyHub.ForgetUser)
 	api.RecheckTunnels(tunnels, tokenVerifier, settingsReg)
 	go notifyHub.Run(ctx)
+	go db.PermissionUses().Run(ctx, func(err error) {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	})
 	go func() { // a draining server closes /notify once its grace ends (#438)
 		<-cl.dr.Expired()
 		notifyHub.CloseMoved()

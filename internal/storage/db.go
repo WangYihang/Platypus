@@ -54,6 +54,8 @@ type DB struct {
 	formatGate FormatGate
 	// commonKeys is what SSHAudits knows of keys on many hosts.
 	commonKeys *commonSSHKeys
+	// permissionUses is not yet written: see PermissionUses.
+	permissionUses *PermissionUses
 }
 
 // memDBCounter gives each ":memory:" Open() call a process-unique name so
@@ -100,7 +102,7 @@ func open(path string, files fs.FS, fill func(*sql.DB, driver.Conn) error) (*DB,
 	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw)}, nil
 }
 
 // createPrivate creates a new database file as 0600: SQLite would take the
@@ -143,7 +145,7 @@ func openURLWith(url string, files fs.FS) (*DB, error) {
 	if err := runMigrationsFrom(raw, dialect, files); err != nil {
 		return nil, closeWith(raw, err)
 	}
-	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}}, nil
+	return &DB{DB: raw, Dialect: dialect, commonKeys: &commonSSHKeys{}, permissionUses: newPermissionUses(raw)}, nil
 }
 
 // DefaultMaxConns is how many database connections a server opens at most:

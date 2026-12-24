@@ -423,7 +423,49 @@ func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
 
 // Authorize decides whether p may perform action on res. A nil error
 // is the only "yes"; everything else denies.
+//
+// It also notes for a personal access token that it used the permission, or
+// was refused for lack of it. To only look up what p may do, use Can.
 func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action, res Resource) error {
+	err := a.decide(ctx, p, action, res)
+	if err == nil {
+		a.noteUse(p, action, res)
+	} else {
+		a.noteRefusal(p, err)
+	}
+	return err
+}
+
+// noteUse notes that p used action, and the permissions it had to hold itself
+// to give them to someone.
+func (a *Authorizer) noteUse(p *Principal, action Action, res Resource) {
+	if p == nil || !p.Token || p.TokenID == "" || !scoped(action) {
+		return
+	}
+	uses := a.db.PermissionUses()
+	uses.Used(p.TokenID, string(action))
+	uses.Used(p.TokenID, res.Grants...)
+	for _, perms := range res.ProjectGrants {
+		uses.Used(p.TokenID, perms...)
+	}
+}
+
+// noteRefusal notes a denial that names the permission p lacks. Another
+// reason, such as a project outside the limits, says nothing of permissions.
+func (a *Authorizer) noteRefusal(p *Principal, err error) {
+	if perm := PermissionOf(err); perm != "" && p != nil && p.Token && p.TokenID != "" {
+		a.db.PermissionUses().Refused(p.TokenID, string(perm))
+	}
+}
+
+// CheckScope is CheckScope, and notes a refusal as Authorize does.
+func (a *Authorizer) CheckScope(p *Principal, action Action) error {
+	err := CheckScope(p, action)
+	a.noteRefusal(p, err)
+	return err
+}
+
+func (a *Authorizer) decide(ctx context.Context, p *Principal, action Action, res Resource) error {
 	if action == Public {
 		return nil
 	}
@@ -704,9 +746,10 @@ func scoped(action Action) bool {
 // Can is Authorize as a yes/no answer for decisions that shape a
 // result rather than refuse it (e.g. whether inventory values are
 // shown unredacted). A denial is (false, nil); only a failed lookup
-// is an error.
+// is an error. It does not count as a use of the permission: where p gets
+// something by it, that is Uses.
 func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res Resource) (bool, error) {
-	err := a.Authorize(ctx, p, action, res)
+	err := a.decide(ctx, p, action, res)
 	if err == nil {
 		return true, nil
 	}
@@ -714,6 +757,16 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 		return false, nil
 	}
 	return false, err
+}
+
+// Uses is Can for a result that has more in it by the permission, which p then
+// used. Without it nothing was refused.
+func (a *Authorizer) Uses(ctx context.Context, p *Principal, action Action, res Resource) (bool, error) {
+	ok, err := a.Can(ctx, p, action, res)
+	if ok {
+		a.noteUse(p, action, res)
+	}
+	return ok, err
 }
 
 // HeldIn returns which of perms p may use: a server permission anywhere,
@@ -833,14 +886,17 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 			return nil, err
 		}
 	}
+	if len(out) > 0 {
+		a.noteUse(p, action, Resource{})
+	}
 	return out, nil
 }
 
 // CanSeeProject is the visibility answer for one project: whether p
 // may perform action there (a read, for the events /notify pushes
-// about that project). A denial or a failed lookup is false.
+// about that project, so a yes is a use). A denial or a failed lookup is false.
 func (a *Authorizer) CanSeeProject(ctx context.Context, p *Principal, action Action, projectID string) bool {
-	ok, err := a.Can(ctx, p, action, Resource{ProjectID: projectID})
+	ok, err := a.Uses(ctx, p, action, Resource{ProjectID: projectID})
 	return err == nil && ok
 }
 

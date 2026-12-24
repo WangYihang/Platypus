@@ -166,11 +166,14 @@ func (s *Service) canSeeValues(ctx context.Context, c *Call) (bool, error) {
 	if c.Caller.Origin == OriginMCP {
 		c.setMeta("values_hidden_by_mcp", c.Caller.MaskInventoryValues)
 	}
-	canSee, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
+	if c.Caller.MaskInventoryValues {
+		return false, nil
+	}
+	canSee, err := s.authz.Uses(ctx, &c.Caller.Principal, authz.InventorySecrets, c.Resource)
 	if err != nil {
 		return false, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}
-	return canSee && !c.Caller.MaskInventoryValues, nil
+	return canSee, nil
 }
 
 // redactionPolicy is the policy that says how values of host are masked in

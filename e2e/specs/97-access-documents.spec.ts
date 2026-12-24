@@ -140,3 +140,24 @@ test("a form with changes asks before it is left, also with Back", async ({ page
     await question.getByRole("button", { name: "Leave" }).click();
     await expect(page).toHaveURL(/\/account\/tokens$/);
 });
+
+test("the page of a token says what it used and what it lacked", async ({ page, request }) => {
+    await page.goto("/account/tokens/new");
+    await page.getByLabel("Name", { exact: true }).fill("measured");
+    await page.getByRole("radio", { name: "Every project" }).click();
+    await page.getByRole("radiogroup", { name: "Hosts", exact: true }).getByRole("radio", { name: "View" }).click();
+    await page.getByRole("radiogroup", { name: "Projects", exact: true }).getByRole("radio", { name: "View" }).click();
+    await page.getByRole("button", { name: "Issue token" }).click();
+    const secret = (await page.getByText(/^pat_/).textContent())!;
+    await page.getByRole("button", { name: /saved/i }).click();
+    const headers = { Authorization: `Bearer ${secret}` };
+    expect((await request.get(`${backendURL}/api/v1/users`, { headers })).status()).toBe(403);
+    const projects = (await (await request.get(`${backendURL}/api/v1/projects`, { headers })).json()) as { projects: { id: string }[] };
+    expect((await request.get(`${backendURL}/api/v1/projects/${projects.projects[0].id}/hosts`, { headers })).status()).toBe(200);
+
+    await page.getByRole("link", { name: "Edit measured" }).click();
+    const uses = page.getByRole("list", { name: "What it uses" });
+    await expect(uses.getByRole("listitem").filter({ hasText: "admin:users" })).toContainText("Refused once");
+    await expect(uses.getByRole("listitem").filter({ hasText: "hosts:read" })).toContainText("Used");
+    await expect(uses.getByRole("listitem").filter({ hasText: "projects:read" })).toBeVisible();
+});

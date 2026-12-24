@@ -231,6 +231,9 @@ func Run(cfg *config.Options) {
 	// before the LLM answers), so without this the process could exit
 	// with a summary half-written.
 	recMgr.Wait()
+	if err := db.PermissionUses().Flush(shutdownCtx); err != nil {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	}
 	cl.Close(shutdownCtx)
 	stopRun()
 	log.Success("Server stopped cleanly")

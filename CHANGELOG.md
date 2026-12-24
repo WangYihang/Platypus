@@ -27,6 +27,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server sees only the address of the proxy. The list of tokens now shows
   the address of the last use. During a rolling update, a server of the version
   before refuses tokens with addresses.
+- (tokens) **The page of a token says when it last used each permission** and
+  which ones it lacked, and takes off those it never used. In the API it is
+  `permission_use` in `GET /api/v1/account/pat/{id}` (#626).
 - (web) The pages of a role and a token ask before you leave them with changes,
   or with a new secret on the screen.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**

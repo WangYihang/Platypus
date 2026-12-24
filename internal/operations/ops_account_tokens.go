@@ -228,7 +228,16 @@ func (s *Service) listPATs(ctx context.Context, c *Call, req *ListPATsRequest) (
 	return &PATs{Tokens: rows}, nil
 }
 
-func (s *Service) getPAT(ctx context.Context, c *Call, _ *PATRequest) (*PATRow, error) {
+// PATDetail is a token and how it used its permissions.
+type PATDetail struct {
+	*PATRow
+	// Uses has the permissions that it used or was refused.
+	Uses []storage.PermissionUse
+	// UsesSince is from when on that is known.
+	UsesSince time.Time
+}
+
+func (s *Service) getPAT(ctx context.Context, c *Call, _ *PATRequest) (*PATDetail, error) {
 	pat, _ := c.Object.(*storage.PAT)
 	if !seesPAT(c, pat) {
 		return nil, Errorf(apierror.CodeNotFound, "%s not found", PersonalPAT)
@@ -237,7 +246,20 @@ func (s *Service) getPAT(ctx context.Context, c *Call, _ *PATRequest) (*PATRow, 
 	if err != nil {
 		return nil, err
 	}
-	return rows[0], nil
+	out := &PATDetail{PATRow: rows[0]}
+	uses := s.db.PermissionUses()
+	if out.Uses, err = uses.List(ctx, pat.TokenID); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read the uses of a token", Err: err}
+	}
+	since, err := uses.Since(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read the uses of a token", Err: err}
+	}
+	out.UsesSince = since
+	if pat.CreatedAt.After(since) {
+		out.UsesSince = pat.CreatedAt
+	}
+	return out, nil
 }
 
 // revokePAT revokes one of the caller's tokens. Idempotent.

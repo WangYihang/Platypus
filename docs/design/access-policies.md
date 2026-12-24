@@ -273,6 +273,14 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
    use, the last refusal and a count, collected in memory and written once a
    minute. The activity log is no source: it leaves out reads over REST.
    Looking up what one may do (`HeldIn`) does not count as use.
+
+   `Authorize` itself notes both, so no way in can forget it. A result that has
+   more in it by a permission (`Uses`: values of the environment) counts, a hint for
+   the page (`Can`: `can_edit`) does not. A test calls every route and tool with a
+   token that holds everything, and again with only what was noted. A refusal
+   counts if a permission was missing, not if the project was another one.
+   Migration 000118 makes the table; its date is where the knowledge begins, and
+   the page advises to take something off only after 32 days.
 5. **New secret (M).** The old hash stays valid until a time; both are
    checked. Revoking ends both. The page shows a notice from 14 days before
    the end.

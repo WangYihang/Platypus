@@ -87,7 +87,22 @@
             "add": "Add it",
             "only": "only from {{addresses}}"
         },
-        "olderAll": "Older token: it can do all that you can."
+        "olderAll": "Older token: it can do all that you can.",
+        "use": {
+            "title": "What it uses",
+            "since": "Since {{date}}",
+            "never": "Never used",
+            "used": "Used <time/>",
+            "refused_one": "Refused once, <time/>",
+            "refused_other": "Refused {{count}} times, last <time/>",
+            "lacks": "The token does not have it",
+            "unused_one": "It never used {{count}} of its permissions.",
+            "unused_other": "It never used {{count}} of its permissions.",
+            "takeOff_one": "Take it off",
+            "takeOff_other": "Take them off",
+            "all": "Show all {{count}}",
+            "fewer": "Show fewer"
+        }
     },
     "agents": {
         "server": {

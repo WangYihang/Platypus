@@ -102,6 +102,13 @@ send a document in place of the fields above; the page has the same under *JSON*
   schedule starts its jobs, your own permissions count. The list of schedules shows
   who made each one.
 
+The page of a token, and `permission_use` in `GET /api/v1/account/pat/{id}`, say
+when it last used each permission, and how often a call failed because it lacked one.
+What it never used you can take off, but think of what runs once a year. This is known
+from the date in `since` on, and what another replica of the server knows comes up to a
+minute later. A schedule or resumable job works with your own permissions, so it is
+no use of the token that made it.
+
 `POST /api/v1/access/check` says what is wrong with a document and what it would
 change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for
 your editor.

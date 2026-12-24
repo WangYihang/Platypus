@@ -421,7 +421,7 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 	action := b.kinds[t.Kind].action
 	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
 	if err == nil {
-		err = authz.CheckScope(&caller.Principal, action)
+		err = b.authz.CheckScope(&caller.Principal, action)
 	}
 	if err == nil {
 		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})
