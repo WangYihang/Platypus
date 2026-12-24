@@ -5,6 +5,7 @@ import Stage from "../components/Stage.astro";
 import { readPeople, readRelease } from "../lib/data.ts";
 import { inLang, langOf, ui } from "../lib/i18n.ts";
 import { picture } from "../lib/pictures.ts";
+import { withCommits } from "../lib/contributors.ts";
 import { shownAs } from "../lib/sponsors.ts";
 import { landing, words } from "../lib/words.ts";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
@@ -42,11 +43,11 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
 
   <Screens t={t.screens} pictures={screens.map((name) => picture(name, lang))} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
 
-  <Voices t={t.comments} lang={lang} />
+  <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 
   <section class="wrap people">
     <h2>{t.people.contributors}</h2>
-    <People people={contributors} free={{ href: inLang(lang, "/sponsor/#other"), name: t.people.next }} />
+    <People lit people={withCommits(contributors, t.people)} free={{ href: inLang(lang, "/sponsor/#other"), name: t.people.next }} />
   </section>
   <section class="wrap people sponsors">
     <h2>{sponsor.sponsors.h}</h2>

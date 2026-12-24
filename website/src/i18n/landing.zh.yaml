@@ -55,5 +55,9 @@ comments:
   translation: 译文：
 people:
   contributors: 贡献者
+  maintainer: 维护者
+  # 贡献者做了什么。
+  commits: "[n] 次提交，[year] 年第一次参与"
+  commit: 1 次提交，[year] 年参与
   next: 成为下一位贡献者
   become: 成为赞助者

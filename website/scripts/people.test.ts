@@ -1,17 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
+import { withCommits } from "../src/lib/contributors.ts";
 import { Comments, checked } from "../src/lib/data.ts";
-import { added, cleanLink, cleanName, commenters, contributors, corrected, imageFrom, smaller } from "./people.ts";
+import { added, cleanLink, cleanName, commenters, contributors, corrected, firstYear, imageFrom, smaller } from "./people.ts";
 
 const user = (login: string, id: unknown, more = {}) => ({ login, id, type: "User", avatar_url: `https://avatars.githubusercontent.com/u/${id}?v=4`, ...more });
 
 test("contributors are people, in GitHub's order", () => {
     const found = contributors([user("b", 2), user("robot[bot]", 3, { type: "Bot" }), user("a", 1)]);
     assert.deepEqual(found.map((p) => p.name), ["b", "a"]);
-    assert.equal(found[0]?.link, "https://github.com/b");
+    assert.equal(found[0]?.link, "https://github.com/WangYihang/Platypus/commits?author=b");
     assert.throws(() => contributors({ message: "rate limit" }), /list/);
     assert.throws(() => contributors([]), /nobody/);
+});
+
+test("the first year is a fact or missing", () => {
+    const on = (...dates: string[]) => dates.map((date) => ({ commit: { author: { date } } }));
+    assert.equal(firstYear(on("2022-01-01T00:00:00Z", "2020-05-05T00:00:00Z"), 2), "2020");
+    assert.equal(firstYear(on("2020-05-05T00:00:00Z"), 101), "2020");
+    // There are more commits than the list of contributors knew, or fewer.
+    assert.equal(firstYear(on("2020-05-05T00:00:00Z"), 2), undefined);
+    assert.equal(firstYear([], 100), undefined);
+    assert.throws(() => firstYear({ message: "rate limit" }, 1), /commits/);
+});
+
+test("what a contributor did, one commit or more, and nothing without a year", () => {
+    const words = { contributors: "", next: "", become: "", maintainer: "M", commits: "[n] commits, first in [year]", commit: "1 commit, in [year]" };
+    const p = { id: "a", name: "a", link: null, picture: null };
+    const shown = withCommits([{ ...p, commits: 3, first: "2020" }, { ...p, commits: 1, first: "2021", maintainer: true }, { ...p, commits: 3 }, p], words);
+    assert.deepEqual(shown.map((x) => [x.did, x.note]), [["3 commits, first in 2020", undefined], ["1 commit, in 2021", "M"], [undefined, undefined], [undefined, undefined]]);
 });
 
 test("a login or an id that is none does not get in", () => {

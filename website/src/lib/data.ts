@@ -151,7 +151,10 @@ export type Person = z.infer<typeof Person>;
 /** The level is in US dollars a month, and null when it is over. The years are those of the first and the last payment. */
 const Sponsor = Person.extend({ level: z.number().nullable(), years: z.tuple([z.string(), z.string()]).nullable() });
 export type Sponsor = z.infer<typeof Sponsor>;
-export const People = z.object({ contributors: z.array(Person), sponsors: z.array(Sponsor), commenters: z.array(Person) });
+/** The commits on the branch main that GitHub knows to be theirs, and the year of the first one. */
+export const Contributor = Person.extend({ commits: z.number().optional(), first: z.string().optional(), maintainer: z.boolean().optional() });
+export type Contributor = z.infer<typeof Contributor>;
+export const People = z.object({ contributors: z.array(Contributor), sponsors: z.array(Sponsor), commenters: z.array(Person) });
 export type People = z.infer<typeof People>;
 export const readPeople = () => readJson(People, "website/.people.json");
 
