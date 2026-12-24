@@ -151,7 +151,7 @@ func (cp *copying) options(name string) (opts []platypus.CopyOption, done func()
 // fileError is err for a file that could not be copied. left: it is there
 // already, which does not stop the others.
 func (cp *copying) fileError(name string, err error, alone bool) error {
-	if !errors.Is(err, fs.ErrExist) && !api.IsCode(err, api.CodeAlreadyExists) {
+	if !errors.Is(err, fs.ErrExist) {
 		return err
 	}
 	if alone {

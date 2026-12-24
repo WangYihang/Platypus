@@ -103,8 +103,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ### Programs of your own
 
-- Clients for [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
-  [TypeScript](../sdk/typescript/README.md) with the same short calls.
+- [SDKs for Python, Go and TypeScript](sdk.md) with the same short calls.
 
 ## If you know version 1
 

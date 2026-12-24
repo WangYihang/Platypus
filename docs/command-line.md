@@ -242,5 +242,5 @@ Commands, options and names of hosts:
 | fish | `~/.config/fish/config.fish` | `platypus-cli completion fish \| source` |
 | PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
 
-For programs of your own, there is also a client for
-[Go](../sdk/go/README.md), [Python](../sdk/python/README.md) and [TypeScript](../sdk/typescript/README.md).
+For programs of your own, there are
+[SDKs for Python, Go and TypeScript](sdk.md).

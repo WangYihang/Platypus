@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "0bfea0f1fb80a6ad",
   "docs/zh/install.md": "8b370c93f4107640",
   "docs/zh/quickstart.md": "542bde20866ae03f",
-  "website/data/changelog.yaml#zh": "43d167f305c991d4",
+  "website/data/changelog.yaml#zh": "9c783a945f1e9868",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -144,7 +144,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "bb330b3f58201d86",
+    "hash": "a5a7d295d4295724",
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
@@ -152,7 +152,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
-    "hash": "5e3dd340b31c87d6",
+    "hash": "25268ac23570a12f",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
@@ -271,6 +271,10 @@
     "hash": "2c67a2b5acb2702e",
     "date": "2026-12-24"
   },
+  "docs/zh/sdk.md": {
+    "hash": "c58bcfed6118c0be",
+    "date": "2026-12-24"
+  },
   "docs/zh/terminal.md": {
     "hash": "17abed539c86ae2e",
     "date": "2026-12-24"
@@ -284,7 +288,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "4a435ca74635f6bc",
+    "hash": "2020d637aca168d3",
     "date": "2026-12-24"
   }
 }

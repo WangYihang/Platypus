@@ -41,7 +41,7 @@ The hosts, users and findings in the pictures are examples.
 - [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
-- A [REST API](./docs/api.md) with clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md), and an [MCP server](./docs/mcp.md) for AI clients
+- A [REST API](./docs/api.md) with [SDKs](./docs/sdk.md) for Python, Go and TypeScript, and an [MCP server](./docs/mcp.md) for AI clients
 
 ## Quick start
 
