@@ -495,7 +495,7 @@ func parseRules(t *testing.T, rules string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	need := ""
-	for _, line := range strings.Split(rules, "\n") {
+	for line := range strings.SplitSeq(rules, "\n") {
 		name, indented := strings.CutPrefix(line, "\t")
 		switch {
 		case line == "":

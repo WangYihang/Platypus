@@ -195,8 +195,7 @@ Host to host is not offered.
 
 ## 3. The clients
 
-**This section may change:** [a small library in front](client-front-door.md) is proposed, with 21 calls in place of 312.
-Steps E to M wait for the answer.
+**Changed since:** the libraries get [a small front](client-front-door.md) of 21 calls in place of 312, and the CLI uses it.
 
 ### Generators, tried on the real description
 

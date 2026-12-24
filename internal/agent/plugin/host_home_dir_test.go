@@ -3,6 +3,7 @@ package plugin
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -22,10 +23,8 @@ func TestPluginHomeDirUsesEnvironmentHome(t *testing.T) {
 }
 
 func TestHostHomeDirAdvertised(t *testing.T) {
-	for _, n := range HostFunctionNames() {
-		if n == "host_home_dir" {
-			return
-		}
+	if slices.Contains(HostFunctionNames(), "host_home_dir") {
+		return
 	}
 	t.Fatal("host_home_dir is not registered")
 }

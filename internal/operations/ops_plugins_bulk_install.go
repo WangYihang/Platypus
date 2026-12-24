@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -316,8 +317,8 @@ func pushFailure(err error) (status, msg string) {
 // installFailure is the error code and message of the last progress
 // frame that carries one.
 func installFailure(progress []*v2pb.PluginInstallProgress) (code, msg string) {
-	for i := len(progress) - 1; i >= 0; i-- {
-		if p := progress[i]; p.GetErrorCode() != "" || p.GetErrorMessage() != "" {
+	for _, p := range slices.Backward(progress) {
+		if p.GetErrorCode() != "" || p.GetErrorMessage() != "" {
 			return p.GetErrorCode(), p.GetErrorMessage()
 		}
 	}

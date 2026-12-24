@@ -122,6 +122,7 @@ func reads(t *testing.T) map[string][]string {
 		Paths map[string]struct {
 			Get *struct {
 				ID         string `json:"operationId"`
+				WebUI      bool   `json:"x-web-ui"`
 				Parameters []struct {
 					Name     string `json:"name"`
 					Required bool   `json:"required"`
@@ -134,7 +135,7 @@ func reads(t *testing.T) map[string][]string {
 	}
 	found := map[string][]string{}
 	for _, path := range spec.Paths {
-		if path.Get == nil {
+		if path.Get == nil || path.Get.WebUI || path.Get.ID == "open_terminal" { // not in the client
 			continue
 		}
 		found[path.Get.ID] = nil

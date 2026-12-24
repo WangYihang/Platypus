@@ -276,7 +276,7 @@ func TestIssueAgentCert_AllocatesIncrementingSerial(t *testing.T) {
 	if _, err := svc.EnsureCA(ctx, proj.ID, admin.ID); err != nil {
 		t.Fatalf("EnsureCA: %v", err)
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		pub, _, _ := ed25519.GenerateKey(rand.Reader)
 		if _, err := svc.IssueAgentCert(ctx, pki.IssueInput{
 			ProjectID: proj.ID, AgentID: "a", AgentPubKey: pub,

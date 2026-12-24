@@ -28,9 +28,7 @@ func (m *Manager) summarise(recID string) {
 	if m.llm == nil || !m.llm.Available() {
 		return
 	}
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 
 		// Deliberately not derived from Finish's context. That one is
 		// request-scoped and is cancelled the moment the terminal
@@ -53,7 +51,7 @@ func (m *Manager) summarise(recID string) {
 			// rather than retrying into a provider that may be down.
 			log.Warn("recording: summarise %s: %v", recID, err)
 		}
-	}()
+	})
 }
 
 // summariseOne does the actual work: re-read the row, check the

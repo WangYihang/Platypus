@@ -140,9 +140,9 @@ func TestBulkInstallPluginOutcomesAndAudit(t *testing.T) {
 	countVerified(t, &verified)
 	agents := []string{f.hostA.AgentID, conflict.AgentID, offline.AgentID, f.dbA.AgentID, f.hostA.AgentID}
 	res, err := f.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: agents, Selector: "tag:env=prod"},
-		Source:      "inline",
-		Resolve:     testBuild(&resolved),
+		Project: "A", Agents: agents, Selector: "tag:env=prod",
+		Source:  "inline",
+		Resolve: testBuild(&resolved),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestBulkInstallPluginRefusals(t *testing.T) {
 	var resolved atomic.Int32
 	do := func(c *Caller, agents []string) error {
 		_, err := f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: agents}, Source: "inline", Resolve: testBuild(&resolved),
+			Project: "A", Agents: agents, Source: "inline", Resolve: testBuild(&resolved),
 		})
 		return err
 	}

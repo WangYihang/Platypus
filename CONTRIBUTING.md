@@ -126,17 +126,18 @@ To change
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
-  `examples/plugins/system`. The product ships those plugins, they are not
-  examples; they move to `plugins/` later.
+  `plugins/system`.
 - **what both ends share**: `internal/link`, `proto`.
 
 At the top:
 
-- `cmd`: the server, the agent and the command line
+- `cmd`: a short `main.go` for each program, the server, the agent and the
+  command line; a test refuses a second file
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
-- `examples`: plugins
+- `plugins`: the plugins the product ships, and the crates they share
+- `examples`: two plugins to learn from
 - `sdk/python`, `sdk/go`: the Python and Go clients, generated from
   `docs/swagger.json`; `sdk/cases.json` says what each does with an answer
 - `docs`: the guides and the API description
@@ -148,7 +149,9 @@ At the top:
 In `internal`, besides `agent`:
 
 - the whole server: `server` puts it together, `server/access` tests who may
-  do what on it; `cmd/platypus-server` has the flags and subcommands
+  do what on it
+- the programs: `cmd/server`, `cmd/agent` and `cmd/cli` have the flags, the
+  subcommands and the start, everything that a `main.go` calls
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
@@ -157,7 +160,7 @@ In `internal`, besides `agent`:
 - facts about a host: `inventory` collects them, `hostaudit` judges them;
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
-  `networksecurity`, `packageaudit`, `sshaudit` hold one kind each
+  `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and

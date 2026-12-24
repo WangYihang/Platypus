@@ -187,26 +187,26 @@ func SetBaseFields(attrs ...any) {
 	L = L.With(attrs...)
 }
 
-func Data(format string, a ...interface{}) {
+func Data(format string, a ...any) {
 	L.Info(fmt.Sprintf(format, a...), "kind", "data")
 }
 
-func Debug(format string, a ...interface{}) {
+func Debug(format string, a ...any) {
 	L.Debug(fmt.Sprintf(format, a...))
 }
 
-func Info(format string, a ...interface{}) {
+func Info(format string, a ...any) {
 	L.Info(fmt.Sprintf(format, a...))
 }
 
-func Error(format string, a ...interface{}) {
+func Error(format string, a ...any) {
 	L.Error(fmt.Sprintf(format, a...))
 }
 
-func Warn(format string, a ...interface{}) {
+func Warn(format string, a ...any) {
 	L.Warn(fmt.Sprintf(format, a...))
 }
 
-func Success(format string, a ...interface{}) {
+func Success(format string, a ...any) {
 	L.Info(fmt.Sprintf(format, a...), "kind", "success")
 }

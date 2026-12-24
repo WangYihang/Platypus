@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
 	"time"
 
@@ -240,9 +241,7 @@ func (a *TransferAudit) Finished(ft *storage.FileTransfer, action, label string,
 		"bytes_transferred": ft.BytesTransferred,
 		"status":            ft.Status,
 	}
-	for k, v := range extra {
-		meta[k] = v
-	}
+	maps.Copy(meta, extra)
 	pid := ft.ProjectID
 	in := activity.Input{
 		ProjectID:   &pid,

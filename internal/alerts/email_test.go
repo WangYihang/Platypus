@@ -94,7 +94,7 @@ func TestEmailHeadersAreSafe(t *testing.T) {
 		!strings.Contains(got.html, `<a href="https://p.example/projects/x/alerts/list">`) || !strings.Contains(got.text, "Open alerts: https://p.example/projects/x/alerts/list") {
 		t.Errorf("subject %q\ntext %s\nhtml %s", got.subject, got.text, got.html)
 	}
-	for _, line := range strings.Split(string(raw), "\r\n") {
+	for line := range strings.SplitSeq(string(raw), "\r\n") {
 		if len(line) > 998 {
 			t.Errorf("a line of %d bytes", len(line))
 		}

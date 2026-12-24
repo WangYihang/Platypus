@@ -122,7 +122,7 @@ func TestInstallLargePlugin(t *testing.T) {
 		t.Fatalf("install = %+v, %v", out, err)
 	}
 	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: ids[1:]}, Source: "inline", Resolve: resolveTo(b),
+		Project: "A", Agents: ids[1:], Source: "inline", Resolve: resolveTo(b),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -170,8 +170,8 @@ func TestInstallCutShort(t *testing.T) {
 		t.Errorf("single install cut short: %v, want an upstream error", err)
 	}
 	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: agentsOf(hosts)}, Source: "inline", Resolve: resolveTo(b),
-		BulkTaskOptions: BulkTaskOptions{Async: true},
+		Project: "A", Agents: agentsOf(hosts), Source: "inline", Resolve: resolveTo(b),
+		Async: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -311,7 +311,7 @@ func TestInstallTooLarge(t *testing.T) {
 	_, err = f.upgrade(&UpgradePluginRequest{}, b)
 	refused("upgrade", err)
 	_, err = f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Source: "inline", Resolve: resolveTo(b),
+		Project: "A", Agents: []string{f.hostA.AgentID}, Source: "inline", Resolve: resolveTo(b),
 	})
 	refused("bulk", err)
 	if pushed.Load() != 0 {

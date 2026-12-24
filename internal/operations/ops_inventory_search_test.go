@@ -109,8 +109,8 @@ func TestMaskedHistoryIsNotSearched(t *testing.T) {
 	timeline := func(query string) *HostTimeline {
 		t.Helper()
 		res, err := f.svc.ListHostTimeline.Do(ctx, f.callers["operator"], &HostTimelineRequest{
-			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Sources: []string{storage.TimelineCommands}, Query: query, SinceUnix: 1,
-			ListPage: ListPage{Limit: "1"},
+			Project: "A", HostID: f.dbA.ID, Sources: []string{storage.TimelineCommands}, Query: query, SinceUnix: 1,
+			Limit: "1",
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -120,7 +120,7 @@ func TestMaskedHistoryIsNotSearched(t *testing.T) {
 	list := func(query string) *CommandHistoryResult {
 		t.Helper()
 		res, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{
-			HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, Query: query,
+			Project: "A", HostID: f.dbA.ID, Query: query,
 		})
 		if err != nil {
 			t.Fatal(err)

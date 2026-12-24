@@ -128,6 +128,7 @@ func writePresets(c *gin.Context, res *operations.Presets, err error) {
 // @Summary     Create an enrollment preset
 // @Description Saved choices for the install links of the web UI. Needs hosts:enroll.
 // @ID          create_enrollment_preset
+// @x-web-ui    true
 // @Tags        enrollment
 // @Accept      json
 // @Produce     json
@@ -158,6 +159,7 @@ func (h *EnrollmentPresetsHandler) Create(c *gin.Context) {
 // @Summary     List enrollment presets
 // @Description Needs hosts:enroll.
 // @ID          list_enrollment_presets
+// @x-web-ui    true
 // @Tags        enrollment
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -177,6 +179,7 @@ func (h *EnrollmentPresetsHandler) List(c *gin.Context) {
 // @Summary     Get an enrollment preset
 // @Description Needs hosts:enroll.
 // @ID          get_enrollment_preset
+// @x-web-ui    true
 // @Tags        enrollment
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -197,6 +200,7 @@ func (h *EnrollmentPresetsHandler) Get(c *gin.Context) {
 // @Summary     Replace an enrollment preset
 // @Description A field that is not in the body is cleared. Needs hosts:enroll.
 // @ID          update_enrollment_preset
+// @x-web-ui    true
 // @Tags        enrollment
 // @Accept      json
 // @Produce     json
@@ -228,6 +232,7 @@ func (h *EnrollmentPresetsHandler) Update(c *gin.Context) {
 // @Summary     Delete an enrollment preset
 // @Description Needs hosts:enroll.
 // @ID          delete_enrollment_preset
+// @x-web-ui    true
 // @Tags        enrollment
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -249,6 +254,7 @@ func (h *EnrollmentPresetsHandler) Delete(c *gin.Context) {
 // @Summary     Add the default enrollment presets
 // @Description Adds those that are missing and answers all presets. Needs hosts:enroll.
 // @ID          seed_enrollment_presets
+// @x-web-ui    true
 // @Tags        enrollment
 // @Produce     json
 // @Param       pid path string true "Project ID"

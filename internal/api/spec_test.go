@@ -93,6 +93,7 @@ type specOperation struct {
 	} `json:"parameters"`
 	Responses map[string]json.RawMessage `json:"responses"`
 	Security  []map[string]any           `json:"security"`
+	WebUI     bool                       `json:"x-web-ui"`
 }
 
 // specOperations reads docs/swagger.json by "METHOD /path/{param}".

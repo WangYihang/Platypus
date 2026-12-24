@@ -11,7 +11,7 @@ on:
       - "docs/**"
       - "CHANGELOG.md"
       # What the pages are made from.
-      - "examples/plugins/system/*/platforms.yaml"
+      - "plugins/system/*/platforms.yaml"
       - "internal/server/sysplugins/embedded/**"
       - "internal/api/plugin_sync.go"
       - "desktop/frontend/src/components/hostmap/**"

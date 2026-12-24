@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/neighbours"
+	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"

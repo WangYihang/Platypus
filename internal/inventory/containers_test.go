@@ -3,11 +3,12 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -15,9 +16,7 @@ import (
 func containerItem(id string, fields item) item {
 	c := item{"item": "container", "runtime": "docker", "id": id, "name": "c" + id, "image": "nginx:1", "image_id": "i1", "state": "running",
 		"command": "run --token=hunter2", "ports": []item{{"host_ip": "", "host_port": 80, "container_port": 80, "protocol": "tcp"}}}
-	for k, v := range fields {
-		c[k] = v
-	}
+	maps.Copy(c, fields)
 	return c
 }
 
@@ -30,9 +29,7 @@ func containersAgent(pages ...item) func(*v2pb.PluginCallRequest) *v2pb.PluginCa
 		}
 		n++
 		page := item{"next_cursor": fmt.Sprint(n), "done": n == len(pages)}
-		for k, v := range pages[n-1] {
-			page[k] = v
-		}
+		maps.Copy(page, pages[n-1])
 		return pluginResp(page)
 	}
 }

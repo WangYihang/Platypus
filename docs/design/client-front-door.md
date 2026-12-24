@@ -1,7 +1,8 @@
 # A small library in front (#627)
 
-**Status: proposal** (2026-12-24). Nothing is built. It changes section 3 of
-[The command line and the client libraries](cli-and-sdk.md#3-the-clients). The [questions](#questions) are at the end.
+**Status: accepted** (2026-12-24), with all three [questions](#questions) answered as recommended. The marks on the
+operations of the web UI are done, the rest is not built yet. It changes section 3 of
+[The command line and the client libraries](cli-and-sdk.md#3-the-clients).
 
 **In short.** Today every operation of the API is a method of the client: 312. In their place come
 **21 calls written by hand**, with the same names in Go, Python and TypeScript, and the CLI uses them too.

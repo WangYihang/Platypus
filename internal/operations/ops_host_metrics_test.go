@@ -78,7 +78,7 @@ func TestHostMetrics(t *testing.T) {
 	put(storage.UsageHours, now.Truncate(time.Hour).AddDate(0, 0, -60), 90)
 	get := func(since, until time.Duration) *HostMetrics {
 		t.Helper()
-		req := &HostMetricsRequest{HostTarget: HostTarget{Project: "A", HostID: host.ID}, Since: now.Add(-since).Unix(), Until: now.Add(-until).Unix()}
+		req := &HostMetricsRequest{Project: "A", HostID: host.ID, Since: now.Add(-since).Unix(), Until: now.Add(-until).Unix()}
 		out, err := f.svc.HostMetrics.Do(t.Context(), f.callers["viewer"], req)
 		if err != nil {
 			t.Fatal(err)

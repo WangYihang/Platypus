@@ -103,8 +103,7 @@ func target(t *testing.T, serve func(*net.TCPConn)) uint16 {
 var hostGrant = Grant{ThisHost: true}
 
 func refusalCode(err error) string {
-	var r *Refusal
-	if errors.As(err, &r) {
+	if r, ok := errors.AsType[*Refusal](err); ok {
 		return r.Code
 	}
 	return ""

@@ -62,6 +62,8 @@ func TestGolang(t *testing.T) {
 			"post": {"operationId": "send_file", "parameters": [{"name": "body", "in": "body", "schema": {"type": "string"}}],
 				"responses": {"200": {"schema": {"type": "object", "properties": {"n": {"type": "integer"}}}}}}
 		},
+		"/page": {"get": {"operationId": "page_figures", "x-web-ui": true, "responses": {}}},
+		"/ws": {"get": {"operationId": "open_terminal", "responses": {}}},
 		"/run": {"post": {"operationId": "run", "responses": {
 			"200": {"description": "OK", "schema": {"$ref": "#/definitions/a.Row"}},
 			"202": {"description": "Later", "schema": {"$ref": "#/definitions/a.Page"}}}}}
@@ -99,6 +101,11 @@ func TestGolang(t *testing.T) {
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lacks %q in:\n%s", want, got)
+		}
+	}
+	for _, out := range []string{"PageFigures", "OpenTerminal"} {
+		if strings.Contains(got, out) {
+			t.Errorf("%s is not left out", out)
 		}
 	}
 }

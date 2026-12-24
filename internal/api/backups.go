@@ -144,6 +144,7 @@ func (h *HostsHandler) ListBackupCheckHosts(c *gin.Context) {
 // @Summary     Hosts that a backup check would apply to
 // @Description The number of hosts with a tag, or of all hosts, and the names of the first 20.
 // @ID          preview_backup_check
+// @x-web-ui    true
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"

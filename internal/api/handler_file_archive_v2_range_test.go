@@ -53,13 +53,7 @@ func setupArchiveAgentWithSlicableRead(t *testing.T, agentID string, body []byte
 				go func(s io.ReadWriteCloser, r *v2pb.FileReadRequest) {
 					defer s.Close()
 					size := int64(len(body))
-					off := r.Offset
-					if off < 0 {
-						off = 0
-					}
-					if off > size {
-						off = size
-					}
+					off := min(max(r.Offset, 0), size)
 					remaining := size - off
 					if r.Length > 0 && r.Length < remaining {
 						remaining = r.Length

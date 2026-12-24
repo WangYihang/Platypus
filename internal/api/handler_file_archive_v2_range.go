@@ -49,11 +49,11 @@ func parseSingleByteRange(h string) (byteRangeSpec, bool) {
 		// Multi-range: don't try to serve as multipart/byteranges.
 		return byteRangeSpec{}, false
 	}
-	dash := strings.IndexByte(v, '-')
-	if dash < 0 {
+	before, after, ok := strings.Cut(v, "-")
+	if !ok {
 		return byteRangeSpec{}, false
 	}
-	left, right := v[:dash], v[dash+1:]
+	left, right := before, after
 	if left == "" {
 		// Suffix range: bytes=-N.
 		if right == "" {
@@ -108,10 +108,7 @@ func serveFsReadRange(
 			writeCode(c, apierror.CodeRangeNotSatisfiable, "the file has %d bytes", size)
 			return
 		}
-		n := spec.n
-		if n > size {
-			n = size
-		}
+		n := min(spec.n, size)
 		spec = byteRangeSpec{
 			kind:  rangeKindBoth,
 			start: size - n,

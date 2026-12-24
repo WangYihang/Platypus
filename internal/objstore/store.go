@@ -101,7 +101,7 @@ func CheckKey(key string) error {
 	if key == "" || len(key) > 1024 || strings.HasPrefix(key, "/") || strings.ContainsAny(key, "\\\x00") {
 		return fmt.Errorf("%w %q", ErrInvalidKey, key)
 	}
-	for _, seg := range strings.Split(key, "/") {
+	for seg := range strings.SplitSeq(key, "/") {
 		if seg == "" || strings.HasPrefix(seg, ".") {
 			return fmt.Errorf("%w %q", ErrInvalidKey, key)
 		}

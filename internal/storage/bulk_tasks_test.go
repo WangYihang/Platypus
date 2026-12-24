@@ -363,7 +363,7 @@ func TestBulkTaskPaging(t *testing.T) {
 			}
 		}
 	}
-	f := BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, PageOpts: PageOpts{Limit: 2}}
+	f := BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, Limit: 2}
 	if got := walk(f); !slices.Equal(got, []string{"t3", "t2", "t1", "t0"}) {
 		t.Errorf("list = %v", got)
 	}
@@ -375,7 +375,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	if got := walk(f); got != nil {
 		t.Errorf("no kinds = %v", got)
 	}
-	if _, _, err := repo.List(ctx, BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, PageOpts: PageOpts{Cursor: "?"}}); !errors.Is(err, ErrInvalidCursor) {
+	if _, _, err := repo.List(ctx, BulkTaskFilter{ProjectID: pid, Kinds: []string{"exec"}, Cursor: "?"}); !errors.Is(err, ErrInvalidCursor) {
 		t.Errorf("bad cursor = %v", err)
 	}
 	if ids, err := repo.Claimable(ctx, []string{"exec"}); err != nil || !slices.Equal(ids, []string{"t1", "t2", "t3"}) && !slices.Equal(ids, []string{"t1", "t3", "t2"}) {
@@ -383,7 +383,7 @@ func TestBulkTaskPaging(t *testing.T) {
 	}
 
 	var seqs []int
-	p := BulkHostFilter{States: []string{BulkQueued}, PageOpts: PageOpts{Limit: 2}}
+	p := BulkHostFilter{States: []string{BulkQueued}, Limit: 2}
 	for {
 		page, next, err := repo.HostsPage(ctx, "t1", p)
 		if err != nil {

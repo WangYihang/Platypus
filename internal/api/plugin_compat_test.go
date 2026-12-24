@@ -104,7 +104,7 @@ func TestReconcile_HoldsBackIncompatibleVersionUntilAgentAdvertises(t *testing.T
 	}
 
 	// 1. Legacy agent with 1.0.0 installed: nothing is pushed.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		sess := &fakeSession{installedVersions: map[string]string{pluginID: "1.0.0"}}
 		if err := reconcileSystemPlugins(ctx, sess, agentID, specs, "linux", "amd64", bundle, gateFor()); err != nil {
 			t.Fatalf("reconcile: %v", err)
@@ -199,7 +199,7 @@ func setupCompatPluginsAgent(t *testing.T, agentID string, installs *atomic.Int3
 			return
 		}
 		installs.Add(1)
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			_ = link.ReadFrame(stream, &c)
 		}

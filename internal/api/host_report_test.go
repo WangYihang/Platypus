@@ -152,7 +152,7 @@ func TestHostReportIsTheSameInEveryFormat(t *testing.T) {
 		if err := json.Unmarshal(probeReqWithPath(r, "GET", url+"?format=json", tokens[role], nil).Body.Bytes(), &data); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range strings.Fields(all) {
+		for name := range strings.FieldsSeq(all) {
 			if data[name] != nil {
 				inJSON = append(inJSON, name)
 			}

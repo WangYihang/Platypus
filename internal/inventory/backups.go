@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
-	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

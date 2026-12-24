@@ -117,6 +117,7 @@ func writeNewSession(c *gin.Context, s *operations.NewSession) {
 // @Description Needs no token. admin_bootstrapped is false until the first administrator
 // @Description exists.
 // @ID          auth_info
+// @x-web-ui    true
 // @Tags        auth
 // @Produce     json
 // @Success     200 {object} operations.AuthInfo
@@ -227,6 +228,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 // @Summary     Change your password
 // @Description Signs out all other sessions of the caller.
 // @ID          change_password
+// @x-web-ui    true
 // @Tags        auth
 // @Accept      json
 // @Produce     json
@@ -269,6 +271,7 @@ type authSessionItem struct {
 //
 // @Summary     List where you are signed in
 // @ID          list_auth_sessions
+// @x-web-ui    true
 // @Tags        auth
 // @Produce     json
 // @Success     200 {object} object{sessions=[]authSessionItem}
@@ -296,6 +299,7 @@ func (h *AuthHandler) ListSessions(c *gin.Context) {
 //
 // @Summary     Sign out one of your sessions
 // @ID          revoke_auth_session
+// @x-web-ui    true
 // @Tags        auth
 // @Produce     json
 // @Param       sid path string true "token_id of the session"

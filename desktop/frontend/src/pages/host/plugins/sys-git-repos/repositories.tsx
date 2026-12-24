@@ -7,7 +7,7 @@ import { type T, t, word } from "@/i18n";
 
 const TYPES = ["normal", "bare", "worktree"] as const satisfies readonly GitRepository["type"][];
 
-// The rules of internal/gitrepos/rules.go.
+// The rules of internal/hostfacts/gitrepos/rules.go.
 const FLAGS = ["credential_in_config", "writable_by_others", "in_web_root"] as const;
 export const flagLabels = (t: T): Record<string, string> =>
     Object.fromEntries(FLAGS.map((f) => [f, t(`collected:repositories.flags.${f}`)]));

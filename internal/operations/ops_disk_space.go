@@ -408,15 +408,14 @@ func diskSpaceFileSystem(fs *v2pb.DiskSpaceFileSystem) DiskSpaceFileSystem {
 }
 
 func diskSpaceResult(r *v2pb.DiskSpaceResult) *DiskSpaceResult {
-	out := &DiskSpaceResult{Tree: diskSpaceTree(r.GetTree(), 0), DiskSpaceReport: DiskSpaceReport{
-		DiskSpaceSearched: DiskSpaceSearched{DurationMs: r.GetDurationMs(), StoppedAfter: r.GetStoppedAfter()},
-		FileSystem:        diskSpaceFileSystem(r.GetFileSystem()),
-		Files:             r.GetFiles(), Directories: r.GetDirectories(), UnreadableDirectories: r.GetUnreadableDirectories(),
+	out := &DiskSpaceResult{Tree: diskSpaceTree(r.GetTree(), 0),
+		DurationMs: r.GetDurationMs(), StoppedAfter: r.GetStoppedAfter(),
+		FileSystem: diskSpaceFileSystem(r.GetFileSystem()),
+		Files:      r.GetFiles(), Directories: r.GetDirectories(), UnreadableDirectories: r.GetUnreadableDirectories(),
 		AgentIsRoot: r.GetRoot(), SharedBlocks: r.GetFileSystem().GetType() == "btrfs",
 		FoundBytes: r.GetTree().GetBytes(), DeletedFiles: r.GetDeletedFiles(), DeletedBytes: r.GetDeletedBytes(),
 		LargestFiles: make([]DiskSpaceFile, len(r.GetLargestFiles())), Deleted: make([]DiskSpaceDeleted, len(r.GetDeleted())),
-		Known: make([]DiskSpaceKnown, len(r.GetKnown())), MostEntries: make([]DiskSpaceDirectory, len(r.GetMostEntries())),
-	}}
+		Known: make([]DiskSpaceKnown, len(r.GetKnown())), MostEntries: make([]DiskSpaceDirectory, len(r.GetMostEntries()))}
 	if explained := out.FoundBytes + out.DeletedBytes; out.FileSystem.UsedBytes > explained {
 		out.UnexplainedBytes = out.FileSystem.UsedBytes - explained
 	}
@@ -437,8 +436,8 @@ func diskSpaceResult(r *v2pb.DiskSpaceResult) *DiskSpaceResult {
 }
 
 func diskSpaceTree(e *v2pb.DiskSpaceEntry, depth int) DiskSpaceTree {
-	out := DiskSpaceTree{DiskSpaceEntry: DiskSpaceEntry{Name: e.GetName(), Bytes: e.GetBytes(), Directory: e.GetDirectory(),
-		Others: e.GetOthers(), OthersBytes: e.GetOthersBytes(), Cut: e.GetCut()}}
+	out := DiskSpaceTree{Name: e.GetName(), Bytes: e.GetBytes(), Directory: e.GetDirectory(),
+		Others: e.GetOthers(), OthersBytes: e.GetOthersBytes(), Cut: e.GetCut()}
 	if depth < maxDiskSpaceDepth {
 		for _, c := range e.GetEntries() {
 			out.Entries = append(out.Entries, diskSpaceTree(c, depth+1))

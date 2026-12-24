@@ -2,7 +2,7 @@ import { auditAPI } from "./audits";
 import type * as api from "./schema.gen";
 
 // The hardware, kernel modules and boot state of a host (#449), as in
-// internal/hardware. A value that is not known is left out. Serial numbers,
+// internal/hostfacts/hardware. A value that is not known is left out. Serial numbers,
 // UUIDs, module parameters and the kernel command line may be masked.
 
 export type HostBoot = api.Boot;

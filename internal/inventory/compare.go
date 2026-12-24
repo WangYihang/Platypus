@@ -188,7 +188,7 @@ func Compare(sides []*CompareSide) *Compared {
 	heads := make([]int32, len(sides))
 	cells, bufs := make([]CompareCell, 0, len(sides)), make([][]string, len(sides))
 	for k, more := leastKey(sides, heads); more; k, more = leastKey(sides, heads) {
-		row := CompareRow{ComparePlace: ComparePlace{CompareKey: k}, at: slices.Clone(heads)}
+		row := CompareRow{CompareKey: k, at: slices.Clone(heads)}
 		cells = cells[:0]
 		for i, s := range sides {
 			c := s.cell(k, heads[i], bufs[i])

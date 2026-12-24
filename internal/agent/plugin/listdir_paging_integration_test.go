@@ -22,7 +22,7 @@ func seedNames(t *testing.T, n int) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
 	names := make([]string, 0, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		name := fmt.Sprintf("f%05d", i)
 		mustWrite(t, filepath.Join(dir, name), nil)
 		names = append(names, name)
@@ -59,7 +59,7 @@ func TestListdir_LegacyPlainPathReturnsFirstPage(t *testing.T) {
 }
 
 // sourceSysFilesRead installs the sys-files-read built from
-// examples/plugins/system/sys-files-read, which uses
+// plugins/system/sys-files-read, which uses
 // host_fs_listdir_page. Skipped when that build is absent, like the
 // echo example tests. Honours CARGO_TARGET_DIR.
 func sourceSysFilesRead(t *testing.T) *plugin.Registry {
@@ -71,7 +71,7 @@ func sourceSysFilesRead(t *testing.T) *plugin.Registry {
 // manifest says for 0.
 func sourceSysFilesReadIn(t *testing.T, memoryMB int) *plugin.Registry {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-files-read")
+	src := filepath.Join("..", "..", "..", "plugins", "system", "sys-files-read")
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d

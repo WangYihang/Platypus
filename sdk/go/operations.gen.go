@@ -4,7 +4,6 @@ package platypus
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -51,12 +50,6 @@ func (c *Client) AgentSysinfo(ctx context.Context, pid string, agentID string) (
 	return call[SysInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/sys"})
 }
 
-// AlertsSummary: Count open alerts
-// By severity, over the kinds the caller may read.
-func (c *Client) AlertsSummary(ctx context.Context, pid string) (*AlertsSummary, error) {
-	return call[AlertsSummary](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/summary"})
-}
-
 // ApproveHostAnswer is the answer of ApproveHost.
 type ApproveHostAnswer struct {
 	Status string `json:"status,omitzero"`
@@ -80,13 +73,6 @@ type ArchiveHostAnswer struct {
 // hosts:manage.
 func (c *Client) ArchiveHost(ctx context.Context, pid string, hid string, body *ApprovalDecisionRequest) (*ArchiveHostAnswer, error) {
 	return call[ArchiveHostAnswer](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid), body: body})
-}
-
-// AuthInfo: Say whether the server is set up
-// Needs no token. admin_bootstrapped is false until the first administrator
-// exists.
-func (c *Client) AuthInfo(ctx context.Context) (*AuthInfo, error) {
-	return call[AuthInfo](ctx, c, request{method: "GET", path: "/api/v1/auth/info"})
 }
 
 // Bootstrap: Create the first administrator
@@ -353,12 +339,6 @@ func (c *Client) CancelTransfer(ctx context.Context, pid string, id string) erro
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/transfers/" + url.PathEscape(id) + "/cancel"})
 }
 
-// ChangePassword: Change your password
-// Signs out all other sessions of the caller.
-func (c *Client) ChangePassword(ctx context.Context, body *ChangePasswordRequest) error {
-	return c.none(ctx, request{method: "PATCH", path: "/api/v1/auth/password", body: body})
-}
-
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
 // Has the package manager read every installed file, which can take over a
 // minute, and stores which programs and libraries differ, as items of the types
@@ -405,30 +385,6 @@ func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *
 	return call[AuditResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audit", body: body})
 }
 
-// ConnectTunnelQuery is what ConnectTunnel can be asked for.
-type ConnectTunnelQuery struct {
-	// Where the client listens, for the activity log
-	Bind string `url:"bind"`
-}
-
-// ConnectTunnel: Connect a tunnel
-// A WebSocket that carries the connections of a tunnel. Send the code of
-// open_tunnel as bearer token, and with bind the address that is listened on.
-func (c *Client) ConnectTunnel(ctx context.Context, id string, q *ConnectTunnelQuery) error {
-	return c.none(ctx, request{method: "GET", path: "/api/v1/tunnels/" + url.PathEscape(id) + "/ws", query: query(q)})
-}
-
-// CountPendingHostsAnswer is the answer of CountPendingHosts.
-type CountPendingHostsAnswer struct {
-	Pending int64 `json:"pending,omitzero"`
-}
-
-// CountPendingHosts: Count hosts that wait for approval
-// Needs hosts:read.
-func (c *Client) CountPendingHosts(ctx context.Context, pid string) (*CountPendingHostsAnswer, error) {
-	return call[CountPendingHostsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/pending/count"})
-}
-
 // CreateAlertChannel: Create an alert channel
 // Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
 // settings of the kind are required; it starts on. The settings are stored encrypted and never
@@ -452,12 +408,6 @@ func (c *Client) CreateAlertRule(ctx context.Context, pid string, body *AlertRul
 // inventory:policy.
 func (c *Client) CreateBackupCheck(ctx context.Context, pid string, body *SaveBackupCheckRequest) (*BackupCheck, error) {
 	return call[BackupCheck](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks", body: body})
-}
-
-// CreateEnrollmentPreset: Create an enrollment preset
-// Saved choices for the install links of the web UI. Needs hosts:enroll.
-func (c *Client) CreateEnrollmentPreset(ctx context.Context, pid string, body *UpsertEnrollmentPresetRequest) (*EnrollmentPresetItem, error) {
-	return call[EnrollmentPresetItem](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets", body: body})
 }
 
 // CreateHostReport: Make a report on a host
@@ -538,12 +488,6 @@ func (c *Client) DeleteBackupCheck(ctx context.Context, pid string, cid string) 
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks/" + url.PathEscape(cid)})
 }
 
-// DeleteEnrollmentPreset: Delete an enrollment preset
-// Needs hosts:enroll.
-func (c *Client) DeleteEnrollmentPreset(ctx context.Context, pid string, rid string) error {
-	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets/" + url.PathEscape(rid)})
-}
-
 // DeleteHostReport: Delete a report on a host
 // For who made it, and for hosts:manage. Recorded in the activity log.
 func (c *Client) DeleteHostReport(ctx context.Context, pid string, hid string, rid string) error {
@@ -609,20 +553,6 @@ type DiffFileChangeQuery struct {
 // binary, for example. Every call is in the activity log. Needs files:read.
 func (c *Client) DiffFileChange(ctx context.Context, pid string, hid string, id string, q *DiffFileChangeQuery) (*FileDiff, error) {
 	return call[FileDiff](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/file-integrity/changes/" + url.PathEscape(id) + "/diff", query: query(q)})
-}
-
-// DispatchAnswer is the answer of Dispatch.
-type DispatchAnswer struct {
-	Count   int64           `json:"count,omitzero"`
-	Results []DispatchReply `json:"results,omitzero"`
-}
-
-// Dispatch: Run a command on every connected host with group dispatch
-// Waits for all; a host that fails or takes too long has an error in its
-// result. To choose hosts and keep the results, use a bulk task. Needs
-// hosts:exec.
-func (c *Client) Dispatch(ctx context.Context, pid string, body *DispatchV2Request) (*DispatchAnswer, error) {
-	return call[DispatchAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/dispatch", body: body})
 }
 
 // EnablePluginAnswer is the answer of EnablePlugin.
@@ -997,14 +927,6 @@ func (c *Client) FSMkdir(ctx context.Context, pid string, agentID string, path s
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/mkdir", query: query(q, "path", path)})
 }
 
-// FSPreviewToken: Create a link to download a file without a bearer token
-// For players and viewers that cannot send headers. It is for this one file
-// and expires at exp. The activity log names you for what is read through it.
-// Use url as it is. Needs files:read.
-func (c *Client) FSPreviewToken(ctx context.Context, pid string, agentID string, body *PreviewTokenRequestBody) (*PreviewTokenResponse, error) {
-	return call[PreviewTokenResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/preview-token", body: body})
-}
-
 // FSRemoveQuery is what FSRemove can be asked for.
 type FSRemoveQuery struct {
 	// Also a directory that is not empty
@@ -1190,12 +1112,6 @@ func (c *Client) GetConfigAudit(ctx context.Context, pid string, hid string, q *
 // host can check which server controls it. Needs hosts:read.
 func (c *Client) GetControlProof(ctx context.Context, pid string, hid string) (*HostControlProofResponse, error) {
 	return call[HostControlProofResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/control-proof"})
-}
-
-// GetEnrollmentPreset: Get an enrollment preset
-// Needs hosts:enroll.
-func (c *Client) GetEnrollmentPreset(ctx context.Context, pid string, rid string) (*EnrollmentPresetItem, error) {
-	return call[EnrollmentPresetItem](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets/" + url.PathEscape(rid)})
 }
 
 // GetEnrollmentTokenAnswer is the answer of GetEnrollmentToken.
@@ -1393,13 +1309,6 @@ func (c *Client) GetHostReport(ctx context.Context, pid string, hid string, rid 
 	return call[HostReport](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reports/" + url.PathEscape(rid), query: query(q)})
 }
 
-// GetHostReportContents: What a report on the host would have
-// The sections of a report, in its order: whether the caller may have it,
-// whether there is data, when it was collected and what is missing.
-func (c *Client) GetHostReportContents(ctx context.Context, pid string, hid string) (*HostReportContents, error) {
-	return call[HostReportContents](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/report/contents"})
-}
-
 // GetHostServices: Failed and restarting services of a host
 // What the last collection of the host's services and timers covers: how many there
 // are, and which have failed or keep restarting. These findings are not among the
@@ -1466,12 +1375,6 @@ func (c *Client) GetInventoryPolicy(ctx context.Context, pid string) (*Inventory
 // collector held back because the agent is too old.
 func (c *Client) GetInventoryStatus(ctx context.Context, pid string, hid string) (*InventoryStatusResult, error) {
 	return call[InventoryStatusResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/inventory/status"})
-}
-
-// GetMCPSetup: What this server offers AI agents over MCP
-// The server's MCP settings, the permissions the tools need and whether the caller holds them, and presets of them.
-func (c *Client) GetMCPSetup(ctx context.Context) (*McpInfoResponse, error) {
-	return call[McpInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/account/mcp"})
 }
 
 // GetPAT: Get one of your personal access tokens
@@ -1550,16 +1453,6 @@ func (c *Client) GetVersion(ctx context.Context) (*VersionResponse, error) {
 	return call[VersionResponse](ctx, c, request{method: "GET", path: "/api/v1/version"})
 }
 
-// HostFilters: List what a project's hosts can be filtered by
-// The values of the status, os, machine_type and tag filters of the host
-// list, with the number of hosts that have each. Hosts waiting for
-// approval count in status only. At most the 200 most common values per
-// filter, the most common first. Answers 304 when If-None-Match names the
-// current ETag. Needs hosts:read.
-func (c *Client) HostFilters(ctx context.Context, pid string) (*HostFacets, error) {
-	return call[HostFacets](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/filters"})
-}
-
 // HostLogsQuery is what HostLogs can be asked for.
 type HostLogsQuery struct {
 	// Max lines (default 200)
@@ -1595,30 +1488,6 @@ type HostMetricsQuery struct {
 // gap between them: nothing was recorded.
 func (c *Client) HostMetrics(ctx context.Context, pid string, hid string, q *HostMetricsQuery) (*HostMetrics, error) {
 	return call[HostMetrics](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/metrics", query: query(q)})
-}
-
-// HostPlaces: List where a project's hosts are
-// The places of the project's hosts by their public address, those with
-// the most hosts first, for a map. Hosts waiting for approval are left
-// out. A place comes from the ip2region database and is approximate:
-// precision says whether its city, province or only country is known, and
-// a host behind a proxy or VPN is at its exit. The hosts of a place are
-// listed by hosts?place=<id>. no_address counts the hosts without a
-// public address, unknown those with one the database does not place;
-// database is false when the server has no location database. Answers
-// 304 when If-None-Match names the current ETag. Needs hosts:read.
-func (c *Client) HostPlaces(ctx context.Context, pid string) (*HostPlacesResult, error) {
-	return call[HostPlacesResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/places"})
-}
-
-// HostSummary: Count a project's hosts by presence
-// The project's live (unarchived) hosts: how many are approved,
-// online, offline and waiting for approval. recently_offline counts
-// the offline hosts seen in the last recently_offline_days days. Up to
-// three of those, the longest away first, and up to three pending
-// hosts, oldest first, are named. Needs hosts:read.
-func (c *Client) HostSummary(ctx context.Context, pid string) (*HostSummary, error) {
-	return call[HostSummary](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/summary"})
 }
 
 // HostSysinfo: Read system information of a host
@@ -1675,14 +1544,6 @@ func (c *Client) InstallSystemPlugin(ctx context.Context, pid string, agentID st
 	return call[InstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_system", body: body})
 }
 
-// IssueCliCode: Get a code that signs a command line in
-// Whoever sends the code to exchange_cli_code within a minute gets a personal
-// access token with this name, these scopes and this lifetime, once. The rules
-// are those of issue_pat: it needs a signed-in session, and ends with it.
-func (c *Client) IssueCliCode(ctx context.Context, body *IssueCLICodeRequest) (*IssueCLICodeResponse, error) {
-	return call[IssueCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/account/cli-codes", body: body})
-}
-
 // IssueEnrollmentToken: Create an enrollment token
 // An agent enrolls in the project with it. The token is in the answer and is
 // shown only this once. ttl_seconds and max_uses of 0 mean the defaults of
@@ -1705,20 +1566,6 @@ func (c *Client) IssueInstallArtifact(ctx context.Context, pid string, body *Iss
 // token cannot create another one.
 func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
-}
-
-// IssueWSTicket: Issue WebSocket ticket
-// Mint a one-shot, short-lived ticket (60s TTL) for WebSocket auth. Browsers pass this as ?ticket= on the WS URL because they can't set Bearer headers.
-func (c *Client) IssueWSTicket(ctx context.Context) (*WsTicketResponse, error) {
-	return call[WsTicketResponse](ctx, c, request{method: "POST", path: "/api/v1/ws/ticket"})
-}
-
-// LinkTraffic: Get the traffic of a project's links
-// How much goes over the connections of the hosts with the server just
-// now, over the last seconds. Ask every few seconds: the first answer
-// only begins to count. Needs hosts:read.
-func (c *Client) LinkTraffic(ctx context.Context, pid string) (*TopologyTraffic, error) {
-	return call[TopologyTraffic](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/topology/traffic"})
 }
 
 // ListActivitiesQuery is what ListActivities can be asked for.
@@ -1965,16 +1812,6 @@ func (c *Client) ListAuthEvents(ctx context.Context, pid string, hid string, q *
 	return call[HostAuthEvents](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/auth-events", query: query(q)})
 }
 
-// ListAuthSessionsAnswer is the answer of ListAuthSessions.
-type ListAuthSessionsAnswer struct {
-	Sessions []AuthSessionItem `json:"sessions,omitzero"`
-}
-
-// ListAuthSessions: List where you are signed in
-func (c *Client) ListAuthSessions(ctx context.Context) (*ListAuthSessionsAnswer, error) {
-	return call[ListAuthSessionsAnswer](ctx, c, request{method: "GET", path: "/api/v1/auth/sessions"})
-}
-
 // ListBackupCheckHostsQuery is what ListBackupCheckHosts can be asked for.
 type ListBackupCheckHostsQuery struct {
 	// good | problem | unchecked | absent | stale | none
@@ -2046,17 +1883,6 @@ type ListConfigAuditsAnswer struct {
 // Newest first, without what they found. Needs hosts:read.
 func (c *Client) ListConfigAudits(ctx context.Context, pid string, hid string, q *ListConfigAuditsQuery) (*ListConfigAuditsAnswer, error) {
 	return call[ListConfigAuditsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audits", query: query(q)})
-}
-
-// ListEnrollmentPresetsAnswer is the answer of ListEnrollmentPresets.
-type ListEnrollmentPresetsAnswer struct {
-	Presets []EnrollmentPresetItem `json:"presets,omitzero"`
-}
-
-// ListEnrollmentPresets: List enrollment presets
-// Needs hosts:enroll.
-func (c *Client) ListEnrollmentPresets(ctx context.Context, pid string) (*ListEnrollmentPresetsAnswer, error) {
-	return call[ListEnrollmentPresetsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets"})
 }
 
 // ListEnrollmentTokensQuery is what ListEnrollmentTokens can be asked for.
@@ -2625,21 +2451,6 @@ type ListHostsQuery struct {
 // current ETag. Needs hosts:read.
 func (c *Client) ListHosts(ctx context.Context, pid string, q *ListHostsQuery) (*HostListResponse, error) {
 	return call[HostListResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts", query: query(q)})
-}
-
-// ListHostsByTagQuery is what ListHostsByTag can be asked for.
-type ListHostsByTagQuery struct {
-	// Tag value (exact); omit to match any value
-	Value string `url:"value"`
-}
-
-// ListHostsByTag: List a project's hosts carrying a tag
-// Returns the ids of the project's hosts with a tag. An empty value
-// matches any value for the key; a value matches exactly. For filtering
-// the host list and selecting hosts for bulk operations. Needs hosts:read.
-// key: Tag key
-func (c *Client) ListHostsByTag(ctx context.Context, pid string, key string, q *ListHostsByTagQuery) (*HostsByTagResult, error) {
-	return call[HostsByTagResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/by-tag", query: query(q, "key", key)})
 }
 
 // ListInspectionResultsQuery is what ListInspectionResults can be asked for.
@@ -3269,34 +3080,11 @@ func (c *Client) Logout(ctx context.Context) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/auth/logout"})
 }
 
-// LookupIP: Look up where an IP address is
-// From a database the server has with it; nothing is asked from others.
-// ip: The address
-func (c *Client) LookupIP(ctx context.Context, ip string) (*Info, error) {
-	return call[Info](ctx, c, request{method: "GET", path: "/api/v1/ipinfo", query: query(nil, "ip", ip)})
-}
-
 // MarkNetworkMachine: Say that a machine is expected
 // Marks a machine as expected, with a note of what it is, or takes the mark away. A
 // marked machine is not deleted by the retention. Needs hosts:annotate.
 func (c *Client) MarkNetworkMachine(ctx context.Context, pid string, mac string, body *MarkNetworkMachineRequest) error {
 	return c.none(ctx, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/network-machines/" + url.PathEscape(mac), body: body})
-}
-
-// MarketplaceStatusAnswer is the answer of MarketplaceStatus.
-type MarketplaceStatusAnswer struct {
-	Configured        bool            `json:"configured,omitzero"`
-	Official          bool            `json:"official,omitzero"`
-	OfficialAvailable bool            `json:"official_available,omitzero"`
-	Status            json.RawMessage `json:"status,omitzero"`
-}
-
-// MarketplaceStatus: Say when the marketplace was last refreshed
-// status is the text never_synced before the first time. configured is false
-// on a server without a marketplace address. official says that it is the official
-// directory, official_available that the setting plugins.official_index can turn it on.
-func (c *Client) MarketplaceStatus(ctx context.Context) (*MarketplaceStatusAnswer, error) {
-	return call[MarketplaceStatusAnswer](ctx, c, request{method: "GET", path: "/api/v1/marketplace/status"})
 }
 
 // MarketplaceVersionsAnswer is the answer of MarketplaceVersions.
@@ -3313,32 +3101,6 @@ func (c *Client) MarketplaceVersions(ctx context.Context, id string) (*Marketpla
 // An asciinema v2 file. Takes a Range header. Needs recordings:read.
 func (c *Client) OpenRecordingCast(ctx context.Context, pid string, id string) (*http.Response, error) {
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast"})
-}
-
-// OpenTerminalQuery is what OpenTerminal can be asked for.
-type OpenTerminalQuery struct {
-	// The shell, such as /bin/zsh; without it the usual one of the host
-	Shell string `url:"shell"`
-}
-
-// OpenTerminal: Open a terminal on a host
-// A WebSocket with a new shell on the host, which ends with the connection. A
-// program sends its token in the Authorization header; a browser cannot, and sends
-// it as the subprotocol "Bearer.<token>" next to "tty". Every message is binary:
-// one character for its kind, then the content.
-// To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
-// first and again when it changes; "0" is what the user types.
-// From the server: "4" is the shell that started, once; "0" is output. Ignore
-// other kinds: "2" and "3" are file transfers of the web UI.
-// When the shell exits, the WebSocket closes with code 1000 and the reason
-// "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
-// Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
-// agent connected again, 4003 the connection to the host was lost, 4004 the
-// access ended.
-// Terminals are in the activity log, and recorded if the server does that. Needs
-// hosts:exec.
-func (c *Client) OpenTerminal(ctx context.Context, pid string, agentID string, q *OpenTerminalQuery) error {
-	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/terminal/ws", query: query(q)})
 }
 
 // OpenTunnel: Open a tunnel
@@ -3403,27 +3165,6 @@ func (c *Client) PluginUpgradePreview(ctx context.Context, pid string, agentID s
 	return call[PluginUpgradePreview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade_preview", body: body})
 }
 
-// PreviewAlertRule: Preview an alert rule
-// Needs alerts:manage and the permission to read what the kind watches. Stores
-// nothing. Login rules are run on the last 7 days, over at most 200,000 login
-// records (truncated says that there were more). For findings and SSH keys it
-// counts what is there now, which is the baseline and opens no alerts.
-func (c *Client) PreviewAlertRule(ctx context.Context, pid string, body *AlertRulePreviewRequest) (*Preview, error) {
-	return call[Preview](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_rules/preview", body: body})
-}
-
-// PreviewBackupCheckQuery is what PreviewBackupCheck can be asked for.
-type PreviewBackupCheckQuery struct {
-	// A key, or key=value
-	Tag string `url:"tag"`
-}
-
-// PreviewBackupCheck: Hosts that a backup check would apply to
-// The number of hosts with a tag, or of all hosts, and the names of the first 20.
-func (c *Client) PreviewBackupCheck(ctx context.Context, pid string, q *PreviewBackupCheckQuery) (*BackupCheckPreview, error) {
-	return call[BackupCheckPreview](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-check-preview", query: query(q)})
-}
-
 // PutFileWatch: Change which files a project watches
 // Replaces the project's own paths, at most 50, and the defaults that are off. The
 // next scan of each host uses it. Needs inventory:policy.
@@ -3438,13 +3179,6 @@ func (c *Client) PutFileWatch(ctx context.Context, pid string, body *PutFileWatc
 // collection disabled by its policy keeps what was stored. Rate limited.
 func (c *Client) ReadHostLists(ctx context.Context, pid string, body *ReadHostListsBody) (*HostListsRead, error) {
 	return call[HostListsRead](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/compare/read", body: body})
-}
-
-// RecordingDownloadURL: Get a link to a recording in the object store
-// The link needs no token and expires. It exists only on servers that are
-// set up for it (option objects-presign-ttl). Needs recordings:read.
-func (c *Client) RecordingDownloadURL(ctx context.Context, pid string, id string) (*RecordingURL, error) {
-	return call[RecordingURL](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/download_url"})
 }
 
 // RefreshAuthEvents: Collect the host's login events now
@@ -3648,11 +3382,6 @@ func (c *Client) RestoreHost(ctx context.Context, pid string, hid string, body *
 // within seconds, with all its attempts.
 func (c *Client) RetryAlertDelivery(ctx context.Context, pid string, id string) (*RetriedAlertDelivery, error) {
 	return call[RetriedAlertDelivery](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_deliveries/" + url.PathEscape(id) + "/retry"})
-}
-
-// RevokeAuthSession: Sign out one of your sessions
-func (c *Client) RevokeAuthSession(ctx context.Context, sid string) error {
-	return c.none(ctx, request{method: "DELETE", path: "/api/v1/auth/sessions/" + url.PathEscape(sid)})
 }
 
 // RevokeEnrollmentTokenQuery is what RevokeEnrollmentToken can be asked for.
@@ -3864,40 +3593,12 @@ func (c *Client) SearchSSHKeys(ctx context.Context, pid string, q *SearchSSHKeys
 	return call[SSHKeySearchResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/ssh-keys/search", query: query(q)})
 }
 
-// SecurityFindingsSummary: Count a project's critical and high findings
-// The critical and high findings of each host's current results,
-// as security-findings?severity=critical,high lists them: how many of
-// each, on how many hosts, and per category. scanned_hosts says how
-// many of the approved hosts have been scanned at all. Needs
-// hosts:read.
-func (c *Client) SecurityFindingsSummary(ctx context.Context, pid string) (*FindingsSummary, error) {
-	return call[FindingsSummary](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/security-findings/summary"})
-}
-
 // SecurityScan: Scan a host for security problems
 // Runs the checks now, saves the result and answers it. Naming checks or
 // categories runs only those and keeps what the others found last. Needs
 // hosts:scan.
 func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body *RescanRequest) (*ScanResponse, error) {
 	return call[ScanResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", body: body})
-}
-
-// SeedEnrollmentPresetsAnswer is the answer of SeedEnrollmentPresets.
-type SeedEnrollmentPresetsAnswer struct {
-	Presets []EnrollmentPresetItem `json:"presets,omitzero"`
-}
-
-// SeedEnrollmentPresets: Add the default enrollment presets
-// Adds those that are missing and answers all presets. Needs hosts:enroll.
-func (c *Client) SeedEnrollmentPresets(ctx context.Context, pid string) (*SeedEnrollmentPresetsAnswer, error) {
-	return call[SeedEnrollmentPresetsAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets/seed"})
-}
-
-// SessionStats: Get numbers about the connections of a project
-// How many were opened per hour, how many are open now, which hosts opened
-// the most, and the last ones. Needs hosts:read.
-func (c *Client) SessionStats(ctx context.Context, pid string) (*SessionStats, error) {
-	return call[SessionStats](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/sessions/stats"})
 }
 
 // SetHostInventoryPolicy: Set the inventory policy of a host
@@ -4063,12 +3764,6 @@ func (c *Client) UpdateBackupCheck(ctx context.Context, pid string, cid string, 
 	return call[BackupCheck](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/backup-checks/" + url.PathEscape(cid), body: body})
 }
 
-// UpdateEnrollmentPreset: Replace an enrollment preset
-// A field that is not in the body is cleared. Needs hosts:enroll.
-func (c *Client) UpdateEnrollmentPreset(ctx context.Context, pid string, rid string, body *UpsertEnrollmentPresetRequest) (*EnrollmentPresetItem, error) {
-	return call[EnrollmentPresetItem](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/enrollment-presets/" + url.PathEscape(rid), body: body})
-}
-
 // UpdateInspection: Change an inspection
 // Absent fields stay; checks and scope are replaced as a whole. Earlier runs keep
 // the checks and hosts they had. Needs alerts:manage.
@@ -4124,12 +3819,4 @@ func (c *Client) UpgradeAgent(ctx context.Context, pid string, agentID string, b
 // the system publisher's builds need no approval.
 func (c *Client) UpgradePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *PluginUpgradeRequest) (*PluginUpgradeResponse, error) {
 	return call[PluginUpgradeResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/upgrade", body: body})
-}
-
-// UpgradeSummary: Hosts that need an agent upgrade
-// Aggregates the plugin versions held back from each host because its agent
-// is too old (#406) and the hosts whose agent build trails the distributor's
-// current build. Lists only affected hosts.
-func (c *Client) UpgradeSummary(ctx context.Context, pid string) (*UpgradeSummary, error) {
-	return call[UpgradeSummary](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agent_upgrades/summary"})
 }

@@ -62,7 +62,7 @@ const { status } = textsIn(lang);
               <dt>{t.version}</dt><dd>{q.version}{q.versions.length > 1 && `${w.comma}${t.older}${w.gap}${q.versions.slice(1).join(", ")}`}</dd>
               <dt>{t.publisher}</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
               <dt>{t.license}</dt><dd>{q.license}</dd>
-              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/examples/plugins/${q.kind === "builtin" ? `system/${short(q.id)}` : short(q.id).replace("example-", "")}`}>{q.repository ? new URL(q.repository).host : t.on_github}</a></dd>
+              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : `examples/plugins/${short(q.id).replace("example-", "")}`}`}>{q.repository ? new URL(q.repository).host : t.on_github}</a></dd>
             </dl>
             <details data-pagefind-ignore={lang === "en" ? undefined : ""}><summary>{t.author}</summary><p class="author soft" lang={lang === "en" ? undefined : "en"}>{q.description}</p></details>
           </section>

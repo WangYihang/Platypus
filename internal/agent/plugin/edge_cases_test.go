@@ -162,7 +162,7 @@ func TestEdge_ConcurrentInvokesSerialisePerPlugin(t *testing.T) {
 	const N = 16
 	var wg sync.WaitGroup
 	errs := make([]string, N)
-	for i := 0; i < N; i++ {
+	for i := range N {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()

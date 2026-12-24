@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -20,7 +20,7 @@ import (
 // TestSysCredentialFilesLinux_Scope: fs.read is all the collector has, and
 // no directory with everything below it.
 func TestSysCredentialFilesLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-credential-files-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-credential-files-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

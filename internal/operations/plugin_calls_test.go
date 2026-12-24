@@ -26,7 +26,7 @@ import (
 func TestSystemPluginRulesCoverManifests(t *testing.T) {
 	var files []string
 	for _, pattern := range []string{
-		"../../examples/plugins/system/*/plugin.yaml",
+		"../../plugins/system/*/plugin.yaml",
 		"../server/sysplugins/embedded/system-plugins/*/*/plugin.yaml",
 	} {
 		found, err := filepath.Glob(pattern)
@@ -88,14 +88,14 @@ func (f *fixture) roleCaller(t *testing.T, name string, perms ...authz.Action) *
 	if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(name)); err != nil {
 		t.Fatal(err)
 	}
-	return &Caller{Principal: authz.Principal{UserID: u.ID, Username: name, Role: user.RoleViewer}, Origin: OriginREST}
+	return &Caller{UserID: u.ID, Username: name, Role: user.RoleViewer, Origin: OriginREST}
 }
 
 // The three ways to name a plugin method.
 func (f *jobFixture) genericCalls(c *Caller, pluginID, method string) map[string]error {
 	ctx := context.Background()
 	_, bulk := f.svc.BulkPluginCall.Do(ctx, c, &BulkPluginCallRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbA.AgentID}}, PluginID: pluginID, Method: method,
+		Project: "A", Agents: []string{f.dbA.AgentID}, PluginID: pluginID, Method: method,
 	})
 	_, job := f.svc.StartResumableJob.Do(ctx, c, &StartResumableJobRequest{Project: "A", AgentID: f.dbA.AgentID, PluginID: pluginID, Method: method})
 	_, sched := f.svc.CreateResumableSchedule.Do(ctx, c, &CreateResumableScheduleRequest{
@@ -237,7 +237,7 @@ func TestGenericPluginCallMasksCommands(t *testing.T) {
 	call := func(c *Caller, plugin, method string) BulkReply {
 		t.Helper()
 		res, err := f.svc.BulkPluginCall.Do(ctx, c, &BulkPluginCallRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbA.AgentID}}, PluginID: plugin, Method: method,
+			Project: "A", Agents: []string{f.dbA.AgentID}, PluginID: plugin, Method: method,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -252,8 +252,8 @@ func TestGenericPluginCallMasksCommands(t *testing.T) {
 	}
 	listeners := func(c *Caller) string {
 		res, err := f.svc.BulkPluginCall.Do(ctx, c, &BulkPluginCallRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbA.AgentID}},
-			PluginID:    "com.platypus.sys-net-linux", Method: "list_listeners", Payload: []byte(`{"offset":2}`),
+			Project: "A", Agents: []string{f.dbA.AgentID},
+			PluginID: "com.platypus.sys-net-linux", Method: "list_listeners", Payload: []byte(`{"offset":2}`),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -285,7 +285,7 @@ func TestGenericPluginCallMasksCommands(t *testing.T) {
 	}
 
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked,
+		Project: "A", Mode: storage.InventoryModeMasked,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +311,7 @@ func TestGenericPluginCallAudit(t *testing.T) {
 	payload, _ := json.Marshal(map[string]any{"command": "id", "args": []string{"-u"}, "env": map[string]string{"K": "envvalue"}})
 	bulk := func(role, plugin, method string) {
 		_, _ = f.svc.BulkPluginCall.Do(ctx, f.callers[role], &BulkPluginCallRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbA.AgentID}}, PluginID: plugin, Method: method, Payload: payload,
+			Project: "A", Agents: []string{f.dbA.AgentID}, PluginID: plugin, Method: method, Payload: payload,
 		})
 	}
 	bulk("operator", "com.platypus.sys-process", "exec")

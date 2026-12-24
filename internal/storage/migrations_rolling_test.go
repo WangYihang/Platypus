@@ -78,8 +78,7 @@ INSERT INTO rolling_probe (id, note) VALUES (1, 'applied');
 		if i%2 == 1 {
 			files = next
 		}
-		wg.Add(1)
-		go func() { defer wg.Done(); errs <- openRelease(url, files) }()
+		wg.Go(func() { ; errs <- openRelease(url, files) })
 	}
 	wg.Wait()
 	close(errs)

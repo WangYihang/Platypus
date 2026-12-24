@@ -11,7 +11,7 @@ import (
 // TestSystemPluginLicenses: every system plugin is under the license of
 // this repository, spelled as its SPDX identifier.
 func TestSystemPluginLicenses(t *testing.T) {
-	files, err := filepath.Glob("../../examples/plugins/system/*/plugin.yaml")
+	files, err := filepath.Glob("../../plugins/system/*/plugin.yaml")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no manifests found: %v", err)
 	}

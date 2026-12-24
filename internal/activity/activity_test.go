@@ -23,7 +23,7 @@ func TestRecorder_DrainsInOrder_ThenClose(t *testing.T) {
 	r := New(db)
 
 	const n = 20
-	for i := 0; i < n; i++ {
+	for i := range n {
 		r.Record(Input{
 			Category: storage.CategoryAgent,
 			Action:   fmt.Sprintf("evt-%03d", i),
@@ -110,7 +110,7 @@ func TestRecorder_BackpressureBlocksWhenFull(t *testing.T) {
 	// Record returns for every call we issue and Close flushes them
 	// all.
 	const n = 50
-	for i := 0; i < n; i++ {
+	for i := range n {
 		r.Record(Input{Category: storage.CategoryAgent, Action: fmt.Sprintf("bp-%03d", i)})
 	}
 	r.Close()

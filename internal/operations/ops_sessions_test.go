@@ -86,11 +86,11 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 	case "session_stats":
 		_, err = f.svc.SessionStats.Do(ctx, c, &SessionStatsRequest{Project: "A"})
 	case "list_host_sessions":
-		_, err = f.svc.ListHostSessions.Do(ctx, c, &ListHostSessionsRequest{HostTarget: HostTarget{Project: "A", HostID: h.ID}})
+		_, err = f.svc.ListHostSessions.Do(ctx, c, &ListHostSessionsRequest{Project: "A", HostID: h.ID})
 	case "dispatch":
 		_, err = f.svc.Dispatch.Do(ctx, c, &DispatchRequest{Project: "A", Command: "id"})
 	case "open_terminal":
-		_, err = f.svc.OpenTerminal.Do(ctx, c, &TerminalRequest{HostTarget: HostTarget{Project: "A", AgentID: h.AgentID}})
+		_, err = f.svc.OpenTerminal.Do(ctx, c, &TerminalRequest{Project: "A", AgentID: h.AgentID})
 	case "list_recordings":
 		_, err = f.svc.ListRecordings.Do(ctx, c, &ListRecordingsRequest{Project: "A"})
 	case "get_recording":
@@ -163,7 +163,7 @@ func TestSessionOperationsCustomRolePerPermission(t *testing.T) {
 		if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
 			t.Fatal(err)
 		}
-		c := &Caller{Principal: authz.Principal{UserID: u.ID, Username: slug, Role: user.RoleViewer}, Origin: OriginREST}
+		c := &Caller{UserID: u.ID, Username: slug, Role: user.RoleViewer, Origin: OriginREST}
 		for _, op := range sessionOps {
 			if op == "delete_recording" {
 				continue // checked last, it removes the recording
@@ -236,7 +236,7 @@ func TestSessionOperationsValidateAfterAuthorization(t *testing.T) {
 	ctx := context.Background()
 	for role, kind := range map[string]apierror.Code{"non-member": apierror.CodeForbidden, "viewer": apierror.CodeInvalidArgument} {
 		c := f.callers[role]
-		if _, err := f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A", ListPage: ListPage{Limit: "x"}}); KindOf(err) != kind {
+		if _, err := f.svc.ListSessions.Do(ctx, c, &ListSessionsRequest{Project: "A", Limit: "x"}); KindOf(err) != kind {
 			t.Errorf("%s list_sessions bad limit: %v, want %s", role, err, kind)
 		}
 		if _, err := f.svc.ListRecordings.Do(ctx, c, &ListRecordingsRequest{Project: "A", Cursor: "x"}); KindOf(err) != kind {
@@ -254,14 +254,14 @@ func TestSessionOperationsValidateAfterAuthorization(t *testing.T) {
 	// cannot parse.
 	for role, refused := range map[string]bool{"viewer": true, "operator": false} {
 		err := f.svc.UpdateRecording.Check(ctx, f.callers[role], &UpdateRecordingRequest{
-			RecordingRequest: RecordingRequest{Project: "A", ID: f.recs["A"]}, Title: &title,
+			Project: "A", ID: f.recs["A"], Title: &title,
 		})
 		if Refused(err) != refused {
 			t.Errorf("%s update_recording check: %v, want refused=%v", role, err, refused)
 		}
 	}
 	if err := f.svc.UpdateRecording.Check(ctx, f.callers["operator"], &UpdateRecordingRequest{
-		RecordingRequest: RecordingRequest{Project: "A", ID: f.recs["B"]},
+		Project: "A", ID: f.recs["B"],
 	}); !Refused(err) || err.Error() != "recording not found" {
 		t.Errorf("check of B's recording through A: %v", err)
 	}
@@ -276,10 +276,10 @@ func TestTerminalActivityRows(t *testing.T) {
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	ctx := context.Background()
-	if _, err := f.svc.OpenTerminal.Do(ctx, f.callers["viewer"], &TerminalRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}}); !Refused(err) {
+	if _, err := f.svc.OpenTerminal.Do(ctx, f.callers["viewer"], &TerminalRequest{Project: "A", AgentID: f.dbA.AgentID}); !Refused(err) {
 		t.Fatalf("viewer opened a terminal: %v", err)
 	}
-	term, err := f.svc.OpenTerminal.Do(ctx, f.callers["operator"], &TerminalRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}})
+	term, err := f.svc.OpenTerminal.Do(ctx, f.callers["operator"], &TerminalRequest{Project: "A", AgentID: f.dbA.AgentID})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -521,8 +522,7 @@ func TestRollingUpgrade(t *testing.T) {
 			t.Fatal(err)
 		}
 		agents[i] = &ruAgent{id: id, lb: lb, jobLinks: map[string]bool{}, answered: map[string]string{}, finish: rolledOut.Load}
-		agentsDone.Add(1)
-		go func() { defer agentsDone.Done(); agents[i].run(runCtx) }()
+		agentsDone.Go(func() { ; agents[i].run(runCtx) })
 	}
 	allOnline := func() bool {
 		for _, a := range agents {
@@ -570,8 +570,7 @@ func TestRollingUpgrade(t *testing.T) {
 	var loadDone sync.WaitGroup
 	t.Cleanup(func() { stopLoad(); loadDone.Wait() }) // before the replicas stop
 	for range ruWorkers {
-		loadDone.Add(1)
-		go func() { defer loadDone.Done(); load.worker(loadCtx, lb, prefix, token, agents) }()
+		loadDone.Go(func() { ; load.worker(loadCtx, lb, prefix, token, agents) })
 	}
 	time.Sleep(300 * time.Millisecond) // steady load before the first replica goes
 
@@ -584,23 +583,23 @@ func TestRollingUpgrade(t *testing.T) {
 	// successor is the new version and migrates first.
 	c.startOld = false
 	started := time.Now()
-	for i := len(ids) - 1; i >= 0; i-- {
+	for i, id := range slices.Backward(ids) {
 		var before func()
 		if i == len(ids)-1 {
 			before = func() { applyExpandMigration(t, c.pgURL) }
 		}
-		c.replace(lb, lb.get(ids[i]), before)
+		c.replace(lb, lb.get(id), before)
 		// The old replicas are still ready on the newer schema.
 		for _, b := range lb.all() {
 			if !b.ready.Load() {
-				t.Fatalf("%s not ready after %s was replaced", b.id, ids[i])
+				t.Fatalf("%s not ready after %s was replaced", b.id, id)
 			}
 		}
 		itEventually(t, 10*time.Second, "every agent back online", allOnline)
 		if i == len(ids)-1 {
 			// Mid-rollout: a snapshot the new replica writes is one the
 			// old replicas read.
-			if !ruEnvSnapshot(t, lb.get(ids[i]), lb.get(ids[0]), hostIDs[agents[0].id], proj.ID, "") {
+			if !ruEnvSnapshot(t, lb.get(id), lb.get(ids[0]), hostIDs[agents[0].id], proj.ID, "") {
 				t.Fatal("the new replica wrote a compressed snapshot while old replicas run")
 			}
 		}

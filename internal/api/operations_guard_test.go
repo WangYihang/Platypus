@@ -47,8 +47,8 @@ func reachesBackend(fn *types.Func) string {
 	if fn.Pkg() == nil || !slices.Contains(backendPackages, fn.Pkg().Path()) {
 		return ""
 	}
-	for i := range sig.Params().Len() {
-		if b := backendOf(sig.Params().At(i).Type(), false); b != "" {
+	for v := range sig.Params().Variables() {
+		if b := backendOf(v.Type(), false); b != "" {
 			return b
 		}
 	}

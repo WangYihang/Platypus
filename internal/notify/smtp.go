@@ -148,8 +148,7 @@ func (s *SMTP) greet(c *smtp.Client, host string, config *tls.Config) error {
 		return &SendError{Reason: "the mail server offers no way to sign in that Platypus knows (PLAIN, LOGIN)", Retry: true}
 	}
 	if err := c.Auth(auth); err != nil {
-		var reply *textproto.Error
-		if errors.As(err, &reply) {
+		if reply, ok := errors.AsType[*textproto.Error](err); ok {
 			return &SendError{Reason: fmt.Sprintf("the mail server refused the account of --smtp-username with code %d", reply.Code), Status: reply.Code, Retry: true}
 		}
 		return err
@@ -192,12 +191,10 @@ func (s *SMTP) deliver(c *smtp.Client, to []string, msg []byte) (refused []strin
 
 // smtpError has the code of the server's answer, but not its text.
 func smtpError(err error) error {
-	var own *SendError
-	if errors.As(err, &own) {
+	if own, ok := errors.AsType[*SendError](err); ok {
 		return own
 	}
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return &SendError{Reason: fmt.Sprintf("the mail server refused the mail with code %d", reply.Code), Status: reply.Code, Retry: reply.Code < 500}
 	}
 	var no *SendError

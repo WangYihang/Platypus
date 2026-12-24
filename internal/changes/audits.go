@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
-	"github.com/WangYihang/Platypus/internal/devtools"
-	"github.com/WangYihang/Platypus/internal/gitrepos"
-	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/networksecurity"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
+	"github.com/WangYihang/Platypus/internal/hostfacts/devtools"
+	"github.com/WangYihang/Platypus/internal/hostfacts/gitrepos"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hardware"
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

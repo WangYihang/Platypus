@@ -67,7 +67,7 @@ func getLoginFailures(ctx context.Context, q interface {
 
 func parseRecentMS(s string) []time.Time {
 	var out []time.Time
-	for _, v := range strings.Split(s, ",") {
+	for v := range strings.SplitSeq(s, ",") {
 		if ms, err := strconv.ParseInt(v, 10, 64); err == nil {
 			out = append(out, time.UnixMilli(ms))
 		}

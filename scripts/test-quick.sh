@@ -24,7 +24,7 @@ report() {
 trap report EXIT
 
 plugins=0
-if touched '^examples/plugins/'; then
+if touched '^(examples/)?plugins/'; then
 	if command -v cargo >/dev/null; then
 		scripts/task build -- rust
 		scripts/task test -- rust
@@ -33,7 +33,7 @@ if touched '^examples/plugins/'; then
 	fi
 fi
 # It reads this computer, so its results are never cached: over a minute.
-if touched '^(examples/plugins|internal/(agent|pluginbundle|plugincompat|link)|pkg/proto)/|^go\.(mod|sum)$'; then
+if touched '^((examples/)?plugins|internal/(agent|pluginbundle|plugincompat|link)|pkg/proto)/|^go\.(mod|sum)$'; then
 	plugins=1
 else
 	not_run+=("internal/agent/plugin, as neither the agent nor a plugin changed: go test ./internal/agent/plugin")

@@ -91,14 +91,14 @@ func TestParseClippy(t *testing.T) {
 ` + cognitive("pub fn gather(h: &mut dyn Host) -> Report {", 8, 14) + "\n" +
 		cognitive("    let f = move |x| {", 13, 21) + "\n" +
 		`{"reason":"build-finished","success":true}` + "\n")
-	got, err := parseClippy(data, "examples/plugins/system/sys-config-audit")
+	got, err := parseClippy(data, "plugins/system/sys-config-audit")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []Finding{
-		{Lang: "rust", Metric: "cognitive", File: "examples/plugins/system/sys-config-audit/src/derive.rs",
+		{Lang: "rust", Metric: "cognitive", File: "plugins/system/sys-config-audit/src/derive.rs",
 			Func: "gather", Score: 32, Line: 645, Col: 8},
-		{Lang: "rust", Metric: "cognitive", File: "examples/plugins/system/sys-config-audit/src/derive.rs",
+		{Lang: "rust", Metric: "cognitive", File: "plugins/system/sys-config-audit/src/derive.rs",
 			Func: "<closure>", Score: 32, Line: 645, Col: 8},
 	}
 	if !reflect.DeepEqual(got, want) {

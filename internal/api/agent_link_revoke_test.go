@@ -10,7 +10,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -62,7 +61,7 @@ func adminOps(t *testing.T, db *storage.DB, svc *core.AgentLinkService) (*operat
 		t.Fatalf("create admin: %v", err)
 	}
 	ops := operations.New(operations.Deps{DB: db, Links: svc})
-	return ops, &operations.Caller{Principal: authz.Principal{UserID: u.ID, Username: u.Username, Role: user.RoleAdmin}, Origin: operations.OriginREST}
+	return ops, &operations.Caller{UserID: u.ID, Username: u.Username, Role: user.RoleAdmin, Origin: operations.OriginREST}
 }
 
 func hostIDOf(t *testing.T, db *storage.DB, agentID string) string {
@@ -110,7 +109,7 @@ func TestRejectHost_ClosesLiveLink(t *testing.T) {
 	db, svc, _, _ := connectApproved(t, "agent-live-reject")
 	ops, admin := adminOps(t, db, svc)
 	if _, err := ops.RejectHost.Do(context.Background(), admin, &operations.HostDecisionRequest{
-		HostTarget: operations.HostTarget{Project: "proj-1", Host: hostIDOf(t, db, "agent-live-reject")},
+		Project: "proj-1", Host: hostIDOf(t, db, "agent-live-reject"),
 	}); err != nil {
 		t.Fatalf("reject: %v", err)
 	}
@@ -121,7 +120,7 @@ func TestArchiveHost_ClosesLiveLink(t *testing.T) {
 	db, svc, _, _ := connectApproved(t, "agent-live-archive")
 	ops, admin := adminOps(t, db, svc)
 	if _, err := ops.ArchiveHost.Do(context.Background(), admin, &operations.HostDecisionRequest{
-		HostTarget: operations.HostTarget{Project: "proj-1", Host: hostIDOf(t, db, "agent-live-archive")},
+		Project: "proj-1", Host: hostIDOf(t, db, "agent-live-archive"),
 	}); err != nil {
 		t.Fatalf("archive: %v", err)
 	}

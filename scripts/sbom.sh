@@ -14,7 +14,7 @@ rm -f "$out"
 # The scanner also exits non-zero when it is offline or knows an advisory;
 # `task vulns` is the check for those. Here the file has to be there.
 go run "github.com/google/osv-scanner/v2/cmd/osv-scanner@$version" scan source \
-  -L go.mod -L desktop/frontend/pnpm-lock.yaml -r examples/plugins/system \
+  -L go.mod -L desktop/frontend/pnpm-lock.yaml -r plugins/system \
   --all-packages --format cyclonedx-1-6 --output-file "$out" --verbosity error || [ -s "$out" ]
 # Paths as in the repository, not as on this machine.
 root="${PWD#/}/"

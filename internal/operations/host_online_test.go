@@ -48,7 +48,7 @@ func TestHostOnline_OneAnswer(t *testing.T) {
 			n++
 		}
 		got := map[string]bool{}
-		one, err := f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Host: h.ID}})
+		one, err := f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{Host: h.ID})
 		if err != nil {
 			t.Fatal(err)
 		}

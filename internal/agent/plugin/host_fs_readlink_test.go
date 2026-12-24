@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -209,10 +210,8 @@ func TestFSReadlink_ProcSelf(t *testing.T) {
 }
 
 func TestFSReadlink_Advertised(t *testing.T) {
-	for _, n := range HostFunctionNames() {
-		if n == "host_fs_readlink" {
-			return
-		}
+	if slices.Contains(HostFunctionNames(), "host_fs_readlink") {
+		return
 	}
 	t.Fatal("host_fs_readlink is not registered")
 }

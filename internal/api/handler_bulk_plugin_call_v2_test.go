@@ -71,7 +71,6 @@ func setupBulkRPC(t *testing.T, agentIDs []string, handler func(agentID string, 
 	svc := core.NewAgentLinkService()
 
 	for _, agentID := range agentIDs {
-		agentID := agentID
 		clientConn, serverConn := net.Pipe()
 		serverCh := make(chan *link.Session, 1)
 		go func() {

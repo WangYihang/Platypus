@@ -30,6 +30,7 @@ func registerHostReportRoutes(g *gin.RouterGroup, h *HostsHandler) {
 // @Description The sections of a report, in its order: whether the caller may have it,
 // @Description whether there is data, when it was collected and what is missing.
 // @ID          get_host_report_contents
+// @x-web-ui    true
 // @Tags        inventory
 // @Produce     json
 // @Param       pid path string true "Project ID"

@@ -103,7 +103,7 @@ func parseImportSection(body []byte) ([]Import, error) {
 		return nil, fmt.Errorf("import count %d exceeds limit", n)
 	}
 	out := make([]Import, 0, n)
-	for i := uint32(0); i < n; i++ {
+	for i := range n {
 		mod, err := r.name()
 		if err != nil {
 			return nil, fmt.Errorf("import %d module: %w", i, err)

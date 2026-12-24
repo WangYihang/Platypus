@@ -295,7 +295,7 @@ func (r *EnrollmentTokenRepo) Revoke(ctx context.Context, tokenID, byUser, reaso
 }
 
 // scanOne runs q, scans a single row, and returns ErrNotFound on empty.
-func (r *EnrollmentTokenRepo) scanOne(ctx context.Context, q string, args ...interface{}) (*EnrollmentToken, error) {
+func (r *EnrollmentTokenRepo) scanOne(ctx context.Context, q string, args ...any) (*EnrollmentToken, error) {
 	return scanEnrollmentTokenSingle(r.db.QueryRowContext(ctx, q, args...))
 }
 
@@ -355,7 +355,7 @@ func scanEnrollmentToken(row rowScanner) (*EnrollmentToken, error) {
 // nullableString maps "" → nil for columns we explicitly want NULL-free
 // in the "unset" case. Keeps semantics crisp (binding_machine_id IS NULL
 // vs binding_machine_id = ”).
-func nullableString(s string) interface{} {
+func nullableString(s string) any {
 	if s == "" {
 		return nil
 	}

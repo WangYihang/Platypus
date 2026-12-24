@@ -79,7 +79,7 @@ func TestGetHostShowsDuplicateAgent(t *testing.T) {
 	want := func(dup bool) {
 		t.Helper()
 		v, err := svc.GetHost.Do(context.Background(), f.callers["viewer"],
-			&GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}})
+			&GetHostRequest{Project: "A", HostID: f.hostA.ID})
 		if err != nil || v.DuplicateAgent != dup {
 			t.Fatalf("duplicate_agent = %+v, %v; want %v", v, err, dup)
 		}

@@ -21,7 +21,7 @@ func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
 	})
 
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for i := range loginRateMaxFailures {
 		w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
 			"username": "alice", "password": "wrong",
 		})
@@ -54,7 +54,7 @@ func TestLogin_RateLimitIsolatesUsernames(t *testing.T) {
 		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
 	})
 
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for range loginRateMaxFailures {
 		_ = jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
 			"username": "bob", "password": "wrong",
 		})
@@ -78,7 +78,7 @@ func TestLogin_RotatingAddressesStillThrottled(t *testing.T) {
 		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
 	})
 	codes := map[int]int{}
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		body := strings.NewReader(`{"username":"alice","password":"wrong"}`)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
 		req.Header.Set("Content-Type", "application/json")

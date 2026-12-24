@@ -165,10 +165,10 @@ func TestUpgradePluginWideningNeedsConfirm(t *testing.T) {
 		t.Fatal("pushed without approval")
 	}
 	// A digest of another change does not approve this one.
-	if _, err := f.upgrade(&UpgradePluginRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: "0000"}}, b); scopeRefusal(err) == nil {
+	if _, err := f.upgrade(&UpgradePluginRequest{Confirm: true, Digest: "0000"}, b); scopeRefusal(err) == nil {
 		t.Fatalf("stale digest: %v", err)
 	}
-	out, err := f.upgrade(&UpgradePluginRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: ch.Digest}}, b)
+	out, err := f.upgrade(&UpgradePluginRequest{Confirm: true, Digest: ch.Digest}, b)
 	if err != nil || out.Status != BulkInstallInstalled || out.FromVersion != "1.0.0" {
 		t.Fatalf("confirmed upgrade: %+v, %v", out, err)
 	}
@@ -259,7 +259,7 @@ func TestUpgradePluginTrustGate(t *testing.T) {
 	f, fl, _ := upgradeFixture(t)
 	p := newTestPublisher()
 	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, []string{"fs.read"}, false))
-	_, err := f.upgrade(&UpgradePluginRequest{ScopeApproval: ScopeApproval{Confirm: true}}, p.upBuild("1.0.1", capsV1))
+	_, err := f.upgrade(&UpgradePluginRequest{Confirm: true}, p.upBuild("1.0.1", capsV1))
 	if refusedCode(err) != CodePublisherNotTrusted {
 		t.Fatalf("err = %v, want publisher_not_trusted", err)
 	}
@@ -285,9 +285,9 @@ func TestInstallPluginOverInstalledChecksScope(t *testing.T) {
 		t.Fatal("pushed without approval")
 	}
 	_, err = f.svc.InstallPlugin.Do(context.Background(), f.callers["admin"], &InstallPluginRequest{
-		HostTarget: HostTarget{Project: "A", AgentID: f.hostA.AgentID}, Source: "inline",
-		Resolve:       func(context.Context) (*PluginBuild, error) { return b, nil },
-		ScopeApproval: ScopeApproval{Confirm: true},
+		Project: "A", AgentID: f.hostA.AgentID, Source: "inline",
+		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
+		Confirm: true,
 	})
 	if err != nil || fl.sent(f.hostA.AgentID) == nil {
 		t.Fatalf("confirmed: %v", err)
@@ -311,7 +311,7 @@ func TestPluginUpgradePreview(t *testing.T) {
 	b.Requirements = plugincompat.Requirements{Features: []string{"new_feature"}}
 	preview := func(c *Caller) (*PluginUpgradePreview, error) {
 		return f.svc.PluginUpgradePreview.Do(ctx, c, &PluginUpgradePreviewRequest{
-			HostTarget: HostTarget{Project: "A", AgentID: f.hostA.AgentID}, PluginID: upPlugin, Version: "1.9.0",
+			Project: "A", AgentID: f.hostA.AgentID, PluginID: upPlugin, Version: "1.9.0",
 			Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
 		})
 	}
@@ -363,7 +363,7 @@ func TestBulkUpgradePluginOutcomes(t *testing.T) {
 	run := func(a ScopeApproval) *BulkInstallResult {
 		t.Helper()
 		res, err := f.svc.BulkUpgradePlugin.Do(ctx, f.callers["admin"], &BulkUpgradePluginRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: agents}, PluginID: upPlugin, Version: "1.1.0", ScopeApproval: a,
+			Project: "A", Agents: agents, PluginID: upPlugin, Version: "1.1.0", ScopeApproval: a,
 			Resolve: func(context.Context) (*PluginBuild, error) { resolved.Add(1); return b, nil },
 		})
 		if err != nil {
@@ -406,9 +406,9 @@ func TestBulkUpgradePluginOutcomes(t *testing.T) {
 
 	// Confirming in bulk needs the digest of the change it approves.
 	if _, err := f.svc.BulkUpgradePlugin.Do(ctx, f.callers["admin"], &BulkUpgradePluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: agents}, PluginID: upPlugin, Version: "1.1.0",
-		ScopeApproval: ScopeApproval{Confirm: true},
-		Resolve:       func(context.Context) (*PluginBuild, error) { return b, nil },
+		Project: "A", Agents: agents, PluginID: upPlugin, Version: "1.1.0",
+		Confirm: true,
+		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
 	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("confirm without digest: %v", err)
 	}
@@ -442,7 +442,7 @@ func TestBulkUpgradePluginTrustGate(t *testing.T) {
 	p := newTestPublisher()
 	fl.set(f.hostA.AgentID, p.installedAs(t, "1.0.0", capsV1, []string{"fs.read"}, false))
 	_, err := f.svc.BulkUpgradePlugin.Do(context.Background(), f.callers["admin"], &BulkUpgradePluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, PluginID: upPlugin, Version: "1.0.1",
+		Project: "A", Agents: []string{f.hostA.AgentID}, PluginID: upPlugin, Version: "1.0.1",
 		Resolve: func(context.Context) (*PluginBuild, error) { return p.upBuild("1.0.1", capsV1), nil },
 	})
 	if refusedCode(err) != CodePublisherNotTrusted || fl.sent(f.hostA.AgentID) != nil {
@@ -459,7 +459,7 @@ func TestBulkInstallPluginOverInstalled(t *testing.T) {
 	b := p.upBuild("1.1.0", capsV2)
 	b.GrantedCapabilities = []string{"fs.read"}
 	res, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Source: "inline",
+		Project: "A", Agents: []string{f.hostA.AgentID}, Source: "inline",
 		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
 	})
 	if err != nil || res.Replies[0].Status != BulkInstallNeedsApproval || res.Replies[0].FromVersion != "1.0.0" {
@@ -552,11 +552,11 @@ func TestPluginUpdates(t *testing.T) {
 	if y.LatestVersion != "" || y.WithdrawnHosts != nil || y.HostsBehind != 0 || y.PublisherStatus != PublisherUnknown {
 		t.Errorf("y = %+v", y)
 	}
-	page, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", ListPage: ListPage{Limit: "1"}})
+	page, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", Limit: "1"})
 	if err != nil || len(page.Plugins) != 1 || page.NextCursor == "" {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
-	if _, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", ListPage: ListPage{Cursor: "!"}}); KindOf(err) != apierror.CodeInvalidArgument {
+	if _, err := f.svc.PluginUpdates.Do(ctx, f.callers["admin"], &PluginUpdatesRequest{Project: "A", Cursor: "!"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad cursor: %v", err)
 	}
 	for _, role := range []string{"viewer", "operator", "non-member"} {

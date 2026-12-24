@@ -192,8 +192,8 @@ func runGeneratedScript(t *testing.T, script, binDir string, env map[string]stri
 	var fullEnv []string
 	for _, kv := range os.Environ() {
 		key := kv
-		if i := strings.IndexByte(kv, '='); i >= 0 {
-			key = kv[:i]
+		if before, _, ok := strings.Cut(kv, "="); ok {
+			key = before
 		}
 		if drop[key] {
 			continue
@@ -212,10 +212,10 @@ func runGeneratedScript(t *testing.T, script, binDir string, env map[string]stri
 
 func downloadedURL(t *testing.T, out string) string {
 	t.Helper()
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "DOWNLOAD_URL=") {
-			return strings.TrimPrefix(line, "DOWNLOAD_URL=")
+		if after, ok := strings.CutPrefix(line, "DOWNLOAD_URL="); ok {
+			return after
 		}
 	}
 	t.Fatalf("script output has no DOWNLOAD_URL:\n%s", out)
@@ -224,10 +224,10 @@ func downloadedURL(t *testing.T, out string) string {
 
 func downloadedPath(t *testing.T, out string) string {
 	t.Helper()
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "DOWNLOAD_OUT=") {
-			return strings.TrimPrefix(line, "DOWNLOAD_OUT=")
+		if after, ok := strings.CutPrefix(line, "DOWNLOAD_OUT="); ok {
+			return after
 		}
 	}
 	t.Fatalf("script output has no DOWNLOAD_OUT:\n%s", out)
@@ -381,7 +381,6 @@ func TestRenderInstallScript_UnameArchAliases(t *testing.T) {
 	binDir := prepareFakeScriptEnv(t)
 	script := renderInstallScript(testConsume(), installPins{ServerKey: testServerKey}, "distributor.example.com", false)
 	for _, alias := range unameArchAliases {
-		alias := alias
 		t.Run(alias.Uname, func(t *testing.T) {
 			out, err := runGeneratedScript(t, script, binDir, map[string]string{
 				"FAKE_UNAME_S": "Linux",
@@ -453,7 +452,6 @@ func TestRenderInstallScript_AndroidDetection(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := runGeneratedScript(t, script, binDir, tc.env)
 			if err != nil {
@@ -544,7 +542,6 @@ func TestRenderInstallScript_UnsupportedPlatformError(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			out, err := runGeneratedScript(t, script, binDir, tc.env)
 			if err == nil {

@@ -640,8 +640,7 @@ func (s *Service) callAgent(ctx context.Context, agentID string, req *v2pb.RpcRe
 	}
 	resp, err := core.CallAgentRPC(ctx, s.links, agentID, req)
 	if err != nil {
-		var nc *core.ErrAgentNotConnected
-		if errors.As(err, &nc) {
+		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, &Error{Kind: apierror.CodeOffline, Msg: fmt.Sprintf("agent %s not connected", agentID), Err: err}
 		}
 		return nil, &Error{Kind: apierror.CodeUpstream, Msg: "agent call: " + err.Error(), Err: err}

@@ -47,6 +47,7 @@ type exchangeCLICodeResponse struct {
 // @Description access token with this name, these scopes and this lifetime, once. The rules
 // @Description are those of issue_pat: it needs a signed-in session, and ends with it.
 // @ID          issue_cli_code
+// @x-web-ui    true
 // @Tags        account
 // @Accept      json
 // @Produce     json

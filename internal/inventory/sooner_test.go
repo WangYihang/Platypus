@@ -135,7 +135,7 @@ func TestSoonerAfterALogin(t *testing.T) {
 	s.rested(t)
 	raiseLogin(t, db, s.at, "203.0.113.9", host)
 	s.want(t, "again", time.Minute, 1)
-	page, _, err := db.Alerts().List(context.Background(), storage.AlertFilter{ProjectID: host.ProjectID, Kinds: []string{storage.AlertLoginAfterFailures}, PageOpts: storage.PageOpts{Limit: 10}})
+	page, _, err := db.Alerts().List(context.Background(), storage.AlertFilter{ProjectID: host.ProjectID, Kinds: []string{storage.AlertLoginAfterFailures}, Limit: 10})
 	if err != nil || len(page) != 2 {
 		t.Fatalf("alerts %v, %v", page, err)
 	}

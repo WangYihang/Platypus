@@ -721,13 +721,7 @@ func usageColor(pct float64) string {
 
 func usageBar(pct float64) string {
 	pct = clampPercent(pct)
-	filled := int(math.Round(pct / 10))
-	if filled < 0 {
-		filled = 0
-	}
-	if filled > 10 {
-		filled = 10
-	}
+	filled := min(max(int(math.Round(pct/10)), 0), 10)
 	return fmt.Sprintf("<font color='%s'>%s</font><font color='grey'>%s</font>",
 		usageColor(pct), strings.Repeat("█", filled), strings.Repeat("░", 10-filled))
 }

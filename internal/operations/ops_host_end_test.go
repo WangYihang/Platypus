@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,7 +26,10 @@ func endFixture(t *testing.T, reply *v2pb.AgentEndReply) (f *fixture, asked chan
 	issueTestCert(t, f, f.dbA.AgentID, 1)
 	asked, ended = make(chan v2pb.AgentEndRequest_Action, 1), make(chan bool, 1)
 	links := newLinks()
+	var answering sync.WaitGroup
 	links.Register(f.dbA.AgentID, fakeStreamSession(t, func(hdr *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+		answering.Add(1)
+		defer answering.Done()
 		var req v2pb.AgentEndRequest
 		if hdr.Type != v2pb.StreamType_STREAM_TYPE_AGENT_END || proto.Unmarshal(hdr.Metadata, &req) != nil {
 			t.Errorf("stream %v", hdr)
@@ -39,6 +43,7 @@ func endFixture(t *testing.T, reply *v2pb.AgentEndReply) (f *fixture, asked chan
 		_, _ = io.Copy(io.Discard, stream)
 		ended <- certRevoked(t, f, 1)
 	}))
+	t.Cleanup(answering.Wait) // it reads the database, which closes after this
 	f.svc = New(Deps{DB: f.db, Links: links})
 	diskSpaceAgent(t, f, plugincompat.FeatureAgentEnd)
 	return f, asked, ended
@@ -84,7 +89,7 @@ func TestRemoveHost(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, asked, ended := endFixture(t, tc.reply)
-			req := &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}}
+			req := &HostDecisionRequest{Project: "A", HostID: f.dbA.ID}
 			res, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], req)
 			if err != nil || res.Agent != tc.agent || len(res.Left) != tc.left {
 				t.Fatalf("result %+v, %v", res, err)
@@ -113,7 +118,7 @@ func TestRemoveHost(t *testing.T) {
 // While an upgrade runs nothing is changed.
 func TestRemoveHostDuringAnUpgrade(t *testing.T) {
 	f, _, _ := endFixture(t, &v2pb.AgentEndReply{Error: "busy", Message: "an upgrade of the agent is running"})
-	_, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+	_, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.dbA.ID})
 	if KindOf(err) != apierror.CodeAlreadyRunning {
 		t.Errorf("error %v", err)
 	}
@@ -124,7 +129,7 @@ func TestRemoveHostDuringAnUpgrade(t *testing.T) {
 
 func TestStopAgent(t *testing.T) {
 	stop := func(f *fixture) (*StoppedAgent, error) {
-		return f.svc.StopAgent.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+		return f.svc.StopAgent.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.dbA.ID})
 	}
 	f, asked, ended := endFixture(t, &v2pb.AgentEndReply{StartCommand: "agent --detach", RunAs: "root"})
 	res, err := stop(f)

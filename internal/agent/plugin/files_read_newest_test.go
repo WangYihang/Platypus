@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 

@@ -228,8 +228,8 @@ func getInspectionRun(ops *operations.Service) gin.HandlerFunc {
 
 func inspectionResultsRequest(c *gin.Context) *operations.InspectionResultsRequest {
 	return &operations.InspectionResultsRequest{
-		InspectionRunRequest: operations.InspectionRunRequest{Project: c.Param("pid"), ID: c.Param("id")},
-		Result:               c.Query("result"), Check: c.Query("check"), Change: c.Query("change"), HostID: c.Query("host_id"), Query: c.Query("q"),
+		Project: c.Param("pid"), ID: c.Param("id"),
+		Result: c.Query("result"), Check: c.Query("check"), Change: c.Query("change"), HostID: c.Query("host_id"), Query: c.Query("q"),
 		ListPage: listPage(c),
 	}
 }

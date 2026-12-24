@@ -174,7 +174,7 @@ func recordingFilter(pid string, req *ListRecordingsRequest) storage.RecordingFi
 	return storage.RecordingFilter{
 		ProjectID: pid, HostID: req.HostID, UserID: req.UserID, AgentID: req.AgentID,
 		Status: req.Status, Q: req.Q,
-		SortOpts: req.opts(), PageOpts: storage.PageOpts{Limit: limit, Cursor: req.Cursor},
+		SortOpts: req.opts(), Limit: limit, Cursor: req.Cursor,
 	}
 }
 

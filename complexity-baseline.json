@@ -5,13 +5,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "cmd/platypus-cli/plugin_new.go",
-      "func": "render",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/plugin/glob.go",
       "func": "globRec",
       "score": 56
@@ -50,20 +43,6 @@
       "file": "internal/agent/plugin/host_stream.go",
       "func": "(*pluginCtx).hostStreamRead",
       "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/pluginbundle/manifest_validate.go",
-      "func": "(*Manifest).Validate",
-      "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/pluginbundle/manifest_validate.go",
-      "func": "(ManifestCapabilities).validate",
-      "score": 71
     },
     {
       "lang": "go",
@@ -166,6 +145,13 @@
     {
       "lang": "go",
       "metric": "cognitive",
+      "file": "internal/cmd/cli/plugin_new.go",
+      "func": "render",
+      "score": 18
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
       "file": "internal/llm/extract.go",
       "func": "ExtractFromCast",
       "score": 17
@@ -176,6 +162,20 @@
       "file": "internal/pki/pki.go",
       "func": "(*Service).IssueServerCert",
       "score": 16
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
+      "file": "internal/pluginbundle/manifest_validate.go",
+      "func": "(*Manifest).Validate",
+      "score": 29
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
+      "file": "internal/pluginbundle/manifest_validate.go",
+      "func": "(ManifestCapabilities).validate",
+      "score": 71
     },
     {
       "lang": "go",
@@ -257,28 +257,28 @@
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/derive.rs",
+      "file": "plugins/system/sys-config-audit/src/derive.rs",
       "func": "nginx_paths",
       "score": 16
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/lib.rs",
+      "file": "plugins/system/sys-config-audit/src/lib.rs",
       "func": "run_config_audit",
       "score": 21
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/walk.rs",
+      "file": "plugins/system/sys-config-audit/src/walk.rs",
       "func": "walk_dir",
       "score": 24
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-process/src/lib.rs",
+      "file": "plugins/system/sys-process/src/lib.rs",
       "func": "parse_process_open_request",
       "score": 18
     },

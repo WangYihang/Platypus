@@ -272,24 +272,25 @@ type SSHKeyFilter struct {
 }
 
 func (f SSHKeyFilter) where() (string, []any) {
-	where := "k.project_id = ?"
+	var where strings.Builder
+	where.WriteString("k.project_id = ?")
 	args := []any{f.ProjectID}
 	if f.HostID == "" {
-		where += " AND h.archived_at IS NULL"
+		where.WriteString(" AND h.archived_at IS NULL")
 	}
 	for _, eq := range [...]struct{ col, v string }{
 		{"host_id", f.HostID}, {"kind", f.Kind}, {"username", f.User}, {"fingerprint", f.Fingerprint},
 	} {
 		if eq.v != "" {
-			where += " AND k." + eq.col + " = ?"
+			where.WriteString(" AND k." + eq.col + " = ?")
 			args = append(args, eq.v)
 		}
 	}
 	if c := strings.TrimSpace(f.Comment); c != "" {
-		where += ` AND LOWER(k.comment) LIKE ? ESCAPE '!'`
+		where.WriteString(` AND LOWER(k.comment) LIKE ? ESCAPE '!'`)
 		args = append(args, "%"+escapeLike(strings.ToLower(c))+"%")
 	}
-	return where, args
+	return where.String(), args
 }
 
 // Keys returns one page of the keys matching f. One host's keys come as

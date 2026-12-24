@@ -28,7 +28,7 @@
 // Nothing is simulated: a real server (build/platypus-server) installs the
 // signed plugins it embeds on a real agent in a container, and every check is
 // a REST or WebSocket call an operator's browser makes too. A check is
-// `probe:` in examples/plugins/system/<plugin>/platforms.yaml.
+// `probe:` in plugins/system/<plugin>/platforms.yaml.
 //
 // A probe puts something known on the host (`seed`), calls the plugin and looks
 // for it in the answer (`contains`), so that an empty list does not pass. What
