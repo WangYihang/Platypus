@@ -141,6 +141,8 @@ func goFileMode(m uint32) fs.FileMode {
 // The type is looked at before the open, because opening a device can
 // have side effects, and again on the opened file. With O_NONBLOCK the
 // open does not wait; the flag is cleared afterwards, except with readWait.
+// That is for files that say they are empty: those that wait do, and a file
+// system in user space can take a deadline for large files too.
 func openPlainAt(dirfd int, name, path string, flags int, perm uint32) (*os.File, error) {
 	if i, err := lstatAt(dirfd, name); err == nil && i.mode&fs.ModeSymlink == 0 && specialFile(i.mode) {
 		return nil, errNotRegularFile
@@ -154,7 +156,7 @@ func openPlainAt(dirfd int, name, path string, flags int, perm uint32) (*os.File
 	if err == nil && specialFile(goFileMode(uint32(st.Mode))) { //nolint:unconvert // see lstatAt
 		err = errNotRegularFile
 	}
-	limited := readWait > 0 && flags&unix.O_ACCMODE == unix.O_RDONLY
+	limited := readWait > 0 && st.Size == 0 && flags&unix.O_ACCMODE == unix.O_RDONLY
 	if err == nil && !limited {
 		err = unix.SetNonblock(fd, false)
 	}

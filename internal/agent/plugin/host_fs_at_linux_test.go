@@ -134,7 +134,12 @@ func TestReadWait(t *testing.T) {
 	for path, want := range map[string]error{
 		fmt.Sprintf("/proc/%d/mountinfo", os.Getpid()):                       os.ErrDeadlineExceeded, // it can be polled, as /proc/kmsg
 		seed(t, filepath.Join(mustEval(t, t.TempDir()), "file"), "contents"): nil,
+		"/sys/kernel/uevent_seqnum":                                          nil, // can be polled too, and has a size
 	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Logf("skipped: %v", err)
+			continue
+		}
 		f, err := openFileChecked(path, nil)
 		if err != nil {
 			t.Fatal(err)
