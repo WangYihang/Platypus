@@ -60,7 +60,7 @@ func TestHostRoutes_ParityWithOperations(t *testing.T) {
 			hostTarget := operations.HostTarget{Project: pid, HostID: tc.host}
 			_, sysErr := ops.AgentSysInfo.Do(ctx, caller, &operations.SysInfoRequest{HostTarget: agentTarget})
 			_, bulkErr := ops.BulkSysInfo.Do(ctx, caller, &operations.BulkSysInfoRequest{
-				BulkRequest: operations.BulkRequest{Project: pid, Agents: []string{tc.agent}},
+				Project: pid, Agents: []string{tc.agent},
 			})
 			_, proofErr := ops.GetControlProof.Do(ctx, caller, &operations.GetHostRequest{HostTarget: hostTarget})
 			_, pendingErr := ops.ListPendingHosts.Do(ctx, caller, &operations.ProjectRequest{Project: pid})

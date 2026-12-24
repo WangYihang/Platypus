@@ -261,7 +261,7 @@ func TestTransfers_CancelUnknown(t *testing.T) {
 // List honors a limit query param.
 func TestTransfers_ListLimit(t *testing.T) {
 	f := newTransferRouteFixture(t, "h-l")
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		seedTransfer(t, f.DB, "ft-"+strconv.Itoa(i), f.ProjectID, f.HostID, f.UserID, storage.TransferStatusDone)
 	}
 	gin.SetMode(gin.TestMode)

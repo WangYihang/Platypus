@@ -282,8 +282,7 @@ func (b *BulkTasks) pushToHost(ctx context.Context, t *storage.BulkTask, h *stor
 	var err error
 	if plan.pub, err = b.hosts.checkPublisher(ctx, c, &build); err != nil {
 		r := BulkInstallReply{AgentID: h.AgentID, Status: BulkInstallFailed, Error: err.Error()}
-		var refused *PluginPublisherRefused
-		if errors.As(err, &refused) {
+		if refused, ok := errors.AsType[*PluginPublisherRefused](err); ok {
 			r.Code = refused.Code
 		}
 		return r

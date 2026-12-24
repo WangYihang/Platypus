@@ -1,5 +1,5 @@
 // plugin_changes compares the system plugins under
-// examples/plugins/system/ with the signed ones embedded in the server
+// plugins/system/ with the signed ones embedded in the server
 // and lists what the next signing would ship:
 //
 //	new              not embedded yet
@@ -32,7 +32,7 @@ import (
 )
 
 const (
-	pluginsRoot = "examples/plugins/system"
+	pluginsRoot = "plugins/system"
 	stagedRoot  = "internal/server/sysplugins/embedded/system-plugins"
 )
 

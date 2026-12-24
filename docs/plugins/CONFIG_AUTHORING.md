@@ -38,7 +38,7 @@ let cfg: MyConfig = match config::get("platypus_config")? {
 ```
 
 `platypus-cli plugin new --with-config` makes a project that does this,
-and `examples/plugins/system/sys-config-audit` is a plugin that uses it.
+and `plugins/system/sys-config-audit` is a plugin that uses it.
 
 ## How a config reaches the plugin
 

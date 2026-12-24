@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -60,9 +61,7 @@ func cont(pid int, field string, index, offset int) map[string]any {
 
 func proc(pid int, extra map[string]any) map[string]any {
 	p := map[string]any{"pid": pid, "name": fmt.Sprint("p", pid)}
-	for k, v := range extra {
-		p[k] = v
-	}
+	maps.Copy(p, extra)
 	return p
 }
 
@@ -240,9 +239,7 @@ func TestCollectEnvironment_RefusesMalformedContinuation(t *testing.T) {
 					return threePages(nil)(req, 0)
 				case 1:
 					pg := map[string]any{"processes": []any{proc(2, map[string]any{"continued": true, "cmdline": []string{"BB"}})}}
-					for k, v := range tc.page {
-						pg[k] = v
-					}
+					maps.Copy(pg, tc.page)
 					return pg
 				default:
 					if req.Continuation != nil || req.AfterPID != 2 {

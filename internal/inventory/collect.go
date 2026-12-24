@@ -515,7 +515,7 @@ func (s *envCollectState) addFilePage(pg *envFilePage) {
 func collectEnvProcesses(
 	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, st *envCollectState,
 ) (bool, error) {
-	for page := 0; page < envMaxPages; page++ {
+	for range envMaxPages {
 		var pg envProcessPage
 		req := map[string]any{
 			"after_pid": st.afterPID,
@@ -553,7 +553,7 @@ func collectEnvFiles(
 	ctx context.Context, svc *core.AgentLinkService, agentID, pluginID string, st *envCollectState,
 ) (bool, error) {
 	offset := 0
-	for page := 0; page < envMaxPages; page++ {
+	for range envMaxPages {
 		var pg envFilePage
 		req := map[string]any{
 			"offset":    offset,
@@ -743,7 +743,7 @@ func CollectCommandHistoryResult(
 	pluginID := HistoryPluginFor(host.OS)
 	recorder := db.CommandHistory().Recorder(host.ID, host.ProjectID, nowUnix)
 	cursor := ""
-	for page := 0; page < historyMaxPages; page++ {
+	for range historyMaxPages {
 		var pg historyPage
 		req := map[string]any{
 			"cursor":      cursor,

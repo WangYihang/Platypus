@@ -101,6 +101,7 @@ func RegisterMCPInfoRoute(engine *gin.Engine, rbac *RBAC, offer MCPOffer) {
 // @Summary     What this server offers AI agents over MCP
 // @Description The server's MCP settings, the permissions the tools need and whether the caller holds them, and presets of them.
 // @ID          get_mcp_setup
+// @x-web-ui    true
 // @Tags        account
 // @Produce     json
 // @Success     200 {object} mcpInfoResponse

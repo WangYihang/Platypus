@@ -112,7 +112,7 @@ func verifySha256(data []byte, want []byte) error {
 		return fmt.Errorf("expected %d-byte digest, got %d", sha256.Size, len(want))
 	}
 	got := sha256.Sum256(data)
-	for i := 0; i < sha256.Size; i++ {
+	for i := range sha256.Size {
 		if got[i] != want[i] {
 			return errors.New("sha256 digest mismatch")
 		}

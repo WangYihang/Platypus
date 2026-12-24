@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -130,7 +130,7 @@ func TestListHostListeners_OldPlugin(t *testing.T) {
 	f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
 		return pluginReply(m{"listeners": []m{row, row}, "totalCount": 2})
 	}, f.dbA.AgentID)})
-	got, err := f.svc.ListHostListeners.Do(context.Background(), f.callers["operator"], &HostListenersRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	got, err := f.svc.ListHostListeners.Do(context.Background(), f.callers["operator"], &HostListenersRequest{Host: f.dbA.ID})
 	if err != nil || listenerLines(got) != "80/tcp any " || got.OwnersSupported || got.Incomplete {
 		t.Errorf("%+v, %v", got, err)
 	}

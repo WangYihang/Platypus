@@ -56,7 +56,6 @@ func TestKindForPrefix(t *testing.T) {
 		{"pst", "", false}, // missing trailing underscore — must be exact
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.prefix, func(t *testing.T) {
 			t.Parallel()
 			gotKind, gotOK := optoken.KindForPrefix(tc.prefix)
@@ -92,7 +91,6 @@ func TestDetectKind(t *testing.T) {
 		mk("dl_", optoken.KindInstall),
 	}
 	for _, c := range cases {
-		c := c
 		t.Run(c.wantPfx, func(t *testing.T) {
 			t.Parallel()
 			gotKind, gotPfx, ok := optoken.DetectKind(c.raw)
@@ -167,7 +165,6 @@ func TestScopesFromRole(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(string(tc.role), func(t *testing.T) {
 			t.Parallel()
 			got := optoken.ScopesFromRole(tc.role)
@@ -219,7 +216,6 @@ func TestHasScope(t *testing.T) {
 		{"empty_want", []string{"hosts:read"}, "", false},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := optoken.HasScope(tc.granted, tc.want); got != tc.ok {
@@ -240,7 +236,6 @@ func TestParseList_FormatList_Roundtrip(t *testing.T) {
 		{"multiple", []string{"hosts:read", "hosts:exec", "files:write"}},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			s := optoken.FormatList(tc.in)
@@ -276,7 +271,6 @@ func TestParseList_Tolerant(t *testing.T) {
 		{"hosts:read\thosts:exec\nfiles:write", []string{"hosts:read", "hosts:exec", "files:write"}},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.in, func(t *testing.T) {
 			t.Parallel()
 			got := optoken.ParseList(tc.in)

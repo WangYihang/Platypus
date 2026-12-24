@@ -59,7 +59,7 @@ func (n *notifyClient) want(typ, pid string) {
 	if !ok {
 		n.t.Fatalf("%s: no event; want %s for %s", n.name, typ, pid)
 	}
-	data, _ := ev.Data.(map[string]interface{})
+	data, _ := ev.Data.(map[string]any)
 	if ev.Type != typ || data["project_id"] != pid {
 		n.t.Fatalf("%s: got %+v; want %s for %s", n.name, ev, typ, pid)
 	}
@@ -302,7 +302,7 @@ func TestNotifyHub_RefusesUnscopedProjectData(t *testing.T) {
 		name  string
 		scope NotifyScope
 		typ   string
-		data  interface{}
+		data  any
 		ok    bool
 	}{
 		{"zero scope", NotifyScope{}, HostListNotifyEvent, pid, false},

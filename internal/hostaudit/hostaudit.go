@@ -114,10 +114,8 @@ func (rs Ruleset) finding(r Rule, hits []Hit) *storage.AuditFinding {
 	}
 	return &storage.AuditFinding{
 		Confidence: top.Confidence,
-		SecurityFinding: storage.SecurityFinding{
-			FindingID: rs.Prefix + r.ID, CheckID: rs.Prefix + r.ID, Category: rs.Category, Severity: top.Severity,
-			Title: r.Title, Description: description, Evidence: strings.Join(lines, "\n"), Remediation: r.Remediation,
-		},
+		FindingID:  rs.Prefix + r.ID, CheckID: rs.Prefix + r.ID, Category: rs.Category, Severity: top.Severity,
+		Title: r.Title, Description: description, Evidence: strings.Join(lines, "\n"), Remediation: r.Remediation,
 	}
 }
 

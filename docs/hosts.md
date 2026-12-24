@@ -22,8 +22,8 @@ name. Everybody who sees the host sees them. To change them you need
 - The value has up to 256 bytes and can be missing.
 - Upper and lower case are different.
 
-Notes and tags stay when an admin [replaces the host](agent-link.md#host-records-and-approval).
-Tags of the new, waiting host are lost then. The activity log has every
+Notes and tags stay when an admin [replaces the host](agent-link.md#when-an-agent-was-installed-again).
+Those of the new host are lost then. The activity log has every
 change, but not the text of the note.
 
 **Report** makes [a document about the host](host-report.md). **Timeline** shows

@@ -7,8 +7,10 @@ package user
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -50,20 +52,24 @@ func ParseRole(s string) (Role, error) {
 	}
 }
 
-// ErrEmptyPassword is returned by HashPassword when given the empty string.
-// bcrypt itself accepts empty passwords, but an empty password is almost
-// always a bug upstream — fail loudly at the boundary.
-var ErrEmptyPassword = errors.New("password must not be empty")
+// MinPasswordLength is the fewest characters of a new password. The web UI
+// checks the same number.
+const MinPasswordLength = 8
+
+// ErrPasswordTooShort is HashPassword's answer to a password with fewer.
+var ErrPasswordTooShort = fmt.Errorf("the password must have at least %d characters", MinPasswordLength)
 
 // PasswordHashCost is the bcrypt cost of HashPassword, about 250 ms. Each hash
 // holds its cost, so changing it does not break old ones. A variable only for
 // the tests.
 var PasswordHashCost = 12
 
-// HashPassword returns a bcrypt hash usable as users.password_hash.
+// HashPassword returns a bcrypt hash usable as users.password_hash. Every new
+// password goes through it, so the rule for new passwords is here. Signing in
+// does not check it: a short password from before goes on working.
 func HashPassword(plain string) (string, error) {
-	if plain == "" {
-		return "", ErrEmptyPassword
+	if utf8.RuneCountInString(plain) < MinPasswordLength {
+		return "", ErrPasswordTooShort
 	}
 	b, err := bcrypt.GenerateFromPassword([]byte(plain), PasswordHashCost)
 	if err != nil {

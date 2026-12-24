@@ -54,7 +54,7 @@ func denied(err error) bool {
 // unauthenticated; a token that is gone, revoked, expired or another's is
 // denied.
 func storedCaller(ctx context.Context, db *storage.DB, userID, tokenID string, origin Origin) (*Caller, error) {
-	c := &Caller{Principal: authz.Principal{UserID: userID}, Origin: origin}
+	c := &Caller{UserID: userID, Origin: origin}
 	if userID == "" {
 		return c, nil
 	}

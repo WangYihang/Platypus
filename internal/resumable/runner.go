@@ -439,9 +439,7 @@ func (r *Runner) dispatch(ctx context.Context, id string) {
 	r.inflight[id] = cancel
 	r.mu.Unlock()
 
-	r.wg.Add(1)
-	go func() {
-		defer r.wg.Done()
+	r.wg.Go(func() {
 		defer func() { <-r.sem }()
 		defer func() {
 			// Release the claim only after the row is written so the
@@ -452,7 +450,7 @@ func (r *Runner) dispatch(ctx context.Context, id string) {
 			cancel()
 		}()
 		r.runSegmentTraced(ctx, segCtx, id)
-	}()
+	})
 }
 
 // runSegmentTraced runs one segment under a resumable.segment span

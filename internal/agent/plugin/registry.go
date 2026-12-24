@@ -27,6 +27,10 @@ type Registry struct {
 	mu      sync.RWMutex
 	plugins map[string]*loaded
 
+	// changes is held for reading by what writes the files of plugins, and
+	// for good by Freeze.
+	changes sync.RWMutex
+
 	// writers has the streams working on file uploads (upload.go).
 	writers uploadWriters
 }
@@ -120,11 +124,9 @@ func (r *Registry) Close(ctx context.Context) {
 	r.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, l := range plugins {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			l.close(ctx)
-		}()
+		})
 	}
 	wg.Wait()
 }

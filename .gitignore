@@ -56,8 +56,8 @@ dist/
 # toolchain dep tree for reproducible CI builds. Compile/sign in the
 # publisher's writable cache via CARGO_TARGET_DIR.
 examples/plugins/*/target/
-examples/plugins/system/*/target/
-examples/plugins/shared/*/target/
+plugins/system/*/target/
+plugins/shared/*/target/
 
 # Wails desktop — un-ignore project scaffold under desktop/build/
 # (global build/ rule above would otherwise hide platform configs).
@@ -127,3 +127,7 @@ data/
 # The frontend is pnpm-only (packageManager pins it); an npm lockfile
 # here would silently diverge from what CI installs.
 desktop/frontend/package-lock.json
+
+# Cargo output left in clones from before the plugins moved to plugins/
+/examples/plugins/system/*/target/
+/examples/plugins/shared/*/target/

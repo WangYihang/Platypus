@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -57,7 +56,7 @@ func newRevocationEnv(t *testing.T) *revocationEnv {
 
 func (e *revocationEnv) seedUser(t *testing.T, role user.Role) *user.User {
 	t.Helper()
-	hash, err := user.HashPassword("old-pw")
+	hash, err := user.HashPassword("old-password")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +153,7 @@ func TestRevocation_OwnPasswordChange(t *testing.T) {
 	e.primed(t, other, sessionsPath)
 
 	e.expect(t, http.StatusNoContent, "PATCH", "/api/v1/auth/password", current,
-		map[string]string{"old_password": "old-pw", "new_password": "new-pw"})
+		map[string]string{"old_password": "old-password", "new_password": "new-password"})
 	e.expect(t, http.StatusUnauthorized, "GET", sessionsPath, other, nil)
 	e.expect(t, http.StatusOK, "GET", sessionsPath, current, nil)
 }
@@ -166,7 +165,7 @@ func TestRevocation_AdminPasswordReset(t *testing.T) {
 	tok := mintSessionForTest(t, e.db, target)
 	e.primed(t, tok, sessionsPath)
 
-	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"password": "reset-pw"})
+	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"password": "reset-password"})
 	e.expect(t, http.StatusUnauthorized, "GET", sessionsPath, tok, nil)
 }
 
@@ -242,7 +241,7 @@ func TestRevocation_RolePermissionEdit(t *testing.T) {
 	}
 	// The edit goes through the role operation, which runs the hook.
 	rolesH := NewAdminRolesHandler(e.db).WithRoleChangeHook(e.verifier.InvalidateRole)
-	admin := &operations.Caller{Principal: authz.Principal{UserID: "global-admin", Role: user.RoleAdmin}, Origin: operations.OriginREST}
+	admin := &operations.Caller{UserID: "global-admin", Role: user.RoleAdmin, Origin: operations.OriginREST}
 	perms := role.Permissions[1:]
 	if _, err := rolesH.ops.UpdateRole.Do(testCtx(), admin, &operations.UpdateRoleRequest{Slug: "viewer", Permissions: &perms}); err != nil {
 		t.Fatal(err)

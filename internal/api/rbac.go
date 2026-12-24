@@ -142,7 +142,7 @@ func (r *RBAC) RequireAuthWS() gin.HandlerFunc {
 			}
 		}
 		if h := c.GetHeader("Sec-WebSocket-Protocol"); h != "" {
-			for _, p := range strings.Split(h, ",") {
+			for p := range strings.SplitSeq(h, ",") {
 				p = strings.TrimSpace(p)
 				if !strings.HasPrefix(p, "Bearer.") {
 					continue
@@ -205,16 +205,17 @@ func (r *RBAC) RequireFsReadAuth(signer *PreviewSigner) gin.HandlerFunc {
 			pid := c.Param("pid")
 			aid := c.Param("agent_id")
 			path := c.Query("path")
+			user := c.Query("user")
 			exp, err := strconv.ParseInt(c.Query("exp"), 10, 64)
 			if err != nil {
 				abortUnauthorized(c, "invalid preview-token exp")
 				return
 			}
-			if !signer.Verify(pid, aid, path, exp, c.Query("preview_token")) {
+			if !signer.Verify(pid, aid, user, path, exp, c.Query("preview_token")) {
 				abortUnauthorized(c, "invalid preview token")
 				return
 			}
-			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path})
+			c.Set(previewGrantKey, &authz.Grant{Action: authz.FilesRead, ProjectID: pid, AgentID: aid, Path: path, MadeBy: user})
 			c.Next()
 			return
 		}

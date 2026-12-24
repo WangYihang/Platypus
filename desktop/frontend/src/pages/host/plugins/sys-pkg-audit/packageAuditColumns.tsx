@@ -6,7 +6,7 @@ import FileLink from "../shared/FileLink";
 import { flagsColumn, labelled } from "../shared/flags";
 import { type T, t, type TextKey, word } from "@/i18n";
 
-// The flags of internal/packageaudit/rules.go, by the table their items are
+// The flags of internal/hostfacts/packageaudit/rules.go, by the table their items are
 // in. Those of old lists, a restart and files are not in a table.
 export const UPDATE_FLAGS: Record<string, TextKey> = { security_updates_pending: "system:packageAudit.flags.security" };
 export const REPOSITORY_FLAGS: Record<string, TextKey> = {

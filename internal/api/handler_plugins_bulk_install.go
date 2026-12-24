@@ -86,11 +86,11 @@ func (h *AgentPluginsHandler) BulkInstall(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.BulkInstallPlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkInstallPluginRequest{
-		BulkRequest:     bulkTargets(c, body.AgentIDs, 0, body.Selector),
-		Source:          body.Source,
-		Resolve:         h.bulkBuild(&body),
-		ScopeApproval:   body.approval(),
-		BulkTaskOptions: operations.BulkTaskOptions{Async: body.Async},
+		BulkRequest:   bulkTargets(c, body.AgentIDs, 0, body.Selector),
+		Source:        body.Source,
+		Resolve:       h.bulkBuild(&body),
+		ScopeApproval: body.approval(),
+		Async:         body.Async,
 	})
 	writeBulkPluginResult(c, res, err)
 }

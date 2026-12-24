@@ -7,8 +7,8 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )

@@ -287,6 +287,9 @@ type Grant struct {
 	ProjectID string
 	AgentID   string
 	Path      string
+	// MadeBy is the user who made the URL. Only the activity log uses it:
+	// whoever has the URL may use it.
+	MadeBy string
 }
 
 // authenticated reports whether p is a verified subject: a user or a
@@ -707,8 +710,7 @@ func (a *Authorizer) Can(ctx context.Context, p *Principal, action Action, res R
 	if err == nil {
 		return true, nil
 	}
-	var d *Denied
-	if errors.As(err, &d) {
+	if _, ok := errors.AsType[*Denied](err); ok {
 		return false, nil
 	}
 	return false, err
@@ -742,8 +744,7 @@ func (a *Authorizer) SeesAllGlobalActivity(ctx context.Context, p *Principal) (b
 
 // PermissionOf returns the permission a denial names, or "".
 func PermissionOf(err error) Action {
-	var d *Denied
-	if errors.As(err, &d) {
+	if d, ok := errors.AsType[*Denied](err); ok {
 		return d.Permission
 	}
 	return ""

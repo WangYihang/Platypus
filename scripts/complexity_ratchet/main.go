@@ -14,7 +14,7 @@
 //
 //	go    golangci-lint gocognit (cognitive) + gocyclo (cyclomatic), golangci.yml
 //	ts    oxlint eslint/complexity (cyclomatic) on desktop/frontend/src, oxlintrc.json
-//	rust  clippy cognitive_complexity on every examples/plugins crate built
+//	rust  clippy cognitive_complexity on every crate of a plugin, built
 //	      for wasm32, clippy.toml, one shared CARGO_TARGET_DIR
 //
 // A baseline entry is keyed by language, metric, file and function name,

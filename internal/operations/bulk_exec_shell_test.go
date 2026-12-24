@@ -40,7 +40,7 @@ func TestBulkExecShell(t *testing.T) {
 	if task.Title != line {
 		t.Errorf("title = %q", task.Title)
 	}
-	again, err := svc.RetryBulkTask.Do(ctx, operator, &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
+	again, err := svc.RetryBulkTask.Do(ctx, operator, &RetryBulkTaskRequest{Project: "A", ID: task.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

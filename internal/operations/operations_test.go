@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -46,7 +45,7 @@ func newFixtureOn(t *testing.T, db *storage.DB) *fixture {
 		if err := db.Users().Create(ctx, u); err != nil {
 			t.Fatal(err)
 		}
-		return &Caller{Principal: authz.Principal{UserID: u.ID, Username: name, Role: role}, Origin: OriginMCP}
+		return &Caller{UserID: u.ID, Username: name, Role: role, Origin: OriginMCP}
 	}
 	f := &fixture{db: db, callers: map[string]*Caller{}}
 	f.callers["global-admin"] = mkUser("global-admin", user.RoleAdmin)
@@ -227,21 +226,21 @@ func TestHostInOtherProjectDenied(t *testing.T) {
 	ctx := context.Background()
 	viewer := f.callers["viewer"]
 	// Named by id: a host of B is invisible to a member of A only.
-	_, err := f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Host: f.dbB.ID}})
+	_, err := f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{Host: f.dbB.ID})
 	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("host of B by id: %v, want not found", err)
 	}
 	// Project A in the request, host of B: refused.
-	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbB.ID}})
+	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{Project: "A", HostID: f.dbB.ID})
 	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("A/hostB by id: %v, want not found", err)
 	}
-	_, err = f.svc.Exec.Do(ctx, f.callers["operator"], &ExecRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbB.AgentID}, Command: "id"})
+	_, err = f.svc.Exec.Do(ctx, f.callers["operator"], &ExecRequest{Project: "A", AgentID: f.dbB.AgentID, Command: "id"})
 	if KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("A/agent of B: %v, want forbidden", err)
 	}
 	// Project B named outright: not a member.
-	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{HostTarget: HostTarget{Project: "B", Host: "db-b"}})
+	_, err = f.svc.GetHost.Do(ctx, viewer, &GetHostRequest{Project: "B", Host: "db-b"})
 	if KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("B/db-b: %v, want forbidden", err)
 	}
@@ -251,24 +250,24 @@ func TestHostnameResolution(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	admin := f.callers["global-admin"]
-	v, err := f.svc.GetHost.Do(ctx, admin, &GetHostRequest{HostTarget: HostTarget{Host: "db-b"}})
+	v, err := f.svc.GetHost.Do(ctx, admin, &GetHostRequest{Host: "db-b"})
 	if err != nil || v.ID != f.dbB.ID {
 		t.Fatalf("db-b: %v %v", v, err)
 	}
-	_, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{HostTarget: HostTarget{Host: "web"}})
+	_, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{Host: "web"})
 	if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), f.hostA.ID) || !strings.Contains(err.Error(), f.hostB.ID) {
 		t.Fatalf("ambiguous web: %v", err)
 	}
-	v, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{HostTarget: HostTarget{Project: "B", Host: "web"}})
+	v, err = f.svc.GetHost.Do(ctx, admin, &GetHostRequest{Project: "B", Host: "web"})
 	if err != nil || v.ID != f.hostB.ID {
 		t.Fatalf("B/web: %v %v", v, err)
 	}
 	// A member of A sees only A's web: not ambiguous for them.
-	v, err = f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{HostTarget: HostTarget{Host: "WEB"}})
+	v, err = f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{Host: "WEB"})
 	if err != nil || v.ID != f.hostA.ID {
 		t.Fatalf("viewer web: %v %v", v, err)
 	}
-	_, err = f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{HostTarget: HostTarget{Host: "nope"}})
+	_, err = f.svc.GetHost.Do(ctx, f.callers["viewer"], &GetHostRequest{Host: "nope"})
 	if KindOf(err) != apierror.CodeNotFound {
 		t.Fatalf("nope: %v", err)
 	}

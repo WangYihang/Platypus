@@ -53,13 +53,7 @@ func setupArchiveAgentWithSlicableRead(t *testing.T, agentID string, body []byte
 				go func(s io.ReadWriteCloser, r *v2pb.FileReadRequest) {
 					defer s.Close()
 					size := int64(len(body))
-					off := r.Offset
-					if off < 0 {
-						off = 0
-					}
-					if off > size {
-						off = size
-					}
+					off := min(max(r.Offset, 0), size)
 					remaining := size - off
 					if r.Length > 0 && r.Length < remaining {
 						remaining = r.Length
@@ -313,7 +307,7 @@ func TestFileRead_Range_PreviewToken_Works(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/x")
+	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
 
 	url := fsReadURLWithToken(srv.URL, a.fixture.URL(""), "/x", tok, exp)
 	req, _ := http.NewRequest(http.MethodGet, url, nil)

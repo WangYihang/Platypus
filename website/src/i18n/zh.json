@@ -132,7 +132,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "2617d97c0d1d66a9",
+    "hash": "ae62df432cdb7a81",
     "date": "2026-12-24"
   },
   "docs/zh/alert-webhook.md": {
@@ -144,12 +144,12 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "7c5e4606f2b86642",
-    "date": "2026-12-23"
+    "hash": "5281ae460526b89d",
+    "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "47a057cb1b425b48",
-    "date": "2026-12-23"
+    "hash": "db788448f8d38669",
+    "date": "2026-12-24"
   },
   "docs/zh/database.md": {
     "hash": "0c86bf2ca544de9f",
@@ -180,7 +180,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {
-    "hash": "01c7e74040a9811b",
+    "hash": "265426c40f8ef783",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -232,7 +232,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "08d901320ba0eece",
+    "hash": "0a3d8a925a0c0894",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
@@ -256,11 +256,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {
-    "hash": "6ca6463976016cbf",
+    "hash": "ba694559354bf4c5",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "fa5826ed3f493deb",
+    "hash": "c76ec0327cd94966",
     "date": "2026-12-24"
   }
 }

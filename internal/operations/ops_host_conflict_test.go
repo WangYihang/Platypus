@@ -83,7 +83,7 @@ func TestEnrollWithAnotherHostsMachineIDGetsConflictingRow(t *testing.T) {
 			}
 			// Approved as a new host it links, and only as itself.
 			if _, err := f.svc.ApproveHost.Do(context.Background(), f.callers["admin"],
-				&HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: h.ID}}); err != nil {
+				&HostDecisionRequest{Project: "A", HostID: h.ID}); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.linkWelcome(t, "agent-attacker"); got != link.WelcomeOK {
@@ -116,7 +116,7 @@ func TestEnrollArchivedHostByAnotherAgentConflicts(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	f.approveHostA(t)
-	if _, err := f.svc.ArchiveHost.Do(ctx, f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}}); err != nil {
+	if _, err := f.svc.ArchiveHost.Do(ctx, f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.hostA.ID}); err != nil {
 		t.Fatal(err)
 	}
 	h := f.enrollAs(t, "agent-new", f.hostA.MachineID, storage.HostApprovalApproved)
@@ -211,7 +211,7 @@ func TestReplaceHost(t *testing.T) {
 	pending := f.enrollAs(t, "agent-reinstalled", f.hostA.MachineID, storage.HostApprovalPending)
 
 	// Operators cannot decide; admins can.
-	req := &ReplaceHostRequest{HostTarget: HostTarget{Project: "A", HostID: pending.ID}, ReplaceHostID: f.hostA.ID, Reason: "reinstalled"}
+	req := &ReplaceHostRequest{Project: "A", HostID: pending.ID, ReplaceHostID: f.hostA.ID, Reason: "reinstalled"}
 	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["operator"], req); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("operator replace: %v", err)
 	}
@@ -321,5 +321,59 @@ func TestAgentLinkAdmittedAfterRefresh(t *testing.T) {
 		if got := closedWithin(agent, 200*time.Millisecond); got != tc.closed {
 			t.Errorf("%s, host %+v: closed %v, want %v", tc.agentID, tc.host, got, tc.closed)
 		}
+	}
+}
+
+// A working host is offered to replace the one with its machine id only while
+// that is offline, and connects again as that host.
+func TestReplaceHost_Reinstalled(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	links := core.NewAgentLinkService()
+	f.svc = New(Deps{DB: f.db, Links: links})
+	f.approveHostA(t)
+	f.enrollAs(t, "agent-new", "", storage.HostApprovalApproved)
+	h := f.enrollAs(t, "agent-new", f.hostA.MachineID, storage.HostApprovalApproved)
+	newLink := linkPair(t, links, "agent-new")
+
+	target := HostTarget{Project: "A", HostID: h.ID}
+	replace := &ReplaceHostRequest{HostTarget: target, ReplaceHostID: f.hostA.ID}
+	seenAt := func(at time.Time) {
+		t.Helper()
+		if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET last_seen_at = ? WHERE id = ?`, at.UTC(), f.hostA.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Offered or not: the page tells whose machine id it is.
+	offered := func() string {
+		t.Helper()
+		v, err := f.svc.GetHost.Do(ctx, f.callers["admin"], &GetHostRequest{HostTarget: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := v.Row.MachineIDHolder(); got != f.hostA.ID {
+			t.Fatalf("holder of the machine id = %q", got)
+		}
+		return v.Row.ConflictHostID
+	}
+	seenAt(time.Now())
+	if got := offered(); got != "" {
+		t.Fatalf("both online: offered %q", got)
+	}
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], replace); KindOf(err) != apierror.CodeConflict {
+		t.Fatalf("replace an online host: %v", err)
+	}
+	seenAt(time.Now().Add(-2 * HostOnlineWindow))
+	if got := offered(); got != f.hostA.ID {
+		t.Fatalf("other offline: offered %q", got)
+	}
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], replace); err != nil {
+		t.Fatal(err)
+	}
+	if !closedWithin(newLink, 2*time.Second) {
+		t.Fatal("the new agent's link is still that of the deleted host")
+	}
+	if got, err := f.db.Hosts().GetByAgentID(ctx, "agent-new"); err != nil || got.ID != f.hostA.ID {
+		t.Fatalf("host of the new agent = %+v, %v", got, err)
 	}
 }

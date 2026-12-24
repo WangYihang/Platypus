@@ -18,10 +18,10 @@ import (
 func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for i := range loginRateMaxFailures {
 		w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
 			"username": "alice", "password": "wrong",
 		})
@@ -30,7 +30,7 @@ func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 		}
 	}
 	w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2", // even the right password
+		"username": "alice", "password": "correct-horse", // even the right password
 	})
 	if w.Code != http.StatusTooManyRequests {
 		t.Fatalf("over-budget attempt with correct password: status=%d body=%s; want 429",
@@ -51,17 +51,17 @@ func TestLogin_RateLimitedAfterFailures(t *testing.T) {
 func TestLogin_RateLimitIsolatesUsernames(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for range loginRateMaxFailures {
 		_ = jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
 			"username": "bob", "password": "wrong",
 		})
 	}
 	// alice still has her full budget.
 	w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2",
+		"username": "alice", "password": "correct-horse",
 	})
 	if w.Code != http.StatusOK {
 		t.Fatalf("alice locked out by bob's failures: status=%d body=%s",
@@ -75,10 +75,10 @@ func TestLogin_RateLimitIsolatesUsernames(t *testing.T) {
 func TestLogin_RotatingAddressesStillThrottled(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	codes := map[int]int{}
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		body := strings.NewReader(`{"username":"alice","password":"wrong"}`)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", body)
 		req.Header.Set("Content-Type", "application/json")
@@ -100,7 +100,7 @@ func TestLogin_RotatingAddressesStillThrottled(t *testing.T) {
 func TestLogin_ParallelAttempts(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	attempt := func(n int, name func(i int) string) map[int]int {
 		var mu sync.Mutex

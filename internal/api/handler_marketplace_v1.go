@@ -79,6 +79,7 @@ func (h *MarketplaceHandler) Versions(c *gin.Context) {
 // @Description on a server without a marketplace address. official says that it is the official
 // @Description directory, official_available that the setting plugins.official_index can turn it on.
 // @ID          marketplace_status
+// @x-web-ui    true
 // @Tags        plugins
 // @Produce     json
 // @Success     200 {object} object{configured=bool,official=bool,official_available=bool,status=any}

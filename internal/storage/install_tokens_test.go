@@ -257,7 +257,7 @@ func TestInstallTokens_TryConsume_Concurrent(t *testing.T) {
 	outcomes := make([]storage.InstallTokenOutcome, N)
 	errs := make([]error, N)
 	start := make(chan struct{})
-	for i := 0; i < N; i++ {
+	for i := range N {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
@@ -352,7 +352,7 @@ func TestInstallTokens_TryConsume_MultiUse(t *testing.T) {
 		seedEnrollmentToken(t, db, p, proj.ID, admin.ID, []byte("x"), time.Hour, 1)
 	}
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		got, outcome, err := db.InstallDownloadTokens().TryConsume(
 			ctx, "dl_multi", secret, "10.0.0.1", "curl/8.0", pats[i], time.Now())
 		if err != nil {
@@ -422,7 +422,7 @@ func TestInstallTokens_TryConsume_ConcurrentMultiUse(t *testing.T) {
 
 	const N = 8
 	pats := make([]string, N)
-	for i := 0; i < N; i++ {
+	for i := range N {
 		pats[i] = "plt_race_multi_" + string(rune('a'+i))
 		seedEnrollmentToken(t, db, pats[i], proj.ID, admin.ID, []byte("unused"), time.Hour, 1)
 	}
@@ -430,7 +430,7 @@ func TestInstallTokens_TryConsume_ConcurrentMultiUse(t *testing.T) {
 	outcomes := make([]storage.InstallTokenOutcome, N)
 	errs := make([]error, N)
 	start := make(chan struct{})
-	for i := 0; i < N; i++ {
+	for i := range N {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()

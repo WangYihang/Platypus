@@ -83,12 +83,12 @@ func (h *tunnelsHandler) open(c *gin.Context) {
 	var req openTunnelRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		writeUnparsed(c, h.ops.OpenTunnel.Check(c.Request.Context(), restCaller(c), &operations.OpenTunnelRequest{
-			HostTarget: operations.HostTarget{Project: c.Param("pid"), Host: req.Host},
+			Project: c.Param("pid"), Host: req.Host,
 		}), "%s", err)
 		return
 	}
 	res, err := h.ops.OpenTunnel.Do(c.Request.Context(), restCaller(c), &operations.OpenTunnelRequest{
-		HostTarget: operations.HostTarget{Project: c.Param("pid"), Host: req.Host}, Mode: req.Mode,
+		Project: c.Param("pid"), Host: req.Host, Mode: req.Mode,
 	})
 	if err != nil {
 		writeError(c, err)

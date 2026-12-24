@@ -194,12 +194,12 @@ func (f cancelerFunc) CancelAnywhere(id string, inFlight bool) bool { return f(i
 
 func TestPreviewGrant(t *testing.T) {
 	f := newFixture(t)
-	grant := &Caller{Origin: OriginREST, Principal: authz.Principal{Grant: &authz.Grant{
+	grant := &Caller{Origin: OriginREST, Grant: &authz.Grant{
 		Action: authz.FilesRead, ProjectID: "A", AgentID: f.dbA.AgentID, Path: "/movie.mp4",
-	}}}
+	}}
 	ctx := context.Background()
 	download := func(pid string, h *storage.Host, path string) error {
-		_, err := f.svc.FsDownload.Do(ctx, grant, &HostFilesRequest{HostTarget: HostTarget{Project: pid, AgentID: h.AgentID}, Path: path})
+		_, err := f.svc.FsDownload.Do(ctx, grant, &HostFilesRequest{Project: pid, AgentID: h.AgentID, Path: path})
 		return err
 	}
 	if err := download("A", f.dbA, "/movie.mp4"); !allowed(err) {
@@ -210,7 +210,7 @@ func TestPreviewGrant(t *testing.T) {
 		"other host":    download("A", f.hostA, "/movie.mp4"),
 		"other project": download("B", f.dbB, "/movie.mp4"),
 	}
-	_, cases["upload"] = f.svc.FsUpload.Do(ctx, grant, &HostFilesRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/movie.mp4"})
+	_, cases["upload"] = f.svc.FsUpload.Do(ctx, grant, &HostFilesRequest{Project: "A", AgentID: f.dbA.AgentID, Path: "/movie.mp4"})
 	_, cases["list transfers"] = f.svc.ListTransfers.Do(ctx, grant, &ListTransfersRequest{Project: "A"})
 	_, cases["global list"] = f.svc.ListAllTransfers.Do(ctx, grant, &ListAllTransfersRequest{})
 	for name, err := range cases {
@@ -223,7 +223,7 @@ func TestPreviewGrant(t *testing.T) {
 func TestRefusedOnlyBeforeRun(t *testing.T) {
 	f := newFixture(t)
 	_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
-		HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: "rw",
+		Project: "A", AgentID: f.dbA.AgentID, Path: "/x", Mode: "rw",
 	})
 	if KindOf(err) != apierror.CodeInvalidArgument || Refused(err) {
 		t.Fatalf("bad mode: %v (refused %v), want an invalid argument from the run", err, Refused(err))
@@ -231,7 +231,7 @@ func TestRefusedOnlyBeforeRun(t *testing.T) {
 	// The agent cannot set these bits; no caller is told it did.
 	for _, mode := range []uint64{0o4755, 0o2755, 0o1777, 0o100644, 0o755 | uint64(os.ModeSetuid)} {
 		_, err := f.svc.FsChmod.Do(context.Background(), f.callers["operator"], &FsChmodRequest{
-			HostTarget: HostTarget{Project: "A", AgentID: f.dbA.AgentID}, Path: "/x", Mode: strconv.FormatUint(mode, 10),
+			Project: "A", AgentID: f.dbA.AgentID, Path: "/x", Mode: strconv.FormatUint(mode, 10),
 		})
 		if KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("mode %o: %v, want an invalid argument", mode, err)

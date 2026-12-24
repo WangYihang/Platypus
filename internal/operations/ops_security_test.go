@@ -144,7 +144,7 @@ func TestWindowsChecksNeedANewerAgent(t *testing.T) {
 	}))
 	f.svc = New(Deps{DB: f.db, Links: links})
 	list := func() error {
-		_, err := f.svc.ListSecurityChecks.Do(t.Context(), f.callers["operator"], &GetHostRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		_, err := f.svc.ListSecurityChecks.Do(t.Context(), f.callers["operator"], &GetHostRequest{Host: f.dbA.ID})
 		return err
 	}
 	if err := list(); err != nil {
@@ -156,7 +156,7 @@ func TestWindowsChecksNeedANewerAgent(t *testing.T) {
 	if err := list(); KindOf(err) != apierror.CodeNeedsAgentUpgrade {
 		t.Errorf("list: %v", err)
 	}
-	_, err := f.svc.SecurityScan.Do(t.Context(), f.callers["operator"], &SecurityScanRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	_, err := f.svc.SecurityScan.Do(t.Context(), f.callers["operator"], &SecurityScanRequest{Host: f.dbA.ID})
 	if KindOf(err) != apierror.CodeNeedsAgentUpgrade || asked != 1 {
 		t.Errorf("scan: %v, %d calls", err, asked)
 	}

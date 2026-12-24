@@ -107,7 +107,7 @@ func (f *tunnelFixture) policy(t *testing.T, enabled bool, targets ...string) {
 
 func (f *tunnelFixture) request(caller string) (*NewTunnel, error) {
 	return f.svc.OpenTunnel.Do(context.Background(), f.callers[caller], &OpenTunnelRequest{
-		HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}, Mode: TunnelModePorts,
+		Project: "A", HostID: f.hostA.ID, Mode: TunnelModePorts,
 	})
 }
 

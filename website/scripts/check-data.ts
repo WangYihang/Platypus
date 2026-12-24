@@ -28,7 +28,7 @@ for (const f of features) checkLimits(f.id, f.limits);
 for (const p of plugins) {
     const name = short(p.id);
     try { verify(p, path.join(EMBEDDED, "publisher.pub")); } catch (e) { wrong.push(reason(e)); }
-    if (!p.platforms.feature) { wrong.push(`${name}: add examples/plugins/system/${name}/platforms.yaml (docs/design/website.md has the format)`); continue; }
+    if (!p.platforms.feature) { wrong.push(`${name}: add plugins/system/${name}/platforms.yaml (docs/design/website.md has the format)`); continue; }
     for (const id of listOf(p.platforms.feature)) if (!features.some((f) => f.id === id)) wrong.push(`${name}: "${id}" is not a row of features.yaml`);
     checkLimits(name, p.platforms.limits);
 }
@@ -75,7 +75,7 @@ for (const entry of list) {
     if (p?.platforms.optional) wrong.push(`${name}: the server installs it by itself (mandatorySystemPlugins), its platforms.yaml says "optional: true"`);
     if (p) continue;
     // Bundles are signed by hand, after the source is merged.
-    if (existsSync(path.join(REPO, "examples/plugins/system", name, "plugin.yaml"))) console.log(`note: ${name} is not signed yet, so the server does not have it`);
+    if (existsSync(path.join(REPO, "plugins/system", name, "plugin.yaml"))) console.log(`note: ${name} is not signed yet, so the server does not have it`);
     else wrong.push(`${name}: in mandatorySystemPlugins, but there is no such plugin`);
 }
 for (const p of plugins) if (!p.platforms.optional && !automatic.has(p.id)) wrong.push(`${short(p.id)}: not in mandatorySystemPlugins, so its platforms.yaml needs "optional: true"`);

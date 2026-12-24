@@ -110,7 +110,7 @@ func TestInitFileAndExtraHandler(t *testing.T) {
 }
 
 func extractLine(s, sub string) string {
-	for _, l := range strings.Split(s, "\n") {
+	for l := range strings.SplitSeq(s, "\n") {
 		if strings.Contains(l, sub) {
 			return l
 		}

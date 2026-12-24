@@ -84,7 +84,7 @@ func restGrantCaller(c *gin.Context) *operations.Caller {
 		return nil
 	}
 	return &operations.Caller{
-		Principal: authz.Principal{Grant: grant},
+		Grant:     grant,
 		Origin:    operations.OriginREST,
 		IP:        c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),

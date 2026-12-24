@@ -487,9 +487,9 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 		return nil, Errorf(apierror.CodeConflict, "the command had environment values, which are not kept; send it again")
 	}
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector},
-		Command:     cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
-		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID},
+		Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector,
+		Command: cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
+		Async: true, RetryOf: t.ID,
 	})
 	if err != nil {
 		return nil, err

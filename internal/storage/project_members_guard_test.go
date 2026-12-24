@@ -65,12 +65,10 @@ func TestKeepAdmin_ConcurrentRemovals(t *testing.T) {
 		errs := make([]error, 2)
 		start := make(chan struct{})
 		for i, u := range []*user.User{a, b} {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				<-start
 				errs[i] = db.Projects().RemoveMemberKeepAdmin(ctx, p.ID, u.ID, adminPerm)
-			}()
+			})
 		}
 		close(start)
 		wg.Wait()

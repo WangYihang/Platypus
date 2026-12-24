@@ -22,7 +22,7 @@ import (
 // TestSysContainersLinux_Scope: the collector may run the three runtimes'
 // commands at their usual places, and read what tells whether Docker runs.
 func TestSysContainersLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-containers-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-containers-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

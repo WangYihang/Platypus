@@ -11,7 +11,6 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -200,7 +199,7 @@ func schemaKeys(s any) string {
 }
 
 func TestSecretValuesFlag(t *testing.T) {
-	base := &operations.Caller{Principal: authz.Principal{UserID: "u1"}, Origin: operations.OriginREST}
+	base := &operations.Caller{UserID: "u1", Origin: operations.OriginREST}
 	req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{TokenInfo: &auth.TokenInfo{Extra: map[string]any{callerExtra: base}}}}
 	if c := callerOf(req, Options{}); c.Origin != operations.OriginMCP || !c.MaskInventoryValues {
 		t.Fatalf("default caller = %+v, want MCP origin with values masked", c)

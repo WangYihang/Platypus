@@ -617,12 +617,13 @@ func findingsWhere(projectID string, filter ListFindingsFilter) (string, []any) 
 	if q := strings.TrimSpace(filter.Q); q != "" {
 		needle := "%" + strings.ToLower(q) + "%"
 		args = append(args, needle, needle)
-		match := "LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?"
+		var match strings.Builder
+		match.WriteString("LOWER(f.title) LIKE ? OR LOWER(f.evidence) LIKE ?")
 		for _, id := range filter.OrFindingIDs {
-			match += " OR " + scanFindingID + " LIKE ? ESCAPE '!'"
+			match.WriteString(" OR " + scanFindingID + " LIKE ? ESCAPE '!'")
 			args = append(args, strings.ReplaceAll(escapeLike(id), "*", "%"))
 		}
-		conds = append(conds, "("+match+")")
+		conds = append(conds, "("+match.String()+")")
 	}
 	return strings.Join(conds, " AND "), args
 }

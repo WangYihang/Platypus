@@ -24,7 +24,7 @@ if staged '^desktop/frontend/src/.*\.tsx?$'; then
     echo "complexity: oxlint not installed (cd desktop/frontend && pnpm install) - skipping ts"
   fi
 fi
-if staged '^examples/plugins/.*\.rs$'; then
+if staged '^(examples/)?plugins/.*\.rs$'; then
   if command -v cargo >/dev/null && rustup target list --installed 2>/dev/null | grep -qx wasm32-unknown-unknown; then
     langs+=(rust)
   else

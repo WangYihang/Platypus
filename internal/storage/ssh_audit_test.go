@@ -42,9 +42,8 @@ func saveSSHAuditAt(
 }
 
 func sshFinding(rule, severity string) *storage.AuditFinding {
-	return &storage.AuditFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
-		CheckID: "ssh_audit." + rule, Category: "ssh", Severity: severity, Title: rule, Evidence: "/etc/ssh/sshd_config:1",
-	}}
+	return &storage.AuditFinding{Confidence: "high",
+		CheckID: "ssh_audit." + rule, Category: "ssh", Severity: severity, Title: rule, Evidence: "/etc/ssh/sshd_config:1"}
 }
 
 func TestSSHAudits_SaveReplacesAndShares(t *testing.T) {

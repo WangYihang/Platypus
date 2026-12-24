@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const plugins = root + "examples/plugins/system/"
+const plugins = root + "plugins/system/"
 
 // literal says how a struct of the plugins becomes texts.
 type literal struct {
@@ -37,7 +37,7 @@ var filledIn = []string{"id", "sysctl.*", "shell.history.behavior.*"}
 
 // rustTexts adds the findings, checks and auditors of the plugins.
 func rustTexts(t *testing.T, into texts) {
-	const shell = "examples/plugins/shared/shell/src/lib.rs"
+	const shell = "plugins/shared/shell/src/lib.rs"
 	raw, err := os.ReadFile(root + shell)
 	if err != nil {
 		t.Fatal(err)

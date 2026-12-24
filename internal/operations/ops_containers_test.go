@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/containers"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -45,7 +45,7 @@ func TestContainersMaskCommands(t *testing.T) {
 	seedContainers(t, f, f.dbA, 2)
 	list := func(c *Caller, query string) (*HostContainerList, string) {
 		t.Helper()
-		res, err := f.svc.ListHostContainers.Do(ctx, c, &ContainerListRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Query: query})
+		res, err := f.svc.ListHostContainers.Do(ctx, c, &ContainerListRequest{Host: f.dbA.ID, Query: query})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,13 +93,13 @@ func TestContainersViews(t *testing.T) {
 	if err != nil || len(page.Containers) != 50 || page.Total != 60 || page.Cut != nil || len(page.Containers[0].Mounts) != MaxContainerRows+3 {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
-	if page, err = f.svc.ListHostContainers.Do(ctx, &rest, &ContainerListRequest{HostTarget: target, ListPage: ListPage{Cursor: page.NextCursor}}); err != nil || len(page.Containers) != 10 || page.NextCursor != "" {
+	if page, err = f.svc.ListHostContainers.Do(ctx, &rest, &ContainerListRequest{HostTarget: target, Cursor: page.NextCursor}); err != nil || len(page.Containers) != 10 || page.NextCursor != "" {
 		t.Errorf("page 2 = %+v, %v", page, err)
 	}
 	if page, err = f.svc.ListHostContainers.Do(ctx, &mcp, &ContainerListRequest{HostTarget: target, Flag: "privileged"}); err != nil || page.Total != 1 || page.Cut.Rows["containers.mounts"] != 3 {
 		t.Errorf("MCP page = %+v, %v", page, err)
 	}
-	images, err := f.svc.ListHostContainerImages.Do(ctx, &rest, &ContainerImageListRequest{HostTarget: target, Use: "unused", ListPage: ListPage{Limit: "20"}})
+	images, err := f.svc.ListHostContainerImages.Do(ctx, &rest, &ContainerImageListRequest{HostTarget: target, Use: "unused", Limit: "20"})
 	if err != nil || images.Total != 30 || len(images.Images) != 20 || images.NextCursor == "" {
 		t.Errorf("images = %+v, %v", images, err)
 	}

@@ -260,7 +260,7 @@ func TestFleetUpgradeSummary_CachesLatestVersion(t *testing.T) {
 		reads++
 		return operations.AgentRelease{Version: "1.6.0"}
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if s := e.summary(t); s.LatestAgentVersion != "1.6.0" {
 			t.Fatalf("summary %d: latest = %q", i, s.LatestAgentVersion)
 		}
@@ -667,7 +667,7 @@ func (a *fakeLinkAgent) mgmt(req *v2pb.PluginMgmtRequest, stream io.ReadWriteClo
 			Result: &v2pb.PluginMgmtResponse_List{List: &v2pb.PluginListResponse{Plugins: list}},
 		})
 	case req.GetInstall() != nil:
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			_ = link.ReadFrame(stream, &c)
 		}

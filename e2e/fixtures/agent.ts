@@ -64,6 +64,8 @@ interface SpawnAgentOpts {
     labelForLogs?: string;
     waitForHost?: boolean; // default true; waits until a new host row appears
     waitTimeoutMs?: number; // default 15_000
+    // A home directory of its own; the others share ~/.platypus/proof.json.
+    ownHome?: boolean;
 }
 
 export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
@@ -86,7 +88,10 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     ];
     args.push(creds.pat);
 
-    const handle = launch(args, agentHome, creds, opts.labelForLogs || "agent");
+    const env = opts.ownHome
+        ? { ...creds.trustEnv, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-home-")) }
+        : creds.trustEnv;
+    const handle = launch(args, agentHome, env, opts.labelForLogs || "agent");
     if (opts.waitForHost !== false) {
         await waitForHosts(
             backendURL,
@@ -99,14 +104,14 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     return handle;
 }
 
-function launch(args: string[], agentHome: string, creds: EnrollCreds, label: string): AgentHandle {
+function launch(args: string[], agentHome: string, env: Record<string, string>, label: string): AgentHandle {
     const proc = spawn(AGENT_BINARY, args, {
         // Not a pipe unless it is read: see the baseline agent in
         // global-setup.
         stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
         env: {
             ...process.env,
-            ...creds.trustEnv,
+            ...env,
         },
     });
     if (!proc.pid) throw new Error(`failed to spawn agent: ${label}`);
@@ -120,7 +125,7 @@ function launch(args: string[], agentHome: string, creds: EnrollCreds, label: st
         pid: proc.pid,
         proc,
         dataDir: agentHome,
-        restart: async () => launch(["--data-dir", agentHome], agentHome, creds, label),
+        restart: async () => launch(["--data-dir", agentHome], agentHome, env, label),
         async kill() {
             try {
                 process.kill(proc.pid!, "SIGTERM");

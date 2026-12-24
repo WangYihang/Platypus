@@ -15,7 +15,7 @@ export const RUNTIME_LABEL: Record<ContainerRuntime, string> = {
     cri: "Kubernetes (CRI)",
 };
 
-// The rules about containers, in the order of internal/containers/rules.go.
+// The rules about containers, in the order of internal/hostfacts/containers/rules.go.
 const FLAGS = [
     "privileged", "runtime_socket", "sensitive_mount", "dangerous_capability", "host_pid",
     "host_network", "confinement_off", "host_device", "host_ipc", "net_admin",

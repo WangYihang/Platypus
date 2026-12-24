@@ -10,7 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/neighbours"
+	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

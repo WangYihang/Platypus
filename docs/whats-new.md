@@ -43,9 +43,9 @@ steps for each deployment.
 - **One agent per data directory.** A second one exits. To move a host to
   another server, stop its agent before you run the install command. See
   [one agent per data directory](agent-link.md#one-agent-per-data-directory).
-- **An agent that is installed again waits for approval**, as a new host. When
-  you approve it, you choose whether it takes the place of the old one. See
-  [host records and approval](agent-link.md#host-records-and-approval).
+- **An agent that is installed again is a new host.** While the old one is
+  offline, the page of the new one offers to replace it. See
+  [when an agent was installed again](agent-link.md#when-an-agent-was-installed-again).
 - **Agents never go back to an older version by themselves.** To go back,
   install the old one again.
 - **No agent for MIPS and 32-bit FreeBSD any more.** One that is there keeps

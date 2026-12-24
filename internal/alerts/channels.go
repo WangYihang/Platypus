@@ -130,8 +130,7 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 		return err
 	}
 	delivery, err := repo.ClaimDelivery(ctx, channelID, channelKinds[ch.Kind].spacing, w.mails(ch), w.now())
-	var limit *storage.MailLimitError
-	if errors.As(err, &limit) {
+	if limit, ok := errors.AsType[*storage.MailLimitError](err); ok {
 		defer w.changed(ch.ProjectID)
 		return w.holdMails(ctx, ch, limit.Until)
 	}
@@ -157,8 +156,7 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	res := storage.DeliveryResult{}
 	if err != nil {
 		res.Error = err.Error()
-		var failed *notify.SendError
-		if errors.As(err, &failed) {
+		if failed, ok := errors.AsType[*notify.SendError](err); ok {
 			res.Retry, res.Wait = failed.Retry, failed.Wait
 		}
 	}
@@ -180,8 +178,7 @@ func (w *Channels) changed(projectID string) {
 func (w *Channels) Test(ctx context.Context, ch *storage.AlertChannel) error {
 	if mails := w.mails(ch); mails != nil {
 		err := w.db.Alerts().ReserveMails(ctx, *mails, w.now())
-		var limit *storage.MailLimitError
-		if errors.As(err, &limit) {
+		if limit, ok := errors.AsType[*storage.MailLimitError](err); ok {
 			return &notify.SendError{Reason: w.mailLimitReached(limit.Until)}
 		}
 		if err != nil {

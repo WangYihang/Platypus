@@ -50,6 +50,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   enrolls the host anew when the server refuses the certificate that is there.
   *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+- (agents, web) **A host whose agent was installed again can replace the old
+  one** (#624). The page of the new host offers it while a host with the same
+  machine id is offline or archived, and you choose: replace that one, which
+  keeps its id, name, tags and history, or keep both. Copies of a machine that
+  are online together are left alone. Before, the new host stayed beside the
+  old one, marked *Weak identity*. That mark now says whose machine id it is.
 - (alerts) **A webhook can send the details of a host**, so another system
   can take in a host by itself when it comes online: IP addresses, MAC address,
   tags, operating system, hardware and agent version, in `details` of a host
@@ -69,13 +75,25 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `forbidden`. Reading the lists of sessions and tokens still works, and a
   token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
   /api/v1/account/pat/{id}` with its own id.
-
 - (roles) **The slug of a new role has lowercase letters, digits and hyphens
   only**, so that none looks like another one. Roles you have keep their slugs.
 - (api) **A request for a new token with a field the server does not know is
   refused** with 400 and the names of the fields; they were ignored. Send only
   those of the [API guide](docs/api.md). Without `scopes` a token still gets every
   permission you have.
+- (server) **A new password has at least 8 characters**, also when it is set
+  through the API: for a new user, a reset, a change of one's own, and the
+  first admin. A shorter one is a 400 `invalid_argument`. Passwords set before
+  go on working. A first start with a shorter
+  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` stops and says so; a server that has a
+  user starts as before.
+- (api) 28 operations that only serve pages of the web UI, such as
+  `host_summary` and `preview_alert_rule`, have the mark `x-web-ui` in the API
+  description. They are not among
+  [what stays stable](docs/api.md#what-stays-stable) and may change in any
+  version (#627).
+- (sdk) The Python client comes to PyPI with v2.1.0, not with v2.0.0. Its calls
+  will become fewer and shorter until then (#627).
 
 ### Fixed
 
@@ -104,6 +122,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   says why.
 - (hosts) A new Linux host shows its machine ID as soon as its system plugins
   are installed, not only after its agent connected a second time (#621).
+- (files) The activity log has reads of one range of a file too, as
+  `download.file` with the range, for example of a video in the browser. Further
+  ranges of the same file share the entry for 5 minutes. They are still not in
+  the list of transfers. See [transfers](docs/transfers.md).
+- (files) Every change of a file is in the activity log: files written with
+  `PUT …/fs/write` too, as `upload.file`. A read that the host refused has an
+  entry with the reason, and entries of transfers name the address and the
+  token, as other entries do.
+- (files) A video that is read by a link (`fs/preview-token`) is in the activity
+  log and the list of transfers with the user who made the link. A link made
+  before the upgrade ends with it: open the file again. Programs use `url` of
+  the answer as it is, which has a new parameter `user`.
 
 ## v2.0.0-rc.2 (2026-12-24)
 
@@ -717,7 +747,7 @@ What to do before you upgrade, and what is new, in short:
   every operation, paging, errors by code, retries that respect
   `Retry-After`, and waiting for bulk tasks. It is under the Apache License
   2.0. Build it with `scripts/task build -- python`; it comes to PyPI as
-  `platypus-client` with v2.0.0 (#548).
+  `platypus-client` with v2.1.0 (#548).
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own
@@ -2823,7 +2853,7 @@ What to do before you upgrade, and what is new, in short:
 ### Added
 
 - **#440** MCP server for AI agents at `/api/v1/mcp`
-  ([docs/mcp.md](docs/mcp.md)). Streamable HTTP, stateless (any
+  ([docs/mcp.md](https://github.com/WangYihang/Platypus/blob/main/docs/mcp.md)). Streamable HTTP, stateless (any
   replica), authenticated with a personal access token; the token
   owner's project roles and the token's scopes apply (a token's scopes
   are capped by its owner's global role, so a global viewer's token
@@ -2837,7 +2867,7 @@ What to do before you upgrade, and what is new, in short:
   - New operation layer (`internal/operations`) with its own
     authorization layer (`internal/authz`): the REST handlers for
     these seven operations and the MCP tools call the same code. See
-    [docs/contributing/operations.md](docs/contributing/operations.md).
+    [docs/contributing/operations.md](https://github.com/WangYihang/Platypus/blob/main/docs/contributing/operations.md).
   - Behaviour changes on the REST routes moved to it (list projects,
     list/get hosts, host processes, `list_dir` and `exec` RPCs):
     calls made with a PAT are audited as the token (with its owner)

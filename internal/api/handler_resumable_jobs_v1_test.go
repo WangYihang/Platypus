@@ -130,7 +130,7 @@ func TestResumableJobs_Lifecycle(t *testing.T) {
 	}
 
 	// Drive to completion.
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		time.Sleep(2 * time.Millisecond)
 		runner.Tick(ctx)
 		runner.Wait()

@@ -100,7 +100,7 @@ func TestAlertPermissions(t *testing.T) {
 	}
 	on := false
 	rules, _ := f.svc.ListAlertRules.Do(ctx, f.callers["admin"], &ListAlertRulesRequest{Project: "A"})
-	update := &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, AlertRuleFields: AlertRuleFields{Enabled: &on}}
+	update := &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, Enabled: &on}
 	if _, err := f.svc.UpdateAlertRule.Do(ctx, f.callers["operator"], update); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("operator changes a rule: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestAcknowledgeAlerts(t *testing.T) {
 	if err != nil || len(page.Alerts) != 6 {
 		t.Fatalf("filtered: %d alerts, %v; want 6", len(page.Alerts), err)
 	}
-	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {ListPage: ListPage{Cursor: "x"}}} {
+	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {Cursor: "x"}} {
 		bad.Project = "A"
 		if _, err := f.svc.ListAlerts.Do(ctx, op, &bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%+v: %v, want an invalid argument", bad, err)
@@ -158,7 +158,7 @@ func TestAlertsPages(t *testing.T) {
 	seen := map[string]bool{}
 	cursor := ""
 	for range 6 {
-		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
+		page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", Limit: "2", Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +172,7 @@ func TestAlertsPages(t *testing.T) {
 	}
 	var kinds []string
 	for more := true; more; more = cursor != "" {
-		page, err := f.svc.ListAlertRules.Do(ctx, op, &ListAlertRulesRequest{Project: "A", ListPage: ListPage{Limit: "2", Cursor: cursor}})
+		page, err := f.svc.ListAlertRules.Do(ctx, op, &ListAlertRulesRequest{Project: "A", Limit: "2", Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -199,7 +199,7 @@ func TestUpdateAlertRule(t *testing.T) {
 	}
 	set := func(on bool) *AlertRuleView {
 		t.Helper()
-		v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID, AlertRuleFields: AlertRuleFields{Enabled: &on}})
+		v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: r.ID, Enabled: &on})
 		if err != nil || v.Enabled != on {
 			t.Fatalf("set %v: %+v, %v", on, v, err)
 		}
@@ -225,8 +225,6 @@ func TestUpdateAlertRule(t *testing.T) {
 	}
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // The fields of a rule are checked, and a rule of one's own can be
 // deleted, a built-in one cannot.
 func TestOwnAlertRules(t *testing.T) {
@@ -240,11 +238,11 @@ func TestOwnAlertRules(t *testing.T) {
 		fields AlertRuleFields
 	}{
 		"unknown kind":        {"disk_full", AlertRuleFields{}},
-		"no name":             {storage.AlertHostOffline, AlertRuleFields{Name: ptr(" ")}},
-		"two lines":           {storage.AlertHostOffline, AlertRuleFields{Name: ptr("a\nb")}},
-		"unknown severity":    {storage.AlertHostOffline, AlertRuleFields{Severity: ptr("urgent")}},
-		"a finding's own":     {storage.AlertFindingNew, AlertRuleFields{Severity: ptr("low")}},
-		"a health finding's":  {storage.AlertHostHealth, AlertRuleFields{Severity: ptr("low")}},
+		"no name":             {storage.AlertHostOffline, AlertRuleFields{Name: new(" ")}},
+		"two lines":           {storage.AlertHostOffline, AlertRuleFields{Name: new("a\nb")}},
+		"unknown severity":    {storage.AlertHostOffline, AlertRuleFields{Severity: new("urgent")}},
+		"a finding's own":     {storage.AlertFindingNew, AlertRuleFields{Severity: new("low")}},
+		"a health finding's":  {storage.AlertHostHealth, AlertRuleFields{Severity: new("low")}},
 		"another's parameter": {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{Failures: 3}}},
 		"out of range":        {storage.AlertHostOffline, AlertRuleFields{Params: &alerts.Params{OfflineMin: 1}}},
 		"negative":            {storage.AlertLoginFailures, AlertRuleFields{Params: &alerts.Params{Failures: -1}}},
@@ -259,7 +257,7 @@ func TestOwnAlertRules(t *testing.T) {
 		}
 	}
 	own, err := create(storage.AlertLoginFailures, AlertRuleFields{
-		Name: ptr(" Prod logins "), Enabled: ptr(true), Severity: ptr("critical"), Params: &alerts.Params{Failures: 5}, Scope: &storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"},
+		Name: new(" Prod logins "), Enabled: new(true), Severity: new("critical"), Params: &alerts.Params{Failures: 5}, Scope: &storage.AlertScope{Tag: "env=prod", NotTag: "alerts=off"},
 	})
 	want := alerts.Params{Failures: 5, WindowMin: 10}
 	if err != nil || own.Builtin || !own.Enabled || own.Name != "Prod logins" || own.Severity != "critical" || !reflect.DeepEqual(own.Params, want) ||
@@ -267,7 +265,7 @@ func TestOwnAlertRules(t *testing.T) {
 		t.Fatalf("created %+v, %v", own, err)
 	}
 	// What a change leaves out stays.
-	v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: own.ID, AlertRuleFields: AlertRuleFields{Name: ptr("Prod")}})
+	v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: own.ID, Name: new("Prod")})
 	if err != nil || v.Name != "Prod" || !reflect.DeepEqual(v.Params, want) || v.Scope != own.Scope || !v.Enabled || v.ActiveFromMs != own.ActiveFromMs {
 		t.Fatalf("renamed %+v, %v", v, err)
 	}
@@ -327,7 +325,7 @@ func TestBuiltinRuleOverTheLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A", ListPage: ListPage{Limit: "200"}})
+	page, err := f.svc.ListAlertRules.Do(ctx, admin, &ListAlertRulesRequest{Project: "A", Limit: "200"})
 	if err != nil || len(page.Rules) != MaxAlertRules+1 {
 		t.Fatalf("%+v, %v", page, err)
 	}
@@ -335,7 +333,7 @@ func TestBuiltinRuleOverTheLimit(t *testing.T) {
 	if added.Kind != storage.AlertUsageHigh || !added.Builtin {
 		t.Fatalf("the last rule is %+v", added)
 	}
-	if v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: added.ID, AlertRuleFields: AlertRuleFields{Enabled: ptr(true)}}); err != nil || !v.Enabled {
+	if v, err := f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: added.ID, Enabled: new(true)}); err != nil || !v.Enabled {
 		t.Fatalf("turned on: %+v, %v", v, err)
 	}
 	if _, err := f.svc.CreateAlertRule.Do(ctx, admin, &CreateAlertRuleRequest{Project: "A", Kind: storage.AlertHostOffline}); KindOf(err) != apierror.CodeConflict {

@@ -58,6 +58,7 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
         **env,
         "PLATYPUS_EXTERNAL_ADDR": where,
         "PLATYPUS_LISTEN": where,
+        "PLATYPUS_METRICS_LISTEN": "off",
         "PLATYPUS_DATA_DIR": str(data),
         "PLATYPUS_DEV": "1",
         "PLATYPUS_BOOTSTRAP_ADMIN_USERNAME": "admin",

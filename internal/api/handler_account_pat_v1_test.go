@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -45,7 +46,7 @@ func patHandlerSetup(t *testing.T) (*gin.Engine, *storage.DB, *api.TokenVerifier
 // patSeedUser inserts a user and returns (user, plaintext-session-token).
 func patSeedUser(t *testing.T, db *storage.DB, username string, role user.Role) (*user.User, string) {
 	t.Helper()
-	hash, _ := user.HashPassword("pw-" + username)
+	hash, _ := user.HashPassword("correct-horse-" + username)
 	u := &user.User{
 		ID:           uuid.NewString(),
 		Username:     username,
@@ -201,7 +202,7 @@ func TestAccountPAT_List_OnlyOwnTokens(t *testing.T) {
 	_, aliceSess := patSeedUser(t, db, "alice", user.RoleOperator)
 	_, bobSess := patSeedUser(t, db, "bob", user.RoleOperator)
 
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		w := patReq(t, r, "POST", "/api/v1/account/pat", aliceSess, map[string]any{
 			"name": "alice-token",
 		})
@@ -331,10 +332,5 @@ func TestAccountPAT_PlaintextWorksAsBearer(t *testing.T) {
 }
 
 func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }

@@ -18,7 +18,7 @@ const KINDS: Record<AutostartKind, TextKey> = {
     sudo: "system:autostart.kinds.sudo",
 };
 
-// The flags of the collector, in the order of internal/autostart/rules.go.
+// The flags of the collector, in the order of internal/hostfacts/autostart/rules.go.
 export const FLAGS: Record<string, TextKey> = {
     reverse_shell: "system:autostart.flags.reverseShell",
     writable_by_everyone: "system:autostart.flags.writableByEveryone",

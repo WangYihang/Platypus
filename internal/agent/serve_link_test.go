@@ -155,8 +155,7 @@ func TestServeLink_WaitsForInflightHandlers(t *testing.T) {
 func TestServeLink_RejectsUnknownStreamType(t *testing.T) {
 	clientSess, agentSess := pairedAgentSessions(t)
 
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	serveErr := make(chan error, 1)
 	go func() {
 		serveErr <- ServeLink(ctx, agentSess, AgentHandlerDeps{})

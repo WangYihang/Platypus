@@ -32,6 +32,7 @@ func RegisterV1Routes(engine *gin.Engine, auth *Auth) {
 // @Summary     Issue WebSocket ticket
 // @Description Mint a one-shot, short-lived ticket (60s TTL) for WebSocket auth. Browsers pass this as ?ticket= on the WS URL because they can't set Bearer headers.
 // @ID          issue_ws_ticket
+// @x-web-ui    true
 // @Tags        auth
 // @Produce     json
 // @Security    BearerAuth

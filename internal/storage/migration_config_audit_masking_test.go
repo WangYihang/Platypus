@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The migration lists the stored results that may show a password, and
@@ -23,8 +22,8 @@ func TestMigrationConfigAuditMasking(t *testing.T) {
 	}
 	exec(old, `INSERT INTO users (id, username, password_hash, role, created_at) VALUES ('u', 'u', 'x', 'admin', CURRENT_TIMESTAMP)`)
 	exec(old, `INSERT INTO projects (id, name, slug, created_at, created_by) VALUES ('p', 'p', 'p', CURRENT_TIMESTAMP, 'u')`)
-	host, err := old.Hosts().Upsert(ctx, &HostIdentity{ProjectID: "p", AgentID: "a", MachineID: "m", Hostname: "h", SeenAt: time.Unix(1, 0)})
-	must(t, err)
+	exec(old, `INSERT INTO hosts (id, project_id, agent_id, fingerprint, fingerprint_fallback, hostname, os, first_seen_at, last_seen_at)
+		VALUES ('h', 'p', 'a', 'm', 0, 'h', 'linux', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`)
 	// More than one batch, and each kind of row.
 	leaks := []*ConfigLeak{
 		{ID: "history", AuditorID: "shell.history", Location: "/root/.bash_history:3", MatchRedacted: "mysql -phunter2 shop"},
@@ -35,7 +34,7 @@ func TestMigrationConfigAuditMasking(t *testing.T) {
 	for i := range maskBatch {
 		leaks = append(leaks, &ConfigLeak{ID: fmt.Sprintf("more-%03d", i), AuditorID: "shell.history", MatchRedacted: "-phunter2"})
 	}
-	must(t, old.ConfigAudits().Save(ctx, &ConfigAudit{ID: "audit", ProjectID: "p", HostID: host.ID, StartedAtUnix: 7, AuditorsJSON: "[]"}, leaks))
+	must(t, old.ConfigAudits().Save(ctx, &ConfigAudit{ID: "audit", ProjectID: "p", HostID: "h", StartedAtUnix: 7, AuditorsJSON: "[]"}, leaks))
 	for id, j := range map[string]struct{ plugin, result string }{
 		"audit":  {"com.platypus.sys-config-audit", `{"match":"hunter2"}`},
 		"clean":  {"com.platypus.sys-config-audit", `{"match":"none"}`},
@@ -43,7 +42,7 @@ func TestMigrationConfigAuditMasking(t *testing.T) {
 		"no-yet": {"com.platypus.sys-config-audit", ""},
 	} {
 		exec(old, `INSERT INTO resumable_jobs (id, project_id, host_id, agent_id, plugin_id, method, state, next_run_at, created_at, updated_at)
-			VALUES (?, 'p', ?, ?, ?, 'config_audit', 'done', 0, 1, 1)`, id, host.ID, "agent-"+id, j.plugin)
+			VALUES (?, 'p', ?, ?, ?, 'config_audit', 'done', 0, 1, 1)`, id, "h", "agent-"+id, j.plugin)
 		if j.result != "" {
 			exec(old, `UPDATE resumable_jobs SET result = ? WHERE id = ?`, []byte(j.result), id)
 		}

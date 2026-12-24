@@ -38,7 +38,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 	links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse { return execReply(1, "secret output") }, f.hostA.AgentID)
 	s := newBulkServer(f.db, links, "s/1", "")
 	svc := s.svc
-	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID}}})
+	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{Agents: []string{f.hostA.AgentID}})
 	ended(t, f.db, task.ID)
 
 	target := BulkTaskRequest{Project: "A", ID: task.ID}
@@ -125,7 +125,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 	if ids, err := list(f.callers["admin"], ListBulkTasksRequest{Kind: "plugin_install,agent_upgrade"}); err != nil || len(ids) != 0 {
 		t.Errorf("other kinds = %v, %v; want nothing", ids, err)
 	}
-	for _, bad := range []ListBulkTasksRequest{{Active: "maybe"}, {Kind: "nope"}, {Kind: "exec,nope"}, {ListPage: ListPage{Limit: "x"}}, {ListPage: ListPage{Cursor: "?"}}} {
+	for _, bad := range []ListBulkTasksRequest{{Active: "maybe"}, {Kind: "nope"}, {Kind: "exec,nope"}, {Limit: "x"}, {Cursor: "?"}} {
 		if _, err := list(f.callers["operator"], bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("list %+v: %v, want invalid argument", bad, err)
 		}
@@ -159,7 +159,7 @@ func TestBulkTaskCancel(t *testing.T) {
 	agents.hold[f.hostA.AgentID] = make(chan struct{})
 	svc := newBulkServer(f.db, links, "s/1", "").svc
 	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{
-		BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID, f.dbA.AgentID}, MaxConcurrency: 1}, Args: []string{"-u"},
+		Agents: []string{f.hostA.AgentID, f.dbA.AgentID}, MaxConcurrency: 1, Args: []string{"-u"},
 	})
 	if task.State != bulkTaskRunning || task.Hosts != 2 || task.Title != "id -u" || task.CreatedByName != "a-operator" {
 		t.Errorf("accepted task = %+v", task)
@@ -217,7 +217,7 @@ func TestBulkTaskRetry(t *testing.T) {
 	svc := newBulkServer(f.db, links, "s/1", "").svc
 	operator := f.callers["operator"]
 	first := asyncExec(t, svc, operator, BulkExecRequest{
-		BulkRequest: BulkRequest{Agents: ids, MaxConcurrency: 2, Selector: "tag:env=prod"}, Args: []string{"-u"}, Cwd: "/tmp", TimeoutMs: 5000,
+		Agents: ids, MaxConcurrency: 2, Selector: "tag:env=prod", Args: []string{"-u"}, Cwd: "/tmp", TimeoutMs: 5000,
 	})
 	ended(t, f.db, first.ID)
 	if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET project_id = 'B' WHERE id = ?`, hosts["gone"].ID); err != nil {
@@ -225,7 +225,7 @@ func TestBulkTaskRetry(t *testing.T) {
 	}
 
 	retry := func(id string, states ...string) (*BulkTaskView, error) {
-		return svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: id}, States: states})
+		return svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{Project: "A", ID: id, States: states})
 	}
 	again, err := retry(first.ID)
 	if err != nil {
@@ -257,7 +257,7 @@ func TestBulkTaskRetry(t *testing.T) {
 	if _, err := retry(first.ID, storage.BulkCancelled); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("retry of no host: %v, want conflict", err)
 	}
-	withEnv := asyncExec(t, svc, operator, BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{"ag-bad"}}, Env: map[string]string{"TOKEN": "s3cret"}})
+	withEnv := asyncExec(t, svc, operator, BulkExecRequest{Agents: []string{"ag-bad"}, Env: map[string]string{"TOKEN": "s3cret"}})
 	ended(t, f.db, withEnv.ID)
 	if _, err := retry(withEnv.ID); KindOf(err) != apierror.CodeConflict || !strings.Contains(err.Error(), "send it again") || strings.Contains(err.Error(), "s3cret") {
 		t.Errorf("retry of a command with environment values: %v", err)
@@ -281,9 +281,9 @@ func TestBulkTaskRetryRateLimited(t *testing.T) {
 	links := core.NewAgentLinkService()
 	b := NewBulkTasks(f.db, links, nil)
 	svc := New(Deps{DB: f.db, Links: links, BulkTasks: b, Limiter: &countingLimiter{budget: 1}})
-	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID}}})
+	task := asyncExec(t, svc, f.callers["operator"], BulkExecRequest{Agents: []string{f.hostA.AgentID}})
 	ended(t, f.db, task.ID)
-	_, err := svc.RetryBulkTask.Do(context.Background(), f.callers["operator"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
+	_, err := svc.RetryBulkTask.Do(context.Background(), f.callers["operator"], &RetryBulkTaskRequest{Project: "A", ID: task.ID})
 	if KindOf(err) != apierror.CodeRateLimited {
 		t.Errorf("retry past the budget: %v, want rate limited", err)
 	}
@@ -295,10 +295,10 @@ func TestBulkTaskHostsListed(t *testing.T) {
 	links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse { return execReply(3, "out") }, f.hostA.AgentID)
 	svc := newBulkServer(f.db, links, "s/1", "").svc
 	op := f.callers["operator"]
-	task := asyncExec(t, svc, op, BulkExecRequest{BulkRequest: BulkRequest{Agents: []string{f.hostA.AgentID, f.dbA.AgentID}}})
+	task := asyncExec(t, svc, op, BulkExecRequest{Agents: []string{f.hostA.AgentID, f.dbA.AgentID}})
 	ended(t, f.db, task.ID)
 	target := BulkTaskRequest{Project: "A", ID: task.ID}
-	page, err := svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, ListPage: ListPage{Limit: "1"}})
+	page, err := svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, Limit: "1"})
 	if err != nil || len(page.Hosts) != 1 || page.NextCursor == "" {
 		t.Fatalf("page 1 = %+v, %v", page, err)
 	}
@@ -306,7 +306,7 @@ func TestBulkTaskHostsListed(t *testing.T) {
 		h.ExitCode == nil || *h.ExitCode != 3 || h.Output != "out" {
 		t.Errorf("host 0 = %+v", h)
 	}
-	page, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, ListPage: ListPage{Limit: "1", Cursor: page.NextCursor}})
+	page, err = svc.ListBulkTaskHosts.Do(ctx, op, &ListBulkTaskHostsRequest{BulkTaskRequest: target, Limit: "1", Cursor: page.NextCursor})
 	if err != nil || len(page.Hosts) != 1 || page.Hosts[0].State != storage.BulkOffline || page.Hosts[0].ExitCode != nil || page.NextCursor != "" {
 		t.Errorf("page 2 = %+v, %v", page, err)
 	}

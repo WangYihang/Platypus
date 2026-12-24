@@ -261,7 +261,7 @@ func finishFileUpload(deps FileArchiveDeps) gin.HandlerFunc {
 // sha256Digest reads the sha-256 of a Content-Digest header (RFC 9530);
 // nil when it has none.
 func sha256Digest(header string) ([]byte, error) {
-	for _, d := range strings.Split(header, ",") {
+	for d := range strings.SplitSeq(header, ",") {
 		v, ok := strings.CutPrefix(strings.TrimSpace(d), "sha-256=:")
 		if !ok {
 			continue

@@ -14,8 +14,7 @@ import (
 
 func TestCPUSampler_PercentNonNegative(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s, err := NewCPUSampler()
 	if err != nil {
 		t.Fatalf("NewCPUSampler: %v", err)
@@ -35,8 +34,7 @@ func TestCPUSampler_PercentNonNegative(t *testing.T) {
 
 func TestCPUSampler_PercentCappedByNumCPU(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s, err := NewCPUSampler()
 	if err != nil {
 		t.Fatalf("NewCPUSampler: %v", err)
@@ -79,8 +77,7 @@ func TestCPUSampler_StopIsIdempotent(t *testing.T) {
 
 func TestCPUSampler_ConcurrentReadsAreSafe(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	s, err := NewCPUSampler()
 	if err != nil {
 		t.Fatalf("NewCPUSampler: %v", err)
@@ -88,14 +85,12 @@ func TestCPUSampler_ConcurrentReadsAreSafe(t *testing.T) {
 	s.Start(ctx)
 	time.Sleep(1100 * time.Millisecond)
 	var wg sync.WaitGroup
-	for i := 0; i < 32; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for j := 0; j < 100; j++ {
+	for range 32 {
+		wg.Go(func() {
+			for range 100 {
 				_ = s.Percent()
 			}
-		}()
+		})
 	}
 	wg.Wait()
 }

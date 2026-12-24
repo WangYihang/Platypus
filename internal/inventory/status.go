@@ -6,12 +6,12 @@ import (
 	"hash/fnv"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/autostart"
-	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
+	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/log"
-	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

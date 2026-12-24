@@ -42,8 +42,6 @@ func (h host) rand(about string) *rand.Rand {
 
 func pick[T any](r *rand.Rand, from []T) T { return from[r.IntN(len(from))] }
 
-func ptr[T any](v T) *T { return &v }
-
 // token is n random hexadecimal digits: keys and ids do not compress, so
 // neither may ours.
 func token(r *rand.Rand, n int) string {
@@ -218,12 +216,12 @@ func (h host) logins(dayNumber int64) []*storage.AuthEvent {
 	for range 2 {
 		at, user, ip := moment(), pick(r, admins), fmt.Sprintf("10.0.%d.%d", r.IntN(4), r.IntN(250)+1)
 		add(storage.AuthSourceJournal, storage.AuthKindLogin, user, ip, at, func(e *storage.AuthEvent) {
-			known(true, ptr(true))(e)
+			known(true, new(true))(e)
 			e.Method, e.KeyType, e.KeyFingerprint = "publickey", "ED25519", sshKeyOf(user, 0)
 		})
-		add(storage.AuthSourceWtmp, storage.AuthKindLogin, user, ip, at+400_000, func(e *storage.AuthEvent) { known(true, ptr(true))(e); e.TTY = "pts/0" })
+		add(storage.AuthSourceWtmp, storage.AuthKindLogin, user, ip, at+400_000, func(e *storage.AuthEvent) { known(true, new(true))(e); e.TTY = "pts/0" })
 		add(storage.AuthSourceJournal, storage.AuthKindSudo, user, "", at+60_000_000, func(e *storage.AuthEvent) {
-			known(true, ptr(true))(e)
+			known(true, new(true))(e)
 			e.Service, e.TargetUser, e.Command, e.Cwd = "sudo", "root", fill(r, "/usr/bin/systemctl restart app-{n}"), "/home/"+user
 		})
 		add(storage.AuthSourceWtmp, "logout", user, "", at+600_000_000, func(e *storage.AuthEvent) { e.TTY = "pts/0" })
@@ -235,8 +233,8 @@ func (h host) logins(dayNumber int64) []*storage.AuthEvent {
 	for range guesses {
 		user := pick(r, []string{"root", "admin", "test", "oracle", "ubuntu", "user" + token(r, 3)})
 		at, ip := moment(), fmt.Sprintf("%d.%d.%d.%d", 45+r.IntN(4), r.IntN(250), r.IntN(250), r.IntN(250)+1)
-		add(storage.AuthSourceJournal, storage.AuthKindLoginFailed, user, ip, at, known(user == "root", ptr(false)))
-		add(storage.AuthSourceBtmp, storage.AuthKindLoginFailed, user, ip, at+200_000, known(user == "root", ptr(false)))
+		add(storage.AuthSourceJournal, storage.AuthKindLoginFailed, user, ip, at, known(user == "root", new(false)))
+		add(storage.AuthSourceBtmp, storage.AuthKindLoginFailed, user, ip, at+200_000, known(user == "root", new(false)))
 	}
 	sortByTime(out)
 	return out

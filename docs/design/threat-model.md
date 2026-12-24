@@ -123,7 +123,7 @@ the tests.
 |---|---|---|
 | WEB-1 | Text from hosts, plugins and other users never runs as code in a browser. | React escapes it and no text is set as HTML; content security policy, `api/security_headers.go:25-36`; host reports use an escaping template and a sandbox, `hostreport/hostreport.go:17`, `api/host_report.go:158` |
 | WEB-2 | Another web site cannot act for a signed-in user. | The token is sent in a header, not a cookie, `api/rbac.go:87-97`; live events take a one-shot ticket, which only a signed-in page can get, `api/websocket.go:25-44`; terminals take the token itself and refuse other origins, `api/ws_origin.go:32-37` |
-| WEB-3 | A preview link opens one file, for 5 minutes. | `api/preview_token.go:47`, `74-101` |
+| WEB-3 | A preview link opens one file, for 5 minutes. | `api/preview_token.go:35`, `62-100` |
 | WEB-4 | Live events reach only those who may see them. | `api/notify_hub.go:279-302` |
 
 ### MCP (A2, A6)
@@ -169,7 +169,7 @@ Newer than the commit above, so without line numbers. The model in detail:
 | FWD-4 | A tunnel ends with the access: at once after a change, and within 15 s without news of one. If nothing can be checked, it ends within 30 s. | `operations/tunnels.go` |
 | FWD-5 | Who connected where is in the activity log before the first byte, or there is no connection. | `operations/tunnel_audit.go` |
 | FWD-6 | One user cannot use up what a host or the server can carry, and neither a client nor an agent can make the server store or read more than a little. | Limits of tunnels, connections and of what one tunnel keeps in memory (96 MiB), a short header, and a short refusal with a known code, `operations/tunnels.go`, `forward/open.go` |
-| FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `cmd/platypus-cli/plugin_install_client.go` |
+| FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `internal/cmd/cli/plugin_install_client.go` |
 
 ### Plugins (A4, A5)
 
@@ -231,7 +231,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. So is `smartctl`, which the hardware collector may run: the plugin only reads with it, but `smartctl -s off` would switch SMART off in a disk. | Grant `exec` with care. |
 | R-10 | Whoever steals a signing key can sign for every agent that trusts it. A new key needs a new agent. | None. The keys stay off servers and CI. |
 | R-11 | The checksum in an install script comes over the same connection as the script. The commands that skip TLS verification trust the network for that one download. | Use a trusted certificate and the checked commands. |
-| R-12 | The machine id is what the agent says. A conflict is shown, not decided. | Look at the conflict before approving **Replace host**. |
+| R-12 | The machine id is what the agent says, so whoever has a token can make a host look like one that is offline, installed again. The server offers to replace that one, and never does it by itself. | Before you choose **Replace**, make sure that the machine was installed again. |
 | R-13 | The start-up enrollment token of the configuration has no expiry and no limit of uses by default. | Set its limit and expiry, or leave it unset. |
 | R-14 | Metrics and profiles have no sign-in. By default they are on the loopback address, in the network of Compose, or inside the cluster. | Do not publish that port. |
 | R-15 | Removing secrets before an LLM summary is best effort. | Leave summaries off for sensitive projects. |

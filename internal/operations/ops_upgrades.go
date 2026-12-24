@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -517,9 +518,7 @@ func (u *AgentUpgrades) recorder(caller *Caller, extra map[string]string) func(a
 	return func(in activity.Input) {
 		setActor(&in, caller)
 		if m, ok := in.Meta.(map[string]string); ok {
-			for k, v := range extra {
-				m[k] = v
-			}
+			maps.Copy(m, extra)
 		}
 		u.Record(in)
 	}

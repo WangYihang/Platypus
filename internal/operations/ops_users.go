@@ -88,7 +88,7 @@ func (*UserRequest) scope() Scope { return Scope{Server: true} }
 type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Password *string `json:"password,omitempty" minLength:"8"`
 }
 
 func (r *UpdateUserRequest) scope() Scope {

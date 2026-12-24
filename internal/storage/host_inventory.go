@@ -474,33 +474,34 @@ const MaxSearchLimit = 10000
 const historyTimeExpr = "(CASE WHEN occurred_at_unix > 0 THEN occurred_at_unix ELSE first_seen_at_unix END)"
 
 func (f CommandHistorySearch) where() (string, []any) {
-	where := "project_id = ?"
+	var where strings.Builder
+	where.WriteString("project_id = ?")
 	args := []any{f.ProjectID}
 	if len(f.HostIDs) > 0 {
-		where += " AND host_id IN (?" + strings.Repeat(", ?", len(f.HostIDs)-1) + ")"
+		where.WriteString(" AND host_id IN (?" + strings.Repeat(", ?", len(f.HostIDs)-1) + ")")
 		for _, h := range f.HostIDs {
 			args = append(args, h)
 		}
 	}
 	for _, eq := range [...]struct{ col, v string }{{"username", f.User}, {"shell", f.Shell}} {
 		if eq.v != "" {
-			where += " AND " + eq.col + " = ?"
+			where.WriteString(" AND " + eq.col + " = ?")
 			args = append(args, eq.v)
 		}
 	}
 	if q := strings.TrimSpace(f.Query); q != "" {
-		where += ` AND LOWER(command) LIKE ? ESCAPE '!'`
+		where.WriteString(` AND LOWER(command) LIKE ? ESCAPE '!'`)
 		args = append(args, "%"+escapeLike(strings.ToLower(q))+"%")
 	}
 	if f.SinceUnix > 0 {
-		where += " AND " + historyTimeExpr + " >= ?"
+		where.WriteString(" AND " + historyTimeExpr + " >= ?")
 		args = append(args, f.SinceUnix)
 	}
 	if f.UntilUnix > 0 {
-		where += " AND " + historyTimeExpr + " <= ?"
+		where.WriteString(" AND " + historyTimeExpr + " <= ?")
 		args = append(args, f.UntilUnix)
 	}
-	return where, args
+	return where.String(), args
 }
 
 // Search returns one page of the project's command history matching f,

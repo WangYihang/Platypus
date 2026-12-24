@@ -140,8 +140,7 @@ func (i *RPCInvoker) InvokeSegment(ctx context.Context, seg Segment) (*SegmentRe
 	}
 	resp, err := core.CallAgentRPC(ctx, i.Svc, seg.AgentID, rpc)
 	if err != nil {
-		var nc *core.ErrAgentNotConnected
-		if errors.As(err, &nc) {
+		if _, ok := errors.AsType[*core.ErrAgentNotConnected](err); ok {
 			return nil, ErrAgentOffline
 		}
 		return nil, err

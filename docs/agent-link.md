@@ -168,8 +168,9 @@ certificate expired at <time> (offline longer than its lifetime, or installed by
 
 1. Make a new install command in the web UI and run it on the host. The old
    agent notices and exits.
-2. The host waits for approval and is marked as conflicting with the old one.
-   Choose **Replace host** to keep the old host's id, name, tags and history.
+2. The host appears as a new one, and waits for approval if that is required.
+3. Open its page, and let it [replace the old host](#when-an-agent-was-installed-again),
+   which keeps the id, name, tags and history.
 
 ## Host records and approval
 
@@ -177,22 +178,44 @@ A new host waits in *Hosts → Approvals*, unless its token approves by itself o
 approval is not required. Until then the agent cannot connect.
 
 The machine id that an agent sends is only its own claim, and whoever has a
-token can send any. So a new agent never takes over a host by itself: if its
-machine id or fingerprint is that of another host, it waits for approval, also
-with a token that approves by itself, and shows the conflict. With
-`hosts:manage` you choose:
-
-- **Approve as a new host**: both stay.
-- **Replace host X**, after the agent was installed again: X keeps its id, name,
-  tags, history and recordings and gets the new agent. The certificates of its
-  old agent are revoked.
-- **Reject**.
+token can send any. So a new agent never takes over a host by itself: a person
+decides.
 
 An enrollment token can be restricted to one machine, by the content of its
 `/etc/machine-id`. An agent on another machine is refused, and so is one that
 sends no id because it is older than this check or its host has none; its log
 says why. That prevents mistakes, not attacks. The id is used for this check
 only: a cloned machine does not become a conflict by it.
+
+### When an agent was installed again
+
+An agent that is installed again without its old data directory is a new host.
+It works at once, or after its approval. When it connects, it reports its
+machine id. If that is the id of a host that is offline or archived, the page of
+the new host says so, and the list shows *Installed again?*. With `hosts:manage`
+you choose:
+
+- **Replace the old host** X, if it is the same machine: X keeps its id, name, tags and
+  history and gets the new agent. The certificates of its old agent are revoked.
+  The sessions, recordings, transfers and jobs of the new host move to X; its
+  own tags, note and what was collected for it are deleted. The agent connects once
+  more, which ends open terminals and transfers. While a bulk task is not
+  finished on the new host, the server refuses.
+- **Keep both**, if this machine is a copy of X, such as a cloned virtual
+  machine or a restored image. You are not asked again.
+
+While both are online they are two machines, whatever their ids say: nothing is
+offered, and X cannot be replaced. The page of the new host says *Shared machine
+ID* and whose it is, also after *Keep both*. A copy that you start while X is off does get
+the offer, so look before you replace.
+
+There is no offer if you installed a new operating system, as that has a new
+machine id, or if you [removed](#stopping-an-agent-or-removing-a-host) the old
+host: the new one gets the machine id then.
+
+Older agents may send the machine id of the host when they enroll. If it is that
+of another host, the new one waits for approval, also with a token that approves
+by itself. The agents of this version send it only for the check of the token.
 
 ### Online or offline
 

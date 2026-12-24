@@ -274,9 +274,9 @@ func TestCertRenew_ConcurrentRevoke(t *testing.T) {
 	e := newRenewEnv(t, true)
 	ctx := context.Background()
 	ops := operations.New(operations.Deps{DB: e.db, PKI: e.pki, Links: e.svc})
-	admin := &operations.Caller{Principal: authz.Principal{UserID: e.admin.ID, Username: e.admin.Username, Role: user.RoleAdmin}, Origin: operations.OriginREST}
+	admin := &operations.Caller{UserID: e.admin.ID, Username: e.admin.Username, Role: user.RoleAdmin, Origin: operations.OriginREST}
 	const agentID = "agent-race"
-	agent := &operations.Caller{Principal: authz.Principal{Agent: &authz.Agent{AgentID: agentID, ProjectID: e.proj.ID}}, Origin: operations.OriginREST}
+	agent := &operations.Caller{Agent: &authz.Agent{AgentID: agentID, ProjectID: e.proj.ID}, Origin: operations.OriginREST}
 	seedHost(t, e.db, e.proj.ID, agentID, storage.HostApprovalApproved)
 
 	renewed := 0

@@ -79,7 +79,7 @@ func TestGetHostShowsDuplicateAgent(t *testing.T) {
 	want := func(dup bool) {
 		t.Helper()
 		v, err := svc.GetHost.Do(context.Background(), f.callers["viewer"],
-			&GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}})
+			&GetHostRequest{Project: "A", HostID: f.hostA.ID})
 		if err != nil || v.DuplicateAgent != dup {
 			t.Fatalf("duplicate_agent = %+v, %v; want %v", v, err, dup)
 		}
@@ -102,7 +102,7 @@ func TestAfterConnectAsksForMachineIDAgain(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			ctx := context.Background()
-			f.enrollAs(t, "agent-original", "m-original", storage.HostApprovalApproved)
+			original := f.enrollAs(t, "agent-original", "m-original", storage.HostApprovalApproved)
 			before := f.enrollAs(t, "agent-new", "", storage.HostApprovalApproved)
 			var installed atomic.Bool
 			links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
@@ -117,12 +117,17 @@ func TestAfterConnectAsksForMachineIDAgain(t *testing.T) {
 			}})}
 			sess, _ := links.Get("agent-new")
 			l.afterConnect(ctx, sess)
+			// The page of a clone offers to replace the original (#624).
+			conflict := ""
+			if tc.want == "" {
+				conflict = original.ID
+			}
 
 			h, err := f.db.Hosts().GetByAgentID(ctx, "agent-new")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if h.ID != before.ID || h.MachineID != tc.want || h.ConflictHostID != "" || h.ApprovalStatus != storage.HostApprovalApproved {
+			if h.ID != before.ID || h.MachineID != tc.want || h.ConflictHostID != conflict || h.ApprovalStatus != storage.HostApprovalApproved {
 				t.Fatalf("host = %s, machine id %q, conflict %q, %s", h.ID, h.MachineID, h.ConflictHostID, h.ApprovalStatus)
 			}
 		})

@@ -174,13 +174,7 @@ func snippetAround(text, needle string) string {
 	if i < 0 {
 		return "<not found>"
 	}
-	start := i - 40
-	if start < 0 {
-		start = 0
-	}
-	end := i + 80
-	if end > len(text) {
-		end = len(text)
-	}
+	start := max(i-40, 0)
+	end := min(i+80, len(text))
 	return text[start:end]
 }

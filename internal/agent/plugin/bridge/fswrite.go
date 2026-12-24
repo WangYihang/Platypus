@@ -89,7 +89,7 @@ func Rename(reg *plugin.Registry) func(ctx context.Context, req *v2pb.RenameRequ
 }
 
 // JSON request shapes the Rust side decodes via serde. Names + tags
-// match examples/plugins/sys-fs-write/src/lib.rs.
+// match plugins/system/sys-files-write/src/lib.rs.
 type mkdirJSON struct {
 	Path   string `json:"path"`
 	Mode   uint32 `json:"mode,omitempty"`

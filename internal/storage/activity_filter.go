@@ -115,7 +115,7 @@ func (w *whereBuilder) search(s string) {
 // SQL lowers case and accents, as in the index.
 func tsMatchQuery(s string) string {
 	var parts []string
-	for _, term := range strings.Fields(s) {
+	for term := range strings.FieldsSeq(s) {
 		toks := strings.FieldsFunc(term, func(r rune) bool { return !isSearchable(r) })
 		if len(toks) == 0 {
 			continue
@@ -134,7 +134,7 @@ func tsMatchQuery(s string) string {
 // the index has none.
 func ftsMatchQuery(s string) string {
 	var parts []string
-	for _, term := range strings.Fields(s) {
+	for term := range strings.FieldsSeq(s) {
 		if strings.IndexFunc(term, isSearchable) < 0 {
 			continue
 		}

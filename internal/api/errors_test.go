@@ -109,7 +109,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV2TerminalRoute(r, links, rbac, nil)
 	RegisterV1TunnelRoutes(r, rbac, operations.NewTunnels(db, links, settings.New(db, nil)))
 	RegisterV1RecordingRoutes(r, NewRecordingsHandler(nil), rbac)
-	RegisterV2FileRoutes(r, links, rbac)
+	RegisterV2FileRoutes(r, links, rbac, nil)
 	cancels := NewTransferCancelRegistry()
 	RegisterV2FileArchiveRoutes(r, FileArchiveDeps{Service: links, RBAC: rbac, Cancels: cancels, PreviewSigner: signerForTests(t)})
 	RegisterV1TransferRoutes(r, TransferRoutesDeps{DB: db, RBAC: rbac, Cancels: cancels})

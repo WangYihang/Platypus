@@ -45,7 +45,7 @@ func adminRolesSetup(t *testing.T) (*gin.Engine, *storage.DB) {
 // plaintext token.
 func adminBearer(t *testing.T, db *storage.DB, name string) string {
 	t.Helper()
-	hash, _ := user.HashPassword("pw")
+	hash, _ := user.HashPassword("correct-horse")
 	u := &user.User{
 		ID: uuid.NewString(), Username: name,
 		PasswordHash: hash, Role: user.RoleAdmin,
@@ -72,7 +72,7 @@ func adminBearer(t *testing.T, db *storage.DB, name string) string {
 
 func viewerBearer(t *testing.T, db *storage.DB, name string) string {
 	t.Helper()
-	hash, _ := user.HashPassword("pw")
+	hash, _ := user.HashPassword("correct-horse")
 	u := &user.User{
 		ID: uuid.NewString(), Username: name,
 		PasswordHash: hash, Role: user.RoleViewer,
@@ -360,7 +360,7 @@ func TestAdminRoles_Delete_InUseRejectedThenAllowed(t *testing.T) {
 		t.Fatalf("seed support: %v", err)
 	}
 
-	hash, _ := user.HashPassword("pw")
+	hash, _ := user.HashPassword("correct-horse")
 	u := &user.User{
 		ID: uuid.NewString(), Username: "support-user",
 		PasswordHash: hash, Role: user.Role("support"),

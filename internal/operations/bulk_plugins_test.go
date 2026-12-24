@@ -80,8 +80,8 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 	b.Requirements = plugincompat.Requirements{Features: []string{"new_feature"}}
 
 	res, err := f.svc.BulkUpgradePlugin.Do(ctx, admin, &BulkUpgradePluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: agents, Selector: "tag:env=prod"}, PluginID: upPlugin, Version: "1.1.0",
-		Resolve: resolveTo(b), BulkTaskOptions: BulkTaskOptions{Async: true},
+		Project: "A", Agents: agents, Selector: "tag:env=prod", PluginID: upPlugin, Version: "1.1.0",
+		Resolve: resolveTo(b), Async: true,
 	})
 	if err != nil || res.Task == nil || len(res.Replies) != 0 {
 		t.Fatalf("async upgrade = %+v, %v", res, err)
@@ -141,15 +141,15 @@ func TestBulkPluginTaskApproveAndRetry(t *testing.T) {
 		r.BulkTaskRequest = target
 		return f.svc.RetryBulkTask.Do(ctx, admin, &r)
 	}
-	for _, bad := range []RetryBulkTaskRequest{{ScopeApproval: ScopeApproval{Confirm: true}}, {States: []string{storage.BulkSucceeded}}, {States: []string{"succeeded:up_to_date"}}, {States: []string{"failed:!"}}} {
+	for _, bad := range []RetryBulkTaskRequest{{Confirm: true}, {States: []string{storage.BulkSucceeded}}, {States: []string{"succeeded:up_to_date"}}, {States: []string{"failed:!"}}} {
 		if _, err := retry(bad); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("retry %+v: %v, want invalid argument", bad, err)
 		}
 	}
-	if _, err := retry(RetryBulkTaskRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: "00"}}); KindOf(err) != apierror.CodeConflict {
+	if _, err := retry(RetryBulkTaskRequest{Confirm: true, Digest: "00"}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("approval of a change no host waits for: %v, want conflict", err)
 	}
-	approved, err := retry(RetryBulkTaskRequest{ScopeApproval: ScopeApproval{Confirm: true, Digest: wide.ScopeChange.Digest}})
+	approved, err := retry(RetryBulkTaskRequest{Confirm: true, Digest: wide.ScopeChange.Digest})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestBulkPluginTrustWithdrawn(t *testing.T) {
 					t.Errorf("%s = %+v, installed %d times", h.AgentID, g, agents.count(h.AgentID))
 				}
 			}
-			_, err = s.svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}})
+			_, err = s.svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{Project: "A", ID: task.ID})
 			if refusedCode(err) != CodePublisherNotTrusted {
 				t.Errorf("retry: %v, want publisher_not_trusted", err)
 			}
@@ -286,7 +286,7 @@ func TestBulkPluginCallerDisconnects(t *testing.T) {
 	b, _ := testBuild(new(atomic.Int32))(ctx)
 	b.Requirements = plugincompat.Requirements{}
 	res, err := s.svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: ids}, Source: "inline", Resolve: resolveTo(b),
+		Project: "A", Agents: ids, Source: "inline", Resolve: resolveTo(b),
 	})
 	if err != nil || len(res.Replies) != 6 {
 		t.Fatalf("res = %+v, %v", res, err)
@@ -321,8 +321,8 @@ func TestBulkBuildSweep(t *testing.T) {
 			install := func() string {
 				t.Helper()
 				res, err := svc.BulkInstallPlugin.Do(ctx, f.callers["admin"], &BulkInstallPluginRequest{
-					BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Source: "inline",
-					Resolve: resolveTo(b), BulkTaskOptions: BulkTaskOptions{Async: true},
+					Project: "A", Agents: []string{f.hostA.AgentID}, Source: "inline",
+					Resolve: resolveTo(b), Async: true,
 				})
 				if err != nil {
 					t.Fatal(err)

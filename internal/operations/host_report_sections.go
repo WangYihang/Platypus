@@ -12,8 +12,8 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
-	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -189,7 +189,7 @@ func (b *reportBuild) evidence(f *storage.SecurityFinding) string {
 func (b *reportBuild) alerts(sec *ReportSection) error {
 	req := &ListAlertsRequest{
 		HostID: b.call.Host.ID, State: storage.AlertOpen + "," + storage.AlertAcknowledged,
-		ListPage: ListPage{Limit: strconv.Itoa(storage.MaxPageLimit)},
+		Limit: strconv.Itoa(storage.MaxPageLimit),
 	}
 	page, err := b.s.listAlerts(b.ctx, b.call, req)
 	if err != nil {

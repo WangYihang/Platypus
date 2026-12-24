@@ -22,7 +22,7 @@ const HostOnlineWindow = 60 * time.Second
 // not connect. Lists and counts have the same rule in SQL (storage,
 // hostOnlineSQL).
 func HostOnline(h *storage.Host, now time.Time) bool {
-	return h.ApprovalStatus == storage.HostApprovalApproved && !h.Unlinked && SeenRecently(h.LastSeenAt, now)
+	return h.OnlineSince(now.Add(-HostOnlineWindow))
 }
 
 // SeenRecently reports whether lastSeen is within HostOnlineWindow of
@@ -117,7 +117,7 @@ func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.H
 		ProjectIDs: projects, Query: r.Query, OnlineAfter: now.Add(-HostOnlineWindow),
 		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "",
 		Sort: storage.HostSort(r.Sort), Desc: r.Desc,
-		PageOpts: storage.PageOpts{Limit: r.Limit, Cursor: r.Cursor},
+		Limit: r.Limit, Cursor: r.Cursor,
 	}
 	var err error
 	if o.Tags, err = ParseTagFilters(r.Tags); err != nil {
@@ -316,6 +316,9 @@ func (s *Service) hostViews(ctx context.Context, hosts []*storage.Host, withSecu
 		return nil, err
 	}
 	summaries := s.securitySummaries(ctx, ids, withSecurity)
+	if err := s.dropClones(ctx, hosts, now); err != nil {
+		return nil, err
+	}
 	views := make([]HostView, 0, len(hosts))
 	for _, h := range hosts {
 		v := hostView(h, now)

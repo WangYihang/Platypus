@@ -114,6 +114,7 @@ func (h *SecurityFindingsHandler) List(c *gin.Context) {
 // @Description many of the approved hosts have been scanned at all. Needs
 // @Description hosts:read.
 // @ID          security_findings_summary
+// @x-web-ui    true
 // @Tags        security
 // @Produce     json
 // @Param       pid path string true "Project ID"

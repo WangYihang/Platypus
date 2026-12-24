@@ -130,7 +130,7 @@ func (f *fakeSession) serveInstall(pluginID string) io.ReadWriteCloser {
 	go func() {
 		// Drain the three install chunks the pusher writes
 		// (manifest + wasm + sig).
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			if err := link.ReadFrame(b, &c); err != nil {
 				return
@@ -547,7 +547,7 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 		}
 		// Bundles are signed by hand, after the source is merged; until then
 		// the hosts go without the plugin.
-		source := filepath.Join("..", "..", "examples", "plugins", "system", strings.TrimPrefix(id, "com.platypus."), "plugin.yaml")
+		source := filepath.Join("..", "..", "plugins", "system", strings.TrimPrefix(id, "com.platypus."), "plugin.yaml")
 		if _, err := os.Stat(source); err != nil {
 			t.Errorf("mandatory plugin %s is neither in the embedded system bundle nor in the source: %v", id, err)
 			continue

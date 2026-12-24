@@ -40,7 +40,7 @@ func TestActiveStream_Concurrent_LastWriteWins(t *testing.T) {
 	b := &streamCtx{id: 2}
 
 	go func() {
-		for i := 0; i < 100; i++ {
+		for i := range 100 {
 			if i%2 == 0 {
 				pctx.setActiveStream(a)
 			} else {
@@ -49,7 +49,7 @@ func TestActiveStream_Concurrent_LastWriteWins(t *testing.T) {
 		}
 		close(done)
 	}()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		_ = pctx.activeStream() // value irrelevant; race detector checks
 		time.Sleep(time.Microsecond)
 	}

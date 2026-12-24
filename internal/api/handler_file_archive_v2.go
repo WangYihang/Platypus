@@ -83,6 +83,12 @@ type FileArchiveDeps struct {
 	ops *operations.Service
 }
 
+// by is d for a request of caller, whom the activity rows then name.
+func (d FileArchiveDeps) by(caller *operations.Caller) FileArchiveDeps {
+	d.Activity = d.Activity.By(caller)
+	return d
+}
+
 // movedOutcome turns the outcome of a transfer cut by the end of the
 // drain grace into a failure that says why.
 func movedOutcome(deps FileArchiveDeps, status, errMsg string) (string, string) {
@@ -129,8 +135,8 @@ type previewTokenRequestBody struct {
 
 // previewTokenResponse is the wire shape returned to the frontend so
 // it can drop the result straight into a <video src=...>. The URL is
-// the canonical /fs/read path with all three signed query params
-// (path, exp, preview_token) already filled in — the caller doesn't
+// the canonical /fs/read path with all signed query params
+// (path, user, exp, preview_token) already filled in — the caller doesn't
 // need to know the signing format.
 type previewTokenResponse struct {
 	Token string `json:"token"`
@@ -139,14 +145,15 @@ type previewTokenResponse struct {
 }
 
 // v2FilePreviewTokenMint signs a short-lived URL token authorising
-// browser-direct reads of (project, agent, path). Bearer-auth gated;
-// the gate is what binds the token to a real user (the token itself
-// carries no user identity, only the resource).
+// browser-direct reads of (project, agent, path). Bearer-auth gated; the
+// URL names the user who made it, for the activity log.
 //
 // @Summary     Create a link to download a file without a bearer token
 // @Description For players and viewers that cannot send headers. It is for this one file
-// @Description and expires at exp. Needs files:read.
+// @Description and expires at exp. The activity log names you for what is read through it.
+// @Description Use url as it is. Needs files:read.
 // @ID          fs_preview_token
+// @x-web-ui    true
 // @Tags        files
 // @Accept      json
 // @Produce     json
@@ -162,7 +169,8 @@ type previewTokenResponse struct {
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/preview-token [post]
 func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), restCaller(c), &operations.HostFilesRequest{
+		caller := restCaller(c)
+		if _, err := deps.ops.FsPreviewToken.Do(c.Request.Context(), caller, &operations.HostFilesRequest{
 			HostTarget: restAgentTarget(c),
 		}); err != nil {
 			writeError(c, err)
@@ -183,13 +191,14 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 		}
 		pid := c.Param("pid")
 		aid := c.Param("agent_id")
-		token, exp := deps.PreviewSigner.Sign(pid, aid, body.Path)
+		token, exp := deps.PreviewSigner.Sign(pid, aid, caller.UserID, body.Path)
 
 		// Build the full URL the caller can use directly. Path goes
 		// through QueryEscape because filesystem paths legitimately
 		// contain %, &, # and other reserved chars.
 		q := url.Values{}
 		q.Set("path", body.Path)
+		q.Set("user", caller.UserID)
 		q.Set("exp", strconv.FormatInt(exp, 10))
 		q.Set("preview_token", token)
 		fullURL := "/api/v1/projects/" + pid + "/agents/" + aid + "/fs/read?" + q.Encode()
@@ -387,6 +396,7 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		deps := deps.by(restCaller(c))
 		files, done, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
 		if !ok {
 			return
@@ -630,8 +640,9 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 //
 // @Summary     Download a file
 // @Description Listed as a transfer, unless it is a request with a Range header for one
-// @Description range, which is answered 206. In place of the bearer token it takes exp
-// @Description and preview_token of fs_preview_token. Needs files:read.
+// @Description range, which is answered 206. Both are in the activity log; further ranges
+// @Description of the same file share an entry for 5 minutes. In place of the bearer token
+// @Description it takes exp and preview_token of fs_preview_token. Needs files:read.
 // @ID          fs_download
 // @Tags        files
 // @Produce     octet-stream,json
@@ -640,6 +651,7 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 // @Param       path query string true "Absolute path on the host"
 // @Param       offset query int false "Start at this byte"
 // @Param       length query int false "At most this many bytes; 0 for all"
+// @Param       user query string false "From fs_preview_token"
 // @Param       exp query int false "From fs_preview_token"
 // @Param       preview_token query string false "From fs_preview_token"
 // @Success     200 {file} file
@@ -655,7 +667,9 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
-		files, done, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
+		caller := restGrantCaller(c)
+		deps := deps.by(caller)
+		files, done, ok := openHostFiles(c, deps.ops.FsDownload, caller, path)
 		if !ok {
 			return
 		}
@@ -665,12 +679,12 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			return
 		}
 
-		// A request for one range gets 206 and is not recorded: a video that
-		// seeks 50 times would fill the list of transfers. Several or
-		// malformed ranges get the whole file.
+		// A request for one range gets 206 and is not listed as a transfer: a
+		// video that seeks 50 times would fill the list. Several or malformed
+		// ranges get the whole file.
 		if rngHdr := c.GetHeader("Range"); rngHdr != "" {
 			if spec, ok := parseSingleByteRange(rngHdr); ok {
-				serveFsReadRange(c, files, c.Param("agent_id"), path, spec)
+				serveFsReadRange(c, deps, files, path, spec)
 				return
 			}
 		}
@@ -680,16 +694,16 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 
 		projectID := c.Param("pid")
 		agentID := c.Param("agent_id")
-		userIDStr := ""
-		if claims, ok := ClaimsFromContext(c); ok && claims != nil {
-			userIDStr = claims.UserID
+		userIDStr := caller.UserID
+		if caller.Grant != nil {
+			userIDStr = caller.Grant.MadeBy
 		}
 
 		streamCtx, cancel := context.WithCancel(c.Request.Context())
 		defer cancel()
 		file, err := openFileRead(streamCtx, files, path, "fs-read-"+agentID, offset, length)
 		if err != nil {
-			writeCutError(c, err)
+			refuseRead(c, deps, files, path, err)
 			return
 		}
 		defer file.close()
@@ -784,6 +798,12 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			c.Writer.Flush()
 		}
 	}
+}
+
+// refuseRead answers a read that could not start, and records why.
+func refuseRead(c *gin.Context, deps FileArchiveDeps, files *operations.HostFiles, path string, err error) {
+	deps.Activity.Access(files.Host, "download.file", path, endReason(c.Request.Context(), err), nil)
+	writeCutError(c, err)
 }
 
 // finalizeFileDownload ends the download of a file.

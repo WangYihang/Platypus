@@ -36,7 +36,7 @@ func seedTimeline(t *testing.T, f *fixture, h *storage.Host, base int64) {
 	if _, err := f.db.AuthEvents().Insert(ctx, h.ID, h.ProjectID, []*storage.AuthEvent{
 		{EventKey: "1", Source: storage.AuthSourceJournal, Kind: "login", User: "ada", TsUs: base * 1_000_000},
 		{EventKey: "2", Source: storage.AuthSourceJournal, Kind: "login_failed", User: timelineSecret, NamePrivate: true, TsUs: base*1_000_000 + 1},
-		{EventKey: "3", Source: storage.AuthSourceJournal, Kind: "sudo", User: "ada", TsUs: base*1_000_000 + 2, AuthEventDetails: storage.AuthEventDetails{Command: "mysql --password=" + timelineSecret}},
+		{EventKey: "3", Source: storage.AuthSourceJournal, Kind: "sudo", User: "ada", TsUs: base*1_000_000 + 2, Command: "mysql --password=" + timelineSecret},
 		{EventKey: "4", Source: storage.AuthSourceJournal, Kind: "login", User: "ada", TsUs: time.Now().Add(48*time.Hour).Unix() * 1_000_000},
 	}, 1); err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestHostTimelinePermissions(t *testing.T) {
 	for role, want := range map[string]string{"operator": all, "admin": all, "global-admin": all, "viewer": viewer} {
 		c := *f.callers[role]
 		c.Origin = OriginREST
-		res, err := f.svc.ListHostTimeline.Do(ctx, &c, &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		res, err := f.svc.ListHostTimeline.Do(ctx, &c, &HostTimelineRequest{Host: f.dbA.ID})
 		if err != nil {
 			t.Fatalf("%s: %v", role, err)
 		}
@@ -141,19 +141,19 @@ func TestHostTimelinePermissions(t *testing.T) {
 		{"viewer", storage.TimelineLogins, apierror.CodeForbidden}, {"viewer", storage.TimelineFailedLogins, apierror.CodeForbidden},
 		{"viewer", storage.TimelineCommands, apierror.CodeForbidden}, {"operator", "nope", apierror.CodeInvalidArgument},
 	} {
-		_, err := f.svc.ListHostTimeline.Do(ctx, f.callers[tc.role], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Sources: []string{storage.TimelineChanges, tc.source}})
+		_, err := f.svc.ListHostTimeline.Do(ctx, f.callers[tc.role], &HostTimelineRequest{Host: f.dbA.ID, Sources: []string{storage.TimelineChanges, tc.source}})
 		if KindOf(err) != tc.want {
 			t.Errorf("%s asks for %s: %v", tc.role, tc.source, err)
 		}
 	}
-	if _, err := f.svc.ListHostTimeline.Do(ctx, f.callers["non-member"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}}); err == nil {
+	if _, err := f.svc.ListHostTimeline.Do(ctx, f.callers["non-member"], &HostTimelineRequest{Host: f.dbA.ID}); err == nil {
 		t.Error("someone outside of the project reads the timeline")
 	}
 	// A token that is limited to hosts:read, of someone who may read all.
 	c := *f.callers["admin"]
 	c.Token, c.EnforceScopes, c.TokenID, c.Scopes = true, true, "tok-1", []string{string(authz.HostsRead)}
 	c.Limits = &storage.TokenProjects{All: true}
-	res, err := f.svc.ListHostTimeline.Do(ctx, &c, &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	res, err := f.svc.ListHostTimeline.Do(ctx, &c, &HostTimelineRequest{Host: f.dbA.ID})
 	if err != nil || timelineSummary(res.Events) != "alerts:host_offline connections:online" {
 		t.Errorf("token: %v, %v", res, err)
 	}
@@ -169,7 +169,7 @@ func TestHostTimelineRows(t *testing.T) {
 	}
 	list := func(c Caller, change func(*HostTimelineRequest)) *HostTimeline {
 		t.Helper()
-		req := &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Sources: []string{"changes", "logins", "failed_logins", "commands", "connections", "alerts", "platypus"}}
+		req := &HostTimelineRequest{Host: f.dbA.ID, Sources: []string{"changes", "logins", "failed_logins", "commands", "connections", "alerts", "platypus"}}
 		if change != nil {
 			change(req)
 		}
@@ -265,7 +265,7 @@ func TestHostTimelineRows(t *testing.T) {
 		"limit":    func(r *HostTimelineRequest) { r.Limit = "x" },
 		"cursor":   func(r *HostTimelineRequest) { r.Cursor = "junk" },
 	} {
-		req := &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}}
+		req := &HostTimelineRequest{Host: f.dbA.ID}
 		change(req)
 		if _, err := f.svc.ListHostTimeline.Do(ctx, &rest, req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bad %s: %v", name, err)
@@ -280,7 +280,7 @@ func TestHostTimelineAudit(t *testing.T) {
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 	c := *f.callers["operator"]
-	if _, err := f.svc.ListHostTimeline.Do(context.Background(), &c, &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, User: timelineSecret, Query: timelineSecret}); err != nil {
+	if _, err := f.svc.ListHostTimeline.Do(context.Background(), &c, &HostTimelineRequest{Host: f.dbA.ID, User: timelineSecret, Query: timelineSecret}); err != nil {
 		t.Fatal(err)
 	}
 	rec.Close()
@@ -298,7 +298,7 @@ func TestHostTimelineAudit(t *testing.T) {
 func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	f := newFixture(t)
 	seedChanges(t, f, f.dbA)
-	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{Host: f.dbA.ID})
 	if err != nil || len(res.Events) != 0 || res.Sources[0].Source != storage.TimelineChanges || res.Sources[0].SinceUs != 100_000_000 ||
 		!slices.Equal(res.Sources[0].NotCollected, slices.DeleteFunc(changes.Kinds(), func(k string) bool { return k == storage.InventoryKindAutostart })) ||
 		len(res.Sources[0].Limited) != 0 {
@@ -307,7 +307,7 @@ func TestHostTimelineKnowsSinceWhenNothingChanged(t *testing.T) {
 	if _, err := f.db.ExecContext(context.Background(), `UPDATE alert_sources SET items_tag = ? WHERE host_id = ?`, "t"+storage.ItemsFull, f.dbA.ID); err != nil {
 		t.Fatal(err)
 	}
-	res, err = f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	res, err = f.svc.ListHostTimeline.Do(context.Background(), f.callers["viewer"], &HostTimelineRequest{Host: f.dbA.ID})
 	if err != nil || !slices.Equal(res.Sources[0].Limited, []string{storage.InventoryKindAutostart}) {
 		t.Errorf("limited: %+v, %v", res, err)
 	}
@@ -325,7 +325,7 @@ func TestHostTimelineChangeFilters(t *testing.T) {
 		{nil, []string{"changed", "added"}, "changes:changed"},
 		{nil, []string{"added"}, ""},
 	} {
-		req := &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Kinds: tc.kinds, Changes: tc.changes}
+		req := &HostTimelineRequest{Host: f.dbA.ID, Kinds: tc.kinds, Changes: tc.changes}
 		res, err := f.svc.ListHostTimeline.Do(context.Background(), f.callers["operator"], req)
 		if err != nil || timelineSummary(res.Events) != tc.want || res.Ahead != 0 {
 			t.Errorf("%v %v: %+v, %v; want %q", tc.kinds, tc.changes, res, err, tc.want)

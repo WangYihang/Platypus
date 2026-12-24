@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"maps"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -18,9 +19,7 @@ const execPluginID = "com.platypus.sys-process"
 func Exec(reg *plugin.Registry) func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 	return func(ctx context.Context, req *v2pb.ExecRequest) *v2pb.ExecResponse {
 		envCopy := map[string]string{}
-		for k, v := range req.GetEnv() {
-			envCopy[k] = v
-		}
+		maps.Copy(envCopy, req.GetEnv())
 		var resp execJSONResponse
 		pluginErr, err := invokeJSON(ctx, reg, execPluginID, "exec", execJSONRequest{
 			Command:   req.GetCommand(),

@@ -249,7 +249,7 @@ func loadServerTrust(dir string, id *Identity) error {
 	if err != nil {
 		return fmt.Errorf("agent: LoadIdentity read server keys: %w", err)
 	}
-	for _, line := range strings.Split(string(keys), "\n") {
+	for line := range strings.SplitSeq(string(keys), "\n") {
 		if k := strings.TrimSpace(line); k != "" {
 			id.ServerKeys = append(id.ServerKeys, k)
 		}
