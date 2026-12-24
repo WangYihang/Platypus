@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -81,6 +82,26 @@ func TestTokenForOneProjectSeesItselfOnly(t *testing.T) {
 	unknown := s.do(http.MethodGet, "/api/v1/account/pat/pat_nothing", own, "")
 	if w := s.do(http.MethodGet, "/api/v1/account/pat/"+otherID, own, ""); w.Code != http.StatusNotFound || w.Body.String() != unknown.Body.String() {
 		t.Errorf("the other: %d %s, one that is not there: %s", w.Code, w.Body, unknown.Body)
+	}
+}
+
+// The log of its project comes without the rows of no project, which are of
+// its owner's account.
+func TestTokenForOneProjectReadsNoAccountActivity(t *testing.T) {
+	s := newAccessServer(t)
+	must(t, s.db.Activities().Record(t.Context(), &storage.Activity{
+		At: time.Now(), ActorType: storage.ActorTypeUser, ActorUser: s.root.ID,
+		Category: storage.CategoryAdmin, Action: "pat.issue", Outcome: storage.OutcomeSuccess, TargetID: "pat_of_there",
+	}))
+	limited := s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{s.here.id}}, "activity:read", "activity:export")
+	for _, path := range []string{"/activities?include_global=true", "/activities/export?format=jsonl&include_global=true"} {
+		path = "/api/v1/projects/" + s.here.id + path
+		for token, want := range map[string]bool{limited: false, s.sessionOf(t, s.root.ID): true} {
+			w := s.do(http.MethodGet, path, token, "")
+			if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "pat_of_there") != want {
+				t.Errorf("%s: %d, want the row: %v: %s", path, w.Code, want, w.Body)
+			}
+		}
 	}
 }
 
