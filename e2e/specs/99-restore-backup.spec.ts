@@ -6,7 +6,7 @@ import * as path from "node:path";
 import type { Page } from "@playwright/test";
 
 import { launch } from "../fixtures/agent";
-import { agentTrustEnv, bootstrapAdmin, getInstallTrust, issuePAT, listProjectHosts, listProjects, waitForBackend } from "../fixtures/api";
+import { agentTrustEnv, bootstrapAdmin, getInstallTrust, issuePAT, listProjectHosts, listProjects, loginAPI, waitForBackend } from "../fixtures/api";
 import { spawnBackend } from "../fixtures/backend";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, BACKEND_HOST, STACK, backendPort, makeTmpdir, serverURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
@@ -78,8 +78,8 @@ test("restores a backup at the first setup, and the agent comes back", async ({ 
         const pat = await issuePAT(url, token, project.id, { description: "restore", ttl_seconds: 3600, max_uses: 1 });
         const trust = agentTrustEnv(await getInstallTrust(url, token));
         agent = launch(["--server", `${BACKEND_HOST}:${backendPort(OWN)}`, "--data-dir", home, pat.token], home, trust, "restored");
-        const online = async () => (await listProjectHosts(url, token, project.id)).map((h) => h.online);
-        await expect.poll(online, { timeout: 30_000 }).toEqual([true]);
+        const online = async (session: string) => (await listProjectHosts(url, session, project.id)).map((h) => h.online);
+        await expect.poll(() => online(token), { timeout: 30_000 }).toEqual([true]);
 
         const first = await browser.newContext({ ignoreHTTPSErrors: true });
         const oldPage = await first.newPage();
@@ -113,7 +113,9 @@ test("restores a backup at the first setup, and the agent comes back", async ({ 
         await page.getByTestId("onboarding-password").fill(ADMIN_PASSWORD);
         await page.getByRole("button", { name: "Log in", exact: true }).click();
         await expect(page).toHaveURL(/projects/);
-        await expect.poll(online, { timeout: 60_000 }).toEqual([true]);
+        // The sessions of before have ended.
+        const { access_token: again } = await loginAPI(url, { username: ADMIN_USERNAME, password: ADMIN_PASSWORD });
+        await expect.poll(() => online(again), { timeout: 60_000 }).toEqual([true]);
         await context.close();
     } finally {
         await agent?.kill();
