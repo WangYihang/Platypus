@@ -309,7 +309,7 @@ function CapabilityRow({
                         {scopeLines.map((line, i) => (
                             <li
                                 key={i}
-                                className="text-xs font-mono text-foreground/80 wrap-anywhere"
+                                className="text-xs font-mono text-foreground/80 whitespace-pre-wrap wrap-anywhere"
                             >
                                 {line === "*" ? t("plugins:grant.anything") : line}
                             </li>

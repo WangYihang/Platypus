@@ -95,7 +95,7 @@ export default function ScopeChangeView({ change }: { change: ScopeChange }) {
                         <li
                             key={l.key}
                             data-widens={l.widens}
-                            className={cn("whitespace-pre-line wrap-anywhere", l.widens ? "text-warning" : "text-text-secondary")}
+                            className={cn("whitespace-pre-wrap wrap-anywhere", l.widens ? "text-warning" : "text-text-secondary")}
                         >
                             {l.widens ? "+ " : "− "}
                             {l.text}

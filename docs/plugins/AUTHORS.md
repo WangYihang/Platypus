@@ -199,6 +199,7 @@ capabilities:
 `host_command` takes the name as a plain string and answers like `host_exec`. An error with
 `cannot_switch_user` says that the agent is not root, `unsafe_program` that others than root could
 change the program, *no such file* that none of them exists ([rules](SECURITY.md#fixed-commands-commands)).
+A program with file capabilities (`getcap`) is not refused, and has them also as another `user`.
 
 ### Listing directories
 

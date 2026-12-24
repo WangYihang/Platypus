@@ -69,6 +69,9 @@ refused with `manifest_not_signed`.
 What this does **not** do: a command that is shown may still be harmful. `sh -c` with a fixed script is allowed and looks like
 what it is. And the plugin sees all the output, so a query that reads secrets hands them to the plugin; who
 installs it has to read the lines. A plugin may repeat a command as often as it is called.
+The limit of the output is not in the line, so an upgrade that changes only that asks for no approval.
+The memory of a program has no limit: whoever answers in the place of a server can make its client grow, as
+`redis-cli` did to 3 GB in 2 seconds. Only the time limit ends that.
 What a program loads by itself is its own affair: on Debian, Perl looks for modules in `/usr/local` first, where the group `staff` may
 write on older systems. And a process that a command leaves in the background
 outlives it: only what runs when the time limit comes is killed, and only in the same group.
