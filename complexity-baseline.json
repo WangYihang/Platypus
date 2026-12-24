@@ -96,13 +96,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/api/auth.go",
-      "func": "(*Auth).Middleware",
-      "score": 17
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/api/handler_activities_v1.go",
       "func": "parseActivityListQuery",
       "score": 39

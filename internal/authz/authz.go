@@ -657,13 +657,8 @@ func CheckScope(p *Principal, action Action) error {
 	if err := mustSetUp(p, action); err != nil {
 		return err
 	}
-	if p.Token || p.Grant != nil {
-		switch action {
-		case IssueToken:
-			return deny(ErrForbidden, "PAT issuance requires a human session")
-		case ManageSecondFactor:
-			return deny(ErrForbidden, "the second factor is changed only by its owner, signed in in the browser")
-		}
+	if err := takesSession(p, action); err != nil {
+		return err
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -673,6 +668,20 @@ func CheckScope(p *Principal, action Action) error {
 	}
 	if scoped(action) && p.EnforceScopes && !slices.Contains(p.Scopes, string(action)) {
 		return &Denied{Kind: ErrForbidden, Msg: fmt.Sprintf("token lacks scope %s", action), Permission: action}
+	}
+	return nil
+}
+
+// takesSession refuses a token what only its signed-in owner may do.
+func takesSession(p *Principal, action Action) error {
+	if !p.Token && p.Grant == nil {
+		return nil
+	}
+	switch action {
+	case IssueToken:
+		return deny(ErrForbidden, "PAT issuance requires a human session")
+	case ManageSecondFactor:
+		return deny(ErrForbidden, "the second factor is changed only by its owner, signed in in the browser")
 	}
 	return nil
 }

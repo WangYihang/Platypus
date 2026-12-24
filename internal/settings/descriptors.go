@@ -373,6 +373,7 @@ func (r *Registry) DescribeAll(ctx context.Context) ([]SettingDescriptor, error)
 			Type:        m.Type,
 			Section:     m.Section,
 			Label:       m.Label,
+			Options:     m.Options,
 			Description: m.Description,
 		}
 		d.DefaultValue = r.describeDefault(m)

@@ -250,19 +250,27 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		if a.opaqueVerifier != nil {
-			if _, _, isOpaque := optoken.DetectKind(parts[1]); isOpaque {
-				p, reason, err := a.opaqueVerifier.Verify(c.Request.Context(), parts[1])
-				if err == nil && reason == "success" && p != nil {
-					if admit(c, p) {
-						c.Next()
-					}
-					return
-				}
-			}
+		p := a.opaquePrincipal(c.Request.Context(), parts[1])
+		if p == nil {
+			writeCode(c, apierror.CodeUnauthenticated, "invalid token")
+			return
 		}
-		writeCode(c, apierror.CodeUnauthenticated, "invalid token")
+		if admit(c, p) {
+			c.Next()
+		}
 	}
+}
+
+// opaquePrincipal is who a session or access token belongs to, or nil.
+func (a *Auth) opaquePrincipal(ctx context.Context, token string) *Principal {
+	if _, _, isOpaque := optoken.DetectKind(token); !isOpaque || a.opaqueVerifier == nil {
+		return nil
+	}
+	p, reason, err := a.opaqueVerifier.Verify(ctx, token)
+	if err != nil || reason != "success" {
+		return nil
+	}
+	return p
 }
 
 func generateRandomHex(n int) string {
