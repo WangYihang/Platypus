@@ -179,7 +179,7 @@ go_back() {
   if "${KIND}_start"; then
     runs_again "$1" "and nothing is lost"
   fi
-  [ "$(value back)" = backup ] || { "${KIND}_logs"; die "$(value from) does not start either. $GUIDE#when-an-upgrade-fails"; }
+  [ "$(value back)" = backup ] || { "${KIND}_logs"; die "$(value from) does not start either${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"; }
   step "The database is changed already: restoring the backup of $TAKEN"
   "${KIND}_restore" "$BACKUP" || die "that failed; the backup is $BACKUP. $GUIDE#when-an-upgrade-fails"
   "${KIND}_start" || { "${KIND}_logs"; die "$(value from) does not start. $GUIDE#when-an-upgrade-fails"; }

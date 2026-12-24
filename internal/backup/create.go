@@ -236,7 +236,13 @@ func (p *packer) fill(l layout, kek string, m *Manifest, database string) error 
 			return err
 		}
 	}
-	if err := p.dataDir(l, m.LeftOut); err != nil {
+	// WalkDir does not follow a link, and with systemd's DynamicUser the data
+	// directory is one.
+	root, err := filepath.EvalSymlinks(l.dataDir)
+	if err != nil {
+		return err
+	}
+	if err := p.dataDir(l, root, m.LeftOut); err != nil {
 		return err
 	}
 	return p.bytes(sumsName, []byte(p.sums.String()))
@@ -254,13 +260,8 @@ func (p *packer) keys(l layout, kek string) error {
 	return nil
 }
 
-func (p *packer) dataDir(l layout, leftOut []string) error {
-	// WalkDir does not follow a link, and with systemd's DynamicUser the data
-	// directory is one.
-	root, err := filepath.EvalSymlinks(l.dataDir)
-	if err != nil {
-		return err
-	}
+// dataDir adds the files under root, the data directory without links.
+func (p *packer) dataDir(l layout, root string, leftOut []string) error {
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil || rel == "." {

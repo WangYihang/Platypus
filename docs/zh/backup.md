@@ -29,7 +29,8 @@ platypus-server restore platypus.tar.gz.age
 - 服务端会重新下载或生成的内容：来自 GitHub 的 agent 程序、地理位置数据；
 - PostgreSQL 数据库和 S3 存储桶里的对象：[见下文](#postgresql-和-s3)。
 
-命令会列出没有包含的内容，以及版本、时间和大小。
+命令会列出备份里有什么、各有多少个文件，以及没有包含什么。
+请看一眼这个列表：里面没有的，备份文件里就没有。
 
 ## 做一次备份
 

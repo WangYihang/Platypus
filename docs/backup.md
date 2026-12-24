@@ -34,7 +34,8 @@ from your hosts.
 - what the server fetches or makes again: agent binaries from GitHub, geo data;
 - a PostgreSQL database and the objects in an S3 bucket: [see below](#postgresql-and-s3).
 
-The command says what it left out, with the version, the time and the size.
+The command lists what is in the backup, with the number of files, and what it left out.
+Look at that list once: what you miss there is not in the file.
 
 ## Make a backup
 

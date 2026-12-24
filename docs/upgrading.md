@@ -54,8 +54,9 @@ going back would lose data, where the backup goes. The second one asks, and then
 2. backs up into this folder, without a password as the file stays on this
    machine ([what that means](backup.md#make-a-backup)). Delete it when everything
    works;
-3. starts the new version, and waits until its migrations are done;
-4. **goes back by itself if the new version does not start.** If that one has
+3. starts the new version, and waits until its migrations are done. Then it checks that this is
+   the same server, by the time it was set up, and not one with an empty database;
+4. **goes back by itself if the new version does not start, or has not the data of before.** If that one has
    changed the database so that the old version cannot use it, the script restores the
    backup. What the server stored in the minutes since then is lost, and the script says so.
 
@@ -69,6 +70,9 @@ It needs v2.1.0 or later as the version that runs, and access to GitHub, or
 `--release-url` with a mirror and the version by name. Kubernetes has
 [Helm](#kubernetes), and a container of `docker run` is
 [replaced by hand](install.md).
+
+With systemd, keep the `PLATYPUS_` settings in `/etc/platypus/platypus.env`: the script stops when
+one is in a drop-in, or when the data directory is another one, as it could back up the wrong server.
 
 **PostgreSQL:** make a dump with `pg_dump` first; the script neither makes nor restores one.
 

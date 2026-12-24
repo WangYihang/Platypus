@@ -106,7 +106,7 @@ func makeBackup(ctx context.Context, cfg *config.Options, cmd backupCmd, stdout,
 func describeBackup(say io.Writer, m *backup.Manifest) {
 	fmt.Fprintf(say, "Version      %s, database schema %d\nMade         %s\n", m.Version, m.Schema, m.At.Format(time.RFC3339))
 	for _, p := range m.Parts {
-		fmt.Fprintf(say, "In it        %s, files: %d, %.1f MB\n", p.Name, p.Files, float64(p.Bytes)/(1<<20))
+		fmt.Fprintf(say, "In it        %s, files: %d, %d KB\n", p.Name, p.Files, (p.Bytes+1023)>>10)
 	}
 	fmt.Fprintf(say, "Not in it    %s\n", strings.Join(m.LeftOut, ", "))
 	if !m.Database {
