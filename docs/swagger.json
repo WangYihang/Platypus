@@ -9372,7 +9372,7 @@
         },
         "/api/v1/projects/{pid}/bulk_tasks": {
             "get": {
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check and package_install need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -9392,7 +9392,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore",
                         "name": "kind",
                         "in": "query"
                     },
@@ -9794,6 +9794,83 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/bulk_tasks/{id}/restore": {
+            "post": {
+                "description": "Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was\nchanged since stays as it is, with the code changed_since. The answer is a bulk task of\nkind ssh_key_restore. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh-keys"
+                ],
+                "summary": "Restore SSH keys",
+                "operationId": "restore_ssh_keys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "ID of the bulk task to undo",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "the task did not change SSH keys",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such task",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the task still runs, or replaced no file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -26254,6 +26331,161 @@
                 "x-web-ui": true
             }
         },
+        "/api/v1/projects/{pid}/ssh_keys/add": {
+            "post": {
+                "description": "Adds public keys to the first authorized keys file of one user on each host. A key that\nis there already stays as it is. Linux hosts whose agent runs as root. The answer is a\nbulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh-keys"
+                ],
+                "summary": "Add SSH keys on hosts",
+                "operationId": "add_ssh_keys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the keys, the user and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSHKeysAdd"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, a private, weak or unreadable key, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "keys": [
+                        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4 wei@thinkpad"
+                    ],
+                    "user": "deploy"
+                },
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/ssh_keys/remove": {
+            "post": {
+                "description": "Removes every copy of the keys from the authorized keys files that sshd reads, for all\naccounts of each host. The old file stays beside the new one. A host where nobody could\nsign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in\nremoves them there too. Open sessions are not ended. The answer is a bulk task of kind\nssh_key_remove. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ssh-keys"
+                ],
+                "summary": "Remove SSH keys from hosts",
+                "operationId": "remove_ssh_keys",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the keys and the hosts",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.SSHKeysRemove"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, not a fingerprint, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "agent_ids": [
+                        "a81bc81b-dead-4e5d-abff-90865d1e13b1"
+                    ],
+                    "fingerprints": [
+                        "SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0"
+                    ]
+                },
+                "x-permissions": [
+                    "hosts:exec"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/topology": {
             "get": {
                 "description": "The hosts of the project and how they are connected, live and as last\nstored. Needs hosts:read.",
@@ -33567,6 +33799,14 @@
                     "description": "Its place in the task.",
                     "type": "integer"
                 },
+                "ssh_keys": {
+                    "description": "SSHKeys is what an SSH key task changed on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges"
+                        }
+                    ]
+                },
                 "started_at_ms": {
                     "type": "integer"
                 },
@@ -33655,7 +33895,10 @@
                         "plugin_install",
                         "plugin_upgrade",
                         "package_check",
-                        "package_install"
+                        "package_install",
+                        "ssh_key_add",
+                        "ssh_key_remove",
+                        "ssh_key_restore"
                     ]
                 },
                 "max_concurrency": {
@@ -33669,7 +33912,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart. For SSH keys:\nfingerprints and names (their comments), to add them user and keys, to\nremove them last_way_in, to restore files of (a task) and of_kind.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -40291,6 +40534,76 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges": {
+            "type": "object",
+            "properties": {
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyFile"
+                    }
+                },
+                "last_key": {
+                    "description": "LastKey are the users who have no key left.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unseen": {
+                    "description": "Unseen are the settings by which sshd takes keys that are in no file, so\nthat nobody looked at them: authorizedkeyscommand, trustedusercakeys.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SSHKeyFile": {
+            "type": "object",
+            "required": [
+                "state",
+                "user"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says why it failed: no_user, no_key_file, not_writable or changed_since.",
+                    "type": "string"
+                },
+                "copy": {
+                    "description": "Copy is the old file, beside the new one.",
+                    "type": "string"
+                },
+                "error": {
+                    "type": "string"
+                },
+                "keys": {
+                    "description": "Keys is how many copies were added or removed.",
+                    "type": "integer"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "description": "SHA256 is of the new file: only that one is replaced by the copy again.",
+                    "type": "string"
+                },
+                "state": {
+                    "description": "State is changed, there (the key was there already), waiting (for an\napproval), left (the key is there after all) or failed.",
+                    "type": "string",
+                    "enum": [
+                        "changed",
+                        "there",
+                        "waiting",
+                        "left",
+                        "failed"
+                    ]
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin": {
             "type": "object",
             "properties": {
@@ -43587,6 +43900,14 @@
                     "description": "Its place in the task.",
                     "type": "integer"
                 },
+                "ssh_keys": {
+                    "description": "SSHKeys is what an SSH key task changed on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges"
+                        }
+                    ]
+                },
                 "started_at_ms": {
                     "type": "integer"
                 },
@@ -43957,6 +44278,73 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.SSHKeysAdd": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "keys",
+                "user"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "keys": {
+                    "description": "Keys are lines of .pub files, without options. At most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4 wei@thinkpad"
+                    ]
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
+                },
+                "user": {
+                    "description": "User is the account that the keys let in. It must exist on each host.",
+                    "type": "string",
+                    "example": "deploy"
+                }
+            }
+        },
+        "internal_api.SSHKeysRemove": {
+            "type": "object",
+            "required": [
+                "agent_ids",
+                "fingerprints"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "fingerprints": {
+                    "description": "Fingerprints are the SHA256 fingerprints of the keys. At most 20.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0"
+                    ]
+                },
+                "last_way_in": {
+                    "description": "LastWayIn removes the keys also where nobody can sign in by SSH\nafterwards. Without it such a host stays as it is, with the code\nneeds_approval.",
+                    "type": "boolean"
+                },
+                "selector": {
+                    "type": "string"
                 }
             }
         },
@@ -50047,6 +50435,11 @@
             "description": "Look for updates of the packages on hosts, and install them.",
             "name": "package-updates",
             "x-title": "Package updates"
+        },
+        {
+            "description": "Add SSH keys on hosts, remove them, and undo that.",
+            "name": "ssh-keys",
+            "x-title": "SSH keys"
         },
         {
             "description": "List, read, write and copy the files of a host.",

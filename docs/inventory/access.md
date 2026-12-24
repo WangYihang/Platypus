@@ -70,6 +70,37 @@ and in the project. Before you remove a key as
 unused, check the [coverage](#coverage) of the logins, where this comes from.
 sshd logs the key only from `LogLevel INFO` on.
 
+### Adding and removing keys
+
+When somebody leaves, search for their keys in *Inventory → SSH keys*, tick them and choose **Remove keys…**.
+The keys go from every account of every host that is known to have them. **Also look on the other Linux
+hosts** finds keys that were added since the last collection. For somebody new, tick hosts under *Hosts* and
+choose **Add SSH keys…**: paste the content of the `.pub` file and name a user who exists on each host.
+
+Both need `hosts:exec` and become a [bulk task](../hosts.md#bulk-tasks), for at most 500 hosts and 20 keys. The page of the
+task lists each file. For Linux hosts whose agent runs as root.
+
+- A key is found by its fingerprint, in the files that sshd reads (`AuthorizedKeysFile`, also inside `Match`). Every copy
+  goes, with or without options. The other lines stay as they are, and so do owner, rights and SELinux label.
+- **The last way in stays.** Where nobody could sign in by SSH afterwards, the host is not changed and shows as
+  **Needs approval**. **Remove there too…** removes the key all the same. If the host cannot tell, it asks as well.
+- **Open SSH sessions are not ended**, and the account itself stays, with its password.
+- The old file stays beside the new one, as `.authorized_keys.platypus-20261224-201500~`. **Restore…** on the page of the
+  task puts it back, unless the file was changed since. Nothing deletes these copies.
+- Keys that sshd gets from an `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are in no file. The
+  result says that they were not looked at.
+- cloud-init, Ansible or the agent of a cloud may write a key again. Remove it there too. The alert
+  [*New SSH key*](../alerts.md) reports a key that comes back.
+- A key with options (`from=`, `command=`), a certificate, a DSA key and RSA under 2048 bits cannot be added.
+
+| Code | What to do |
+|---|---|
+| `not_writable` | The file is as it was. The reason is beside it: a disk that is full or read-only, or a link to a file that the user may not write |
+| `changed_since` | Somebody changed the file meanwhile. Look at it, then retry |
+| `still_there` | The next collection found the key again, in the named file. A tool may have written it |
+| `no_user`, `no_key_file` | Make the user first; sshd is set to read no key file for them |
+| `not_root`, `unsupported` | The agent has to run as root, on Linux |
+
 ## Login timeline
 
 *Logins* shows logins and logouts, failed logins, sudo, su, boots and

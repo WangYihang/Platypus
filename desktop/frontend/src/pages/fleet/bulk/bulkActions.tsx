@@ -1,6 +1,6 @@
 import { type ComponentType, type ReactNode, Suspense, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUpCircle, Cable, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
+import { ArrowUpCircle, Cable, KeyRound, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
 import { asDialog, lazyPart } from "@/components/lazyPart";
@@ -21,6 +21,7 @@ import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
 import { type TextKey, useT, withTexts } from "@/i18n";
 
+const BulkAddKeyDialog = lazyPart(withTexts(() => import("./BulkAddKeyDialog"), "hosts", "plugins"), asDialog);
 const BulkConnectDialog = lazyPart(withTexts(() => import("./BulkConnectDialog"), "hosts", "plugins"), asDialog);
 const BulkExecDialog = lazyPart(withTexts(() => import("./BulkExecDialog"), "hosts", "plugins"), asDialog);
 const BulkInstallPluginDialog = lazyPart(withTexts(() => import("./BulkInstallPluginDialog"), "hosts", "plugins"), asDialog);
@@ -42,6 +43,7 @@ const BULK_ACTIONS: readonly BulkAction[] = [
     { label: "hosts:bulk.exec.menu", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.connect.menu", Icon: Cable, Dialog: BulkConnectDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.updates.menu", Icon: PackageCheck, Dialog: BulkUpdatesDialog, needs: "hosts:exec" },
+    { label: "hosts:bulk.addKey.menu", Icon: KeyRound, Dialog: BulkAddKeyDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.tag.menu", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
     { label: "hosts:bulk.upgrade.menu", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
     { label: "hosts:bulk.install.menu", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },

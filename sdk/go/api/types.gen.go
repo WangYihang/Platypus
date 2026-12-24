@@ -1523,8 +1523,10 @@ type BulkTaskHostResponse struct {
 	// command.
 	Result *BulkExecResult `json:"result,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1560,8 +1562,10 @@ type BulkTaskHostView struct {
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitzero"`
 	// Its place in the task.
-	Seq         int64 `json:"seq"`
-	StartedAtMs int64 `json:"started_at_ms,omitzero"`
+	Seq int64 `json:"seq"`
+	// SSHKeys is what an SSH key task changed on the host.
+	SSHKeys     *SSHKeyChanges `json:"ssh_keys,omitzero"`
+	StartedAtMs int64          `json:"started_at_ms,omitzero"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
@@ -1607,7 +1611,7 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install, ssh_key_add, ssh_key_remove, ssh_key_restore
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	// NewHosts: it runs the script on hosts because they are new.
@@ -1622,7 +1626,9 @@ type BulkTaskView struct {
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
 	// confirm_scope_change and scope_digest. For package updates:
-	// security_only, and for an install check_id and restart.
+	// security_only, and for an install check_id and restart. For SSH keys:
+	// fingerprints and names (their comments), to add them user and keys, to
+	// remove them last_way_in, to restore files of (a task) and of_kind.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string `json:"retry_of,omitzero"`
@@ -6141,6 +6147,33 @@ type SSHD struct {
 	Version       *string `json:"version"`
 }
 
+type SSHKeyChanges struct {
+	Files []SSHKeyFile `json:"files,omitzero"`
+	// LastKey are the users who have no key left.
+	LastKey []string `json:"last_key,omitzero"`
+	// Unseen are the settings by which sshd takes keys that are in no file, so
+	// that nobody looked at them: authorizedkeyscommand, trustedusercakeys.
+	Unseen []string `json:"unseen,omitzero"`
+}
+
+type SSHKeyFile struct {
+	// Code says why it failed: no_user, no_key_file, not_writable or changed_since.
+	Code string `json:"code,omitzero"`
+	// Copy is the old file, beside the new one.
+	Copy  string `json:"copy,omitzero"`
+	Error string `json:"error,omitzero"`
+	// Keys is how many copies were added or removed.
+	Keys int64  `json:"keys,omitzero"`
+	Path string `json:"path,omitzero"`
+	// SHA256 is of the new file: only that one is replaced by the copy again.
+	SHA256 string `json:"sha256,omitzero"`
+	// State is changed, there (the key was there already), waiting (for an
+	// approval), left (the key is there after all) or failed.
+	// One of: changed, there, waiting, left, failed
+	State string `json:"state"`
+	User  string `json:"user"`
+}
+
 type SSHKeyLastLogin struct {
 	HostUs    int64 `json:"host_us,omitzero"`
 	ProjectUs int64 `json:"project_us,omitzero"`
@@ -6181,6 +6214,28 @@ type SSHKeyView struct {
 	// Truncated: the options or the comment were cut.
 	Truncated bool   `json:"truncated,omitzero"`
 	User      string `json:"user,omitzero"`
+}
+
+type SSHKeysAdd struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Keys are lines of .pub files, without options. At most 20.
+	Keys []string `json:"keys"`
+	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
+	// recorded only.
+	Selector *string `json:"selector,omitzero"`
+	// User is the account that the keys let in. It must exist on each host.
+	User string `json:"user"`
+}
+
+type SSHKeysRemove struct {
+	AgentIDs []string `json:"agent_ids"`
+	// Fingerprints are the SHA256 fingerprints of the keys. At most 20.
+	Fingerprints []string `json:"fingerprints"`
+	// LastWayIn removes the keys also where nobody can sign in by SSH
+	// afterwards. Without it such a host stays as it is, with the code
+	// needs_approval.
+	LastWayIn *bool   `json:"last_way_in,omitzero"`
+	Selector  *string `json:"selector,omitzero"`
 }
 
 type SaveBackupCheckRequest struct {

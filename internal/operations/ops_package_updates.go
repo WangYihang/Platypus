@@ -66,12 +66,7 @@ func (s *Service) checkPackages(ctx context.Context, c *Call, req *CheckPackages
 	}
 	c.setMeta("agents", len(req.Agents))
 	setSelectorMeta(c, req.Selector)
-	hosts := taskHosts(c.Hosts)
-	for _, h := range hosts {
-		if i := slices.IndexFunc(c.Hosts, func(v *storage.Host) bool { return v.ID == h.HostID }); c.Hosts[i].OS != "linux" {
-			h.State, h.Code, h.Error = storage.BulkFailed, bulkCodeUnsupported, "only Linux hosts with apt or dnf"
-		}
-	}
+	hosts := linuxHosts(c, "only Linux hosts with apt or dnf")
 	return s.startPackageTask(ctx, c, &req.BulkRequest, &storage.BulkTask{Kind: bulkKindPackageCheck, RetryOf: req.RetryOf},
 		packageTask{SecurityOnly: req.SecurityOnly}, hosts)
 }
@@ -119,15 +114,34 @@ func (s *Service) installPackages(ctx context.Context, c *Call, req *InstallPack
 func (s *Service) startPackageTask(
 	ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, task packageTask, hosts []*storage.BulkTaskHost,
 ) (*BulkTaskView, error) {
+	c.setMeta("security_only", task.SecurityOnly)
+	t.Title = task.title()
+	return s.startStoredTask(ctx, c, req, t, task, hosts)
+}
+
+// linuxHosts are the hosts of c; another system has failed already, because why.
+func linuxHosts(c *Call, why string) []*storage.BulkTaskHost {
+	hosts := taskHosts(c.Hosts)
+	for _, h := range hosts {
+		if i := slices.IndexFunc(c.Hosts, func(v *storage.Host) bool { return v.ID == h.HostID }); c.Hosts[i].OS != "linux" {
+			h.State, h.Code, h.Error = storage.BulkFailed, bulkCodeUnsupported, why
+		}
+	}
+	return hosts
+}
+
+// startStoredTask stores t with its request and begins it.
+func (s *Service) startStoredTask(
+	ctx context.Context, c *Call, req *BulkRequest, t *storage.BulkTask, request any, hosts []*storage.BulkTaskHost,
+) (*BulkTaskView, error) {
 	if s.links == nil || s.bulk == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "agent links not configured")
 	}
-	c.setMeta("security_only", task.SecurityOnly)
-	request, err := json.Marshal(task)
+	raw, err := json.Marshal(request)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
 	}
-	t.Title, t.Request = task.title(), string(request)
+	t.Request = string(raw)
 	if t, err = s.createBulkTask(ctx, c, req, t, "", hosts); err != nil {
 		return nil, err
 	}

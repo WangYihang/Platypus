@@ -1,6 +1,6 @@
 # SSH keys and files on many hosts
 
-Status: design, for v2.3.0. Nothing is built yet. Issues #650 and #651.
+Status: SSH keys (#650) are built, for v2.3.0. Files (#651) are a design and wait for the answer to question 3.
 
 Two things to do on many hosts at once: add or remove an SSH key (somebody leaves, somebody starts), and send one file (the same `nginx.conf` to 10 web hosts, the old one kept beside it).
 
@@ -16,7 +16,7 @@ Both are new kinds of bulk task. There is no second machinery, no new table and 
 | Upload in parts (`resumable-upload.md`) | Writing the file |
 | `build_key`, object store, hourly sweep | Holding the file |
 
-New kinds: `ssh_key_add`, `ssh_key_remove`, `file_send`, `bulk_restore`. New routes under `/api/v1/projects/{pid}`: `ssh_keys/add`, `ssh_keys/remove`, `files/send`, and `restore` on a task. The limit of 500 hosts per task stays.
+New kinds: `ssh_key_add`, `ssh_key_remove`, `ssh_key_restore`; for files `file_send` and `file_restore`, since a kind has one permission. New routes under `/api/v1/projects/{pid}`: `ssh_keys/add`, `ssh_keys/remove`, `files/send`, and `bulk_tasks/{id}/restore`. The limit of 500 hosts per task stays: with more, the other Linux hosts are left out, or the API is called in parts.
 
 ## 2. SSH keys
 
@@ -26,20 +26,20 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `file_send`, `bulk_restore`. New rou
 
 **Writing.**
 
-- A file in a home is changed as that user, so root follows no link there. A link stays; its target changes only if the user may write it.
-- A folder that only root can write (`/etc/ssh/keys/%u`) is changed as root.
-- The new file is made beside the old one and renamed over it. Mode, owner, group, ACL and SELinux label are kept.
+- A file in a home is changed as that user (`setpriv`, which leaves no trace in the log of sign-ins; `su` on Alpine), so root follows no link there. A link stays; its target changes only if the user may write it.
+- Root itself acts only where nobody else can change the way to the file (`/etc/ssh/keys/%u`), and never through a link of another user.
+- The new file is made beside the old one and renamed over it. Mode, owner, group and SELinux label are kept, and the ACL except on Alpine, whose `cp` knows none.
 - What cannot be written this way fails as `not_writable`, by name, with that file unchanged.
 
 **Adding.** To the first path of `AuthorizedKeysFile` of one named user, who must exist (the ready-made script *Add a user* makes users). Missing `~/.ssh` is made with 0700, the file with 0600. The server reads the pasted line, refuses private keys, weak keys and options. A key already there stays as it is.
 
 **Shown before.** The keys with fingerprints; the known places (host, user, file) from the inventory; how many other hosts are looked at too; that open SSH sessions are not ended. Then the number of hosts is typed, as for other bulk tasks. Several keys can go at once (`alice@laptop`, `alice@home`).
 
-**The last way in.** The host decides just before it writes, since the inventory may be old. If no account could sign in by SSH afterwards, nothing changes there and the result is `needs_approval`, with the reason and *Remove there too* on the task page. A way in is an account with a login shell that sshd lets in, and either an unrestricted key or a password while password sign-in is on. If it cannot tell (`sshd -T` fails, `AllowUsers`, `AuthenticationMethods`), it asks as well. A host without sshd does not ask. An account that merely loses its own last key is named in the result.
+**The last way in.** The host decides just before it writes, since the inventory may be old. If no account could sign in by SSH afterwards, nothing changes there and the result is `needs_approval`, with the reason and *Remove there too* on the task page. A way in is an account with a login shell that sshd lets in, and either an unrestricted key or a password while password sign-in is on. `AllowUsers`, `DenyUsers` and the same for groups count. If it cannot tell (`sshd -T` fails, `AuthenticationMethods`, a pattern with a host), it asks as well. A host without sshd does not ask. An account that merely loses its own last key is named in the result.
 
-**Copy and going back.** `.authorized_keys.platypus-YYYYMMDD-HHMM~` stays beside the file. *Restore* on the task page starts a new task that puts the copy back only while the file is still what the first task wrote; otherwise that host answers `changed_since`. Where adding made a new file, *Restore* does nothing: remove the key instead.
+**Copy and going back.** `.authorized_keys.platypus-YYYYMMDD-HHMMSS~` stays beside the file. *Restore* on the task page starts a new task that puts the copy back only while the file is still what the first task wrote; otherwise that host answers `changed_since`. Where adding made a new file, *Restore* does nothing: remove the key instead.
 
-**Tools that write keys again** (cloud-init, Ansible, a cloud's agent). We do not fight them. The SSH audit is collected again after the change, and the existing alert *New SSH key* reports a key that comes back. Keys that sshd gets from `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are not in a file: the result says that they were not looked at.
+**Tools that write keys again** (cloud-init, Ansible, a cloud's agent). We do not fight them. The SSH audit is collected again after the change, and the existing alert *New SSH key* reports a key that comes back. Keys that sshd gets from `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are not in a file: the result names the setting, not its value, which may hold a secret.
 
 **Order.** 32 hosts at a time, no stop after failures: a leaver's key should go from as many hosts as possible.
 
@@ -65,7 +65,7 @@ New kinds: `ssh_key_add`, `ssh_key_remove`, `file_send`, `bulk_restore`. New rou
 
 **Owner and mode.** Both optional. Empty keeps those of the old file; a new file is `root`, 0644. They are set right after the rename, so for a moment the file has the old ones. Setting them is refused, before anything is sent, in a folder that others than root can write.
 
-**The copy.** `.nginx.conf.platypus-YYYYMMDD-HHMM~`. Hidden, so `sites-enabled/*` does not load it; `~` at the end, so sudo, cron and logrotate should skip it too. *Restore* works as for keys.
+**The copy.** `.nginx.conf.platypus-YYYYMMDD-HHMMSS~`. Hidden, so `sites-enabled/*` does not load it, and sudo and cron skip it. **logrotate reads it**, whatever its name ends in (`~`, `.bak`, `.rpmsave`, `.dpkg-old`, `,v` were tried on Rocky 9 and Ubuntu 24.04), so in `/etc/logrotate.d` the copy has to lie elsewhere or the target be refused. *Restore* works as for keys.
 
 **Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended. This changes a promise in the docs (question 3).
 
@@ -82,7 +82,7 @@ No new permission. Operators and admins have all of these.
 | Add, remove or restore keys | `hosts:exec` (the script runs as a command); the list of keys needs `inventory:read` |
 | Send or restore a file | `files:write` |
 
-The runner checks the creator's right again before each host (`admit`). The sign-in check before requests to an agent, planned on `claude/next-2.2.0`, belongs in the same place and then covers these kinds too; it was not in b9f16355. The activity log keeps who, the fingerprints and comments (or path, size and SHA256), the hosts and the results, never the file's content. AI clients (MCP) can neither start nor see these tasks, as today.
+The runner checks the creator's right again before each host (`admit`). It also asks whether the session that started the task still counts, so these kinds need no check of their own. The activity log keeps who, the fingerprints and comments (or path, size and SHA256), the hosts and the results, never the file's content. AI clients (MCP) can neither start nor see these tasks, as today.
 
 ## 5. Plugins and older agents
 
@@ -105,9 +105,16 @@ Made with the real components and sample data.
 | Send a file | ![](many-hosts/5-send-1440.webp) | ![](many-hosts/5-send-390.webp) |
 | Result, stopped | ![](many-hosts/6-sent-1440.webp) | ![](many-hosts/6-sent-390.webp) |
 
-## Tried, and not tried
+## Tried
 
-Tried in shell scripts on Ubuntu 24.04: finding keys with options, quotes and comments (dash and busybox, same fingerprints as `ssh-keygen`; 200 keys in 0.6 s); `sshd -T` per user with `Match`; writing as the user, a link to a file of root being refused; the hard link keeping mode, ACL and time. Not tried: SELinux, real Alpine or RHEL hosts, the upload together with the hard link, sudo, cron and logrotate skipping the copy. These come first when building.
+The script of the keys ran on Rocky 9 (SELinux enforcing, in a virtual machine), Debian 12, Ubuntu 24.04 and Alpine 3.21:
+
+- Killed before each of its steps, the file was always the old one or the new one, and the next run worked. A full disk, a disk with room for one of two files and a read-only home left it unchanged.
+- The SELinux label was kept, and a new `.ssh` got the right one.
+- A home on NFS with `root_squash` works, since the user writes. A home that several hosts share is changed by whichever comes first; the others find nothing to do, or say `changed_since`.
+- A link to a file of root was refused, for removing and for adding.
+
+Not tried: the upload together with the hard link; that comes first when files are built.
 
 ## Questions for the owner
 

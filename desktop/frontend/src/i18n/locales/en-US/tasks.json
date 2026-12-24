@@ -40,7 +40,10 @@
         "plugin_install": "Plugin install",
         "plugin_upgrade": "Plugin upgrade",
         "package_check": "Check for updates",
-        "package_install": "Install updates"
+        "package_install": "Install updates",
+        "ssh_key_add": "Add SSH keys",
+        "ssh_key_remove": "Remove SSH keys",
+        "ssh_key_restore": "Restore SSH keys"
     },
     "title": {
         "unreadable": "A command this server cannot read",
@@ -51,7 +54,10 @@
         "checkSecurity": "Security updates that would be installed",
         "checkAll": "Updates that would be installed",
         "installSecurity": "Install security updates",
-        "installAll": "Install all updates"
+        "installAll": "Install all updates",
+        "ssh_key_add": "Add SSH key: {{keys}}",
+        "ssh_key_remove": "Remove SSH key: {{keys}}",
+        "ssh_key_restore": "Restore SSH key files: {{keys}}"
     },
     "unknown": {
         "command": "The command may have run.",
@@ -170,7 +176,9 @@
         "securityOnly": "Security updates only",
         "allUpdates": "All updates",
         "restart": "Restart",
-        "restartIfNeeded": "If a host needs it"
+        "restartIfNeeded": "If a host needs it",
+        "keys": "SSH keys",
+        "user": "User"
     },
     "column": {
         "output": "Output",
@@ -323,5 +331,68 @@
         "yes": "{{host}} reaches {{target}}",
         "no": "{{host}} cannot use {{target}}",
         "unsure": "No result for {{target}}"
+    },
+    "keys": {
+        "changed": {
+            "ssh_key_add_one": "Added to {{count}} file",
+            "ssh_key_add_other": "Added to {{count}} files",
+            "ssh_key_remove_one": "Removed from {{count}} file",
+            "ssh_key_remove_other": "Removed from {{count}} files",
+            "ssh_key_restore_one": "{{count}} file restored",
+            "ssh_key_restore_other": "{{count}} files restored"
+        },
+        "nothing": {
+            "ssh_key_add": "It was there already",
+            "ssh_key_remove": "The keys were not on this host",
+            "ssh_key_restore": "Nothing was left to restore"
+        },
+        "lastKey": "No key left for: {{users}}",
+        "unseenShort": "Not every source of keys was looked at",
+        "unseen": "sshd also accepts keys that are in no file. They were not looked at: {{names}}.",
+        "code": {
+            "unsupported": "SSH keys can be changed only on Linux hosts that have the usual tools.",
+            "busy": "Another task was changing SSH keys on this host. Try again.",
+            "not_root": "The agent does not run as root, so it cannot change SSH keys.",
+            "needs_approval": "Not changed: nobody could sign in by SSH afterwards.",
+            "still_there": "A key is still on this host.",
+            "not_writable": "A file could not be changed. It is as it was.",
+            "changed_since": "A file was changed since, so it was not restored.",
+            "no_user": "The user does not exist on this host.",
+            "no_key_file": "sshd reads no key file for this user."
+        },
+        "files": "Files",
+        "state": {
+            "changed_one": "changed, {{count}} key line",
+            "changed_other": "changed, {{count}} key lines",
+            "there": "the key was there already",
+            "waiting": "not changed, waits for approval",
+            "left": "still has the key",
+            "failed": "not changed"
+        },
+        "copy": "Copy of the old file: {{path}}",
+        "unknown": "The host may have changed its files. A retry is safe: it changes only what is left.",
+        "restore": {
+            "open": "Restore…",
+            "title_one": "Restore the key files on {{count}} host",
+            "title_other": "Restore the key files on {{count}} hosts",
+            "submit_one": "Restore on {{count}} host",
+            "submit_other": "Restore on {{count}} hosts",
+            "afterAdd": "The files become what they were before the keys were added. A file that was changed since stays as it is. A file that was new has no copy; remove the key there instead.",
+            "afterRemove": "The files become what they were before, so the removed keys can sign in again. A file that was changed since stays as it is.",
+            "none": "The task replaced no file, so there is none to restore.",
+            "loading": "the hosts with a copy"
+        },
+        "lastWayIn": {
+            "title_one": "{{count}} host needs your approval",
+            "title_other": "{{count}} hosts need your approval",
+            "why": "Without the keys nobody could sign in by SSH on: {{names}}. Nothing was changed there. The terminal of Platypus works while the agent is online.",
+            "open": "Remove there too…",
+            "ask_one": "Remove the keys on {{count}} host too?",
+            "ask_other": "Remove the keys on {{count}} hosts too?",
+            "means": "Afterwards nobody can sign in by SSH on: {{names}}. The hosts are then reached only through Platypus or their console.",
+            "confirm_one": "Remove on {{count}} host",
+            "confirm_other": "Remove on {{count}} hosts",
+            "notLoaded": "Could not load the hosts that need approval"
+        }
     }
 }

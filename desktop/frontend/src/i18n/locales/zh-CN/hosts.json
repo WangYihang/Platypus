@@ -276,6 +276,16 @@
             "securityHint": "只装软件源标为安全修复的更新。",
             "all": "全部更新",
             "allHint": "所有有新版本的软件包。"
+        },
+        "addKey": {
+            "menu": "添加 SSH 公钥…",
+            "title_other": "在 {{count}} 台主机上添加 SSH 公钥",
+            "submit_other": "在 {{count}} 台主机上添加",
+            "description": "公钥写入该用户的 authorized_keys 文件。主机上已有的公钥保持不变。仅适用于 Linux 主机。",
+            "keys": "公钥",
+            "keysHint": ".pub 文件的内容，每行一个公钥。",
+            "user": "用户",
+            "userHint": "该用户必须已存在于每台主机上。"
         }
     },
     "machines": {

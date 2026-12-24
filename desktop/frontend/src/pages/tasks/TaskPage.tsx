@@ -34,9 +34,12 @@ import { useTableState } from "@/lib/useTableState";
 
 import HostResultSheet, { hostTook } from "./HostResultSheet";
 import InstallUpdatesDialog from "./InstallUpdatesDialog";
+import LastWayIn from "./LastWayIn";
+import RestoreKeysDialog from "./RestoreKeysDialog";
 import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import { checkIsOld, isPackageKind } from "./packageUpdates";
+import { canRestore, isKeyKind, keyNames } from "./sshKeys";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
     HOST_OUTCOMES,
@@ -107,7 +110,12 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
                 </div>
             </div>
             <Notices task={task} />
-            {waitsForApproval(task) && <ScopeApprovalGroups projectID={project.id} task={task} onRetried={openTask} />}
+            {waitsForApproval(task) &&
+                (isKeyKind(task.kind) ? (
+                    <LastWayIn projectID={project.id} task={task} onStarted={openTask} />
+                ) : (
+                    <ScopeApprovalGroups projectID={project.id} task={task} onRetried={openTask} />
+                ))}
             <Disclosure summary={t("tasks:request.title")}>
                 <DataList items={requestFacts(task)} />
             </Disclosure>
@@ -149,7 +157,7 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
 
 function Actions({ project, task, onRetried }: { project: Project; task: BulkTask; onRetried: (next: BulkTask) => void }) {
     const qc = useQueryClient();
-    const [open, setOpen] = useState<"cancel" | "retry" | "install" | null>(null);
+    const [open, setOpen] = useState<"cancel" | "retry" | "install" | "restore" | null>(null);
     const waiting = task.counts.queued ?? 0;
     const running = task.counts.running ?? 0;
     const checked = task.kind === "package_check" && task.state === "finished" && !!task.counts.succeeded;
@@ -158,6 +166,11 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
             {checked && !checkIsOld(task) && (
                 <Button size="sm" onClick={() => setOpen("install")}>
                     {t("tasks:updates.install.open")}
+                </Button>
+            )}
+            {canRestore(task) && (
+                <Button size="sm" variant="outline" onClick={() => setOpen("restore")}>
+                    {t("tasks:keys.restore.open")}
                 </Button>
             )}
             {waiting > 0 && (
@@ -189,6 +202,9 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
             />
             {open === "install" && (
                 <InstallUpdatesDialog projectID={project.id} check={task} onClose={() => setOpen(null)} onStarted={onRetried} />
+            )}
+            {open === "restore" && (
+                <RestoreKeysDialog projectID={project.id} task={task} onClose={() => setOpen(null)} onStarted={onRetried} />
             )}
             {open === "retry" && (
                 <RetryDialog projectID={project.id} task={task} onClose={() => setOpen(null)} onRetried={onRetried} />
@@ -226,7 +242,7 @@ function Warnings({ task }: { task: BulkTask }) {
         <>
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
-                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
+                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && !isKeyKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
                 </Alert>
             )}
             {stopped > 0 && (
@@ -264,6 +280,8 @@ function requestFacts(task: BulkTask): DataListItem[] {
         [t("tasks:request.version"), mono(r.version)],
         [t("tasks:request.publisherKey"), mono(r.publisher_key_id)],
         [task.kind === "plugin_upgrade" ? t("tasks:request.newlyGranted") : t("tasks:request.granted"), mono(r.granted_capabilities?.join(", "))],
+        [t("tasks:request.keys"), mono(keyNames(task))],
+        [t("tasks:request.user"), mono(r.user)],
         [t("tasks:request.updates"), isPackageKind(task.kind) && t(r.security_only ? "tasks:request.securityOnly" : "tasks:request.allUpdates")],
         [t("tasks:request.restart"), r.restart && t("tasks:request.restartIfNeeded")],
         [t("tasks:request.selector"), mono(task.selector)],

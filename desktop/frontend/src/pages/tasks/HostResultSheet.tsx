@@ -16,6 +16,7 @@ import { clockTime, formatSeconds } from "@/lib/time";
 
 import ConnectionResult from "./ConnectionResult";
 import PackageChanges from "./PackageChanges";
+import SSHKeyFiles from "./SSHKeyFiles";
 import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
@@ -65,6 +66,7 @@ export default function HostResultSheet({
                             {host.connection && <ConnectionResult check={host.connection} />}
                             {host.result && <Output result={host.result} errorsFirst={host.state === "failed"} />}
                             {host.packages && <PackageChanges updates={host.packages} />}
+                            {host.ssh_keys && <SSHKeyFiles changes={host.ssh_keys} />}
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">

@@ -139,6 +139,9 @@ type BulkTasks struct {
 	// packages collects the packages of a host again and says whether it
 	// needs a restart.
 	packages func(ctx context.Context, h *storage.Host) string
+	// sshKeysNow collects the SSH keys of a host again and returns the files
+	// that have one of the fingerprints.
+	sshKeysNow func(ctx context.Context, h *storage.Host, fingerprints []string) []SSHKeyFile
 	// hosts holds what pushing a plugin to a host needs.
 	hosts *Service
 	// accepted holds the builds of tasks just created here, by task id,
@@ -175,7 +178,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		probe: func(string) error { return nil },
 	}
 	b.hosts.bulk = b
-	b.packages = b.collectPackages
+	b.packages, b.sshKeysNow = b.collectPackages, b.collectSSHKeys
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:           execBulkKind(links),
 		bulkKindConnect:        connectBulkKind(links),
@@ -184,6 +187,9 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 		bulkKindPluginUpgrade:  b.pluginKind(true),
 		bulkKindPackageCheck:   b.packageKind(false),
 		bulkKindPackageInstall: b.packageKind(true),
+		bulkKindSSHKeyAdd:      b.sshKeyKind(),
+		bulkKindSSHKeyRemove:   b.sshKeyKind(),
+		bulkKindSSHKeyRestore:  b.sshKeyKind(),
 	}
 	return b
 }

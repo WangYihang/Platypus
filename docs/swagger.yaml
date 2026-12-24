@@ -4161,6 +4161,10 @@ definitions:
       seq:
         description: Its place in the task.
         type: integer
+      ssh_keys:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges'
+        description: SSHKeys is what an SSH key task changed on the host.
       started_at_ms:
         type: integer
       state:
@@ -4226,6 +4230,9 @@ definitions:
         - plugin_upgrade
         - package_check
         - package_install
+        - ssh_key_add
+        - ssh_key_remove
+        - ssh_key_restore
         type: string
       max_concurrency:
         type: integer
@@ -4245,7 +4252,9 @@ definitions:
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
           confirm_scope_change and scope_digest. For package updates:
-          security_only, and for an install check_id and restart.
+          security_only, and for an install check_id and restart. For SSH keys:
+          fingerprints and names (their comments), to add them user and keys, to
+          remove them last_way_in, to restore files of (a task) and of_kind.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
@@ -9226,6 +9235,62 @@ definitions:
     - host_keys
     - incomplete
     type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges:
+    properties:
+      files:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyFile'
+        type: array
+      last_key:
+        description: LastKey are the users who have no key left.
+        items:
+          type: string
+        type: array
+      unseen:
+        description: |-
+          Unseen are the settings by which sshd takes keys that are in no file, so
+          that nobody looked at them: authorizedkeyscommand, trustedusercakeys.
+        items:
+          type: string
+        type: array
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.SSHKeyFile:
+    properties:
+      code:
+        description: 'Code says why it failed: no_user, no_key_file, not_writable
+          or changed_since.'
+        type: string
+      copy:
+        description: Copy is the old file, beside the new one.
+        type: string
+      error:
+        type: string
+      keys:
+        description: Keys is how many copies were added or removed.
+        type: integer
+      path:
+        type: string
+      sha256:
+        description: 'SHA256 is of the new file: only that one is replaced by the
+          copy again.'
+        type: string
+      state:
+        description: |-
+          State is changed, there (the key was there already), waiting (for an
+          approval), left (the key is there after all) or failed.
+        enum:
+        - changed
+        - there
+        - waiting
+        - left
+        - failed
+        type: string
+      user:
+        type: string
+    required:
+    - state
+    - user
+    type: object
   github_com_WangYihang_Platypus_internal_operations.SSHKeyLastLogin:
     properties:
       host_us:
@@ -11736,6 +11801,10 @@ definitions:
       seq:
         description: Its place in the task.
         type: integer
+      ssh_keys:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.SSHKeyChanges'
+        description: SSHKeys is what an SSH key task changed on the host.
       started_at_ms:
         type: integer
       state:
@@ -12024,6 +12093,61 @@ definitions:
     - plugin_id
     - project_id
     - request
+    type: object
+  internal_api.SSHKeysAdd:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      keys:
+        description: Keys are lines of .pub files, without options. At most 20.
+        example:
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4
+          wei@thinkpad
+        items:
+          type: string
+        type: array
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+      user:
+        description: User is the account that the keys let in. It must exist on each
+          host.
+        example: deploy
+        type: string
+    required:
+    - agent_ids
+    - keys
+    - user
+    type: object
+  internal_api.SSHKeysRemove:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      fingerprints:
+        description: Fingerprints are the SHA256 fingerprints of the keys. At most
+          20.
+        example:
+        - SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0
+        items:
+          type: string
+        type: array
+      last_way_in:
+        description: |-
+          LastWayIn removes the keys also where nobody can sign in by SSH
+          afterwards. Without it such a host stays as it is, with the code
+          needs_approval.
+        type: boolean
+      selector:
+        type: string
+    required:
+    - agent_ids
+    - fingerprints
     type: object
   internal_api.ScriptChange:
     properties:
@@ -23163,7 +23287,7 @@ paths:
     get:
       description: |-
         Newest first. Lists only the kinds of task the caller may run
-        (exec, package_check and package_install need hosts:exec, agent_upgrade
+        (exec, package_check, package_install and those of SSH keys need hosts:exec, agent_upgrade
         hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
       operationId: bulk_task_list
       parameters:
@@ -23174,7 +23298,8 @@ paths:
         type: string
         x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
       - description: 'only these kinds, separated by commas: exec, connect_check,
-          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install'
+          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install,
+          ssh_key_add, ssh_key_remove, ssh_key_restore'
         in: query
         name: kind
         type: string
@@ -23479,6 +23604,60 @@ paths:
       summary: Get one host of a bulk task
       tags:
       - bulk-tasks
+      x-permissions:
+      - hosts:exec
+  /api/v1/projects/{pid}/bulk_tasks/{id}/restore:
+    post:
+      description: |-
+        Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+        changed since stays as it is, with the code changed_since. The answer is a bulk task of
+        kind ssh_key_restore. Needs hosts:exec.
+      operationId: restore_ssh_keys
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: ID of the bulk task to undo
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: the task did not change SSH keys
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such task
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the task still runs, or replaced no file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Restore SSH keys
+      tags:
+      - ssh-keys
       x-permissions:
       - hosts:exec
   /api/v1/projects/{pid}/bulk_tasks/{id}/retry:
@@ -34977,6 +35156,117 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/ssh_keys/add:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Adds public keys to the first authorized keys file of one user on each host. A key that
+        is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+        bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+      operationId: add_ssh_keys
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the keys, the user and the hosts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSHKeysAdd'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, a private, weak or unreadable key, no host or
+            more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Add SSH keys on hosts
+      tags:
+      - ssh-keys
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        keys:
+        - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJHIZCySbVkvz7WepTJAUSURwAQWdltwis1Rns+UyYG4
+          wei@thinkpad
+        user: deploy
+      x-permissions:
+      - hosts:exec
+  /api/v1/projects/{pid}/ssh_keys/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Removes every copy of the keys from the authorized keys files that sshd reads, for all
+        accounts of each host. The old file stays beside the new one. A host where nobody could
+        sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+        removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+        ssh_key_remove. Needs hosts:exec.
+      operationId: remove_ssh_keys
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: the keys and the hosts
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.SSHKeysRemove'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, not a fingerprint, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove SSH keys from hosts
+      tags:
+      - ssh-keys
+      x-example:
+        agent_ids:
+        - a81bc81b-dead-4e5d-abff-90865d1e13b1
+        fingerprints:
+        - SHA256:dWKmZXx5DJBFBIxeiK1/BrW2E4wfewN5EqOvoJDb0X0
+      x-permissions:
+      - hosts:exec
   /api/v1/projects/{pid}/topology:
     get:
       description: |-
@@ -36224,6 +36514,9 @@ tags:
 - description: Look for updates of the packages on hosts, and install them.
   name: package-updates
   x-title: Package updates
+- description: Add SSH keys on hosts, remove them, and undo that.
+  name: ssh-keys
+  x-title: SSH keys
 - description: List, read, write and copy the files of a host.
   name: files
   x-title: Files

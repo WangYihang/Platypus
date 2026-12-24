@@ -36,6 +36,9 @@
 // @tag.name        package-updates
 // @tag.description Look for updates of the packages on hosts, and install them.
 // @tag.x-title     Package updates
+// @tag.name        ssh-keys
+// @tag.description Add SSH keys on hosts, remove them, and undo that.
+// @tag.x-title     SSH keys
 // @tag.name        files
 // @tag.description List, read, write and copy the files of a host.
 // @tag.x-title     Files
