@@ -92,11 +92,15 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	cfg.DataDir, cfg.MCPEnabled, cfg.MCPAllowExec, cfg.MCPAllowActions, cfg.ObjectsPresignTTL = dir, true, true, true, time.Minute
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
-	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
 	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
+	rec := activity.GetRecorder()
+	t.Cleanup(func() {
+		activity.SetRecorder(nil)
+		rec.Close() // it writes to the database, which closes after this
+	})
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine, s.dir = engine, dir
