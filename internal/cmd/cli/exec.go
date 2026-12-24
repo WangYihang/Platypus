@@ -105,7 +105,7 @@ func (c *execCmd) onOne(rc *runContext) error {
 	if err != nil || r.ExitCode == 0 {
 		return err
 	}
-	return &exitError{code: r.ExitCode & 0xff} // -1, for a command that was stopped, is 255
+	return &exitError{code: exitOf(r.ExitCode)}
 }
 
 func (c *execCmd) onMany(rc *runContext) error {
