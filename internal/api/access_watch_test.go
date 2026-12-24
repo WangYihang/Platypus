@@ -33,6 +33,10 @@ var accessLosses = map[string]func(t *testing.T, f *agentRouteFixture){
 	},
 	"removed from the project": func(t *testing.T, f *agentRouteFixture) {
 		ctx := context.Background()
+		other := &user.User{ID: "u-other-admin", Username: "other-admin", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
+		if err := f.DB.Users().Create(ctx, other); err != nil {
+			t.Fatal(err)
+		}
 		if err := f.DB.Users().UpdateRole(ctx, "u-agent-route-admin", user.RoleViewer); err != nil {
 			t.Fatal(err)
 		}
