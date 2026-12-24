@@ -28,7 +28,7 @@ func TestHostMetrics_Pressure(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.svc.HostMetrics.Do(t.Context(), f.callers["viewer"], &HostMetricsRequest{HostTarget: HostTarget{Project: "A", HostID: host.ID}})
+	res, err := f.svc.HostMetrics.Do(t.Context(), f.callers["viewer"], &HostMetricsRequest{Project: "A", HostID: host.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

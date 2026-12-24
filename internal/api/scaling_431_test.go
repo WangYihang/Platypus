@@ -99,7 +99,7 @@ func TestSessionsV2_Dispatch_FanOutParallel(t *testing.T) {
 		n     = 20
 		delay = 120 * time.Millisecond
 	)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		sid := fmt.Sprintf("s-%d", i)
 		host, sess := seedSessionRow(t, db, proj, sid, false)
 		if err := db.Sessions().SetGroupDispatch(context.Background(), sess.ID, true); err != nil {

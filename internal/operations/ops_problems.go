@@ -11,10 +11,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/hardware"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
-	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hardware"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -176,8 +176,8 @@ func problemView(p *storage.Problem) *Problem {
 		rule = of(p.Problem)
 	}
 	out := &Problem{
-		ProblemKey: ProblemKey{HostID: p.HostID, Kind: p.Kind, Item: p.Item, Problem: p.Problem},
-		Hostname:   p.Hostname, Name: p.Name, Severity: p.Severity, Title: p.Title, Detail: p.Detail,
+		HostID: p.HostID, Kind: p.Kind, Item: p.Item, Problem: p.Problem,
+		Hostname: p.Hostname, Name: p.Name, Severity: p.Severity, Title: p.Title, Detail: p.Detail,
 		Description: rule.Description, Remediation: rule.Remediation,
 		FirstSeenUnix: p.FirstSeen, CheckedAtUnix: p.SeenAt,
 	}

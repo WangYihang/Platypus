@@ -13,7 +13,6 @@ import (
 func TestGenerate_Shape(t *testing.T) {
 	t.Parallel()
 	for _, prefix := range []string{"aat_", "pst_", "plt_", "dl_"} {
-		prefix := prefix
 		t.Run(prefix, func(t *testing.T) {
 			t.Parallel()
 			id, secret, hash, plaintext, err := optoken.Generate(prefix)
@@ -62,7 +61,7 @@ func TestGenerate_HashMatchesSecret(t *testing.T) {
 func TestGenerate_Randomness(t *testing.T) {
 	t.Parallel()
 	seen := make(map[string]struct{}, 32)
-	for i := 0; i < 32; i++ {
+	for range 32 {
 		id, _, _, plaintext, err := optoken.Generate("aat_")
 		if err != nil {
 			t.Fatalf("Generate err: %v", err)
@@ -79,7 +78,7 @@ func TestGenerate_Randomness(t *testing.T) {
 
 func TestParse_Roundtrip(t *testing.T) {
 	t.Parallel()
-	for i := 0; i < 16; i++ {
+	for range 16 {
 		genID, genSecret, _, plaintext, err := optoken.Generate("aat_")
 		if err != nil {
 			t.Fatalf("Generate err: %v", err)
@@ -120,7 +119,6 @@ func TestParse_Errors(t *testing.T) {
 		{"prefix_only_with_dot", "aat_.", "aat_"},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			gotID, gotSecret, err := optoken.Parse(tc.raw, tc.expectedPrefix)
@@ -200,7 +198,6 @@ func TestEqual(t *testing.T) {
 		{"equal_long", bytes.Repeat([]byte{0x5a}, 64), bytes.Repeat([]byte{0x5a}, 64), true},
 	}
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			if got := optoken.Equal(tc.a, tc.b); got != tc.want {

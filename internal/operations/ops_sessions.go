@@ -358,9 +358,8 @@ func dispatchReply(t dispatchTarget, fr core.FanOutResult) (DispatchReply, bool)
 	r := DispatchReply{SessionHash: t.sessionID, HostID: t.hostID}
 	switch {
 	case fr.Err != nil:
-		var notConnected *core.ErrAgentNotConnected
 		r.Error = fr.Err.Error()
-		if errors.As(fr.Err, &notConnected) {
+		if _, ok := errors.AsType[*core.ErrAgentNotConnected](fr.Err); ok {
 			r.Error = "session runtime missing"
 		}
 		return r, true

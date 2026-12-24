@@ -39,7 +39,7 @@ type PluginSpec struct {
 // TEXT column. Empty slices serialise as NULL so an unset field stays
 // NULL rather than "[]" — keeps the "this preset has no plugins"
 // signal crisp at the SQL level.
-func EncodePluginSpecs(specs []PluginSpec) (interface{}, error) {
+func EncodePluginSpecs(specs []PluginSpec) (any, error) {
 	if len(specs) == 0 {
 		return nil, nil
 	}

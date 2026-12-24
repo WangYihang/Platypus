@@ -25,7 +25,7 @@ import (
 )
 
 func agentCaller(agentID, project string) *Caller {
-	return &Caller{Principal: authz.Principal{Agent: &authz.Agent{AgentID: agentID, ProjectID: project}}, Origin: OriginREST}
+	return &Caller{Agent: &authz.Agent{AgentID: agentID, ProjectID: project}, Origin: OriginREST}
 }
 
 // accept_agent_link lets an agent in on its own host only, and applies

@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -217,7 +217,7 @@ func (k *auditKind) collect(
 	s := &auditState{
 		of: k, limits: limits, perUser: map[string]int{},
 		audit: &hostaudit.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: k.rulesVersion, Types: map[string]int{}, Counts: map[string]int64{},
 		},
 	}

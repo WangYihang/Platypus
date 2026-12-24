@@ -32,15 +32,13 @@ func TestBootstrap_ConcurrentCreatesOneAdmin(t *testing.T) {
 	var wg sync.WaitGroup
 	start := make(chan struct{})
 	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			w := jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
 				"secret": bootstrapSecret, "username": fmt.Sprintf("admin%d", i), "password": "pw-long-enough",
 			})
 			codes[i] = w.Code
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()

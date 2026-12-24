@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/hardware"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hardware"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -166,7 +166,7 @@ func TestSysHardwareLinux_Collects(t *testing.T) {
 }
 
 func TestSysHardwareLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-hardware-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-hardware-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

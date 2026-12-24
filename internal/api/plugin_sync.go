@@ -391,12 +391,7 @@ func platformMatches(targets []string, value string) bool {
 	if len(targets) == 0 || value == "" {
 		return true
 	}
-	for _, t := range targets {
-		if t == value {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(targets, value)
 }
 
 // pluginSyncSession is the minimal contract the reconciler needs from

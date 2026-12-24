@@ -113,4 +113,16 @@ type jsonEvent struct {
 	At    time.Time `json:"at"`
 	URL   string    `json:"url"`
 	storage.EventData
+	// Host is in place of that of EventData.
+	Host *jsonEventHost `json:"host,omitempty"`
+}
+
+type jsonEventHost struct {
+	storage.EventHost
+	Details *HostDetails `json:"details,omitempty"`
+}
+
+// aboutNewHost: a channel that wants details gets them with e.
+func aboutNewHost(e storage.ChannelEvent) bool {
+	return e.Event == storage.EventHostPending || e.Event == storage.EventHostApproved
 }

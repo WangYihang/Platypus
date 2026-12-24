@@ -141,7 +141,7 @@ func (r *RBAC) RequireAuthWS() gin.HandlerFunc {
 			}
 		}
 		if h := c.GetHeader("Sec-WebSocket-Protocol"); h != "" {
-			for _, p := range strings.Split(h, ",") {
+			for p := range strings.SplitSeq(h, ",") {
 				p = strings.TrimSpace(p)
 				if !strings.HasPrefix(p, "Bearer.") {
 					continue

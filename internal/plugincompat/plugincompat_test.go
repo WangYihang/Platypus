@@ -229,7 +229,7 @@ func TestCache(t *testing.T) {
 		loads++
 		return wasmtest.Module(wasmtest.Funcs("platypus", "host_fs_listdir_page")...), nil, nil
 	}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		r, err := c.ForVersion("system", "p", "1.0.0", load)
 		if err != nil || len(r.HostFunctions) != 1 {
 			t.Fatalf("r = %+v err %v", r, err)

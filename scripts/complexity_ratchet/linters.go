@@ -157,8 +157,8 @@ func parseOxlint(data []byte, dir string) ([]Finding, error) {
 		score, _ := strconv.Atoi(m[2])
 		s := d.Labels[0].Span
 		fns = append(fns, oxFunc{
-			Finding: Finding{Lang: "ts", Metric: "cyclomatic", File: path.Join(dir, d.Filename),
-				Func: m[1], Score: score, Line: s.Line, Col: s.Column},
+			Lang: "ts", Metric: "cyclomatic", File: path.Join(dir, d.Filename),
+			Func: m[1], Score: score, Line: s.Line, Col: s.Column,
 			start: s.Offset, end: s.Offset + s.Length,
 		})
 	}
@@ -193,8 +193,8 @@ func anonymousName(fns []oxFunc, f oxFunc) string {
 
 func runClippy(t tools) ([]Finding, error) {
 	crates, _ := filepath.Glob("examples/plugins/*/Cargo.toml")
-	system, _ := filepath.Glob("examples/plugins/system/*/Cargo.toml")
-	shared, _ := filepath.Glob("examples/plugins/shared/*/Cargo.toml")
+	system, _ := filepath.Glob("plugins/system/*/Cargo.toml")
+	shared, _ := filepath.Glob("plugins/shared/*/Cargo.toml")
 	target, _ := filepath.Abs(t.cargoTarget)
 	conf, _ := filepath.Abs(configDir)
 	env := []string{"CARGO_TARGET_DIR=" + target, "CLIPPY_CONF_DIR=" + conf}

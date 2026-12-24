@@ -71,7 +71,7 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
-     --version 2.0.0-rc.1 -n platypus -f platypus-values.yaml
+     --version 2.0.0-rc.2 -n platypus -f platypus-values.yaml
    kubectl -n platypus rollout status statefulset/platypus
    ```
 

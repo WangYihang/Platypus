@@ -178,8 +178,7 @@ func closeAccessEnded(ws *websocket.Conn, reason string) {
 // closeIfShellFailed closes a terminal whose shell did not start with
 // the agent's reason, so the Web UI can show it.
 func closeIfShellFailed(ws *websocket.Conn, runErr error) {
-	var se *shellOpenError
-	if errors.As(runErr, &se) {
+	if se, ok := errors.AsType[*shellOpenError](runErr); ok {
 		_ = ws.Close(websocket.StatusCode(shellFailedCloseCode), truncateCloseReason(shellFailedReason+se.msg))
 	}
 }
@@ -187,8 +186,7 @@ func closeIfShellFailed(ws *websocket.Conn, runErr error) {
 // closeIfLinkLost closes a terminal whose agent link ended with the reason,
 // unless closeIfMoved knew a better one. Deleting a project cuts the links too.
 func closeIfLinkLost(ctx context.Context, ws *websocket.Conn, term *operations.Terminal, runErr error) {
-	var le *linkLostError
-	if !errors.As(runErr, &le) {
+	if _, ok := errors.AsType[*linkLostError](runErr); !ok {
 		return
 	}
 	reason := term.EndReason(ctx)

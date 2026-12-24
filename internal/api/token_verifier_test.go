@@ -98,7 +98,6 @@ func TestTokenVerifier_Malformed(t *testing.T) {
 		"pst_id.!!notbase32!!",
 	}
 	for _, raw := range cases {
-		raw := raw
 		t.Run(raw, func(t *testing.T) {
 			t.Parallel()
 			p, reason, err := v.Verify(context.Background(), raw)

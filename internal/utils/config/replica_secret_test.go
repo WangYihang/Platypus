@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -17,9 +18,7 @@ func TestClusterNeedsLongReplicaSecret(t *testing.T) {
 	}
 	with := func(secret string) map[string]string {
 		env := map[string]string{"PLATYPUS_REPLICA_SECRET": secret}
-		for k, v := range base {
-			env[k] = v
-		}
+		maps.Copy(env, base)
 		return env
 	}
 	for _, bad := range []string{"", "short", strings.Repeat("x", 31)} {

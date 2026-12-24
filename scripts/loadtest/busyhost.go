@@ -56,10 +56,11 @@ func write(path, text string) error {
 func busyUser(n int) string { return fmt.Sprintf("user%02d", n) }
 
 func (b busyHost) users() error {
-	passwd := "root:x:0:0:root:/root:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nsshd:x:100:65534::/run/sshd:/usr/sbin/nologin\n"
+	var passwd strings.Builder
+	passwd.WriteString("root:x:0:0:root:/root:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin\nsshd:x:100:65534::/run/sshd:/usr/sbin/nologin\n")
 	for u := range busyUsers {
 		name, id := busyUser(u), 1000+u
-		passwd += fmt.Sprintf("%s:x:%d:%d::/home/%s:/bin/bash\n", name, id, id, name)
+		fmt.Fprintf(&passwd, "%s:x:%d:%d::/home/%s:/bin/bash\n", name, id, id, name)
 		var history, keys strings.Builder
 		for i := range busyCommands {
 			fmt.Fprintf(&history, "#%d\nkubectl -n team-%d get pods --selector app=service-%d -o wide\n", 1_700_000_000+i*600, u, i)
@@ -77,7 +78,7 @@ func (b busyHost) users() error {
 			}
 		}
 	}
-	return write(b.path("passwd"), passwd)
+	return write(b.path("passwd"), passwd.String())
 }
 
 // repos fills the home of the first user: repositories with their

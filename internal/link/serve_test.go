@@ -112,7 +112,7 @@ func TestServe_HandlesConcurrentStreams(t *testing.T) {
 	}
 	defer sess.Close()
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		corr := "corr-" + string(rune('A'+i))
 		stream, err := sess.Open(v2pb.StreamType_STREAM_TYPE_EVENT, nil, corr)
 		if err != nil {

@@ -98,8 +98,7 @@ func (b *Backoff) jitter(ceil time.Duration) time.Duration {
 // after returns the delay before the attempt that follows err: the
 // error's own (RetryAfter) plus up to 10% jitter, else b.Next().
 func (b *Backoff) after(err error) time.Duration {
-	var later *RetryAfterError
-	if errors.As(err, &later) {
+	if later, ok := errors.AsType[*RetryAfterError](err); ok {
 		return later.D + b.jitter(later.D/10)
 	}
 	return b.Next()
@@ -116,8 +115,7 @@ func ReconnectLoop(ctx context.Context, b *Backoff, connect func() (up time.Dura
 		if ctx.Err() != nil {
 			return nil
 		}
-		var perm *PermanentError
-		if errors.As(err, &perm) {
+		if perm, ok := errors.AsType[*PermanentError](err); ok {
 			return perm.Err
 		}
 		if up >= StableLinkAfter {

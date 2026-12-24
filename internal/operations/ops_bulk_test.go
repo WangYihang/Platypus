@@ -70,9 +70,9 @@ func TestBulkExecBoundsAndAudit(t *testing.T) {
 	op.Origin = OriginREST
 	agents := []string{f.hostA.AgentID, f.dbA.AgentID, failA.AgentID, offA.AgentID}
 	res, err := f.svc.BulkExec.Do(ctx, &op, &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: agents, Selector: "tag:env=prod"},
-		Command:     "id",
-		TimeoutMs:   uint32((10 * time.Minute).Milliseconds()),
+		Project: "A", Agents: agents, Selector: "tag:env=prod",
+		Command:   "id",
+		TimeoutMs: uint32((10 * time.Minute).Milliseconds()),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestBulkExecBoundsAndAudit(t *testing.T) {
 
 	// No timeout means the default.
 	if _, err := f.svc.BulkExec.Do(ctx, &op, &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Command: "id",
+		Project: "A", Agents: []string{f.hostA.AgentID}, Command: "id",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -149,11 +149,11 @@ func TestBulkAgentCap(t *testing.T) {
 		repeated[i] = f.hostA.AgentID
 	}
 	for name, agents := range map[string][]string{"distinct": distinct, "repeated": repeated} {
-		_, err := f.svc.BulkExec.Do(ctx, op, &BulkExecRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}, Command: "id"})
+		_, err := f.svc.BulkExec.Do(ctx, op, &BulkExecRequest{Project: "A", Agents: agents, Command: "id"})
 		if KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "at most 500") {
 			t.Errorf("bulk exec, %d %s agents: %v, want invalid argument", len(agents), name, err)
 		}
-		_, err = f.svc.BulkSysInfo.Do(ctx, op, &BulkSysInfoRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}})
+		_, err = f.svc.BulkSysInfo.Do(ctx, op, &BulkSysInfoRequest{Project: "A", Agents: agents})
 		if KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("bulk sysinfo, %d %s agents: %v, want invalid argument", len(agents), name, err)
 		}

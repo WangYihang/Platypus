@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 )
 
 // LocalStore is a Store in a directory, which the server only reads. The
@@ -55,10 +56,8 @@ func (l *LocalStore) fullPath(key string) (string, error) {
 }
 
 func hasParentTraversal(rel string) bool {
-	for _, part := range filepath.SplitList(rel) {
-		if part == ".." {
-			return true
-		}
+	if slices.Contains(filepath.SplitList(rel), "..") {
+		return true
 	}
 	// SplitList only handles PATH-separator strings; for filesystem
 	// paths we also need to walk separators directly.

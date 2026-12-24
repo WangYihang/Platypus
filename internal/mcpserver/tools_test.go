@@ -2,13 +2,15 @@ package mcpserver
 
 import (
 	"context"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -51,33 +53,6 @@ func TestToolTable(t *testing.T) {
 			t.Errorf("%s does not say that what it returns is untrusted data", name)
 		}
 	}
-	for _, want := range []string{
-		"get_inventory_status", "get_host_environment_summary", "list_host_env_variables", "search_environment",
-		"list_command_history", "search_command_history", "get_host_annotations",
-		"refresh_host_environment", "refresh_command_history",
-		"get_host_ssh_audit", "list_host_ssh_keys", "search_ssh_keys", "refresh_host_ssh_audit",
-		"get_host_autostart", "list_host_autostart", "refresh_host_autostart",
-		"get_host_containers", "list_host_containers", "list_host_container_images", "refresh_host_containers",
-		"get_host_credential_files", "list_host_credential_files", "refresh_host_credential_files",
-		"get_host_network_security", "list_host_network_security", "refresh_host_network_security",
-		"get_host_package_audit", "list_host_package_audit", "refresh_host_package_audit",
-		"get_host_hardware", "list_host_hardware", "refresh_host_hardware",
-		"get_host_services", "list_host_services", "refresh_host_services",
-		"get_host_backups", "list_host_backups", "refresh_host_backups", "list_backup_checks", "list_backup_check_hosts",
-		"get_host_developer_tools", "list_host_developer_tools", "refresh_host_developer_tools",
-		"get_host_git_repositories", "list_host_git_repositories", "refresh_host_git_repositories",
-		"get_host_file_integrity", "list_file_changes", "refresh_host_file_integrity",
-		"get_host_neighbours", "list_host_neighbours", "refresh_host_neighbours", "list_network_machines", "list_problems",
-		"compare_hosts", "read_host_lists",
-		"list_auth_events", "get_auth_events_summary", "search_auth_events", "refresh_auth_events",
-		"list_plugins", "plugin_updates", "host_metrics", "get_host_disk_space",
-		"list_alerts", "get_alert", "list_alert_rules",
-		"list_inspections", "list_inspection_runs", "list_inspection_results",
-	} {
-		if !seen[want] {
-			t.Errorf("tool %s missing", want)
-		}
-	}
 	for _, never := range []string{
 		"search_host_disk_space", "get_host_environment", "export_environment", "export_command_history", "set_host_note", "set_host_tag", "mark_network_machine", "expect_problem", "unexpect_problem", "bulk_tag_hosts", "set_inventory_policy",
 		"install_plugin", "upgrade_plugin", "uninstall_plugin", "enable_plugin", "plugin_upgrade_preview",
@@ -89,6 +64,30 @@ func TestToolTable(t *testing.T) {
 	} {
 		if seen[never] {
 			t.Errorf("tool %s must not be exposed", never)
+		}
+	}
+}
+
+// The guides name every tool the server has, and no other.
+func TestToolsAreInTheGuides(t *testing.T) {
+	var tools []string
+	for _, tl := range Tools(testOps(t)) {
+		tools = append(tools, tl.Spec.Name)
+	}
+	for _, guide := range []string{"../../docs/mcp.md", "../../docs/zh/mcp.md"} {
+		text, err := os.ReadFile(guide)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile("`([a-z]+(?:_[a-z]+)+)`").FindAllSubmatch(text, -1) {
+			if name := string(m[1]); !slices.Contains(tools, name) {
+				t.Errorf("%s names %s, which is no tool", guide, name)
+			}
+		}
+		for _, name := range tools {
+			if !strings.Contains(string(text), "`"+name+"`") {
+				t.Errorf("%s does not name the tool %s", guide, name)
+			}
 		}
 	}
 }
@@ -200,7 +199,7 @@ func schemaKeys(s any) string {
 }
 
 func TestSecretValuesFlag(t *testing.T) {
-	base := &operations.Caller{Principal: authz.Principal{UserID: "u1"}, Origin: operations.OriginREST}
+	base := &operations.Caller{UserID: "u1", Origin: operations.OriginREST}
 	req := &mcp.CallToolRequest{Extra: &mcp.RequestExtra{TokenInfo: &auth.TokenInfo{Extra: map[string]any{callerExtra: base}}}}
 	if c := callerOf(req, Options{}); c.Origin != operations.OriginMCP || !c.MaskInventoryValues {
 		t.Fatalf("default caller = %+v, want MCP origin with values masked", c)

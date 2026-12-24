@@ -3091,13 +3091,14 @@
       "release": "Debian GNU/Linux 13 (trixie)"
     },
     {
-      "agent": "main",
-      "server": "main",
+      "agent": "v2.0.0-rc.2",
+      "server": "v2.0.0-rc.2",
       "environment": "container",
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "f2090567964f",
-      "by": "website/scripts/test-platforms.mjs",
+      "date": "2026-12-24",
+      "commit": "184cbd3fd238",
+      "by": "website/scripts/test-platforms.ts",
+      "release": "Debian GNU/Linux 13 (trixie)",
       "results": {
         "approve": {
           "result": "pass"
@@ -3120,8 +3121,106 @@
           "result": "pass",
           "detail": "25 plugins answered"
         }
-      },
-      "release": "Debian GNU/Linux 13 (trixie)"
+      }
+    },
+    {
+      "agent": "main",
+      "server": "v2.0.0-rc.2",
+      "environment": "container",
+      "arch": "amd64",
+      "date": "2026-12-24",
+      "commit": "184cbd3fd238",
+      "by": "website/scripts/test-platforms.ts",
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "results": {
+        "approve": {
+          "result": "pass"
+        },
+        "link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "exec": {
+          "result": "pass"
+        },
+        "files": {
+          "result": "pass"
+        },
+        "terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "plugins": {
+          "result": "pass",
+          "detail": "25 plugins answered"
+        }
+      }
+    },
+    {
+      "agent": "v2.0.0-rc.2",
+      "server": "main",
+      "environment": "container",
+      "arch": "amd64",
+      "date": "2026-12-24",
+      "commit": "184cbd3fd238",
+      "by": "website/scripts/test-platforms.ts",
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "results": {
+        "approve": {
+          "result": "pass"
+        },
+        "link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "exec": {
+          "result": "pass"
+        },
+        "files": {
+          "result": "pass"
+        },
+        "terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "plugins": {
+          "result": "pass",
+          "detail": "25 plugins answered"
+        }
+      }
+    },
+    {
+      "agent": "main",
+      "server": "main",
+      "environment": "container",
+      "arch": "amd64",
+      "date": "2026-12-24",
+      "commit": "184cbd3fd238",
+      "by": "website/scripts/test-platforms.ts",
+      "release": "Debian GNU/Linux 13 (trixie)",
+      "results": {
+        "approve": {
+          "result": "pass"
+        },
+        "link": {
+          "result": "pass",
+          "detail": "linked, 31 plugins installed"
+        },
+        "exec": {
+          "result": "pass"
+        },
+        "files": {
+          "result": "pass"
+        },
+        "terminal": {
+          "result": "pass",
+          "detail": "started /bin/bash"
+        },
+        "plugins": {
+          "result": "pass",
+          "detail": "25 plugins answered"
+        }
+      }
     }
   ]
 }

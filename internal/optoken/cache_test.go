@@ -167,11 +167,11 @@ func TestCache_Concurrent(t *testing.T) {
 	var wg sync.WaitGroup
 	var hits, misses int64
 
-	for w := 0; w < 8; w++ {
+	for w := range 8 {
 		wg.Add(1)
 		go func(w int) {
 			defer wg.Done()
-			for i := 0; i < 200; i++ {
+			for i := range 200 {
 				key := "k" + string(rune('A'+(w+i)%16))
 				if i%3 == 0 {
 					c.Put(key, sample(key))

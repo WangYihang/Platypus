@@ -69,7 +69,7 @@ func (f *fixture) makeReport(t *testing.T, c *Caller, req CreateHostReportReques
 
 func (f *fixture) readReport(t *testing.T, c *Caller, id string) *HostReport {
 	t.Helper()
-	r, err := f.svc.GetHostReport.Do(context.Background(), c, &StoredHostReportRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}, ID: id})
+	r, err := f.svc.GetHostReport.Do(context.Background(), c, &StoredHostReportRequest{Project: "A", HostID: f.hostA.ID, ID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,15 +248,15 @@ func TestHostReportPermissions(t *testing.T) {
 		if name == "other project" {
 			host = f.hostB.ID
 		}
-		if _, err := f.svc.CreateHostReport.Do(ctx, c, &CreateHostReportRequest{HostTarget: HostTarget{Host: host}}); err == nil {
+		if _, err := f.svc.CreateHostReport.Do(ctx, c, &CreateHostReportRequest{Host: host}); err == nil {
 			t.Errorf("%s got a report", name)
 		}
-		if _, err := f.svc.HostReportContents.Do(ctx, c, &HostReportContentsRequest{HostTarget: HostTarget{Host: host}}); err == nil {
+		if _, err := f.svc.HostReportContents.Do(ctx, c, &HostReportContentsRequest{Host: host}); err == nil {
 			t.Errorf("%s got the contents", name)
 		}
 	}
 	if _, err := f.svc.CreateHostReport.Do(ctx, f.callers["admin"], &CreateHostReportRequest{
-		HostTarget: HostTarget{Host: f.hostA.ID}, Sections: []string{"ssh", "x"},
+		Host: f.hostA.ID, Sections: []string{"ssh", "x"},
 	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("unknown section: %v", err)
 	}
@@ -268,7 +268,7 @@ func TestHostReportWithoutData(t *testing.T) {
 	if err := f.db.InventoryPolicies().Put(ctx, &storage.InventoryPolicy{ProjectID: "A", Mode: storage.InventoryModeDisabled}); err != nil {
 		t.Fatal(err)
 	}
-	contents, err := f.svc.HostReportContents.Do(ctx, c, &HostReportContentsRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+	contents, err := f.svc.HostReportContents.Do(ctx, c, &HostReportContentsRequest{Host: f.hostA.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +361,7 @@ func TestHostReportsWaitForAPlace(t *testing.T) {
 		}
 		defer done()
 	}
-	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+	_, err := f.svc.CreateHostReport.Do(context.Background(), f.callers["admin"], &CreateHostReportRequest{Host: f.hostA.ID})
 	if KindOf(err) != apierror.CodeUnavailable || !strings.Contains(err.Error(), "other reports, try again") {
 		t.Errorf("busy: %v", err)
 	}
@@ -375,7 +375,7 @@ func TestHostReportIsRecorded(t *testing.T) {
 	c := *f.callers["operator"]
 	c.Origin = OriginREST
 	row := f.makeReport(t, &c, CreateHostReportRequest{Sections: []string{"history", "ssh"}, Commands: true})
-	stored := StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: row.ID}
+	stored := StoredHostReportRequest{Host: f.hostA.ID, ID: row.ID}
 	f.readReport(t, &c, row.ID)
 	stored.Download, stored.Format = true, "json"
 	if _, err := f.svc.GetHostReport.Do(context.Background(), &c, &stored); err != nil {

@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/WangYihang/Platypus/internal/devtools"
-	"github.com/WangYihang/Platypus/internal/gitrepos"
+	"github.com/WangYihang/Platypus/internal/hostfacts/devtools"
+	"github.com/WangYihang/Platypus/internal/hostfacts/gitrepos"
 	"github.com/WangYihang/Platypus/internal/operations"
 )
 

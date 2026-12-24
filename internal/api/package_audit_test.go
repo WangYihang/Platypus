@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 

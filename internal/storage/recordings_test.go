@@ -99,14 +99,14 @@ func TestRecordingsListOrders(t *testing.T) {
 		t.Errorf("newest first: %v", got)
 	}
 	for _, by := range []string{"started_at", "duration"} {
-		if got, _ := walk(storage.RecordingFilter{SortOpts: storage.SortOpts{Sort: by}}); !slices.Equal(got, up) {
+		if got, _ := walk(storage.RecordingFilter{Sort: by}); !slices.Equal(got, up) {
 			t.Errorf("%s: %v", by, got)
 		}
-		if got, _ := walk(storage.RecordingFilter{SortOpts: storage.SortOpts{Sort: by, Desc: true}}); !slices.Equal(got, down) {
+		if got, _ := walk(storage.RecordingFilter{Sort: by, Desc: true}); !slices.Equal(got, down) {
 			t.Errorf("%s desc: %v", by, got)
 		}
 	}
-	if got, _ := walk(storage.RecordingFilter{SortOpts: storage.SortOpts{Sort: "size"}}); len(got) != total {
+	if got, _ := walk(storage.RecordingFilter{Sort: "size"}); len(got) != total {
 		t.Errorf("size: %v", got)
 	}
 	for _, q := range []string{"ALI", host.Hostname, "r%"} {
@@ -119,12 +119,12 @@ func TestRecordingsListOrders(t *testing.T) {
 		}
 	}
 	_, _, err := repo.List(ctx, storage.RecordingFilter{
-		SortOpts: storage.SortOpts{Sort: "size"}, PageOpts: storage.PageOpts{Cursor: cursor},
+		Sort: "size", Cursor: cursor,
 	})
 	if !errors.Is(err, storage.ErrInvalidCursor) {
 		t.Errorf("another order's cursor: %v", err)
 	}
-	if _, _, err = repo.List(ctx, storage.RecordingFilter{SortOpts: storage.SortOpts{Sort: "x"}}); !errors.Is(err, storage.ErrInvalidSort) {
+	if _, _, err = repo.List(ctx, storage.RecordingFilter{Sort: "x"}); !errors.Is(err, storage.ErrInvalidSort) {
 		t.Errorf("unknown sort: %v", err)
 	}
 }

@@ -301,7 +301,7 @@ func TestProcPath(t *testing.T) {
 // /home and /root: its history files, nothing else, and not through a
 // symlink out of the scope.
 func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system",
 		"sys-command-history-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +362,7 @@ func TestCheckFSReadPath_HistoryCollectorScope(t *testing.T) {
 // TestCheckFSReadPath_ContainersScope pins what the containers collector's
 // manifest lets it read: whether Docker runs, and where crictl leads.
 func TestCheckFSReadPath_ContainersScope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system",
 		"sys-containers-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -396,7 +396,7 @@ func TestCheckFSReadPath_ContainersScope(t *testing.T) {
 // manifest lets it read: the files that start something and those
 // of sudo, but nothing else in a home, and no command.
 func TestCheckFSReadPath_AutostartScope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system",
 		"sys-autostart-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -460,7 +460,7 @@ func TestCheckFSReadPath_AutostartScope(t *testing.T) {
 // manifest lets it read: /etc/passwd, /etc/ssh, .ssh directories
 // and the home directories themselves, but nothing else in them.
 func TestCheckFSReadPath_SSHAuditScope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system",
 		"sys-ssh-audit-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -547,7 +547,7 @@ func TestCheckFSReadPath_SSHAuditScope(t *testing.T) {
 // /run/utmp, /etc/passwd and /etc/localtime, but not /var/log itself or
 // anything else in it.
 func TestCheckFSReadPath_LoginsScope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system",
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system",
 		"sys-logins-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)

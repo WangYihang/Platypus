@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import Mono from "../../components/Mono";
+import { compareVersions } from "./plugins/pluginVersions";
 import { palette, space } from "../../layout/theme";
 import { Badge } from "@/components/ui/badge";
 import { t, type TextKey, useT } from "@/i18n";
@@ -50,7 +51,7 @@ export function BuildVersionValue({
 }) {
     const t = useT();
     if (!version) return <Dim>—</Dim>;
-    const cmp = !latest ? "unknown" : version === latest ? "match" : "mismatch";
+    const cmp = !latest ? "unknown" : compareVersions(version, latest) >= 0 ? "match" : "mismatch";
     return (
         <span style={{ display: "inline-flex", alignItems: "center", gap: space[2] }}>
             <Mono size="sm">{version}</Mono>

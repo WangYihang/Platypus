@@ -71,7 +71,7 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 		caller *Caller
 		host   string
 	}{"other host": {admin, f.dbA.ID}, "non-member": {f.callers["non-member"], f.hostA.ID}} {
-		req := &StoredHostReportRequest{HostTarget: HostTarget{Host: tc.host}, ID: row.ID}
+		req := &StoredHostReportRequest{Host: tc.host, ID: row.ID}
 		if _, err := f.svc.GetHostReport.Do(ctx, tc.caller, req); err == nil {
 			t.Errorf("%s: read", name)
 		}
@@ -205,7 +205,7 @@ func TestHostReportFormat1StillOpens(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{HostTarget: HostTarget{Host: f.hostA.ID}, ID: "new"}); KindOf(err) != apierror.CodeUnsupported {
+	if _, err := f.svc.GetHostReport.Do(context.Background(), admin, &StoredHostReportRequest{Host: f.hostA.ID, ID: "new"}); KindOf(err) != apierror.CodeUnsupported {
 		t.Errorf("a newer format: %v", err)
 	}
 }

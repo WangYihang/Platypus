@@ -82,7 +82,7 @@ func (r *HostPluginRepo) Upsert(ctx context.Context, in HostPluginUpsert) error 
 	// reuse it; if it's transitioning into "installed" for the first
 	// time, stamp now; otherwise leave NULL.
 	now := time.Now().UTC()
-	var installedAt interface{}
+	var installedAt any
 	if in.State == HostPluginInstalled {
 		// Try to preserve the existing installed_at; fall through to
 		// `now` if absent.
@@ -264,7 +264,7 @@ func scanHostPlugin(row rowScanner) (*HostPlugin, error) {
 // column. Empty / nil → NULL so the absence shows up at the SQL
 // level. Used by host_plugins.granted_capabilities and any future
 // caller that needs the same shape.
-func encodeStringSlice(s []string) (interface{}, error) {
+func encodeStringSlice(s []string) (any, error) {
 	if len(s) == 0 {
 		return nil, nil
 	}
@@ -286,7 +286,7 @@ func decodeStringSlice(s string) ([]string, error) {
 // nullableJSON maps a json.RawMessage to a SQL value: empty / nil →
 // NULL, otherwise the raw bytes as a string. Mirrors nullableString
 // for the "this column holds JSON or nothing" case.
-func nullableJSON(r json.RawMessage) interface{} {
+func nullableJSON(r json.RawMessage) any {
 	if len(r) == 0 {
 		return nil
 	}

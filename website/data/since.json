@@ -3,6 +3,10 @@
     {
       "tag": "v2.0.0-rc.1",
       "date": "2026-12-19"
+    },
+    {
+      "tag": "v2.0.0-rc.2",
+      "date": "2026-12-24"
     }
   ],
   "features": {
@@ -35,7 +39,9 @@
       "fedora": "v2.0.0-rc.1",
       "suse": "v2.0.0-rc.1",
       "arch": "v2.0.0-rc.1",
-      "darwin": "v2.0.0-rc.1"
+      "alpine": "v2.0.0-rc.2",
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.2"
     },
     "exec": {
       "debian": "v2.0.0-rc.1",
@@ -68,6 +74,17 @@
       "arch": "v2.0.0-rc.1",
       "alpine": "v2.0.0-rc.1"
     },
+    "upgrade": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2",
+      "darwin": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
+    },
     "host-info": {
       "debian": "v2.0.0-rc.1",
       "ubuntu": "v2.0.0-rc.1",
@@ -78,6 +95,26 @@
       "alpine": "v2.0.0-rc.1",
       "darwin": "v2.0.0-rc.1",
       "windows": "v2.0.0-rc.1"
+    },
+    "usage": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2",
+      "darwin": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
+    },
+    "hardware": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
     },
     "processes": {
       "debian": "v2.0.0-rc.1",
@@ -100,6 +137,24 @@
       "alpine": "v2.0.0-rc.1",
       "darwin": "v2.0.0-rc.1",
       "windows": "v2.0.0-rc.1"
+    },
+    "disk-space": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "backups": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
     },
     "mounts": {
       "debian": "v2.0.0-rc.1",
@@ -139,6 +194,7 @@
       "ubuntu": "v2.0.0-rc.1",
       "rhel": "v2.0.0-rc.1",
       "fedora": "v2.0.0-rc.1",
+      "suse": "v2.0.0-rc.2",
       "arch": "v2.0.0-rc.1",
       "alpine": "v2.0.0-rc.1",
       "darwin": "v2.0.0-rc.1",
@@ -185,6 +241,17 @@
       "darwin": "v2.0.0-rc.1",
       "windows": "v2.0.0-rc.1"
     },
+    "port-forwarding": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2",
+      "darwin": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
+    },
     "security": {
       "debian": "v2.0.0-rc.1",
       "ubuntu": "v2.0.0-rc.1",
@@ -193,7 +260,8 @@
       "suse": "v2.0.0-rc.1",
       "arch": "v2.0.0-rc.1",
       "alpine": "v2.0.0-rc.1",
-      "darwin": "v2.0.0-rc.1"
+      "darwin": "v2.0.0-rc.1",
+      "windows": "v2.0.0-rc.2"
     },
     "config-audit": {
       "debian": "v2.0.0-rc.1",
@@ -205,6 +273,61 @@
       "alpine": "v2.0.0-rc.1",
       "darwin": "v2.0.0-rc.1"
     },
+    "ssh-audit": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "logins": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "autostart": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "credential-files": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "package-audit": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
+    },
+    "network-security": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
     "environment": {
       "debian": "v2.0.0-rc.1",
       "ubuntu": "v2.0.0-rc.1",
@@ -212,7 +335,9 @@
       "fedora": "v2.0.0-rc.1",
       "suse": "v2.0.0-rc.1",
       "arch": "v2.0.0-rc.1",
-      "alpine": "v2.0.0-rc.1"
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
     },
     "history": {
       "debian": "v2.0.0-rc.1",
@@ -221,7 +346,9 @@
       "fedora": "v2.0.0-rc.1",
       "suse": "v2.0.0-rc.1",
       "arch": "v2.0.0-rc.1",
-      "alpine": "v2.0.0-rc.1"
+      "alpine": "v2.0.0-rc.1",
+      "darwin": "v2.0.0-rc.2",
+      "windows": "v2.0.0-rc.2"
     },
     "file-caps": {
       "debian": "v2.0.0-rc.1",
@@ -231,6 +358,42 @@
       "suse": "v2.0.0-rc.1",
       "arch": "v2.0.0-rc.1",
       "alpine": "v2.0.0-rc.1"
+    },
+    "containers": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "devtools": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "file-integrity": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
+    },
+    "git-repos": {
+      "debian": "v2.0.0-rc.2",
+      "ubuntu": "v2.0.0-rc.2",
+      "rhel": "v2.0.0-rc.2",
+      "fedora": "v2.0.0-rc.2",
+      "suse": "v2.0.0-rc.2",
+      "arch": "v2.0.0-rc.2",
+      "alpine": "v2.0.0-rc.2"
     },
     "home-proof": {
       "debian": "v2.0.0-rc.1",

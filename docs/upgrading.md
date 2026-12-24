@@ -338,4 +338,6 @@ docker run --rm -v platypus_platypus_data:/data alpine:3.22 rm -r /data/releases
 ```
 
 Agents that you built with `task release:dev`, and a manifest that the server
-cannot read (`agent_releases_unreadable`), are never passed over.
+cannot read (`agent_releases_unreadable`), are never passed over. When a server
+that ran builds of `main` gets a release, delete them the same way: they win over
+the agents in the image.

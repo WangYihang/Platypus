@@ -96,7 +96,7 @@ func TestTailCapture_ExactLimitNotTruncated(t *testing.T) {
 func TestTailCapture_StaysBounded(t *testing.T) {
 	tc := &tailCapture{limit: 1024}
 	chunk := bytes.Repeat([]byte("x"), 4096)
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		if _, err := tc.Write(chunk); err != nil {
 			t.Fatal(err)
 		}

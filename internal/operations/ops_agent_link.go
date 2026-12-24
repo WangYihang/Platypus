@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/hostfacts/neighbours"
 	"github.com/WangYihang/Platypus/internal/hostmetrics"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/link"
@@ -24,7 +25,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/logfwd"
 	"github.com/WangYihang/Platypus/internal/logingest"
 	"github.com/WangYihang/Platypus/internal/metrics"
-	"github.com/WangYihang/Platypus/internal/neighbours"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -196,12 +196,17 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	}
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
-	if collect(func() {
-		l.reconcile(sess, host, fn)
-		// A new agent has the plugin that tells the machine id only now.
-		if host == nil || host.MachineID == "" {
-			l.refreshHost()
+	if !collect(func() { l.reconcile(sess, host, fn) }) {
+		return
+	}
+	// On Linux only the sys-info plugin knows the machine id, and a new host
+	// has the plugin only now.
+	if host == nil || host.MachineID == "" {
+		if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
+			return
 		}
+	}
+	if collect(func() {
 		hooks := NewHostHooks(l.s.db, l.s.links)
 		hooks.WriteControlProof(agentID, projectID)
 		hooks.InstallCronReboot(agentID, projectID)

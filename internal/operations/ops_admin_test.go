@@ -153,7 +153,7 @@ func (f *adminFixture) customCaller(t *testing.T, perm authz.Action) *Caller {
 	if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
 		t.Fatal(err)
 	}
-	return &Caller{Principal: authz.Principal{UserID: u.ID, Username: slug, Role: user.Role(slug)}, Origin: OriginREST}
+	return &Caller{UserID: u.ID, Username: slug, Role: user.Role(slug), Origin: OriginREST}
 }
 
 // A custom role holding one permission may run exactly the operations

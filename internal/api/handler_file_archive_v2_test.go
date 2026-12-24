@@ -458,7 +458,7 @@ func TestFileV2_ArchiveCancel(t *testing.T) {
 			data := bytes.Repeat([]byte("X"), 4096)
 			// Send chunks until WriteFrame errors (server tore the
 			// stream down) or the agent runs out of data.
-			for i := 0; i < 500; i++ {
+			for i := range 500 {
 				if err := link.WriteFrame(stream, &v2pb.FileChunk{Data: data}); err != nil {
 					return
 				}

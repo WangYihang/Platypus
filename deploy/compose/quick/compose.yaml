@@ -11,7 +11,7 @@ name: platypus
 
 services:
   platypus-server:
-    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.1
+    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.2
     restart: unless-stopped
     user: "65532:65532"
     read_only: true

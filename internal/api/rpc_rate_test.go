@@ -17,7 +17,7 @@ func TestRPCThrottle_BurstThenRefill(t *testing.T) {
 	now := t0
 	rt.now = func() time.Time { return now }
 
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if !rt.Allow("k") {
 			t.Fatalf("Allow #%d returned false; expected to drain the burst budget first", i+1)
 		}
@@ -40,7 +40,7 @@ func TestRPCThrottle_BurstThenRefill(t *testing.T) {
 func TestRPCThrottle_KeysIndependent(t *testing.T) {
 	rt := newRPCThrottle()
 	rt.cfg = rpcRateConfig{burst: 3, rate: time.Second, maxKey: 4096}
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		_ = rt.Allow("alice")
 	}
 	if rt.Allow("alice") {

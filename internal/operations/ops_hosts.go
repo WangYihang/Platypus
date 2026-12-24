@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -116,7 +117,7 @@ func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.H
 		ProjectIDs: projects, Query: r.Query, OnlineAfter: now.Add(-HostOnlineWindow),
 		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "",
 		Sort: storage.HostSort(r.Sort), Desc: r.Desc,
-		PageOpts: storage.PageOpts{Limit: r.Limit, Cursor: r.Cursor},
+		Limit: r.Limit, Cursor: r.Cursor,
 	}
 	var err error
 	if o.Tags, err = ParseTagFilters(r.Tags); err != nil {
@@ -397,6 +398,11 @@ func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcesses
 		return nil, err
 	}
 	pl := resp.GetProcessList()
+	// No host is without processes, and the plugin does not say it when it
+	// was refused to read them.
+	if pl != nil && len(pl.Processes) == 0 {
+		return nil, AgentError(cmp.Or(pl.Error, "the host listed no processes; its process list plugin may lack a permission"))
+	}
 	out := &ListProcessesResult{Raw: pl, Processes: []Process{}}
 	if pl == nil {
 		return out, nil

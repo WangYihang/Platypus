@@ -215,7 +215,7 @@ func TestListdirStream_HandleCap(t *testing.T) {
 	pctx := streamCtxFor(dir)
 	defer pctx.beginCall()()
 	cursors := make([]string, 0, listdirMaxOpenStreams)
-	for i := 0; i < listdirMaxOpenStreams; i++ {
+	for range listdirMaxOpenStreams {
 		cursors = append(cursors, openPartial(t, pctx, dir))
 	}
 	_, err := pctx.listdirPage(fsReq(dir, "", 1))
@@ -276,7 +276,7 @@ func TestListdirStream_PathMismatchRejected(t *testing.T) {
 	a := filepath.Join(root, "a")
 	b := filepath.Join(root, "b")
 	for _, d := range []string{a, b} {
-		for i := 0; i < 3; i++ {
+		for i := range 3 {
 			mustMkFile(t, filepath.Join(d, fmt.Sprintf("f%d", i)))
 		}
 	}
@@ -362,7 +362,7 @@ func TestListdirStream_PermissionChecks(t *testing.T) {
 func BenchmarkListdirWalk(b *testing.B) {
 	const n, limit = 20_000, 1_000
 	dir := b.TempDir()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("f%05d", i)), nil, 0o600); err != nil {
 			b.Fatal(err)
 		}

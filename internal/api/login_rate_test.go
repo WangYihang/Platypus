@@ -36,7 +36,7 @@ func (lt *loginThrottle) Record(ip, username string, success bool) {
 
 func TestLoginThrottle_AllowsWithinBudget(t *testing.T) {
 	lt := newLoginThrottle()
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for i := range loginRateMaxFailures {
 		if !lt.Allow("1.2.3.4", "alice") {
 			t.Fatalf("Allow returned false on attempt %d before any failures recorded", i)
 		}
@@ -51,7 +51,7 @@ func TestLoginThrottle_AllowsWithinBudget(t *testing.T) {
 
 func TestLoginThrottle_DifferentKeysIndependent(t *testing.T) {
 	lt := newLoginThrottle()
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for range loginRateMaxFailures {
 		_ = lt.Allow("1.2.3.4", "alice")
 		lt.Record("1.2.3.4", "alice", false)
 	}
@@ -67,7 +67,7 @@ func TestLoginThrottle_DifferentKeysIndependent(t *testing.T) {
 
 func TestLoginThrottle_SuccessClearsBudget(t *testing.T) {
 	lt := newLoginThrottle()
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for range loginRateMaxFailures {
 		_ = lt.Allow("1.2.3.4", "alice")
 		lt.Record("1.2.3.4", "alice", false)
 	}
@@ -91,7 +91,7 @@ func TestLoginThrottle_WindowSlides(t *testing.T) {
 	now := t0
 	lt.now = func() time.Time { return now }
 
-	for i := 0; i < loginRateMaxFailures; i++ {
+	for range loginRateMaxFailures {
 		_ = lt.Allow("1.2.3.4", "alice")
 		lt.Record("1.2.3.4", "alice", false)
 	}
@@ -114,7 +114,7 @@ func TestLoginThrottle_UsernameBackoffIgnoresIP(t *testing.T) {
 	now := t0
 	lt := newLoginThrottle()
 	lt.now = func() time.Time { return now }
-	for i := 0; i < userFreeFailures; i++ {
+	for i := range userFreeFailures {
 		ip := fmt.Sprintf("10.0.0.%d", i)
 		if !lt.Allow(ip, "alice") {
 			t.Fatalf("attempt %d refused before the free failures were used", i)
@@ -155,7 +155,7 @@ func TestLoginThrottle_UsernameBackoffCapped(t *testing.T) {
 	now := t0
 	lt := newLoginThrottle()
 	lt.now = func() time.Time { return now }
-	for i := 0; i < userFreeFailures+40; i++ {
+	for i := range userFreeFailures + 40 {
 		ip := fmt.Sprintf("10.1.%d.%d", i/250, i%250)
 		if lt.Allow(ip, "alice") {
 			lt.Record(ip, "alice", false)
@@ -163,7 +163,7 @@ func TestLoginThrottle_UsernameBackoffCapped(t *testing.T) {
 		now = now.Add(userMaxLock + time.Second) // wait out every lock
 	}
 	// Refused attempts during a lock change nothing.
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		_ = lt.Allow("10.2.0.1", "alice")
 	}
 	now = now.Add(userMaxLock + time.Second)

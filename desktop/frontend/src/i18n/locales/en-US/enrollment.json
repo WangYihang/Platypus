@@ -83,7 +83,7 @@
         "tokenTtlExample": "3600 (= 1h)",
         "tokenUses": "Default 1 (single-use).",
         "machine": "Restrict to machine",
-        "machineHint": "Optional. Paste the host's <code>/etc/machine-id</code> contents to lock this enrollment token to that one host — useful for long-lived tokens, since a stolen token cannot be replayed elsewhere. Leave empty for short-lived tokens you don't plan to reuse.",
+        "machineHint": "Optional. Paste the host's <code>/etc/machine-id</code> contents (on other systems, the machine ID on its page), and agents on other hosts are refused. This prevents mistakes; it does not stop someone who stole the token.",
         "machineExample": "machine-id (optional)",
         "installHint": "`curl ... | sh` bootstrap that issues a fresh enrollment token on every fetch. One-shot by default; raise max uses for a reusable fleet install link."
     },

@@ -52,7 +52,7 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 		})
 	case "bulk_install_plugin":
 		_, err = f.svc.BulkInstallPlugin.Do(ctx, c, &BulkInstallPluginRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{h.AgentID}}, Source: "inline",
+			Project: "A", Agents: []string{h.AgentID}, Source: "inline",
 			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
 		})
 	case "plugin_upgrade_preview":
@@ -67,7 +67,7 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 		})
 	case "bulk_upgrade_plugin":
 		_, err = f.svc.BulkUpgradePlugin.Do(ctx, c, &BulkUpgradePluginRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{h.AgentID}}, PluginID: "p", Version: "1.0.0",
+			Project: "A", Agents: []string{h.AgentID}, PluginID: "p", Version: "1.0.0",
 			Resolve: func(context.Context) (*PluginBuild, error) { return nil, errNoBuild },
 		})
 	case "plugin_updates":
@@ -154,7 +154,7 @@ func TestPluginScanOperationsCustomRolePerPermission(t *testing.T) {
 		if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
 			t.Fatal(err)
 		}
-		c := &Caller{Principal: authz.Principal{UserID: u.ID, Username: slug, Role: user.RoleViewer}, Origin: OriginREST}
+		c := &Caller{UserID: u.ID, Username: slug, Role: user.RoleViewer, Origin: OriginREST}
 		for _, op := range pluginScanOps {
 			action := specAction(f.svc, op)
 			exp := action == authz.Authenticated || (action == perm && op != "refresh_marketplace")
@@ -215,14 +215,14 @@ func TestSecurityScanPersistsAndAudits(t *testing.T) {
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 
-	res, err := f.svc.SecurityScan.Do(ctx, f.callers["operator"], &SecurityScanRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+	res, err := f.svc.SecurityScan.Do(ctx, f.callers["operator"], &SecurityScanRequest{Project: "A", HostID: f.dbA.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if res.Scan.HostID != f.dbA.ID || res.Scan.ProjectID != "A" || len(res.Findings) != 1 {
 		t.Fatalf("scan rows: %+v, %d findings", res.Scan, len(res.Findings))
 	}
-	got, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+	got, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{Project: "A", HostID: f.dbA.ID})
 	if err != nil || got.Scan.ID != res.Scan.ID {
 		t.Fatalf("latest scan: %v, %+v", err, got)
 	}
@@ -231,13 +231,13 @@ func TestSecurityScanPersistsAndAudits(t *testing.T) {
 		t.Fatalf("findings of A: %v, %+v", err, page)
 	}
 
-	other, err := f.svc.SecurityScan.Do(ctx, f.callers["global-admin"], &SecurityScanRequest{HostTarget: HostTarget{Project: "B", HostID: f.dbB.ID}})
+	other, err := f.svc.SecurityScan.Do(ctx, f.callers["global-admin"], &SecurityScanRequest{Project: "B", HostID: f.dbB.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The scan of B's host, asked for by id through A's host.
 	_, err = f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{
-		HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}, ScanID: other.Scan.ID,
+		Project: "A", HostID: f.dbA.ID, ScanID: other.Scan.ID,
 	})
 	if KindOf(err) != apierror.CodeNotFound || err.Error() != "host has never been scanned" {
 		t.Fatalf("scan of another host by id: %v, want not found", err)

@@ -1,7 +1,7 @@
 import type { DiskArray, DiskHealth, HardwarePart, HostCPU, PCIDevice, USBDevice } from "@/lib/api";
 import { t, type TextKey, word } from "@/i18n";
 
-// The rules about kernel modules, disks and arrays in internal/hardware/rules.go:
+// The rules about kernel modules, disks and arrays in internal/hostfacts/hardware/rules.go:
 // the rows of their tables have these flags.
 export const MODULE_FLAGS: Record<string, TextKey> = { module_unsigned: "system:hardware.flags.unsigned" };
 export const DISK_FLAGS: Record<string, TextKey> = {

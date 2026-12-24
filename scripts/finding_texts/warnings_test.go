@@ -19,7 +19,7 @@ var (
 // whose code comes with the same string at every place. The web UI shows the
 // others as they are sent.
 func warningTexts(t *testing.T, into texts) {
-	files, err := filepath.Glob(root + "examples/plugins/*/*/src/*.rs")
+	files, err := filepath.Glob(root + "plugins/*/*/src/*.rs")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no sources of plugins: %v", err)
 	}

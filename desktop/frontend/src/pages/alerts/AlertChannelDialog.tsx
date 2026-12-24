@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -9,7 +9,8 @@ import { Alert } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { type AlertChannel, type AlertChannelFields, type AlertChannels, type ChannelEvent, type ChannelKind, createAlertChannel, updateAlertChannel } from "@/lib/api";
 
-import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, eventLabel } from "./kinds";
+import MessageExample from "./MessageExample";
+import { CHANNEL_EVENTS, CHANNEL_KINDS, type ChannelSetting, HOST_DETAILS, eventLabel } from "./kinds";
 import { t, useT } from "@/i18n";
 
 const kindOptions = () => Object.entries(CHANNEL_KINDS).map(([value, { label }]) => ({ value, label }));
@@ -18,8 +19,12 @@ type Values = Record<string, string | null>;
 
 // known are the values that can be edited in place.
 function known(channel: AlertChannel | null): Values {
-    const shown = channel ? CHANNEL_KINDS[channel.kind].settings.filter((s) => s.shown) : [];
-    return Object.fromEntries(shown.map((s) => [s.name, channel?.target ?? ""]));
+    if (!channel) return {};
+    const { settings } = CHANNEL_KINDS[channel.kind];
+    return Object.fromEntries([
+        ...settings.filter((s) => s.shown).map((s) => [s.name, channel.target]),
+        ...settings.filter((s) => s.onOff && channel.settings.includes(s.name)).map((s) => [s.name, "true"]),
+    ]);
 }
 
 // given is what to send of the settings of a kind: what was typed, and ""
@@ -69,6 +74,7 @@ export default function AlertChannelDialog({
     const [hostEvents, setHostEvents] = useState(start.host_events);
     const [events, setEvents] = useState<readonly ChannelEvent[]>(start.events);
     const { settings } = CHANNEL_KINDS[kind];
+    const set = (setting: string, value: string | null) => setValues((v) => ({ ...v, [setting]: value }));
     const unavailable = (!channel && unavailableKinds?.[kind]) || undefined;
 
     async function save() {
@@ -111,17 +117,15 @@ export default function AlertChannelDialog({
             <Field label={t("alerts:column.name")} required>
                 <Input value={name} maxLength={100} placeholder={t("alerts:channel.nameExample")} onChange={(e) => setName(e.target.value)} />
             </Field>
-            {settings.map((s) => (
-                <Setting
-                    key={s.name}
-                    setting={s}
-                    channel={channel}
-                    value={values[s.name]}
-                    onChange={(value) => setValues((v) => ({ ...v, [s.name]: value }))}
-                />
+            {settings.filter((s) => !s.onOff).map((s) => (
+                <Setting key={s.name} setting={s} channel={channel} value={values[s.name]} onChange={(value) => set(s.name, value)} />
             ))}
             <HostEvents checked={hostEvents} onChange={setHostEvents} serverBot={serverBot} />
             <OtherEvents chosen={events} onChange={setEvents} />
+            {settings.filter((s) => s.onOff).map((s) => (
+                <Switchable key={s.name} label={s.label} hint={t(s.hint)} checked={!!values[s.name]} onChange={(on) => set(s.name, on ? "true" : null)} />
+            ))}
+            {kind === "json" && <MessageExample hostEvents={hostEvents} events={events} details={!!values[HOST_DETAILS]} />}
         </FormDialog>
     );
 }
@@ -148,19 +152,25 @@ function KindNotes({ kind, unavailable }: { kind: ChannelKind; unavailable?: str
     );
 }
 
-function HostEvents({ serverBot, ...box }: { checked: boolean; onChange: (checked: boolean) => void; serverBot?: boolean }) {
-    const t = useT();
+interface Box {
+    checked: boolean;
+    onChange: (checked: boolean) => void;
+}
+
+function Switchable({ label, hint, ...box }: Box & { label: string; hint: ReactNode }) {
     return (
         <div className="grid gap-1">
-            <CheckboxLabel {...box}>{t("alerts:channel.hostEvents")}</CheckboxLabel>
-            <p className="text-xs text-text-muted">
-                {t("alerts:channel.hostEventsHint")}
-                {serverBot && t("common:space") + t("alerts:channel.serverBot")}
-            </p>
+            <CheckboxLabel {...box}>{label}</CheckboxLabel>
+            <p className="text-xs text-text-muted">{hint}</p>
         </div>
     );
 }
 
+function HostEvents({ serverBot, ...box }: Box & { serverBot?: boolean }) {
+    const t = useT();
+    const hint = t("alerts:channel.hostEventsHint") + (serverBot ? t("common:space") + t("alerts:channel.serverBot") : "");
+    return <Switchable label={t("alerts:channel.hostEvents")} hint={hint} {...box} />;
+}
 
 function OtherEvents({ chosen, onChange }: { chosen: readonly ChannelEvent[]; onChange: (events: readonly ChannelEvent[]) => void }) {
     const t = useT();

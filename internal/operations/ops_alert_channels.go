@@ -140,7 +140,9 @@ type AlertChannelFields struct {
 	Events *[]string `json:"events,omitempty" enums:"host.pending,host.approved,bulk_task.ended,terminal.opened,plugin.installed,plugin.upgraded,enrollment_token.created,inspection.ended"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
-	// and the bot's signing secret. telegram has bot_token, chat_id and
+	// and the bot's signing secret. json may have host_details, "true" for
+	// messages with the addresses, tags and system of their hosts, which also
+	// needs hosts:read. telegram has bot_token, chat_id and
 	// optionally topic_id, ntfy topic and optionally token, gotify token,
 	// bark device_key, and email recipients, separated by commas. In a
 	// change "" removes one, and those that are absent stay.
@@ -347,6 +349,9 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
+	if v, ok := f.Settings[alerts.SettingHostDetails]; ok {
+		c.setMeta(alerts.SettingHostDetails, v != "")
+	}
 }
 
 // without returns what of list is not in other.
@@ -354,9 +359,26 @@ func without(list, other []string) []string {
 	return slices.DeleteFunc(slices.Clone(list), func(v string) bool { return slices.Contains(other, v) })
 }
 
-// applyEvents sets the events w is told of. Who adds one has to be allowed
-// to read where it comes from.
+// mayTell refuses a caller who may not read what a channel is to be told.
+func (s *Service) mayTell(ctx context.Context, c *Call, needs authz.Action, what string) error {
+	ok, err := s.authz.Can(ctx, &c.Caller.Principal, needs, c.Resource)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
+	}
+	if !ok {
+		return Errorf(apierror.CodeForbidden, "missing %s, which %s needs", needs, what)
+	}
+	return nil
+}
+
+// applyEvents sets the events w is told of. Who adds one, or the details of
+// hosts, has to be allowed to read where it comes from.
 func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.Settings[alerts.SettingHostDetails] != "" && !slices.Contains(w.Settings, alerts.SettingHostDetails) {
+		if err := s.mayTell(ctx, c, authz.HostsRead, alerts.SettingHostDetails); err != nil {
+			return err
+		}
+	}
 	if f.Events == nil {
 		return nil
 	}
@@ -372,12 +394,8 @@ func (s *Service) applyEvents(ctx context.Context, c *Call, f *AlertChannelField
 		case storage.EventInspectionEnded: // it counts the results of every check
 			needs = authz.InventoryRead
 		}
-		ok, err := s.authz.Can(ctx, &c.Caller.Principal, needs, c.Resource)
-		if err != nil {
-			return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
-		}
-		if !ok {
-			return Errorf(apierror.CodeForbidden, "missing %s, which the event %s needs", needs, event)
+		if err := s.mayTell(ctx, c, needs, "the event "+event); err != nil {
+			return err
 		}
 	}
 	w.Events = chosen

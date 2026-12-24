@@ -40,17 +40,17 @@ func TestAlertChannels(t *testing.T) {
 		kind   string
 		fields AlertChannelFields
 	}{
-		"unknown kind": {"teams", AlertChannelFields{Name: ptr("x"), Settings: url(good)}},
+		"unknown kind": {"teams", AlertChannelFields{Name: new("x"), Settings: url(good)}},
 		"no name":      {"slack", AlertChannelFields{Settings: url(good)}},
-		"no url":       {"slack", AlertChannelFields{Name: ptr("x")}},
-		"internal":     {"slack", AlertChannelFields{Name: ptr("x"), Settings: url("https://10.0.0.1/")}},
-		"slack key":    {"slack", AlertChannelFields{Name: ptr("x"), Settings: map[string]string{"url": good, "signing_key": "k"}}},
+		"no url":       {"slack", AlertChannelFields{Name: new("x")}},
+		"internal":     {"slack", AlertChannelFields{Name: new("x"), Settings: url("https://10.0.0.1/")}},
+		"slack key":    {"slack", AlertChannelFields{Name: new("x"), Settings: map[string]string{"url": good, "signing_key": "k"}}},
 	} {
 		if v, err := create(bad.kind, bad.fields); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %+v, %v", name, v, err)
 		}
 	}
-	ch, err := create("json", AlertChannelFields{Name: ptr(" Pager "), Settings: map[string]string{"url": " " + good, "signing_key": "the-signing-key"}})
+	ch, err := create("json", AlertChannelFields{Name: new(" Pager "), Settings: map[string]string{"url": " " + good, "signing_key": "the-signing-key"}})
 	if err != nil || ch.Name != "Pager" || !ch.Enabled || strings.Join(ch.Settings, " ") != "signing_key url" || ch.Target != strings.TrimPrefix(srv.URL, "http://") || ch.UpdatedByName != "a-admin" {
 		t.Fatalf("created %+v, %v", ch, err)
 	}
@@ -71,7 +71,7 @@ func TestAlertChannels(t *testing.T) {
 		return s
 	}
 	// What a change leaves out stays.
-	if v := update(AlertChannelFields{Name: ptr("On call")}); v.Name != "On call" || len(v.Settings) != 2 || !maps.Equal(settings(), storage.ChannelSettings{"url": good, "signing_key": "the-signing-key"}) {
+	if v := update(AlertChannelFields{Name: new("On call")}); v.Name != "On call" || len(v.Settings) != 2 || !maps.Equal(settings(), storage.ChannelSettings{"url": good, "signing_key": "the-signing-key"}) {
 		t.Fatalf("renamed %+v", v)
 	}
 
@@ -81,7 +81,7 @@ func TestAlertChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	route := func(ids ...string) (*AlertRuleView, error) {
-		return f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, AlertRuleFields: AlertRuleFields{ChannelIDs: &ids}})
+		return f.svc.UpdateAlertRule.Do(ctx, admin, &UpdateAlertRuleRequest{Project: "A", ID: rules.Rules[0].ID, ChannelIDs: &ids})
 	}
 	if v, err := route(ch.ID, ch.ID); err != nil || len(v.Channels) != 1 || v.Channels[0].Name != "On call" {
 		t.Fatalf("rule %+v, %v", v, err)
@@ -139,7 +139,7 @@ func TestAlertChannels(t *testing.T) {
 
 	// Host events are not for a channel to where the server's own bot sends.
 	f.svc.channels.ServerBot = good
-	hostEvents := AlertChannelFields{Name: ptr("Hosts"), HostEvents: ptr(true)}
+	hostEvents := AlertChannelFields{Name: new("Hosts"), HostEvents: new(true)}
 	if v, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: hostEvents}); KindOf(err) != apierror.CodeInvalidArgument || strings.Contains(err.Error(), "token") {
 		t.Fatalf("told twice: %+v, %v", v, err)
 	}
@@ -147,13 +147,13 @@ func TestAlertChannels(t *testing.T) {
 	if v := update(hostEvents); !v.HostEvents {
 		t.Fatalf("host events %+v", v)
 	}
-	if v := update(AlertChannelFields{Name: ptr("On call")}); !v.HostEvents {
+	if v := update(AlertChannelFields{Name: new("On call")}); !v.HostEvents {
 		t.Fatalf("renaming turned host events off: %+v", v)
 	}
 	if v := update(AlertChannelFields{Events: &[]string{storage.EventTerminalOpened, storage.EventInspectionEnded}}); len(v.Events) != 2 {
 		t.Fatalf("events %+v", v)
 	}
-	if v := update(AlertChannelFields{Name: ptr("On call")}); len(v.Events) != 2 {
+	if v := update(AlertChannelFields{Name: new("On call")}); len(v.Events) != 2 {
 		t.Fatalf("renaming turned events off: %+v", v)
 	}
 	test := func() *AlertChannelTest {
@@ -171,18 +171,18 @@ func TestAlertChannels(t *testing.T) {
 	if v := test(); !v.OK {
 		t.Fatalf("test %+v", v)
 	}
-	if v := update(AlertChannelFields{Settings: map[string]string{"signing_key": ""}, Enabled: ptr(false)}); len(v.Settings) != 1 || v.Enabled || settings()["url"] != good || v.Target != ch.Target {
+	if v := update(AlertChannelFields{Settings: map[string]string{"signing_key": ""}, Enabled: new(false)}); len(v.Settings) != 1 || v.Enabled || settings()["url"] != good || v.Target != ch.Target {
 		t.Fatalf("turned off %+v", v)
 	}
 	if v, err := f.svc.GetAlert.Do(ctx, admin, &AlertRequest{Project: "A", ID: ids[storage.AlertHostOffline]}); err != nil || v.Deliveries != nil {
 		t.Fatalf("an alert that was not sent: %+v, %v", v, err)
 	}
 	for range MaxAlertChannels - 1 {
-		if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); err != nil {
+		if _, err := create("slack", AlertChannelFields{Name: new("x"), Settings: url(good)}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := create("slack", AlertChannelFields{Name: ptr("x"), Settings: url(good)}); KindOf(err) != apierror.CodeConflict {
+	if _, err := create("slack", AlertChannelFields{Name: new("x"), Settings: url(good)}); KindOf(err) != apierror.CodeConflict {
 		t.Fatalf("one channel too many: %v", err)
 	}
 	if _, err := f.svc.DeleteAlertChannel.Do(ctx, admin, &AlertChannelRequest{Project: "A", ID: ch.ID}); err != nil {
@@ -229,7 +229,7 @@ func TestEmailChannels(t *testing.T) {
 	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
 	to := func(list string) map[string]string { return map[string]string{"recipients": list} }
 	create := func() (*AlertChannelView, error) {
-		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "email", AlertChannelFields: AlertChannelFields{Name: ptr("Mail"), Settings: to("a@example.com b@example.com")}})
+		return f.svc.CreateAlertChannel.Do(ctx, admin, &CreateAlertChannelRequest{Project: "A", Kind: "email", Name: new("Mail"), Settings: to("a@example.com b@example.com")})
 	}
 	unavailable := func() string {
 		page, err := f.svc.ListAlertChannels.Do(ctx, admin, &ListAlertChannelsRequest{Project: "A"})
@@ -246,7 +246,7 @@ func TestEmailChannels(t *testing.T) {
 	if err != nil || ch.Target != "a@example.com, b@example.com" || unavailable() != "" {
 		t.Fatalf("%+v, %v", ch, err)
 	}
-	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: to("b@example.com, c@example.com")}}); err != nil {
+	if _, err := f.svc.UpdateAlertChannel.Do(ctx, admin, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, Settings: to("b@example.com, c@example.com")}); err != nil {
 		t.Fatal(err)
 	}
 	rec.Close()

@@ -387,8 +387,7 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 // mayRead says whether the caller holds action in the call's project.
 func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
 	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
-	var denied *authz.Denied
-	if errors.As(err, &denied) {
+	if _, ok := errors.AsType[*authz.Denied](err); ok {
 		return false, nil
 	}
 	if err != nil {

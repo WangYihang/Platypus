@@ -25,8 +25,8 @@ func TestHostAudits(t *testing.T) {
 		{Type: "tls_key", Name: "/etc/ssl/private/a_b.key", Item: struct{}{}},
 	}
 	finding := func(id string) []*storage.AuditFinding {
-		return []*storage.AuditFinding{{Confidence: "high", SecurityFinding: storage.SecurityFinding{
-			FindingID: id, CheckID: id, Category: "c", Severity: "high", Title: "t", Evidence: "e"}}}
+		return []*storage.AuditFinding{{Confidence: "high",
+			FindingID: id, CheckID: id, Category: "c", Severity: "high", Title: "t", Evidence: "e"}}
 	}
 	save := func(r *storage.HostAuditsRepo, hash string, at int64, items []*storage.AuditItem, findings []*storage.AuditFinding) *storage.HostSnapshot {
 		t.Helper()

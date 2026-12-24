@@ -50,7 +50,7 @@ func TestInventoryChanges(t *testing.T) {
 		secret, backup bool
 	}{"operator": {inventory.RedactNone, true, true}, "viewer": {inventory.RedactAll, false, false}} {
 		c := *f.callers[role]
-		page, err := f.svc.ListHostChanges.Do(ctx, &c, &HostChangesRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		page, err := f.svc.ListHostChanges.Do(ctx, &c, &HostChangesRequest{Host: f.dbA.ID})
 		if err != nil || len(page.Changes) != 2 || page.SinceUnix["autostart"] != 100 {
 			t.Fatalf("%s: %+v, %v", role, page, err)
 		}
@@ -91,11 +91,11 @@ func TestInventoryChanges(t *testing.T) {
 			t.Errorf("%s: %+v, %v; want %d", name, page, err, tc.want)
 		}
 	}
-	first, err := f.svc.ListInventoryChanges.Do(ctx, f.callers["viewer"], &ProjectChangesRequest{Project: "A", ListPage: ListPage{Limit: "1"}})
+	first, err := f.svc.ListInventoryChanges.Do(ctx, f.callers["viewer"], &ProjectChangesRequest{Project: "A", Limit: "1"})
 	if err != nil || len(first.Changes) != 1 || first.NextCursor == "" {
 		t.Fatalf("%+v, %v", first, err)
 	}
-	second, err := f.svc.ListInventoryChanges.Do(ctx, f.callers["viewer"], &ProjectChangesRequest{Project: "A", ListPage: ListPage{Limit: "1", Cursor: first.NextCursor}})
+	second, err := f.svc.ListInventoryChanges.Do(ctx, f.callers["viewer"], &ProjectChangesRequest{Project: "A", Limit: "1", Cursor: first.NextCursor})
 	if err != nil || len(second.Changes) != 1 || second.NextCursor != "" || second.Changes[0].ID == first.Changes[0].ID {
 		t.Fatalf("%+v, %v", second, err)
 	}

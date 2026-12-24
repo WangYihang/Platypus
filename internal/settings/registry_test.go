@@ -165,12 +165,14 @@ func TestRegistry_DescribeAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DescribeAll: %v", err)
 	}
-	if len(descs) != 40 {
-		t.Fatalf("len = %d, want 40", len(descs))
-	}
-
 	byKey := map[string]settings.SettingDescriptor{}
 	for _, d := range descs {
+		if _, twice := byKey[d.Key]; twice {
+			t.Errorf("%s is described twice", d.Key)
+		}
+		if d.Type == "" || d.Section == "" || d.Label == "" || d.Description == "" || d.DefaultValue == nil {
+			t.Errorf("%s is not described in full: %+v", d.Key, d)
+		}
 		byKey[d.Key] = d
 	}
 

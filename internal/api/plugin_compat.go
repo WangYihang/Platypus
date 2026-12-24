@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -116,10 +117,8 @@ func (g *pluginGate) clear(ctx context.Context, agentID, pluginID string) {
 	if g.blocks == nil || !g.existing[pluginID] {
 		return
 	}
-	for _, id := range g.toClear {
-		if id == pluginID {
-			return
-		}
+	if slices.Contains(g.toClear, pluginID) {
+		return
 	}
 	g.toClear = append(g.toClear, pluginID)
 }

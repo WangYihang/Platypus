@@ -91,28 +91,6 @@ func TestConfigAudit_ListAuditors(t *testing.T) {
 	}
 }
 
-// TestConfigAudit_BridgeFillsTimingMetadata: a no-filter audit
-// returns StartedAtUnix populated by the bridge wrap (wasm can't
-// read clocks) plus one AuditorResult per registered auditor.
-func TestConfigAudit_BridgeFillsTimingMetadata(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("v3 auditors read /home + /etc + /proc — linux-only")
-	}
-	reg := installSysConfigAudit(t)
-
-	resp := bridge.ConfigAudit(reg)(context.Background(),
-		&v2pb.ConfigAuditRequest{})
-	if resp.GetError() != "" {
-		t.Fatalf("config_audit error: %s", resp.GetError())
-	}
-	if resp.GetStartedAtUnix() == 0 {
-		t.Errorf("started_at_unix not populated by bridge")
-	}
-	if len(resp.GetAuditors()) == 0 {
-		t.Errorf("audit returned zero AuditorResults")
-	}
-}
-
 // TestConfigAudit_FiltersByAuditorIDs: each documented v3 auditor id
 // can be selected individually and the audit returns exactly one
 // AuditorResult for it. Loops over the catalog so adding a new
@@ -159,6 +137,10 @@ func TestConfigAudit_FiltersByCategory(t *testing.T) {
 		&v2pb.ConfigAuditRequest{Categories: []string{"shell"}})
 	if resp.GetError() != "" {
 		t.Fatalf("config_audit error: %s", resp.GetError())
+	}
+	// A plugin cannot read a clock, so the agent fills this in.
+	if resp.GetStartedAtUnix() == 0 {
+		t.Error("no time of the start")
 	}
 	if len(resp.GetAuditors()) == 0 {
 		t.Fatal("shell category returned no AuditorResults")

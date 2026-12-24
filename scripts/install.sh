@@ -2,7 +2,7 @@
 # Install platypus-server from the official GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
-#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.0.0-rc.1 sh       # a given release
+#   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.0.0-rc.2 sh       # a given release
 #   curl -fsSL …/install.sh | sh -s -- --service                     # then run it under systemd
 #
 # It downloads platypus-server_<os>_<arch> and checksums.txt, checks the

@@ -532,7 +532,7 @@ func (b *BulkTasks) endRow(t *storage.BulkTask) activity.Input {
 // taskCreator is who created t, for activity rows: it says nothing of
 // what they may do now (storedCaller does).
 func taskCreator(t *storage.BulkTask) *Caller {
-	return &Caller{Principal: authz.Principal{UserID: t.CreatedBy, TokenID: t.TokenID, Token: t.TokenID != ""}}
+	return &Caller{UserID: t.CreatedBy, TokenID: t.TokenID, Token: t.TokenID != ""}
 }
 
 // wait returns once task id ended, on whichever replica, or ctx is

@@ -183,7 +183,7 @@ func TestEnrollmentTokens_TryConsume_Concurrent(t *testing.T) {
 	errs := make([]error, N)
 	start := make(chan struct{})
 
-	for i := 0; i < N; i++ {
+	for i := range N {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
@@ -259,7 +259,7 @@ func TestEnrollmentTokens_Unlimited(t *testing.T) {
 	if st := got.Status(time.Now().Add(100 * 365 * 24 * time.Hour)); st != storage.EnrollmentStatusPending {
 		t.Fatalf("Status far future = %q; want pending", st)
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		consumed, outcome, err := db.EnrollmentTokens().TryConsume(
 			ctx, tok.TokenID, secret, "", time.Now().Add(time.Duration(i)*time.Hour))
 		if err != nil {

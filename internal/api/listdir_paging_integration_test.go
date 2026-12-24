@@ -20,11 +20,11 @@ import (
 )
 
 // sourceBuiltSysFilesRead installs the sys-files-read built from
-// examples/plugins/system/sys-files-read (or $CARGO_TARGET_DIR) into a
+// plugins/system/sys-files-read (or $CARGO_TARGET_DIR) into a
 // fresh agent plugin registry. Skipped when that build is absent.
 func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	t.Helper()
-	src := filepath.Join("..", "..", "examples", "plugins", "system", "sys-files-read")
+	src := filepath.Join("..", "..", "plugins", "system", "sys-files-read")
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d
@@ -95,7 +95,7 @@ func TestListDirPaging_ServerAgent25k(t *testing.T) {
 
 	const n = 25_000
 	dir := t.TempDir()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("f%05d", i)))
 		if err != nil {
 			t.Fatal(err)
@@ -171,7 +171,7 @@ func TestListDirBrowse_ServerAgent(t *testing.T) {
 	reg := sourceBuiltSysFilesRead(t)
 	const n = 1_234
 	dir := t.TempDir()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("f%d", i)))
 		if err != nil {
 			t.Fatal(err)

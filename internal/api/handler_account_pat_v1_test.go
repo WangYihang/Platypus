@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,7 +202,7 @@ func TestAccountPAT_List_OnlyOwnTokens(t *testing.T) {
 	_, aliceSess := patSeedUser(t, db, "alice", user.RoleOperator)
 	_, bobSess := patSeedUser(t, db, "bob", user.RoleOperator)
 
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		w := patReq(t, r, "POST", "/api/v1/account/pat", aliceSess, map[string]any{
 			"name": "alice-token",
 		})
@@ -331,10 +332,5 @@ func TestAccountPAT_PlaintextWorksAsBearer(t *testing.T) {
 }
 
 func contains(haystack []string, needle string) bool {
-	for _, s := range haystack {
-		if s == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }

@@ -20,7 +20,7 @@ func TestCAPool_ParsesConstantAcrossConnects(t *testing.T) {
 	pool := NewCAPool(db)
 	ctx := context.Background()
 
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		if _, err := pool.Project(ctx, proj.ID); err != nil {
 			t.Fatalf("Project #%d: %v", i, err)
 		}
@@ -133,7 +133,7 @@ func TestReconcileWithCatalog_NoManifestReadsPerConnect(t *testing.T) {
 		"com.example.two":       "1.0.0",
 	}
 	specs := specsOf("com.example.one", "com.example.two")
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		sess := &fakeSession{installedVersions: installed}
 		g := newPluginGate(ctx, db, agentID)
 		g.catalog = cat

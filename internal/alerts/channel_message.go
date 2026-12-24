@@ -21,7 +21,8 @@ type message struct {
 	total    map[string]int
 	hosts    []storage.NoticedHost
 	hostsAll storage.HostCounts
-	events   []storage.ChannelEvent // all of them
+	events   []storage.ChannelEvent  // all of them
+	details  map[string]*HostDetails // by host, nil when the channel does not want them
 	now      time.Time
 }
 
@@ -194,6 +195,8 @@ type jsonHost struct {
 	// ChangedAt is set when its state is another one by now.
 	ChangedAt *time.Time `json:"changed_at,omitempty"`
 	URL       string     `json:"url"`
+	// Details are absent unless the channel wants them.
+	Details *HostDetails `json:"details,omitempty"`
 }
 
 // jsonVersion is raised when a field goes away or means something else,
@@ -243,10 +246,17 @@ func (m message) json() jsonBody {
 		b.Event = "events"
 	}
 	for _, e := range m.events {
-		b.Events = append(b.Events, jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.web + eventPath(e), EventData: e.EventData})
+		v := jsonEvent{ID: e.ID, Event: e.Event, At: time.UnixMilli(e.At).UTC(), URL: m.web + eventPath(e), EventData: e.EventData}
+		if e.Host != nil {
+			v.Host = &jsonEventHost{EventHost: *e.Host}
+			if aboutNewHost(e) {
+				v.Host.Details = m.details[e.Host.ID]
+			}
+		}
+		b.Events = append(b.Events, v)
 	}
 	for _, h := range m.hosts {
-		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.web + "/hosts/" + url.PathEscape(h.ID)}
+		v := jsonHost{Event: hostEvent(h), ID: h.ID, Name: h.Name, Since: time.UnixMilli(h.At).UTC(), URL: m.web + "/hosts/" + url.PathEscape(h.ID), Details: m.details[h.ID]}
 		if h.ChangedAt > 0 {
 			at := time.UnixMilli(h.ChangedAt).UTC()
 			v.ChangedAt = &at

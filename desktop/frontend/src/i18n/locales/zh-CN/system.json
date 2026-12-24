@@ -71,6 +71,10 @@
             "gaps": "未采集到",
             "gapsBelow": "未采集到："
         },
+        "notGranted": {
+            "title": "插件缺少权限",
+            "why": "{{plugin}} 在这台主机上没有这些权限：{{missing}}。需要这些权限的数据这里没有，或者是旧的。请重新安装插件并授予权限。"
+        },
         "noCollector": {
             "title": "{{kind}}：这台主机上没有插件采集",
             "open": "打开插件页",

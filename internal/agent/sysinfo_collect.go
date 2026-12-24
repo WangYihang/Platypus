@@ -359,7 +359,7 @@ func detectDefaultGateway() string {
 			continue
 		}
 		var b [4]byte
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			v := uint8(0)
 			_, err := fmt.Sscanf(gw[i*2:i*2+2], "%x", &v)
 			if err != nil {
@@ -421,7 +421,7 @@ func detectPublicIPs(ctx context.Context) (v4, v6 string) {
 	go probe("v4")
 	go probe("v6")
 
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		r := <-out
 		switch r.family {
 		case "v4":

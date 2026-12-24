@@ -14,7 +14,7 @@
 # plugins. Arguments after `--` narrow a verb to some of its scopes,
 # the same way for every verb:
 #
-#   rust     plugin crates under examples/plugins (wasm32 + cargo test)
+#   rust     plugin crates under plugins and examples/plugins (wasm32 + cargo test)
 #   go       server, agent and CLI (the root Go module)
 #   desktop  the desktop Go module (desktop/)
 #   ts       the React frontend (desktop/frontend)
@@ -58,7 +58,7 @@ vars:
   # A field without omitempty is always in an answer, so it is required.
   # What a request may leave out has omitempty, and what can be null has
   # extensions:"x-nullable".
-  SWAG_INIT: '{{.SWAG}} init --generalInfo cmd/platypus-server/main.go --parseDependency --parseInternal --requiredByDefault --outputTypes json,yaml'
+  SWAG_INIT: '{{.SWAG}} init --generalInfo internal/cmd/server/main.go --parseDependency --parseInternal --requiredByDefault --outputTypes json,yaml'
   API_TYPES: desktop/frontend/src/lib/api/schema.gen.ts
 
   # Keep in step with the wails/v2 require in desktop/go.mod and with
@@ -171,6 +171,7 @@ tasks:
                  variants (object store, multi-replica and rolling-upgrade
                  tests) need PLATYPUS_TEST_S3_URL or a MinIO container the
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
+        go-merge, go-nightly  the two parts of `go`, see test:merge
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
         python   the Python client (sdk/python), with a server and an agent built
@@ -181,7 +182,7 @@ tasks:
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go desktop ts python s3 postgres
+      ALL: rust go go-merge go-nightly desktop ts python s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
@@ -191,9 +192,60 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   test:quick:
-    desc: 'The tests for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
+    desc: 'Tier 1, for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
     cmds:
       - scripts/test-quick.sh {{.CLI_ARGS}}
+
+  # The tiers and what is in each: "Which tests run when" in CONTRIBUTING.md.
+  test:merge:
+    desc: 'Tier 2, before a merge: all that protects behaviour, under 10 minutes on each of two machines  [-- server web]'
+    vars:
+      ALL: server web
+      SCOPES: '{{.ARGS | default "server web"}}'
+      BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
+    preconditions: *scopes
+    cmds:
+      - for: { var: ALL }
+        task: '_merge:{{.ITEM}}'
+        if: '{{has .ITEM (splitList " " .SCOPES)}}'
+
+  test:nightly:
+    desc: 'Tier 3, every night and before a release: large data, this machine, every platform, fuzzing'
+    # Playwright and its Chromium, for the languages of the website.
+    deps: [e2e:deps]
+    cmds:
+      - scripts/test-nightly.sh
+
+  _merge:server:
+    internal: true
+    preconditions:
+      - sh: docker info >/dev/null 2>&1 || { [ -n "${PLATYPUS_TEST_POSTGRES_URL:-}" ] && [ -n "${PLATYPUS_TEST_S3_URL:-}" ]; }
+        msg: 'needs docker, or PLATYPUS_TEST_POSTGRES_URL and PLATYPUS_TEST_S3_URL'
+    cmds:
+      - task: plugins:changes
+        vars: { CLI_ARGS: '' }
+      - task: _lint:go
+      - task: _lint:desktop
+      - task: _lint:complexity
+      # One 32-bit system and one of each other kind; the night has all.
+      - task: build:targets
+        vars: { ARGS: 'linux/386 windows/amd64 darwin/arm64 freebsd/amd64' }
+      - task: _test:rust
+      - task: _test:desktop
+      - task: _test:go-merge
+      - task: _lint:python
+      - task: _test:python
+      - cd website && pnpm install --frozen-lockfile && pnpm test
+      - task: _lint:docs
+
+  _merge:web:
+    internal: true
+    cmds:
+      - task: _lint:ts
+      - task: _test:ts
+      - task: _desktop:bundle
+      - task: e2e:run
+        vars: { CLI_ARGS: '' }
 
   lint:
     desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
@@ -317,7 +369,7 @@ tasks:
   plugins:
     desc: 'Build plugins for wasm32, sign examples if PLATYPUS_PUBLISHER_KEY is set  [-- <crate>…]'
     summary: |
-      Builds each crate under examples/plugins/ and examples/plugins/system/
+      Builds each crate under examples/plugins/ and plugins/system/
       for wasm32-unknown-unknown (warnings are errors), skipping crates whose
       sources are unchanged. With PLATYPUS_PUBLISHER_KEY (a `platypus-cli plugin
       keygen` secret) the example plugins are then signed with build/platypus-cli.
@@ -325,7 +377,7 @@ tasks:
       `task plugins:stage` stages the system plugins into the server embed.
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
       PICK: '{{if not .ALL_CRATES}}{{.ARGS}}{{end}}'
       KNOWN: '{{range splitList "\n" .CRATES}}{{base (dir .)}} {{end}}'
       BAD: '{{range splitList " " .PICK}}{{if and . (not (has . (splitList " " $.KNOWN)))}}{{.}} {{end}}{{end}}'
@@ -353,14 +405,14 @@ tasks:
   plugins:stage:
     desc: Build the system plugins and stage them, signed, into the server embed
     summary: |
-      Builds every crate under examples/plugins/system/ for wasm32, then runs
+      Builds every crate under plugins/system/ for wasm32, then runs
       scripts/stage_system_plugins, which signs them with the system key at
       scripts/.system-signing.secret and stages them under
       internal/server/sysplugins/embedded/system-plugins/. Commit the result.
       It stops when the key is not there; `-- --new-key` makes one.
     vars:
       CRATES:
-        sh: ls -d examples/plugins/system/*/Cargo.toml
+        sh: ls -d plugins/system/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
@@ -1006,7 +1058,7 @@ tasks:
     internal: true
     label: 'plugin {{base .CRATE}}'
     dir: '{{.CRATE}}'
-    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
+    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
     env: { RUSTFLAGS: -D warnings, CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     cmds:
@@ -1077,7 +1129,7 @@ tasks:
       CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1089,6 +1141,25 @@ tasks:
   # it takes ~8 minutes on an idle 4-core machine (each test spins up a
   # fresh sqlite), and well over 10 when the machine is busy.
   _test:go:
+    internal: true
+    cmds:
+      - task: _go:prepare
+      - task: _go:merge
+      - task: _go:nightly
+
+  _test:go-merge:
+    internal: true
+    cmds:
+      - task: _go:prepare
+      - task: _go:merge
+
+  _test:go-nightly:
+    internal: true
+    cmds:
+      - task: _go:prepare
+      - task: _go:nightly
+
+  _go:prepare:
     internal: true
     cmds:
       # Some integration tests load the plugin wasm built from source and
@@ -1107,32 +1178,43 @@ tasks:
       # rolling-upgrade done-when tests (#438).
       - cmd: 'echo "WARNING: PLATYPUS_SKIP_S3=1 - the S3 tests (object store, multi-replica, rolling upgrade) are NOT running" >&2'
         if: '[ "${PLATYPUS_SKIP_S3:-}" = 1 ] && [ -z "${PLATYPUS_TEST_S3_URL:-}" ]'
-      - task: _go:suite
 
-  # The largest tests of internal/agent/plugin run beside everything else.
-  # In turn with the others, one core worked for minutes after the rest was
-  # done. What one part skips, the other runs.
-  _go:suite:
+  # Which Go tests wait for the night. Those of LARGE and TRANSFERS move a lot
+  # of data through a plugin and run without the race detector, which made them
+  # take minutes; smaller tests take the same paths with it. Those of MACHINE
+  # collect all there is on this computer. No test is in none of the runs.
+  _go:merge:
     internal: true
-    vars:
-      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestInventoryChanges_RealCollectors|TestFiles(Read|Write)_LargerThanPluginMemory)$
+    vars: &go-tests
+      TRANSFERS: TestFilesRead_LargerThanPluginMemory|TestFilesWrite_LargerThanPluginMemory
+      LARGE: TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory
+      MACHINE: TestInventoryChanges_RealCollectors|TestSysPkgAuditLinux_CollectedByServer
     deps:
       - task: _go:tests
-        vars: { SELECT: "-p 3 -skip '{{.LARGE}}'" }
+        vars: { SELECT: "{{.RACE}} {{.GO_COVER}} -skip '^({{.TRANSFERS}}|{{.LARGE}}|{{.MACHINE}})$'" }
       - task: _go:tests
-        vars: { SELECT: "-p 1 -run '{{.LARGE}}'", PACKAGES: ./internal/agent/plugin }
+        vars: { SELECT: "-run '^({{.TRANSFERS}})$'", PACKAGES: ./internal/agent/plugin }
+
+  _go:nightly:
+    internal: true
+    vars: *go-tests
+    deps:
+      - task: _go:tests
+        vars: { SELECT: "-run '^({{.LARGE}})$'", PACKAGES: ./internal/agent/plugin }
+      - task: _go:tests
+        vars: { SELECT: "{{.RACE}} -run '^({{.MACHINE}})$'", PACKAGES: ./internal/agent/plugin }
 
   _go:tests:
     internal: true
     cmds:
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
+      - '{{.GO}} test -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
 
   # `go test ./...` already runs the S3 variants (and fails without an
   # S3 service unless PLATYPUS_SKIP_S3=1); this scope runs only them.
   _test:s3:
     internal: true
     cmds:
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./internal/cmd/server/'
 
   # `go test ./...` already runs the storage suite on PostgreSQL alongside
   # SQLite (internal/storage/pgtest); this scope runs only the PostgreSQL
@@ -1143,7 +1225,7 @@ tasks:
       PLATYPUS_TEST_DB: postgres
     cmds:
       - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s ./internal/storage/...'
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run MigrateToPostgres ./internal/cmd/server/'
 
   _test:desktop:
     internal: true
@@ -1174,7 +1256,7 @@ tasks:
     env: { CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
@@ -1320,7 +1402,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1433,4 +1515,4 @@ tasks:
   _clean:rust:
     internal: true
     cmds:
-      - rm -rf examples/plugins/*/target examples/plugins/system/*/target examples/plugins/shared/*/target
+      - rm -rf examples/plugins/*/target plugins/system/*/target plugins/shared/*/target

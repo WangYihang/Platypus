@@ -35,7 +35,7 @@ func managerCaller(t *testing.T, f *fixture) *Caller {
 	if err := f.db.Projects().AddMember(ctx, "A", u.ID, "manager"); err != nil {
 		t.Fatal(err)
 	}
-	return &Caller{Principal: authz.Principal{UserID: u.ID, Username: "manager", Role: user.RoleViewer}, Origin: OriginREST}
+	return &Caller{UserID: u.ID, Username: "manager", Role: user.RoleViewer, Origin: OriginREST}
 }
 
 func memberRole(t *testing.T, f *fixture, uid string) user.Role {

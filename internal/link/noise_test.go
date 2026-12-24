@@ -377,7 +377,7 @@ func TestEnrollSeal_PurposeSeparation(t *testing.T) {
 }
 
 func TestStaticKeyFromEd25519_MatchesCertificateKey(t *testing.T) {
-	for i := 0; i < 8; i++ {
+	for range 8 {
 		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 		sk, err := StaticKeyFromEd25519(priv)
 		if err != nil {

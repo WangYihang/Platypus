@@ -51,7 +51,7 @@ func TestActivities_Cursor_ConsistencyAcrossPages(t *testing.T) {
 
 	now := time.Now().UTC()
 	const total = 25
-	for i := 0; i < total; i++ {
+	for i := range total {
 		if err := db.Activities().Record(ctx, &storage.Activity{
 			At:        now.Add(time.Duration(i) * time.Millisecond),
 			ProjectID: &pid,
@@ -279,7 +279,7 @@ func TestActivities_TimeRange(t *testing.T) {
 	pid := "proj-1"
 
 	base := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		if err := db.Activities().Record(ctx, &storage.Activity{
 			At:        base.Add(time.Duration(i) * time.Hour),
 			ProjectID: &pid,
@@ -321,7 +321,7 @@ func TestActivities_Count(t *testing.T) {
 	ctx := context.Background()
 	pid := "proj-1"
 
-	for i := 0; i < 7; i++ {
+	for range 7 {
 		_ = db.Activities().Record(ctx, &storage.Activity{
 			ProjectID: &pid,
 			Category:  storage.CategoryFile,

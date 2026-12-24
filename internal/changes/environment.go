@@ -27,7 +27,7 @@ const (
 // passing are variables of programs that differ with each login or start.
 var passing = func() map[string]bool {
 	out := map[string]bool{}
-	for _, name := range strings.Fields(`
+	for name := range strings.FieldsSeq(`
 		SSH_CONNECTION SSH_CLIENT SSH_TTY SSH_AUTH_SOCK SSH_AGENT_PID GPG_AGENT_INFO GPG_TTY
 		PWD OLDPWD SHLVL _ TERM COLUMNS LINES HOSTNAME WINDOWID TMUX TMUX_PANE STY WINDOW
 		XDG_SESSION_ID XDG_VTNR XDG_ACTIVATION_TOKEN DESKTOP_STARTUP_ID SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS
