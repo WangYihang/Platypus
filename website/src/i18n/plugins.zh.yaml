@@ -41,7 +41,7 @@ page:
   nothing: 无需安装。
   nothing_on: 在 {systems} 上无需安装。
   brings: 服务端内置此插件，并自动安装到所有适用的主机。
-  optional: 在 {systems} 上，服务端内置此插件，但不自动安装，可在主机的 Plugins 页面中添加。
+  optional: 在 {systems} 上，服务端内置此插件，但不自动安装，可在主机的“插件”页面中添加。
   others: "<strong>此插件由 {author} 编写，不属于 Platypus 项目。</strong>收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。"
   example: '<strong>此插件为示例。</strong>目前尚无官方插件市场。<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）介绍构建、用自有密钥签名和通过文件安装的方法。'
   may: 权限

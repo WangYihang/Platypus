@@ -7,7 +7,7 @@ h1: 快速开始
 lead: 按以下三个步骤安装服务端、创建管理员并添加主机。
 see: 预期结果
 look:
-  h: 演示环境
+  h: 本地演示
   p: 服务端和三台演示主机均在容器中运行，可用一条命令全部删除。
   link: 在容器中运行演示
 start:
@@ -42,14 +42,14 @@ admin:
   see: 自动登录，并显示名为 Default 的项目。
 host:
   h: 添加主机
-  enroll: 打开项目，进入 <strong>Hosts</strong> 页面，点击 <strong>Enroll agent</strong>，选择主机的系统，再点击 <strong>Generate</strong>。
+  enroll: 打开项目，进入<strong>主机</strong>页面，点击<strong>添加主机</strong>。在与主机系统对应的预设旁点击<strong>使用</strong>，再点击<strong>生成</strong>。未列出的系统请选择<strong>从头设置</strong>。
   run: 页面显示一条安装命令，请在要添加的主机上运行。该命令临时生成，仅在几分钟内有效且只能使用一次，因此本页不提供可复制的命令。主机必须能够访问服务端的 9443 端口。
-  see: 大约 10 秒后，主机出现在 <strong>Hosts</strong> 页面，等待批准。点击 <strong>1 pending</strong>，再点击 <strong>Approve</strong>，即可打开该主机的终端。
+  see: 大约 10 秒后，主机出现在<strong>主机</strong>页面的列表上方，状态为<strong>待批准</strong>。点击<strong>批准</strong>后，即可打开该主机的终端。
   own: "请只添加自有或已获授权管理的主机，并限制服务端的访问范围：控制服务端即可控制所有主机。"
   guest:
     h: 使用容器作为主机
     p: 没有合适的机器时，可在任意一台装有 Docker 的机器上使用容器作为主机。以下命令打开容器中的 shell，请在其中粘贴并运行服务端给出的安装命令。输入 <code>exit</code> 退出后，容器自动删除。
-    after: 如果安装命令中的地址是 <code>localhost</code>，容器无法连接，请先用 <code>--external-addr</code> 或环境变量 <code>PLATYPUS_EXTERNAL_ADDR</code> 将服务端的地址设为所在机器的 IP 地址。容器删除后，该主机仍保留在列表中，显示为离线；打开主机页面，点击右上角的 <strong>Archive host</strong> 即可将其移出列表。
+    after: 如果安装命令中的地址是 <code>localhost</code>，容器无法连接，请先用 <code>--external-addr</code> 或环境变量 <code>PLATYPUS_EXTERNAL_ADDR</code> 将服务端的地址设为所在机器的 IP 地址。容器删除后，该主机仍保留在列表中，显示为离线；打开主机页面，在右上角的<strong>更多操作</strong>（⋯）中选择<strong>归档主机…</strong>，即可将其移出列表。
 more:
   h: 详细说明和问题反馈
   items:

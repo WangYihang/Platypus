@@ -51,7 +51,7 @@ groups:
     small:
       - h: 安装
         p: 服务端是一个可执行文件，内置网页界面和数据库，也可用 Docker、Docker Compose 或 Helm 运行。
-        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">演示环境</a>、<a href="/download/">下载</a>'
+        more: '<a href="/zh/quickstart/">快速开始</a>、<a href="/try/">本地演示</a>、<a href="/download/">下载</a>'
       - h: 支持的系统
         p: agent 有 Linux、macOS 和 Windows 版，已在 {distributions} 个 Linux 发行版上测试。
         more: '<a href="/platforms/">各系统支持的功能</a>'

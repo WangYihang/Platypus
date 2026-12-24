@@ -18,7 +18,7 @@ programs:
     p: '服务端内置网页界面和数据库，只需安装一份，所有 agent 均连接到该服务端。后续步骤：<a href="/docs/install/#one-file">安装服务端</a>、<a href="/docs/install/#add-the-first-host">添加第一台主机</a>，或者<a href="/docs/upgrading/">升级</a>已有的服务端。'
   agent:
     h: Agent
-    p: '每台受管主机都需要运行 agent。在服务端的网页界面中点击 <strong>Enroll agent</strong> 可获得安装命令，该命令自动下载相应的文件。agent 的系统和处理器测试情况见<a href="/platforms/">兼容性</a>。'
+    p: '每台受管主机都需要运行 agent。在服务端的网页界面中点击<strong>添加主机</strong>可获得安装命令，该命令自动下载相应的文件。agent 的系统和处理器测试情况见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
     p: 'platypus-cli 用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0-rc.1 之后的版本还支持<a href="/docs/port-forwarding/">端口转发</a>：将本地电脑的端口转发到主机所在网络中的服务。'

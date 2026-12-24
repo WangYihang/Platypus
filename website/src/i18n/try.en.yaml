@@ -21,15 +21,15 @@ login:
   own: CPU, memory and disk show the figures of your own computer, because containers share them. Services and logs stay empty, as there is no systemd in these containers. For the same reason as below, root cannot do everything there either.
 look:
   h: What to look at
-  p: 'Click a host. Its files are at the top and a terminal opens below. The icons on the left lead to its other pages; point at one to see its name. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
+  p: 'Click a host to open its page. The list on the left leads to its other pages, and <strong>Open terminal</strong> opens a terminal below. web-1 plays the web server of a shop, db-1 its database and cache-1 its cache. Their mistakes, passwords, keys and names are all invented.'
   items:
-    - '<strong>Config</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
-    - '<strong>Config</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
-    - '<strong>Security</strong> on cache-1, after <strong>Run scan</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
-    - '<strong>Cron</strong> on web-1: a nightly backup with the database password in its command.'
-    - '<strong>Users</strong> on cache-1, tab <strong>Sudoers</strong>: the user deploy becomes root without a password.'
-    - '<strong>Security</strong> in the bar at the top: the results of <strong>Run scan</strong> on all hosts in one list.'
-  real: Two kinds of findings are not invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. The setgid programs on cache-1 come with the image of Ubuntu.
+    - '<strong>Config audit</strong> on web-1, after a click on <strong>Run audit</strong>: an API key in the shop’s <code>.env</code>, an SSH key that every user can read, and passwords in the shell history.'
+    - '<strong>Config audit</strong> on db-1, after <strong>Run audit</strong>: a PostgreSQL setting that lets other hosts in without a password.'
+    - '<strong>Findings</strong> on cache-1, after <strong>Re-run all</strong>: SSH accepts empty passwords, and every user can replace the programs in <code>/usr/local/bin</code>.'
+    - '<strong>Scheduled tasks</strong> on web-1: a nightly backup with the database password in its command.'
+    - '<strong>Findings</strong> on cache-1, in the row <code>autostart.sudo_all_without_password</code>: the user deploy becomes root without a password.'
+    - '<strong>Security</strong> in the bar at the top: the findings on all hosts in one list.'
+  real: Not every finding is invented. Those of the check sysctl.posture describe the kernel of your computer, or of the virtual machine that Docker Desktop runs. Others, such as network_security.no_firewall, describe the containers themselves.
 end:
   h: Remove it
   p: 'Run this in the same folder. It removes the containers, the networks and all data:'

@@ -1,10 +1,10 @@
 # /zh/try/ 的中文文字，键与 try.en.yaml 相同。英文改了以后，先改这里，再运行
 # "pnpm zh:done"。命令来自 docs/install.md，容器的设置见
 # deploy/compose/demo/compose.yaml。
-title: 演示环境，Platypus
+title: 本地演示，Platypus
 description: 用 Docker 容器启动 Platypus 服务端和三台演示主机，并可用一条命令全部删除。
-crumb: 演示环境
-h1: 演示环境
+crumb: 本地演示
+h1: 本地演示
 lead: 服务端和三台演示主机均在容器中运行，不会在电脑上安装任何程序，可用一条命令全部删除。
 needs: '需要 Docker 28 或更新版本（含 Docker Compose），下载约 230 MB，运行时约占用 500 MB 内存。所有设置均在<a href="{file}">一个文件</a>中，可在运行前查看。'
 start:
@@ -15,20 +15,20 @@ start:
 login:
   h: 登录
   p: 以下命令显示用户名和密码。密码在首次启动时随机生成：
-  open: '打开 <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>。服务端使用自签名证书，因此浏览器会提示证书不受信任，请选择继续访问。然后点击 <strong>Get started</strong> 和 <strong>Continue</strong>，输入用户名和密码登录。'
-  see: 项目列表中有一个名为 Default 的项目，其 <strong>Hosts</strong> 页面列出 web-1、db-1 和 cache-1，三台主机均在线。
+  open: '打开 <a href="https://localhost:9443" rel="nofollow">https://localhost:9443</a>。服务端使用自签名证书，因此浏览器会提示证书不受信任，请选择继续访问。然后点击<strong>开始</strong>和<strong>继续</strong>，输入用户名和密码登录。'
+  see: 项目列表中有一个名为 Default 的项目，其<strong>主机</strong>页面列出 web-1、db-1 和 cache-1，三台主机均在线。
   own: 页面上的 CPU、内存和磁盘数据来自当前电脑，因为容器与电脑共用这些资源。容器中没有 systemd，因此服务和日志页面为空。容器的权限受到限制（见下文），因此终端中的 root 用户也无法执行某些操作。
 look:
   h: 演示内容
-  p: '点击一台主机，上方显示其文件，下方自动打开终端。左侧图标对应其他页面，鼠标悬停时显示名称。在本演示中，web-1 是一家网店的 Web 服务器，db-1 是其数据库，cache-1 是其缓存。其中的配置错误、密码、密钥和名称均为虚构。'
+  p: '点击一台主机打开其页面，左侧列表对应其他页面，点击<strong>打开终端</strong>会在下方打开终端。在本演示中，web-1 是一家网店的 Web 服务器，db-1 是其数据库，cache-1 是其缓存。其中的配置错误、密码、密钥和名称均为虚构。'
   items:
-    - 'web-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：网店的 <code>.env</code> 中包含 API 密钥，一个 SSH 私钥可被所有用户读取，命令历史中留有密码。'
-    - 'db-1 的 <strong>Config</strong> 页面，点击 <strong>Run audit</strong>：PostgreSQL 的配置允许其他主机无需密码即可连接。'
-    - 'cache-1 的 <strong>Security</strong> 页面，点击 <strong>Run scan</strong>：SSH 接受空密码，<code>/usr/local/bin</code> 中的程序可被任何用户替换。'
-    - 'web-1 的 <strong>Cron</strong> 页面：每晚执行的备份任务在命令中直接写有数据库密码。'
-    - 'cache-1 的 <strong>Users</strong> 页面，切换到 <strong>Sudoers</strong> 标签：用户 deploy 无需密码即可取得 root 权限。'
-    - '页面顶部导航栏中的 <strong>Security</strong>：在一个列表中汇总各主机点击 <strong>Run scan</strong> 后的结果。'
-  real: 有两类结果并非虚构：检查项 sysctl.posture 反映当前电脑的内核设置（使用 Docker Desktop 时，为其虚拟机的内核设置）；cache-1 上带 setgid 权限的程序是 Ubuntu 镜像自带的。
+    - 'web-1 的<strong>配置审计</strong>页面，点击<strong>运行审计</strong>：网店的 <code>.env</code> 中包含 API 密钥，一个 SSH 私钥可被所有用户读取，命令历史中留有密码。'
+    - 'db-1 的<strong>配置审计</strong>页面，点击<strong>运行审计</strong>：PostgreSQL 的配置允许其他主机无需密码即可连接。'
+    - 'cache-1 的<strong>安全问题</strong>页面，点击<strong>全部重新运行</strong>：SSH 接受空密码，<code>/usr/local/bin</code> 中的程序可被任何用户替换。'
+    - 'web-1 的<strong>计划任务</strong>页面：每晚执行的备份任务在命令中直接写有数据库密码。'
+    - 'cache-1 的<strong>安全问题</strong>页面，展开 <code>autostart.sudo_all_without_password</code>：用户 deploy 无需密码即可取得 root 权限。'
+    - '页面顶部导航栏中的<strong>安全</strong>：在一个列表中汇总所有主机的安全问题。'
+  real: 并非所有结果都是虚构的：检查项 sysctl.posture 反映当前电脑的内核设置（使用 Docker Desktop 时，为其虚拟机的内核设置）；network_security.no_firewall 等检查项反映容器本身的情况。
 end:
   h: 删除
   p: 在同一目录中运行以下命令，删除容器、网络和所有数据：
