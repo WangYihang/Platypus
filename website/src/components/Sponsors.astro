@@ -1,7 +1,9 @@
 ---
-// The present sponsors: large logos, medium ones, small pictures, and at the end
-// of each level an empty place that leads to `to`. The links are
-// "sponsored", as search engines ask for links that came with money.
+// The present sponsors: large logos in gold, medium ones in silver, people as
+// circles. Each level ends with an empty place that leads to `to`; those of the
+// levels nobody is on yet are small, in one row. The links are "sponsored", as
+// search engines ask for links that came with money.
+import Crown from "./Crown.astro";
 import People from "./People.astro";
 import type { Sponsor } from "../lib/data.ts";
 import { shownAs } from "../lib/sponsors.ts";
@@ -11,48 +13,62 @@ import type { Words } from "../lib/words.ts";
 interface Props { sponsors: Sponsor[]; t: Words<"sponsor">; to: string }
 const { sponsors, t, to } = Astro.props;
 // The texts have the levels in the order of LEVELS in scripts/sponsors.ts.
-const [large, medium, little] = t.levels.items.map((x) => x.h);
-const on = (level: number) => sponsors.filter((s) => s.level === level && s.name);
+const amounts = t.levels.items.map((x) => x.h);
+const logos = [{ metal: "gold", level: 100 }, { metal: "silver", level: 25 }].map((x, i) => ({ ...x, amount: amounts[i], list: sponsors.filter((s) => s.level === x.level && s.name) }));
+const taken = logos.filter((x) => x.list.length > 0), open = logos.filter((x) => x.list.length === 0);
 const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 || !s.name)), t.sponsors);
 ---
 <div class="levels">
-  {[{ size: "large", list: on(100), amount: large }, { size: "medium", list: on(25), amount: medium }].map(({ size, list, amount }) => (
-    <ul class={size}>
+  {taken.map(({ metal, list, amount }) => (
+    <ul class={metal}>
       {list.map((s) => {
         const Tag = s.link ? "a" : "div";
         return <li><Tag class="sponsor" href={s.link ?? undefined} rel={s.link ? "sponsored" : undefined}>
           <span class:list={["picture", { light: s.picture?.light }]}>
             {s.picture ? <img src={`/people/${s.id}.webp`} alt="" width={s.picture.width} height={s.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{initial(s.name)}</span>}
           </span>
-          <span class="name">{s.name}</span>
+          <span class="name">{metal === "gold" && <Crown />}<span>{s.name}<span class="vh"> ({amount})</span></span></span>
         </Tag></li>;
       })}
       <li><a class="sponsor" href={to}>
         <span class="picture free">{t.sponsors.logo}</span>
-        <span class="name">{amount}</span>
+        <span class="name">{metal === "gold" && <Crown />}{amount}</span>
       </a></li>
     </ul>
   ))}
-  <People people={small} rel="sponsored" logos free={{ href: to, name: t.sponsors.name, note: little }} />
+  <div class:list={["last", { row: small.length === 0 }]}>
+    {open.length > 0 && <ul class="open">{open.map(({ metal, amount }) => (
+      <li class={metal}><a class="free" href={to}><span>{t.sponsors.logo}</span><span class="amount">{metal === "gold" && <Crown />}{amount}</span></a></li>
+    ))}</ul>}
+    <People people={small} rel="sponsored" free={{ href: to, name: t.sponsors.name, note: amounts[2] }} />
+  </div>
 </div>
 <style>
-  .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .levels, .last { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
   ul { list-style: none; padding: 0; display: grid; gap: 20px 16px; }
-  .large { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
-  .medium { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+  .gold { --frame: var(--color-gold); }
+  .silver { --frame: var(--color-silver); }
+  ul.gold { grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
+  ul.silver { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
   .sponsor { display: grid; gap: 8px; text-decoration: none; }
-  .large .sponsor { max-width: 400px; }
-  .medium .sponsor { max-width: 240px; }
   a.sponsor:hover .name { text-decoration: underline; }
-  .picture { display: grid; place-items: center; height: 96px; padding: 16px; font-size: 32px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  .large .picture { height: 152px; padding: 24px; font-size: 48px; }
-  .levels .free { font-size: 15px; font-weight: 400; background: none; border: 1px dashed var(--color-text-secondary); }
-  .levels .free + .name { font-size: 14px; font-weight: 400; color: var(--color-text-secondary); }
-  a:hover .free { color: var(--color-text-primary); border-color: currentColor; }
+  .picture { display: grid; place-items: center; height: 96px; padding: 16px; font-size: 32px; font-weight: 500; color: var(--color-text-secondary); background: var(--color-surface); border: 1px solid var(--frame); border-radius: var(--radius-lg); }
+  .gold .picture { height: 152px; padding: 24px; font-size: 48px; }
   .light { background: #f5f5f5; }
   img { width: auto; height: auto; max-width: 100%; max-height: 62px; object-fit: contain; }
-  .large img { max-width: min(100%, 260px); max-height: 96px; }
-  .name { font-size: 14px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
-  .large .name { font-size: 16px; }
-  @media (max-width: 480px) { .medium { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .gold img { max-width: min(100%, 260px); max-height: 96px; }
+  .name { display: flex; align-items: center; gap: 6px; font-size: 14px; line-height: 1.35; font-weight: 500; overflow-wrap: anywhere; }
+  .gold .name { font-size: 16px; }
+  .free { border: 1px dashed var(--frame); border-radius: var(--radius-lg); color: var(--color-text-secondary); font-size: 14px; text-decoration: none; }
+  .levels .picture.free { font-size: 15px; font-weight: 400; background: none; }
+  .levels .free + .name { font-size: 14px; font-weight: 400; color: var(--color-text-secondary); }
+  a.free:hover, a:hover .free { background: var(--color-surface); color: var(--color-text-primary); }
+  .open { grid-template-columns: 220px 180px; align-items: center; }
+  .open .free { display: grid; place-content: center; justify-items: center; gap: 2px; height: 64px; line-height: 1.35; }
+  .open .gold .free { height: 80px; }
+  .open:has(> :only-child) { grid-template-columns: 220px; }
+  .amount { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+  @media (min-width: 641px) { .row { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 24px; } }
+  @media (max-width: 640px) { .last { gap: 16px; } .open { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; } }
+  @media (max-width: 480px) { ul.silver { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

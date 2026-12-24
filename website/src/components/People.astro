@@ -6,14 +6,14 @@
 import type { Shown } from "../lib/sponsors.ts";
 import { initial } from "../lib/util.ts";
 
-interface Props { people: Shown[]; rel?: string; logos?: boolean; /** The empty place at the end, for the reader. */ free?: { href: string; name: string; note?: string | undefined } }
-const { people, rel, logos = false, free } = Astro.props;
+interface Props { people: Shown[]; rel?: string; /** The empty place at the end, for the reader. */ free?: { href: string; name: string; note?: string | undefined } }
+const { people, rel, free } = Astro.props;
 ---
 <ul>
   {people.map((p) => {
     const Tag = p.link ? "a" : "div";
     return <li><Tag class="person" href={p.link ?? undefined} rel={p.link ? rel : undefined}>
-      <span class:list={["picture", { logos, light: p.picture?.light }]}>
+      <span class:list={["picture", { light: p.picture?.light }]}>
         {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : p.icon ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>
           : <span aria-hidden="true">{initial(p.name)}</span>}
       </span>
@@ -21,7 +21,7 @@ const { people, rel, logos = false, free } = Astro.props;
     </Tag></li>;
   })}
   {free && <li><a class="person" href={free.href} title={free.name}>
-    <span class:list={["picture", "free", { logos }]}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
+    <span class="picture free"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
     <span class="name">{free.name}{free.note && <span class="below">{free.note}</span>}</span>
   </a></li>}
 </ul>
@@ -32,7 +32,6 @@ const { people, rel, logos = false, free } = Astro.props;
   .name { min-width: 0; overflow-wrap: anywhere; }
   .below { display: block; font-size: 13px; color: var(--color-text-secondary); }
   .picture { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; background: var(--color-surface); font-size: 18px; font-weight: 500; color: var(--color-text-secondary); }
-  .logos { border-radius: var(--radius-md); }
   .free { background: none; border: 1px dashed var(--color-text-secondary); }
   a:hover .free { color: var(--color-text-primary); border-color: currentColor; }
   .light { background: #f5f5f5; }

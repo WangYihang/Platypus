@@ -4,6 +4,8 @@
 @font-face { font-family: "Geist"; src: url("../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Geist Mono"; src: url("../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 
+/* The frames of the two highest levels of sponsors; used for nothing else. */
+:root { --color-gold: #d4af37; --color-silver: #c3c8d0; }
 *, ::before, ::after { box-sizing: border-box; }
 html { color-scheme: dark; scroll-padding-top: 120px; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--color-main); color: var(--color-text-primary); font: 16px/1.6 var(--font-sans); overflow-wrap: break-word; }

@@ -22,8 +22,8 @@ sponsors:
 levels:
   h: What is shown
   items:
-    - { h: 100 USD a month, p: "A large logo on the first page and here, before all others." }
-    - { h: 25 USD a month, p: "A medium logo on the first page and here." }
+    - { h: 100 USD a month, p: "A large logo with a gold frame and a crown on the first page and here, before all others." }
+    - { h: 25 USD a month, p: "A medium logo with a silver frame on the first page and here." }
     - { h: 5 USD a month, p: "Name and small picture on the first page and here." }
     - { h: Less than 5 USD a month, p: "Name and small picture on the first page and here, without a link." }
   rules:

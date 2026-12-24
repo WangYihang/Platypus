@@ -1,6 +1,7 @@
 ---
 // The sponsor page in both languages; its words are in src/i18n/.
 import Base from "./Base.astro";
+import Crown from "../components/Crown.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import { readPeople } from "../lib/data.ts";
@@ -28,7 +29,7 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
     </section>
     <section>
       <h2>{t.levels.h}</h2>
-      <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
+      <dl>{t.levels.items.map((x, i) => <div><dt>{x.h}{i < 2 && <span class:list={["mark", i === 0 ? "gold" : "silver"]}>{i === 0 && <Crown />}</span>}</dt><dd>{x.p}</dd></div>)}</dl>
       {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
     </section>
     {past.length > 0 && (
@@ -47,7 +48,11 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
   section { margin-top: 64px; display: grid; gap: 16px; }
   dl { border-top: 1px solid var(--color-border); }
   dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 4px 48px; padding-block: 18px; border-bottom: 1px solid var(--color-border); }
-  dt { font-weight: 500; }
+  dt { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+  /* The frame of the level, small. */
+  .mark { display: grid; place-items: center; width: 34px; height: 24px; border: 1px solid; border-radius: var(--radius-sm); }
+  .gold { border-color: var(--color-gold); }
+  .silver { border-color: var(--color-silver); }
   dd { color: var(--color-text-secondary); max-width: 75ch; }
   dd :global(a) { color: var(--color-text-primary); }
   .use, .rule { max-width: 75ch; }
