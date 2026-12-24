@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -167,6 +169,70 @@ func TestTopologyV1_LiveAgentAddsNodeAndLink(t *testing.T) {
 	}
 	if len(got.Links) != 1 || !got.Links[0].Up || got.Links[0].RTTNs != 12e6 {
 		t.Errorf("links = %+v; want one up link with 12 ms", got.Links)
+	}
+}
+
+// Each host is at the one that its connection goes through, also those that
+// went offline with it.
+func TestLinkedHosts(t *testing.T) {
+	host := func(agent string) *storage.Host { return &storage.Host{ID: "h-" + agent, AgentID: agent} }
+	res := &operations.TopologyResult{
+		Hosts:   []*storage.Host{host("a"), host("b"), host("gone"), host("behind-gone"), host("off"), {ID: "never-enrolled"}},
+		Linked:  map[string]bool{"a": true, "b": true},
+		Through: map[string]string{"b": "a", "behind-gone": "gone"},
+	}
+	var got []string
+	for _, h := range linkedHosts(res) {
+		got = append(got, h.AgentID)
+	}
+	if want := []string{"a", "b", "gone", "behind-gone"}; !slices.Equal(got, want) {
+		t.Errorf("linked %v, want %v", got, want)
+	}
+}
+
+func TestTopologyV1_ThroughAnotherHost(t *testing.T) {
+	a := newAgentRouteFixture(t, "topology-through")
+	ctx := t.Context()
+	near, err := a.DB.Hosts().GetByAgentID(ctx, a.AgentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	far, err := a.DB.Hosts().Upsert(ctx, &storage.HostIdentity{
+		ProjectID: a.ProjectID, MachineID: "m-far", Fingerprint: "fp-far", Hostname: "far", OS: "linux", SeenAt: time.Now().UTC(), AgentID: "agent-far",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, next := range map[string]string{a.AgentID: "", "agent-far": a.AgentID} {
+		if err := a.DB.Hosts().TouchLastSeen(ctx, id, time.Now(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := a.DB.Relay().SetReported(ctx, id, storage.RelayReport{Next: next}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{near.ID, far.ID} {
+		if err := a.DB.Hosts().Approve(ctx, id, "", "", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	RegisterV1TopologyRoutes(r, NewTopologyHandler(a.DB), a.RBAC)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/"+a.ProjectID+"/topology", nil)
+	req.Header.Set("Authorization", "Bearer "+a.Token)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	var got topologySnapshot
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	ways := map[string]string{}
+	for _, l := range got.Links {
+		ways[l.B] = l.A
+	}
+	if want := map[string]string{agentNodeID(a.AgentID): "server", agentNodeID("agent-far"): agentNodeID(a.AgentID)}; !reflect.DeepEqual(ways, want) {
+		t.Errorf("links %v, want %v", ways, want)
 	}
 }
 

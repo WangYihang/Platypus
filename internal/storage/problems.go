@@ -282,7 +282,7 @@ func (r *ProblemsRepo) Expect(ctx context.Context, ref ProblemRef, note, by stri
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
 		where, args := ref.where()
 		var rank sql.NullInt64
-		if err := tx.QueryRowContext(ctx, `SELECT MIN(severity_rank) FROM host_problems WHERE `+where, args...).Scan(&rank); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT MIN(severity_rank) FROM `+ref.table()+` WHERE `+where, args...).Scan(&rank); err != nil {
 			return fmt.Errorf("host_problems: %w", err)
 		}
 		if !rank.Valid {
@@ -314,6 +314,14 @@ func (r *ProblemsRepo) Unexpect(ctx context.Context, ref ProblemRef) error {
 	})
 }
 
+// table is where the problems p of the kind are, both with the same columns.
+func (ref ProblemRef) table() string {
+	if ref.Kind == InventoryKindVulnerabilities {
+		return hostVulnerabilities + ` p`
+	}
+	return "host_problems"
+}
+
 func (ref ProblemRef) where() (string, []any) {
 	return equal(`project_id = ? AND kind = ? AND item = ? AND problem = ?`,
 		[]any{ref.ProjectID, ref.Kind, ref.Item, ref.Problem}, "host_id", ref.HostID)
@@ -323,7 +331,7 @@ func (ref ProblemRef) where() (string, []any) {
 func (ref ProblemRef) lookAgain(ctx context.Context, tx *sql.Tx) error {
 	where, args := ref.where()
 	//nolint:gosec // G202: constant fragments, values bound
-	_, err := tx.ExecContext(ctx, `UPDATE alert_sources SET rev = rev + 1 WHERE source = ? AND host_id IN (SELECT host_id FROM host_problems WHERE `+where+`)`,
+	_, err := tx.ExecContext(ctx, `UPDATE alert_sources SET rev = rev + 1 WHERE source = ? AND host_id IN (SELECT host_id FROM `+ref.table()+` WHERE `+where+`)`,
 		slices.Insert(args, 0, any(ref.Kind))...)
 	if err != nil {
 		return fmt.Errorf("alert_sources: %w", err)

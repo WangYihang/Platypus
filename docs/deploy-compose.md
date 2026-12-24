@@ -57,9 +57,9 @@ cd Platypus/deploy/compose
    sudo chown 65532:65532 secrets/ca.kek
    ```
 
-   Back this file up now, somewhere other than the data volume backups
-   ([below](#backup-and-restore)). Without it the CA keys, and so every
-   enrolled agent, are lost.
+   Without this file the CA keys, and so every enrolled agent, are lost.
+   [A backup](backup.md) has it in it; before the first one, keep a copy
+   somewhere else.
 
 3. Start it and wait until it is healthy:
 
@@ -200,8 +200,13 @@ refuses to start with a shorter one.
 
 ## Upgrading
 
+The short way is [one command](upgrading.md#with-one-command), in this folder:
+it backs up, upgrades, and goes back if the new version does not start. It changes
+only `PLATYPUS_VERSION` in `.env`, so do step 2 as well when the changelog
+says that the Compose file has changed. By hand:
+
 1. Read the [changelog](../CHANGELOG.md) between your version and the
-   new one, and [back up](#backup-and-restore) the data volume.
+   new one, and [back up](backup.md) the server.
 2. Take the `deploy/` directory of the new release (configuration and
    dashboards may have changed). `.env`, `secrets/` and a
    `docker-compose.override.yml` of yours are not in Git and stay:
@@ -233,36 +238,9 @@ back to an older version, and more, is in [upgrading](upgrading.md).
 
 ## Backup and restore
 
-Two things make a complete backup, and they belong in **different**
-places: the data volume (database, recordings, TLS key, link keys) and
-the KEK. Whoever holds both can decrypt every CA private key; whoever
-loses the KEK loses the CA keys.
-
-The volume is `platypus_platypus_data` (Compose project `platypus`).
-Stop the server for a consistent copy of the SQLite database:
-
-```bash
-docker compose stop platypus-server
-docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
-docker compose start platypus-server
-chmod 600 platypus-data-*.tar.gz
-```
-
-Then move the file to where your backups are: it holds password hashes and
-keys, and it is written into the current directory.
-
-Restore into a fresh volume, with the KEK the backup was made with in
-`secrets/ca.kek`:
-
-```bash
-docker compose down
-docker volume rm platypus_platypus_data
-docker compose up --no-start
-docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data-<date>.tar.gz -C /data
-docker compose up -d --wait
-```
+`platypus-server backup` writes the data and the KEK into one encrypted file while
+the server runs, and `restore` puts them back. The commands for Compose, and
+a script for every night, are in [backing up and restoring](backup.md).
 
 ## Observability profile
 

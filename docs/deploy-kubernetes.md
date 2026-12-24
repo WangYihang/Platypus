@@ -208,8 +208,8 @@ controller.
 
 The server sets its own `Content-Security-Policy` (scripts from the
 server only, no framing), `X-Frame-Options: DENY`,
-`X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`
-on every response, and serves files read from hosts as downloads
+`X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin` and
+`Cross-Origin-Opener-Policy: same-origin` on every response, and serves files read from hosts as downloads
 (`Content-Disposition: attachment`). Let the proxy pass them through;
 a second, stricter policy added by the proxy applies on top and can
 break the web UI.
@@ -448,49 +448,57 @@ How to go back to an older version is there too. Always make the backup first.
 
 ## Backup and restore
 
-A complete backup has two parts, kept in **different** places:
+The backup is one encrypted file with the data and the KEK, made while the server
+runs. Write the password into the file `password` and keep it: without it
+the backup is worthless. [More about backups](backup.md).
 
-* the data volume (database, recordings, TLS key, link keys);
-* the KEK.
+```bash
+kubectl -n platypus exec -i platypus-0 -- \
+  platypus-server backup --password-file /dev/stdin < password > platypus.tar.gz.age
+```
 
-Back up the KEK:
+A VolumeSnapshot of `data-platypus-0` works as well. It does not have the KEK:
 
 ```bash
 kubectl -n platypus get secret platypus-kek -o jsonpath='{.data.ca\.kek}' | base64 -d > ca.kek
 ```
 
-Back up the volume. With a CSI driver that supports snapshots, take a
-VolumeSnapshot of `data-platypus-0`. Otherwise, stop the server so that
-the SQLite copy is consistent, and stream the files out through a
-helper pod:
+**To restore into a new cluster**, take the KEK out of the backup for the Secret in step 1 of
+[the installation](#install), and install the chart:
 
 ```bash
+age -d platypus.tar.gz.age | tar xzO keys/ca.kek > ca.kek
+kubectl -n platypus create secret generic platypus-kek --from-file=ca.kek
+```
+
+Then, and also in the old cluster, stop the server and let a pod with its
+volume read the backup:
+
+```bash
+image=ghcr.io/wangyihang/platypus-server:<version>
+kubectl -n platypus create secret generic platypus-backup --from-file=password
 kubectl -n platypus scale statefulset/platypus --replicas=0
 kubectl -n platypus wait --for=delete pod/platypus-0
-kubectl -n platypus run platypus-backup --image=busybox:1.37 --restart=Never --overrides='
+kubectl -n platypus run platypus-restore -i --rm --restart=Never --image="$image" --overrides='
   {"apiVersion": "v1", "spec": {
-     "securityContext": {"runAsUser": 65532, "runAsGroup": 65532},
-     "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-platypus-0"}}],
-     "containers": [{"name": "backup", "image": "busybox:1.37", "command": ["sleep", "3600"],
-                     "volumeMounts": [{"name": "data", "mountPath": "/data"}]}]}}'
-kubectl -n platypus wait --for=condition=Ready pod/platypus-backup
-kubectl -n platypus exec platypus-backup -- tar czf - -C /data . > platypus-data-$(date +%F).tar.gz
-kubectl -n platypus delete pod platypus-backup
+     "securityContext": {"runAsUser": 65532, "runAsGroup": 65532, "fsGroup": 65532},
+     "volumes": [{"name": "data", "persistentVolumeClaim": {"claimName": "data-platypus-0"}},
+                 {"name": "kek", "secret": {"secretName": "platypus-kek"}},
+                 {"name": "password", "secret": {"secretName": "platypus-backup"}}],
+     "containers": [{"name": "platypus-restore", "image": "'"$image"'", "stdin": true, "stdinOnce": true,
+                     "args": ["restore", "--replace", "--data-dir", "/app/data",
+                              "--ca-kek-file", "/kek/ca.kek", "--password-file", "/password/password"],
+                     "volumeMounts": [{"name": "data", "mountPath": "/app/data"},
+                                      {"name": "kek", "mountPath": "/kek"},
+                                      {"name": "password", "mountPath": "/password"}]}]}}' < platypus.tar.gz.age
+kubectl -n platypus delete secret platypus-backup
 kubectl -n platypus scale statefulset/platypus --replicas=1
 ```
 
+The data that was there is then in the folder `before-restore-<time>` of the volume.
 If Argo CD self-heal is on, pause the Application first; otherwise it
-scales the server back up.
-
-To restore, use the same helper pod, with this command in place of the
-`tar czf` line:
-
-```bash
-kubectl -n platypus exec -i platypus-backup -- sh -c 'rm -rf /data/* && tar xzf - -C /data' < platypus-data-<date>.tar.gz
-```
-
-The release you restore into must have a KEK Secret holding the key
-that the backup was made with.
+scales the server back up. Several replicas have [their data in PostgreSQL and
+S3](backup.md#postgresql-and-s3).
 
 ## Observability
 

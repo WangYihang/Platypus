@@ -16,6 +16,7 @@ export type CapabilityFamily =
     | "fs.read"
     | "fs.write"
     | "exec"
+    | "commands"
     | "net.http"
     | "net.dial"
     | "net.listen"
@@ -28,6 +29,7 @@ const CAPABILITY_RISK: Record<CapabilityFamily, CapabilityRisk> = {
     "fs.read": "medium",
     "fs.write": "high",
     exec: "high",
+    commands: "high",
     "net.http": "high",
     process: "high",
     "net.dial": "high",
@@ -78,7 +80,7 @@ export const COLLECTIONS: CollectionData[] = [
     {
         id: "process",
         risk: "high",
-        families: ["log", "sysinfo", "fs.read", "exec", "process", "kv"],
+        families: ["log", "sysinfo", "fs.read", "exec", "commands", "process", "kv"],
     },
     {
         id: "network",
@@ -88,6 +90,6 @@ export const COLLECTIONS: CollectionData[] = [
     {
         id: "full",
         risk: "high",
-        families: ["log", "sysinfo", "fs.read", "fs.write", "exec", "process", "net.http", "net.dial", "net.listen", "kv"],
+        families: ["log", "sysinfo", "fs.read", "fs.write", "exec", "commands", "process", "net.http", "net.dial", "net.listen", "kv"],
     },
 ];

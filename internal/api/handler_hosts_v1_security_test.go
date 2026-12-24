@@ -201,10 +201,16 @@ func TestHosts_List_EnrichesWithScanSummary(t *testing.T) {
 	for _, h := range resp.Hosts {
 		got[h.Hostname] = h
 	}
-	// A host read on its own says the same as its row in the list.
+	// A host read on its own says the same as its row in the list, and what
+	// tells its machine.
 	w = probeReqWithPath(r, "GET", "/api/v1/projects/"+proj.ID+"/hosts/"+scanned.ID, tok, nil)
 	var one hostResponse
-	if err := json.NewDecoder(w.Body).Decode(&one); err != nil || !reflect.DeepEqual(one, got["scanned"]) {
+	err := json.NewDecoder(w.Body).Decode(&one)
+	if one.Machine == nil || one.Machine.Missing != "not_reported" {
+		t.Fatalf("machine = %+v", one.Machine)
+	}
+	one.Machine = nil
+	if err != nil || !reflect.DeepEqual(one, got["scanned"]) {
 		t.Fatalf("err %v, host %+v, in the list %+v", err, one, got["scanned"])
 	}
 	// Scanned host: counts populated, non-zero histogram.

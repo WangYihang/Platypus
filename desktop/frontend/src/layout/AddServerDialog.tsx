@@ -25,6 +25,7 @@ import {
 } from "../lib/auth";
 import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import FormDialog from "@/components/FormDialog";
+import { SignInCodeField, useSignInCode } from "@/components/CodeField";
 import Field from "@/components/Field";
 import { Alert } from "@/components/ui/alert";
 
@@ -53,6 +54,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [wrongLogin, setWrongLogin] = useState(false);
+    const code = useSignInCode();
 
     // Bootstrap
     const [secret, setSecret] = useState("");
@@ -66,6 +68,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         setUsername("");
         setPassword("");
         setWrongLogin(false);
+        code.reset();
         setSecret("");
         setWrongSecret(false);
         setBootstrapPassword("");
@@ -96,11 +99,13 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
         setWrongLogin(false);
         const profile = addServer({ name: displayName, url });
         try {
-            await login(profile, username, password);
+            await login(profile, username, password, code.given);
             await finish(profile);
         } catch (err) {
             forgetAndRemoveServer(profile.id);
+            if (code.refused(err)) return;
             if (!(err instanceof InvalidCredentialsError)) throw err;
+            code.reset();
             setWrongLogin(true);
         }
     }
@@ -123,7 +128,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
 
     const submit = {
         probe: { label: t("layout:addServer.submitProbe"), run: doProbe, ready: !!url },
-        login: { label: t("layout:addServer.submitLogin"), run: doLogin, ready: !!username && !!password },
+        login: { label: t("layout:addServer.submitLogin"), run: doLogin, ready: !!username && !!password && code.ready },
         bootstrap: {
             label: t("layout:addServer.submitBootstrap"),
             run: doBootstrap,
@@ -142,7 +147,7 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
             onSubmit={submit.run}
             extraActions={
                 phase !== "probe" && (
-                    <Button type="button" variant="outline" onClick={() => setPhase("probe")}>
+                    <Button type="button" variant="outline" onClick={code.needed ? code.reset : () => setPhase("probe")}>
                         {t("common:actions.back")}
                     </Button>
                 )
@@ -181,30 +186,18 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                 </>
             )}
 
-            {phase === "login" && (
-                <>
-                    <Field label={t("common:labels.username")}>
-                        <Input
-                            data-testid="add-server-username"
-                            autoFocus
-                            value={username}
-                            onChange={(e) => setUsername(e.target.value)}
-                        />
-                    </Field>
-                    <Field
-                        label={t("common:labels.password")}
-                        error={wrongLogin && t("common:errors.wrongCredentials")}
-                    >
-                        <Input
-                            data-testid="add-server-password"
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            aria-invalid={wrongLogin}
-                        />
-                    </Field>
-                </>
-            )}
+            {phase === "login" &&
+                (code.needed ? (
+                    <SignInCodeField step={code} />
+                ) : (
+                    <LoginFields
+                        username={username}
+                        password={password}
+                        wrong={wrongLogin}
+                        onUsername={setUsername}
+                        onPassword={setPassword}
+                    />
+                ))}
 
             {phase === "bootstrap" && (
                 <>
@@ -236,5 +229,39 @@ export default function AddServerDialog({ open, onOpenChange, onAdded }: Props) 
                 </>
             )}
         </FormDialog>
+    );
+}
+
+interface LoginFieldsProps {
+    username: string;
+    password: string;
+    /** The last attempt was refused for one of them. */
+    wrong: boolean;
+    onUsername: (v: string) => void;
+    onPassword: (v: string) => void;
+}
+
+function LoginFields({ username, password, wrong, onUsername, onPassword }: LoginFieldsProps) {
+    const t = useT();
+    return (
+        <>
+            <Field label={t("common:labels.username")}>
+                <Input
+                    data-testid="add-server-username"
+                    autoFocus
+                    value={username}
+                    onChange={(e) => onUsername(e.target.value)}
+                />
+            </Field>
+            <Field label={t("common:labels.password")} error={wrong && t("common:errors.wrongCredentials")}>
+                <Input
+                    data-testid="add-server-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => onPassword(e.target.value)}
+                    aria-invalid={wrong}
+                />
+            </Field>
+        </>
     );
 }

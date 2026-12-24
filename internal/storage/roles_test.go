@@ -164,13 +164,24 @@ func TestRoles_Update_ReplacesPermissions(t *testing.T) {
 	db := newAuthDB(t)
 	ctx := context.Background()
 
-	r, _ := db.Roles().Get(ctx, "viewer")
-	r.Description = "Edited description"
 	newPerms := []string{"hosts:read"} // shrink
-	if err := db.Roles().Update(ctx, r, newPerms, "projects:settings"); err != nil {
-		t.Fatalf("Update: %v", err)
+	edit := storage.RoleEdit{Slug: "viewer", AdminPerm: "projects:settings", DryRun: true, Change: func(r *storage.Role) error {
+		r.Description, r.Permissions = "Edited description", newPerms
+		return nil
+	}}
+	before, _ := db.Roles().Get(ctx, "viewer")
+	if err := db.Roles().Edit(ctx, edit); err != nil {
+		t.Fatalf("dry run: %v", err)
 	}
 	got, _ := db.Roles().Get(ctx, "viewer")
+	if got.Description != before.Description || !equalSetsStr(got.Permissions, before.Permissions) {
+		t.Errorf("the dry run changed it: %+v", got)
+	}
+	edit.DryRun = false
+	if err := db.Roles().Edit(ctx, edit); err != nil {
+		t.Fatalf("Edit: %v", err)
+	}
+	got, _ = db.Roles().Get(ctx, "viewer")
 	if got.Description != "Edited description" {
 		t.Errorf("description not updated: %q", got.Description)
 	}
@@ -184,14 +195,18 @@ func TestRoles_Update_AdminRoleProtect(t *testing.T) {
 	db := newAuthDB(t)
 	ctx := context.Background()
 
-	r, _ := db.Roles().Get(ctx, "admin")
-	// Try to drop admin:roles. The DB trigger should abort the
-	// UPDATE — Update is implemented as a permission-set replace,
-	// which means deleting the missing rows; the trigger fires.
-	stripped := []string{"hosts:read", "hosts:exec"}
-	err := db.Roles().Update(ctx, r, stripped, "projects:settings")
-	if err == nil {
-		t.Fatal("Update admin role without admin:* succeeded; want trigger to abort")
+	edit := func(change func(*storage.Role)) error {
+		return db.Roles().Edit(ctx, storage.RoleEdit{Slug: "admin", AdminPerm: "projects:settings", Change: func(r *storage.Role) error {
+			change(r)
+			return nil
+		}})
+	}
+	// The trigger of the database ends the transaction.
+	if edit(func(r *storage.Role) { r.Permissions = []string{"hosts:read", "hosts:exec"} }) == nil {
+		t.Fatal("the admin role lost admin:*")
+	}
+	if err := edit(func(r *storage.Role) { r.Description = "Everything" }); err != nil {
+		t.Fatalf("another description: %v", err)
 	}
 }
 

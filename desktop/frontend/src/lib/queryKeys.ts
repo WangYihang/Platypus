@@ -93,6 +93,8 @@ export const qk = {
         ["hostNeighbours", projectId, hostId] as const,
     networkMachines: (projectId: string, query?: object) =>
         query ? (["networkMachines", projectId, query] as const) : (["networkMachines", projectId] as const),
+    vulnerabilities: (projectId: string, query?: object) =>
+        query ? (["vulnerabilities", projectId, query] as const) : (["vulnerabilities", projectId] as const),
     problems: (projectId: string, query?: object) =>
         query ? (["problems", projectId, query] as const) : (["problems", projectId] as const),
     hostGitRepositories: (projectId: string, hostId: string) =>
@@ -147,9 +149,14 @@ export const qk = {
     // Not below the task: an answer does not change once it is there.
     bulkTaskHost: (projectId: string, taskId: string, seq: number, state: string) =>
         ["bulkTaskHost", projectId, taskId, seq, state] as const,
+    cliPermissions: () => ["cliPermissions"] as const,
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
     accountPAT: (id: string) => ["accountPAT", id] as const,
+    accessLevels: () => ["accessLevels"] as const,
+    accessCheck: (target: object | undefined, text: string) => ["accessCheck", target, text] as const,
+    roleDocument: (slug: string) => ["accessDocument", "role", slug] as const,
+    tokenDocument: (id: string) => ["accessDocument", "token", id] as const,
     mcpInfo: () => ["mcpInfo"] as const,
 
     // The prefix of all about a project's alerts and alert rules.
@@ -201,6 +208,7 @@ export const qk = {
 
     tunnels: (projectId: string) => ["tunnels", projectId] as const,
     tunnelPolicy: (projectId: string) => ["tunnelPolicy", projectId] as const,
+    relayPolicy: (projectId: string) => ["relayPolicy", projectId] as const,
 
     // --- Server / project lookups --------------------------------
     projects: () => ["projects"] as const,
@@ -216,10 +224,14 @@ export const qk = {
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,
+    secondFactorCoverage: () => ["secondFactorCoverage"] as const,
     adminSettings: () => ["adminSettings"] as const,
+    serverBackup: () => ["serverBackup"] as const,
+    newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 
     // --- Account (current user) ----------------------------------
+    secondFactor: () => ["secondFactor"] as const,
     accountTokens: () => ["accountTokens"] as const,
 } as const;

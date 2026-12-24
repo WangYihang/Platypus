@@ -21,14 +21,71 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，或者较短的[新版本有什么变化](whats-new.md#升级之前)。
    如果从 v2.0.0-rc.1 升级，先看[v2.0.0-rc.2 带来的变化](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/zh/whats-new.md#升级之前)。
-2. 备份数据库和 KEK（[Compose](deploy-compose.md#备份和恢复)、
-   [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
+2. [备份服务端](backup.md)：一条命令，不用停止服务端。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
 **退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.0.0-rc.3 退回 v2.0.0-rc.2 时，
 只要数据没有损坏，就[用不到备份](#从-v200-rc2-升级到-v200-rc3)：直接用原来的数据库启动旧版本，不会丢失数据。
 在其他版本之间退回，要恢复备份。
+
+## 用一条命令升级
+
+适用于 Docker Compose（在 Compose 文件所在的目录里运行），以及用 `platypus-server install` 安装的 systemd 服务（用 root 运行）：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
+```
+
+第一次运行只说明会做什么，不做任何改动：新旧版本、退回旧版本会不会丢数据、备份放在哪里。第二次运行会先问你，然后：
+
+1. 检查新版本的签名，并在旧版本仍在运行时下载新版本；
+2. 在当前目录做一份备份。这个文件只留在本机，所以没有密码（[这意味着什么](backup.md#做一次备份)）。确认一切正常以后，请把它删掉；
+3. 启动新版本，等它完成数据库迁移。然后用 [agent 识别服务端的密钥](agent-link.md)确认这还是同一台服务端，而不是一个空数据库；
+4. **如果新版本启动不了，或者没有原来的数据，自动退回旧版本。** 如果数据库已经被新版本改得旧版本用不了，脚本会恢复刚才的备份。
+   备份之后几分钟里服务端保存的数据会丢失，脚本会明确告诉你。
+
+不写版本号时升级到最新版本，也可以指定，例如 `sh upgrade.sh v2.2.0`。只有当前运行的是候选版本时，才会升级到候选版本。
+加上 `--yes` 就不再询问。使用 Compose 时，脚本只把版本号和镜像的摘要写进 `.env` 的 `PLATYPUS_VERSION`，不改别的；
+使用 systemd 时，旧程序保留为 `platypus-server.old`。
+
+当前运行的版本必须是 v2.1.0 或更新，并且能访问 GitHub；也可以用 `--release-url` 指定镜像站，这时要写明版本号。
+Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手动替换](install.md)。
+
+使用 systemd 时，请把 `PLATYPUS_` 开头的设置写在 `/etc/platypus/platypus.env` 里：如果写在 drop-in 里，或者改了数据目录，
+脚本会停下来，因为它可能备份错服务端。
+
+**PostgreSQL：** 请先用 `pg_dump` 导出数据库；脚本既不导出，也不恢复它。
+
+### 升级失败时
+
+脚本最后会说明正在运行的是哪个版本。有四种情况它会停下来，剩下的需要你处理：
+
+- **新版本还在运行，但 30 分钟后仍未就绪。** 它可能在执行[耗时较长的迁移](#耗时较长的迁移)，所以脚本不会停止它。
+  请查看日志：`docker compose logs -f platypus-server` 或 `journalctl -fu platypus-server`。
+- **脚本被中断**，例如按了 Ctrl-C，或者 SSH 连接断了。用 `docker compose ps` 或
+  `systemctl status platypus-server` 查看是否有服务端在运行。如果没有，按下文手动恢复旧版本。
+  通过 SSH 操作时，请在 `tmux` 或 `screen` 里运行脚本。
+- **两个版本都启动不了。** 原因在日志里。使用 PostgreSQL 时，把你导出的数据恢复到一个空数据库，再启动旧版本。
+- **恢复备份失败**，例如磁盘满了。备份文件还在：腾出空间，然后加上 `--replace` [恢复它](backup.md#恢复)。
+
+要手动换回旧版本：把 `.env` 里的 `PLATYPUS_VERSION` 改成旧版本，然后运行 `docker compose up -d --wait`；
+使用 systemd 时，用 `platypus-server.old` 覆盖 `platypus-server`，再重启服务。
+
+## 新版本提醒
+
+有新版本时，管理员会在状态栏和 *管理 → 服务端状态* 里看到提醒，并有链接指向更新内容和本指南。
+如果正在运行的版本有已知的、已经修复的安全问题，提醒里会说明。管理员可以隐藏某个版本的提醒，
+这对所有管理员生效，直到下一个版本发布。
+
+为此，服务端每天向 `api.github.com` 查询一次版本列表；有新版本时，再从 `github.com` 下载它带签名的 `release.json`。
+请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。只有运行候选版本的服务端才会收到候选版本的提醒，
+`main` 分支的构建不会查询。
+
+要关闭提醒，请在 *管理 → 服务端设置* 里关掉*有新版本时提醒管理员*（`updates.notice`）。
+`--release-url off` 也会关闭它，同时关闭所有下载。
 
 ## 服务端收到 SIGTERM 后做什么
 
@@ -55,7 +112,7 @@ Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSe
 
 ## 单个文件
 
-在服务端停止期间做备份：备份 `/var/lib/platypus`，并把 `/etc/platypus/ca.kek` 备份到另一个地方。然后用
+systemd 服务可以用[脚本](#用一条命令升级)升级。手动升级时，先[备份](backup.md)，然后用
 [快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
 
 ```bash
@@ -92,7 +149,7 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 
 ## Docker Compose
 
-步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
+最简单的是用[脚本](#用一条命令升级)。手动升级的步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
 然后运行 `docker compose up -d --wait`。健康检查使用 `/readyz`，所以迁移完成、服务端就绪以后，`--wait` 才会返回，
 最多给迁移 30 分钟。如果你复制过旧的 compose 文件，请把其中的 `start_period` 从 `30s` 改成 `30m`；
 否则 `--wait` 大约 75 秒后就会放弃，而服务端仍在继续。
@@ -174,7 +231,9 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 
 因此，先升级的那部分副本可以像其他只含扩展迁移的版本一样退回：只要还有旧副本在运行，就不会写入它读不了的内容。
 更新全部完成后，数据库里就有了新格式的记录，这时要退回旧版本只能恢复备份。
-到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)）。
+到目前为止，以这种方式切换过的格式有：压缩的环境快照（见[主机资产](host-inventory.md#存储和清理)），
+以及[第二步验证](hardening.md#第二步验证)：只要还有不支持它的旧版本副本在运行，就不能设置。退回这样的旧版本后，
+只用密码就能登录，已经设置了第二步验证的用户也一样。
 
 ## 新旧版本同时运行
 
@@ -183,6 +242,8 @@ Argo CD 使用的是同一个 StatefulSet，所以修改 chart 版本或 `image.
 * **副本之间。** 副本之间的通道会为每个连接协商协议版本。旧副本不认识的操作，会返回 `unsupported_op`，
   调用方改用旧的做法。总线事件带有版本号，不认识的字段和主题会被忽略。
   这一点用模拟的旧版副本测试过（`internal/cluster/skew_test.go`）。
+* **访问令牌。** 等所有副本都升级后，再把已有的令牌限制到[指定的项目或地址](api.md#只用于指定项目的令牌)：
+  旧副本上已经打开的连接不受这个限制。
 * **网页界面和 REST API。** 在同一个主版本内，JSON 只会增加：只有新字段和新接口。字段不会被删除、重命名或改变含义，
   所以从新副本加载的页面能配合旧副本使用，反过来也一样。要去掉的字段会先标记为弃用（并写进更新日志），
   在之后的主版本里才删除。完整的承诺见[使用 REST API](api.md#哪些内容保持不变)。

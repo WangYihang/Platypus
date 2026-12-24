@@ -81,7 +81,7 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 		return nil // a signed URL: whoever has it may use it, for one file only
 	}
 	if s.refresh != nil {
-		cur, err := s.refresh(ctx, &p)
+		cur, err := s.refresh(ctx, &p, caller.IP)
 		if err != nil {
 			return err
 		}

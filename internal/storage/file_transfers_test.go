@@ -339,3 +339,34 @@ func itoaInt(n int) string {
 	}
 	return string(buf[i:])
 }
+
+func TestFileTransfers_Resume(t *testing.T) {
+	db := newTestDB(t)
+	admin := seedUser(t, db, "admin", user.RoleAdmin)
+	proj := seedProject(t, db, "prod", "Production", admin)
+	repo, ctx := db.FileTransfers(), context.Background()
+	tr := newRunningTransfer(proj.ID, "host-1", admin.ID)
+	tr.SourceMtimeNS = 5
+	if err := repo.Create(ctx, tr); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Finish(ctx, tr.ID, storage.TransferStatusFailed, 700, 700, "broke", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Resume(ctx, tr.ID, 600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := repo.Get(ctx, tr.ID)
+	if err != nil || got.Status != storage.TransferStatusRunning || got.BytesTransferred != 600 || got.WireBytes != 600 ||
+		got.ErrorMessage != "" || got.FinishedAt != nil || got.SourceMtimeNS != 5 {
+		t.Errorf("transfer = %+v, %v", got, err)
+	}
+	if err := repo.ForbidResume(ctx, tr.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{tr.ID, "none"} {
+		if err := repo.Resume(ctx, id, 600); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("Resume(%s) = %v; want ErrNotFound", id, err)
+		}
+	}
+}

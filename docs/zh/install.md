@@ -113,11 +113,12 @@ docker compose cp platypus-server:/app/data/bootstrap.secret - | tar -xO
 docker compose cp platypus-server:/home/nonroot/ca.kek - | tar -xO
 ```
 
-**升级。** 先[备份](upgrading.md)。这个文件里写的总是最新版本，所以重新下载再启动即可：
+**升级。** 下面的命令先说明会做什么，再备份并升级；新版本启动不了时自动退回（[详细说明](upgrading.md#用一条命令升级)）：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
-docker compose up -d --wait
+curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/upgrade.sh
+sh upgrade.sh --dry-run
+sh upgrade.sh
 ```
 
 **卸载**，所有数据和密钥也会一起删除：

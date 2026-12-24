@@ -1,7 +1,10 @@
 package authn
 
 import (
+	"slices"
+
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -28,6 +31,13 @@ type Principal struct {
 	// a token issued before #441 has them bind over MCP only. Tokens
 	// with no Scopes recorded keep their owner's access.
 	ScopesEnforced bool
+	// Projects is where a token works; nothing for a session.
+	Projects storage.TokenProjects
+	// Addresses is where a token may be used from; empty for anywhere.
+	Addresses []string
+	// MustSetUp marks a session whose owner must have a second factor and
+	// has none (authz.Principal.MustSetUp).
+	MustSetUp bool
 	// ProjectID is empty for human users (their project access is
 	// computed via project_members) and for any future global
 	// scoped-token. A non-empty value would mean the token is
@@ -37,6 +47,9 @@ type Principal struct {
 	// with no opaque carrier. Audit code stamps activities.actor_token_id
 	// from this.
 	TokenID string
+	// Secret is the secret of a personal access token that this one came with
+	// (optoken.SecretID).
+	Secret string
 }
 
 // IsGlobalAdmin reports whether this principal is allowed to bypass
@@ -63,6 +76,9 @@ func PrincipalFromVerified(v *optoken.Verified) *Principal {
 		ProjectID:      v.ProjectID,
 		TokenID:        v.TokenID,
 		ScopesEnforced: v.ScopesEnforced,
+		Projects:       storage.TokenProjects{All: v.AllProjects, IDs: slices.Clone(v.ProjectIDs)},
+		Addresses:      slices.Clone(v.Addresses),
+		MustSetUp:      v.MustSetUp,
 	}
 	switch v.Kind {
 	case optoken.KindUserSession:

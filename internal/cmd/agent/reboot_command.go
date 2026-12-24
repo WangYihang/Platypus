@@ -115,8 +115,8 @@ func rebootCommand(bin string, opts *options.Options) (string, error) {
 		b.WriteString(" --data-dir ")
 		b.WriteString(shellquote.Sh(opts.DataDir))
 	}
-	if opts.NoForwarding {
-		b.WriteString(" " + noForwardingFlag)
+	for _, flag := range refusals(opts) {
+		b.WriteString(" " + flag)
 	}
 	cmd := b.String()
 	// cron treats % specially and a line break would end the job.

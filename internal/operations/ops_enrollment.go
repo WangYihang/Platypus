@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -328,6 +329,9 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "issue install artifact", Err: err}
 	}
 	c.setTarget("install_download", res.DownloadID, res.DownloadID)
+	if res.Through, err = s.enrollThrough(ctx, req.Project, res.DownloadID); err != nil {
+		log.L.Warn("relay: the install command does not lead through other hosts", "error", err.Error())
+	}
 	return res, nil
 }
 
@@ -366,6 +370,7 @@ func (s *Service) revokeInstallArtifact(ctx context.Context, c *Call, req *Insta
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke install artifact", Err: err}
 	}
+	s.db.Relay().Notify()
 	return &Done{}, nil
 }
 

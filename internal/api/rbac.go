@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -76,6 +77,31 @@ func (r *RBAC) RequireAuth() gin.HandlerFunc {
 	}
 }
 
+// RequireAuthToSetUp is RequireAuth for the few routes that are left to
+// somebody who must set up a second factor.
+func (r *RBAC) RequireAuthToSetUp() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(toSetUpKey, true)
+		if r.bearerCheck(c) {
+			c.Next()
+		}
+	}
+}
+
+const toSetUpKey = "platypus.auth.to_set_up"
+
+// admit is the last step of every authentication: it stores the principal, or
+// refuses one that must set up a second factor first. Operations refuse it too;
+// this also covers the routes without one.
+func admit(c *gin.Context, p *Principal) bool {
+	if p.MustSetUp && !c.GetBool(toSetUpKey) {
+		writeCode(c, apierror.CodeSecondFactorSetup, "%s", authz.MustSetUpText)
+		return false
+	}
+	SetPrincipal(c, p)
+	return true
+}
+
 // bearerCheck is the inline form of RequireAuth: returns true when the
 // principal is set and false when 401 has already been written. Used
 // by middlewares that need to compose Bearer auth with an alternative
@@ -100,16 +126,18 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 		abortUnauthorized(c, "unrecognized token format")
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1])
+	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1], c.ClientIP())
 	if err != nil {
 		writeError(c, &operations.Error{Kind: apierror.CodeInternal, Msg: "auth lookup", Err: err})
 		return false
 	}
 	if reason != "success" || p == nil {
-		abortUnauthorized(c, "invalid token")
+		refuseToken(c, reason)
 		return false
 	}
-	SetPrincipal(c, p)
+	if !admit(c, p) {
+		return false
+	}
 	c.Set(claimsCtxKey, claimsForPrincipal(p))
 	return true
 }
@@ -155,6 +183,8 @@ func (r *RBAC) RequireAuthWS() gin.HandlerFunc {
 	}
 }
 
+// tryAuthenticateWS reports false when bearer is no valid token; otherwise the
+// request is served, or refused for its address.
 func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if r.verifier == nil {
 		return false
@@ -162,14 +192,30 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if _, _, isOpaque := optoken.DetectKind(bearer); !isOpaque {
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), bearer)
+	p, reason, err := r.verifier.Verify(c.Request.Context(), bearer, c.ClientIP())
+	if reason == authn.WrongAddress {
+		refuseToken(c, reason)
+		return true
+	}
 	if err != nil || reason != "success" || p == nil {
 		return false
 	}
-	SetPrincipal(c, p)
-	c.Set(claimsCtxKey, claimsForPrincipal(p))
-	c.Next()
+	if admit(c, p) {
+		c.Set(claimsCtxKey, claimsForPrincipal(p))
+		c.Next()
+	}
 	return true
+}
+
+// refuseToken answers a request whose token was not taken, for the reason of
+// TokenVerifier.Verify. Only whoever has the token learns that its address is
+// the problem.
+func refuseToken(c *gin.Context, reason string) {
+	if reason == authn.WrongAddress {
+		writeCode(c, apierror.CodeForbidden, "this access token may not be used from %s", c.ClientIP())
+		return
+	}
+	abortUnauthorized(c, "invalid token")
 }
 
 func abortUnauthorized(c *gin.Context, reason string) {

@@ -55,6 +55,8 @@ type userListing struct {
 	Projects []userProject `json:"projects"`
 	// OtherProjects counts the user's projects the caller cannot see.
 	OtherProjects int `json:"other_projects"`
+	// SecondFactor says whether signing in takes a code too.
+	SecondFactor bool `json:"second_factor"`
 }
 
 type userProject struct {
@@ -65,7 +67,7 @@ type userProject struct {
 
 type updateUserRequest struct {
 	Role     *string `json:"role,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Password *string `json:"password,omitempty" minLength:"8"`
 }
 
 func toUserBody(u *user.User) userBody {
@@ -92,7 +94,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 	}
 	out := make([]userListing, 0, len(res.Users))
 	for _, u := range res.Users {
-		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects}
+		row := userListing{userBody: toUserBody(u.User), Projects: make([]userProject, 0, len(u.Projects)), OtherProjects: u.OtherProjects, SecondFactor: u.SecondFactor}
 		for _, p := range u.Projects {
 			row.Projects = append(row.Projects, userProject{ID: p.ProjectID, Name: p.ProjectName, Role: p.Role})
 		}
@@ -249,5 +251,6 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 		g.GET("/:id", h.Get)
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
+		g.DELETE("/:id/second-factor", h.RemoveSecondFactor)
 	}
 }

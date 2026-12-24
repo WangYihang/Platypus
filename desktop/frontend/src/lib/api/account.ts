@@ -39,6 +39,32 @@ export async function revokeAccountPAT(tokenID: string): Promise<void> {
     await authFetch(`/api/v1/account/pat/${tokenID}`, { method: "DELETE" });
 }
 
+export type IssueCLICodeResponse = api.IssueCLICodeResponse;
+
+// issueCLICode gets a code that platypus-cli exchanges for such a token.
+export async function issueCLICode(req: api.IssueCLICodeRequest): Promise<IssueCLICodeResponse> {
+    return authJSON<IssueCLICodeResponse>(`/api/v1/account/cli-codes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req),
+    });
+}
+
+/** newSecret gives a token another secret. The one of now works for oldSeconds
+ *  more; one from before that ends. The token ends in so many days, or as
+ *  before with null. */
+export function newSecret(tokenID: string, oldSeconds: number, days: number | null): Promise<IssueAccountPATResponse> {
+    return authJSON<IssueAccountPATResponse>(`/api/v1/account/pat/${tokenID}/secret`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ old_secret_seconds: oldSeconds, expires_in_days: days ?? undefined } satisfies api.NewSecretRequest),
+    });
+}
+
+export async function endOldSecret(tokenID: string): Promise<void> {
+    await authFetch(`/api/v1/account/pat/${tokenID}/old_secret`, { method: "DELETE" });
+}
+
 // Effective permission set the calling user holds — drives the PAT
 // issue dialog's scope selector so checkboxes match what the server
 // will accept.

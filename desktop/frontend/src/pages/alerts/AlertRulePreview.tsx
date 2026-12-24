@@ -6,17 +6,20 @@ import { t, useT } from "@/i18n";
 
 const COUNTS = {
     host_offline: "offline",
+    host_indirect: "indirect",
     usage_high: "usage",
     finding_new: "findings",
     host_health: "problems",
     service_failed: "problems",
     backup_problem: "problems",
+    vulnerability_new: "vulnerabilities",
     item_new: "items",
     file_changed: "files",
     ssh_key_added: "keys",
     login_after_failures: "past",
     login_failures: "past",
     oom_kill: "past",
+    machine_changed: "past",
 } as const satisfies Record<AlertKind, string>;
 
 // summary says what a preview counted, which depends on the kind of rule,

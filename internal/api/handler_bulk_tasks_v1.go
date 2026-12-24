@@ -94,7 +94,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"

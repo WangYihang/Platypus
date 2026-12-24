@@ -33,6 +33,7 @@ const (
 	KeyAuthAccessTokenTTL         = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
 	KeyAuthRefreshTokenTTL        = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
+	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -63,6 +64,14 @@ const (
 	KeyBulkTaskRetentionDays = "bulk_tasks.retention_days"
 	// Alert retention.
 	KeyAlertRetentionDays = "alerts.retention_days"
+
+	// KeyBackupWarnDays: the web UI warns when the last backup of the server
+	// is older. 0 = never.
+	KeyBackupWarnDays = "backup.warn_days"
+
+	// KeyNewVersionNotice: ask GitHub once a day for a new version, and tell
+	// the administrators.
+	KeyNewVersionNotice = "updates.notice"
 	// Host report retention.
 	KeyReportRetentionDays = "reports.retention_days"
 	// KeyInspectionRetentionDays bounds how long the runs of inspections are
@@ -83,6 +92,12 @@ const (
 	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
 	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
 	KeyTunnelsMaxHours              = "tunnels.max_hours"
+
+	KeyRelayEnabled = "relay.enabled"
+
+	// Known vulnerabilities of installed packages.
+	KeyVulnerabilitiesEnabled  = "vulnerabilities.enabled"
+	KeyVulnerabilitiesDownload = "vulnerabilities.download"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -116,6 +131,10 @@ const (
 	// Finished alerts are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultAlertRetentionDays = 0
+
+	DefaultBackupWarnDays = 7
+
+	DefaultNewVersionNotice = true
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0
@@ -131,9 +150,14 @@ const (
 	DefaultMetricsIntervalMinutes      = 1
 	DefaultMetricsMinutesRetentionDays = 7
 	DefaultMetricsHoursRetentionDays   = 0
+	// The comparison with known vulnerabilities is off until an admin turns it on:
+	// it downloads from others.
+	DefaultVulnerabilitiesEnabled  = false
+	DefaultVulnerabilitiesDownload = true
 	// Port forwarding is off until an admin turns it on. A tunnel in use
 	// has no longest life; 0 = no limit in each of the numbers.
 	DefaultTunnelsEnabled               = false
+	DefaultRelayEnabled                 = false
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10
 	DefaultTunnelsMaxPerServer          = 100
@@ -200,4 +224,5 @@ const (
 	typeString          = "string"
 	typeInt             = "int"
 	typeStringList      = "string_list"
+	typeChoice          = "choice" // a string out of Options
 )

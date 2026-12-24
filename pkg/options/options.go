@@ -63,8 +63,14 @@ type Options struct {
 	// instead of running the agent.
 	Service string
 
+	// EnrollThrough is the managed host by which a new one enrolls that does
+	// not reach the server itself, as https://join:TICKET@HOST:PORT.
+	EnrollThrough string
+
 	// NoForwarding refuses port forwarding through this host.
 	NoForwarding bool
+	// NoRelay refuses to carry the connections of other hosts.
+	NoRelay bool
 }
 
 // Env-var names exposed for tests / docs / install scripts.
@@ -76,6 +82,7 @@ const (
 	EnvServerKey        = "PLATYPUS_SERVER_KEY"
 	EnvTLSCA            = "PLATYPUS_TLS_CA"
 	EnvTLSCAFile        = "PLATYPUS_TLS_CA_FILE"
+	EnvEnrollThrough    = "PLATYPUS_ENROLL_THROUGH"
 )
 
 var (
@@ -103,10 +110,13 @@ type cli struct {
 
 	DataDir string `name:"data-dir" env:"PLATYPUS_DATA_DIR" placeholder:"PATH" help:"Persistent state root. Defaults to ~/.platypus/agent (or /var/lib/platypus when running as root)."`
 
+	EnrollThrough string `name:"enroll-through" env:"PLATYPUS_ENROLL_THROUGH" placeholder:"URL" help:"Enroll through a managed host, where this one does not reach the server itself. Takes the address with a ticket from the install command. Ignored after enrollment." secret:"true"`
+
 	Detach     bool `name:"detach" help:"Detach into the background after startup (setsid; reparented to init). Bootstrap scripts pass this automatically; default stays in the foreground."`
 	SelfDelete bool `name:"self-delete" help:"Remove the temporary bootstrap binary after detaching. Only applies to bootstrap temp files named platypus-agent-*."`
 
 	NoForwarding bool   `name:"no-forwarding" env:"PLATYPUS_AGENT_NO_FORWARDING" help:"Never forward ports through this host, whatever the server allows."`
+	NoRelay      bool   `name:"no-relay" env:"PLATYPUS_AGENT_NO_RELAY" help:"Never connect other hosts to the server through this one, whatever the server allows. It may still use others itself."`
 	Service      string `name:"service" enum:",install,remove" default:"" placeholder:"ACTION" help:"Windows only, as administrator. install: enroll like a first run, then run as the service platypus-agent, which starts with Windows; the identity of an agent that was started by hand (see --data-dir) is taken over. remove: delete the service and its data."`
 
 	MetricsListen      string `name:"metrics-listen" env:"PLATYPUS_AGENT_METRICS_LISTEN" placeholder:"HOST:PORT" help:"Serve Prometheus /metrics, /livez and net/http/pprof (/debug/pprof/) on this address (plain HTTP). Off by default. Only a loopback address (127.0.0.1, [::1], localhost) is accepted unless --metrics-allow-remote is set."`
@@ -217,6 +227,8 @@ func parseArgs(argv []string) (*Options, error) {
 		Detach:        c.Detach,
 		SelfDelete:    c.SelfDelete,
 		NoForwarding:  c.NoForwarding,
+		NoRelay:       c.NoRelay,
+		EnrollThrough: strings.TrimSpace(c.EnrollThrough),
 		Service:       c.Service,
 		MetricsListen: c.MetricsListen,
 		LogFormat:     c.LogFormat,

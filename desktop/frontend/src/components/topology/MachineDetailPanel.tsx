@@ -21,7 +21,7 @@ import { hostHref } from "@/layout/nav";
 import type { TopologyLink } from "@/lib/api";
 import { fromNowPrecise, hostState } from "@/lib/time";
 
-import { type HostTree, linksOf, type TreeHost } from "./hostTree";
+import { countBehind, type HostTree, linksOf, type TreeHost } from "./hostTree";
 import { rateText, rttText, type Traffic } from "./quality";
 
 interface Props {
@@ -33,6 +33,11 @@ interface Props {
     traffic?: Traffic;
     onOpenLink: (link: TopologyLink) => void;
     onClose: () => void;
+}
+
+function Behind({ count }: { count: number }) {
+    const t = useT();
+    return count > 0 && <p className="px-2 text-text-secondary">{t("topology:machine.behind", { count })}</p>;
 }
 
 export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLink, onClose }: Props) {
@@ -86,6 +91,7 @@ export default function MachineDetailPanel({ slug, tree, host, traffic, onOpenLi
                                         </li>
                                     ))}
                                 </ul>
+                                <Behind count={countBehind(tree, host.id)} />
                                 {links.length === 0 && <p className="text-text-secondary">{t("topology:machine.noLinks")}</p>}
                                 {traffic && (
                                     <DataList

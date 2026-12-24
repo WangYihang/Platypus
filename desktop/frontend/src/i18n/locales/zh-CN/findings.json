@@ -1195,6 +1195,9 @@
         "cpu_busy": {
             "text": "CPU 占用 {{percent}}%"
         },
+        "direct_again": {
+            "text": "主机重新直接连接到服务端了。"
+        },
         "disk_full": {
             "text": "磁盘 {{disk}} 已用 {{percent}}%"
         },
@@ -1258,6 +1261,12 @@
         "incomplete_why": {
             "text": "上次采集不完整：{{reason}}"
         },
+        "indirect": {
+            "text": "主机不能直接连接服务端"
+        },
+        "indirect_through": {
+            "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
+        },
         "item_new": {
             "text": "新增：{{name}}"
         },
@@ -1294,6 +1303,12 @@
         "logins_failed_before": {
             "text": "这个地址在登录前 {{minutes}} 分钟内失败了 {{count}} 次。"
         },
+        "machine_changed": {
+            "text": "换到了另一台机器上"
+        },
+        "machine_when": {
+            "text": "硬件在 {{from}} 到 {{to}} 之间变了。"
+        },
         "memory_used": {
             "text": "内存已用 {{percent}}%"
         },
@@ -1320,6 +1335,9 @@
         },
         "offline": {
             "text": "主机离线"
+        },
+        "offline_behind": {
+            "text": "经由它连接、也一起离线的主机：{{count}} 台。"
         },
         "oom_container_limit": {
             "text": "它达到了容器的内存上限。"
@@ -1419,6 +1437,24 @@
         },
         "usage_since": {
             "text": "连续 {{minutes}} 分钟不低于 {{limit}}%，截至 {{time}}。"
+        },
+        "vulnerabilities_in": {
+            "text": "{{package}} 有漏洞"
+        },
+        "vulnerabilities_new": {
+            "text": "{{count}} 个软件包有新的漏洞"
+        },
+        "vulnerabilities_off": {
+            "text": "不再把这台主机的软件包和已知漏洞比对。"
+        },
+        "vulnerability_gone": {
+            "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+        },
+        "vulnerability_new": {
+            "text": "{{package}} 有新的漏洞"
+        },
+        "vulnerability_repair": {
+            "text": "更新这个软件包即可修复。"
         },
         "was_severity": {
             "text": "之前的严重程度是{{severity}}。"

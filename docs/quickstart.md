@@ -127,8 +127,8 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
   data directory plus `ca.kek` decrypts every CA private key. A bare
   `platypus-server` keeps it in `./data/ca.kek` and warns about it
   (`ca_kek_in_data_dir`).
-- Back up `/var/lib/platypus` (or `./data`) while the server is stopped
-  and, separately, the KEK.
+- [Back up the server](backup.md) with one command, and keep the password of the
+  backup elsewhere.
 - Behind a TLS-terminating proxy, see `--listen-plain` in the
   [configuration reference](configuration.md); for metrics and probes,
   [observability](observability.md).

@@ -20,7 +20,7 @@ func seedPAT(t *testing.T, db *storage.DB, id, userID string) {
 	now := time.Now().UTC()
 	if err := db.AuthTokens().CreatePAT(context.Background(), &storage.PAT{
 		TokenID: id, SecretHash: []byte("dummy-hash-32-bytes-padded-here-"),
-		UserID: userID, Name: id, Scopes: []string{"hosts:read"},
+		UserID: userID, Name: id, Scopes: []string{"hosts:read"}, Projects: storage.TokenProjects{All: true},
 		CreatedAt: now, ExpiresAt: now.Add(24 * time.Hour),
 	}); err != nil {
 		t.Fatal(err)

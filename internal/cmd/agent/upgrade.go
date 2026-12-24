@@ -23,7 +23,7 @@ func upgradeHandler(runner *agent.UpgradeRunner) agent.UpgradeHandler {
 // binary cannot do them safely: it has no signing key, or its own path is
 // unknown. Both are logged once at the start, and the server gets
 // "unsupported_type".
-func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string) *agent.UpgradeRunner {
+func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBaseURL string, tlsCAPEM []byte, installedBin string, reach agent.Reach) *agent.UpgradeRunner {
 	if agent.SigningPublicKey == "" {
 		logger.Warn("self-upgrade disabled: AGENT_SIGNING_PUBKEY not baked into this build (build with -ldflags '-X github.com/WangYihang/Platypus/internal/agent.SigningPublicKey=<base64-pubkey>')")
 		return nil
@@ -43,7 +43,7 @@ func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBas
 	}
 	return &agent.UpgradeRunner{
 		DistributorBaseURL:  distributorBaseURL,
-		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM),
+		HTTPClient:          newDistributorHTTPClient(logger, tlsCAPEM, reach),
 		SigningPublicKeyB64: agent.SigningPublicKey,
 		BinaryPath:          binPath,
 		Restart:             restartFn(opts, binPath),
@@ -55,7 +55,7 @@ func newUpgradeRunner(logger *slog.Logger, opts *options.Options, distributorBas
 // trusts the system roots and the extra CA, so that any proxy may end TLS:
 // what is downloaded is authenticated by the signature of the manifest. The
 // timeout is long for slow links.
-func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client {
+func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte, reach agent.Reach) *http.Client {
 	tlsCfg, err := agent.OuterTLSConfig(tlsCAPEM)
 	if err != nil {
 		logger.Warn("self-upgrade: ignoring unusable extra TLS CA; using system roots",
@@ -63,10 +63,7 @@ func newDistributorHTTPClient(logger *slog.Logger, tlsCAPEM []byte) *http.Client
 		tlsCfg, _ = agent.OuterTLSConfig(nil)
 	}
 	return &http.Client{
-		Timeout: 30 * time.Minute, // as long as the server gives a slow link
-		Transport: &http.Transport{
-			Proxy:           http.ProxyFromEnvironment,
-			TLSClientConfig: tlsCfg,
-		},
+		Timeout:   30 * time.Minute, // as long as the server gives a slow link
+		Transport: reach.Transport(tlsCfg),
 	}
 }

@@ -57,6 +57,9 @@ const (
 	// agent without it ignores the field, so a plugin requires it only when it
 	// needs the limit or reads the flags.
 	FeatureExecMaxOutput = "exec_max_output"
+	// FeatureExecRaw: the agent knows ExecRequest.raw, the output of a command
+	// byte by byte. Others answer with text all the same.
+	FeatureExecRaw = "exec_raw"
 	// FeatureFSStatOwner: host_fs_stat and the host_fs_listdir(_page)
 	// entries carry the owner's numeric "uid" and "gid" on unix agents.
 	// An agent without it, or on Windows, omits both fields,
@@ -102,6 +105,13 @@ const (
 	// sys-security-windows. Older ones ask sys-security, which is for
 	// Linux only.
 	FeatureWindowsSecurity = "windows_security"
+	// FeatureConnectCheck: the agent answers a ConnectCheckRequest, whether it
+	// reaches an address and port (#606).
+	FeatureConnectCheck = "connect_check"
+	// FeatureFixedCommands: the agent has the capability `commands`
+	// (docs/design/fixed-commands.md). Linux only. An agent without it skips
+	// the field, so ParseManifest asks every such manifest for this flag.
+	FeatureFixedCommands = "fixed_commands"
 )
 
 // Advertisement is what an agent reports about its plugin runtime: the

@@ -16,6 +16,23 @@ var expectedSchema = sync.OnceValues(func() (int64, error) { return highestVersi
 // to: the highest embedded migration.
 func ExpectedSchemaVersion() (int64, error) { return expectedSchema() }
 
+// ExpectedSchemaRequires is the oldest schema a server must know to run on a
+// database that this binary has migrated: the highest `requires` of its
+// contract migrations.
+func ExpectedSchemaRequires() (int64, error) {
+	all, err := loadMigrations(0, dialectSQLite)
+	if err != nil {
+		return 0, err
+	}
+	var highest int64
+	for _, m := range all {
+		if v, ok := contractRequires(m); ok {
+			highest = max(highest, v)
+		}
+	}
+	return highest, nil
+}
+
 // SchemaVersion returns the highest migration recorded in
 // schema_migrations, i.e. the version the database is at.
 func (db *DB) SchemaVersion(ctx context.Context) (int64, error) {

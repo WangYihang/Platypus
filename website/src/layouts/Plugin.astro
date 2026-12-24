@@ -62,7 +62,7 @@ const { status } = textsIn(lang);
               <dt>{t.version}</dt><dd>{q.version}{q.versions.length > 1 && `${w.comma}${t.older}${w.gap}${q.versions.slice(1).join(", ")}`}</dd>
               <dt>{t.publisher}</dt><dd>{q.author} <span class="mono">{q.keyID}</span></dd>
               <dt>{t.license}</dt><dd>{q.license}</dd>
-              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : `examples/plugins/${short(q.id).replace("example-", "")}`}`}>{q.repository ? new URL(q.repository).host : t.on_github}</a></dd>
+              <dt>{t.source}</dt><dd><a href={q.repository ?? `${REPOSITORY}/tree/main/${q.kind === "builtin" ? `plugins/system/${short(q.id)}` : short(q.id).startsWith("example-") ? `examples/plugins/${short(q.id).replace("example-", "")}` : "plugins/optional"}`}>{q.repository ? new URL(q.repository).host : t.on_github}</a></dd>
             </dl>
             <details data-pagefind-ignore={lang === "en" ? undefined : ""}><summary>{t.author}</summary><p class="author soft" lang={lang === "en" ? undefined : "en"}>{q.description}</p></details>
           </section>
@@ -108,7 +108,7 @@ const { status } = textsIn(lang);
   .perms h4 { display: flex; gap: 10px; align-items: center; font-size: 16px; }
   .scope { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .scope li { min-width: 0; }
-  .scope code { background: var(--color-surface); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 13px; overflow-wrap: anywhere; }
+  .scope code { background: var(--color-surface); border-radius: var(--radius-sm); padding: 2px 8px; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
   .author { white-space: pre-line; font-size: 15px; max-width: 75ch; }
   @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 56px; } }
 </style>

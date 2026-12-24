@@ -60,7 +60,7 @@ func (c *Call) shortenAgentError() {
 // seesCommands: the caller may read complete commands in the call's project,
 // or of the whole server for a global call.
 func (s *Service) seesCommands(ctx context.Context, c *Call) (bool, error) {
-	ok, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryHistory, c.Resource)
+	ok, err := s.authz.Uses(ctx, &c.Caller.Principal, authz.InventoryHistory, c.Resource)
 	if err != nil {
 		return false, &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}

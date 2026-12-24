@@ -221,7 +221,7 @@ test("port forwarding", async ({ page }) => {
     await page.goto(`${HOST}/port-forwarding`);
     await page.getByRole("textbox", { name: "Target" }).fill("db.internal:5432");
     await page.getByRole("button", { name: "Get a code" }).click();
-    await shoot(page, "port-forwarding-host", page.getByTestId("tunnel-code"), page.getByText("omar"));
+    await shoot(page, "port-forwarding-host", page.getByTestId("one-time-code"), page.getByText("omar"));
 });
 
 test("transfers on a phone", async ({ page }) => {

@@ -67,6 +67,8 @@ func TestDetectContainer(t *testing.T) {
 		t.Skip("container markers only exist on Linux")
 	}
 
+	t.Setenv("KUBERNETES_SERVICE_HOST", "")
+
 	t.Run("dockerenv marker", func(t *testing.T) {
 		root := t.TempDir()
 		if err := os.WriteFile(filepath.Join(root, ".dockerenv"), nil, 0o644); err != nil {
@@ -92,6 +94,23 @@ func TestDetectContainer(t *testing.T) {
 			t.Fatalf("DetectContainer = %q, %v; want (\"kubepods\", true)", name, ok)
 		}
 	})
+
+	for path, content := range map[string]string{
+		"run/.containerenv": "", "run/systemd/container": "podman\n", "proc/1/environ": "PATH=/bin\x00container=podman\x00",
+	} {
+		t.Run(path, func(t *testing.T) {
+			root := t.TempDir()
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(root, path), []byte(content), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if name, ok := DetectContainer(root); !ok || name != "podman" {
+				t.Fatalf("DetectContainer = %q, %v; want podman", name, ok)
+			}
+		})
+	}
 
 	t.Run("no markers", func(t *testing.T) {
 		root := t.TempDir()

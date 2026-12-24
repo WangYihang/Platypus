@@ -16,10 +16,12 @@ import (
 	"github.com/coder/websocket"
 	"github.com/gin-gonic/gin"
 
+	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -48,6 +50,13 @@ func setupTerminalV2Test(t *testing.T, agentID string) *terminalTestEnv {
 // setupTerminalV2TestAck is setupTerminalV2Test with a fake agent that
 // refuses every shell with ackErr when it is non-empty.
 func setupTerminalV2TestAck(t *testing.T, agentID, ackErr string) *terminalTestEnv {
+	t.Helper()
+	return setupTerminalV2TestExit(t, agentID, ackErr, 0)
+}
+
+// setupTerminalV2TestExit is setupTerminalV2TestAck with shells that exit
+// with code.
+func setupTerminalV2TestExit(t *testing.T, agentID, ackErr string, code int32) *terminalTestEnv {
 	t.Helper()
 	fixture := newAgentRouteFixture(t, agentID)
 
@@ -103,7 +112,7 @@ func setupTerminalV2TestAck(t *testing.T, agentID, ackErr string) *terminalTestE
 					Payload: &v2pb.ProcessFrame_Stdout{Stdout: []byte("hello from v2\n")},
 				})
 				_ = link.WriteFrame(s, &v2pb.ProcessFrame{
-					Payload: &v2pb.ProcessFrame_Exit{Exit: &v2pb.ExitInfo{Code: 0}},
+					Payload: &v2pb.ProcessFrame_Exit{Exit: &v2pb.ExitInfo{Code: code}},
 				})
 			}(stream)
 		}
@@ -413,6 +422,65 @@ func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 	}
 	if got := string(data); got != "4/bin/zsh" {
 		t.Fatalf("first frame = %q, want %q", got, "4/bin/zsh")
+	}
+}
+
+// The shell's exit code reaches the client, after all output, and is no
+// failure in the activity log.
+func TestTerminalV2_ExitCode(t *testing.T) {
+	for code, want := range map[int32]string{0: "exit:0", 7: "exit:7", -1: "exit:-1"} {
+		env := setupTerminalV2TestExit(t, "agent-term-exit", "", code)
+		rec := activity.New(env.fixture.DB)
+		activity.SetRecorder(rec)
+		t.Cleanup(func() { rec.Close(); activity.SetRecorder(nil) })
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		c := dialTerminalV2(t, ctx, env, "")
+		var out strings.Builder
+		var ce websocket.CloseError
+		for {
+			_, data, err := c.Read(ctx)
+			if err != nil {
+				if !errors.As(err, &ce) {
+					t.Fatalf("no close frame: %v", err)
+				}
+				break
+			}
+			out.Write(data)
+		}
+		if ce.Code != websocket.StatusNormalClosure || ce.Reason != want {
+			t.Errorf("closed with %d %q, want 1000 %q", ce.Code, ce.Reason, want)
+		}
+		if !strings.Contains(out.String(), "hello from v2") {
+			t.Errorf("output = %q", out.String())
+		}
+		var rows []*storage.Activity
+		var err error
+		for range 100 { // the handler writes it after the close
+			if rows, _, err = env.fixture.DB.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close"}}); len(rows) > 0 {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if err != nil || len(rows) != 1 || rows[0].Outcome != storage.OutcomeSuccess || rows[0].Error != "" {
+			t.Errorf("rows = %+v, %v", rows, err)
+		}
+	}
+}
+
+// A plain GET gets an error of the API and starts no shell.
+func TestTerminalV2_NeedsAWebSocket(t *testing.T) {
+	env := setupTerminalV2Test(t, "agent-term-plain")
+	req, _ := http.NewRequest(http.MethodGet, env.srv.URL+env.fixture.URL("/terminal/ws"), nil)
+	req.Header.Set("Authorization", "Bearer "+env.fixture.Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), `"code":"invalid_argument"`) {
+		t.Errorf("%d %s", resp.StatusCode, body)
 	}
 }
 

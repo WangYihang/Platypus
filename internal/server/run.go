@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -19,12 +20,14 @@ import (
 	"github.com/WangYihang/Platypus/internal/ingress"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/internal/vulnerabilities"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
@@ -177,7 +180,12 @@ func Run(cfg *config.Options) {
 	cl.elector.Add("activity-reaper", activity.NewReaper(db, settingsReg, log.L).Run)
 	cl.elector.Add("inventory-gc", inventory.NewGC(db, settingsReg, log.L).Run)
 	cl.elector.Add("recording-retention", recording.NewReaper(recMgr, log.L).Run)
+	allowed, _ := notify.ParseAllowed(cfg.AllowInternalAddress) // checked by config.Options.Check
+	cl.elector.Add("vulnerabilities", vulnerabilities.NewUpdater(db, settingsReg, notify.NewFetchClient("", allowed, 30*time.Minute),
+		filepath.Join(cfg.DataDir, "vulnerabilities"), log.L).Run)
 	cl.elector.Add("inventory-scheduler", inventory.NewScheduler(db, agentLinkSvc, settingsReg, log.L).Run)
+	newVersions := &releaseCheck{db: db, settings: settingsReg, releaseURL: cfg.ReleaseURL, running: version.Version, now: time.Now}
+	cl.elector.Add("release-check", newVersions.Run)
 	cl.Start(ctx, rest)
 
 	httpSrv := &http.Server{
@@ -231,6 +239,9 @@ func Run(cfg *config.Options) {
 	// before the LLM answers), so without this the process could exit
 	// with a summary half-written.
 	recMgr.Wait()
+	if err := db.PermissionUses().Flush(shutdownCtx); err != nil {
+		log.L.Warn("permission_uses.write_failed", "error", err.Error())
+	}
 	cl.Close(shutdownCtx)
 	stopRun()
 	log.Success("Server stopped cleanly")

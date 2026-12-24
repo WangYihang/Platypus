@@ -7,8 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // Of the service's installation, only this and what is below can run without
@@ -29,21 +32,28 @@ func TestRetry(t *testing.T) {
 	}
 }
 
-func TestKeepForwardingOff(t *testing.T) {
+// A host that refuses still does after another install command and a reboot.
+func TestRefusalsStay(t *testing.T) {
+	const forwarding, relay = "--no-forwarding", "--no-relay"
 	plain := []string{"agent.exe", "--data-dir", `C:\a b`}
-	flagged := append(slices.Clone(plain), "--no-forwarding")
+	with := func(flags ...string) []string { return append(slices.Clone(plain), flags...) }
 	for _, tc := range []struct {
-		name      string
-		had, want []string
-		off, kept bool
+		name            string
+		had, want, kept []string
+		opts            options.Options
 	}{
-		{"not asked for", plain, plain, false, false},
-		{"asked for", plain, flagged, true, false},
-		{"asked for again", flagged, flagged, true, false},
-		{"installed again without it", flagged, flagged, false, true},
+		{name: "not asked for", had: plain, want: plain},
+		{name: "asked for", had: plain, want: with(forwarding, relay), opts: options.Options{NoForwarding: true, NoRelay: true}},
+		{name: "asked for again", had: with(relay), want: with(relay), opts: options.Options{NoRelay: true}},
+		{name: "installed again without it", had: with(forwarding, relay), want: with(forwarding, relay), kept: []string{forwarding, relay}},
+		{name: "one more", had: with(forwarding), want: with(forwarding, relay), kept: []string{forwarding}, opts: options.Options{NoRelay: true}},
 	} {
-		if got, kept := keepForwardingOff(tc.had, tc.off); !slices.Equal(got, tc.want) || kept != tc.kept {
-			t.Errorf("%s: %q, %v", tc.name, got, kept)
+		if got, kept := keepRefusals(tc.had, refusals(&tc.opts)); !slices.Equal(got, tc.want) || !slices.Equal(kept, tc.kept) {
+			t.Errorf("%s: %q, kept %q", tc.name, got, kept)
+		}
+		cmd, err := rebootCommand("/opt/platypus-agent", &tc.opts)
+		if err != nil || strings.Contains(cmd, " "+forwarding) != tc.opts.NoForwarding || strings.Contains(cmd, " "+relay) != tc.opts.NoRelay {
+			t.Errorf("%s: %q, %v", tc.name, cmd, err)
 		}
 	}
 }

@@ -9,7 +9,6 @@ import OsName from "@/components/OsName";
 import RemoteAddr from "@/components/RemoteAddr";
 import Section from "@/components/Section";
 import UsageBar from "@/components/UsageBar";
-import { Badge } from "@/components/ui/badge";
 import {
     Table,
     TableBody,
@@ -22,7 +21,7 @@ import { type Host, type HostSysInfo, type RemoteIpInfo } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
 import { clockTime, fromNow, fromNowPrecise, hostPending } from "@/lib/time";
 
-import { MachineIDHolder } from "../fleet/HostConflict";
+import { MachineIDHolder, SameHardware } from "../fleet/HostConflict";
 import ControlProof from "./ControlProof";
 import { reported } from "./reported";
 import { useHostContext } from "./HostContext";
@@ -146,13 +145,35 @@ function AgentVersion({ host, info }: { host: Host; info: HostSysInfo | null }) 
 
 function machineID(host: Host): ReactNode {
     if (host.machine_id_holder) return <MachineIDHolder host={host} />;
-    return mono(host.machine_id) ?? <Badge tone="warning">{t("host:info.notReported")}</Badge>;
+    const known = host.machine?.hardware_id || host.machine?.hidden;
+    return mono(host.machine_id) ?? t(known ? "host:info.machine.noID" : "host:info.machine.newHost");
+}
+
+// hardwareFacts are what tells the machine, or why nothing does.
+function hardwareFacts(host: Host): DataListItem[] {
+    const m = host.machine;
+    if (!m) return [];
+    const label = t("host:info.label.hardwareID");
+    const muted = (text: string) => <span className="text-text-secondary">{text}</span>;
+    if (m.hidden) return [{ label, value: muted(t("host:info.machine.hidden")) }];
+    if (m.missing) return [{ label, value: muted(t(`host:info.machine.missing.${m.missing}`)) }];
+    const same = <SameHardware host={host} />;
+    return [
+        { label, value: m.hardware_id && <>{mono(m.hardware_id)} {host.conflict_field === "hardware_id" && same}</> },
+        {
+            label: t("host:info.label.serialNumber"),
+            value: m.serial_number
+                ? <>{mono(m.serial_number)} {host.conflict_field === "serial_number" && same}</>
+                : host.machine_type === "vm" ? muted(t("host:info.machine.vmSerial")) : undefined,
+        },
+    ];
 }
 
 function pendingFacts(host: Host): DataListItem[] {
     return [
         { label: t("host:info.label.hostname"), value: host.hostname },
         { label: t("host:info.label.machineID"), value: machineID(host) },
+        ...hardwareFacts(host),
         { label: t("host:info.label.fingerprint"), value: mono(host.fingerprint) },
         { label: t("host:info.label.egressIP"), value: address(host.egress_ip, host.egress_ip_info) },
     ];
@@ -185,6 +206,7 @@ function identityFacts(host: Host, info: HostSysInfo | null): DataListItem[] {
         // The heading has the alias when there is one.
         ...(host.primary_alias && host.hostname ? [{ label: t("host:info.label.hostname"), value: host.hostname }] : []),
         { label: t("host:info.label.machineID"), value: machineID(host) },
+        ...hardwareFacts(host),
         { label: t("host:info.label.machineType"), value: [type?.label, product.join(" ")].filter(Boolean).join(t("common:comma")) || undefined },
         { label: t("host:info.label.timeZone"), value: known.timezone },
         { label: t("host:info.label.firstSeen"), value: fromNow(host.first_seen_at) },

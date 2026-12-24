@@ -38,7 +38,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,agent_upgrade,plugin_install,plugin_upgrade"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -62,7 +62,8 @@ type BulkTaskView struct {
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms and env_names (the names
-	// of its environment variables; their values are not kept). For an
+	// of its environment variables; their values are not kept). For a
+	// connection check: address, port and tls. For an
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
@@ -116,7 +117,8 @@ type BulkTaskHostView struct {
 	Hostname string `json:"hostname"`
 	State    string `json:"state" enums:"queued,running,succeeded,failed,offline,cancelled,unknown"`
 	// Code refines state for programs, such as exit_nonzero, not_sent,
-	// no_reply, server_stopped, forbidden, host_archived, busy (another
+	// no_reply, server_stopped, forbidden, host_archived, those of a
+	// connection check, busy (another
 	// batch is upgrading the agent), needs_approval, incompatible or
 	// up_to_date.
 	Code         string `json:"code,omitempty"`
@@ -131,6 +133,8 @@ type BulkTaskHostView struct {
 	// failed shows its stderr, if it wrote any.
 	ExitCode *int32 `json:"exit_code,omitempty"`
 	Output   string `json:"output,omitempty"`
+	// Connection is what a connection check found.
+	Connection *ConnectionCheck `json:"connection,omitempty"`
 	// Upgrade is how far the host's agent upgrade got, or how it ended;
 	// absent before the agent said anything.
 	Upgrade *UpgradeOutcome `json:"upgrade,omitempty"`
@@ -221,13 +225,12 @@ func (s *Service) visibleBulkKinds(ctx context.Context, c *Call, only []string) 
 		if len(only) > 0 && !slices.Contains(only, name) {
 			continue
 		}
-		err := s.mayInProject(ctx, c.Caller, kind.action, c.Resource.ProjectID)
-		var denied *authz.Denied
-		switch {
-		case err == nil:
+		ok, err := s.allowed(ctx, c, kind.action)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			kinds = append(kinds, name)
-		case !errors.As(err, &denied):
-			return nil, fromAuthz(err)
 		}
 	}
 	return kinds, nil
@@ -344,6 +347,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 				v.ExitCode, v.Output = &ex.ExitCode, outputPreview(ex)
 			}
 		}
+	case bulkKindConnect:
+		v.Connection = connectionOf(h)
 	case bulkKindAgentUpgrade:
 		v.Upgrade = upgradeOutcomeOf(h)
 	case bulkKindPluginInstall, bulkKindPluginUpgrade:
@@ -442,6 +447,8 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 		next, err = s.retryPluginTask(ctx, c.Caller, t, agents, req.ScopeApproval)
 	case t.Kind == bulkKindAgentUpgrade:
 		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
+	case t.Kind == bulkKindConnect:
+		next, err = s.retryBulkConnect(ctx, c.Caller, t, agents)
 	default:
 		next, err = s.retryBulkExec(ctx, c.Caller, t, agents)
 	}

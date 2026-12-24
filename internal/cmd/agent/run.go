@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
@@ -16,6 +17,7 @@ import (
 	pluginrt "github.com/WangYihang/Platypus/internal/agent/plugin"
 	pluginbridge "github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/agent/usage"
+	"github.com/WangYihang/Platypus/internal/agent/ways"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/pkg/options"
@@ -45,6 +47,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	// plugins cannot inherit it. The parsed opts.Token remains usable
 	// for enrollment/retry.
 	_ = os.Unsetenv(options.EnvInstallToken)
+	_ = os.Unsetenv(options.EnvEnrollThrough)
 	hostname, _ := os.Hostname()
 	logger, logShipper := setupLogging(logTo, opts.LogFormat, hostname)
 	for _, name := range opts.WithoutEffect {
@@ -141,7 +144,10 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	// always trusted; server identity rests on the pinned link key.
 	tlsCAPEM := agent.ResolveTLSCA(identityDir, opts.TLSCAPEM)
 
-	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin)
+	reach := newWays(opts, identityDir, endpoint, tlsCAPEM, logger)
+	reconnect.Wait = reach.Wait
+
+	upgrades := newUpgradeRunner(logger, opts, fmt.Sprintf("https://%s", endpoint), tlsCAPEM, installedBin, reach)
 	end := newEnder(opts, identityDir, installedBin, stop)
 	end.HoldUpgrades, end.DropUploads = upgrades.Hold, pluginRegistry.DropUploads
 	end.FreezePlugins = pluginRegistry.Freeze
@@ -165,7 +171,11 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		)
 
 		bootstrap := bootstrapOptions(opts, identityDir)
-		bootstrap.ReenrollExpired, bootstrap.OnEnrolled = expiry.reenroll, expiry.enrolled
+		bootstrap.ReenrollExpired, bootstrap.Reach = expiry.reenroll, reach
+		bootstrap.OnEnrolled = func() {
+			expiry.enrolled()
+			reach.Enrolled()
+		}
 		// Only the install command starts the agent with --self-delete.
 		bootstrap.ReenrollRefused = opts.SelfDelete && expiry.reenroll
 		sess, err := agent.BootstrapV2(ctx, bootstrap)
@@ -182,6 +192,9 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 		defer stopCertRenewal()
 		stopUsage := startUsage(ctx, sess, meter)
 		defer stopUsage()
+
+		open := new(atomic.Int64)
+		defer reach.Linked(ctx, sess, open)()
 
 		linkStart := time.Now()
 		logger.Info("v2 link established; serving streams",
@@ -209,6 +222,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 				ConfigAudit:        pluginbridge.ConfigAudit(pluginRegistry),
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
 				Neighbours:         neighbours.Handle,
+				ConnectCheck:       forward.NewConnector().Check,
 				PluginCall:         pluginRegistry.Invoke,
 			},
 			Upgrade:      upgradeHandler(upgrades),
@@ -217,6 +231,8 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 			TCPConnect:   forwarding(opts),
 			DiskSpace:    disks.Handle,
 			End:          end.Handle,
+			OnRelayHosts: reach.Take,
+			Open:         open,
 			OnDrain: func(within time.Duration, reason string) {
 				logger.Info("server is draining; reconnecting after a random delay",
 					slog.String("reason", reason), slog.Duration("within", within))
@@ -251,6 +267,19 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 	}
 	logger.Info("agent stopped")
 	return end
+}
+
+// newWays is how the agent of opts reaches its server. It exits the process on
+// an --enroll-through that is none.
+func newWays(opts *options.Options, identityDir, endpoint string, tlsCAPEM []byte, logger *slog.Logger) *ways.Ways {
+	reach, err := ways.New(ways.Options{
+		Root: identityDir, Server: endpoint, TLSCAPEM: tlsCAPEM, Port: ways.Port, Log: logger, Through: opts.EnrollThrough, NoCarry: opts.NoRelay,
+	})
+	if err != nil {
+		printUsage(fmt.Errorf("--enroll-through: %w", err))
+		os.Exit(1)
+	}
+	return reach
 }
 
 // bootstrapOptions is what enrolls and links the agent of opts.

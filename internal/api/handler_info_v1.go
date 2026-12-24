@@ -61,23 +61,23 @@ type serverInfoResponse struct {
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
 
-	// Counts.
+	// Counts over all projects, absent for a token for chosen projects.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
 	// LiveSessionCount / TotalSessionCount and HostCount /
 	// LiveHostCount.
-	SessionCount      int `json:"session_count"`
-	LiveSessionCount  int `json:"live_session_count"`
-	TotalSessionCount int `json:"total_session_count"`
-	HostCount         int `json:"host_count"`
-	LiveHostCount     int `json:"live_host_count"`
+	SessionCount      *int `json:"session_count,omitempty"`
+	LiveSessionCount  *int `json:"live_session_count,omitempty"`
+	TotalSessionCount *int `json:"total_session_count,omitempty"`
+	HostCount         *int `json:"host_count,omitempty"`
+	LiveHostCount     *int `json:"live_host_count,omitempty"`
 }
 
 // GetServerInfoV1 returns build and runtime metadata for the server.
 //
 // @Summary     Get server info
-// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.
+// @Description Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
 // @ID          get_server_info
 // @Tags        info
 // @Produce     json
@@ -88,15 +88,7 @@ func GetServerInfoV1(c *gin.Context) {
 	var ms runtime.MemStats
 	runtime.ReadMemStats(&ms)
 
-	live := LiveAgentCounter()
-
-	// Counts() is a single round-trip to the DB so it's cheap to
-	// call per request. If it fails we still return the rest of the
-	// response — the status bar degrades gracefully and the operator
-	// gets at least the runtime stats.
-	counts, _ := Counts(c.Request.Context())
-
-	c.JSON(http.StatusOK, serverInfoResponse{
+	info := serverInfoResponse{
 		Version: version.Version,
 		Commit:  version.Commit,
 		Date:    version.Date,
@@ -110,16 +102,18 @@ func GetServerInfoV1(c *gin.Context) {
 		CPUPercent:    CPUPercent(),
 
 		PublicAddr: PublicAddr,
-
+	}
+	if caller := restCaller(c); caller == nil || !caller.Limited() {
 		// session_count is what this server has in memory, for older clients;
 		// live_session_count comes from the database and is the one that
-		// counts.
-		SessionCount:      live,
-		LiveSessionCount:  counts.LiveSessions,
-		TotalSessionCount: counts.Sessions,
-		HostCount:         counts.Hosts,
-		LiveHostCount:     counts.LiveHosts,
-	})
+		// counts. Without an answer of the database they are 0, and the
+		// status bar still has the rest.
+		live := LiveAgentCounter()
+		counts, _ := Counts(c.Request.Context())
+		info.SessionCount, info.LiveSessionCount, info.TotalSessionCount = &live, &counts.LiveSessions, &counts.Sessions
+		info.HostCount, info.LiveHostCount = &counts.Hosts, &counts.LiveHosts
+	}
+	c.JSON(http.StatusOK, info)
 }
 
 // versionResponse is the public, auth-free shape of GET

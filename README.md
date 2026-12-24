@@ -43,7 +43,7 @@ The web UI is built into the server: open its address in a browser.
 - Sandboxed, signed [plugins](./docs/plugins/USERS.md)
 - Bearer-token-authenticated [REST API](./docs/api.md)
 - [MCP server](./docs/mcp.md) so AI agents (Claude Code and others) can inspect hosts
-- [Python client](./sdk/python/README.md) for the REST API
+- Clients for the REST API in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md)
 - Graceful shutdown (drains connections on SIGINT/SIGTERM, `--shutdown-grace`)
 
 ## Quick start
@@ -281,10 +281,12 @@ terminal, files and what the plugins collect.
 ## Advanced usages
 
 * [REST API](./docs/api.md): tokens, paging, [error codes](./docs/api.md#errors), limits and [what stays stable](./docs/api.md#what-stays-stable); [every route](./docs/swagger.yaml)
+* [Command line](./docs/command-line.md): `platypus-cli` runs commands, copies files and opens terminals from your own computer and in scripts ([中文](./docs/zh/command-line.md))
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
 * [Port forwarding](./docs/port-forwarding.md): reach a service in a host's network from your own computer ([中文](./docs/zh/port-forwarding.md))
+* [Hosts behind other hosts](./docs/hosts-behind-hosts.md): manage hosts that cannot reach the server, through others that can ([中文](./docs/zh/hosts-behind-hosts.md))
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host timeline](./docs/host-timeline.md): logins, commands, changes, alerts and what was done through Platypus, by time
 * [Host inventory](./docs/host-inventory.md): environment variables and command history, permissions, policy, retention
@@ -296,8 +298,9 @@ terminal, files and what the plugins collect.
 * [Metrics, health probes, tracing and profiling](./docs/observability.md)
 * [External notifications](./docs/notifications.md): Feishu host online/offline alerts, templates and host links
 * [Third-party notices](./THIRD_PARTY_NOTICES.md): artwork and data that ship with it, and their licences
+* [Backing up and restoring the server](./docs/backup.md): one command, one encrypted file ([中文](./docs/zh/backup.md))
 * [Upgrading the server](./docs/upgrading.md): restarts, and rolling upgrades with no downtime on several replicas
-* [Python client](./sdk/python/README.md): list hosts, run a command on a tagged group, read the findings
+* Clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md): list hosts, run a command on a tagged group, copy files
 
 ## Other materials
 

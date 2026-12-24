@@ -72,9 +72,10 @@ it("opens the details of a host, and from there those of its links", async () =>
     (await card(/^gw/)).focus();
     await user.keyboard("{Enter}");
     const host = screen.getByRole("dialog", { name: "gw" });
+    expect(host).toHaveTextContent("1 host is connected through this one.");
     expect(within(host).getByRole("link", { name: "Open host" })).toHaveAttribute("href", "/projects/shop/hosts/id-gw/info");
     await user.click(within(host).getByRole("button", { name: /^db/ }));
-    expect(screen.getByRole("dialog", { name: "gw ↔ db" })).toHaveTextContent("connected · 2 ms round trip");
+    expect(screen.getByRole("dialog", { name: "gw ↔ db" })).toHaveTextContent("connected · 2 ms from db to the server and back");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
 });
 

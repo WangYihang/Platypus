@@ -18,7 +18,9 @@ type Tunnel struct {
 	// the personal access token.
 	TokenID string
 	IsToken bool
-	Mode    string
+	// SecretID is the secret of the token it was opened with.
+	SecretID string
+	Mode     string
 	// CodeHash is the hash of the code that connects it once, "" since.
 	CodeHash        string
 	CodeExpiresAtMs int64
@@ -48,14 +50,14 @@ type TunnelsRepo struct {
 
 func (db *DB) Tunnels() *TunnelsRepo { return &TunnelsRepo{db: db.DB, replicaID: db.ReplicaID} }
 
-const tunnelCols = `t.id, t.project_id, t.host_id, t.user_id, t.token_id, t.is_token, t.mode,
+const tunnelCols = `t.id, t.project_id, t.host_id, t.user_id, t.token_id, t.is_token, t.secret_id, t.mode,
 	t.code_hash, t.code_expires_at, t.replica_id, t.created_at, t.connected_at`
 
 func scanTunnel(row rowScanner, more ...any) (*Tunnel, error) {
 	var t Tunnel
 	var isToken int
 	err := row.Scan(append([]any{
-		&t.ID, &t.ProjectID, &t.HostID, &t.UserID, &t.TokenID, &isToken, &t.Mode,
+		&t.ID, &t.ProjectID, &t.HostID, &t.UserID, &t.TokenID, &isToken, &t.SecretID, &t.Mode,
 		&t.CodeHash, &t.CodeExpiresAtMs, &t.ReplicaID, &t.CreatedAtMs, &t.ConnectedAtMs,
 	}, more...)...)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -72,10 +74,10 @@ func (r *TunnelsRepo) Create(ctx context.Context, t *Tunnel) error {
 		return err
 	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO tunnels (id, project_id, host_id, user_id, token_id, is_token, mode,
+		INSERT INTO tunnels (id, project_id, host_id, user_id, token_id, is_token, secret_id, mode,
 			code_hash, code_expires_at, replica_id, created_at, connected_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 0)`,
-		t.ID, t.ProjectID, t.HostID, t.UserID, t.TokenID, boolToInt(t.IsToken), t.Mode,
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, 0)`,
+		t.ID, t.ProjectID, t.HostID, t.UserID, t.TokenID, boolToInt(t.IsToken), t.SecretID, t.Mode,
 		t.CodeHash, t.CodeExpiresAtMs, t.CreatedAtMs)
 	return err
 }
@@ -93,7 +95,7 @@ func (r *TunnelsRepo) Connect(ctx context.Context, id, codeHash string, now time
 	return scanTunnel(r.db.QueryRowContext(ctx, `
 		UPDATE tunnels AS t SET code_hash = '', connected_at = ?, replica_id = ?
 		 WHERE id = ? AND code_hash = ? AND code_hash <> '' AND code_expires_at > ?
-		RETURNING id, project_id, host_id, user_id, token_id, is_token, mode,
+		RETURNING id, project_id, host_id, user_id, token_id, is_token, secret_id, mode,
 			code_hash, code_expires_at, replica_id, created_at, connected_at`,
 		now.UnixMilli(), r.replicaID, id, codeHash, now.UnixMilli()))
 }

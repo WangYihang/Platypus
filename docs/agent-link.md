@@ -191,9 +191,10 @@ only: a cloned machine does not become a conflict by it.
 
 An agent that is installed again without its old data directory is a new host.
 It works at once, or after its approval. When it connects, it reports its
-machine id. If that is the id of a host that is offline or archived, the page of
-the new host says so, and the list shows *Installed again?*. With `hosts:manage`
-you choose:
+machine id and [what tells its hardware](#how-a-machine-is-recognised). If either is
+that of a host that is offline or archived, the page of the new host says so, and the list shows
+*Installed again?*. A host that waits for approval shows it too if the hardware is
+the same. With `hosts:manage` you choose:
 
 - **Replace the old host** X, if it is the same machine: X keeps its id, name, tags and
   history and gets the new agent. The certificates of its old agent are revoked.
@@ -207,15 +208,49 @@ you choose:
 While both are online they are two machines, whatever their ids say: nothing is
 offered, and X cannot be replaced. The page of the new host says *Shared machine
 ID* and whose it is, also after *Keep both*. A copy that you start while X is off does get
-the offer, so look before you replace.
+the offer if its hardware is the same or not known, so look before you replace.
 
-There is no offer if you installed a new operating system, as that has a new
-machine id, or if you [removed](#stopping-an-agent-or-removing-a-host) the old
-host: the new one gets the machine id then.
+There is no offer if you [removed](#stopping-an-agent-or-removing-a-host) the old
+host: the new one gets the machine id then. A new operating system has a new machine
+id, so there the hardware has to tell.
 
 Older agents may send the machine id of the host when they enroll. If it is that
 of another host, the new one waits for approval, also with a token that approves
 by itself. The agents of this version send it only for the check of the token.
+
+### How a machine is recognised
+
+Two hosts are the same machine if they report the same hardware ID: the UUID in the
+firmware, as `dmidecode -s system-uuid` shows it. If one of them has none, the same model
+and serial number count instead, on physical machines only.
+
+This is **a hint, never a proof**: an agent can report what it likes. A hint changes nothing
+about the approval, the agent is not told of it, and only a person can replace a host.
+
+- **What several hosts report that are online together counts for none of them.** It is a
+  copy, or a value that a vendor gives to all its machines.
+- **No values**: from an agent on Linux that does not run as root, in a container (it
+  would be the ID of the machine below), and on VMs whose hypervisor gives none, such as QEMU without
+  `-uuid`. The page of the host says why.
+- **The agent reports them when it enrolls**, so that whoever approves sees the hint.
+  *Reject* deletes them.
+- To see them, or search for them, you need `inventory:secrets`.
+
+If a host reports other hardware than before, such as a disk that was moved to another
+server, it goes on working. The [timeline](inventory/changes.md#changes) gets an entry
+*Different machine*, at most one a day, and an [alert rule](alerts.md) for it is off by default.
+
+What a copy of a virtual machine gets depends on the platform. **Only QEMU and Firecracker were tried by us.** The
+others are what the vendors, their source code, or others, say:
+
+| Platform | A copy gets |
+|---|---|
+| QEMU without `-uuid`, Firecracker | no hardware ID (tried) |
+| Azure, Google Cloud, VirtualBox | a new one (vendor's documents) |
+| libvirt `virt-clone` | a new one (source code) |
+| AWS, Proxmox | a new one (others say so) |
+| VMware | a new one after *I copied it*; a copied vApp keeps the old one (vendor's documents) |
+| Hyper-V | **the old one** (others say so) |
 
 ### Online or offline
 

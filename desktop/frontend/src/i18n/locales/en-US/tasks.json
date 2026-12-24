@@ -35,12 +35,14 @@
     },
     "kind": {
         "exec": "Command",
+        "connect_check": "Connection check",
         "agent_upgrade": "Agent upgrade",
         "plugin_install": "Plugin install",
         "plugin_upgrade": "Plugin upgrade"
     },
     "title": {
         "unreadable": "A command this server cannot read",
+        "connectCheck": "Reach {{target}}",
         "agentUpgrade": "Upgrade agents to {{version}}",
         "pluginInstall": "Install {{plugin}}",
         "pluginUpgrade": "Upgrade to {{plugin}}"
@@ -53,7 +55,8 @@
         "title_one": "Nobody knows how it ended on {{count}} host",
         "title_other": "Nobody knows how it ended on {{count}} hosts",
         "lostTouch": "The server lost touch after it may have sent the request.",
-        "check": "Check before you retry."
+        "check": "Check before you retry.",
+        "checkHarmless": "A check changes nothing: ask again."
     },
     "code": {
         "not_sent": "It could not be sent, so nothing ran.",
@@ -65,7 +68,8 @@
         "host_not_in_project": "Not started: the host had left the project.",
         "host_archived": "Not started: the host was archived.",
         "host_rejected": "Not started: the host was rejected.",
-        "plugin_not_installed": "The plugin is not installed on this host."
+        "plugin_not_installed": "The plugin is not installed on this host.",
+        "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first."
     },
     "offline": "The agent was not connected. Nothing was sent.",
     "installedVersion": "Installed {{version}}. The agent restarts with it.",
@@ -138,6 +142,7 @@
         "title": "What was asked for",
         "command": "Command",
         "through": "Run through",
+        "target": "Target",
         "shell": "sh -c, cmd /c on Windows",
         "directory": "Directory",
         "timeout": "Time limit",
@@ -176,5 +181,61 @@
         "plugin": "install a plugin",
         "title": "No tasks yet",
         "description": "Select hosts under Hosts to {{ways}}. What becomes of it on each host is kept here."
+    },
+    "connection": {
+        "open": "A connection to {{address}} works. It took {{time}}.",
+        "openTLS": "A connection to {{address}} works, with a valid certificate until {{end}}.",
+        "name_not_found": "The name does not exist for this host: no DNS server and no line in its hosts file knows it.",
+        "name_lookup_failed": "The name could not be looked up: the DNS servers of this host gave no usable answer.",
+        "connection_refused": "{{address}} refuses the connection. The machine answers, but no service listens on this port there, or a firewall rejects it.",
+        "timeout": "No answer from {{address}} within {{time}}. A firewall drops the packets, or no machine has this address.",
+        "unreachable": "There is no way to {{address}}: {{detail}}.",
+        "unreachableQuiet": "There is no way to {{address}}.",
+        "tls_not_tls": "The port is open, but the service does not start with TLS. PostgreSQL, MySQL and mail servers start without it.",
+        "tls_closed": "The port is open, but the service hangs up at the start of TLS. PostgreSQL, MySQL and mail servers start without it.",
+        "tls_timeout": "The port is open, but the service did not answer the start of TLS in time.",
+        "tls_failed": "The port is open, but TLS failed: {{detail}}.",
+        "cert_expired": "The port is open, but the certificate expired on {{end}}.",
+        "cert_not_yet_valid": "The port is open, but the certificate is only valid from {{start}}. Is the clock of the host right?",
+        "cert_wrong_name": "The port is open, but the certificate is for another name.",
+        "cert_untrusted": "The port is open, but the host does not trust who issued the certificate. An application that knows the issuer connects all the same.",
+        "lookup": "Name lookup",
+        "lookupTook": "Took {{time}}",
+        "addresses": "Addresses",
+        "more_one": "{{count}} more address was not tried.",
+        "more_other": "{{count}} more addresses were not tried.",
+        "result": {
+            "open": "Open",
+            "connection_refused": "Refused",
+            "timeout": "No answer",
+            "unreachable": "No way there"
+        },
+        "tls": "TLS",
+        "certificate": "Certificate",
+        "issuer": "Issued by",
+        "names": "For the names",
+        "moreNames": "{{names}} and {{n}} more",
+        "validity": "Valid",
+        "validFromTo": "{{from}} to {{to}}",
+        "problems": "Problems",
+        "problem": {
+            "expired": "Expired",
+            "not_yet_valid": "Not valid yet",
+            "wrong_name": "For another name",
+            "untrusted": "Not trusted by this host"
+        },
+        "ms": "{{n}} ms",
+        "instant": "under 1 ms",
+        "mixed": "Not every address of the name works: {{addresses}}. An application that picks one of these waits or fails."
+    },
+    "reach": {
+        "what": "Can this host connect to an address and port? The host looks the name up, connects and closes again. It sends no data.",
+        "submit": "Check",
+        "running": "Checking {{target}}. This takes at most 15 seconds.",
+        "failed": "Could not start the check",
+        "recorded": "Every check is recorded. <to>Earlier checks</to>",
+        "yes": "{{host}} reaches {{target}}",
+        "no": "{{host}} cannot use {{target}}",
+        "unsure": "No result for {{target}}"
     }
 }

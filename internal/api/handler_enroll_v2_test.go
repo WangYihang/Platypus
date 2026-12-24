@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/hardwareid"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pki"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -348,5 +349,53 @@ func TestEnrollV2_RestrictedToken(t *testing.T) {
 		if h.AgentID != "original" && (h.ConflictHostID != "" || h.ApprovalStatus != storage.HostApprovalApproved) {
 			t.Errorf("enrolled host: conflict with %q, %s", h.ConflictHostID, h.ApprovalStatus)
 		}
+	}
+}
+
+// The agent is not told that a host with its hardware is there already.
+func TestEnrollV2_HardwareMatchIsNotTold(t *testing.T) {
+	db := storagetest.OpenDB(t)
+	r, first, proj, key := enrollV2TestSetupOn(t, db)
+	const known = "4c4c4544-0051-3510-8051-b4c04f4a4d32"
+	old, err := db.Hosts().Upsert(context.Background(), &storage.HostIdentity{
+		ProjectID: proj.ID, AgentID: "old", MachineID: "m-old", Fingerprint: "f-old", SeenAt: time.Now().Add(-2 * time.Hour),
+		InitialApproval: storage.HostApprovalApproved, Hardware: hardwareid.Values{UUID: known},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := enrollment.New(db).MintEnrollmentToken(context.Background(), enrollment.MintEnrollmentTokenInput{
+		ProjectID: proj.ID, MaxUses: 1, TTL: time.Hour, IssuedByUser: "user-admin",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enroll := func(pat, name, uuid, wantConflict string) *v2pb.EnrollResponse {
+		t.Helper()
+		csr, _ := generateEd25519CSR(t)
+		w, opener := postSealedEnroll(t, r, key.Public, "platypus.test", &v2pb.EnrollRequest{
+			Pat: pat, CsrPem: csr, Hostname: name, MachineId: "m-" + name, Hardware: &v2pb.MachineHardware{Uuid: uuid},
+		})
+		plain, err := opener.Open(w.Body.Bytes())
+		if err != nil {
+			t.Fatalf("status %d: %v", w.Code, err)
+		}
+		var resp v2pb.EnrollResponse
+		if err := proto.Unmarshal(plain, &resp); err != nil {
+			t.Fatal(err)
+		}
+		if h, err := db.Hosts().GetByAgentID(context.Background(), resp.AgentId); err != nil || h.ConflictHostID != wantConflict {
+			t.Fatalf("host of %s = %+v, %v; want conflict %q", name, h, err, wantConflict)
+		}
+		// These differ for every agent.
+		if len(resp.CertPem) == 0 || resp.CertExpiresUnix == 0 {
+			t.Fatalf("no certificate for %s", name)
+		}
+		resp.CertPem, resp.AgentId, resp.CertExpiresUnix = nil, "", 0
+		return &resp
+	}
+	with := enroll(first, "same", known, old.ID)
+	if without := enroll(second.PlaintextToken, "other", "11112222-3333-4444-5555-666677778888", ""); !proto.Equal(with, without) {
+		t.Fatalf("answer with a match %v, without %v", with, without)
 	}
 }

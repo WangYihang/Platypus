@@ -262,7 +262,7 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsProject: &yes}, func(slug string) error {
-		return s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: req.Project, Role: slug})
+		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug})
 	})
 }
 

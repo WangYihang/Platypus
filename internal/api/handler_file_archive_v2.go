@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -44,6 +43,10 @@ const progressFlushInterval = 250 * time.Millisecond
 // went through the response, less when it is compressed.
 type TransferRecorder interface {
 	Create(ctx context.Context, ft *storage.FileTransfer) error
+	Get(ctx context.Context, id string) (*storage.FileTransfer, error)
+	// Resume makes the row of a download run again, from bytes on. It is
+	// storage.ErrNotFound if the download may not go on.
+	Resume(ctx context.Context, id string, bytes int64) error
 	UpdateProgress(ctx context.Context, id string, bytes, wireBytes, total int64) error
 	Finish(ctx context.Context, id, status string, bytes, wireBytes int64, errMsg string, at time.Time) error
 }
@@ -617,215 +620,6 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 	// Same audience as GET /projects/:pid/transfers: the project's
 	// readers (viewer and up) and global admins.
 	deps.Broadcaster.Publish(ProjectScope(ft.ProjectID), EventTypeFileTransferUpdated, ev)
-}
-
-// v2FileDownloadTracked is the tracked counterpart of the legacy
-// streaming /fs/read handler. Wire shape is identical (the agent
-// returns FileReadResponse + a stream of FileChunk frames; we pipe
-// them straight to the HTTP response body). The two differences:
-//
-//  1. We open a file_transfers row before the first byte flows so
-//     operators see the download in the global Transfers drawer
-//     while it's running. total_bytes comes from the agent's
-//     FileReadResponse.Size header so the progress bar is sized.
-//  2. Bytes-out tick into UpdateProgress + a WS broadcast on the
-//     same size+time triggers the archive download uses, so the
-//     drawer's progress bar updates live (and the operator can
-//     cancel mid-stream from the UI without aborting the browser
-//     tab).
-//
-// When the recorder is nil (tests register without it) the handler
-// degrades to a plain streaming pass-through so the existing wire
-// contract still holds.
-//
-// @Summary     Download a file
-// @Description Listed as a transfer, unless it is a request with a Range header for one
-// @Description range, which is answered 206. Both are in the activity log; further ranges
-// @Description of the same file share an entry for 5 minutes. In place of the bearer token
-// @Description it takes exp and preview_token of fs_preview_token. Needs files:read.
-// @ID          fs_download
-// @Tags        files
-// @Produce     octet-stream,json
-// @Param       pid path string true "Project ID"
-// @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
-// @Param       offset query int false "Start at this byte"
-// @Param       length query int false "At most this many bytes; 0 for all"
-// @Param       user query string false "From fs_preview_token"
-// @Param       exp query int false "From fs_preview_token"
-// @Param       preview_token query string false "From fs_preview_token"
-// @Success     200 {file} file
-// @Success     206 {file} file "the range"
-// @Failure     400 {object} errorJSON "no path"
-// @Failure     403 {object} deniedJSON "missing files:read"
-// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
-// @Failure     408 {object} errorJSON "the caller's access ended while it ran"
-// @Failure     416 {object} errorJSON "the range is not in the file"
-// @Failure     502 {object} errorJSON "the agent failed, for example because there is no such file"
-// @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/read [get]
-func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		path := c.Query("path")
-		caller := restGrantCaller(c)
-		deps := deps.by(caller)
-		files, done, ok := openHostFiles(c, deps.ops.FsDownload, caller, path)
-		if !ok {
-			return
-		}
-		defer done()
-		if path == "" {
-			badRequest(c, "path query param required")
-			return
-		}
-
-		// A request for one range gets 206 and is not listed as a transfer: a
-		// video that seeks 50 times would fill the list. Several or malformed
-		// ranges get the whole file.
-		if rngHdr := c.GetHeader("Range"); rngHdr != "" {
-			if spec, ok := parseSingleByteRange(rngHdr); ok {
-				serveFsReadRange(c, deps, files, path, spec)
-				return
-			}
-		}
-
-		offset, _ := parseInt64Query(c, "offset")
-		length, _ := parseInt64Query(c, "length")
-
-		projectID := c.Param("pid")
-		agentID := c.Param("agent_id")
-		userIDStr := caller.UserID
-		if caller.Grant != nil {
-			userIDStr = caller.Grant.MadeBy
-		}
-
-		streamCtx, cancel := context.WithCancel(c.Request.Context())
-		defer cancel()
-		file, err := openFileRead(streamCtx, files, path, "fs-read-"+agentID, offset, length)
-		if err != nil {
-			refuseRead(c, deps, files, path, err)
-			return
-		}
-		defer file.close()
-
-		// The total is known only for a whole file, not for a part of it.
-		var totalBytes int64
-		if length == 0 && offset == 0 {
-			totalBytes = file.size
-		}
-
-		var ft *storage.FileTransfer
-		var transferID string
-		if deps.Recorder != nil {
-			transferID = deps.IDGenerator()
-			pathsJSON := operations.TransferPath(path)
-			now := time.Now().UTC()
-			ft = &storage.FileTransfer{
-				ID:         transferID,
-				ProjectID:  projectID,
-				HostID:     files.Host.ID,
-				UserID:     userIDStr,
-				Direction:  storage.TransferDirectionDownload,
-				Kind:       storage.TransferKindFile,
-				Format:     "",
-				PathsJSON:  pathsJSON,
-				Status:     storage.TransferStatusRunning,
-				TotalBytes: totalBytes,
-				StartedAt:  now,
-			}
-			if err := deps.Recorder.Create(c.Request.Context(), ft); err != nil {
-				log.Warn("file_transfer create (download): %v", err)
-			}
-			broadcastTransfer(deps, ft, []string{path})
-
-			if deps.Cancels != nil {
-				deps.Cancels.Register(transferID, cancel)
-				defer deps.Cancels.Unregister(transferID)
-			}
-		}
-
-		c.Writer.Header().Set("Content-Type", "application/octet-stream")
-		c.Writer.Header().Set("Content-Disposition", fileAttachment(path))
-		// Advertise Range support so well-behaved clients (pdf.js,
-		// video.js) opt into Range on the second request even though
-		// this first response was 200.
-		c.Writer.Header().Set("Accept-Ranges", "bytes")
-		if totalBytes > 0 {
-			c.Writer.Header().Set("Content-Length",
-				fmt.Sprintf("%d", totalBytes))
-		}
-		if transferID != "" {
-			c.Writer.Header().Set("X-Transfer-Id", transferID)
-		}
-		c.Status(http.StatusOK)
-
-		// A single file is not compressed, so what was read is what was sent,
-		// and one counter serves for both.
-		var bytesOut int64
-		lastFlushBytes := int64(0)
-		lastFlushAt := time.Now()
-		for {
-			data, err := file.next()
-			if err != nil {
-				status, errMsg := storage.TransferStatusDone, ""
-				if !errors.Is(err, io.EOF) {
-					status, errMsg = statusFromCtx(streamCtx, storage.TransferStatusFailed), endReason(streamCtx, err)
-					breakResponse(c)
-				}
-				if ft != nil {
-					finalizeFileDownload(deps, ft, status, bytesOut, errMsg, path)
-				}
-				return
-			}
-			if _, werr := c.Writer.Write(data); werr != nil {
-				if ft != nil {
-					finalizeFileDownload(deps, ft, storage.TransferStatusCanceled,
-						bytesOut, werr.Error(), path)
-				}
-				return
-			}
-			bytesOut += int64(len(data))
-			now := time.Now()
-			if ft != nil && (bytesOut-lastFlushBytes >= progressFlushBytes ||
-				now.Sub(lastFlushAt) >= progressFlushInterval) {
-				_ = deps.Recorder.UpdateProgress(c.Request.Context(), transferID, bytesOut, bytesOut, totalBytes)
-				ft.BytesTransferred = bytesOut
-				ft.WireBytes = bytesOut
-				broadcastTransfer(deps, ft, []string{path})
-				lastFlushBytes = bytesOut
-				lastFlushAt = now
-			}
-			c.Writer.Flush()
-		}
-	}
-}
-
-// refuseRead answers a read that could not start, and records why.
-func refuseRead(c *gin.Context, deps FileArchiveDeps, files *operations.HostFiles, path string, err error) {
-	deps.Activity.Access(files.Host, "download.file", path, endReason(c.Request.Context(), err), nil)
-	writeCutError(c, err)
-}
-
-// finalizeFileDownload ends the download of a file.
-func finalizeFileDownload(deps FileArchiveDeps, ft *storage.FileTransfer, status string, bytes int64, errMsg string, path string) {
-	finalizeFile(deps, ft, "download.file", status, bytes, errMsg, path, nil)
-}
-
-// parseInt64Query reads an integer query param; missing / unparsable
-// values yield zero. Mirrors the original v2FileDownload helper.
-func parseInt64Query(c *gin.Context, key string) (int64, bool) {
-	s := c.Query(key)
-	if s == "" {
-		return 0, false
-	}
-	var n int64
-	for _, ch := range s {
-		if ch < '0' || ch > '9' {
-			return 0, false
-		}
-		n = n*10 + int64(ch-'0')
-	}
-	return n, true
 }
 
 // resolveArchiveFormat parses the JSON-supplied format string into

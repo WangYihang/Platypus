@@ -353,6 +353,7 @@ func TestOpenTunnel_Refusals(t *testing.T) {
 	} {
 		token := admin
 		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", c.scopes, c.mode
+		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if _, err := f.request("token"); (err == nil) != c.ok || (!c.ok && KindOf(err) != apierror.CodeForbidden) {
 			t.Errorf("token, %s: %v", name, err)
@@ -420,6 +421,7 @@ func TestTunnels_ListAndEnd(t *testing.T) {
 	for scope, ok := range map[string]bool{"projects:read": false, "projects:read,projects:settings": true, "projects:read,tunnels:open": true} {
 		id, token := f.open(t, "admin").row.ID, *f.callers["admin"]
 		token.Origin, token.Token, token.TokenID, token.Scopes, token.ScopeMode = OriginREST, true, "tok", strings.Split(scope, ","), authz.ScopesEverywhere
+		token.Limits = &storage.TokenProjects{All: true}
 		f.callers["token"] = &token
 		if err := end("token", "A", id); (err == nil) != ok || !ok && KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("a token with %s: %v", scope, err)

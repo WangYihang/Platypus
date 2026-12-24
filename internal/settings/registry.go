@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -149,6 +151,10 @@ func (r *Registry) BulkTaskRetentionDays() int {
 	return r.intSetting(KeyBulkTaskRetentionDays)
 }
 
+// BackupWarnDays is the age of the last backup from which on the web UI warns.
+// 0 = never.
+func (r *Registry) BackupWarnDays() int { return r.intSetting(KeyBackupWarnDays) }
+
 // AlertRetentionDays is the number of days finished alerts are kept
 // before the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) AlertRetentionDays() int {
@@ -286,10 +292,27 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	})
 }
 
+// NewVersionNotice reports whether administrators hear of new versions.
+func (r *Registry) NewVersionNotice() bool {
+	return r.getBool(KeyNewVersionNotice, func() bool { return DefaultNewVersionNotice })
+}
+
 // PluginsOfficialIndex reports whether the server uses the official plugin
 // directory.
 func (r *Registry) PluginsOfficialIndex() bool {
 	return r.getBool(KeyPluginsOfficialIndex, func() bool { return boolDefaults[KeyPluginsOfficialIndex] })
+}
+
+// VulnerabilitiesEnabled reports whether the packages of the hosts are compared
+// with known vulnerabilities.
+func (r *Registry) VulnerabilitiesEnabled() bool {
+	return r.getBool(KeyVulnerabilitiesEnabled, func() bool { return boolDefaults[KeyVulnerabilitiesEnabled] })
+}
+
+// VulnerabilitiesDownload reports whether the server downloads what the
+// distributions publish about them.
+func (r *Registry) VulnerabilitiesDownload() bool {
+	return r.getBool(KeyVulnerabilitiesDownload, func() bool { return boolDefaults[KeyVulnerabilitiesDownload] })
 }
 
 // RecordingEnabled reports whether new terminal sessions are recorded.
@@ -479,6 +502,8 @@ func validate(key, rawJSON string) error {
 		if err := json.Unmarshal([]byte(rawJSON), &s); err != nil {
 			return fmt.Errorf("%w: expected string: %v", ErrBadValue, err)
 		}
+	case typeChoice:
+		return validateChoice(d.Options, rawJSON)
 	case typeStringList:
 		var l []string
 		if err := json.Unmarshal([]byte(rawJSON), &l); err != nil {
@@ -491,6 +516,14 @@ func validate(key, rawJSON string) error {
 		}
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
+	}
+	return nil
+}
+
+func validateChoice(options []string, rawJSON string) error {
+	var s string
+	if err := json.Unmarshal([]byte(rawJSON), &s); err != nil || !slices.Contains(options, s) {
+		return fmt.Errorf("%w: expected one of %s", ErrBadValue, strings.Join(options, ", "))
 	}
 	return nil
 }

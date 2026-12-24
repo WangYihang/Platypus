@@ -15,17 +15,11 @@ vi.mock("../../lib/auth", () => ({
 
 const listRBACRoles = vi.fn();
 const listRBACPermissions = vi.fn();
-const getRBACRole = vi.fn();
-const createRBACRole = vi.fn();
-const updateRBACRole = vi.fn();
 const deleteRBACRole = vi.fn();
 
 vi.mock("../../lib/api", () => ({
     listRBACRoles: (...args: unknown[]) => listRBACRoles(...args),
     listRBACPermissions: (...args: unknown[]) => listRBACPermissions(...args),
-    getRBACRole: (...args: unknown[]) => getRBACRole(...args),
-    createRBACRole: (...args: unknown[]) => createRBACRole(...args),
-    updateRBACRole: (...args: unknown[]) => updateRBACRole(...args),
     deleteRBACRole: (...args: unknown[]) => deleteRBACRole(...args),
 }));
 
@@ -79,16 +73,12 @@ describe("<AdminAccessControl>", () => {
         expect(screen.getByText("hosts:exec")).toBeInTheDocument();
     });
 
-    it("Issue 'New role' button opens the create dialog", async () => {
-        const user = userEvent.setup();
-        listRBACRoles.mockResolvedValue([]);
-        listRBACPermissions.mockResolvedValue([
-            { slug: "hosts:read", resource: "hosts", description: "List hosts." },
+    it("links to the pages of a role", async () => {
+        listRBACRoles.mockResolvedValue([
+            { slug: "on-call", name: "On call", is_builtin: false, is_global: true, is_project: true, created_at: "", updated_at: "" },
         ]);
         renderInRouter(<AdminAccessControl />);
-        await user.click(screen.getByRole("button", { name: /new role/i }));
-        // Dialog with slug + name fields appears.
-        expect(screen.getByLabelText(/slug/i)).toBeInTheDocument();
-        expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "On call" })).toHaveAttribute("href", "/admin/access-control/roles/on-call");
+        expect(screen.getByRole("link", { name: /new role/i })).toHaveAttribute("href", "/admin/access-control/new-role");
     });
 });

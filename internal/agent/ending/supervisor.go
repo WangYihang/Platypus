@@ -103,12 +103,18 @@ func mainPID(unit string, ofUser bool) int {
 }
 
 func inContainer() bool {
-	if _, err := os.Stat("/run/.containerenv"); err == nil || os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+	name, _ := agent.DetectContainer("/")
+	return holdsOneProgram(name)
+}
+
+// holdsOneProgram tells the containers of one program from whole systems, as
+// lxc, systemd-nspawn, openvz and wsl, whose programs run as elsewhere.
+func holdsOneProgram(name string) bool {
+	switch name {
+	case "docker", "podman", "containerd", "kubepods", "oci":
 		return true
 	}
-	// A container of LXC is a whole system, whose programs run as elsewhere.
-	name, yes := agent.DetectContainer("/")
-	return yes && name != "lxc"
+	return false
 }
 
 func systemctl(args ...string) (string, error) {

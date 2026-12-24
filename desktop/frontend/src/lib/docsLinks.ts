@@ -13,6 +13,10 @@ export const websiteDocsURL = (lang: Language) => `${websiteURL(lang)}docs/insta
 // points users at a guide rather than explaining it inline.
 const DOCS = `${GITHUB_URL}/blob/main/docs`;
 export const WEBHOOK_DOCS_URL = `${DOCS}/alert-webhook.md`;
+export const BACKUP_DOCS_URL = `${DOCS}/backup.md`;
+export const UPGRADE_DOCS_URL = `${DOCS}/upgrading.md`;
 export const MCP_DOCS_URL = `${DOCS}/mcp.md`;
 export const MARKETPLACE_DOCS_URL = `${DOCS}/plugins/USERS.md#setting-up-a-marketplace`;
 export const RC1_AGENTS_DOCS_URL = `${DOCS}/upgrading.md#agents-of-v200-rc1`;
+export const ACCESS_JSON_DOCS_URL = `${DOCS}/api.md#tokens-for-chosen-projects`;
+export const ROLE_JSON_DOCS_URL = `${DOCS}/permissions.md#roles-as-json`;

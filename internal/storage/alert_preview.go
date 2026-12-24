@@ -35,6 +35,22 @@ func (r *AlertsRepo) ScopeHosts(ctx context.Context, projectID string, scope Ale
 	return scanOfflineHosts(rows)
 }
 
+// ScopeIDs returns the ids of all hosts of the project in scope.
+func (r *AlertsRepo) ScopeIDs(ctx context.Context, projectID string, scope AlertScope) (map[string]bool, error) {
+	q, args := scope.sql()
+	//nolint:gosec // G202: constant fragments, values bound
+	rows, err := r.db.QueryContext(ctx, `SELECT id`+inAlertScope+q, append([]any{projectID}, args...)...)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: ids in scope: %w", err)
+	}
+	ids, err := scanStrings(rows)
+	out := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
+}
+
 // CountScopeKeys counts the SSH keys that accounts of hosts in scope
 // accept, a key once per account, and the hosts that have some.
 func (r *AlertsRepo) CountScopeKeys(ctx context.Context, projectID string, scope AlertScope) (keys, hosts int, err error) {
@@ -88,11 +104,11 @@ func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID strin
 	return found, total, hosts, rows.Err()
 }
 
-// AddedInScope returns up to limit items of these types that were new since
+// ChangedInScope returns up to limit items of these types with this change since
 // a time in Unix seconds on hosts in scope, the last seen first, and counts
 // all of them and their hosts.
-func (r *InventoryChangesRepo) AddedInScope(ctx context.Context, projectID string, scope AlertScope, items []string, since int64, limit int) (found []InventoryChange, total, hosts int, err error) {
-	where, args := InventoryChangeFilter{ProjectID: projectID, Items: items, Changes: []string{ChangeAdded}, Since: since}.where()
+func (r *InventoryChangesRepo) ChangedInScope(ctx context.Context, projectID string, scope AlertScope, change string, items []string, since int64, limit int) (found []InventoryChange, total, hosts int, err error) {
+	where, args := InventoryChangeFilter{ProjectID: projectID, Items: items, Changes: []string{change}, Since: since}.where()
 	q, scopeArgs := scope.sql()
 	args = append(args, scopeArgs...)
 	from := ` FROM host_inventory_changes c JOIN hosts h ON h.id = c.host_id WHERE ` + where + `

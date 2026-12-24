@@ -96,12 +96,21 @@ type v2RPCExecBody struct {
 	Cwd       string            `json:"cwd,omitempty"`
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
+	// Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.
+	Raw bool `json:"raw,omitempty"`
 }
 
 type execResponse struct {
 	Stdout   string `json:"stdout"`
 	Stderr   string `json:"stderr"`
 	ExitCode int32  `json:"exit_code"`
+	// StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw.
+	StdoutBase64 []byte `json:"stdout_base64,omitempty" swaggertype:"string" format:"base64"`
+	StderrBase64 []byte `json:"stderr_base64,omitempty" swaggertype:"string" format:"base64"`
+	// The end of the output is missing: a host sends at most 900 KiB of stdout and
+	// 100 KiB of stderr.
+	StdoutTruncated bool `json:"stdout_truncated,omitempty"`
+	StderrTruncated bool `json:"stderr_truncated,omitempty"`
 	// Error says why the command could not be started, else "".
 	Error string `json:"error"`
 }
@@ -111,8 +120,10 @@ type execResponse struct {
 // @Summary     Run a command on a host
 // @Description Runs one command and waits for it. Answers 200 when the agent answered:
 // @Description exit_code is that of the command, and error says why one could not be
-// @Description started. The output is text. timeout_ms is 30000 by default and at most
-// @Description 300000. Needs hosts:exec.
+// @Description started. The output is text: a byte that is none is lost, unless raw asks for
+// @Description all of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;
+// @Description more is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is
+// @Description 30000 by default and at most 300000. Needs hosts:exec.
 // @ID          exec
 // @Tags        agents
 // @Accept      json
@@ -125,6 +136,7 @@ type execResponse struct {
 // @Failure     403 {object} deniedJSON "missing hosts:exec"
 // @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
 // @Failure     429 {object} errorJSON "rate limited"
+// @Failure     501 {object} errorJSON "raw, and the agent is too old for it"
 // @Failure     502 {object} errorJSON "the agent failed or lacks the plugin"
 // @Failure     504 {object} errorJSON "no answer in time"
 // @Security    BearerAuth
@@ -148,11 +160,21 @@ func v2RPCExec(ops *operations.Service) gin.HandlerFunc {
 			Cwd:        in.Cwd,
 			Env:        in.Env,
 			TimeoutMs:  in.TimeoutMs,
+			Raw:        in.Raw,
 		})
 		if err != nil {
 			writeError(c, err)
 			return
 		}
-		c.JSON(http.StatusOK, execResponse{Stdout: res.Stdout, Stderr: res.Stderr, ExitCode: res.ExitCode, Error: res.Error})
+		out := execResponse{
+			ExitCode: res.ExitCode, Error: res.Error,
+			StdoutTruncated: res.StdoutTruncated, StderrTruncated: res.StderrTruncated,
+		}
+		if in.Raw {
+			out.StdoutBase64, out.StderrBase64 = []byte(res.Stdout), []byte(res.Stderr)
+		} else {
+			out.Stdout, out.Stderr = res.Stdout, res.Stderr
+		}
+		c.JSON(http.StatusOK, out)
 	}
 }

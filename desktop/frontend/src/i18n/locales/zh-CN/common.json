@@ -41,6 +41,14 @@
         "wrongCurrentPassword": "当前密码错误",
         "wrongBootstrapSecret": "服务端密钥错误"
     },
+    "code": {
+        "get": "获取代码",
+        "again": "重新获取代码",
+        "left": "只能使用一次，还剩 {{seconds}} 秒。",
+        "server": "你的终端必须显示 {{server}}。如果显示的是别的地址，不要粘贴代码。",
+        "over": "这个代码已经用过或已过期。"
+    },
+    "saveCertificate": "你的电脑默认不信任这个服务端的证书。把这个文件保存到运行命令的文件夹：",
     "language": "语言",
     "host": {
         "pending": "待批准",
@@ -132,7 +140,8 @@
         "update_other": "更新",
         "user_other": "用户",
         "variable_other": "变量",
-        "version_other": "版本"
+        "version_other": "版本",
+        "vulnerability_other": "漏洞"
     },
     "count": {
         "AI agent_other": "{{n}} 个 AI 客户端",
@@ -200,7 +209,8 @@
         "update_other": "{{n}} 个更新",
         "user_other": "{{n}} 个用户",
         "variable_other": "{{n}} 个变量",
-        "version_other": "{{n}} 个版本"
+        "version_other": "{{n}} 个版本",
+        "vulnerability_other": "{{n}} 个漏洞"
     },
     "state": {
         "loading": "正在加载{{what}}…",
@@ -266,7 +276,10 @@
         "lost": "无法连接 {{server}}",
         "connecting": "正在连接 {{server}}",
         "connected": "已连接<to> {{server}}</to>",
-        "answerTime": "服务端的响应时间"
+        "answerTime": "服务端的响应时间",
+        "backupDue": "该备份服务端了",
+        "newVersion": "{{version}} 已发布",
+        "securityFix": "{{version}}：安全更新"
     },
     "missingPart": {
         "title": "页面的一部分无法加载",
@@ -395,7 +408,8 @@
         "no_space": "主机的磁盘空间不足。",
         "request_timeout": "请求没有及时送达。请重试。",
         "too_large": "请求超过了服务端接受的大小。",
-        "unsupported_plugin": "没有 agent 能运行这个插件。"
+        "unsupported_plugin": "没有 agent 能运行这个插件。",
+        "second_factor_setup_required": "这个服务端要求使用第二步验证，请先设置。"
     },
     "copy": {
         "done": "已复制到剪贴板",
@@ -490,5 +504,28 @@
         "missing": "{{latest}} 没有 {{platform}} 的 agent"
     },
     "notifications": "通知",
-    "closeNotification": "关闭通知"
+    "closeNotification": "关闭通知",
+    "secondFactor": {
+        "name": "第二步验证",
+        "enter": "输入验证码",
+        "on": "已启用",
+        "off": "未设置",
+        "code": "验证码",
+        "intro": "密码正确。打开手机上的验证器应用，输入 Platypus 的 6 位数字。",
+        "noPhone": "手机不在身边？这里也可以输入一个恢复代码。都没有的话，找管理员移除你的第二步验证。",
+        "missing": "请输入验证器应用显示的验证码。",
+        "wrong": "验证码不对，等应用显示下一个再试。服务端时间是 {{time}}，和手机差 30 秒以上时，先校准手机的时间。",
+        "used": "这个验证码已经用过，等应用显示下一个再试。",
+        "locked": "输错次数太多。等待 {{wait}}后再试，或使用恢复代码。",
+        "lockedNow": "输错次数太多。稍后再试，或使用恢复代码。",
+        "newWrong": "验证码不对。确认看的是刚刚添加的那一项。",
+        "clocksDiffer": "手机和服务端的时间相差大约 {{by}}。先校准不准的那个，再试一次。",
+        "notice": {
+            "wrongCodes_other": "上次登录之后，有人输错了 {{count}} 次验证码",
+            "changePassword": "这个人输对了你的密码。如果不是你，马上修改密码。",
+            "codesLeft_other": "你用掉了一个恢复代码，还剩 {{count}} 个",
+            "newPhone": "如果手机丢了，请设置新手机。",
+            "open": "打开登录设置"
+        }
+    }
 }

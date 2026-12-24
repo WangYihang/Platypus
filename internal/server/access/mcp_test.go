@@ -58,7 +58,7 @@ func (s *accessServer) callTool(t *testing.T, tl mcpTool, project, host string, 
 	object := cmp.Or(objects[toolObjects[tl.Name]], "ghost")
 	known := map[string]any{
 		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object, "check_id": object,
-		"path": "/", "command": "id", "section": "environment",
+		"path": "/", "command": "id", "section": "environment", "vulnerability": "CVE-2026-1", "package": "openssl",
 	}
 	if tl.Name == "read_host_lists" {
 		known["section"] = "packages"

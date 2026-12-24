@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from "react";
 
 interface Props {
     label: ReactNode;
@@ -12,6 +12,12 @@ interface Props {
 // Field is a labelled input for forms that keep plain state. Forms on
 // react-hook-form use FormField from ui/form.
 export default function Field({ label, hint, error, required = false, children }: Props) {
+    const id = useId();
+    const described = [error && `${id}-error`, hint && `${id}-hint`].filter(Boolean).join(" ");
+    // A screen reader reads the hint and the error with the input.
+    const input = described && isValidElement(children)
+        ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, { "aria-describedby": described })
+        : children;
     return (
         <div className="grid gap-1.5">
             <label className="grid gap-1.5 text-sm font-medium">
@@ -23,11 +29,11 @@ export default function Field({ label, hint, error, required = false, children }
                         </span>
                     )}
                 </span>
-                {children}
+                {input}
             </label>
-            {hint && <div className="text-xs text-text-muted">{hint}</div>}
+            {hint && <div id={`${id}-hint`} className="text-xs text-text-muted">{hint}</div>}
             {error && (
-                <div role="alert" className="text-xs text-danger">
+                <div id={`${id}-error`} role="alert" className="text-xs text-danger">
                     {error}
                 </div>
             )}

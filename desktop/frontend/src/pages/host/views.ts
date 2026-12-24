@@ -139,6 +139,12 @@ const TABLE = [
         plugins: { linux: sys("security"), darwin: sys("security"), windows: sys("security-windows") },
     },
     {
+        key: "vulnerabilities",
+        group: "security",
+        plugins: { linux: sys("pkg-linux") },
+        explainsMissing: true,
+    },
+    {
         key: "ssh",
         group: "security",
         plugins: { linux: sys("ssh-audit-linux") },
@@ -176,6 +182,7 @@ const TABLE = [
     },
     { key: "neighbours", group: "security", plugins: { linux: [] } },
     { key: "network", group: "security", plugins: onEachOS("net"), live: true },
+    { key: "reachability", group: "security", plugins: [], needs: "hosts:exec" },
     { key: "port-forwarding", group: "security", plugins: [], needs: "tunnels:open" },
     { key: "firewall", group: "security", plugins: onEachOS("firewall"), live: true },
     {

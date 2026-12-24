@@ -70,7 +70,7 @@ func (s *Service) transferByID(ctx context.Context, id string) (*storage.FileTra
 func (s *Service) hostByAgentID(ctx context.Context, c *Call, agentID string) (*storage.Host, error) {
 	h, err := s.db.Hosts().GetByAgentID(ctx, agentID)
 	if errors.Is(err, storage.ErrNotFound) {
-		if c.Caller.IsGlobalAdmin() {
+		if c.Caller.IsGlobalAdmin() && !c.Caller.Limited() {
 			return nil, Errorf(apierror.CodeNotFound, "agent not found")
 		}
 		return nil, Errorf(apierror.CodeForbidden, "agent not in project")

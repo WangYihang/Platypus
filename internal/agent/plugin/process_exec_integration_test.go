@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"io"
 	"os"
 	"runtime"
 	"strings"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
+	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -209,5 +211,32 @@ func TestProcessExec_ChildKeepsOutputOpen(t *testing.T) {
 				t.Errorf("stdout = %q", resp.GetStdout())
 			}
 		})
+	}
+}
+
+// The output goes past the plugin: every byte of it, up to a limit that fits
+// into one frame, also where the plugin has not that much memory.
+func TestProcessExec_EveryByteUpToTheLimit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/sh")
+	}
+	reg := installSysProcess(t, []pluginbundle.CapabilityID{"exec"})
+	run := func(script string) *v2pb.ExecResponse {
+		t.Helper()
+		r := bridge.Exec(reg)(context.Background(), &v2pb.ExecRequest{Command: "/bin/sh", Args: []string{"-c", script}, Raw: true, TimeoutMs: 20_000})
+		if r.GetError() != "" {
+			t.Fatal(r.GetError())
+		}
+		return r
+	}
+	if r := run(`printf 'a\000\377'; printf '\376' >&2; exit 3`); string(r.GetStdout()) != "a\x00\xff" || string(r.GetStderr()) != "\xfe" || r.GetExitCode() != 3 || r.GetStdoutTruncated() || r.GetStderrTruncated() {
+		t.Errorf("bytes: %v", r)
+	}
+	r := run(`echo first; head -c 40000000 /dev/zero; head -c 40000000 /dev/zero >&2; exit 4`)
+	if !r.GetStdoutTruncated() || !r.GetStderrTruncated() || !strings.HasPrefix(string(r.GetStdout()), "first\n") || r.GetExitCode() != 4 {
+		t.Errorf("a flood: %d and %d bytes, exit code %d", len(r.GetStdout()), len(r.GetStderr()), r.GetExitCode())
+	}
+	if err := link.WriteFrame(io.Discard, &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Exec{Exec: r}}); err != nil {
+		t.Errorf("it does not fit into a frame: %v", err)
 	}
 }

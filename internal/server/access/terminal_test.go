@@ -2,6 +2,7 @@ package access
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
@@ -18,11 +19,14 @@ import (
 // about a minute. Who keeps the access keeps the terminal.
 func TestTerminalEndsWithTheAccess(t *testing.T) {
 	t.Parallel()
-	losses := map[string]func(project, member string) string{
-		"removed from the project": func(project, member string) string {
+	losses := map[string]func(project, member, token string) string{
+		"removed from the project": func(project, member, _ string) string {
 			return "/api/v1/projects/" + project + "/members/" + member
 		},
-		"deleted":  func(_, member string) string { return "/api/v1/users/" + member },
+		"deleted": func(_, member, _ string) string { return "/api/v1/users/" + member },
+		"old secret ended": func(_, _, token string) string {
+			return "/api/v1/account/pat/" + token + "/old_secret"
+		},
 		"keeps it": nil,
 	}
 	for name, loss := range losses {
@@ -37,6 +41,11 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 			})
 			root, session := s.sessionOf(t, s.root.ID), s.session(t, "member", "viewer", s.here.id, "admin")
 			must(t, s.db.Projects().AddMember(t.Context(), s.here.id, s.root.ID, "admin")) // a project keeps an admin
+			var pat newSecret
+			if name == "old secret ended" { // the terminal is root's
+				must(t, json.Unmarshal(s.do(http.MethodPost, "/api/v1/account/pat", root, `{"name":"n","scopes":["hosts:exec"]}`).Body.Bytes(), &pat))
+				session = pat.Token
+			}
 			ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 			defer cancel()
 			url := "ws" + strings.TrimPrefix(s.srv.URL, "http") + "/api/v1/projects/" + s.here.id + "/agents/" + s.here.host.AgentID + "/terminal/ws"
@@ -66,7 +75,10 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 				}
 				return
 			}
-			if w := s.do(http.MethodDelete, loss(s.here.id, "u-member"), root, ""); w.Code != http.StatusNoContent {
+			if pat.TokenID != "" {
+				s.do(http.MethodPost, "/api/v1/account/pat/"+pat.TokenID+"/secret", root, "")
+			}
+			if w := s.do(http.MethodDelete, loss(s.here.id, "u-member", pat.TokenID), root, ""); w.Code != http.StatusNoContent {
 				t.Fatal(w.Code, w.Body)
 			}
 			for err == nil {

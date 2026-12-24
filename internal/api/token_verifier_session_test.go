@@ -51,7 +51,7 @@ func sessionVerifierSetup(t *testing.T) (*api.TokenVerifier, *storage.DB, string
 func TestTokenVerifier_Session_Success_BecomesUserPrincipal(t *testing.T) {
 	t.Parallel()
 	v, _, plaintext, s, u := sessionVerifierSetup(t)
-	p, reason, err := v.Verify(context.Background(), plaintext)
+	p, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestTokenVerifier_Session_RoleChangeReflectedQuickly(t *testing.T) {
 	v, db, plaintext, _, u := sessionVerifierSetup(t)
 
 	// First Verify: operator role.
-	p, _, _ := v.Verify(context.Background(), plaintext)
+	p, _, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if p.Role != user.RoleOperator {
 		t.Fatalf("priming role = %q", p.Role)
 	}
@@ -99,7 +99,7 @@ func TestTokenVerifier_Session_RoleChangeReflectedQuickly(t *testing.T) {
 	}
 	v.Invalidate(p.TokenID)
 
-	p2, _, _ := v.Verify(context.Background(), plaintext)
+	p2, _, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if p2.Role != user.RoleViewer {
 		t.Errorf("post-demote role = %q, want viewer", p2.Role)
 	}
@@ -113,7 +113,7 @@ func TestTokenVerifier_Session_TouchBumpsIdle(t *testing.T) {
 	v, db, plaintext, s, _ := sessionVerifierSetup(t)
 	originalIdle := s.IdleExpiresAt
 
-	if _, reason, _ := v.Verify(context.Background(), plaintext); reason != "success" {
+	if _, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1"); reason != "success" {
 		t.Fatal("priming failed")
 	}
 	// Touch bump runs detached; poll until the session's idle window
@@ -132,7 +132,7 @@ func TestTokenVerifier_Session_TouchBumpsIdle(t *testing.T) {
 func TestTokenVerifier_Session_AfterRevokeAll_Fails(t *testing.T) {
 	t.Parallel()
 	v, db, plaintext, s, u := sessionVerifierSetup(t)
-	if _, reason, _ := v.Verify(context.Background(), plaintext); reason != "success" {
+	if _, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1"); reason != "success" {
 		t.Fatal("priming failed")
 	}
 	// Mass-revoke (e.g. password change cascade).
@@ -147,7 +147,7 @@ func TestTokenVerifier_Session_AfterRevokeAll_Fails(t *testing.T) {
 	// session; the cache only bounds the unhappy path. Mirror that
 	// here.
 	v.Invalidate(s.TokenID)
-	_, reason, _ := v.Verify(context.Background(), plaintext)
+	_, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if reason != "revoked" {
 		t.Errorf("post-revoke-all reason = %q, want revoked", reason)
 	}

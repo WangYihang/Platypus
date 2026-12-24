@@ -28,6 +28,19 @@ type Hello struct {
 	// window. ClientHandshake sets it. If either side does not have it, both
 	// send as before.
 	Budget bool `json:"budget,omitempty"`
+	// Relay is set by an agent that takes STREAM_TYPE_RELAY_HOSTS.
+	Relay *HelloRelay `json:"relay,omitempty"`
+}
+
+// HelloRelay is what an agent says about how it reaches the server (#595).
+type HelloRelay struct {
+	// Addrs is where it carries others, or would: host:port.
+	Addrs []string `json:"addrs,omitempty"`
+	// Next is the agent id of the host this link goes through, proven by its
+	// certificate; "" if it goes to the server directly.
+	Next string `json:"next,omitempty"`
+	// Refuses: it was started so that it carries nobody.
+	Refuses bool `json:"refuses,omitempty"`
 }
 
 // Welcome statuses.

@@ -19,7 +19,7 @@ func registerAlertMuteRoutes(g *gin.RouterGroup, ops *operations.Service) {
 //
 // @Summary     List mutes
 // @Description What holds back messages about alerts now or will, and what did in the last 90
-// @Description days; the last to end first. Mutes of a rule whose kind the caller may not read
+// @Description days: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read
 // @Description are left out.
 // @ID          list_alert_mutes
 // @Tags        alerts

@@ -9,13 +9,15 @@ commands on every host, so treat it like a jump host.
 1. **Create the first admin at once**, with a long random password. Until
    then anyone who has the one-time secret (`bootstrap.secret` in the data
    directory) can do it. The secret is removed once an admin exists.
-2. **Keep the KEK apart from the data**, in backups too: together they
-   decrypt every CA private key. `platypus-server install`, Compose and Helm
+2. **Keep the KEK apart from the data**: together they decrypt every CA
+   private key. [A backup](backup.md) has both, encrypted with a password. `platypus-server install`, Compose and Helm
    do this; a bare `platypus-server` keeps `ca.kek` in the data directory
    and warns (`ca_kek_in_data_dir`). See
    [the KEK](configuration.md#the-ca-key-encryption-key).
-3. **Give browsers a certificate they can check** ([below](#tls)).
-4. **Limit who reaches port 9443.** Agents and browsers share it. If all
+3. **Turn on a second factor** for yourself, then require it of
+   administrators ([below](#a-second-factor)).
+4. **Give browsers a certificate they can check** ([below](#tls)).
+5. **Limit who reaches port 9443.** Agents and browsers share it. If all
    your hosts are on one network or VPN, open it only there
    (`--listen 10.0.0.5:9443`, `PLATYPUS_BIND` in Compose,
    `networkPolicy.ingressFrom` in Helm, or a firewall).
@@ -31,6 +33,36 @@ commands on every host, so treat it like a jump host.
 | New hosts | wait for an admin's approval | keep *Require admin approval* on |
 | Grafana of the Compose profile | `127.0.0.1:3000`, `admin` / `admin` | set `GRAFANA_ADMIN_PASSWORD` in `.env` before the first start |
 | Outgoing | agent binaries, geo data from github.com, checked against the release key | `PLATYPUS_RELEASE_URL=off`, or a mirror |
+
+## A second factor
+
+With it, signing in takes the password and a six-digit code of an
+authenticator app. Each user turns it on under **Account → Sign-in**.
+
+- **Require it** under **Admin → Settings**: *Require a second factor* of
+  nobody (the default), administrators or everybody. An administrator is
+  somebody whose role on the server is `admin` or has an `admin:` permission.
+  It applies at once: somebody without one sees only the page that sets it up,
+  and their terminals and tunnels end. You need one yourself first.
+- **Recovery codes**, ten, are shown at setup. Each replaces the app for one
+  sign-in. Keep them where the phone is not.
+- **Somebody lost the phone and the codes**: an administrator removes the
+  second factor under **Admin → Users**. Make sure who is asking, for example
+  by calling them.
+- **The last administrator lost them**: run
+  `platypus-server user remove-second-factor NAME` on the server, with its
+  configuration and account, for example after
+  `docker compose exec platypus-server`. The server can keep running. It ends
+  the sessions of that user, within 30 seconds.
+- **Access tokens are not affected**, also where it is required. Look through
+  them when you turn it on: a token still works without a code. But it cannot
+  remove anybody's second factor or change who must have one.
+- **The clocks** of the server and the phones must agree to about 30 seconds.
+- The secrets are sealed with the KEK. If it is lost, only recovery codes
+  work.
+
+It does not stop a false sign-in page that passes the code on at once, nor
+does it protect a browser that is signed in already.
 
 ## TLS
 
@@ -88,6 +120,9 @@ network you trust.
   [cloud's metadata address](port-forwarding.md#what-to-know-before), and with
   it the credentials of cloud machines: list only what is needed. An agent
   started with `--no-forwarding` never forwards.
+- [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
+  server and a project, every host of the project listens on port 7420: open it
+  between the hosts only. An agent started with `--no-relay` never connects others.
 - *Admin → Settings → Terminal recordings* sets which terminals are
   recorded. Changes are in the activity log; it can be downloaded.
 
@@ -99,6 +134,5 @@ network you trust.
   fixes.
 - Check what you download: [how](quickstart.md#1-get-the-binary). Each
   release has a list of what is inside (`sbom.cdx.json`).
-- Back up the data and the KEK, in different places, and try a restore
-  ([Compose](deploy-compose.md#backup-and-restore),
-  [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+- [Back up the server](backup.md) every night to another machine, keep the password
+  of the backup elsewhere, and try a restore.
