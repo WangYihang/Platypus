@@ -1,7 +1,10 @@
-// Cloudflare Workers serves the build as static files; no code runs there.
-// Settings of the build itself are in docs/design/website.md.
+// Cloudflare Workers serves the build as static files; worker.ts only starts the daily build.
+// Settings of the build itself, and the two secrets, are in docs/design/website.md.
 {
   "name": "platypus",
+  "main": "./worker.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist", "not_found_handling": "404-page" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "404-page" },
+  // Once a day, in UTC. Not on the full hour, when many others run too.
+  "triggers": { "crons": ["23 19 * * *"] }
 }
