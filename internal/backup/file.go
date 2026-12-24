@@ -61,26 +61,37 @@ func EnoughSpace(database string, copies uint64) error {
 	return freeFor(filepath.Dir(database), copies*uint64(st.Size())) //nolint:gosec // G115: a size
 }
 
-func freeFor(dir string, need uint64) error {
+// keepFree is what a running server leaves free on its disk for itself.
+const keepFree = 64 << 20
+
+// freeOn is how many bytes are free on the disk of dir. Only tests change it.
+var freeOn = func(dir string) (uint64, error) {
 	usage, err := disk.Usage(dir)
+	if err != nil {
+		return 0, err
+	}
+	return usage.Free, nil
+}
+
+func freeFor(dir string, need uint64) error {
+	free, err := freeOn(dir)
 	if err != nil {
 		return nil //nolint:nilerr // not known: the writing itself fails then
 	}
-	if usage.Free < need {
-		return &NoSpaceError{Dir: dir, Free: usage.Free, Need: need}
+	if free < need {
+		return &NoSpaceError{Dir: dir, Free: free, Need: need}
 	}
 	return nil
 }
 
-// roomIn is how much of a disk a running server may fill: something has to stay
-// free for the server itself. 1 when there is nothing.
+// roomIn is how much of a disk a running server may fill, 1 when there is
+// nothing.
 func roomIn(dir string) int64 {
-	const keep = 64 << 20
-	usage, err := disk.Usage(dir)
+	free, err := freeOn(dir)
 	if err != nil {
 		return 0 // not known: the writing itself fails then
 	}
-	return max(int64(usage.Free)-keep, 1) //nolint:gosec // G115: a size
+	return max(int64(free)-keepFree, 1) //nolint:gosec // G115: a size
 }
 
 func isNoSpace(err error) bool {

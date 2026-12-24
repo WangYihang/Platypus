@@ -162,6 +162,22 @@ func TestAJobThatFails(t *testing.T) {
 	}
 }
 
+// A server that runs needs some room for itself.
+func TestTheServerKeepsRoomOnItsDisk(t *testing.T) {
+	cfg, db := runningServer(t, map[string]string{"releases/a": strings.Repeat("a", 1<<20)})
+	jobs, ended := newJobs(cfg, db)
+	backup.SetFree(t, 64<<20)
+	if _, err := jobs.Start("u-1", "ada", backup.CreateOptions{Password: password}); backup.ProblemOf(err) != backup.ProblemNoSpace {
+		t.Errorf("a backup: %v", err)
+	}
+	if _, err := backup.NewIncoming(cfg).Start(1); backup.ProblemOf(err) != backup.ProblemNoSpace {
+		t.Errorf("an upload: %v", err)
+	}
+	backup.SetFree(t, 100<<20)
+	start(t, jobs)
+	<-ended
+}
+
 func TestStartRefuses(t *testing.T) {
 	cfg, db := runningServer(t, nil)
 	jobs, _ := newJobs(cfg, db)

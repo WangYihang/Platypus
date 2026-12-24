@@ -172,7 +172,7 @@ func (in *Incoming) Start(size int64) (key string, err error) {
 		return "", ErrRestoring
 	}
 	// The file, and what comes out of it, which is at least as large.
-	if err := freeFor(in.cfg.DataDir, 2*uint64(size)); err != nil {
+	if err := freeFor(in.cfg.DataDir, 2*uint64(size)+keepFree); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(in.dir, 0o700); err != nil {

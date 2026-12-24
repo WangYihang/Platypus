@@ -192,8 +192,8 @@ func (j *Jobs) Start(userID, username string, opts CreateOptions) (*Job, error) 
 	return &out, nil
 }
 
-// space checks that the copy of the database and the packed file fit, and
-// returns how many bytes there are to pack.
+// space checks that the copy of the database and the packed file fit and leave
+// something free, and returns how many bytes there are to pack.
 func (j *Jobs) space(l layout, opts CreateOptions, old *Job) (total int64, err error) {
 	var database int64
 	for _, st := range l.databaseFiles() {
@@ -203,7 +203,7 @@ func (j *Jobs) space(l layout, opts CreateOptions, old *Job) (total int64, err e
 		return 0, err
 	}
 	total += database
-	need := total + database
+	need := total + database + keepFree
 	if old != nil {
 		need -= old.Bytes
 	}

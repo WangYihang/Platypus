@@ -10,6 +10,13 @@ import (
 
 func init() { WorkFactor = 1 }
 
+// SetFree has every disk say that it has so much free, until the test ends.
+func SetFree(t interface{ Cleanup(func()) }, bytes uint64) {
+	before := freeOn
+	t.Cleanup(func() { freeOn = before })
+	freeOn = func(string) (uint64, error) { return bytes, nil }
+}
+
 // SetDatabaseTime replaces how long the database of a backup may take, and
 // returns what it was.
 func SetDatabaseTime(d time.Duration) time.Duration {

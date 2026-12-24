@@ -73,7 +73,7 @@ After a complete backup the command stores the time in the database. *Admin → 
 [#642](https://github.com/WangYihang/Platypus/issues/642): the same code, run in the background by the server.
 
 - **Who:** a global admin with a browser session, and the password of the account again before making and before downloading. It is no permission that a role can get.
-- **One file** at a time in `.backup-web` in the data directory, mode 0600, for 24 hours. No backup contains that folder. What a stopped server left half done is deleted when it starts.
+- **One file** at a time in `.backup-web` in the data directory, mode 0600, for 24 hours. No backup contains that folder. At least 64 MB of the disk stay free for the server. What a stopped server left half done is deleted when it starts.
 - **The password** of the file is only in the memory of the job: not in its state on disk, the log or the activity log. So a job cannot go on after a restart; the page says so.
 - **Download:** the browser must save gigabytes and go on after a break, so it needs an address without a header. The address has a random key that stands for the session: it ends with the session or the role, also in the middle, and five minutes after its last use. The activity log has the link, and the address of its first download and of each one from another address.
 - **Only a complete download** counts as the last backup, for a file on the server's own disk is none.
