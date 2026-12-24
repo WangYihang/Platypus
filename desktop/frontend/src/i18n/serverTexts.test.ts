@@ -18,7 +18,7 @@ describe("the Chinese of what the server says", () => {
         ["facts of a host", inventory.compare.fact, facts, /\{"([A-Z][^"]*)", /g],
         ["built-in roles", common.roleDescriptions, roles, /^ {5}'(.+\.)',$/gm],
     ])("has all %s", (_, texts, source, english) => {
-        const sent = [...source.matchAll(english)].map((m) => m[1]);
+        const sent = [...source.matchAll(english)].map((m) => m[1]!);
         expect(sent.length).toBeGreaterThan(2);
         expect(Object.keys(texts).sort()).toEqual(sent.sort());
     });
