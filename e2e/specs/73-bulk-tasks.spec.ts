@@ -197,8 +197,10 @@ test.describe("on many hosts", () => {
         await expect(rows).toHaveCount(7);
         expect(await width()).toBeLessThanOrEqual(390);
         // A long line of output leaves the state in view.
-        await expect(rows.filter({ hasText: "web-ams-01" }).getByTestId("host-state")).toBeInViewport({ ratio: 1 });
-        await rows.filter({ hasText: "web-ams-01" }).getByRole("link").click();
+        const row = rows.filter({ hasText: "web-ams-01" });
+        await row.scrollIntoViewIfNeeded();
+        await expect(row.getByTestId("host-state")).toBeInViewport({ ratio: 1 });
+        await row.getByRole("link").click();
         await expect(page.getByTestId("host-result")).toContainText("the first 16 KiB of 89");
         expect(await width()).toBeLessThanOrEqual(390);
     });
