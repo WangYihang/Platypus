@@ -49,12 +49,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (security) **An access token no longer changes the account of its owner**,
   whatever its scopes and its age: it cannot change the password, end sessions,
-  sign out, or revoke tokens, not even itself, and with `admin:users` it
-  cannot change or delete its owner. Such a call answers 403 with the new code
-  `session_required`. Tokens could never make other tokens; that answers the
-  same code now, no longer `forbidden`. Reading the lists of sessions and
-  tokens still works. A script that revoked its own token at the end needs
-  a token with a short life instead (`ttl_seconds`, a minute or more).
+  or revoke other tokens, and with `admin:users` it cannot change or delete
+  its owner. Such a call answers 403 with the new code `session_required`. Tokens
+  could never make other tokens; that answers the same code now, no longer
+  `forbidden`. Reading the lists of sessions and tokens still works, and a
+  token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
+  /api/v1/account/pat/{id}` with its own id.
 
 ### Fixed
 

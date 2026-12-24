@@ -50,6 +50,7 @@ signed in
 	GET /api/v1/account/pat
 	GET /api/v1/account/pat/:tid
 	GET /api/v1/account/permissions
+	POST /api/v1/auth/logout
 	GET /api/v1/auth/sessions
 	GET /api/v1/info
 	GET /api/v1/install/platforms
@@ -71,7 +72,6 @@ a person
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
 	PUT /api/v1/account/pat/:tid
-	POST /api/v1/auth/logout
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
 everywhere activity:read

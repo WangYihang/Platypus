@@ -323,17 +323,24 @@ func (h *AccountPATHandler) Access(c *gin.Context) {
 //
 // @Summary     Revoke one of your personal access tokens
 // @Description Also answers 204 when there is no such token. Needs a signed-in session: a
-// @Description token cannot revoke one, not even itself.
+// @Description token can revoke only itself.
 // @ID          revoke_pat
 // @Tags        account
 // @Produce     json
 // @Param       tid path string true "Token ID"
 // @Success     204
-// @Failure     403 {object} deniedJSON "not a session"
+// @Failure     403 {object} deniedJSON "not a session, nor this token"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat/{tid} [delete]
 func (h *AccountPATHandler) Revoke(c *gin.Context) {
-	_, err := h.ops.RevokePAT.Do(c.Request.Context(), restCaller(c), &operations.PATRequest{TokenID: c.Param("tid")})
+	caller, id := restCaller(c), c.Param("tid")
+	var err error
+	if caller.Token && caller.TokenID == id {
+		// A token may end itself, but change nothing else of the account.
+		_, err = h.ops.Logout.Do(c.Request.Context(), caller, nil)
+	} else {
+		_, err = h.ops.RevokePAT.Do(c.Request.Context(), caller, &operations.PATRequest{TokenID: id})
+	}
 	if err != nil && !operations.ObjectMissing(err, operations.PersonalPAT) {
 		writeError(c, err)
 		return

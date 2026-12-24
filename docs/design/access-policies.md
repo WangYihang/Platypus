@@ -144,6 +144,7 @@ that forgets the limit would be open. So `Principal` gets
 server-wide list: `admin:*`, `projects:create`, `projects:delete`. The check of
 the document says so already. The account of its owner is closed to every
 token, limited or not: password, sessions, tokens (403, `session_required`).
+A token can only end itself.
 
 **Addresses** (step 3) belong to the question "is this token good here?", so
 they are checked in `TokenVerifier.Verify`, which gets the client address as a

@@ -203,13 +203,12 @@ func (h *AuthHandler) Refresh(c *gin.Context) {
 // Logout revokes the token the request came with. Idempotent.
 //
 // @Summary     Sign out
-// @Description Ends the session the request was made with. A personal access token cannot
-// @Description do this: revoke it in a signed-in session.
+// @Description Ends the session or the personal access token the request was made with, and
+// @Description nothing else.
 // @ID          logout
 // @Tags        auth
 // @Produce     json
 // @Success     204
-// @Failure     403 {object} deniedJSON "not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/auth/logout [post]
 func (h *AuthHandler) Logout(c *gin.Context) {

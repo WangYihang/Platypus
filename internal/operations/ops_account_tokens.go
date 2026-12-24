@@ -15,7 +15,7 @@ import (
 )
 
 // Personal access tokens. Only a browser session may create or revoke one
-// (authz.ChangeAccount). It may have any permission that its owner holds
+// (authz.ChangeAccount), but a token may end itself (Logout). It may have any permission that its owner holds
 // somewhere; each use is judged by the owner's role there, intersected with
 // the scopes of the token (authz.ScopeMode).
 

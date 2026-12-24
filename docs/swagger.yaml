@@ -14737,7 +14737,7 @@ paths:
     delete:
       description: |-
         Also answers 204 when there is no such token. Needs a signed-in session: a
-        token cannot revoke one, not even itself.
+        token can revoke only itself.
       operationId: revoke_pat
       parameters:
       - description: Token ID
@@ -14751,7 +14751,7 @@ paths:
         "204":
           description: No Content
         "403":
-          description: not a session
+          description: not a session, nor this token
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
       security:
@@ -15522,18 +15522,14 @@ paths:
   /api/v1/auth/logout:
     post:
       description: |-
-        Ends the session the request was made with. A personal access token cannot
-        do this: revoke it in a signed-in session.
+        Ends the session or the personal access token the request was made with, and
+        nothing else.
       operationId: logout
       produces:
       - application/json
       responses:
         "204":
           description: No Content
-        "403":
-          description: not a session
-          schema:
-            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: Sign out
