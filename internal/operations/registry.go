@@ -107,6 +107,8 @@ type Scope struct {
 	// caller's global role (authz.Resource.Server). Project, when set
 	// too, only names the project the call is about.
 	Server bool
+	// Session: a token may not do it (authz.Resource.Session).
+	Session bool
 	// Grants name what the call hands out or acts over; the caller
 	// must hold all of it (authz.Resource.Grants).
 	Grants *GrantRef

@@ -150,7 +150,7 @@ func (s *Service) resolveScope(ctx context.Context, c *Call, sc Scope) error {
 	case sc.OwnAgent != "":
 		return s.scopeOwnAgent(ctx, c, sc)
 	case sc.Server:
-		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project}
+		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project, Session: sc.Session}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
 	case sc.Global:

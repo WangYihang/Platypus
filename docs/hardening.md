@@ -55,7 +55,8 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
   `docker compose exec platypus-server`. The server can keep running. It ends
   the sessions of that user, within 30 seconds.
 - **Access tokens are not affected**, also where it is required. Look through
-  them when you turn it on: a token still works without a code.
+  them when you turn it on: a token still works without a code. But it cannot
+  remove anybody's second factor or change who must have one.
 - **The clocks** of the server and the phones must agree to about 30 seconds.
 - The secrets are sealed with the KEK. If it is lost, only recovery codes
   work.

@@ -17,7 +17,8 @@ role's permissions under *Admin → Access control*.
   involved, in each project concerned. Only a global admin makes or
   changes a global admin.
 - A **personal access token** can do only what its scopes list, and
-  only where its owner's role allows it.
+  only where its owner's role allows it. It never changes a second factor or
+  who must have one: that needs a browser session (403, `session_required`).
 - A refused call answers 403 and names the missing permission
   (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
   unless the caller is not in the project at all.

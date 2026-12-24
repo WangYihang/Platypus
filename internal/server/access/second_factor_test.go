@@ -174,6 +174,38 @@ func TestRemoveSecondFactorOfOthers(t *testing.T) {
 	}
 }
 
+// A token changes no second factor and not who must have one, whatever its
+// scopes; other settings it may change.
+func TestTokensLeaveSecondFactors(t *testing.T) {
+	s := newAccessServer(t)
+	s.session(t, "lee", "viewer", "", "")
+	s.giveSecondFactor(t, "u-lee")
+	s.giveSecondFactor(t, s.root.ID)
+	s.requireSecondFactor(t, secondfactor.RequireEverybody)
+	token := s.token(t, s.root.ID, s.permissions(t)...)
+	const setting = "/api/v1/admin/settings/auth.require_second_factor"
+	for _, c := range []struct{ method, path, body string }{
+		{http.MethodDelete, "/api/v1/users/u-lee/second-factor", ""},
+		{http.MethodPut, setting, `{"value":"nobody"}`},
+		{http.MethodPut, setting, `{`},
+		{http.MethodDelete, setting, ""},
+		{http.MethodPost, "/api/v1/account/second-factor/remove", `{"code":"123456"}`},
+	} {
+		if w := s.do(c.method, c.path, token, c.body); w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"session_required"`) {
+			t.Errorf("%s %s: %d %s", c.method, c.path, w.Code, w.Body)
+		}
+	}
+	if _, err := s.db.SecondFactors().Get(t.Context(), "u-lee"); err != nil {
+		t.Errorf("the second factor is gone: %v", err)
+	}
+	if v, err := s.db.AdminSettings().Get(t.Context(), settings.KeyAuthRequireSecondFactor); err != nil || v.Value != `"everybody"` {
+		t.Errorf("the setting changed: %v %v", v, err)
+	}
+	if w := s.do(http.MethodDelete, "/api/v1/admin/settings/ghost", token, ""); w.Code != http.StatusNotFound {
+		t.Errorf("another setting: %d %s", w.Code, w.Body)
+	}
+}
+
 // factorUser is somebody who signs in over HTTP.
 type factorUser struct {
 	*accessServer

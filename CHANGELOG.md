@@ -22,7 +22,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   authenticator app besides the password. Ten recovery codes help when the
   phone is gone, then an administrator. The setting `auth.require_second_factor`
   asks nobody (the default), administrators or everybody for it. Access tokens
-  work as before. For a user who has one, `POST /auth/login` without `code`
+  work as before, but cannot remove a second factor or change that setting
+  (403, `session_required`). For a user who has one, `POST /auth/login` without `code`
   answers the new `second_factor_required`; an older desktop app then says that
   the password is wrong, so upgrade it first. See
   [hardening](docs/hardening.md#a-second-factor).

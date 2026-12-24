@@ -164,13 +164,14 @@ func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
 //
 // @Summary     Remove the second factor of a user
 // @Description For somebody who lost the phone. Signs them out everywhere; tokens stay. The
-// @Description caller must hold every permission that the user has. Needs admin:users.
+// @Description caller must hold every permission that the user has. Needs admin:users and a
+// @Description signed-in session.
 // @ID          remove_second_factor
 // @Tags        users
 // @Produce     json
 // @Param       id path string true "User ID"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:users or a permission of the user"
+// @Failure     403 {object} deniedJSON "missing admin:users or a permission of the user, or not a session"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the caller's own"
 // @Security    BearerAuth

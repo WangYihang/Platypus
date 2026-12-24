@@ -18,9 +18,10 @@ type RemoveSecondFactorRequest struct {
 	UserID string
 }
 
-// The rule of a password reset: every permission that the user has.
+// The rule of a password reset, every permission that the user has, and not
+// with a token.
 func (r *RemoveSecondFactorRequest) scope() Scope {
-	return Scope{Server: true, Grants: &GrantRef{UserRole: r.UserID, UserProjects: r.UserID}}
+	return Scope{Server: true, Session: true, Grants: &GrantRef{UserRole: r.UserID, UserProjects: r.UserID}}
 }
 
 // SecondFactorCoverage says whom requiring a second factor would send to the

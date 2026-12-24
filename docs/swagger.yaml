@@ -133,6 +133,7 @@ definitions:
     - unavailable
     - not_configured
     - timeout
+    - session_required
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -176,6 +177,7 @@ definitions:
         is needed too (methods, reason).
       CodeSecondFactorSetup: The user must set up a second factor before anything
         else.
+      CodeSessionRequired: An access token cannot do this. Sign in with a password.
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
       CodeUnauthenticated: No valid session or access token.
@@ -203,6 +205,7 @@ definitions:
     - The server is too busy or is stopping.
     - The server is not set up for this.
     - No answer in time.
+    - An access token cannot do this. Sign in with a password.
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -236,6 +239,7 @@ definitions:
     - CodeUnavailable
     - CodeNotConfigured
     - CodeTimeout
+    - CodeSessionRequired
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -15244,7 +15248,7 @@ paths:
     delete:
       description: |-
         The value of the configuration file or the default applies again. Needs
-        admin:settings.
+        admin:settings, and for auth.require_second_factor a signed-in session.
       operationId: reset_setting
       parameters:
       - description: Setting key
@@ -15258,7 +15262,7 @@ paths:
         "204":
           description: No Content
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -15277,7 +15281,8 @@ paths:
     put:
       consumes:
       - application/json
-      description: Needs admin:settings.
+      description: Needs admin:settings, and for auth.require_second_factor a signed-in
+        session.
       operationId: set_setting
       parameters:
       - description: Setting key
@@ -15303,7 +15308,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:settings
+          description: missing admin:settings, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -29473,7 +29478,8 @@ paths:
     delete:
       description: |-
         For somebody who lost the phone. Signs them out everywhere; tokens stay. The
-        caller must hold every permission that the user has. Needs admin:users.
+        caller must hold every permission that the user has. Needs admin:users and a
+        signed-in session.
       operationId: remove_second_factor
       parameters:
       - description: User ID
@@ -29487,7 +29493,7 @@ paths:
         "204":
           description: No Content
         "403":
-          description: missing admin:users or a permission of the user
+          description: missing admin:users or a permission of the user, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

@@ -203,6 +203,7 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 func (s *accessServer) exactCallers(t *testing.T, need string, all []string) []caller {
 	t.Helper()
 	list, everywhere := strings.CutPrefix(need, "everywhere ")
+	list, person := strings.CutPrefix(list, needPerson+" ")
 	perms := strings.Fields(list)
 	slug := strings.NewReplacer(":", "-", " ", "-").Replace(need)
 	add := func(name, slug string, perms []string, may func(string) bool) []caller {
@@ -211,7 +212,11 @@ func (s *accessServer) exactCallers(t *testing.T, need string, all []string) []c
 		if everywhere {
 			user.may = never // a role of one's own is not the admin role
 		}
-		return []caller{user, {"token with " + name, s.token(t, s.root.ID, perms...), may}}
+		token := caller{"token with " + name, s.token(t, s.root.ID, perms...), may}
+		if person {
+			token.may = never
+		}
+		return []caller{user, token}
 	}
 	out := add("only "+list, "only-"+slug, perms, always)
 	for i, p := range perms {

@@ -118,7 +118,7 @@ has, on the server and in each project. The user signs in with the password
 alone and sets up a new phone; their sessions end, because the lost phone may
 have one, and their tokens stay. The dialog says to make sure who is asking,
 for example by calling them. For oneself the button is refused: that takes a
-code, on the account page.
+code, on the account page. An access token cannot do it, whatever its scopes.
 
 **The last administrator.** On the server itself, as `link-key` works today:
 
@@ -173,9 +173,11 @@ this setting will too.
 | Desktop app | Has the same sign-in page. An app older than this says "wrong user name or password" for a user with a second factor, so upgrade the app first |
 | `POST /auth/login` in scripts | Answers `second_factor_required` for such a user. Use a token |
 
-A token cannot read or change the second factor of its owner, whatever its
-scopes: these operations take a browser session, as making a token does. This
-follows #609, where tokens no longer change the account.
+A token cannot read or change the second factor of its owner, remove that of
+somebody else, or change `auth.require_second_factor`, whatever its scopes:
+these operations take a browser session, as making a token does (403
+`session_required`). This follows #609, where tokens no longer change the
+account.
 
 **Asking for the code again.** Only for what changes the second factor itself:
 another phone, turning it off, new recovery codes. Not before terminals,
@@ -239,8 +241,9 @@ so.
 | `DELETE /users/{id}/second-factor` | For administrators |
 | `GET /admin/second-factor` | How many administrators and users there are, and how many have none |
 
-New error codes: `second_factor_required` (401) and
-`second_factor_setup_required` (403). Both texts say what is missing and that
+New error codes: `second_factor_required` (401),
+`second_factor_setup_required` (403) and, from #609, `session_required` (403).
+The texts of the first two say what is missing and that
 programs use a token. During the lock the answer is 429 `rate_limited` with
 `Retry-After`. Without a KEK, setting up answers `not_configured`.
 
@@ -304,7 +307,8 @@ service may draw it.
 - Turning on the setting ends a running terminal and a tunnel of a session
   without one, and not of a session with one; also when a role changes to
   administrator.
-- Who may remove it: each kind of caller, as for resetting a password.
+- Who may remove it: each kind of caller, as for resetting a password; no
+  token, which may not change the setting either.
 - The command, on SQLite with the server running and on PostgreSQL.
 - Setting up is refused while a replica of the older version is alive.
 - Secrets: a planted secret, code and recovery code are in no log, trace,

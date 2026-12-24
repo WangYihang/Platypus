@@ -1212,7 +1212,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs admin:settings.",
+                "description": "Needs admin:settings, and for auth.require_second_factor a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1256,7 +1256,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1287,7 +1287,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings.",
+                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings, and for auth.require_second_factor a signed-in session.",
                 "produces": [
                     "application/json"
                 ],
@@ -1310,7 +1310,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -21791,7 +21791,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users.",
+                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session.",
                 "produces": [
                     "application/json"
                 ],
@@ -21814,7 +21814,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:users or a permission of the user",
+                        "description": "missing admin:users or a permission of the user, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -22053,6 +22053,7 @@
                 "unavailable",
                 "not_configured",
                 "timeout",
+                "session_required",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -22093,6 +22094,7 @@
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
                 "CodeSecondFactorRequired": "The password is right; a code of the second factor is needed too (methods, reason).",
                 "CodeSecondFactorSetup": "The user must set up a second factor before anything else.",
+                "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
                 "CodeUnauthenticated": "No valid session or access token.",
@@ -22121,6 +22123,7 @@
                 "The server is too busy or is stopping.",
                 "The server is not set up for this.",
                 "No answer in time.",
+                "An access token cannot do this. Sign in with a password.",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -22155,6 +22158,7 @@
                 "CodeUnavailable",
                 "CodeNotConfigured",
                 "CodeTimeout",
+                "CodeSessionRequired",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",

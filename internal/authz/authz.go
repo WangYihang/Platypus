@@ -344,6 +344,9 @@ type Resource struct {
 	// global admin. As one passes every project check, only a global
 	// admin may do it.
 	OverGlobalAdmin bool
+	// Session marks a Server action that a token may not do, whatever its
+	// scopes: whoever finds one could else take away second factors.
+	Session bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -373,6 +376,9 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
+	// ErrSessionRequired is the ErrForbidden of a token for what takes a
+	// browser session.
+	ErrSessionRequired = fmt.Errorf("%w: needs a browser session", ErrForbidden)
 	// ErrMustSetUp is an ErrForbidden for a principal with MustSetUp.
 	ErrMustSetUp = fmt.Errorf("%w: a second factor is required", ErrForbidden)
 )
@@ -443,6 +449,9 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 	if res.Server {
 		if err := a.serverAllows(ctx, p, action); err != nil {
 			return err
+		}
+		if p.Token && res.Session {
+			return denySecondFactor()
 		}
 		return a.holdsServerGrants(ctx, p, res)
 	}
@@ -681,9 +690,13 @@ func takesSession(p *Principal, action Action) error {
 	case IssueToken:
 		return deny(ErrForbidden, "PAT issuance requires a human session")
 	case ManageSecondFactor:
-		return deny(ErrForbidden, "the second factor is changed only by its owner, signed in in the browser")
+		return denySecondFactor()
 	}
 	return nil
+}
+
+func denySecondFactor() error {
+	return deny(ErrSessionRequired, "an access token cannot change second factors or who must have one: sign in to do this")
 }
 
 // MustSetUpText is what a principal with MustSetUp reads.

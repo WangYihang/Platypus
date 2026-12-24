@@ -68,7 +68,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // audit row is emitted; callers see 204 No Content.
 //
 // @Summary     Change a server setting
-// @Description Needs admin:settings.
+// @Description Needs admin:settings, and for auth.require_second_factor a signed-in session.
 // @ID          set_setting
 // @Tags        settings
 // @Accept      json
@@ -77,7 +77,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // @Param       body body object{value=any} true "The new value, of the type of the setting"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or value"
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, or not a session"
 // @Failure     404 {object} errorJSON "no such setting"
 // @Failure     409 {object} errorJSON "auth.require_second_factor: the caller has no second factor"
 // @Failure     503 {object} errorJSON "not configured"
@@ -115,13 +115,13 @@ func (h *AdminSettingsHandler) Update(c *gin.Context) {
 //
 // @Summary     Reset a server setting
 // @Description The value of the configuration file or the default applies again. Needs
-// @Description admin:settings.
+// @Description admin:settings, and for auth.require_second_factor a signed-in session.
 // @ID          reset_setting
 // @Tags        settings
 // @Produce     json
 // @Param       key path string true "Setting key"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, or not a session"
 // @Failure     404 {object} errorJSON "no such setting"
 // @Failure     503 {object} errorJSON "not configured"
 // @Security    BearerAuth

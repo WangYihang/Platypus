@@ -31,7 +31,9 @@ type SetSettingRequest struct {
 	Value string
 }
 
-func (*SetSettingRequest) scope() Scope { return Scope{Server: true} }
+func (r *SetSettingRequest) scope() Scope {
+	return Scope{Server: true, Session: r.Key == settings.KeyAuthRequireSecondFactor}
+}
 
 func (s *Service) registerSettings() {
 	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings}, s.listSettings)

@@ -116,6 +116,8 @@ func fromAuthz(err error) error {
 		return &Error{Kind: apierror.CodeSecondFactorSetup, Msg: d.Msg, Err: err}
 	case errors.Is(err, authz.ErrNotFound):
 		return &Error{Kind: apierror.CodeNotFound, Msg: d.Msg, Err: err}
+	case errors.Is(err, authz.ErrSessionRequired):
+		return &Error{Kind: apierror.CodeSessionRequired, Msg: d.Msg, Err: err}
 	default:
 		return &Error{Kind: apierror.CodeForbidden, Msg: d.Msg, Err: err}
 	}
