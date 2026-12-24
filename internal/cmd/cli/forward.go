@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/forward"
+	"github.com/WangYihang/Platypus/internal/vpn"
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
@@ -19,6 +20,7 @@ import (
 type forwardCmd struct {
 	Local       []string `name:"local" short:"L" sep:"none" placeholder:"[BIND:]PORT:TARGET:PORT" help:"Listen on PORT of this machine and connect to TARGET:PORT from the host. Repeatable. The port asks for no password, and web pages that you visit can send requests to it too: end the command when you no longer need it, above all if the service asks for no password."`
 	Socks       []string `name:"socks" short:"D" sep:"none" placeholder:"[BIND:]PORT" help:"Listen on PORT of this machine as a SOCKS5 proxy that connects from the host. Repeatable."`
+	VPN         []string `name:"vpn" sep:"none" placeholder:"NETWORK" help:"Take the connections of this machine to NETWORK, such as 10.0.5.0/24, and make them from the host, as with a VPN. TCP only, without the names of that network. Repeatable. Needs root or administrator rights. Every user of this machine can use it."`
 	Host        string   `complete:"host" help:"Host to forward through, by ID or name. Needs a sign-in or an access token, with the permission tunnels:open. Without it the command asks for a code from the web UI."`
 	AllowRemote bool     `help:"Allow a BIND address that other machines can reach."`
 	NoAuth      bool     `help:"Do not ask for a password at the SOCKS proxy: every user of this machine can then use it."`
@@ -28,6 +30,10 @@ type forwardCmd struct {
 
 func (c *forwardCmd) Run(rc *runContext) error {
 	specs, err := c.specs()
+	if err != nil {
+		return usageError{err}
+	}
+	networks, err := c.networks()
 	if err != nil {
 		return usageError{err}
 	}
@@ -42,6 +48,16 @@ func (c *forwardCmd) Run(rc *runContext) error {
 	defer f.close()
 	if err := f.listen(rc, specs); err != nil {
 		return err
+	}
+	if len(networks) > 0 {
+		card, err := vpn.Open(networks)
+		if err != nil {
+			return err
+		}
+		defer card.Close()
+		if err := f.use(card); err != nil {
+			return err
+		}
 	}
 	if c.Host == "" {
 		if tunnels.code, err = askCode(rc, tunnels.account.server); err != nil {
@@ -65,7 +81,7 @@ func (c *forwardCmd) tunnels() (*tunnelAPI, error) {
 		return nil, err
 	}
 	mode := "ports"
-	if len(c.Socks) > 0 {
+	if len(c.Socks)+len(c.VPN) > 0 { // each connection names its target
 		mode = "socks"
 	}
 	return &tunnelAPI{account: a, client: client, host: c.Host, mode: mode}, nil
@@ -98,8 +114,8 @@ func (c *forwardCmd) specs() ([]forwardSpec, error) {
 		}
 		out = append(out, spec)
 	}
-	if len(out) == 0 {
-		return nil, errors.New("nothing to forward: give -L or -D")
+	if len(out)+len(c.VPN) == 0 {
+		return nil, errors.New("nothing to forward: give -L, -D or --vpn")
 	}
 	for _, s := range out {
 		switch {

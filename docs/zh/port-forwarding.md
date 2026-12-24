@@ -10,6 +10,7 @@
 - [使用前需要知道](#使用前需要知道)
 - [打开隧道](#打开隧道)
 - [使用访问令牌](#使用访问令牌)
+- [像 VPN 一样访问整个网络](#像-vpn-一样访问整个网络)
 - [隧道什么时候结束](#隧道什么时候结束)
 - [连不上时](#连不上时)
 
@@ -131,6 +132,38 @@ platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
 
 连接断开后，命令会自动重新连接。使用代码时不行，因为代码只能用一次：请获取新的代码，重新运行命令。
 
+## 像 VPN 一样访问整个网络
+
+使用 `--vpn` 后，任何程序都能用原来的地址访问主机所在网络里的服务，不需要设置代理。
+**目前只在 Linux 上试过**，macOS 和 Windows 还没有。
+
+```console
+$ sudo --preserve-env=PLATYPUS_SERVER,PLATYPUS_TOKEN \
+    platypus-cli forward --vpn 10.0.5.0/24 --project shop --host app-1
+Forwarding TCP connections to 10.0.5.0/24, through the network card platypus0
+```
+
+现在可以直接使用 `psql -h 10.0.5.20` 和 `http://10.0.5.30/`，按 Ctrl+C 结束。可以写多个
+`--vpn`，也可以和 `-L`、`-D` 一起使用。如果用代码而不是令牌，请在主机页面选择
+**SOCKS 代理**。
+
+- **能访问什么仍由项目的列表决定。** `--vpn` 只说明你的电脑把哪些连接交给主机。
+  不在[列表](#允许的目标)中的地址或端口会拒绝连接，命令会显示原因。
+- **只支持 TCP。** 不支持 ping 和 UDP，也不能解析那个网络里的名称。请使用地址、在
+  `hosts` 文件里加一行，或者使用 `-D`。
+- **需要 root 或管理员权限**，用来创建虚拟网卡。在 Linux 和 macOS 上用 `sudo` 启动时，
+  命令会在连接服务端之前放弃这些权限。在 Windows 上，请在以管理员身份运行的终端里
+  启动，并把 [wintun.net](https://www.wintun.net) 的 `wintun.dll` 放到 `platypus-cli.exe`
+  所在的文件夹。
+- **使用 `sudo` 时找不到你的登录**，因为它属于你自己的用户。请像上面那样使用访问令牌，或者不写 `--host`，改用代码。
+- 命令运行期间，**你电脑上的每个用户都能使用它**，你访问的网页也能，和 `-L` 一样。
+  电脑上的容器也可能可以。其他电脑不能。
+- **你的电脑所在的网络，或者已经通过其他 VPN 访问的网络，会被拒绝**；包含 Platypus
+  服务端地址的网络，以及比 `/8` 更大的网络也一样。请写一个更小的网络，或者使用 `-L` 或
+  `-D`。
+
+命令结束后，即使是被强制终止，系统也会删除网卡和它的路由。
+
 ## 隧道什么时候结束
 
 - 在打开的隧道列表中点击**结束**，主机页面和项目设置里都有。你能看到自己的隧道；有
@@ -154,6 +187,7 @@ platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
 | the code is wrong, too old or was used before | 重新获取代码 |
 | this code is for … | `--server` 的地址与页面的地址不同。如果页面是你自己的服务端，请使用页面的地址 |
 | the code does not say which server it is for | 请复制完整的代码。如果代码就是这样，说明服务端比 `platypus-cli` 旧 |
+| … overlaps … / this computer already reaches … | `--vpn` 不接管你的电脑自己在用的网络。请使用 `-L` 或 `-D` |
 | want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
 

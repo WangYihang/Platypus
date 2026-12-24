@@ -174,6 +174,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a day** for the list of releases; it sends nothing about itself. The setting
   `updates.notice` or `--release-url off` switches it off. See
   [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
+- (cli) **`platypus-cli forward --vpn 10.0.5.0/24`** opens a network of a host under
+  its own addresses, as with a VPN (#596). TCP only, without the names of that
+  network. It needs root or administrator rights to start. The server and the
+  agents need no upgrade; permission, switches, targets and limits are those of
+  port forwarding. Tried on Linux; on macOS and Windows not yet. See
+  [a whole network, as with a VPN](docs/port-forwarding.md#a-whole-network-as-with-a-vpn).
 
 ### Changed (v2.1.0)
 

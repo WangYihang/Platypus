@@ -12,6 +12,7 @@ port for this.
 - [What to know before](#what-to-know-before)
 - [Open a tunnel](#open-a-tunnel)
 - [With an access token](#with-an-access-token)
+- [A whole network, as with a VPN](#a-whole-network-as-with-a-vpn)
 - [What ends a tunnel](#what-ends-a-tunnel)
 - [When it does not work](#when-it-does-not-work)
 
@@ -158,6 +159,43 @@ platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
 If the connection breaks, the command connects again. With a code it cannot,
 as the code works once: get a new one and start it again.
 
+## A whole network, as with a VPN
+
+With `--vpn` the services of a network open under their own addresses, in every
+program and without a proxy. **It is tried on Linux only so far**, not yet on
+macOS and Windows.
+
+```console
+$ sudo --preserve-env=PLATYPUS_SERVER,PLATYPUS_TOKEN \
+    platypus-cli forward --vpn 10.0.5.0/24 --project shop --host app-1
+Forwarding TCP connections to 10.0.5.0/24, through the network card platypus0
+```
+
+Now `psql -h 10.0.5.20` and `http://10.0.5.30/` work until you press Ctrl+C.
+`--vpn` may be repeated, and used together with `-L` and `-D`. With a code
+instead of a token, choose **SOCKS proxy** on the host's page.
+
+- **The project's list still decides.** `--vpn` only says which connections of
+  your computer go through the host. An address or port that is not in the
+  [list](#allowed-targets) refuses the connection, and the command says why.
+- **TCP only.** No ping, no UDP, and the names of that network do not resolve.
+  Use the addresses, a line in the `hosts` file, or `-D`.
+- **It needs root or administrator rights** to make a virtual network card.
+  Started with `sudo` on Linux or macOS, the command gives them up before it
+  connects to the server. On Windows, start it in a terminal that runs as
+  administrator, with `wintun.dll` from [wintun.net](https://www.wintun.net)
+  in the folder of `platypus-cli.exe`.
+- **With `sudo` your sign-in is not found**, as it belongs to your user. Use an
+  access token as above, or leave out `--host` and use a code.
+- **Every user of your computer can use it** while it runs, and so can web pages
+  that you visit, as with `-L`. Containers on it may too. Other computers cannot.
+- **A network that your computer is in, or reaches through another VPN, is
+  refused**, and so is one with the address of the Platypus server or larger
+  than a `/8`. Take a smaller network, or `-L` or `-D`.
+
+When the command ends, also when it is killed, the system removes the card and
+its routes.
+
 ## What ends a tunnel
 
 - **End** in the list of open tunnels, on the host's page or in the
@@ -187,6 +225,7 @@ answer.
 | the code is wrong, too old or was used before | Get a new code |
 | this code is for … | `--server` has another address than the page. Use the one of the page, if it is your server |
 | the code does not say which server it is for | Copy all of it. If that is all, the server is older than `platypus-cli` |
+| … overlaps …, or this computer already reaches … | `--vpn` does not take a network that your computer uses itself. Use `-L` or `-D` |
 | want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
 
@@ -195,4 +234,4 @@ connections a second. A user can have 128 connections open through one host,
 and all users together 256; further ones are refused.
 
 The design, with its limits and measurements:
-[port forwarding](design/port-forwarding.md).
+[port forwarding](design/port-forwarding.md) and [`--vpn`](design/vpn-mode.md).

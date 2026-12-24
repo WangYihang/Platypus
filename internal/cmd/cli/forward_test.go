@@ -44,7 +44,7 @@ func TestForward_Specs(t *testing.T) {
 		{"allowed", forwardCmd{Socks: []string{"0.0.0.0:1080"}, AllowRemote: true}, "0.0.0.0:1080 :0"},
 		{"no password on loopback", forwardCmd{Socks: []string{"1080"}, NoAuth: true}, "127.0.0.1:1080 :0"},
 
-		{"nothing", forwardCmd{}, "give -L or -D"},
+		{"nothing", forwardCmd{}, "give -L, -D or --vpn"},
 		{"every address", forwardCmd{Local: []string{"0.0.0.0:1:db:80"}}, "--allow-remote"},
 		{"every IPv6 address", forwardCmd{Local: []string{"[::]:1:db:80"}}, "--allow-remote"},
 		{"another address", forwardCmd{Socks: []string{"192.0.2.1:1080"}}, "--allow-remote"},
@@ -71,6 +71,24 @@ func TestForward_Specs(t *testing.T) {
 				t.Errorf("%s, want %s", s, c.want)
 			}
 		})
+	}
+}
+
+// A tunnel with --vpn is one of SOCKS for the server.
+func TestForward_VPN(t *testing.T) {
+	c := forwardCmd{VPN: []string{"10.0.5.7/24", "10.0.6.1"}, connection: connection{Server: "https://localhost", Token: "pat_x"}}
+	if specs, err := c.specs(); len(specs) != 0 || err != nil {
+		t.Errorf("specs: %v, %v", specs, err)
+	}
+	if n, err := c.networks(); err != nil || fmt.Sprint(n) != "[10.0.5.0/24 10.0.6.1/32]" {
+		t.Errorf("networks: %v, %v", n, err)
+	}
+	if tunnels, err := c.tunnels(); err != nil || tunnels.mode != operations.TunnelModeSOCKS {
+		t.Errorf("tunnels: %+v, %v", tunnels, err)
+	}
+	c.VPN = []string{"0.0.0.0/0"}
+	if _, err := c.networks(); err == nil {
+		t.Error("a default route was taken")
 	}
 }
 
