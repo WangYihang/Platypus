@@ -5,12 +5,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 
 	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
-	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 func main() {
@@ -57,7 +57,7 @@ func run(ctx context.Context) error {
 	}
 
 	disks, err := host.Exec(ctx, "df", "-h")
-	if api.IsCode(err, api.CodeOffline) {
+	if errors.Is(err, platypus.ErrOffline) {
 		fmt.Println(host.Name, "is offline")
 		return nil
 	}

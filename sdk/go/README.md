@@ -64,12 +64,15 @@ list, err := client.API().ListHostContainers(ctx, project, host.ID, nil)
 ### Errors
 
 A refusal or a failure of the server is a `*platypus.Error` with `Status`, `Code`, `Message`
-and, for `api.CodeForbidden`, `Permission`. Without an answer it is the error of `net/http`.
+and, when one is missing, `Permission`. Without an answer it is the error of `net/http`.
 
 ```go
-if api.IsCode(err, api.CodeOffline) { … }
-if errors.Is(err, platypus.ErrNotFound) { … } // no host has the name
+if errors.Is(err, platypus.ErrOffline) { … }
+if refused, ok := errors.AsType[*platypus.Error](err); ok && refused.Code == "rate_limited" { … }
 ```
+
+`ErrNotFound` and `ErrForbidden` work like `ErrOffline`. `ErrNotFound` also means that no host or project has the name,
+`ErrAmbiguous` that several have it. A file that is there already is `fs.ErrExist`, on a host and on your computer.
 
 `api.WithRetries` changes how often a call is repeated where that is safe. One whose body is a stream that cannot be
 read twice is never repeated.
