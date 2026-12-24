@@ -33,6 +33,7 @@ const InspectionRunPage = page(() => import("./pages/inspections/InspectionRunPa
 const InventoryShell = page(() => import("./pages/InventoryShell"), "inventory");
 const InventorySearchPage = page(() => import("./pages/InventorySearchPage"), "collected", "inventory", "system");
 const BackupsPage = page(() => import("./pages/inventory/backups/BackupsPage"), "backups", "findings", "problems");
+const VulnerabilitiesPage = page(() => import("./pages/inventory/vulnerabilities/VulnerabilitiesPage"), "problems", "security", "vulnerabilities");
 const ProblemsPage = page(() => import("./pages/inventory/ProblemsPage"), "findings", "inventory", "problems", "security");
 const FileChangesPage = page(() => import("./pages/inventory/FileChangesPage"), "collected", "inventory");
 const NetworkMachinesPage = page(() => import("./pages/inventory/NetworkMachinesPage"), "inventory");
@@ -252,6 +253,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "file-changes", ...FileChangesPage },
                                     { path: "machines", ...NetworkMachinesPage },
                                     { path: "problems", ...ProblemsPage },
+                                    { path: "vulnerabilities", ...VulnerabilitiesPage },
                                 ],
                             },
                             {

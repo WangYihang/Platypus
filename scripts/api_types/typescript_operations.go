@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go/token"
 	"maps"
 	"regexp"
 	"slices"
@@ -81,11 +82,20 @@ type tsCall struct {
 	optional                tsWriter // the fields of query
 }
 
+// tsReserved are words that TypeScript keeps for itself and Go does not.
+var tsReserved = []string{
+	"class", "delete", "enum", "export", "extends", "function", "implements", "in", "let", "new", "private", "protected",
+	"public", "static", "this", "typeof", "void", "with", "yield",
+}
+
 func (c *tsCall) add(p *parameter, typ string) error {
 	if p.Type == "array" && p.CollectionFormat != "multi" {
 		return fmt.Errorf("the list %s is not repeated", p.Name)
 	}
 	arg := camel(p.Name)
+	if token.IsKeyword(arg) || slices.Contains(tsReserved, arg) {
+		arg += "_"
+	}
 	switch {
 	case p.In == "path":
 		c.args = append(c.args, arg+": "+typ)

@@ -2132,6 +2132,28 @@ export class Operations {
     }
 
     /**
+     * Known vulnerabilities of a project's hosts
+     * One page of the vulnerabilities that the installed packages have according to their
+     * distribution, one for each CVE and package, the worst first. Repairs that a distribution
+     * took over into an older version count. states says of how many hosts nothing is known.
+     * Packages that are not of the distribution are never compared. Needs inventory:read.
+     */
+    listVulnerabilities(pid: string, query?: ListVulnerabilitiesQuery): Promise<t.Vulnerabilities> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/vulnerabilities`, { query });
+    }
+
+    /**
+     * Hosts with a vulnerability
+     * One page of the hosts that have a vulnerability in a package, with the installed version
+     * and the one that repairs it. Needs inventory:read.
+     * @param vulnerability Id of the vulnerability
+     * @param package_ Package
+     */
+    listVulnerabilityHosts(pid: string, vulnerability: string, package_: string, query?: ListVulnerabilityHostsQuery): Promise<t.VulnerableHosts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/vulnerabilities/hosts`, { query: { vulnerability: vulnerability, package: package_, ...query } });
+    }
+
+    /**
      * List the watched files of a host
      * One page of the watched files by path, each in its last known state. One that is
      * known not to exist has the type missing. Checksums need files:read, the rest
@@ -2437,6 +2459,15 @@ export class Operations {
      */
     refreshHostSshAudit(pid: string, hid: string): Promise<t.SSHAuditRefreshed> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/ssh-audit/refresh`);
+    }
+
+    /**
+     * Read the host's packages now
+     * Reads the list of installed packages from the host. The server compares it with the known
+     * vulnerabilities within a minute; the answer is how the last comparison went. Rate limited.
+     */
+    refreshHostVulnerabilities(pid: string, hid: string): Promise<t.HostVulnerabilityCheck> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/vulnerabilities/refresh`);
     }
 
     /**
@@ -3421,7 +3452,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;
@@ -4146,6 +4177,44 @@ export interface ListTransfersQuery {
     /** Text in the paths */
     q?: string;
     /** Page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listVulnerabilities can be asked for. */
+export interface ListVulnerabilitiesQuery {
+    /** Only those of this host */
+    host_id?: string;
+    /** Only in this package */
+    package?: string;
+    /** critical | high | medium | low; may be repeated */
+    severity?: string[];
+    /** Only those that a version repairs */
+    repaired?: boolean;
+    /** Without the Linux kernel */
+    no_kernel?: boolean;
+    /** Only hosts with this tag: a key, or key=value */
+    tag?: string;
+    /** Part of the CVE or the package */
+    q?: string;
+    /** Also those that are marked as expected on every host */
+    expected?: boolean;
+    /** severity (default) | hosts | since */
+    sort?: string;
+    /** Largest first, with sort */
+    desc?: boolean;
+    /** Per page (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listVulnerabilityHosts can be asked for. */
+export interface ListVulnerabilityHostsQuery {
+    /** Only hosts with this tag: a key, or key=value */
+    tag?: string;
+    /** Per page (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;

@@ -112,6 +112,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { min_severity: "medium" },
         severity: "high",
     },
+    vulnerability_new: {
+        view: "vulnerabilities",
+        when: (p) => t("alerts:when.vulnerability_new", orWorse(p)),
+        params: { min_severity: "high" },
+        severity: "high",
+    },
     file_changed: {
         view: "file-integrity",
         when: (p) => t("alerts:when.file_changed", orWorse(p)),

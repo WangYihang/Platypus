@@ -204,7 +204,9 @@
         "variable_one": "variable",
         "variable_other": "variables",
         "version_one": "version",
-        "version_other": "versions"
+        "version_other": "versions",
+        "vulnerability_one": "vulnerability",
+        "vulnerability_other": "vulnerabilities"
     },
     "count": {
         "AI agent_one": "{{n}} AI agent",
@@ -336,7 +338,9 @@
         "variable_one": "{{n}} variable",
         "variable_other": "{{n}} variables",
         "version_one": "{{n}} version",
-        "version_other": "{{n}} versions"
+        "version_other": "{{n}} versions",
+        "vulnerability_one": "{{n}} vulnerability",
+        "vulnerability_other": "{{n}} vulnerabilities"
     },
     "state": {
         "loading": "Loading {{what}}…",

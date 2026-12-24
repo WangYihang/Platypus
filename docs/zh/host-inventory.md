@@ -13,6 +13,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 | <a id="autostart"></a>[自启动项](inventory/software.md#自启动项)：什么会自动启动，sudo 允许做什么 | 安全和网络 → 自启动项 | 每天 |
 | <a id="containers"></a>[容器](inventory/software.md#容器)和镜像；<a id="what-the-collector-may-run"></a>[采集程序可以运行什么](inventory/software.md#采集程序可以运行什么) | 系统 → 容器 | 每天 |
 | <a id="updates-and-package-trust"></a>[更新](inventory/software.md#更新和软件包信任)和软件源；<a id="changed-programs-and-libraries"></a>[被改动的程序](inventory/software.md#被改动的程序和库) | 系统 → 更新和软件源 | 每天 |
+| 软件包的[已知漏洞](inventory/software.md#已知漏洞)；默认关闭 | 安全和网络 → 漏洞 | 每天 |
 | <a id="developer-tools"></a>[开发工具](inventory/software.md#开发工具)和它们的版本 | 系统 → 开发工具 | 每天 |
 | <a id="git-repositories"></a>[Git 仓库](inventory/software.md#git-仓库) | 系统 → 代码仓库 | 每天 |
 | <a id="network"></a>[网络](inventory/network.md#网络)：打开的端口和背后的进程 | 安全和网络 → 网络 | 当场读取，不保存 |
@@ -23,7 +24,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 | <a id="backups"></a>[备份](inventory/health.md#备份)在不在 | 系统 → 备份 | 每小时 |
 | <a id="file-integrity"></a>[文件完整性](inventory/changes.md#文件完整性)：哪些重要文件变了 | 安全和网络 → 文件完整性 | 每小时 |
 
-项目导航的 *主机资产* 里，有所有主机的[搜索和导出](#跨主机搜索和导出)、<a id="problems"></a>[故障](inventory/health.md#故障)、
+项目导航的 *主机资产* 里，有所有主机的[搜索和导出](#跨主机搜索和导出)、[漏洞](inventory/software.md#已知漏洞)、<a id="problems"></a>[故障](inventory/health.md#故障)、
 <a id="comparing-hosts"></a>[对比](inventory/changes.md#对比主机)、文件变化和网络中的机器。
 <a id="changes"></a>[变化](inventory/changes.md#变化)说明两次采集之间出现、消失或改变了什么。
 
@@ -41,7 +42,7 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 | `inventory:secrets` | 查看脱敏的内容：环境变量的值；SSH 审计、自启动项和容器里的命令；序列号、内核模块参数和内核命令行；[登录失败记录中可能是密码的用户名](inventory/access.md#可能是密码的用户名) | Operator、Admin |
 | `inventory:history` | 查看和搜索命令历史、登录记录 | Operator、Admin |
 | `inventory:refresh` | *立即采集* | Operator、Admin |
-| `inventory:accept` | 接受[受监控的文件的变化](inventory/changes.md#文件完整性)；把[故障](inventory/health.md#故障)标记为预期内 | Operator、Admin |
+| `inventory:accept` | 接受[受监控的文件的变化](inventory/changes.md#文件完整性)；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | Operator、Admin |
 | `inventory:policy` | 修改策略、监控哪些文件，以及[备份检查](inventory/health.md#备份) | Admin |
 
 *网络* 视图、对比里的 *立即读取*，以及内核的日志，需要 `rpc:invoke`。查看受监控的文件的内容需要 `files:read`。

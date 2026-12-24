@@ -19,6 +19,7 @@
         "src/pages/host/files/PdfViewer.tsx": 418,
         "src/pages/host/plugins/sys-files-read/BackupsView.tsx": 227,
         "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 232,
+        "src/pages/host/plugins/sys-pkg/VulnerabilitiesView.tsx": 222,
         "src/pages/host/plugins/sys-systemd-linux/ServicesView.tsx": 221,
         "src/routes/HostViewRoute.tsx": 225
     }

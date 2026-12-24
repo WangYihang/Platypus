@@ -59,8 +59,8 @@
         "everywhere": "On all hosts of the project that have it",
         "done": "Marked as expected",
         "undoTitle": "Remove the mark?",
-        "undoHost": "{{what}}: it counts as a problem again and can open an alert.",
-        "undoAll": "{{what}}: it counts as a problem again on all hosts and can open an alert.",
+        "undoHost": "{{what}}: it is listed again and can open an alert.",
+        "undoAll": "{{what}}: it is listed again on all hosts and can open an alert.",
         "undoSubmit": "Remove mark",
         "undone": "No longer marked",
         "what": "{{title}}, {{name}}"

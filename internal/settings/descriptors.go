@@ -361,6 +361,20 @@ var allDescriptors = []descriptorMeta{
 		Label:       "Longest life of a tunnel (hours)",
 		Description: "A tunnel ends after this time, also in use. 0 = no limit.",
 	},
+	{
+		Key:         KeyVulnerabilitiesEnabled,
+		Type:        typeBool,
+		Section:     "vulnerabilities",
+		Label:       "Known vulnerabilities",
+		Description: "Compare the installed packages of the hosts with what their distributions publish about vulnerabilities. The comparison is done on this server: the lists of packages do not leave it. Turning it off deletes the results and what was downloaded, but not what was marked as expected.",
+	},
+	{
+		Key:         KeyVulnerabilitiesDownload,
+		Type:        typeBool,
+		Section:     "vulnerabilities",
+		Label:       "Download the data",
+		Description: "While known vulnerabilities are on: get the files once a day from osv-vulnerabilities.storage.googleapis.com and security-metadata.canonical.com, for the distributions that the hosts have. They then see the address of this server. When off, only files that somebody copied into the directory vulnerabilities of the data directory are read.",
+	},
 }
 
 // descriptors are the settings there are on this server: the official plugin
@@ -462,6 +476,8 @@ var boolDefaults = map[string]bool{
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 	KeyRelayEnabled:                  DefaultRelayEnabled,
+	KeyVulnerabilitiesEnabled:        DefaultVulnerabilitiesEnabled,
+	KeyVulnerabilitiesDownload:       DefaultVulnerabilitiesDownload,
 }
 
 // intSetting resolves a plain-integer setting with its registered

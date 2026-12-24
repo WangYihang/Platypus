@@ -68,7 +68,7 @@ type Part struct {
 
 // neverIn is what the server fetches or makes again, and what is of no use
 // after a restore.
-var neverIn = []string{"release-cache", "geo", "spool", "bootstrap.secret", "lost+found"}
+var neverIn = []string{"release-cache", "geo", "vulnerabilities/downloaded", "spool", "bootstrap.secret", "lost+found"}
 
 var keyFiles = []string{"cert.pem", "key.pem"}
 

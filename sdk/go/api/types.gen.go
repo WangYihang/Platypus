@@ -392,7 +392,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -422,7 +422,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -442,7 +442,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -502,7 +502,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
 	Kind           string `json:"kind"`
 	LastSeenAtMs   int64  `json:"last_seen_at_ms"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
@@ -1543,13 +1543,13 @@ type BulkTasksResponse struct {
 func (p *BulkTasksResponse) nextCursor() string { return p.NextCursor }
 
 type CPU struct {
-	Cores           int64           `json:"cores,omitzero"`
-	Microcode       string          `json:"microcode,omitzero"`
-	Model           string          `json:"model,omitzero"`
-	Sockets         int64           `json:"sockets,omitzero"`
-	Threads         int64           `json:"threads,omitzero"`
-	Vendor          string          `json:"vendor,omitzero"`
-	Vulnerabilities []Vulnerability `json:"vulnerabilities,omitzero"`
+	Cores           int64                   `json:"cores,omitzero"`
+	Microcode       string                  `json:"microcode,omitzero"`
+	Model           string                  `json:"model,omitzero"`
+	Sockets         int64                   `json:"sockets,omitzero"`
+	Threads         int64                   `json:"threads,omitzero"`
+	Vendor          string                  `json:"vendor,omitzero"`
+	Vulnerabilities []HardwareVulnerability `json:"vulnerabilities,omitzero"`
 }
 
 type CaResponse struct {
@@ -2396,7 +2396,7 @@ type ExpectProblemRequest struct {
 	// HostID is empty for the problem on every host of the project.
 	HostID *string `json:"host_id,omitzero"`
 	Item   string  `json:"item"`
-	// One of: hardware, services, backups
+	// One of: hardware, services, backups, vulnerabilities
 	Kind string `json:"kind"`
 	// Note says why, at most 500 bytes.
 	Note    string `json:"note"`
@@ -2649,6 +2649,11 @@ type Growth struct {
 	AtUnix  int64  `json:"at_unix"`
 	Counter string `json:"counter"`
 	From    int64  `json:"from"`
+}
+
+type HardwareVulnerability struct {
+	Name  string `json:"name"`
+	State string `json:"state"`
 }
 
 type Health struct {
@@ -3468,6 +3473,17 @@ type HostUsageNow struct {
 	Memory    float64 `json:"memory,omitzero"`
 }
 
+type HostVulnerabilityCheck struct {
+	ComparedUnix int64 `json:"compared_unix,omitzero"`
+	// ListUnix is when the packages were last read from the host.
+	ListUnix int64 `json:"list_unix,omitzero"`
+	// Packages are installed, of which Unknown could not be compared.
+	Packages int64 `json:"packages"`
+	// One of: compared, old_plugin, no_data, not_loaded, off, never
+	State   string `json:"state"`
+	Unknown int64  `json:"unknown"`
+}
+
 type HostauditWarning struct {
 	Code    string `json:"code"`
 	Line    int64  `json:"line,omitzero"`
@@ -3975,7 +3991,7 @@ type InventoryKindStatus struct {
 	// schedule, now: a suspicious login makes some kinds hourly for a
 	// day. 0 when it is not.
 	IntervalSeconds int64 `json:"interval_seconds"`
-	// One of: environment, command_history, ssh_audit, auth_events, autostart, containers, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories, file_integrity, neighbours, services, backups
+	// One of: environment, command_history, ssh_audit, auth_events, autostart, containers, credential_files, network_security, package_audit, hardware, developer_tools, git_repositories, file_integrity, neighbours, services, backups, vulnerabilities
 	Kind            string `json:"kind"`
 	LastAttemptUnix int64  `json:"last_attempt_unix"`
 	LastError       string `json:"last_error,omitzero"`
@@ -3988,7 +4004,8 @@ type InventoryKindStatus struct {
 	MissingPermissions []string `json:"missing_permissions,omitzero"`
 	// NextRunUnix is when the scheduler next collects this kind while
 	// the host stays online; 0 when it is not scheduled (scheduling
-	// off, kind off by policy, collector held back, no backup check applies).
+	// off, kind off by policy, collector held back, no backup check applies, comparison with known
+	// vulnerabilities turned off).
 	NextRunUnix int64 `json:"next_run_unix"`
 	// PluginID is the system plugin that collects this kind.
 	PluginID string `json:"plugin_id"`
@@ -4625,6 +4642,30 @@ type OperationsHostRef struct {
 	Name string `json:"name,omitzero"`
 }
 
+type OperationsVulnerability struct {
+	Expected *ProblemExpected `json:"expected,omitzero"`
+	// ExpectedHosts have it marked as expected; Expected is the mark for all, or
+	// for the host that was asked for.
+	ExpectedHosts int64  `json:"expected_hosts"`
+	Fixed         string `json:"fixed,omitzero"`
+	Fixes         int64  `json:"fixes"`
+	Hosts         int64  `json:"hosts"`
+	ID            string `json:"id"`
+	// Installed is one of Versions, Fixed one of Fixes.
+	Installed string `json:"installed"`
+	OnlyPro   int64  `json:"only_pro,omitzero"`
+	Package   string `json:"package"`
+	// Pro is a repair that only customers of Ubuntu Pro get.
+	Pro string `json:"pro,omitzero"`
+	// Severity is that of the distribution, the worst when its releases differ.
+	// One of: critical, high, medium, low
+	Severity string `json:"severity,omitzero"`
+	// SinceUnix is when the server learned of it, or of its repair.
+	SinceUnix int64 `json:"since_unix,omitzero"`
+	Unfixed   int64 `json:"unfixed"`
+	Versions  int64 `json:"versions"`
+}
+
 type PCI struct {
 	Address     string `json:"address"`
 	Class       string `json:"class,omitzero"`
@@ -5055,7 +5096,7 @@ type Problem struct {
 	HostID   string `json:"host_id,omitzero"`
 	Hostname string `json:"hostname"`
 	Item     string `json:"item"`
-	// One of: hardware, services, backups
+	// One of: hardware, services, backups, vulnerabilities
 	Kind string `json:"kind"`
 	// Name is what people call Item; empty when a host has only one.
 	Name        string `json:"name,omitzero"`
@@ -6079,7 +6120,7 @@ type SetInventoryPolicyRequest struct {
 	// collection per inventory kind ("environment", "command_history",
 	// "ssh_audit", "auth_events", "autostart", "containers",
 	// "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-	// "git_repositories", "neighbours", "services", "backups") and of resource usage
+	// "git_repositories", "neighbours", "services", "backups", "vulnerabilities") and of resource usage
 	// ("metrics", #553). An omitted kind is on for the first two (#461)
 	// and left as it is for the others, which older
 	// clients do not know.
@@ -6894,9 +6935,61 @@ type VersionResponse struct {
 	Version string `json:"version"`
 }
 
-type Vulnerability struct {
-	Name  string `json:"name"`
-	State string `json:"state"`
+type Vulnerabilities struct {
+	CanMark bool `json:"can_mark"`
+	// Counts, Total and Packages are over all pages and without what is expected.
+	Counts SeverityCounts `json:"counts"`
+	// Enabled: an admin turned the comparison on. Else the rest is empty.
+	Enabled    bool                    `json:"enabled"`
+	Expected   int64                   `json:"expected"`
+	Host       *HostVulnerabilityCheck `json:"host,omitzero"`
+	NextCursor string                  `json:"next_cursor,omitzero"`
+	Packages   []VulnerablePackage     `json:"packages"`
+	Sources    []VulnerabilitySource   `json:"sources"`
+	// States counts all hosts of the project.
+	States          map[string]int64          `json:"states"`
+	Total           int64                     `json:"total"`
+	Vulnerabilities []OperationsVulnerability `json:"vulnerabilities"`
+}
+
+func (p *Vulnerabilities) nextCursor() string { return p.NextCursor }
+
+type VulnerabilitySource struct {
+	CheckedUnix int64 `json:"checked_unix,omitzero"`
+	// Error is for those who can change the settings of the server.
+	Error  string `json:"error,omitzero"`
+	Failed bool   `json:"failed"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	// ReadUnix is when a new file was last read, CheckedUnix when the server last
+	// asked for one.
+	ReadUnix int64    `json:"read_unix,omitzero"`
+	Releases []string `json:"releases"`
+}
+
+type VulnerableHost struct {
+	Expected  *ProblemExpected `json:"expected,omitzero"`
+	Fixed     string           `json:"fixed,omitzero"`
+	HostID    string           `json:"host_id"`
+	Hostname  string           `json:"hostname"`
+	Installed string           `json:"installed"`
+	Pro       string           `json:"pro,omitzero"`
+	// One of: critical, high, medium, low
+	Severity  string `json:"severity,omitzero"`
+	SinceUnix int64  `json:"since_unix,omitzero"`
+}
+
+type VulnerableHosts struct {
+	Hosts      []VulnerableHost `json:"hosts"`
+	NextCursor string           `json:"next_cursor,omitzero"`
+}
+
+func (p *VulnerableHosts) nextCursor() string { return p.NextCursor }
+
+type VulnerablePackage struct {
+	Counts  SeverityCounts `json:"counts"`
+	Package string         `json:"package"`
+	Total   int64          `json:"total"`
 }
 
 type WatchedFiles struct {

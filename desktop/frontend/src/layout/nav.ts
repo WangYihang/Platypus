@@ -109,6 +109,7 @@ export const PROJECT_NAV = named([
             { path: "inventory", label: "layout:nav.search" },
             { path: "inventory/problems", label: "layout:nav.problems", keywords: "health broken failed raid disk memory hardware" },
             { path: "inventory/backups", label: "layout:nav.backups", keywords: "restic borg dump rsync snapshot restore" },
+            { path: "inventory/vulnerabilities", label: "layout:nav.vulnerabilities", keywords: "cve packages updates patch" },
             { path: "inventory/compare", label: "layout:nav.compare", keywords: "hosts diff difference drift packages services" },
             { path: "inventory/file-changes", label: "layout:nav.fileChanges", keywords: "integrity tamper modified passwd sudoers" },
             { path: "inventory/machines", label: "layout:nav.networkMachines", keywords: "neighbours arp mac discovery without agent unknown" },

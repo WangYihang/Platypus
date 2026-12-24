@@ -147,8 +147,8 @@ What is not known shows as *Not known*, with the reason, never as zero:
 No automatic updates, and a key that is valid for all repositories, are shown
 without a severity.
 
-**Not covered**: updates that came out after the lists were refreshed; known
-holes by version (CVE); services that still use an old library; Snap, Flatpak,
+**Not covered**: updates that came out after the lists were refreshed; [known
+vulnerabilities](#known-vulnerabilities) by version; services that still use an old library; Snap, Flatpak,
 pip, npm and container images; whether the release still gets updates; revoked
 or expired keys.
 
@@ -191,6 +191,78 @@ a host with 838 packages. After 80 seconds it stops and stores nothing.
 
 An [inspection](../inspections.md#checks) can judge the last result with
 `changed_files`.
+
+## Known vulnerabilities
+
+*Vulnerabilities*, on a host's page and for all hosts under *Inventory*, lists the
+installed packages that have a known vulnerability according to their
+distribution, how serious it is, and the version that repairs it. It is **off**
+until an admin turns it on under *Admin → Settings → Known vulnerabilities*.
+
+**The lists of packages never leave the server.** It gets the data of the
+distributions and compares by itself. Once a day it asks for a new file, only for
+distributions that your hosts have, through the [proxy](../configuration.md) that the server
+uses for everything. The other side sees the address of the server and which file
+it wants. The first comparison follows within minutes; after that a host is
+compared again when its packages or the data changed.
+
+- **The list starts with what an update repairs**, the worst first. Two boxes add
+  what has no repair yet and the Linux kernel, which has more than all the rest.
+- **A repair that the distribution took over into its older version counts.**
+  `openssl 3.0.18-1~deb12u2` is compared with what Debian 12 says about it, not
+  with the newest OpenSSL.
+- A repair that needs **Ubuntu Pro** is named, but does not count as a repair.
+- Of several kernels only the newest installed one counts. If the host still runs
+  an older one, [*Updates & trust*](#updates-and-package-trust) says that it needs a restart.
+- **Mark as expected** what does not matter to you, on one host or on all. It
+  leaves the list and opens no alert.
+- **Turning it off** deletes the results, the data in the database and the downloaded
+  files, and ends the alerts. The marks and the files that you copied stay.
+- A new serious one that has a repair opens an [alert](../alerts.md), what the first
+  comparison finds does not.
+
+| System | Releases | Data from |
+|---|---|---|
+| Debian | 12 and newer; 7 to 11 only what has a security advisory | Debian (CC-BY 4.0) |
+| Ubuntu | 14.04 and newer | Canonical (CC-BY-SA 4.0) |
+| Alpine Linux | 3.2 and newer | Alpine (CC-BY-SA 4.0) |
+| Rocky Linux, AlmaLinux | 8, 9, 10 | Rocky (BSD), AlmaLinux (MIT) |
+| Red Hat Enterprise Linux | to 10, without extended support | Red Hat (CC-BY 4.0) |
+
+All but Ubuntu's come from the collection of [OSV](https://osv.dev).
+
+**An empty list means something only where a host was compared.** The page says how
+many hosts were not, and why. For Debian, Ubuntu and Alpine the packages plugin
+(`com.platypus.sys-pkg-linux`) has to be 1.4.0 or newer: an older one does not say
+what a package was built from. For Rocky and Red Hat an older one finds only a part.
+
+**Not covered**: other systems; packages that are not from the distribution; Snap,
+Flatpak, pip, npm and container images; whether a flaw can be used on your host.
+Rocky publishes some repairs late, and Red Hat's modules, such as Node.js, are
+compared by the start of their version, so a few are missing.
+
+### Without internet
+
+Turn *Download the data* off, and copy the files into the directory
+`vulnerabilities` of the server's [data directory](../configuration.md). The server reads a file
+within a minute after it changed. Copy it under another name first and then
+rename it, so that no half of a file is read.
+
+| Name | From |
+|---|---|
+| `debian.zip` | `https://osv-vulnerabilities.storage.googleapis.com/Debian/all.zip` |
+| `alpine.zip` | the same with `Alpine` |
+| `rocky.zip` | the same with `Rocky%20Linux` |
+| `almalinux.zip` | the same with `AlmaLinux` |
+| `redhat.zip` | the same with `Red%20Hat` |
+| `ubuntu.tar.xz` | `https://security-metadata.canonical.com/osv/osv-all.tar.xz` |
+
+With several servers, copy them to each. The files take up to 95 MB each. To read
+that of Ubuntu takes about a minute of one core and up to 150 MB of memory more, the
+others up to 20 seconds and 100 MB. A whole small server had 236 MB at most meanwhile.
+
+What the server downloads is in `vulnerabilities/downloaded`. Copy nothing into it:
+it is deleted when you turn the feature off. A download never replaces your copy.
 
 ## Developer tools
 

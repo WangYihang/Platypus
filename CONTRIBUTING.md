@@ -167,7 +167,8 @@ In `internal`, besides `agent`:
   `autostart`, `containers`, `credentialfiles`, `devtools`, `fileintegrity`,
   `gitrepos`, `hardware`, `hostbackups`, `hostservices`, `neighbours`,
   `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
-  `hardwareid` tells whether two hosts are one machine
+  `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
+  packages have a known vulnerability
 - watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and

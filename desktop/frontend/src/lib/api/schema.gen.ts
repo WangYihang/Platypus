@@ -403,7 +403,7 @@ export interface AlertChannelsPage {
 
 export interface AlertCollecting {
     /** Kinds are inventory kinds, without those the policy turns off. */
-    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups")[];
+    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | "vulnerabilities")[];
     until_ms: number;
 }
 
@@ -437,7 +437,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -472,7 +472,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -493,7 +493,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -557,7 +557,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -1699,7 +1699,7 @@ export interface CPU {
     sockets?: number;
     threads?: number;
     vendor?: string;
-    vulnerabilities?: Vulnerability[];
+    vulnerabilities?: HardwareVulnerability[];
 }
 
 export interface CaResponse {
@@ -2496,7 +2496,7 @@ export interface ExpectProblemRequest {
     /** HostID is empty for the problem on every host of the project. */
     host_id?: string;
     item: string;
-    kind: "hardware" | "services" | "backups";
+    kind: "hardware" | "services" | "backups" | "vulnerabilities";
     /** Note says why, at most 500 bytes. */
     note: string;
     problem: string;
@@ -2738,6 +2738,11 @@ export interface Growth {
     at_unix: number;
     counter: string;
     from: number;
+}
+
+export interface HardwareVulnerability {
+    name: string;
+    state: string;
 }
 
 export interface Health {
@@ -3621,6 +3626,16 @@ export interface HostUsageNow {
     memory?: number;
 }
 
+export interface HostVulnerabilityCheck {
+    compared_unix?: number;
+    /** ListUnix is when the packages were last read from the host. */
+    list_unix?: number;
+    /** Packages are installed, of which Unknown could not be compared. */
+    packages: number;
+    state: "compared" | "old_plugin" | "no_data" | "not_loaded" | "off" | "never";
+    unknown: number;
+}
+
 export interface HostauditWarning {
     code: string;
     line?: number;
@@ -4146,7 +4161,7 @@ export interface InventoryKindStatus {
      * day. 0 when it is not.
      */
     interval_seconds: number;
-    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups";
+    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | "vulnerabilities";
     last_attempt_unix: number;
     last_error?: string;
     last_success_unix: number;
@@ -4160,7 +4175,8 @@ export interface InventoryKindStatus {
     /**
      * NextRunUnix is when the scheduler next collects this kind while
      * the host stays online; 0 when it is not scheduled (scheduling
-     * off, kind off by policy, collector held back, no backup check applies).
+     * off, kind off by policy, collector held back, no backup check applies, comparison with known
+     * vulnerabilities turned off).
      */
     next_run_unix: number;
     /** PluginID is the system plugin that collects this kind. */
@@ -4855,6 +4871,31 @@ export interface OperationsHostRef {
     name?: string;
 }
 
+export interface OperationsVulnerability {
+    expected?: ProblemExpected;
+    /**
+     * ExpectedHosts have it marked as expected; Expected is the mark for all, or
+     * for the host that was asked for.
+     */
+    expected_hosts: number;
+    fixed?: string;
+    fixes: number;
+    hosts: number;
+    id: string;
+    /** Installed is one of Versions, Fixed one of Fixes. */
+    installed: string;
+    only_pro?: number;
+    package: string;
+    /** Pro is a repair that only customers of Ubuntu Pro get. */
+    pro?: string;
+    /** Severity is that of the distribution, the worst when its releases differ. */
+    severity?: "critical" | "high" | "medium" | "low";
+    /** SinceUnix is when the server learned of it, or of its repair. */
+    since_unix?: number;
+    unfixed: number;
+    versions: number;
+}
+
 export interface PCI {
     address: string;
     class?: string;
@@ -5307,7 +5348,7 @@ export interface Problem {
     host_id?: string;
     hostname: string;
     item: string;
-    kind: "hardware" | "services" | "backups";
+    kind: "hardware" | "services" | "backups" | "vulnerabilities";
     /** Name is what people call Item; empty when a host has only one. */
     name?: string;
     problem: string;
@@ -6361,7 +6402,7 @@ export interface SetInventoryPolicyRequest {
      * collection per inventory kind ("environment", "command_history",
      * "ssh_audit", "auth_events", "autostart", "containers",
      * "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
-     * "git_repositories", "neighbours", "services", "backups") and of resource usage
+     * "git_repositories", "neighbours", "services", "backups", "vulnerabilities") and of resource usage
      * ("metrics", #553). An omitted kind is on for the first two (#461)
      * and left as it is for the others, which older
      * clients do not know.
@@ -7221,9 +7262,58 @@ export interface VersionResponse {
     version: string;
 }
 
-export interface Vulnerability {
+export interface Vulnerabilities {
+    can_mark: boolean;
+    /** Counts, Total and Packages are over all pages and without what is expected. */
+    counts: SeverityCounts;
+    /** Enabled: an admin turned the comparison on. Else the rest is empty. */
+    enabled: boolean;
+    expected: number;
+    host?: HostVulnerabilityCheck;
+    next_cursor?: string;
+    packages: VulnerablePackage[];
+    sources: VulnerabilitySource[];
+    /** States counts all hosts of the project. */
+    states: Record<string, number>;
+    total: number;
+    vulnerabilities: OperationsVulnerability[];
+}
+
+export interface VulnerabilitySource {
+    checked_unix?: number;
+    /** Error is for those who can change the settings of the server. */
+    error?: string;
+    failed: boolean;
+    id: string;
     name: string;
-    state: string;
+    /**
+     * ReadUnix is when a new file was last read, CheckedUnix when the server last
+     * asked for one.
+     */
+    read_unix?: number;
+    releases: string[];
+}
+
+export interface VulnerableHost {
+    expected?: ProblemExpected;
+    fixed?: string;
+    host_id: string;
+    hostname: string;
+    installed: string;
+    pro?: string;
+    severity?: "critical" | "high" | "medium" | "low";
+    since_unix?: number;
+}
+
+export interface VulnerableHosts {
+    hosts: VulnerableHost[];
+    next_cursor?: string;
+}
+
+export interface VulnerablePackage {
+    counts: SeverityCounts;
+    package: string;
+    total: number;
 }
 
 export interface WatchedFiles {

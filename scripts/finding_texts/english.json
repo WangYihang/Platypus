@@ -1438,6 +1438,24 @@
         "usage_since": {
             "text": "At {{limit}}% or more for {{minutes}} min, up to {{time}}."
         },
+        "vulnerabilities_in": {
+            "text": "Vulnerabilities in {{package}}"
+        },
+        "vulnerabilities_new": {
+            "text": "New vulnerabilities in {{count}} packages"
+        },
+        "vulnerabilities_off": {
+            "text": "The packages of the host are no longer compared with known vulnerabilities."
+        },
+        "vulnerability_gone": {
+            "text": "The package has no such vulnerability any more, or it is expected."
+        },
+        "vulnerability_new": {
+            "text": "New vulnerability in {{package}}"
+        },
+        "vulnerability_repair": {
+            "text": "An update of the package repairs it."
+        },
         "was_severity": {
             "text": "It was {{severity}} before."
         }
