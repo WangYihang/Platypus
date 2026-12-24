@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -161,6 +163,40 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 	equal(t, files(t, src.DataDir), map[string]string{
 		"cert.pem": "renewed", "releases/a": "old", "recordings/a": "old", "recordings/b": "new", "aside/releases/a": "new",
 	})
+}
+
+// Without a SQLite file nothing else shows that there is a server.
+func TestRestoreBesidePostgresNeedsReplace(t *testing.T) {
+	var out bytes.Buffer
+	tw := tar.NewWriter(&out)
+	mark, err := cryptobox.Mark(kekA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sums := ""
+	for _, e := range [][2]string{{"backup.json", `{"format":1,"schema":1,"kek":"` + mark + `"}`}, {"files/releases/a", "old"}} {
+		_ = tw.WriteHeader(&tar.Header{Name: e[0], Size: int64(len(e[1])), Mode: 0o600})
+		_, _ = io.WriteString(tw, e[1])
+		sums += fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(e[1])), e[0])
+	}
+	_ = tw.WriteHeader(&tar.Header{Name: "SHA256SUMS", Size: int64(len(sums)), Mode: 0o600})
+	_, _ = io.WriteString(tw, sums)
+	_ = tw.Close()
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	_, _ = zw.Write(out.Bytes())
+	_ = zw.Close()
+
+	cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "postgres://db/x"}
+	write(t, filepath.Join(cfg.DataDir, "releases/a"), "new")
+	if err := restore(cfg, false, zipped.Bytes()); err == nil || !strings.Contains(err.Error(), "--replace") {
+		t.Errorf("%v", err)
+	}
+	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "new"})
+	if err := restore(cfg, true, zipped.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "old", "aside/releases/a": "new"})
 }
 
 func TestBackupWhileTheServerWrites(t *testing.T) {
