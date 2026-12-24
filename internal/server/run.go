@@ -243,7 +243,7 @@ func Run(cfg *config.Options) {
 	// with a summary half-written.
 	recMgr.Wait()
 	cl.Close(shutdownCtx)
-	activity.GetRecorder().Close() // writes server.stop and what else is waiting
+	activity.GetRecorder().CloseWithin(shutdownCtx) // writes server.stop and what else is waiting
 	stopRun()
 	log.Success("Server stopped cleanly")
 	if restores.Restoring() {
