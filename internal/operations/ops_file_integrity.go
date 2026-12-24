@@ -124,7 +124,7 @@ type FileDiff struct {
 type AcceptFileChangesRequest struct {
 	HostTarget `json:"-"`
 	IDs        []string `json:"ids"`
-	Note       string   `json:"note,omitempty"`
+	Note       string   `json:"note,omitempty" example:"planned change of the TLS settings"`
 }
 
 func (r *AcceptFileChangesRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -132,9 +132,9 @@ func (r *AcceptFileChangesRequest) scope() Scope { return Scope{Host: &r.HostTar
 // AcceptFileGroupRequest accepts one change on all hosts that have it now.
 type AcceptFileGroupRequest struct {
 	Project   string `json:"-"`
-	Path      string `json:"path"`
-	StateHash string `json:"state_hash"`
-	Note      string `json:"note,omitempty"`
+	Path      string `json:"path" example:"/etc/ssh/sshd_config"`
+	StateHash string `json:"state_hash" example:"9f2c4e7a1b6d8035"`
+	Note      string `json:"note,omitempty" example:"new cipher list"`
 }
 
 func (r *AcceptFileGroupRequest) scope() Scope { return Scope{Project: r.Project} }

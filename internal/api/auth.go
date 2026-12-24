@@ -184,7 +184,7 @@ func (a *Auth) validateLegacy(ctx context.Context, token string) bool {
 // tokenRequest is the POST body for /api/v1/auth/token.
 type tokenRequest struct {
 	// Secret is the value printed at server startup ("API secret: …").
-	Secret string `json:"secret" binding:"required"`
+	Secret string `json:"secret" binding:"required" example:"the-secret-from-the-data-directory"`
 }
 
 // tokenResponse is the successful response body.

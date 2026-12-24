@@ -53,14 +53,14 @@ func NewProjectsHandler(db *storage.DB) *ProjectsHandler {
 }
 
 type createProjectRequest struct {
-	Name string `json:"name" binding:"required"`
-	Slug string `json:"slug" binding:"required"`
+	Name string `json:"name" binding:"required" example:"Web shop"`
+	Slug string `json:"slug" binding:"required" example:"web-shop"`
 }
 
 type addMemberRequest struct {
 	UserID   string `json:"user_id,omitempty"`
-	Username string `json:"username,omitempty"`
-	Role     string `json:"role" binding:"required"`
+	Username string `json:"username,omitempty" example:"alice"`
+	Role     string `json:"role" binding:"required" example:"operator"`
 }
 
 type projectResponse struct {
@@ -225,7 +225,7 @@ func (h *ProjectsHandler) Delete(c *gin.Context) {
 // PATCH that omits the key must not silently turn the opt-in off.
 type updateProjectRequest struct {
 	AISummariesEnabled *bool   `json:"ai_summaries_enabled,omitempty"`
-	LogForwardLevel    *string `json:"log_forward_level,omitempty"`
+	LogForwardLevel    *string `json:"log_forward_level,omitempty" example:"warn"`
 }
 
 // Update handles PATCH /projects/:pid: the AI-summary opt-in and the

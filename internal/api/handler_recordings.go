@@ -231,7 +231,7 @@ func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
 // updateRecordingRequest is the body for PATCH
 // /projects/:pid/recordings/:id. Only Title is editable today.
 type updateRecordingRequest struct {
-	Title *string `json:"title"`
+	Title *string `json:"title" example:"Repair of the web server"`
 }
 
 // Update handles PATCH /projects/:pid/recordings/:id. Currently only

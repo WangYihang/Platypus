@@ -82,14 +82,14 @@ func publicCaller(c *gin.Context) *operations.Caller {
 }
 
 type bootstrapRequest struct {
-	Secret   string `json:"secret" binding:"required"`
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required" minLength:"8"`
+	Secret   string `json:"secret" binding:"required" example:"the-secret-from-the-data-directory"`
+	Username string `json:"username" binding:"required" example:"admin"`
+	Password string `json:"password" binding:"required" minLength:"8" example:"correct-horse-battery-staple"`
 }
 
 type loginRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Username string `json:"username" binding:"required" example:"alice"`
+	Password string `json:"password" binding:"required" example:"correct-horse-battery-staple"`
 	// Code is of the second factor, if the user has one: the six digits of the
 	// app, or a recovery code.
 	Code string `json:"code,omitempty"`

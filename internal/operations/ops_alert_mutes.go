@@ -75,16 +75,16 @@ type CreateAlertMuteRequest struct {
 	// HostID or Tag, a key or key=value, says which hosts; without both it is
 	// all of the project.
 	HostID string `json:"host_id,omitempty"`
-	Tag    string `json:"tag,omitempty"`
+	Tag    string `json:"tag,omitempty" example:"env=staging"`
 	// RuleID is the only rule to mute. Without it all are, except for a login
 	// after failed attempts.
 	RuleID string `json:"rule_id,omitempty"`
 	// StartsAtMs is now when absent, and at most 30 days ahead.
 	StartsAtMs int64 `json:"starts_at_ms,omitempty"`
 	// EndsAtMs is at most 30 days after the start.
-	EndsAtMs int64 `json:"ends_at_ms"`
+	EndsAtMs int64 `json:"ends_at_ms" example:"1798790400000"`
 	// Reason says why, at most 500 bytes.
-	Reason string `json:"reason,omitempty"`
+	Reason string `json:"reason,omitempty" example:"Move to the new rack"`
 }
 
 func (r *CreateAlertMuteRequest) scope() Scope { return Scope{Project: r.Project} }
@@ -104,7 +104,7 @@ type MoveAlertMuteEndRequest struct {
 	Project string `json:"-"`
 	ID      string `json:"-"`
 	// EndsAtMs is at most 30 days after the start.
-	EndsAtMs int64 `json:"ends_at_ms"`
+	EndsAtMs int64 `json:"ends_at_ms" example:"1798790400000"`
 }
 
 func (r *MoveAlertMuteEndRequest) scope() Scope {

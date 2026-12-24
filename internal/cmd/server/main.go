@@ -6,6 +6,99 @@
 // @description     Authenticated endpoints take a Bearer token: a session from POST /api/v1/auth/login, or a personal access token. Without a valid one they answer 401 unauthenticated.
 // @description     Errors are JSON with error (text for people) and code (stable, for programs); docs/api.md lists the codes. Any route can also answer 500 internal, and one that takes a body 413 too_large or 408 request_timeout.
 // @BasePath        /
+//
+// The groups of the API reference, in its order.
+//
+// @tag.name        projects
+// @tag.description Projects, their members and settings.
+// @tag.x-title     Projects
+// @tag.name        hosts
+// @tag.description The hosts of a project: list, approve, tag and archive them, and what they use.
+// @tag.x-title     Hosts
+// @tag.name        agents
+// @tag.description The agent on a host: its system, and upgrades of one or many.
+// @tag.x-title     Agents
+// @tag.name        sessions
+// @tag.description Which agents are connected.
+// @tag.x-title     Sessions
+// @tag.name        topology
+// @tag.description How the agents reach the server, and what goes through each link.
+// @tag.x-title     Topology
+// @tag.name        bulk-rpc
+// @tag.description One command, connection test or plugin call on up to 500 hosts.
+// @tag.x-title     Commands and calls on many hosts
+// @tag.name        bulk-tasks
+// @tag.description Work on many hosts that goes on by itself: follow, cancel and retry it.
+// @tag.x-title     Bulk tasks
+// @tag.name        scripts
+// @tag.description Saved scripts, where they run and when.
+// @tag.x-title     Scripts
+// @tag.name        package-updates
+// @tag.description Look for updates of the packages on hosts, and install them.
+// @tag.x-title     Package updates
+// @tag.name        files
+// @tag.description List, read, write and copy the files of a host.
+// @tag.x-title     Files
+// @tag.name        transfers
+// @tag.description Copies of files, running and past.
+// @tag.x-title     Transfers
+// @tag.name        tunnels
+// @tag.description Port forwarding through a host.
+// @tag.x-title     Tunnels
+// @tag.name        recordings
+// @tag.description Recorded terminals.
+// @tag.x-title     Recordings
+// @tag.name        inventory
+// @tag.description What the server knows of the software, accounts, network and settings of a host, and how it changed.
+// @tag.x-title     Inventory
+// @tag.name        security
+// @tag.description Findings of the security scans and audits.
+// @tag.x-title     Security
+// @tag.name        inspections
+// @tag.description Checks that run on a schedule, and their results.
+// @tag.x-title     Inspections
+// @tag.name        alerts
+// @tag.description Alerts, their rules, the channels that send them, and mutes.
+// @tag.x-title     Alerts
+// @tag.name        activities
+// @tag.description Who did what.
+// @tag.x-title     Activity log
+// @tag.name        plugins
+// @tag.description Plugins on hosts, the marketplace, and trusted publishers.
+// @tag.x-title     Plugins
+// @tag.name        resumable-jobs
+// @tag.description Long plugin jobs on one host, and their schedules.
+// @tag.x-title     Resumable jobs
+// @tag.name        enrollment
+// @tag.description Tokens and install links for new hosts.
+// @tag.x-title     Enrollment
+// @tag.name        install
+// @tag.description What an install command needs to know of the server.
+// @tag.x-title     Install
+// @tag.name        pki
+// @tag.description The certificate authority of a project and the certificates of its agents.
+// @tag.x-title     Certificates
+// @tag.name        secrets
+// @tag.description Secrets of a project for its plugins.
+// @tag.x-title     Secrets
+// @tag.name        auth
+// @tag.description Sessions, and codes for programs.
+// @tag.x-title     Signing in
+// @tag.name        account
+// @tag.description Your access tokens and your second factor.
+// @tag.x-title     Account
+// @tag.name        users
+// @tag.description The accounts on the server.
+// @tag.x-title     Users
+// @tag.name        roles
+// @tag.description Roles and the permissions in them.
+// @tag.x-title     Roles
+// @tag.name        settings
+// @tag.description Settings of the whole server.
+// @tag.x-title     Settings
+// @tag.name        info
+// @tag.description The version and state of the server.
+// @tag.x-title     Server
 // @securityDefinitions.apikey BearerAuth
 // @in   header
 // @name Authorization

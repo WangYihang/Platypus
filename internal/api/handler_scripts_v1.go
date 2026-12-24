@@ -14,7 +14,7 @@ import (
 type ScriptChange struct {
 	// Revision is that of the script the change was made on. When it is not
 	// the present one, nothing is changed.
-	Revision int64 `json:"revision" binding:"required"`
+	Revision int64 `json:"revision" binding:"required" example:"3"`
 	operations.ScriptFields
 }
 
@@ -79,7 +79,7 @@ func listScripts(ops *operations.Service) gin.HandlerFunc {
 // @Tags        scripts
 // @Produce     json
 // @Param       pid         path  string true  "Project ID"
-// @Param       interpreter query string true  "sh, bash, python3 or powershell"
+// @Param       interpreter query string true  "sh, bash, python3 or powershell" example(bash)
 // @Param       tag         query string false "only hosts with this tag"
 // @Param       not_tag     query string false "only hosts without this tag"
 // @Success     200 {object} operations.ScriptHosts
@@ -115,6 +115,7 @@ func scriptHosts(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many as it may"
 // @Security    BearerAuth
+// @x-example   {"name": "Clean the package cache", "text": "apt-get clean", "interpreter": "sh", "scope": {"tag": "env=prod"}}
 // @Router      /api/v1/projects/{pid}/scripts [post]
 func createScript(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -169,6 +170,7 @@ func getScript(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such script"
 // @Failure     409 {object} errorJSON "somebody saved it meanwhile"
 // @Security    BearerAuth
+// @x-example   {"revision": 3, "text": "apt-get clean && apt-get autoremove -y"}
 // @Router      /api/v1/projects/{pid}/scripts/{id} [patch]
 func updateScript(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

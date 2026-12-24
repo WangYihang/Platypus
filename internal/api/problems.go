@@ -70,6 +70,7 @@ func (h *HostsHandler) ListProblems(c *gin.Context) {
 // @Failure     403 {object} deniedJSON "missing inventory:accept"
 // @Failure     404 {object} errorJSON "there is no such problem now"
 // @Security    BearerAuth
+// @x-example   {"kind": "hardware", "item": "sda", "problem": "disk_failing", "note": "The disk is replaced on Friday."}
 // @Router      /api/v1/projects/{pid}/problems/expected [put]
 func (h *HostsHandler) ExpectProblem(c *gin.Context) {
 	var req operations.ExpectProblemRequest
@@ -95,9 +96,9 @@ func (h *HostsHandler) ExpectProblem(c *gin.Context) {
 // @Tags        inventory
 // @Param       pid     path  string true  "Project ID"
 // @Param       host_id query string false "Host of the mark"
-// @Param       kind    query string true  "Kind of the problem"
-// @Param       item    query string true  "Thing it is about"
-// @Param       problem query string true  "What is wrong with it"
+// @Param       kind    query string true  "Kind of the problem" example(hardware)
+// @Param       item    query string true  "Thing it is about" example(sda)
+// @Param       problem query string true  "What is wrong with it" example(disk_failing)
 // @Success     204
 // @Failure     400 {object} errorJSON
 // @Failure     403 {object} deniedJSON "missing inventory:accept"

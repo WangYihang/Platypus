@@ -790,7 +790,7 @@ func (h *HostsHandler) Approve(c *gin.Context) {
 // host conflicts with, named again so a stale page cannot replace a
 // host the admin did not see, and an optional reason.
 type replaceHostRequest struct {
-	ReplaceHostID string `json:"replace_host_id"`
+	ReplaceHostID string `json:"replace_host_id" example:"b7e2d940-1c5f-4a38-8d06-95f3a2c7e61b"`
 	Reason        string `json:"reason,omitempty"`
 }
 

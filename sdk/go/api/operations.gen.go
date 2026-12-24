@@ -226,6 +226,7 @@ func (c *Client) BulkTagHosts(ctx context.Context, pid string, body *BulkTagHost
 // Hosts not started yet are cancelled. Running hosts finish: what was
 // already sent to an agent cannot be stopped. Cancelling a finished
 // task changes nothing.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskCancel(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/cancel"})
 }
@@ -235,6 +236,7 @@ func (c *Client) BulkTaskCancel(ctx context.Context, pid string, id string) (*Bu
 // command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
 // environment variables (never their values); for an agent upgrade, the
 // target; for a plugin, its version, digest, grant and approval.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskGet(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id)})
 }
@@ -244,6 +246,7 @@ func (c *Client) BulkTaskGet(ctx context.Context, pid string, id string) (*BulkT
 // for the host: exit_code,
 // and stdout and stderr (base64, each cut to 16 KiB), as the host sent
 // them, unmasked.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskHost(ctx context.Context, pid string, id string, seq int64) (*BulkTaskHostResponse, error) {
 	return call[BulkTaskHostResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/hosts/" + strconv.FormatInt(seq, 10)})
 }
@@ -267,6 +270,7 @@ type BulkTaskHostsQuery struct {
 // Host states: queued, running, succeeded, failed, offline (nothing was
 // sent), cancelled (nothing was sent), unknown (the server stopped or lost
 // the agent after it may have sent the request, which may have taken effect).
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *BulkTaskHostsQuery) (*BulkTaskHostsResponse, error) {
 	return call[BulkTaskHostsResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/hosts", query: query(q)})
 }
@@ -301,6 +305,7 @@ func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQu
 // scope_digest approves that change and repeats only the hosts waiting for
 // it; without them the approval of the first task still counts. The same
 // plugin build is sent again.
+// Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
 func (c *Client) BulkTaskRetry(ctx context.Context, pid string, id string, body *BulkTaskRetryRequest) (*BulkTaskView, error) {
 	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks/" + url.PathEscape(id) + "/retry", body: body})
 }

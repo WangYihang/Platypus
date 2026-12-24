@@ -18,6 +18,7 @@ require (
 	github.com/flynn/noise v1.1.0
 	github.com/gin-contrib/cors v1.7.12
 	github.com/gin-gonic/gin v1.12.0
+	github.com/go-openapi/spec v1.0.4
 	github.com/google/uuid v1.6.0
 	github.com/grafana/pyroscope-go v1.5.0
 	github.com/hashicorp/yamux v0.1.2
@@ -65,6 +66,7 @@ require (
 	gvisor.dev/gvisor v0.0.0-20261223085616-0cccdb92ec0c
 	modernc.org/sqlite v1.64.0
 	rsc.io/qr v0.2.0
+	sigs.k8s.io/yaml v1.4.0
 )
 
 require (
@@ -105,7 +107,6 @@ require (
 	github.com/go-openapi/go-yaml v0.0.7 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/jsonreference v1.0.4 // indirect
-	github.com/go-openapi/spec v1.0.4 // indirect
 	github.com/go-openapi/swag/conv v0.30.1 // indirect
 	github.com/go-openapi/swag/jsonutils v0.30.1 // indirect
 	github.com/go-openapi/swag/loading v0.30.1 // indirect

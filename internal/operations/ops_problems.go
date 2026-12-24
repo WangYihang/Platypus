@@ -197,7 +197,7 @@ type ExpectProblemRequest struct {
 	Project string `json:"-"`
 	ProblemKey
 	// Note says why, at most 500 bytes.
-	Note string `json:"note"`
+	Note string `json:"note" example:"The disk is replaced on Friday."`
 }
 
 func (r *ExpectProblemRequest) scope() Scope { return Scope{Project: r.Project} }

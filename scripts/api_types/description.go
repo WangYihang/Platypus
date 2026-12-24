@@ -29,6 +29,11 @@ type operation struct {
 	Consumes any `json:"consumes"`
 	Tags     any `json:"tags"`
 	Security any `json:"security"`
+	// From scripts/api_spec, for the API reference.
+	Permissions   any `json:"x-permissions"`
+	Administrator any `json:"x-administrator"`
+	SessionOnly   any `json:"x-session-only"`
+	BodyExample   any `json:"x-example"`
 
 	method, path string
 

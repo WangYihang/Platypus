@@ -44,7 +44,7 @@ import (
 // @Produce     json
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
-// @Param       path query string true "Absolute path on the host"
+// @Param       path query string true "Absolute path on the host" example(/srv/www/index.html)
 // @Param       append query bool false "Add to the end of the file instead of replacing it"
 // @Param       mkdirs query bool false "Create missing directories"
 // @Param       total_bytes query int false "Size of the file, for the progress"

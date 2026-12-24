@@ -1367,6 +1367,7 @@ tasks:
       - exclude: '**/*_test.go'
       - docs/swagger.yaml
       - docs/swagger.json
+      - scripts/api_spec/*.go
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
       - sdk/go/api/*.gen.go
@@ -1376,6 +1377,7 @@ tasks:
     cmds:
       - rm -rf {{.OUT}}
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
+      - '{{.GO}} run ./scripts/api_spec -dir {{.OUT}}'
       - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts -go {{.OUT}} -ts {{.OUT}}'
       - |
         for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/api/*.gen.go sdk/typescript/src/api/*.gen.ts; do
@@ -1486,11 +1488,13 @@ tasks:
       - cmd/**/*.go
       - internal/**/*.go
       - pkg/**/*.go
+      - scripts/api_spec/*.go
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
     generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/api/*.gen.go, sdk/typescript/src/api/*.gen.ts]
     cmds:
       - '{{.SWAG_INIT}} --output docs'
+      - '{{.GO}} run ./scripts/api_spec -dir docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'
 
   # The chart cannot read deploy/grafana, so it carries copies;
