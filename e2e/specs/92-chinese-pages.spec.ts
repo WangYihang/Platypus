@@ -33,7 +33,7 @@ const TERMS = `
     Node js Shell Goroutine MiB GiB IPv Ctrl Cmd Alt alt Backspace
     host port db internal cli stable beta dev pending auto_approve true enabled http pat Authorization mcp
     KiB MiB GiB TiB Web Model Context Protocol Copilot Grok Build Anthropic React Flow attribution Ubuntu debian Debian Alpine git
-    default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean
+    default staging operator viewer vm node home data platypus keys password permission denied Example Internal Rocky clean backup
 `;
 
 /** WCAG 2.2 A and AA, and good practice. */

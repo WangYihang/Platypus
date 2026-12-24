@@ -269,7 +269,7 @@
             "distributor.presigned_ttl": "S3 预签名下载链接的有效期，单位是秒。只在配置了对象存储后起作用；自带的文件系统存储直接传输文件，用不到它。",
             "audit.retention_days": "删除早于这么多天的审计记录。0 = 永久保留。",
             "bulk_tasks.retention_days": "删除结束超过这么多天的批量任务，连同命令的输出。0 = 永久保留。",
-            "backup.warn_days": "platypus-server backup 超过这么多天没有运行时，提醒管理员。0 = 从不提醒。",
+            "backup.warn_days": "超过这么多天没有用备份命令备份服务端时，提醒管理员。0 = 从不提醒。",
             "alerts.retention_days": "删除早于这么多天的已恢复告警，以及已确认的事件类告警。0 = 永久保留。",
             "resumable.retention_days": "删除结束（完成、失败或取消）超过这么多天的可续传任务。0 = 永久保留。",
             "sessions.retention_days": "删除关闭（断开）超过这么多天的会话。0 = 永久保留。",
