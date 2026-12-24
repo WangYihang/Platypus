@@ -2,10 +2,15 @@ package agent
 
 import (
 	"context"
+	"crypto/x509"
+	"encoding/pem"
 	"io"
 	"log/slog"
+	"net/url"
+	"strings"
 	"sync/atomic"
 
+	"github.com/WangYihang/Platypus/internal/agent"
 	"github.com/WangYihang/Platypus/internal/agent/logship"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -62,4 +67,47 @@ func (h agentIDHandler) WithGroup(name string) slog.Handler {
 // buffered then go out on the next link.
 func startLogShipping(ctx context.Context, link logship.Opener, shipper *logship.Shipper) func() {
 	return whileLinked(ctx, "log forwarding", func(ctx context.Context) error { return shipper.Serve(ctx, link) })
+}
+
+// enrolledCert is the certificate of the active identity under identityDir,
+// nil when there is none.
+func enrolledCert(identityDir string) *x509.Certificate {
+	id, err := agent.LoadActiveIdentity(identityDir)
+	if err != nil {
+		return nil
+	}
+	block, _ := pem.Decode(id.CertPEM)
+	if block == nil {
+		return nil
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return nil
+	}
+	return cert
+}
+
+// promoteAgentID puts the ID of the enrolled agent into every log line; a
+// fresh install has none until its first link.
+func promoteAgentID(identityDir string) {
+	if cert := enrolledCert(identityDir); cert != nil {
+		if agentID := agentIDFromURIs(cert.URIs); agentID != "" {
+			logAgentID.Store(&agentID)
+		}
+	}
+}
+
+// agentIDFromURIs extracts the agent_id encoded in the cert's
+// "platypus://agent/<id>" URI SAN. Mirrors the server-side
+// parseAgentSANs but trimmed to the single field the agent-side log
+// base needs. Returns "" when no matching SAN is present (older
+// fixtures, malformed certs).
+func agentIDFromURIs(uris []*url.URL) string {
+	for _, u := range uris {
+		if u == nil || u.Scheme != "platypus" || u.Host != "agent" {
+			continue
+		}
+		return strings.TrimPrefix(u.Path, "/")
+	}
+	return ""
 }
