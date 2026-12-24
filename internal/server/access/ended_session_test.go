@@ -40,6 +40,9 @@ var lastingWrites = [][2]string{
 	{"PATCH /api/v1/projects/p-here/inspections/INSPECTION", `{"name":"NEW 2"}`},
 	{"POST /api/v1/projects/p-here/scripts", `{"name":"NEW","text":"true","interpreter":"sh","new_hosts":true}`},
 	{"PATCH /api/v1/projects/p-here/scripts/SCRIPT", `{"revision":1,"name":"NEW 2"}`},
+	{"POST /api/v1/projects/p-here/hosts/HOST/approve", "{}"},
+	{"DELETE /api/v1/projects/p-here/hosts/HOST", ""},
+	{"POST /api/v1/projects/p-there/hosts/ARCHIVED/restore", "{}"},
 	{"POST /api/v1/projects/p-here/agents/bulk/exec", `{"command":"true","agent_ids":["agent-here"]}`},
 	{"POST /api/v1/projects/p-here/resumable-job-schedules", `{"agent_id":"agent-here","plugin_id":"org.example.plugin","method":"scan","every":"daily"}`},
 	{"PATCH /api/v1/auth/password", `{"old_password":"` + accountPassword + `","new_password":"long enough"}`},
@@ -53,10 +56,11 @@ func TestNothingLastingFromAnEndedSession(t *testing.T) {
 	s.role(t, "spare", "projects:read")
 	var rule string
 	must(t, s.db.QueryRowContext(t.Context(), `SELECT id FROM alert_rules WHERE project_id = ? AND name = 'own rule'`, s.here.id).Scan(&rule))
+	must(t, s.db.Hosts().Archive(t.Context(), s.there.host.ID, "", "", time.Now()))
 	try := func(name, session, pat string, write [2]string) (int, string) {
 		o := s.here.objects
 		method, path, _ := strings.Cut(write[0], " ")
-		fill := strings.NewReplacer("NEW", name, "TOKEN", pat, "CHANNEL", o["alert_channels/:id"], "RULE", rule,
+		fill := strings.NewReplacer("NEW", name, "HOST", o["hosts/:hid"], "ARCHIVED", s.there.host.ID, "TOKEN", pat, "CHANNEL", o["alert_channels/:id"], "RULE", rule,
 			"INSPECTION", o["inspections/:id"], "SCRIPT", o["scripts/:id"])
 		w := s.do(method, fill.Replace(path), session, fill.Replace(write[1]))
 		return w.Code, w.Body.String()

@@ -70,6 +70,9 @@ func (s *Service) getControlProof(ctx context.Context, c *Call, _ *GetHostReques
 func (s *Service) rotateControlProof(ctx context.Context, c *Call, _ *GetHostRequest) (*ControlProofResult, error) {
 	ctx, cancel := context.WithTimeout(ctx, hostControlProofTimeout)
 	defer cancel()
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	host := c.Host
 	proof, err := rotateHostControlProof(ctx, s.db, host)
 	if err != nil {

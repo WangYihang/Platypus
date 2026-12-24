@@ -191,6 +191,9 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 			shells = []string{"bash", "sh"}
 		}
 	}
+	if err := s.mayAct(ctx); err != nil {
+		return nil, err
+	}
 	// The shell.open audit row records the shell the caller asked for,
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.

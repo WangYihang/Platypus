@@ -1087,6 +1087,9 @@ func nullIfEmpty(s string) any {
 // mark. ErrNotFound for an unknown id.
 func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at time.Time) error {
 	return inTx(ctx, r.db, func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		// First, so its row lock has one of two at once tell of it.
 		changed, err := execCount(ctx, tx, `UPDATE hosts SET approval_status = 'approved' WHERE id = ? AND approval_status <> 'approved'`, id)
 		if err != nil {
@@ -1125,7 +1128,7 @@ func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at ti
 // agent can't re-link by simply retrying — Reject only updates the
 // approval flag.
 func (r *HostRepo) Reject(ctx context.Context, id, byUser, reason string, at time.Time) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET approval_status = 'rejected',
 		       hardware_uuid = NULL, hardware_serial = NULL, hardware_model = NULL, hardware_key = NULL,
@@ -1253,7 +1256,7 @@ func (r *HostRepo) SetPluginSpecs(ctx context.Context, hostID string, specs []Pl
 // host: whoever clears a list does not decide to destroy evidence. Restore
 // undoes it.
 func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at time.Time) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET archived_at = ?,
 		       archived_by_user = ?,
@@ -1314,7 +1317,7 @@ func (r *HostRepo) Remove(ctx context.Context, id, byUser, reason string, at tim
 // the archive metadata so a later archive records its own actor and
 // reason rather than inheriting the previous one.
 func (r *HostRepo) Restore(ctx context.Context, id string) error {
-	res, err := r.db.ExecContext(ctx, `
+	res, err := checkedExec(ctx, r.db, `
 		UPDATE hosts
 		   SET archived_at = NULL,
 		       archived_by_user = NULL,

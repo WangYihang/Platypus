@@ -77,6 +77,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
+- (server) What a call does on an agent, and the approval, rejection, archiving, restoring and
+  replacement of a host, ask for the sign-in and the right again right before they happen, as
+  writes to the database do since v2.1.0. A stopping server waits up to 2 seconds for the work
+  of the agent links.
 - (inventory) A search in the shell history takes a third of the time on SQLite when most
   commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
   See [performance](docs/performance.md#known-limits) (#665).

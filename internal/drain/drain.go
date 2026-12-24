@@ -32,6 +32,7 @@ type State struct {
 	expired    chan struct{}
 	expireOnce sync.Once
 	long       atomic.Int64
+	links      atomic.Int64
 }
 
 // New returns a server that is not draining.
@@ -82,9 +83,21 @@ func (s *State) Track() (done func()) {
 	if s == nil {
 		return func() {}
 	}
-	s.long.Add(1)
-	var once sync.Once
-	return func() { once.Do(func() { s.long.Add(-1) }) }
+	return count(&s.long)
+}
+
+// TrackLink counts work that ends with an agent's link. The drain waits a
+// little for it once the links are handed over: it uses the database.
+func (s *State) TrackLink() (done func()) {
+	if s == nil {
+		return func() {}
+	}
+	return count(&s.links)
+}
+
+func count(n *atomic.Int64) (done func()) {
+	n.Add(1)
+	return sync.OnceFunc(func() { n.Add(-1) })
 }
 
 // Check is the /readyz check: it fails while draining, so the server
@@ -138,6 +151,9 @@ type Plan struct {
 // close themselves before the connections are closed under them.
 const expireWait = 2 * time.Second
 
+// linkWait is how long the work of the links may take to end after them.
+const linkWait = 2 * time.Second
+
 // Shutdown drains the server: not ready at once, in-flight requests
 // and long-lived streams finish within the grace (agent links are
 // handed over meanwhile), then the rest is closed with CloseReason. It
@@ -167,12 +183,12 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 	if p.HTTP != nil {
 		_ = p.HTTP.Shutdown(graceCtx) // regular requests; hijacked streams are tracked below
 	}
-	waitLong(graceCtx, s)
+	waitNone(graceCtx, &s.long)
 	left := s.long.Load()
 	s.Expire()
 	if left > 0 {
 		expCtx, cancelExp := context.WithTimeout(ctx, expireWait)
-		waitLong(expCtx, s)
+		waitNone(expCtx, &s.long)
 		cancelExp()
 	}
 	if p.HTTP != nil {
@@ -182,15 +198,21 @@ func (s *State) Shutdown(ctx context.Context, p Plan) {
 	case <-handed:
 	case <-ctx.Done():
 	}
+	linkCtx, cancelLinks := context.WithTimeout(ctx, linkWait)
+	defer cancelLinks()
+	waitNone(linkCtx, &s.links)
+	if n := s.links.Load(); n > 0 {
+		log.Warn("drain_link_work_left", "count", n)
+	}
 	log.Info("drain_done", "elapsed", time.Since(start).Round(time.Millisecond).String(),
 		"streams_cut", left, "grace", p.Grace.String())
 }
 
-// waitLong waits for the tracked long-lived streams to end, or ctx.
-func waitLong(ctx context.Context, s *State) {
+// waitNone waits until n, a count of tracked work, is 0 or ctx ends.
+func waitNone(ctx context.Context, n *atomic.Int64) {
 	t := time.NewTicker(25 * time.Millisecond)
 	defer t.Stop()
-	for s.long.Load() > 0 {
+	for n.Load() > 0 {
 		select {
 		case <-ctx.Done():
 			return

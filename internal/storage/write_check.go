@@ -25,6 +25,15 @@ func WithWriteCheck(ctx context.Context, check WriteCheck) context.Context {
 	return context.WithValue(ctx, writeCheckKey{}, check)
 }
 
+// AskWriteCheck asks the check of ctx, if it has one, outside a transaction: for
+// what the call does elsewhere, such as on a host.
+func AskWriteCheck(ctx context.Context, db *DB) error {
+	if check := writeCheck(ctx); check != nil {
+		return check(ctx, &WriteReader{db: db})
+	}
+	return nil
+}
+
 func writeCheck(ctx context.Context) WriteCheck {
 	check, _ := ctx.Value(writeCheckKey{}).(WriteCheck)
 	return check
@@ -33,7 +42,7 @@ func writeCheck(ctx context.Context) WriteCheck {
 // mayWrite asks the check of ctx, if it has one, in the write transaction tx.
 func mayWrite(ctx context.Context, tx *sql.Tx) error {
 	if check := writeCheck(ctx); check != nil {
-		return check(ctx, &WriteReader{tx: tx})
+		return check(ctx, &WriteReader{db: tx, tx: tx})
 	}
 	return nil
 }
@@ -68,12 +77,23 @@ func checkedExec(ctx context.Context, db *sql.DB, q string, args ...any) (sql.Re
 	return res, tx.Commit()
 }
 
-// WriteReader reads what a WriteCheck needs, in its transaction.
-type WriteReader struct{ tx *sql.Tx }
+// WriteReader reads what a WriteCheck needs, in its transaction if there is one.
+type WriteReader struct {
+	db queryRower
+	tx *sql.Tx
+}
 
 // HoldToken is ErrSignedOut unless the session or token still works. Until the
-// transaction ends, nobody else can end it.
+// transaction, if there is one, ends, nobody else can end it.
 func (w *WriteReader) HoldToken(ctx context.Context, tokenID string) error {
+	if w.tx == nil {
+		var one int
+		err := w.db.QueryRowContext(ctx, `SELECT 1 FROM auth_tokens WHERE token_id = ? AND revoked_at IS NULL`, tokenID).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrSignedOut
+		}
+		return err
+	}
 	// It changes nothing, but on PostgreSQL a single statement that ends the
 	// token does not take the write lock: it waits for the row.
 	n, err := execCount(ctx, w.tx, `UPDATE auth_tokens SET revoked_at = revoked_at WHERE token_id = ? AND revoked_at IS NULL`, tokenID)
@@ -85,17 +105,17 @@ func (w *WriteReader) HoldToken(ctx context.Context, tokenID string) error {
 
 // UserRole is the user's role on the server, or ErrNotFound.
 func (w *WriteReader) UserRole(ctx context.Context, userID string) (user.Role, error) {
-	return queryRole(ctx, w.tx, `SELECT role FROM users WHERE id = ?`, userID)
+	return queryRole(ctx, w.db, `SELECT role FROM users WHERE id = ?`, userID)
 }
 
 // MemberRole is ProjectRepo.MemberRole.
 func (w *WriteReader) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
-	return memberRole(ctx, w.tx, projectID, userID)
+	return memberRole(ctx, w.db, projectID, userID)
 }
 
 // HasPermission is RoleRepo.HasPermission.
 func (w *WriteReader) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
-	return hasPermission(ctx, w.tx, roleSlug, permSlug)
+	return hasPermission(ctx, w.db, roleSlug, permSlug)
 }
 
 func memberRole(ctx context.Context, db queryRower, projectID, userID string) (user.Role, error) {

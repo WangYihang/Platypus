@@ -52,7 +52,7 @@ type HostReplacement struct {
 // conflictingID is not marked as conflicting with targetID; for a conflicting
 // host that works already, also ErrReplacedOnline and ErrHostInTask.
 func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) (*HostReplacement, error) {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return nil, err
 	}

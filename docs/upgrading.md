@@ -200,6 +200,8 @@ and scripts for new hosts, and turn on remote desktop, only when all of them are
 lost. Until the next upgrade the old version sends all channels English messages and runs no
 scripts on new hosts; hosts that you approve meanwhile get them after that upgrade. It opens no
 desktops, and lists recordings of desktops as terminals that it cannot play.
+If it deletes such a recording, by hand or after its retention period, the files stay
+in `recordings/<id>/` of the storage, also after you upgrade again: remove them there.
 
 ## From v2.0.0 to v2.1.0
 
