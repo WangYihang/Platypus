@@ -21,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { hostName } from "@/lib/hostName";
 import { preferenceDefaults, usePreference } from "@/lib/preferences";
 import { qk } from "@/lib/queryKeys";
+import { keyLabel, useShortcuts } from "@/lib/shortcuts";
 import { shellName } from "@/lib/terminalShells";
 import { useAccess } from "@/lib/useAccess";
 import { useSeamDrag } from "@/lib/useSeamDrag";
@@ -41,11 +42,6 @@ const MIN_HEIGHT = 230;
 const KEY_STEP = 24;
 const clampHeight = (h: number) => Math.round(Math.max(MIN_HEIGHT, Math.min(window.innerHeight * 0.8, h)));
 
-// The dock's shortcut, like VS Code's. The character, not the key: where
-// it is typed with another key, the key above Tab belongs to the shell.
-// Cmd+` is left alone, it switches windows on a Mac.
-const isDockKey = (e: KeyboardEvent) => e.ctrlKey && !e.altKey && !e.metaKey && e.key === "`";
-
 // TerminalDock is the bar at the bottom with the open terminals. It sits
 // beside the page, not in it, so a shell outlives navigation; collapsing
 // it hides the terminals and keeps them running. Opening it starts no
@@ -58,7 +54,7 @@ export default function TerminalDock() {
     const access = useAccess(project?.id);
     const [height, setHeight] = usePreference("terminal.dockHeight");
     const dock = useRef<HTMLElement>(null);
-    const toggle = useDockToggle(dock);
+    const { toggle, onFocus } = useDockToggle(dock);
 
     // Without the dock there are no connections: signed out, say.
     useEffect(() => closeAll, [closeAll]);
@@ -74,6 +70,7 @@ export default function TerminalDock() {
             aria-label={t("terminal:terminal")}
             data-testid="terminal-dock"
             data-open={open}
+            onFocus={onFocus}
             className={cn("relative flex shrink-0 flex-col border-t border-border bg-rail", maximized && "min-h-0 flex-1")}
             style={open && !maximized ? { height, maxHeight: "80%" } : undefined}
         >
@@ -151,7 +148,7 @@ function EmptyDock({
                 aria-expanded={open}
                 disabled={blocked}
                 onClick={toggle}
-                title="Ctrl+`" // i18n-ignore: keys
+                title={keyLabel("general.terminal")}
                 className="h-9 w-full shrink-0 justify-start rounded-none px-4 font-normal text-text-secondary hover:bg-transparent has-[>svg]:px-4 md:px-8 md:has-[>svg]:px-8"
             >
                 <TerminalSquare className="size-3.5!" />
@@ -185,6 +182,7 @@ function DockControls({ open, maximized, toggle }: { open: boolean; maximized: b
     const setMaximized = useTerminals((s) => s.setMaximized);
     const Size = maximized ? Minimize2 : Maximize2;
     const Arrow = open ? ChevronDown : ChevronUp;
+    const keys = keyLabel("general.terminal");
     return (
         <>
             <Button
@@ -203,7 +201,7 @@ function DockControls({ open, maximized, toggle }: { open: boolean; maximized: b
                 className="size-7 text-text-secondary"
                 aria-expanded={open}
                 aria-label={open ? t("terminal:collapseLong") : t("terminal:expandLong")}
-                title={open ? t("terminal:collapse") : t("terminal:expand")}
+                title={open ? t("terminal:collapse", { keys }) : t("terminal:expand", { keys })}
                 onClick={toggle}
             >
                 <Arrow className="size-4!" />
@@ -212,29 +210,21 @@ function DockControls({ open, maximized, toggle }: { open: boolean; maximized: b
     );
 }
 
-// useDockToggle opens and closes the dock, also with Ctrl+` from anywhere.
+// useDockToggle opens and closes the dock, also by its shortcut from anywhere.
 // Closing it from inside gives the keyboard back to where it was.
 function useDockToggle(dock: React.RefObject<HTMLElement | null>) {
     const cameFrom = useRef<HTMLElement | null>(null);
     const toggle = useCallback(() => {
         const { open, setOpen } = useTerminals.getState();
         const inside = dock.current?.contains(document.activeElement);
-        if (!open) cameFrom.current = lastUsed(dock.current);
         setOpen(!open);
         if (open && inside) focusOr(cameFrom.current);
     }, [dock]);
-    useEffect(() => {
-        // Before xterm sees the key.
-        const onKey = (e: KeyboardEvent) => {
-            if (!isDockKey(e)) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (!e.repeat) toggle();
-        };
-        window.addEventListener("keydown", onKey, { capture: true });
-        return () => window.removeEventListener("keydown", onKey, { capture: true });
-    }, [toggle]);
-    return toggle;
+    useShortcuts({ "general.terminal": (e) => e.repeat || toggle() });
+    const onFocus = ({ relatedTarget }: React.FocusEvent) => {
+        if (!dock.current?.contains(relatedTarget)) cameFrom.current = lastUsed(dock.current);
+    };
+    return { toggle, onFocus };
 }
 
 function DockTabs({

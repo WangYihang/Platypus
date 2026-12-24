@@ -32,6 +32,7 @@ import StickyTableHeader from "@/components/StickyTableHeader";
 import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useKeepRow } from "@/components/useKeepRow";
+import { KEY_ROW, rowKeyProps, searchToRows, useRowKeys } from "@/components/useRowKeys";
 import { useRowWindow } from "@/components/useRowWindow";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -230,7 +231,9 @@ export default function DataTable<T extends object>(props: DataTableProps<T>) {
     }
 
     return (
-        <div className={STACK} data-testid={`${id}-table`}>
+        // It only takes a key from the search field, which is a control.
+        // oxlint-disable-next-line jsx-a11y/no-static-element-interactions
+        <div className={STACK} data-testid={`${id}-table`} onKeyDown={searchToRows}>
             {selection && selected.rows.length > 0 ? (
                 <SelectionBar noun={noun} selection={selection} selected={selected} rows={rows} {...data.beyond} />
             ) : (
@@ -585,11 +588,19 @@ interface ListProps<T> {
 
 function WideTable<T>(props: ListProps<T>) {
     const t = useT();
-    const { id, state, columns, rows, detail, selection, selected, dense } = props;
+    const { id, state, columns, rows, rowID, rowHref, detail, selection, selected, dense } = props;
     const of = useRowProps(props);
     const lines = linesOf(props, of.opened);
     const window = useRowWindow(lines.keys, dense ? 41 : 49, state.key);
     const keep = useKeepRow(id, rows, window.body);
+    const keys = useRowKeys({
+        rows,
+        rowID,
+        on: !!(rowHref || detail || selection) || columns.some((c) => c.actions),
+        open: rowHref || detail ? of.open : undefined,
+        select: selection && selected.toggle,
+        draw: window.draw,
+    });
     const { ref, overflows, width: room } = useOverflows();
     const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
     const { header, widths } = useSteadyColumns(window.on, `${room} ${dense} ${columns.map((c) => c.id).join()}`);
@@ -631,7 +642,9 @@ function WideTable<T>(props: ListProps<T>) {
                     onFocus={(e) => {
                         window.onUse(e);
                         keep.onFocus(e);
+                        keys.onFocus(e);
                     }}
+                    onKeyDown={keys.onKeyDown}
                     onPointerDown={window.onUse}
                 >
                     {loading && <SkeletonRows id={id} columns={width} />}
@@ -666,6 +679,7 @@ function WideTable<T>(props: ListProps<T>) {
                                 {...of.row(row)}
                                 columns={columns}
                                 dense={dense}
+                                tabStop={rowID(row) === keys.stop}
                                 index={place && l.index}
                                 measure={place && window.measure}
                             />
@@ -725,6 +739,7 @@ const PAD = "px-3 first:pl-4 last:pr-4";
 
 /** What a row is drawn from, apart from the columns. */
 interface RowProps<T> {
+    id: string;
     row: T;
     href?: string;
     /** What its checkbox selects; without one there is no checkbox. */
@@ -745,22 +760,24 @@ interface Placed {
 interface RowActions<T> {
     select: (row: T) => void;
     toggle: (row: T) => void;
-    open: (e: MouseEvent<HTMLElement>, row: T) => void;
+    click: (e: MouseEvent<HTMLElement>, row: T) => void;
 }
 
 // useRowProps gives each row props that stay the same until something about
 // that row changes. The pages pass new functions on every render, so a row
 // gets what they return, and what it does goes through a ref.
 function useRowProps<T>({ rowHref, detail, selection, selected, rowID }: ListProps<T>) {
-    const { opened, toggle, open } = useOpenRow({ rowID, rowHref, detail });
-    const actions: RowActions<T> = { select: selected.toggle, toggle, open };
+    const { opened, toggle, open, click } = useOpenRow({ rowID, rowHref, detail });
+    const actions: RowActions<T> = { select: selected.toggle, toggle, click };
     const act = useRef(actions);
     useLayoutEffect(() => {
         act.current = actions;
     });
     return {
         opened,
+        open,
         row: (row: T): RowProps<T> => ({
+            id: rowID(row),
             row,
             href: rowHref?.(row),
             label: selection?.label(row),
@@ -772,12 +789,13 @@ function useRowProps<T>({ rowHref, detail, selection, selected, rowID }: ListPro
     };
 }
 
-type WideRowProps<T> = RowProps<T> & Placed & { columns: readonly Column<T>[]; dense: boolean };
+type WideRowProps<T> = RowProps<T> & Placed & { columns: readonly Column<T>[]; dense: boolean; tabStop: boolean };
 
 const WideRow = memo(function WideRow<T>({
     row,
     columns,
     dense,
+    tabStop,
     index,
     measure,
     ...of
@@ -788,8 +806,9 @@ const WideRow = memo(function WideRow<T>({
             data-index={index}
             aria-rowindex={index === undefined ? undefined : index + 2}
             data-state={of.selected ? "selected" : undefined}
-            className={cn((of.href !== undefined || of.hasDetail) && "cursor-pointer")}
-            onClick={(e) => of.act.current.open(e, row)}
+            {...rowKeyProps(of.id, tabStop)}
+            className={cn(KEY_ROW, (of.href !== undefined || of.hasDetail) && "cursor-pointer")}
+            onClick={(e) => of.act.current.click(e, row)}
         >
             {of.label !== undefined && (
                 <TableCell className={PAD}>
@@ -835,21 +854,24 @@ function useOverflows() {
     return { ref, overflows, width };
 }
 
-// useOpenRow opens a row's page, or its detail, from a click anywhere on
-// it. The keyboard and screen readers have the link in the primary column,
-// or the detail's button.
+// useOpenRow opens a row's page, or its detail, also from a click anywhere
+// on it. Screen readers have the link in the primary column, or the
+// detail's button.
 function useOpenRow<T>({ rowID, rowHref, detail }: Pick<ListProps<T>, "rowID" | "rowHref" | "detail">) {
     const navigate = useNavigate();
     const [shown, setShown] = useState<readonly string[]>([]);
     const toggle = (row: T) => setShown(toggled(shown, rowID(row)));
-    const open = (e: MouseEvent<HTMLElement>, row: T) => {
-        const target = e.target as Element;
-        if (!(rowHref || detail) || !e.currentTarget.contains(target)) return;
-        if (target.closest("a, button, input, label") || window.getSelection()?.toString()) return;
+    const open = (row: T) => {
         if (rowHref) void navigate(rowHref(row));
         else toggle(row);
     };
-    return { opened: (row: T) => shown.includes(rowID(row)), toggle, open };
+    const click = (e: MouseEvent<HTMLElement>, row: T) => {
+        const target = e.target as Element;
+        if (!(rowHref || detail) || !e.currentTarget.contains(target)) return;
+        if (target.closest("a, button, input, label") || window.getSelection()?.toString()) return;
+        open(row);
+    };
+    return { opened: (row: T) => shown.includes(rowID(row)), toggle, open, click };
 }
 
 function DetailButton({ open, onClick }: { open: boolean; onClick: () => void }) {
@@ -1000,7 +1022,7 @@ const StackedRow = memo(function StackedRow<T>({ columns, detail, index, measure
             aria-setsize={total}
             data-state={of.selected ? "selected" : undefined}
             className="flex gap-4 border-b border-border px-4 py-3 text-sm last:border-0 data-[state=selected]:bg-muted"
-            onClick={(e) => act.current.open(e, row)}
+            onClick={(e) => act.current.click(e, row)}
         >
             {of.label !== undefined && (
                 <div className="pt-0.5">

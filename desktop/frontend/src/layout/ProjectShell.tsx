@@ -25,7 +25,6 @@ import { useLiveAlerts } from "../lib/queries/alerts";
 import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useEarlyHostList } from "../lib/queries/hosts";
 import { useLiveBulkTasks } from "../lib/queries/bulkTasks";
-import { listServers, setActiveServerId } from "../lib/servers";
 import { focusOr } from "@/lib/returnFocus";
 import { NOT_OF_PAGE } from "@/lib/refreshPage";
 import { useAccess } from "@/lib/useAccess";
@@ -36,10 +35,12 @@ import { lazyPart, asDialog } from "@/components/lazyPart";
 const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
 const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "onboarding"), asDialog);
 const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
+const ShortcutsDialog = lazyPart(withTexts(() => import("./ShortcutsDialog"), "shortcuts"), asDialog);
 import { SERVERS_HREF } from "./nav";
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
 import { useProjectSlug, useRouteHost } from "./useRouteHost";
+import { useShellShortcuts } from "./useShellShortcuts";
 
 import StateView from "@/components/StateView";
 
@@ -194,12 +195,13 @@ function ShellChrome({
     const t = useT();
     const [addOpen, setAddOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
+    const showShortcuts = () => setShortcutsOpen(true);
     const navigate = useNavigate();
     const manageServers = useCallback(() => void navigate(SERVERS_HREF), [navigate]);
     // The page of all servers is not in one: no server and no tabs of it.
     const inServer = !useMatch(SERVERS_HREF);
-    usePaletteHotkey(setPaletteOpen);
-    useServerSwitchHotkeys();
+    useShellShortcuts(setPaletteOpen, setShortcutsOpen);
     return (
         <div className="flex h-dvh flex-col overflow-hidden bg-main text-text-primary">
             <a
@@ -221,6 +223,7 @@ function ShellChrome({
                     onAddServer={() => setAddOpen(true)}
                     onManageServers={manageServers}
                     onSearch={() => setPaletteOpen(true)}
+                    onShortcuts={showShortcuts}
                 />
                 {inServer && <TabRow />}
             </header>
@@ -237,7 +240,11 @@ function ShellChrome({
                     onOpenChange={setPaletteOpen}
                     onAddServer={() => setAddOpen(true)}
                     onManageServers={manageServers}
+                    onShortcuts={showShortcuts}
                 />
+            </OnceOpened>
+            <OnceOpened open={shortcutsOpen}>
+                <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
             </OnceOpened>
             <OnceOpened open={addOpen}>
                 <AddServerDialog open={addOpen} onOpenChange={setAddOpen} />
@@ -286,40 +293,4 @@ function MainColumn({ children }: { children: ReactNode }) {
             </div>
         </main>
     );
-}
-
-// Ctrl+K or Cmd+K opens the command palette. In a terminal Ctrl+K is the
-// shell's: xterm keeps it.
-function usePaletteHotkey(setOpen: (f: (open: boolean) => boolean) => void) {
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "k") return;
-            e.preventDefault();
-            setOpen((v) => !v);
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [setOpen]);
-}
-
-// Ctrl+1..9 (Cmd+1..9 on Mac desktop builds) jumps to the Nth server
-// in the rail. On web Chrome reserves Cmd+1..9 for tab switching —
-// Alt+1..9 is the web-mode fallback. Both bindings coexist; the
-// keydown handler only fires when the combo is free.
-function useServerSwitchHotkeys() {
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key < "1" || e.key > "9") return;
-            const isMac = /Mac/i.test(navigator.platform);
-            const primary = (isMac && e.metaKey) || (!isMac && e.ctrlKey);
-            const secondary = e.altKey && !e.ctrlKey && !e.metaKey;
-            if (!primary && !secondary) return;
-            const server = listServers()[Number(e.key) - 1];
-            if (!server) return;
-            e.preventDefault();
-            setActiveServerId(server.id);
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, []);
 }

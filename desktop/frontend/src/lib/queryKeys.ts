@@ -229,6 +229,7 @@ export const qk = {
     projects: () => ["projects"] as const,
     project: (slug: string) => ["project", slug] as const,
     serverInfo: () => ["serverInfo"] as const,
+    guides: (language: string) => ["guides", language] as const,
     installPlatforms: () => ["installPlatforms"] as const,
 
     // --- Misc lookups --------------------------------------------

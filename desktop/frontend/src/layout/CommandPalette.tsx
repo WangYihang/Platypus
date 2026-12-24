@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { switchServer } from "@/lib/auth";
 import type { Host } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { keyLabel } from "@/lib/shortcuts";
 import { useHostSuggestions } from "@/lib/queries/hosts";
 import type { Access } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
@@ -18,6 +19,7 @@ import { GLOBAL_NAV, type NavPage, PROJECT_NAV, allPages, hostHref, hostsHref, m
 import { useShell } from "./ProjectShell";
 import { useActiveServerId, useServerList } from "./server-switcher/hooks";
 import { hostCommand } from "./TopBar";
+import { useGuideCommands } from "./useGuideCommands";
 import { useRouteHost } from "./useRouteHost";
 import { language, type T, useT } from "@/i18n";
 
@@ -26,6 +28,7 @@ interface Props {
     onOpenChange: (open: boolean) => void;
     onAddServer: () => void;
     onManageServers: () => void;
+    onShortcuts: () => void;
 }
 
 // CommandPalette reaches every page, host, host view, project and server,
@@ -50,7 +53,7 @@ export default function CommandPalette({ open, onOpenChange, ...props }: Props) 
 // Views of this many matching hosts are offered, for "web-01 logs".
 const HOSTS_WITH_VIEWS = 5;
 
-function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
+function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Omit<Props, "open" | "onOpenChange"> & { close: () => void }) {
     const t = useT();
     const navigate = useNavigate();
     const go = (href: string) => () => void navigate(href);
@@ -62,6 +65,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
     const activeServer = useActiveServerId();
     const [typed, setTyped] = useState("");
     const query = useDeferredValue(typed);
+    const guides = useGuideCommands(query, go);
     const { hosts, more } = useHostSuggestions(project?.id, typed);
 
     const commands = useMemo((): Command[] => {
@@ -111,6 +115,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
             { id: "page-cli", group: server, label: t("layout:user.cli"), keywords: "platypus-cli login terminal code token", run: go("/account/cli") },
             { id: "page-ai-agents", group: server, label: t("layout:user.agents"), keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
             { id: "page-help", group: server, label: t("layout:user.help"), keywords: "guides documentation docs manual", run: go("/help") },
+            { id: "shortcuts", group: server, label: t("layout:user.shortcuts"), hint: keyLabel("general.overview"), keywords: "keyboard shortcuts keys hotkeys", run: onShortcuts },
             { id: "page-preferences", group: server, label: t("layout:user.preferences"), keywords: "density terminal font", run: go("/preferences") },
             ...servers
                 .filter((s) => s.id !== activeServer)
@@ -147,6 +152,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
             label={t("layout:palette.title")}
             placeholder={project ? t("layout:palette.goInProject") : t("layout:palette.go")}
             commands={commands}
+            below={guides}
             more={more}
             onQuery={setTyped}
             onRun={(c) => {

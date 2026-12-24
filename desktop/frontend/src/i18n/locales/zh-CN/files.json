@@ -20,6 +20,7 @@
         "scope": "搜索、排序和选择仅作用于当前页。"
     },
     "actions": {
+        "add": "添加",
         "newFile": "新建文件",
         "newFolder": "新建文件夹",
         "upload": "上传",
@@ -168,13 +169,13 @@
         "reverse": "倒序"
     },
     "nav": {
-        "back": "后退（Alt+←）",
+        "back": "后退（{{keys}}）",
         "forward": "前进",
-        "forwardHint": "前进（Alt+→）",
-        "up": "上一级（Backspace）",
+        "forwardHint": "前进（{{keys}}）",
+        "up": "上一级（{{keys}}）",
         "goToPath": "转到路径",
         "editPath": "编辑路径",
-        "editPathHint": "编辑路径（Ctrl/Cmd+L）",
+        "editPathHint": "编辑路径（{{keys}}）",
         "common": "转到常用路径",
         "goTo": "转到"
     },

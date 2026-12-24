@@ -13,6 +13,8 @@ interface Props {
     label: string;
     placeholder: string;
     commands: readonly Command[];
+    // Found in another way, and shown last under their group.
+    below?: readonly Command[];
     // There are more commands than these, which onQuery brings.
     more?: boolean;
     // Called with what is typed, for commands that depend on it.
@@ -24,7 +26,7 @@ interface Props {
 // CommandMenu is a searchable list: the command palette, and the project
 // and host switchers. Without a search it shows the start of each group;
 // with one, the matches, the best first and selected.
-export default function CommandMenu({ label, placeholder, commands, more, onQuery, onRun, footer }: Props) {
+export default function CommandMenu({ label, placeholder, commands, below, more, onQuery, onRun, footer }: Props) {
     const t = useT();
     const [query, setQuery] = useState("");
     const [selected, setSelected] = useState("");
@@ -33,13 +35,13 @@ export default function CommandMenu({ label, placeholder, commands, more, onQuer
     const matches = useMemo(() => rankCommands(commands, query), [commands, query]);
     const searching = query.trim() !== "";
     const groups = useMemo(() => {
-        if (searching) return [{ name: "", items: matches.slice(0, MAX_SHOWN) }];
+        if (searching) return [{ name: "", items: matches.slice(0, MAX_SHOWN) }, { name: below?.[0]?.group ?? "", items: below ?? [] }];
         const byName = new Map<string, Command[]>();
         for (const c of matches) byName.set(c.group, [...(byName.get(c.group) ?? []), c]);
         return [...byName].map(([name, items]) => ({ name, items: items.slice(0, MAX_PER_GROUP) }));
-    }, [matches, searching]);
+    }, [matches, below, searching]);
     const shown = groups.flatMap((g) => g.items);
-    const hidden = matches.length - shown.length;
+    const hidden = matches.length + (searching ? (below?.length ?? 0) : 0) - shown.length;
 
     return (
         <Cmdk
@@ -67,7 +69,7 @@ export default function CommandMenu({ label, placeholder, commands, more, onQuer
             </div>
             <CommandList ref={list} label={t("layout:palette.suggestions")} className="max-h-90 overflow-y-auto p-1">
                 <CommandEmpty className="p-6 text-center text-text-muted">{t("layout:palette.noMatches")}</CommandEmpty>
-                {groups.map((g) => (
+                {groups.filter((g) => g.items.length > 0).map((g) => (
                     <CommandGroup key={g.name} heading={g.name || undefined}>
                         {g.items.map((c) => (
                             <CommandItem

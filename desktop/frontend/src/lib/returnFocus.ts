@@ -20,6 +20,11 @@ export function lastUsed(except?: Element | null): HTMLElement | null {
     return used.findLast((el) => el.isConnected && !except?.contains(el)) ?? null;
 }
 
+/** Another control takes the place of one that is gone. */
+export function replaceUsed(gone: HTMLElement, by: HTMLElement) {
+    used = used.map((el) => (el === gone ? by : el));
+}
+
 /** focusOr gives the keyboard to an element, or to the page if it is gone. */
 export function focusOr(el: HTMLElement | null | undefined) {
     // Without a jump of the page, like Radix.

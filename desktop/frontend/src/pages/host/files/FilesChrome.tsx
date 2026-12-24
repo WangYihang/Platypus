@@ -1,5 +1,7 @@
 import { useCallback, useImperativeHandle, useRef, useState } from "react";
 import type { NonEmpty } from "@/lib/list";
+import { flushSync } from "react-dom";
+import { focusOr, lastUsed } from "@/lib/returnFocus";
 import { useOnValueChange } from "@/lib/useOnValueChange";
 import {
     ArrowDown,
@@ -39,6 +41,8 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 
+import { keyLabel } from "@/lib/shortcuts";
+import AddMenu, { type CreateActions } from "./AddMenu";
 import Crumb from "./Crumb";
 import { DRIVES, normalizePath, type PathCrumb } from "./paths";
 import QuickPathsMenu from "./QuickPathsMenu";
@@ -76,8 +80,9 @@ interface Props {
     setSorting: (next: SortingState) => void;
     filter: string;
     setFilter: (s: string) => void;
-    // Imperative handle for the two things the parent's keyboard
-    // shortcuts need to *do* here — see FilesChromeHandle.
+    // Undefined when the caller may not add files.
+    create?: CreateActions;
+    // What a shortcut of the parent does here, see FilesChromeHandle.
     handleRef?: React.Ref<FilesChromeHandle>;
 }
 
@@ -95,13 +100,9 @@ const SORT_OPTIONS: NonEmpty<SortOption> = [
     { id: "type", label: "files:column.type", ascLabel: "files:sort.foldersFirst", descLabel: "files:sort.filesFirst" },
 ];
 
-/**
- * What the shortcuts ask of the chrome. Methods and not props, as these are actions and not
- * state.
- */
+/** What a shortcut asks of the chrome. A method and not a prop, as it is an action and not state. */
 export interface FilesChromeHandle {
     openPathInput: () => void;
-    focusFilter: () => void;
 }
 
 export default function FilesChrome({
@@ -130,6 +131,7 @@ export default function FilesChrome({
     setSorting,
     filter,
     setFilter,
+    create,
     handleRef,
 }: Props) {
     const t = useT();
@@ -170,19 +172,7 @@ export default function FilesChrome({
         if (!pathInputOpen) setPathInputValue(next);
     });
 
-    // Cmd+F.
-    const filterRef = useRef<HTMLInputElement | null>(null);
-    const focusFilter = useCallback(() => {
-        queueMicrotask(() => {
-            filterRef.current?.focus();
-            filterRef.current?.select();
-        });
-    }, []);
-
-    useImperativeHandle(handleRef, () => ({ openPathInput, focusFilter }), [
-        openPathInput,
-        focusFilter,
-    ]);
+    useImperativeHandle(handleRef, () => ({ openPathInput }), [openPathInput]);
 
     function chooseSort(id: FileSortId) {
         if (activeSortId === id) {
@@ -192,14 +182,16 @@ export default function FilesChrome({
         }
     }
 
+    // The field had the keyboard, and what had it before gets it again.
+    function leavePath() {
+        flushSync(() => setPathInputOpen(false));
+        focusOr(lastUsed());
+    }
+
     function commitPath() {
         const trimmed = pathInputValue.trim();
-        if (!trimmed) {
-            setPathInputOpen(false);
-            return;
-        }
-        onCd(normalizePath(trimmed));
-        setPathInputOpen(false);
+        if (trimmed) onCd(normalizePath(trimmed));
+        leavePath();
     }
 
     return (
@@ -216,7 +208,7 @@ export default function FilesChrome({
                     onClick={onBack}
                     disabled={!canBack}
                     aria-label={t("common:actions.back")}
-                    title={t("files:nav.back")}
+                    title={t("files:nav.back", { keys: keyLabel("files.back") })}
                     data-testid="files-back"
                 >
                     <ArrowLeft className="size-3.5" />
@@ -228,7 +220,7 @@ export default function FilesChrome({
                     onClick={onForward}
                     disabled={!canForward}
                     aria-label={t("files:nav.forward")}
-                    title={t("files:nav.forwardHint")}
+                    title={t("files:nav.forwardHint", { keys: keyLabel("files.forward") })}
                     data-testid="files-forward"
                 >
                     <ArrowRight className="size-3.5" />
@@ -239,7 +231,7 @@ export default function FilesChrome({
                     size="icon-sm"
                     onClick={onGoUp}
                     disabled={!canGoUp}
-                    title={t("files:nav.up")}
+                    title={t("files:nav.up", { keys: keyLabel("files.up") })}
                 >
                     <ChevronUp className="size-3.5" />
                 </Button>
@@ -260,7 +252,7 @@ export default function FilesChrome({
                             onKeyDown={(e) => {
                                 if (e.key === "Escape") {
                                     e.preventDefault();
-                                    setPathInputOpen(false);
+                                    leavePath();
                                 }
                             }}
                             placeholder={systemOf(host?.os).exampleDir}
@@ -289,15 +281,8 @@ export default function FilesChrome({
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t("files:nav.editPath")}
-                            title={t("files:nav.editPathHint")}
-                            onClick={() => {
-                                setPathInputValue(currentPath);
-                                setPathInputOpen(true);
-                                queueMicrotask(() => {
-                                    pathInputRef.current?.focus();
-                                    pathInputRef.current?.select();
-                                });
-                            }}
+                            title={t("files:nav.editPathHint", { keys: keyLabel("files.path") })}
+                            onClick={openPathInput}
                             data-testid="files-edit-path"
                         >
                             <Pencil className="size-3" />
@@ -309,12 +294,11 @@ export default function FilesChrome({
             {listing && (
                 <>
                     {/* Inline filter — narrows the visible listing by a
-                        case-insensitive substring of the entry name. Cmd+F
-                        pops focus into the field via filterFocusSignal. */}
+                        case-insensitive substring of the entry name. */}
                     <div className="relative hidden md:block">
                         <Search className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                            ref={filterRef}
+                            data-search-field
                             value={filter}
                             onChange={(e) => setFilter(e.target.value)}
                             onKeyDown={(e) => {
@@ -348,6 +332,7 @@ export default function FilesChrome({
                 </>
             )}
 
+            {create && <AddMenu {...create} />}
             <QuickPathsMenu host={host} onCd={onCd} />
 
             {listing && (

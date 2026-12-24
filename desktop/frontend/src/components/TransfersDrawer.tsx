@@ -1,4 +1,4 @@
-import { ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react";
+import { ReactNode, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 
 import { font, palette, radius, space } from "../layout/theme";
@@ -13,6 +13,8 @@ import {
     transferProgressPct,
     type TransferItem,
 } from "../lib/transfers";
+import { focusOr, lastUsed } from "@/lib/returnFocus";
+import { pressed, useShortcuts } from "@/lib/shortcuts";
 import { counted } from "@/lib/nouns";
 import { TransferActions, TransferBadge, TransferNow, useMoving } from "./TransferControls";
 import { TotalPace, TransferPaceProvider } from "./TransferPace";
@@ -149,9 +151,23 @@ export function TransfersButton() {
 // drawer open.
 export function TransfersDrawer() {
     const { open, setOpen, rows } = useTransfersDrawer();
+    const drawer = useRef<HTMLDivElement>(null);
+    const close = () => {
+        const inside = drawer.current?.contains(document.activeElement);
+        setOpen(false);
+        if (inside) focusOr(lastUsed(drawer.current));
+    };
+    // It lies over the page, which keeps the keyboard.
+    useShortcuts({ "general.closeTransfers": open && close });
     if (!open) return null;
     return (
         <div
+            ref={drawer}
+            onKeyDown={(e) => {
+                if (!pressed(e, "general.closeTransfers") || e.defaultPrevented) return;
+                e.preventDefault();
+                close();
+            }}
             data-testid="transfers-drawer"
             role="dialog"
             aria-label={t("transfers:drawer")}
@@ -190,7 +206,7 @@ export function TransfersDrawer() {
                 <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => setOpen(false)}
+                    onClick={close}
                     aria-label={t("transfers:closeDrawer")}
                 >
                     {t("common:actions.close")}
