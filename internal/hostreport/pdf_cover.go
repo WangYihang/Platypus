@@ -75,7 +75,8 @@ func (p *paper) logo(x, y, size float64) {
 	p.pdf.SetLineWidth(2 * unit)
 	p.pdf.SetLineJoinStyle("round")
 	at := func(px, py float64) fpdf.PointType { return fpdf.PointType{X: x + px*unit, Y: y + py*unit} }
-	p.pdf.Polygon([]fpdf.PointType{at(10, 4), at(16, 10), at(10, 16), at(4, 10)}, "D")
+	// The library does not close the line: going on along it rounds the first corner.
+	p.pdf.Polygon([]fpdf.PointType{at(10, 4), at(16, 10), at(10, 16), at(4, 10), at(10, 4), at(16, 10)}, "D")
 }
 
 func (p *paper) qrCode(x, y, size float64) error {
