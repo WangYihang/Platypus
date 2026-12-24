@@ -43,6 +43,58 @@
         "title": "归档 {{host}}？",
         "what": "它不再出现在主机列表和待批准列表里。终端录像、安全扫描和配置审计的结果会保留，可以在“主机”下的“已归档”里恢复。如果 agent 重新连接，主机会自动恢复。"
     },
+    "stop": {
+        "do": "停止 agent…",
+        "title": "停止 {{host}} 上的 agent？",
+        "confirm": "停止 agent",
+        "what": "agent 会退出，主机重启后也不会再启动。打开的终端、文件传输和端口转发都会断开。它的文件留在主机上。这里无法再启动它，停止后会给出在主机上启动它的命令。",
+        "done": "{{host}} 上的 agent 已停止",
+        "not": "{{host}} 上的 agent 没有停止",
+        "start": "要再次启动，在主机上运行：",
+        "startAs": "要再次启动，在主机上以 {{user}} 用户运行：",
+        "startWindows": "要再次启动，在主机的 PowerShell 里运行（agent 是服务时，要以管理员身份打开）：",
+        "isStopped": "agent 是从这里停止的",
+        "tooOld": "这台主机上的 agent 版本太旧，不能从这里停止。先升级它，或者在主机上停止它。",
+        "noAnswer": "agent 没有回答，可能已经退出。看看主机是否变成离线。"
+    },
+    "remove": {
+        "do": "移除主机…",
+        "title": "移除 {{host}}？",
+        "confirm": "移除主机",
+        "what": "agent 会从主机上删除自己的程序、设置、密钥、插件和开机启动项，然后退出。要再次添加这台主机，需要新的安装命令。服务端保存的录像、检查结果等会保留在“主机”下的“已归档”里。",
+        "whatOffline": "agent 没有连接，所以它的文件会留在主机上，移除后会给出删除它们的命令。服务端从现在起拒绝这个 agent。要再次添加这台主机，需要新的安装命令。服务端保存的录像、检查结果等会保留在“主机”下的“已归档”里。",
+        "type": "输入 {{host}} 以确认",
+        "done": "已移除 {{host}}",
+        "clean": "agent 已删除自己的所有文件并退出。",
+        "partly": "agent 已退出。主机上还留有：",
+        "leftMore_other": "还有 {{count}} 项",
+        "left": {
+            "not_ours": "不是 agent 创建的",
+            "program": "agent 的程序，由别人、软件包或镜像放在这里",
+            "restart": "Windows 下次重启时会删除它",
+            "failed": "无法删除"
+        },
+        "offline": "agent 没有连接。服务端从现在起拒绝它，但它的文件还在主机上。",
+        "too_old": "这个 agent 版本太旧，不会删除自己的文件。服务端从现在起拒绝它，它已经退出，但文件还在主机上。",
+        "no_answer": "agent 没有说明是否删除了自己的文件。服务端从现在起拒绝它。",
+        "cleanup": "要删除这些文件，在主机上以运行 agent 的用户运行下面的命令。如果 agent 用的是单独指定的数据目录，就改为删除那个目录。",
+        "cleanupWindows": "要删除这些文件，在主机上以管理员身份打开 PowerShell，运行："
+    },
+    "end": {
+        "busy": "agent 正在升级，或者正在退出。没有做任何改动，过一分钟再试。",
+        "stopBy": {
+            "container": "它是容器的主程序，退出后容器会再次启动。请改为停止容器，例如用 docker stop，或者把部署的副本数减到 0。",
+            "systemd": "服务 {{name}} 会再次启动它，而 agent 没有权限修改这个服务。在主机上停止服务：",
+            "systemd_user": "用户服务 {{name}} 会再次启动它。在主机上以这个用户停止服务：",
+            "launchd": "launchd 任务 {{name}} 会再次启动它。在主机上用 launchctl bootout 卸载这个任务。"
+        },
+        "removeBy": {
+            "container": "agent 运行在容器里。还要删除容器或它的部署：容器会再次启动，如果令牌还能用，它会注册成一台新主机。",
+            "systemd": "服务 {{name}} 仍然会启动这个程序。在主机上关闭它：",
+            "systemd_user": "用户服务 {{name}} 仍然会启动这个程序。在主机上以这个用户关闭它：",
+            "launchd": "launchd 任务 {{name}} 仍然会启动这个程序。在主机上用 launchctl bootout 卸载它，并删除它的 plist 文件。"
+        }
+    },
     "sidebar": {
         "label": "主机视图",
         "approveFirst": "先批准这台主机",

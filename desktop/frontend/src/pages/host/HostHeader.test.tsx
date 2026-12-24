@@ -25,25 +25,30 @@ const host = {
     last_seen_at: new Date().toISOString(),
 } as Host;
 
-const show = (role: string | Permission[]) =>
+const show = (role: string | Permission[], live = true) =>
     renderWithQueryClient(
         <MemoryRouter>
-            <HostHeader host={host} access={accessAs(role)} live />
+            <HostHeader host={host} access={accessAs(role)} live={live} />
         </MemoryRouter>,
     );
 const terminal = () => screen.queryByRole("button", { name: "Open terminal" });
-const archive = async () => {
+const menu = async () => {
     const more = screen.queryByRole("button", { name: "More actions" });
-    if (!more) return null;
+    if (!more) return [];
     await userEvent.click(more);
-    return screen.queryByRole("menuitem", { name: /Archive/ });
+    return screen.getAllByRole("menuitem").map((item) => item.textContent);
 };
 
 describe("<HostHeader>", () => {
-    it("offers an admin the terminal and archiving", async () => {
+    it("offers an admin the terminal, and to stop or remove what is online", async () => {
         show("admin");
         expect(terminal()).toBeEnabled();
-        expect(await archive()).toBeInTheDocument();
+        expect(await menu()).toEqual(["Stop agent…", "Remove host…"]);
+    });
+
+    it("offers an admin to archive or remove what is offline", async () => {
+        show("admin", false);
+        expect(await menu()).toEqual(["Archive host…", "Remove host…"]);
     });
 
     it.each<[string, string | Permission[]]>([
@@ -52,7 +57,7 @@ describe("<HostHeader>", () => {
     ])("offers %s the terminal only", async (_, role) => {
         show(role);
         expect(terminal()).toBeEnabled();
-        expect(await archive()).toBeNull();
+        expect(await menu()).toEqual([]);
     });
 
     it("tells a viewer that there is nothing to change", () => {

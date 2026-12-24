@@ -43,6 +43,59 @@
         "title": "Archive {{host}}?",
         "what": "It drops out of the fleet list and the approval queue. Its terminal recordings, security scans and config audits are kept, and you can restore it from Hosts, Archived. If the agent reconnects, the host comes back on its own."
     },
+    "stop": {
+        "do": "Stop agent…",
+        "title": "Stop the agent on {{host}}?",
+        "confirm": "Stop agent",
+        "what": "The agent ends and stays stopped, also after a reboot. Open terminals, transfers and forwarded ports are closed. Its files stay on the host. It cannot be started from here: afterwards you get the command to run on the host.",
+        "done": "The agent on {{host}} is stopped",
+        "not": "The agent on {{host}} was not stopped",
+        "start": "To start it again, run this on the host:",
+        "startAs": "To start it again, run this on the host as {{user}}:",
+        "startWindows": "To start it again, run this on the host, in a PowerShell that was started as administrator if the agent is a service:",
+        "isStopped": "The agent was stopped from here",
+        "tooOld": "The agent on this host is too old to be stopped from here. Upgrade it, or stop it on the host.",
+        "noAnswer": "The agent did not answer. It may have ended: look whether the host goes offline."
+    },
+    "remove": {
+        "do": "Remove host…",
+        "title": "Remove {{host}}?",
+        "confirm": "Remove host",
+        "what": "The agent deletes its program, its settings, its keys, its plugins and its start at boot from the host, and ends. To add the host again, you need a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
+        "whatOffline": "The agent is not connected, so its files stay on the host, and you get the command that deletes them. From now on the server refuses this agent. To add the host again, you need a new install command. What the server has of the host, such as recordings and results, stays under Hosts, Archived.",
+        "type": "Type {{host}} to confirm",
+        "done": "{{host}} is removed",
+        "clean": "The agent has deleted all its files and ended.",
+        "partly": "The agent has ended. This is still on the host:",
+        "leftMore_one": "and {{count}} more",
+        "leftMore_other": "and {{count}} more",
+        "left": {
+            "not_ours": "Not made by the agent",
+            "program": "The agent’s program, put there by somebody else, a package or an image",
+            "restart": "Windows deletes it at its next restart",
+            "failed": "Could not be deleted"
+        },
+        "offline": "The agent was not connected. The server refuses it from now on, but its files are still on the host.",
+        "too_old": "This agent is too old to delete its files. The server refuses it from now on, and it has ended, but its files are still on the host.",
+        "no_answer": "The agent did not say whether it deleted its files. The server refuses it from now on.",
+        "cleanup": "To delete the files, run this on the host, as the user that the agent ran as. With a data directory of its own, delete that one instead.",
+        "cleanupWindows": "To delete the files, run this on the host, in a PowerShell that was started as administrator:"
+    },
+    "end": {
+        "busy": "The agent is being upgraded, or is ending already. Nothing was changed; try again in a minute.",
+        "stopBy": {
+            "container": "It is the main program of a container, which would start again. Stop the container instead, for example with docker stop, or scale down its deployment.",
+            "systemd": "The service {{name}} would start it again, and the agent may not change that. Stop the service on the host:",
+            "systemd_user": "The user service {{name}} would start it again. Stop the service on the host, as its user:",
+            "launchd": "The launchd job {{name}} would start it again. Unload the job on the host with launchctl bootout."
+        },
+        "removeBy": {
+            "container": "The agent ran in a container. Delete the container or its deployment too: it starts again, and with a token that can still be used it enrolls as a new host.",
+            "systemd": "The service {{name}} still starts the program. Turn it off on the host:",
+            "systemd_user": "The user service {{name}} still starts the program. Turn it off on the host, as its user:",
+            "launchd": "The launchd job {{name}} still starts the program. Unload it on the host with launchctl bootout, and delete its plist."
+        }
+    },
     "sidebar": {
         "label": "Host views",
         "approveFirst": "Approve the host first",

@@ -4,6 +4,7 @@
 // in between, may answer without a code: then the status has to do.
 // Kept out of lib/auth and lib/api, which tests mock.
 
+import type { AgentSupervisor } from "./api/schema.gen";
 import type { ScopeChange } from "./api/agents/plugins";
 import type { UploadStatus, UploadTarget } from "./upload-parts";
 
@@ -24,6 +25,8 @@ interface ErrorBody {
     scope_change?: ScopeChange;
     /** not_found, when the server has no such route: it may be older. */
     path?: string;
+    /** conflict, of an agent that cannot be stopped: what would start it again. */
+    supervisor?: AgentSupervisor;
     /** upload_position: where the upload is. */
     upload?: UploadStatus;
     /** already_exists of an upload: the file that is there. */
