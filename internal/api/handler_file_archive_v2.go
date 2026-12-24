@@ -83,6 +83,12 @@ type FileArchiveDeps struct {
 	ops *operations.Service
 }
 
+// by is d for a request of caller, whom the activity rows then name.
+func (d FileArchiveDeps) by(caller *operations.Caller) FileArchiveDeps {
+	d.Activity = d.Activity.By(caller)
+	return d
+}
+
 // movedOutcome turns the outcome of a transfer cut by the end of the
 // drain grace into a failure that says why.
 func movedOutcome(deps FileArchiveDeps, status, errMsg string) (string, string) {
@@ -387,6 +393,7 @@ func runScan(ctx context.Context, files *operations.HostFiles, body scanRequestB
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/archive [post]
 func v2FileArchive(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		deps := deps.by(restCaller(c))
 		files, done, ok := openHostFiles(c, deps.ops.FsArchive, restCaller(c), "")
 		if !ok {
 			return
@@ -656,7 +663,9 @@ func publishTransfer(deps FileArchiveDeps, ft *storage.FileTransfer, paths []str
 func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Query("path")
-		files, done, ok := openHostFiles(c, deps.ops.FsDownload, restGrantCaller(c), path)
+		caller := restGrantCaller(c)
+		deps := deps.by(caller)
+		files, done, ok := openHostFiles(c, deps.ops.FsDownload, caller, path)
 		if !ok {
 			return
 		}
@@ -690,7 +699,7 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 		defer cancel()
 		file, err := openFileRead(streamCtx, files, path, "fs-read-"+agentID, offset, length)
 		if err != nil {
-			writeCutError(c, err)
+			refuseRead(c, deps, files, path, err)
 			return
 		}
 		defer file.close()
@@ -785,6 +794,12 @@ func v2FileDownloadTracked(deps FileArchiveDeps) gin.HandlerFunc {
 			c.Writer.Flush()
 		}
 	}
+}
+
+// refuseRead answers a read that could not start, and records why.
+func refuseRead(c *gin.Context, deps FileArchiveDeps, files *operations.HostFiles, path string, err error) {
+	deps.Activity.Access(files.Host, "download.file", path, endReason(c.Request.Context(), err), nil)
+	writeCutError(c, err)
 }
 
 // finalizeFileDownload ends the download of a file.

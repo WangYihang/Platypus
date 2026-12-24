@@ -403,7 +403,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	}
 
 	api.RegisterV1RecordingRoutes(rest, api.NewRecordingsHandler(recMgr).WithPresignedDownloads(cfg.ObjectsPresignTTL), rbac)
-	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac)
+	api.RegisterV2FileRoutes(rest, agentLinkSvc, rbac, operations.NewTransferAudit(activityRec))
 	// Archives, scans and transfers. The registry connects a transfer that
 	// runs with the endpoint that cancels it; progress goes out over /notify.
 	transferCancels := api.NewTransferCancelRegistry()

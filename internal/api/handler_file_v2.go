@@ -37,11 +37,11 @@ func readUploadChunk(r io.Reader, buf []byte) (n int, err error) {
 // that the agent belongs to the project, so that a member of one project
 // cannot reach a host of another by its id. /fs/read is in
 // RegisterV2FileArchiveRoutes, as downloads are recorded as transfers.
-func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC) {
+func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *RBAC, audit *operations.TransferAudit) {
 	ops := newRESTOperations(rbac, svc, nil)
 	base := engine.Group("/api/v1/projects/:pid/agents/:agent_id")
 	base.Use(rbac.RequireAuth())
-	base.PUT("/fs/write", v2FileUpload(ops))
+	base.PUT("/fs/write", v2FileUpload(ops, audit))
 }
 
 // v2FileUpload streams the request body to the agent as FileChunk
@@ -70,9 +70,10 @@ func RegisterV2FileRoutes(engine *gin.Engine, svc *core.AgentLinkService, rbac *
 // @Failure     502 {object} errorJSON "the agent failed or did not write every byte; the file may be incomplete"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/fs/write [put]
-func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
+func v2FileUpload(ops *operations.Service, audit *operations.TransferAudit) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		files, done, ok := openHostFiles(c, ops.FsUpload, restCaller(c), "")
+		caller := restCaller(c)
+		files, done, ok := openHostFiles(c, ops.FsUpload, caller, "")
 		if !ok {
 			return
 		}
@@ -88,36 +89,42 @@ func v2FileUpload(ops *operations.Service) gin.HandlerFunc {
 			return
 		}
 
-		meta, _ := proto.Marshal(&v2pb.FileWriteRequest{
-			Path:   path,
-			Append: appendMode,
-			Mkdirs: c.Query("mkdirs") == "true",
-		})
-		stream, err := files.OpenContext(c.Request.Context(), v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
-			"fs-write-"+c.Param("agent_id"))
+		sent, err := writeFile(c, files, path, appendMode)
+		failure := ""
 		if err != nil {
-			upstreamError(c, "open stream", err)
-			return
+			failure = endReason(c.Request.Context(), err)
 		}
-		defer func() { _ = stream.Close() }()
-
-		var ack v2pb.FileWriteResponse
-		if err := link.ReadFrame(stream, &ack); err != nil {
-			upstreamError(c, "read ack", err)
-			return
-		}
-		if ack.Error != "" {
-			writeError(c, operations.AgentError(ack.Error))
-			return
-		}
-
-		sent, err := sendBody(stream, c.Request.Body)
+		audit.By(caller).Access(files.Host, "upload.file", path, failure, map[string]any{"bytes_transferred": sent, "append": appendMode})
 		if err != nil {
 			writeCutError(c, err)
 			return
 		}
 		c.JSON(http.StatusOK, gin.H{"bytes_written": sent})
 	}
+}
+
+// writeFile writes the body of the request to path on the host.
+func writeFile(c *gin.Context, files *operations.HostFiles, path string, appendMode bool) (sent int64, err error) {
+	meta, _ := proto.Marshal(&v2pb.FileWriteRequest{
+		Path:   path,
+		Append: appendMode,
+		Mkdirs: c.Query("mkdirs") == "true",
+	})
+	stream, err := files.OpenContext(c.Request.Context(), v2pb.StreamType_STREAM_TYPE_FILE_WRITE, meta,
+		"fs-write-"+c.Param("agent_id"))
+	if err != nil {
+		return 0, upstream("open stream", err)
+	}
+	defer func() { _ = stream.Close() }()
+
+	var ack v2pb.FileWriteResponse
+	if err := link.ReadFrame(stream, &ack); err != nil {
+		return 0, upstream("read ack", err)
+	}
+	if ack.Error != "" {
+		return 0, operations.AgentError(ack.Error)
+	}
+	return sendBody(stream, c.Request.Body)
 }
 
 // sendBody sends body to the agent, which has acknowledged the stream, and

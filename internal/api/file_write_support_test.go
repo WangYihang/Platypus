@@ -40,7 +40,7 @@ func writeServer(t *testing.T, onWrite func(io.ReadWriteCloser)) (a *uploadTestA
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	a.registerRoutes(r)
-	RegisterV2FileRoutes(r, a.svc, a.fixture.RBAC)
+	RegisterV2FileRoutes(r, a.svc, a.fixture.RBAC, nil)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return a, srv.URL, opened

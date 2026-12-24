@@ -845,6 +845,10 @@ func fileSize(n int64) string {
 // newTerminalBridge returns the bridge of one terminal, which ends with
 // shellCtx. ctx is that of ws. deps is nil when transfers are off.
 func newTerminalBridge(ctx, shellCtx context.Context, ws *websocket.Conn, stream io.WriteCloser, term *operations.Terminal, caller *operations.Caller, deps *FileArchiveDeps, rec *recording.Session) *terminalBridge {
+	if deps != nil {
+		own := deps.by(caller)
+		deps = &own
+	}
 	var wsMu sync.Mutex
 	runCtx, stop := context.WithCancelCause(shellCtx)
 	return &terminalBridge{
