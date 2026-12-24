@@ -31,3 +31,7 @@ it("leaves out what the terminal says by itself", () => {
 it("finds where the server could not write", () => {
     expect(terminalGaps('{"version":2}\n[0.1, "o", "[9, \\"m\\", "]\n[2.500000, "m", "missing"]\n[3, "o", "x"]')).toEqual([2.5]);
 });
+
+it("is not slowed down by sequences that do not end", () => {
+    expect(texts("\x1b]".repeat(200_000))).toEqual(["Alt+] ×200000"]);
+});

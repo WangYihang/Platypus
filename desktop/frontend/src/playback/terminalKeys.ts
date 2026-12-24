@@ -19,7 +19,7 @@ const LONGEST_TYPED = 20;
 
 // ESC [ with parameters, ESC O, the answers of the terminal (OSC, DCS), Alt with a key.
 // oxlint-disable-next-line no-control-regex
-const SEQUENCE = /^\x1b(?:\[M[^]{3}|\[([\x30-\x3f]*)[\x20-\x2f]*([\x40-\x7e])|O([\x40-\x7e])|[\]P][^]*?(?:\x07|\x1b\\)|([^\x1b]))/;
+const SEQUENCE = /^\x1b(?:\[M[^]{3}|\[([\x30-\x3f]*)[\x20-\x2f]*([\x40-\x7e])|O([\x40-\x7e])|[\]P][^\x07\x1b]*(?:\x07|\x1b\\)|([^\x1b]))/;
 
 /** Ctrl, Alt and Shift of the second parameter, one more than their bits. */
 function modifiers(parameter = "1"): string[] {
