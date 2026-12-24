@@ -10,7 +10,7 @@ import { Packages } from "./Packages";
 vi.mock("@/lib/api/agents/plugins", () => ({ invokePluginRPC: vi.fn() }));
 
 it("says that a list is cut, from the answer as the plugin sends it", async () => {
-    // ListInstalledResponse in examples/plugins/system/sys-pkg-linux.
+    // ListInstalledResponse in plugins/system/sys-pkg-linux.
     vi.mocked(invokePluginRPC).mockResolvedValue({
         packages: [{ name: "bash", version: "5.2", arch: "amd64" }],
         backend: "apt",

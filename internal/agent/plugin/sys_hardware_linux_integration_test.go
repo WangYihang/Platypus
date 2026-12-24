@@ -166,7 +166,7 @@ func TestSysHardwareLinux_Collects(t *testing.T) {
 }
 
 func TestSysHardwareLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-hardware-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-hardware-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

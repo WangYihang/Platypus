@@ -13,7 +13,9 @@ import (
 )
 
 const (
-	cratesRoot = "examples/plugins"
+	cratesRoot = "plugins"
+	// oldCratesRoot is where they were when some of the plugins were staged.
+	oldCratesRoot = "examples/plugins"
 	// Both sources are built here in turn: the path of a source is part of
 	// the wasm.
 	workDir = "build/plugin-changes"
@@ -93,6 +95,9 @@ func (s *sources) changedCode(dir, wasm string) (string, error) {
 	}
 	crate = filepath.ToSlash(crate)
 	staged := commit + ":" + cratesRoot
+	if _, err := git(nil, "cat-file", "-e", staged); err != nil {
+		staged = commit + ":" + oldCratesRoot
+	}
 	files, err := s.changedFiles(crate, staged)
 	if err != nil || len(files) == 0 {
 		return "", err

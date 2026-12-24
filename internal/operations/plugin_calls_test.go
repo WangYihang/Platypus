@@ -26,7 +26,7 @@ import (
 func TestSystemPluginRulesCoverManifests(t *testing.T) {
 	var files []string
 	for _, pattern := range []string{
-		"../../examples/plugins/system/*/plugin.yaml",
+		"../../plugins/system/*/plugin.yaml",
 		"../server/sysplugins/embedded/system-plugins/*/*/plugin.yaml",
 	} {
 		found, err := filepath.Glob(pattern)

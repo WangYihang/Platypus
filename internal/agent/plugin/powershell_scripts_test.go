@@ -44,7 +44,7 @@ func notReading(script string) (bad []string) {
 
 func TestPowerShellScriptsOnlyRead(t *testing.T) {
 	found := 0
-	err := filepath.WalkDir("../../../examples/plugins", func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir("../../../plugins", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || filepath.Ext(path) != ".ps1" {
 			return err
 		}

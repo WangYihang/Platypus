@@ -46,8 +46,8 @@ JS
 echo "licenses: Rust"
 # Every plugin is a crate of its own; together they are listed once.
 mkdir "$tmp/rust"
-git archive HEAD examples/plugins | tar -x -C "$tmp/rust"
-printf '[workspace]\nmembers = ["examples/plugins/system/*"]\nresolver = "2"\n' >"$tmp/rust/Cargo.toml"
+git archive HEAD plugins | tar -x -C "$tmp/rust"
+printf '[workspace]\nmembers = ["plugins/system/*"]\nresolver = "2"\n' >"$tmp/rust/Cargo.toml"
 (cd "$tmp/rust" && "$tools/bin/cargo-about" generate --workspace --fail -c "$here/rust.toml" -o "$tmp/rust.md" "$here/rust.hbs")
 
 mkdir -p "$(dirname "$out")"

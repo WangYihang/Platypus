@@ -20,11 +20,11 @@ import (
 )
 
 // sourceBuiltSysFilesRead installs the sys-files-read built from
-// examples/plugins/system/sys-files-read (or $CARGO_TARGET_DIR) into a
+// plugins/system/sys-files-read (or $CARGO_TARGET_DIR) into a
 // fresh agent plugin registry. Skipped when that build is absent.
 func sourceBuiltSysFilesRead(t *testing.T) *agentplugin.Registry {
 	t.Helper()
-	src := filepath.Join("..", "..", "examples", "plugins", "system", "sys-files-read")
+	src := filepath.Join("..", "..", "plugins", "system", "sys-files-read")
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d

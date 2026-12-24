@@ -30,7 +30,7 @@ import (
 // TestSysNetSecurityLinux_Scope: fs.read is all the collector has, no
 // directory with everything below it, and no key.
 func TestSysNetSecurityLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-net-security-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-net-security-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

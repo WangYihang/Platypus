@@ -18,7 +18,7 @@ import (
 )
 
 // sourceSysConfigAudit installs the sys-config-audit built from
-// examples/plugins/system, or skips. Its fs.read grant is only root, so there
+// plugins/system, or skips. Its fs.read grant is only root, so there
 // is no clock (/proc) and the budget of entries alone ends a segment.
 func sourceSysConfigAudit(t *testing.T, root, configJSON string) (*plugin.Registry, plugin.Paths) {
 	t.Helper()
@@ -29,7 +29,7 @@ func sourceSysConfigAudit(t *testing.T, root, configJSON string) (*plugin.Regist
 // grant narrowed to the given paths.
 func sourceSysConfigAuditGrant(t *testing.T, grantPaths []string, configJSON string) (*plugin.Registry, plugin.Paths) {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-config-audit")
+	src := filepath.Join("..", "..", "..", "plugins", "system", "sys-config-audit")
 	wasm, err := os.ReadFile(filepath.Join(src, "target", "wasm32-unknown-unknown", "release", "sys_config_audit.wasm"))
 	if err != nil {
 		t.Skipf("sys_config_audit.wasm not built (%v) — run `cargo build --release --target wasm32-unknown-unknown` in %s", err, src)

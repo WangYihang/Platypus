@@ -59,7 +59,7 @@ func TestListdir_LegacyPlainPathReturnsFirstPage(t *testing.T) {
 }
 
 // sourceSysFilesRead installs the sys-files-read built from
-// examples/plugins/system/sys-files-read, which uses
+// plugins/system/sys-files-read, which uses
 // host_fs_listdir_page. Skipped when that build is absent, like the
 // echo example tests. Honours CARGO_TARGET_DIR.
 func sourceSysFilesRead(t *testing.T) *plugin.Registry {
@@ -71,7 +71,7 @@ func sourceSysFilesRead(t *testing.T) *plugin.Registry {
 // manifest says for 0.
 func sourceSysFilesReadIn(t *testing.T, memoryMB int) *plugin.Registry {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-files-read")
+	src := filepath.Join("..", "..", "..", "plugins", "system", "sys-files-read")
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d

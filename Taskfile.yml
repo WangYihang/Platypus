@@ -14,7 +14,7 @@
 # plugins. Arguments after `--` narrow a verb to some of its scopes,
 # the same way for every verb:
 #
-#   rust     plugin crates under examples/plugins (wasm32 + cargo test)
+#   rust     plugin crates under plugins and examples/plugins (wasm32 + cargo test)
 #   go       server, agent and CLI (the root Go module)
 #   desktop  the desktop Go module (desktop/)
 #   ts       the React frontend (desktop/frontend)
@@ -369,7 +369,7 @@ tasks:
   plugins:
     desc: 'Build plugins for wasm32, sign examples if PLATYPUS_PUBLISHER_KEY is set  [-- <crate>…]'
     summary: |
-      Builds each crate under examples/plugins/ and examples/plugins/system/
+      Builds each crate under examples/plugins/ and plugins/system/
       for wasm32-unknown-unknown (warnings are errors), skipping crates whose
       sources are unchanged. With PLATYPUS_PUBLISHER_KEY (a `platypus-cli plugin
       keygen` secret) the example plugins are then signed with build/platypus-cli.
@@ -377,7 +377,7 @@ tasks:
       `task plugins:stage` stages the system plugins into the server embed.
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
       PICK: '{{if not .ALL_CRATES}}{{.ARGS}}{{end}}'
       KNOWN: '{{range splitList "\n" .CRATES}}{{base (dir .)}} {{end}}'
       BAD: '{{range splitList " " .PICK}}{{if and . (not (has . (splitList " " $.KNOWN)))}}{{.}} {{end}}{{end}}'
@@ -405,14 +405,14 @@ tasks:
   plugins:stage:
     desc: Build the system plugins and stage them, signed, into the server embed
     summary: |
-      Builds every crate under examples/plugins/system/ for wasm32, then runs
+      Builds every crate under plugins/system/ for wasm32, then runs
       scripts/stage_system_plugins, which signs them with the system key at
       scripts/.system-signing.secret and stages them under
       internal/server/sysplugins/embedded/system-plugins/. Commit the result.
       It stops when the key is not there; `-- --new-key` makes one.
     vars:
       CRATES:
-        sh: ls -d examples/plugins/system/*/Cargo.toml
+        sh: ls -d plugins/system/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
@@ -1058,7 +1058,7 @@ tasks:
     internal: true
     label: 'plugin {{base .CRATE}}'
     dir: '{{.CRATE}}'
-    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/examples/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/examples/plugins/shared/*/Cargo.toml']
+    sources: [src/**/*, Cargo.toml, Cargo.lock, '{{.ROOT_DIR}}/plugins/shared/*/src/**/*', '{{.ROOT_DIR}}/plugins/shared/*/Cargo.toml']
     generates: [target/wasm32-unknown-unknown/release/*.wasm]
     env: { RUSTFLAGS: -D warnings, CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     cmds:
@@ -1129,7 +1129,7 @@ tasks:
       CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1256,7 +1256,7 @@ tasks:
     env: { CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
@@ -1402,7 +1402,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml examples/plugins/system/*/Cargo.toml examples/plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1515,4 +1515,4 @@ tasks:
   _clean:rust:
     internal: true
     cmds:
-      - rm -rf examples/plugins/*/target examples/plugins/system/*/target examples/plugins/shared/*/target
+      - rm -rf examples/plugins/*/target plugins/system/*/target plugins/shared/*/target

@@ -54,20 +54,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "internal/pluginbundle/manifest_validate.go",
-      "func": "(*Manifest).Validate",
-      "score": 29
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
-      "file": "internal/pluginbundle/manifest_validate.go",
-      "func": "(ManifestCapabilities).validate",
-      "score": 71
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/rpc_stream.go",
       "func": "dispatchRPCInner",
       "score": 29
@@ -180,6 +166,20 @@
     {
       "lang": "go",
       "metric": "cognitive",
+      "file": "internal/pluginbundle/manifest_validate.go",
+      "func": "(*Manifest).Validate",
+      "score": 29
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
+      "file": "internal/pluginbundle/manifest_validate.go",
+      "func": "(ManifestCapabilities).validate",
+      "score": 71
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
       "file": "internal/resumable/runner.go",
       "func": "(*Runner).runSegment",
       "score": 25
@@ -257,28 +257,28 @@
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/derive.rs",
+      "file": "plugins/system/sys-config-audit/src/derive.rs",
       "func": "nginx_paths",
       "score": 16
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/lib.rs",
+      "file": "plugins/system/sys-config-audit/src/lib.rs",
       "func": "run_config_audit",
       "score": 21
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-config-audit/src/walk.rs",
+      "file": "plugins/system/sys-config-audit/src/walk.rs",
       "func": "walk_dir",
       "score": 24
     },
     {
       "lang": "rust",
       "metric": "cognitive",
-      "file": "examples/plugins/system/sys-process/src/lib.rs",
+      "file": "plugins/system/sys-process/src/lib.rs",
       "func": "parse_process_open_request",
       "score": 18
     },

@@ -26,7 +26,7 @@ func installSysNetLinuxSource(t *testing.T) *plugin.Registry {
 }
 
 func TestSysNetLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-net-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-net-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

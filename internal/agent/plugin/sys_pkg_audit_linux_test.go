@@ -23,7 +23,7 @@ const pkgAuditID = "com.platypus.sys-pkg-audit-linux"
 // TestSysPkgAuditLinux_Scope: fs.read is all the collector has, and no
 // directory that also holds passwords or private keys.
 func TestSysPkgAuditLinux_Scope(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-pkg-audit-linux", "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", "sys-pkg-audit-linux", "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

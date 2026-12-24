@@ -126,8 +126,7 @@ To change
 - **a page**: `desktop/frontend/src/pages`, the web UI of the server as well
   as of the desktop app.
 - **what happens on a host**: `internal/agent`, or a plugin in
-  `examples/plugins/system`. The product ships those plugins, they are not
-  examples; they move to `plugins/` later.
+  `plugins/system`.
 - **what both ends share**: `internal/link`, `proto`.
 
 At the top:
@@ -136,7 +135,8 @@ At the top:
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
-- `examples`: plugins
+- `plugins`: the plugins the product ships, and the crates they share
+- `examples`: two plugins to learn from
 - `sdk/python`: the Python client, generated from `docs/swagger.json`
 - `docs`: the guides and the API description
 - `website`: the official website, see [its design](docs/design/website.md)

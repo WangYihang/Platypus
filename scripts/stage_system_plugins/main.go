@@ -1,6 +1,6 @@
 // stage_system_plugins is a one-shot helper used to populate
 // internal/server/sysplugins/embedded/ from the rust artefacts under
-// examples/plugins/system/. Run via:
+// plugins/system/. Run via:
 //
 //	go run ./scripts/stage_system_plugins
 //
@@ -13,7 +13,7 @@
 //     compiled into server and agents. --new-key makes one, for a
 //     rotation (docs/plugins/SECURITY.md). The public key is staged at
 //     internal/server/sysplugins/embedded/system-plugins/publisher.pub.
-//  2. For each plugin under examples/plugins/system/<dir>/:
+//  2. For each plugin under plugins/system/<dir>/:
 //     - rewrites its plugin.yaml signature.key_id to match the
 //     system key,
 //     - locates target/wasm32-unknown-unknown/release/<entry>.wasm,
@@ -46,7 +46,7 @@ import (
 )
 
 const (
-	pluginsRoot   = "examples/plugins/system"
+	pluginsRoot   = "plugins/system"
 	stagedRoot    = "internal/server/sysplugins/embedded/system-plugins"
 	publisherName = "untrusted comment: Platypus system publisher"
 )

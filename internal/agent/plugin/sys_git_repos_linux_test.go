@@ -58,7 +58,7 @@ func collectAll(t *testing.T, reg *plugin.Registry, pluginID, method string, max
 // sourceManifest is a plugin's plugin.yaml in the repository.
 func sourceManifest(t *testing.T, crate string) *pluginbundle.Manifest {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "plugins", "system", crate, "plugin.yaml"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "plugins", "system", crate, "plugin.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

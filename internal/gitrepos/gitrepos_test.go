@@ -56,7 +56,7 @@ func TestItem(t *testing.T) {
 // Every flag of the collector is a trait or a problem here, and the other
 // way round.
 func TestSigns_AreThoseOfTheCollector(t *testing.T) {
-	src, err := os.ReadFile("../../examples/plugins/system/sys-git-repos-linux/src/repo.rs")
+	src, err := os.ReadFile("../../plugins/system/sys-git-repos-linux/src/repo.rs")
 	if err != nil {
 		t.Fatal(err)
 	}

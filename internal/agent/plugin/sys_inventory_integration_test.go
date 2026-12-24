@@ -34,7 +34,7 @@ func installStagedInventoryPlugin(
 }
 
 // installSourceInventoryPlugin installs the collector built from
-// examples/plugins/system/<crate>, so that a change is tested before it is
+// plugins/system/<crate>, so that a change is tested before it is
 // staged. It skips when there is no build; `task test -- go` makes it. It
 // grants fs.read only, see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
@@ -59,7 +59,7 @@ func addSourceInventoryPlugin(
 	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
+	src := filepath.Join("..", "..", "..", "plugins", "system", crate)
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d

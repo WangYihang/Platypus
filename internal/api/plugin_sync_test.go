@@ -547,7 +547,7 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 		}
 		// Bundles are signed by hand, after the source is merged; until then
 		// the hosts go without the plugin.
-		source := filepath.Join("..", "..", "examples", "plugins", "system", strings.TrimPrefix(id, "com.platypus."), "plugin.yaml")
+		source := filepath.Join("..", "..", "plugins", "system", strings.TrimPrefix(id, "com.platypus."), "plugin.yaml")
 		if _, err := os.Stat(source); err != nil {
 			t.Errorf("mandatory plugin %s is neither in the embedded system bundle nor in the source: %v", id, err)
 			continue
