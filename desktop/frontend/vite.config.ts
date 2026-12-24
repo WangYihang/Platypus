@@ -34,7 +34,6 @@ export default defineConfig(({ mode }) => {
         // carries has the version of the server.
         define: {
             __APP_VERSION__: JSON.stringify(process.env.REF_NAME ?? "dev"),
-            // Shown in Admin → Server; set in CI.
             __APP_COMMIT__: JSON.stringify(process.env.GIT_COMMIT ?? "dev"),
         },
     };
