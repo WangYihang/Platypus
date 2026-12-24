@@ -132,10 +132,8 @@ FIFO、套接字和设备会被拒绝，错误是 `not_regular_file`。
 设备来自它自己列出的主机磁盘。但**权限针对的是程序，不是参数**：`smartctl -s off` 会关闭磁盘的 SMART，
 另一些参数会启动检测或修改磁盘的设置。
 
-[Web 服务器](WEB_SERVERS.md)可选插件可以运行 `nginx` 和 `caddy`，并读取可能含有密码的 `/etc/nginx` 和 `/etc/caddy`。
-它只返回其中的名称、地址和路径。但这个权限也允许 `nginx -s stop`。
-
-[数据库](DATABASES.md)可选插件不使用 `exec`，它要求的是固定命令。
+[Web 服务器](WEB_SERVERS.md)可选插件读取可能含有密码的 `/etc/nginx` 和 `/etc/caddy`，只返回其中的名称、地址和路径。
+它和[数据库](DATABASES.md)可选插件都不使用 `exec`，它们要求的是固定命令。
 
 ## 固定命令（`commands`）
 

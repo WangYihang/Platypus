@@ -11,7 +11,7 @@
 
 ## 安装和使用
 
-服务器不自带这个插件。先[安装](USERS.md#安装到一个-agent)并授予 `exec` 和 `fs.read`，
+服务器不自带这个插件。先[安装](USERS.md#安装到一个-agent)并授予 `commands` 和 `fs.read`，
 然后打开主机的**插件**页面，点击**查看报告**。你需要 `rpc:invoke` 权限，agent 的版本也要与带有这个按钮的版本一致。
 
 读取大多数日志以及测试 Nginx 都需要 agent 以 root 运行。
@@ -55,5 +55,6 @@
 
 ## 它可以做什么
 
-`exec` 允许以**任意**参数运行 `nginx` 和 `caddy`。插件本身只运行
-`nginx -V`、`nginx -t -q`、`caddy version` 和 `caddy adapt`。参见[安全模型](SECURITY.md)。
+四条固定命令：`nginx -V`、`nginx -t -q`、`caddy version` 和 `caddy adapt`。对话框会显示它们，插件不能修改
+（[详情](SECURITY.md#固定命令commands)）。这些程序所在的目录必须只有 root 能修改；否则 agent 不会启动它们，说明里会写明。
+来自发布压缩包或 Docker 镜像的 Caddy 属于用户 1001：请执行 `chown root:root /usr/bin/caddy`。

@@ -9,30 +9,21 @@ use std::collections::BTreeSet;
 #[cfg(target_arch = "wasm32")]
 pub mod wasm;
 
-/// Runs a program of the manifest. A trait, so that tests can answer.
-pub trait Commands {
-    fn exec(&self, command: &str, args: &[&str]) -> Result<ExecOutput, HostError>;
-}
-
 /// Runs a command line of the manifest by its name. A trait, so that tests can
 /// answer.
 pub trait FixedCommands {
     fn command(&self, name: &str) -> Result<ExecOutput, HostError>;
 }
 
-/// run asks the first of the paths that exists.
-pub fn run(
-    commands: &dyn Commands,
-    paths: &[&str],
-    args: &[&str],
-) -> Result<ExecOutput, HostError> {
-    for path in paths {
-        match commands.exec(path, args) {
-            Err(HostError::NotFound) => {}
-            answer => return answer,
-        }
+/// not_run is why the agent did not start a command.
+pub fn not_run(e: &HostError) -> &'static str {
+    match e {
+        HostError::NotFound => "no_client",
+        HostError::OutOfScope => "not_granted",
+        HostError::Other(why) if why.contains("cannot_switch_user") => "needs_root",
+        HostError::Other(why) if why.contains("unsafe_program") => "unsafe_client",
+        _ => "no_answer",
     }
-    Err(HostError::NotFound)
 }
 
 /// now is the time in Unix seconds, or None: WebAssembly has no clock.
@@ -104,6 +95,27 @@ mod tests {
         assert_eq!(
             (percent(1, 3_000), percent(0, 0), percent(1, 2)),
             (0.03, 0.0, 50.0)
+        );
+    }
+
+    #[test]
+    fn says_why_a_command_did_not_run() {
+        let of = |raw: &str| not_run(&HostError::classify(raw));
+        assert_eq!(
+            [
+                of("/usr/bin/psql: psql: open psql: no such file or directory"),
+                of("capability_denied: commands"),
+                of("cannot_switch_user: the agent does not run as root"),
+                of("/usr/bin/psql: usr: unsafe_program: others than root may write there"),
+                of("command: fork/exec: input/output error"),
+            ],
+            [
+                "no_client",
+                "not_granted",
+                "needs_root",
+                "unsafe_client",
+                "no_answer"
+            ]
         );
     }
 }

@@ -7,20 +7,23 @@ use crate::summary::{words, Found, Server, Site};
 use collector::host::{ExecOutput, Host, HostError};
 use collector::sockets;
 use collector::text::clean;
-use report::{note, processes, run, Commands, Note};
+use report::{not_run, note, processes, FixedCommands, Note};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// The manifest allows any arguments; the plugin has only `-V` and `-t -q`.
-const PROGRAMS: [&str; 2] = ["/usr/sbin/nginx", "/usr/local/nginx/sbin/nginx"];
 const MAX_LOGS: usize = 50;
 
-pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
+pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
     let mut found = Found::default();
-    let about = match run(commands, &PROGRAMS, &["-V"]) {
+    found.server.server = "nginx";
+    found.server.running = processes(host).contains("nginx");
+    let about = match commands.command("nginx-version") {
         Err(HostError::NotFound) => return None,
+        // Without it nobody knows where the configuration is.
         Err(e) => {
-            found.notes.push(note("nginx -V", e.code()));
-            String::new()
+            found.server.configuration = "not_tested";
+            found.server.level = "warning";
+            found.notes.push(note("nginx", not_run(&e)));
+            return Some(found);
         }
         Ok(out) => out.stderr,
     };
@@ -50,12 +53,7 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
     certificates(&http, &dir, &mut found.certificates);
     found.logs = logs(&http, &built);
 
-    found.server = Server {
-        server: "nginx",
-        version: version(&about),
-        running: processes(host).contains("nginx"),
-        ..Default::default()
-    };
+    found.server.version = version(&about);
     let obstacle = match found.server.running {
         true => not_of_root(host, &files).or_else(|| would_change(host, &all(&tree), &built)),
         false => Some(note("nginx -t", "test_needs_nginx_running")),
@@ -70,11 +68,11 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
             };
             found.notes.push(why);
         }
-        None => match run(commands, &PROGRAMS, &["-t", "-q"]) {
+        None => match commands.command("nginx-test") {
             Ok(out) => judge(&out, &mut found.server),
             Err(e) => {
                 found.server.configuration = "not_tested";
-                found.notes.push(note("nginx -t", e.code()));
+                found.notes.push(note("nginx -t", not_run(&e)));
             }
         },
     }

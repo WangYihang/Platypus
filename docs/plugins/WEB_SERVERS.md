@@ -12,7 +12,7 @@ It changes nothing and stores nothing. It looks when you ask.
 ## Install and use
 
 The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
-`exec` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
+`commands` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
 permission `rpc:invoke`, and an agent of the same release as the button.
 
 The agent has to run as root to read most logs and to test Nginx.
@@ -57,5 +57,7 @@ Logs have to be in `/var/log` and be named `*.log`. Caddy writes an access log o
 
 ## What it may do
 
-`exec` allows the programs `nginx` and `caddy` with **any** arguments. The plugin itself runs only
-`nginx -V`, `nginx -t -q`, `caddy version` and `caddy adapt`. See [the security model](SECURITY.md).
+Four fixed commands: `nginx -V`, `nginx -t -q`, `caddy version` and `caddy adapt`. The dialog shows them, and the plugin
+cannot change them ([more](SECURITY.md#fixed-commands-commands)). The programs have to be in directories that only root can change;
+otherwise the agent does not start them, and the notes say that. Caddy from its release archive or Docker image
+belongs to the user 1001: `chown root:root /usr/bin/caddy`.

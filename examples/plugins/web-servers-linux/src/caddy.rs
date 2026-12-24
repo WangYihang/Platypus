@@ -2,42 +2,35 @@
 //! `caddy validate`, which creates logs and a certificate authority.
 
 use crate::logs::{Format, Log};
-use crate::summary::{words, Found, Server, Site};
+use crate::summary::{words, Found, Site};
 use collector::host::{read_file, stat_file, Host, HostError};
 use collector::text::clean;
-use report::{note, processes, read_note, run, Commands};
+use report::{not_run, note, processes, read_note, FixedCommands};
 use serde_json::Value;
 
-/// The manifest allows any arguments; the plugin has only those below.
-const PROGRAMS: [&str; 2] = ["/usr/bin/caddy", "/usr/local/bin/caddy"];
 const CADDYFILE: &str = "/etc/caddy/Caddyfile";
 const JSON: &str = "/etc/caddy/caddy.json";
 /// Where the packages keep the certificates that Caddy got by itself.
 const STORE: &str = "/var/lib/caddy/.local/share/caddy/certificates";
 
-pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
-    let version = match run(commands, &PROGRAMS, &["version"]) {
+pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
+    let mut found = Found::default();
+    found.server.server = "caddy";
+    found.server.running = processes(host).contains("caddy");
+    found.server.configuration = "not_tested";
+    found.server.level = "warning";
+    let version = match commands.command("caddy-version") {
         Err(HostError::NotFound) => return None,
-        answer => answer.map(|out| out.stdout).unwrap_or_default(),
+        Err(e) => {
+            found.notes.push(note("caddy", not_run(&e)));
+            return Some(found);
+        }
+        Ok(out) => out.stdout,
     };
-    let version = version
-        .split_whitespace()
-        .next()
-        .unwrap_or("")
-        .trim_start_matches('v');
-    let mut found = Found {
-        server: Server {
-            level: "ok",
-            server: "caddy",
-            version: clean(version, 32),
-            running: processes(host).contains("caddy"),
-            configuration: "not_tested",
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    if !found.server.running {
-        found.server.level = "warning";
+    let version = version.split_whitespace().next().unwrap_or("");
+    found.server.version = clean(version.trim_start_matches('v'), 32);
+    if found.server.running {
+        found.server.level = "ok";
     }
     let conf = configuration(host, commands, &mut found);
     sites(&conf, &mut found);
@@ -47,7 +40,7 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
 }
 
 /// configuration is the JSON, or null when there is none.
-fn configuration(host: &dyn Host, commands: &dyn Commands, found: &mut Found) -> Value {
+fn configuration(host: &dyn Host, commands: &dyn FixedCommands, found: &mut Found) -> Value {
     if matches!(host.stat(CADDYFILE), Err(HostError::NotFound)) {
         let json = stat_file(host, JSON).and_then(|s| read_file(host, JSON, s.size, 4 << 20));
         return match json {
@@ -62,7 +55,7 @@ fn configuration(host: &dyn Host, commands: &dyn Commands, found: &mut Found) ->
             }
         };
     }
-    match run(commands, &PROGRAMS, &["adapt", "--config", CADDYFILE]) {
+    match commands.command("caddy-adapt") {
         Ok(out) if out.exit_code == 0 => parsed(out.stdout.as_bytes(), CADDYFILE, found),
         Ok(out) => {
             (found.server.level, found.server.configuration) = ("critical", "invalid");
@@ -70,7 +63,8 @@ fn configuration(host: &dyn Host, commands: &dyn Commands, found: &mut Found) ->
             Value::Null
         }
         Err(e) => {
-            found.notes.push(note("caddy adapt", e.code()));
+            found.server.level = "warning";
+            found.notes.push(note("caddy adapt", not_run(&e)));
             Value::Null
         }
     }
@@ -202,13 +196,13 @@ mod tests {
 
     struct Caddy(i32, &'static str);
 
-    impl Commands for Caddy {
-        fn exec(&self, _: &str, args: &[&str]) -> Result<ExecOutput, HostError> {
-            let (stdout, stderr, exit_code) = match args {
-                ["version"] => ("v2.10.2 h1:x=\n", "", 0),
-                ["adapt", "--config", CADDYFILE] if self.0 == 0 => (self.1, "", 0),
-                ["adapt", "--config", CADDYFILE] => ("", self.1, self.0),
-                _ => panic!("{args:?}"),
+    impl FixedCommands for Caddy {
+        fn command(&self, name: &str) -> Result<ExecOutput, HostError> {
+            let (stdout, stderr, exit_code) = match name {
+                "caddy-version" => ("v2.10.2 h1:x=\n", "", 0),
+                "caddy-adapt" if self.0 == 0 => (self.1, "", 0),
+                "caddy-adapt" => ("", self.1, self.0),
+                _ => panic!("{name}"),
             };
             Ok(ExecOutput {
                 stdout: stdout.into(),

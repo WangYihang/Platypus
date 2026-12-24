@@ -28,14 +28,29 @@ rpc:
   - name: report
 
 capabilities:
-  exec:
-    # The permission is for the program with any arguments. The plugin has
-    # `nginx -V`, `nginx -t -q`, `caddy version` and `caddy adapt`.
-    commands:
-      - /usr/sbin/nginx
-      - /usr/local/nginx/sbin/nginx
-      - /usr/bin/caddy
-      - /usr/local/bin/caddy
+  commands:
+    # As the user of the agent. `nginx -t` creates what is missing, so the
+    # plugin first looks whether anything is.
+    - name: nginx-version
+      program: [/usr/sbin/nginx, /usr/local/nginx/sbin/nginx]
+      args: ["-V"]
+      timeout_seconds: 8
+      max_output_kb: 64
+    - name: nginx-test
+      program: [/usr/sbin/nginx, /usr/local/nginx/sbin/nginx]
+      args: ["-t", "-q"]
+      timeout_seconds: 8
+      max_output_kb: 256
+    - name: caddy-version
+      program: [/usr/bin/caddy, /usr/local/bin/caddy]
+      args: ["version"]
+      timeout_seconds: 8
+      max_output_kb: 64
+    - name: caddy-adapt
+      program: [/usr/bin/caddy, /usr/local/bin/caddy]
+      args: ["adapt", "--config", /etc/caddy/Caddyfile]
+      timeout_seconds: 8
+      max_output_kb: 4096
   fs.read:
     paths:
       # The time, which ports are open, and whether the servers run.
@@ -69,7 +84,7 @@ capabilities:
       - /var/log/**/*.log.1
 
 requires_features:
-  - exec_max_output
+  - fixed_commands
 
 resources:
   max_memory_mb: 64

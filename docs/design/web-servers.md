@@ -44,7 +44,7 @@ So:
 |---|---|
 | `nginx -t` only when it changes nothing | After a change that adds a log or a port the answer is *not tested*, until nginx was reloaded |
 | No test if others than root may change the configuration | *Not tested* where a deploy user owns `conf.d` |
-| The permission `exec` is for the program with any arguments, as with `smartctl` | It would allow `nginx -s stop`. The plugin has fixed arguments |
+| [Fixed commands](fixed-commands.md), not `exec`, which would allow `nginx -s stop` | Agents of this release only. A program that others than root may change is not started |
 | `/etc/nginx` is read whole, and certificates below `/etc` by their usual names | Keys may lie beside them. Only blocks of certificates are decoded, nothing of them is returned |
 | Access logs under `/var/log` only, `*.log` and `*.log.1` | Others are named with *outside the plugin's read scope* |
 | No Apache, no `stream` of nginx, no configuration of Caddy that came over its API | They are missing on the page, and the guide says so |

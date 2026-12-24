@@ -25,7 +25,7 @@ stream { server { listen 5432; } }
 const LISTEN: &str = "  0: 00000000:0050 00000000:0000 0A 0:0 0:0 0 0 0 1\n  1: 00000000:01BB 00000000:0000 0A 0:0 0:0 0 0 0 2\n  \
     2: 00000000:1538 00000000:0000 0A 0:0 0:0 0 0 0 3\n";
 
-/// A program that says what it was given and keeps the arguments.
+/// A program that keeps which commands were asked.
 struct Program {
     test: ExecOutput,
     asked: RefCell<Vec<String>>,
@@ -45,15 +45,15 @@ impl Program {
     }
 }
 
-impl Commands for Program {
-    fn exec(&self, command: &str, args: &[&str]) -> Result<ExecOutput, HostError> {
-        self.asked.borrow_mut().push(args.join(" "));
-        match (command, args) {
-            ("/usr/sbin/nginx", ["-V"]) => Ok(ExecOutput {
+impl FixedCommands for Program {
+    fn command(&self, name: &str) -> Result<ExecOutput, HostError> {
+        self.asked.borrow_mut().push(name.into());
+        match name {
+            "nginx-version" => Ok(ExecOutput {
                 stderr: ABOUT.into(),
                 ..Default::default()
             }),
-            ("/usr/sbin/nginx", ["-t", "-q"]) => Ok(self.test.clone()),
+            "nginx-test" => Ok(self.test.clone()),
             _ => Err(HostError::NotFound),
         }
     }
@@ -176,7 +176,7 @@ fn does_not_test_what_others_than_root_may_change() {
             "{:?}",
             found.notes
         );
-        assert_eq!(*program.asked.borrow(), ["-V"]);
+        assert_eq!(*program.asked.borrow(), ["nginx-version"]);
     }
 }
 
@@ -223,7 +223,7 @@ fn does_not_run_a_test_that_would_change_something() {
             "{why}: {:?}",
             found.notes
         );
-        assert_eq!(*program.asked.borrow(), ["-V"]);
+        assert_eq!(*program.asked.borrow(), ["nginx-version"]);
     }
 }
 

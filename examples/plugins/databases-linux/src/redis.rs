@@ -1,8 +1,8 @@
 //! Redis and Valkey: `INFO` on the usual port, where no password is set.
 
-use crate::summary::{delayed, not_run, server, Replication, Summary};
+use crate::summary::{delayed, server, Replication, Summary};
 use collector::text::clean;
-use report::{note, FixedCommands};
+use report::{not_run, note, FixedCommands};
 use std::collections::HashMap;
 
 /// The command in the manifest names it.

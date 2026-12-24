@@ -5,7 +5,7 @@ use crate::logs::{self, Log, Requests};
 use crate::{caddy, nginx};
 use collector::host::Host;
 use collector::text::clean;
-use report::{note, now, Commands, Note};
+use report::{note, now, FixedCommands, Note};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -61,7 +61,7 @@ pub struct Summary {
     pub notes: Vec<Note>,
 }
 
-pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
+pub fn summary(host: &dyn Host, commands: &dyn FixedCommands) -> Summary {
     let mut out = Summary::default();
     let now = now(host).unwrap_or_default();
     let mut budget = logs::TOTAL;
@@ -70,7 +70,10 @@ pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
         .flatten()
     {
         let server = found.server.server;
-        out.servers.push(found.server);
+        // One that did not start and does not run may not be there at all.
+        if found.server.running || !found.server.version.is_empty() {
+            out.servers.push(found.server);
+        }
         out.sites.extend(found.sites);
         out.notes.extend(found.notes);
         for (file, names) in found.certificates {
@@ -91,7 +94,7 @@ pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
             }
         }
     }
-    if out.servers.is_empty() {
+    if out.servers.is_empty() && out.notes.is_empty() {
         out.notes.push(note("nginx, caddy", "none_found"));
     }
     out.certificates.sort_by_key(|c| c.ends_unix);
@@ -112,4 +115,40 @@ pub fn words<'a>(from: impl Iterator<Item = &'a str>) -> Vec<String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use collector::fake::FakeHost;
+    use collector::host::{ExecOutput, HostError};
+
+    struct Refused(&'static str);
+
+    impl FixedCommands for Refused {
+        fn command(&self, _: &str) -> Result<ExecOutput, HostError> {
+            Err(HostError::classify(self.0))
+        }
+    }
+
+    #[test]
+    fn a_program_that_was_not_started_is_named_once_and_nothing_is_guessed() {
+        let host = FakeHost::new(|_| true).file("/proc/7/comm", "nginx\n");
+        let of = |why| {
+            let out = summary(&host, &Refused(why));
+            let servers: Vec<_> = out.servers.iter().map(|s| (s.server, s.level)).collect();
+            (servers, out.notes)
+        };
+        let unsafe_ = ["nginx", "caddy"]
+            .map(|p| note(p, "unsafe_client"))
+            .to_vec();
+        assert_eq!(
+            of("unsafe_program: x"),
+            (vec![("nginx", "warning")], unsafe_)
+        );
+        assert_eq!(
+            of("no such file"),
+            (vec![], vec![note("nginx, caddy", "none_found")])
+        );
+    }
 }

@@ -2,9 +2,9 @@
 //! the name of the system user (`auth_socket`, `unix_socket`). The questions are
 //! in plugin.yaml.
 
-use crate::summary::{delayed, not_run, server, Replication, Summary};
+use crate::summary::{delayed, server, Replication, Summary};
 use collector::text::clean;
-use report::{note, FixedCommands};
+use report::{not_run, note, FixedCommands};
 use std::collections::HashMap;
 
 pub fn ask(commands: &dyn FixedCommands, out: &mut Summary) {

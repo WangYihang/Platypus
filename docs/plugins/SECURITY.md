@@ -206,11 +206,9 @@ from its own list of the host's disks, but **the permission covers the program,
 not its arguments**: `smartctl -s off` would switch SMART off in a disk, and
 others start a test or change its settings.
 
-The optional plugin for [web servers](WEB_SERVERS.md) may run `nginx` and `caddy`, and reads
+The optional plugin for [web servers](WEB_SERVERS.md) reads
 `/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
-them. The permission would allow `nginx -s stop`.
-
-The optional plugin for [databases](DATABASES.md) has no `exec`: it asks for fixed commands.
+them. It and the one for [databases](DATABASES.md) have no `exec`: they ask for fixed commands.
 
 ## Fixed commands (`commands`)
 

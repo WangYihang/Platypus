@@ -1,10 +1,10 @@
 //! PostgreSQL: one question over each socket, as the system user postgres,
 //! which PostgreSQL lets in by itself (`peer`). The question is in plugin.yaml.
 
-use crate::summary::{delayed, not_run, server, Replication, Summary};
+use crate::summary::{delayed, server, Replication, Summary};
 use collector::host::Host;
 use collector::text::clean;
-use report::{note, FixedCommands};
+use report::{not_run, note, FixedCommands};
 use serde::Deserialize;
 
 const NAME: &str = "postgresql";
