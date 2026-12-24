@@ -301,6 +301,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   caller's own right again with the write.
 - (access) A sign-in, and a change of one's own password, count only while the password they
   were checked with is still the present one.
+- (plugins) **On RHEL 8 and its relatives, such as Rocky Linux 8, the newest SSH logins
+  were missing** once the journal had more than 1000 entries of sshd, sudo and su: their
+  journalctl (systemd 239) leaves them out. `sys-logins-linux` 1.1.2 reads them. The same
+  for `reverse` in `sys-journald-linux` 1.1.1; the web UI does not use it.
 - (ui) On a host's page, the tabs Groups, Sudoers, fstab and Upgradable no longer show the
   rows of another tab.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It

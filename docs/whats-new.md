@@ -57,6 +57,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 - When a system was installed again, Platypus
   [recognises the machine by its hardware](agent-link.md#how-a-machine-is-recognised) and
   offers to replace the old host (updated agent).
+- On RHEL 8 and its relatives, such as Rocky Linux 8, the newest SSH logins could be
+  missing. Now they are there.
 
 ### Alerts
 
