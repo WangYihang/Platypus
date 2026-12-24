@@ -354,7 +354,7 @@
         "sys-hardware": "硬件",
         "sys-home-proof": "主目录证明",
         "sys-info": "系统信息",
-        "sys-journald": "journald 日志",
+        "sys-journald": "systemd 日志",
         "sys-log": "系统日志",
         "sys-logins": "登录记录",
         "sys-mounts": "挂载点",
