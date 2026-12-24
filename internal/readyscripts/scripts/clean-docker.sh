@@ -25,6 +25,7 @@ for id in $(docker images -q --no-trunc -f dangling=true | sort -u); do
 	case $used in *"$id"*) ;; *) images="$images $id" ;; esac
 done
 
+echo "With a container goes what it wrote outside its volumes."
 echo "Containers that stopped more than $DAYS days ago:"
 for id in $old; do docker inspect -f '  {{.Name}}  ({{.Config.Image}})' "$id"; done
 echo "Images without a name that no other container uses:"

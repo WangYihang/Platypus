@@ -28,7 +28,10 @@ elif command -v apk >/dev/null 2>&1; then
 elif command -v zypper >/dev/null 2>&1; then
 	zypper --quiet --non-interactive install --no-recommends $missing
 elif command -v pacman >/dev/null 2>&1; then
-	pacman -Sy --needed --noconfirm $missing
+	pacman -S --needed --noconfirm $missing || {
+		echo "The package lists of this host may be missing or old. Update it first with pacman -Syu, then run this again." >&2
+		exit 1
+	}
 else
 	echo "This host has none of apt, dnf, apk, zypper and pacman." >&2
 	exit 1

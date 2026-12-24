@@ -40,7 +40,7 @@ to change and run. An upgrade of the server does not change copies.
 - Each says what it changes and on which systems it was tried. They were tried as root in containers.
 - **What deletes only shows it at first.** Run it, read the output, then change
   `DELETE=no` to `DELETE=yes` in its first lines.
-- What can be set is in the first lines as well, for example the days or the size.
+- What can be set is in the first lines as well, for example the days, the size or a mirror to install Docker from.
 - They need only `sh`. On a system that a script does not know, it changes nothing and fails.
 
 ## Run it

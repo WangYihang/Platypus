@@ -54,8 +54,8 @@
             "zh": "清理 Docker"
         },
         "about": {
-            "en": "Shows containers that stopped more than 7 days ago and images without a name. With DELETE=yes it deletes them, and build cache unused for as long. Volumes always stay.",
-            "zh": "显示停止超过 7 天的容器和没有名称的镜像。改成 DELETE=yes 后会删除它们，以及同样久未使用的构建缓存。卷始终保留。"
+            "en": "Shows containers that stopped more than 7 days ago and images without a name. With DELETE=yes it deletes them, with what the containers wrote outside volumes, and build cache unused for as long. Volumes always stay.",
+            "zh": "显示停止超过 7 天的容器和没有名称的镜像。改成 DELETE=yes 后会删除它们（包括容器写在卷以外的内容），以及同样久未使用的构建缓存。卷始终保留。"
         },
         "systems": ["Debian 12", "Debian 13", "Ubuntu 22.04", "Ubuntu 24.04", "Ubuntu 26.04", "Rocky Linux 9", "Rocky Linux 10", "AlmaLinux 9", "Fedora 43", "Fedora 44", "Alpine Linux 3.23", "Arch Linux", "openSUSE Leap 15.6", "openSUSE Leap 16.0"]
     },
@@ -78,8 +78,8 @@
             "zh": "安装 Docker"
         },
         "about": {
-            "en": "Installs Docker with Compose and starts it, also after a restart of the host. Debian, Ubuntu, Fedora and Red Hat get it from download.docker.com, whose package source is added. A host that has Docker stays as it is.",
-            "zh": "安装 Docker 和 Compose 并启动，主机重启后也会自动启动。Debian、Ubuntu、Fedora 和 Red Hat 系列会添加 download.docker.com 软件源并从那里安装。已有 Docker 的主机不做修改。"
+            "en": "Installs Docker with Compose and starts it, also after a restart of the host. Debian, Ubuntu, Fedora and Red Hat get it from download.docker.com, or a mirror that you set, whose package source is added. A host that has Docker stays as it is.",
+            "zh": "安装 Docker 和 Compose 并启动，主机重启后也会自动启动。Debian、Ubuntu、Fedora 和 Red Hat 系列会添加 download.docker.com 软件源并从那里安装，也可以改用镜像站。已有 Docker 的主机不做修改。"
         },
         "systems": ["Debian 12", "Debian 13", "Ubuntu 22.04", "Ubuntu 24.04", "Ubuntu 26.04", "Rocky Linux 9", "Rocky Linux 10", "AlmaLinux 9", "Fedora 43", "Fedora 44", "Alpine Linux 3.23", "Arch Linux", "openSUSE Leap 15.6", "openSUSE Leap 16.0"]
     },
