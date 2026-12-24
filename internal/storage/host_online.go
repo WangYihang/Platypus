@@ -44,7 +44,7 @@ func (r *HostRepo) CountByProject(ctx context.Context, projectIDs []string, onli
 		return nil, nil
 	}
 	in, ids := inList(projectIDs)
-	//nolint:gosec // G202: constant fragments, values bound
+	//nolint:gosec // G202: placeholders only
 	rows, err := r.db.QueryContext(ctx, `SELECT p.id, COUNT(h.id), COALESCE(SUM(CASE WHEN `+hostOnlineSQL("h")+` THEN 1 ELSE 0 END), 0)
 		FROM projects p LEFT JOIN hosts h ON h.project_id = p.id AND h.archived_at IS NULL AND h.approval_status = 'approved'
 		WHERE p.id IN (`+in+`) GROUP BY p.id`, append([]any{onlineAfter.UTC()}, ids...)...)

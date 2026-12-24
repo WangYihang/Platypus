@@ -120,6 +120,5 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - **完整构建**（在源码目录里运行 `scripts/task build:full`）：网页界面、agent，以及地理位置数据库
   （需要先运行 `scripts/task data -- v6`）都打包进服务端，运行时完全不需要网络。它会先构建界面和一份
   签名的开发版 agent（需要 Node、`goreleaser` 和 `openssl`），体积很大：约 650 MB，因为包含所有平台的
-  agent。在还没有任何发布版本时，也可以用这种方式得到单个文件：`./build/platypus-server-full`，
-  然后从第 2 步继续。
+  agent。运行 `./build/platypus-server-full`，然后从第 2 步继续。
 - **从源码构建**：运行 `scripts/task build`，见 README。

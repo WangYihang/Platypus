@@ -129,6 +129,8 @@ type Service struct {
 	// the Web UI without a server restart. When nil, falls back to
 	// the DefaultEnrollmentTokenTTL constant.
 	settings SettingsProvider
+	// firstRefusal is optional, see WithFirstRefusal.
+	firstRefusal func(kind, ip string) bool
 
 	mu        sync.Mutex
 	givenBack map[string]*givenBack // by token
@@ -185,6 +187,13 @@ func (s *Service) WithPKI(p PKIIssuer) *Service {
 // lookups on mint. Idempotent.
 func (s *Service) WithSettings(sp SettingsProvider) *Service {
 	s.settings = sp
+	return s
+}
+
+// WithFirstRefusal records a refused install link only when first says that the
+// address was not refused in the same way for a while. nil records all.
+func (s *Service) WithFirstRefusal(first func(kind, ip string) bool) *Service {
+	s.firstRefusal = first
 	return s
 }
 

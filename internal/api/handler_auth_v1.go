@@ -34,7 +34,7 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
 		Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
-		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
+		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)}, FirstRefusal: FirstRefusal(),
 	}
 	if verifier != nil {
 		deps.Hooks.UserChanged = verifier.InvalidateUser

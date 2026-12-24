@@ -149,7 +149,6 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
   databases are embedded in the server, so it needs no network at all.
   It builds the UI and a signed dev agent release first (needs Node,
   `goreleaser` and `openssl`), and it is large
-  (about 650 MB: agents for every platform are inside). This is also
-  the way to run a single file before any release exists:
-  `./build/platypus-server-full`, then continue at step 2.
+  (about 650 MB: agents for every platform are inside). Run
+  `./build/platypus-server-full` and continue at step 2.
 - **From source**: `scripts/task build`, see the README.

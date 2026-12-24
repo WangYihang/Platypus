@@ -260,6 +260,16 @@ func (p *packer) keys(l layout, kek string) error {
 	return nil
 }
 
+// keepsOut reports whether rel, a path in the data directory, is not among the
+// files of a backup.
+func (l layout) keepsOut(rel string, leftOut []string) bool {
+	if slices.Contains(leftOut, filepath.ToSlash(rel)) {
+		return true
+	}
+	top := !strings.ContainsRune(rel, filepath.Separator)
+	return top && (l.own(rel) || slices.Contains(keyFiles, rel))
+}
+
 // dataDir adds the files under root, the data directory without links.
 func (p *packer) dataDir(l layout, root string, leftOut []string) error {
 	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -267,8 +277,7 @@ func (p *packer) dataDir(l layout, root string, leftOut []string) error {
 		if relErr != nil || rel == "." {
 			return errors.Join(err, relErr)
 		}
-		top := !strings.ContainsRune(rel, filepath.Separator)
-		if slices.Contains(leftOut, filepath.ToSlash(rel)) || top && (l.own(rel) || slices.Contains(keyFiles, rel)) {
+		if l.keepsOut(rel, leftOut) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}

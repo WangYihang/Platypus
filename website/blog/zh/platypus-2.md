@@ -45,8 +45,9 @@ Linux 主机还有一份[资产清单](../../../docs/host-inventory.md)，包括
 - 读取主机上的文件现在需要 Operator（操作员）角色，Viewer（只读）不行了。
 - 自己写的插件要重新签名，在升级服务端之前做。
 - 不再提供 MIPS 和 32 位 FreeBSD 的新版 agent，已经装好的可以继续运行。
+- 使用访问令牌的脚本不能再修改令牌所有者的账号，例如密码。新密码至少要有 8 个字符。
 
-升级步骤见[升级指南](../../../docs/upgrading.md)，更多变化见[这份列表](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/zh/whats-new.md#升级之前)。
+升级步骤见[升级指南](../../../docs/upgrading.md)。如果你用的是 v2.0.0-rc.2 或 v2.0.0-rc.3，变化会少一些。从各个版本升级分别要注意什么，见[新版本有什么变化](../../../docs/whats-new.md#before-you-upgrade)。
 
 ## 还没有的功能和没测过的地方
 
@@ -56,6 +57,8 @@ Linux 主机还有一份[资产清单](../../../docs/host-inventory.md)，包括
 - 各个 Linux 发行版是在容器里测的，没有测服务、系统日志和重启。
 - 磁盘健康检查还没有在物理磁盘上试过。
 - 服务端最多用 1,000 台模拟主机测过性能，5,000 台没有测过。
+- 桌面客户端还没有提供下载。可以用网页界面，或者用源代码[自己构建](../../../README.md#build-the-desktop-app)。
+- [Python 客户端](../../../sdk/python/README.md)从 v2.1.0 开始发布到 PyPI，到那时调用方式还会改变。
 
 每个系统上测过哪些功能，见[兼容性页面](/platforms/)。
 
