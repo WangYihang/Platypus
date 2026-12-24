@@ -1,6 +1,6 @@
 # What is new since 2.0.0-rc.1
 
-What the next release has and v2.0.0-rc.1 does not. This page is the overview;
+What v2.0.0-rc.2 has and v2.0.0-rc.1 does not. This page is the overview;
 every change, with its routes and settings, is in the
 [changelog](../CHANGELOG.md).
 

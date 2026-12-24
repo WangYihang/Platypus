@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.0.0-rc.2
+    slug: v2.0.0-rc.2
     en:
       new:
         - "The server records the CPU, memory, disk and network use of each host once a minute, and shows it on the page of the host."

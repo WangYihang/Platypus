@@ -3,7 +3,7 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
-## Unreleased
+## v2.0.0-rc.2 (2026-12-24)
 
 What to do before you upgrade, and what is new, in short:
 [docs/whats-new.md](docs/whats-new.md). Here is every change.

@@ -11,7 +11,7 @@ and the ways with Docker and Helm.
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
-This gives you 2.0.0-rc.1, which is a test version: try it on a private
+This gives you 2.0.0-rc.2, which is a test version: try it on a private
 network and keep it off the open internet.
 
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
@@ -20,7 +20,7 @@ release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
 on that file against the project's key, then installs it to
 `/usr/local/bin`. Without OpenSSL 3 (macOS has LibreSSL) it installs and
 ends with a warning; `PLATYPUS_REQUIRE_SIGNATURE=1` makes it refuse
-instead. Set `PLATYPUS_VERSION=v2.0.0-rc.1` for a given release, and for
+instead. Set `PLATYPUS_VERSION=v2.0.0-rc.2` for a given release, and for
 a fork's releases `PLATYPUS_REPO` and its `PLATYPUS_RELEASE_PUBKEY`.
 
 Or download it yourself from the
