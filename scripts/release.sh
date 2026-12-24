@@ -18,10 +18,12 @@
 #   4. verifies the signed assets in dist/
 #   5. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
 #      (and :latest unless VERSION is a pre-release), docker buildx --push
-#   6. pushes the chart to oci://ghcr.io/wangyihang/charts
-#   7. makes the GitHub Release public
+#   6. adds release.json to the draft: the digests of the images, the schema and
+#      the oldest secure version (scripts/secure-from), signed
+#   7. pushes the chart to oci://ghcr.io/wangyihang/charts
+#   8. makes the GitHub Release public
 #
-# When a step fails, run the same command again: until step 7 everything is
+# When a step fails, run the same command again: until step 8 everything is
 # replaced, after it the script refuses.
 #
 # Snapshot: the same steps with a throwaway signing key under
@@ -132,6 +134,20 @@ trap cleanup EXIT
 
 if [ "$snapshot" = 1 ]; then preflight_snapshot; else preflight_publish; fi
 
+# describe [images]: release.json in build/release/, signed.
+SECURE_FROM=scripts/secure-from
+mkdir -p build/release
+if [[ "$VERSION" == v0.0.0-* ]]; then
+  SECURE_FROM=build/release/secure-from
+  echo "$VERSION" >"$SECURE_FROM"
+fi
+describe() {
+  go run ./scripts/release_tool describe -secret "$RELEASE_SIGNING_KEY" -version "$VERSION" \
+    -secure-from "$SECURE_FROM" -dir build/release -images "${1:-}"
+}
+# Now, and not after an hour, if something in it is wrong.
+describe || die "release.json cannot be made; see scripts/secure-from"
+
 RELEASE_PUBKEY_B64="$(tr -d '\n' <"$PUB_FILE")"
 # Pin the tag goreleaser uses: other tags in the clone (e.g. archive/*)
 # are not valid versions and must not be picked by `git describe`.
@@ -181,6 +197,7 @@ build_images() {
     fi
     local args=(
       --target "$target"
+      --metadata-file "build/release/image-$target.json"
       --build-arg "VERSION=$VERSION"
       --build-arg "COMMIT=$commit"
       --build-arg "DATE=$date"
@@ -200,17 +217,24 @@ build_images() {
   done
 }
 
+IMAGES=
 if [ "${SKIP_IMAGES:-0}" = 1 ]; then
   step "images skipped (SKIP_IMAGES=1)"
 else
   need docker 'https://docs.docker.com/get-docker/'
   step "images $IMAGE_REPO/platypus-{server,agent}:$VERSION_TAG$([ "$snapshot" = 1 ] && echo ' (local platform, not pushed)')"
   VERSION="$VERSION_TAG" build_images
+  IMAGES=server=build/release/image-server.json,agent=build/release/image-agent.json
 fi
+
+step "release.json"
+describe "$IMAGES"
+cat build/release/release.json
 
 if [ "$snapshot" = 1 ]; then
   step "snapshot $VERSION done: assets in dist/, chart and release notes in build/release/, nothing published"
 else
+  gh release upload "$VERSION" --repo "$REPO" --clobber build/release/release.json build/release/release.json.sig
   step "push $CHART"
   helm push "$CHART" "$CHART_REPO"
   step "publish the GitHub Release"

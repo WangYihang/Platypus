@@ -15,7 +15,7 @@ explains what stands behind it.
 
 | Where | What |
 | --- | --- |
-| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
+| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release.json` + `release.json.sig`, what a server reads before an upgrade: the digests of the images, the database schema, and the oldest version without a known security problem; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
 | `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
 | `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
@@ -113,13 +113,15 @@ accept manifests signed with the key they were built with.
 5. builds and pushes the server and agent images for linux/amd64 and
    linux/arm64 with `docker buildx`, tagged `VERSION` (plus `latest`
    for a final release);
-6. pushes the chart;
-7. makes the GitHub Release public. That starts `desktop.yaml`, if Actions runs.
+6. writes and signs `release.json` with the digests of these images
+   (`scripts/release_tool describe`), and adds it to the draft;
+7. pushes the chart;
+8. makes the GitHub Release public. That starts `desktop.yaml`, if Actions runs.
 
-When a step fails, fix the cause and run the same command again. Until step 7
+When a step fails, fix the cause and run the same command again. Until step 8
 it replaces what the attempt before has left: the draft, the images and the
-chart. After step 7 it refuses, as people may have downloaded the files. The
-images and the chart are on `ghcr.io` for everybody from steps 5 and 6 on, though
+chart. After step 8 it refuses, as people may have downloaded the files. The
+images and the chart are on `ghcr.io` for everybody from steps 5 and 7 on, though
 nothing names them yet.
 
 The version is named in many files: Compose files, chart, kustomize base,
