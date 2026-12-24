@@ -15,14 +15,16 @@ import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
 
-// Each with the point that matters in it, in % from the left and the top, and how far to go up to it.
+// Each with how near to go up to it, and what then shows of it: from x on, in %
+// of the way to the right (`narrow` on a phone, where less of it fits), and
+// below the topmost `top` %. So the edges are between the lines of text.
 const screens = [
-  { name: "project-overview", x: 0, y: 56, zoom: 1.25 },
-  { name: "hosts-globe", x: 100, y: 67, zoom: 1.21 },
-  { name: "host-terminal", x: 0, y: 100, zoom: 1.28 },
-  { name: "host-ssh", x: 97, y: 67, zoom: 1.2 },
-  { name: "host-usage", x: 98, y: 70, zoom: 1.2 },
-  { name: "bulk-task", x: 0, y: 67, zoom: 1.2 },
+  { name: "project-overview", x: 0, top: 13, zoom: 1.25 },
+  { name: "hosts-globe", x: 100, narrow: 54, top: 12.6, zoom: 1.22 },
+  { name: "host-terminal", x: 0, top: 27, zoom: 1.37 },
+  { name: "host-ssh", x: 97, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "host-usage", x: 98, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "bulk-task", x: 0, top: 12.6, zoom: 1.2 },
 ];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();

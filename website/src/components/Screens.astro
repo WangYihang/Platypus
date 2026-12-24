@@ -8,7 +8,7 @@ import type { ImageMetadata } from "astro";
 import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Picture { src: ImageMetadata; x: number; y: number; zoom: number }
+interface Picture { src: ImageMetadata; x: number; narrow?: number; top: number; zoom: number }
 interface Props { t: Words<"landing">["screens"]; pictures: Picture[]; all: string }
 const { t, pictures, all } = Astro.props;
 const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "${x.h}"`) }));
@@ -24,7 +24,7 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     {items.map((x, i) => (
       <div class="part" data-on={i === 0 ? "" : undefined}>
         <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p set:html={x.p} /></div>
-        <div class="pin"><div class="frame" style={`--x: ${x.x}%; --y: ${x.y}%; --zoom: ${x.zoom}`}>
+        <div class="pin"><div class="frame" style={`--x: ${x.x}%; --narrow: ${x.narrow ?? x.x}%; --top: ${x.top}%; --zoom: ${x.zoom}`}>
           <Image src={x.src} alt={x.alt} widths={[700, 1200, 1800, 2400, 2880]} sizes="(max-width: 900px) 100vw, (max-width: 1500px) 80vw, 1400px" />
         </div></div>
       </div>
@@ -74,26 +74,27 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
   nav { display: none; }
   .part { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 16px 56px; align-items: center; }
   .part + .part { margin-top: 72px; }
-  .text { display: grid; gap: 14px; scroll-margin-top: 240px; }
+  .text { display: grid; gap: 14px; scroll-margin-top: calc(min(100vh - 150px, 570px) / 2 - 65px); }
   strong { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
   .text p { font-size: 18px; line-height: 1.65; color: var(--color-text-secondary); text-wrap: pretty; }
-  .frame { position: relative; overflow: hidden; aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
+  .frame { position: relative; isolation: isolate; overflow: hidden; max-width: max(320px, (100vh - 150px) * 1.6); aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
   .frame::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--color-border); border-radius: inherit; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) var(--y); transform-origin: var(--x) var(--y); }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) 0; transform-origin: var(--x) calc(var(--top) / (1 - 1 / var(--zoom))); }
   .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
   .below p { font-size: 13px; }
   @media (max-width: 1240px) { .screens { padding-right: 24px; } .part { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } }
 
   /* Each text has a row of --step, and all pictures lie in one cell beside all
      the rows, where they stay at the middle of the window. */
-  @media (scripting: enabled) and (min-width: 901px) and (min-height: 560px) {
-    .screens { --ease: cubic-bezier(0.3, 0, 0.1, 1); --step: 66svh; --top: calc((98px + 100svh - var(--step)) / 2); }
+  @media (scripting: enabled) and (min-width: 901px) and (min-height: 580px) {
+    .screens { --ease: cubic-bezier(0.3, 0, 0.1, 1); --window: 100vh; --step: calc(0.66 * var(--window)); --pin: calc((98px + var(--window) - var(--step)) / 2); }
+    @supports (height: 1svh) { .screens { --window: 100svh; } }
     .story { display: grid; grid-template-columns: 312px minmax(0, 1160px); grid-template-rows: repeat(var(--count), var(--step)); column-gap: 56px; }
     .part { display: contents; }
-    .text { grid-area: var(--row) / 1; align-content: center; scroll-margin-top: calc(var(--top) - 120px); opacity: 0.22; transition: opacity 0.4s; }
+    .text { grid-area: var(--row) / 1; align-content: center; scroll-margin-top: calc(var(--pin) - 120px); opacity: 0.22; transition: opacity 0.4s; }
     .text[data-on] { opacity: 1; }
-    .pin, nav { grid-area: 1 / 2 / -1 / 2; position: sticky; top: var(--top); height: var(--step); display: grid; align-content: center; }
-    .frame { width: min(100%, var(--step) * 1.6); }
+    .pin, nav { grid-area: 1 / 2 / -1 / 2; position: sticky; top: var(--pin); height: var(--step); display: grid; align-content: center; }
+    .frame { width: min(100%, var(--step) * 1.6); max-width: none; }
     /* The new picture fades in over the old one, which goes when it is covered. */
     .pin { opacity: 0; visibility: hidden; transition: opacity 0s 0.45s, visibility 0s 0.45s; }
     [data-on] > .pin { z-index: 1; opacity: 1; visibility: visible; transition: opacity 0.45s ease-out, visibility 0s; }
@@ -117,18 +118,18 @@ const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "
     svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
     .below { margin-top: 72px; padding-left: 368px; }
   }
-  @media (scripting: enabled) and (min-width: 901px) and (max-width: 1240px) and (min-height: 560px) { .story { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } strong { font-size: 34px; } .below { padding-left: 304px; } }
-  @media (max-width: 900px) {
+  @media (scripting: enabled) and (min-width: 901px) and (max-width: 1240px) and (min-height: 580px) { .story { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } strong { font-size: 34px; } .below { padding-left: 304px; } }
+  @media (max-width: 700px), (max-width: 900px) and (orientation: portrait) {
     .part { grid-template-columns: minmax(0, 1fr); }
     .part + .part { margin-top: 56px; }
     .pin { order: -1; }
-    .frame { aspect-ratio: 4 / 3; }
-    /* Narrower, so nearer to the left, where the text begins. */
-    img { object-position: min(var(--x), 50%) var(--y); transform-origin: min(var(--x), 50%) var(--y); transform: scale(1.3); }
-    .text { gap: 6px; scroll-margin-top: calc(75vw + 8px); }
+    .frame { max-width: max(280px, (100vh - 150px) * 4 / 3); aspect-ratio: 4 / 3; }
+    img { --near: max(1.25, var(--zoom)); object-position: var(--narrow) 0; transform-origin: var(--narrow) calc(var(--top) / (1 - 1 / var(--near))); transform: scale(var(--near)); }
+    .text { gap: 6px; scroll-margin-top: calc(min(75vw - 24px, 100vh - 150px) + 32px); }
     strong { font-size: 26px; }
     .text p { font-size: 16px; }
   }
+  @media (max-height: 579px) { strong { font-size: 28px; } .text p { font-size: 16px; } }
   @media (max-width: 700px) { .screens { padding-inline: 16px; } }
   @media (prefers-reduced-motion: reduce) {
     .screens :is(.text, .pin, img, a) { transition: none !important; }
