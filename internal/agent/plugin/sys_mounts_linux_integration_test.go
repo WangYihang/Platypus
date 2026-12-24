@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -72,19 +71,19 @@ func TestSysMountsLinux_Manifest(t *testing.T) {
 	}
 }
 
-// TestSysMountsLinux_TypedBridge_RoundTrip exercises bridge.MountList
+// TestSysMountsLinux_Proto_RoundTrip reads the answer into its proto
 // via the typed proto. Asserts proto matches actual plugin output and
 // that the test container's root mount comes back.
-func TestSysMountsLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysMountsLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-mounts-linux is linux-only")
 	}
 	reg := installSysMountsLinux(t)
 
-	resp := bridge.MountList(reg)(context.Background(),
+	resp := callPlugin[v2pb.MountListResponse](t, reg, "com.platypus.sys-mounts-linux", "list_mounts",
 		&v2pb.MountListRequest{IncludePseudo: true})
 	if resp.GetError() != "" {
-		t.Fatalf("typed bridge: %s", resp.GetError())
+		t.Fatalf("error: %s", resp.GetError())
 	}
 	if len(resp.GetMounts()) == 0 {
 		t.Fatal("expected at least one mount")
@@ -112,10 +111,10 @@ func TestSysMountsLinux_FiltersPseudoByDefault(t *testing.T) {
 	}
 	reg := installSysMountsLinux(t)
 
-	resp := bridge.MountList(reg)(context.Background(),
+	resp := callPlugin[v2pb.MountListResponse](t, reg, "com.platypus.sys-mounts-linux", "list_mounts",
 		&v2pb.MountListRequest{})
 	if resp.GetError() != "" {
-		t.Fatalf("typed bridge: %s", resp.GetError())
+		t.Fatalf("error: %s", resp.GetError())
 	}
 	for i, m := range resp.GetMounts() {
 		if m.GetPseudo() {

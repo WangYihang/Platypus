@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -121,19 +120,17 @@ func TestSysPkgLinux_ListInstalled_RoundTrip(t *testing.T) {
 	}
 }
 
-// bridge.PkgListInstalled reads what the plugin sends: this fails when
-// proto/v2/sys_pkg.proto and the plugin's JSON differ. Linux only, as the
-// bridge goes by runtime.GOOS and only that plugin is here.
-func TestSysPkgLinux_TypedBridge_RoundTrip(t *testing.T) {
+// This fails when proto/v2/sys_pkg.proto and the plugin's JSON differ.
+func TestSysPkgLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-pkg-linux is linux-only")
 	}
 	reg := installSysPkgLinux(t)
 
-	resp := bridge.PkgListInstalled(reg)(context.Background(),
+	resp := callPlugin[v2pb.PkgListInstalledResponse](t, reg, "com.platypus.sys-pkg-linux", "list_installed",
 		&v2pb.PkgListInstalledRequest{MaxResults: 50})
 	if got := resp.GetError(); got != "" && got != "no_supported_package_manager" {
-		t.Fatalf("typed bridge returned error: %s", got)
+		t.Fatalf("error: %s", got)
 	}
 	if resp.GetError() == "no_supported_package_manager" {
 		t.Skip("no package manager in this environment")

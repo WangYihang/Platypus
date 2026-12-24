@@ -5,6 +5,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/WangYihang/Platypus/internal/agent/plugin"
+	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // stagedSystemRoot has the system plugins that the server embeds. Stage them
@@ -75,4 +81,26 @@ func rewriteManifestKeyID(src, keyID string) string {
 		return src // unterminated manifest? leave as-is
 	}
 	return src[:idx+len(marker)] + " " + keyID + tail[nl:]
+}
+
+// callPlugin calls a method of a plugin with req and returns the answer,
+// which may have fields this build does not know.
+func callPlugin[R any, P interface {
+	*R
+	proto.Message
+}](t *testing.T, reg *plugin.Registry, pluginID, method string, req proto.Message) P {
+	t.Helper()
+	payload, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := reg.Invoke(t.Context(), &v2pb.PluginCallRequest{PluginId: pluginID, Method: method, Payload: payload})
+	if r.GetError() != "" {
+		t.Fatalf("%s: %s", method, r.GetError())
+	}
+	resp := P(new(R))
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(r.GetPayload(), resp); err != nil {
+		t.Fatalf("%s: %v", method, err)
+	}
+	return resp
 }

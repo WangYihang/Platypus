@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
 	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -221,19 +220,19 @@ func TestSysSystemd_UnitAction_Rejects_LeadingDash(t *testing.T) {
 	}
 }
 
-// TestSysSystemdLinux_TypedBridge_RoundTrip exercises bridge.SystemdListUnits.
+// TestSysSystemdLinux_Proto_RoundTrip reads the answer into its proto.
 // Tolerates "no systemctl" when running in a container without systemd.
-func TestSysSystemdLinux_TypedBridge_RoundTrip(t *testing.T) {
+func TestSysSystemdLinux_Proto_RoundTrip(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("sys-systemd-linux is linux-only")
 	}
 	reg := installSysSystemd(t)
 
-	resp := bridge.SystemdListUnits(reg)(context.Background(),
+	resp := callPlugin[v2pb.SystemdListUnitsResponse](t, reg, "com.platypus.sys-systemd-linux", "list_units",
 		&v2pb.SystemdListUnitsRequest{})
 	got := resp.GetError()
 	if got != "" && !contains(got, "systemctl") {
-		t.Fatalf("typed bridge unexpected error: %s", got)
+		t.Fatalf("error: %s", got)
 	}
 	for i, u := range resp.GetUnits() {
 		if u.GetName() == "" {
@@ -241,7 +240,7 @@ func TestSysSystemdLinux_TypedBridge_RoundTrip(t *testing.T) {
 		}
 	}
 	if got != "" {
-		t.Logf("bridge returned %q (expected in non-systemd containers)", got)
+		t.Logf("plugin returned %q (expected in non-systemd containers)", got)
 	}
 }
 
