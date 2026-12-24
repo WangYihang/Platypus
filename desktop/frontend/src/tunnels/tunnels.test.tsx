@@ -175,7 +175,7 @@ describe("the host page", () => {
     it("writes the command for a target and for SOCKS", async () => {
         hostPage();
         await fill("web.internal:443");
-        expect(screen.getByText("platypus-cli forward -L 8443:web.internal:443 --server https://p.example")).toBeInTheDocument();
+        expect(screen.getByText(`platypus-cli forward -L 8443:web.internal:443 --server ${window.location.origin}`)).toBeInTheDocument();
         fireEvent.change(screen.getByRole("textbox", { name: "Port on your computer" }), { target: { value: "9000" } });
         expect(screen.getByText(/-L 9000:web\.internal:443/)).toBeInTheDocument();
 
@@ -184,7 +184,7 @@ describe("the host page", () => {
         expect(screen.queryByText(/platypus-cli forward/)).not.toBeInTheDocument();
 
         fireEvent.mouseDown(screen.getByRole("tab", { name: "SOCKS proxy" }), { button: 0 });
-        expect(await screen.findByText("platypus-cli forward -D 1080 --server https://p.example")).toBeInTheDocument();
+        expect(await screen.findByText(`platypus-cli forward -D 1080 --server ${window.location.origin}`)).toBeInTheDocument();
     });
 
     it("offers the certificate the command has to trust", async () => {
@@ -203,20 +203,21 @@ describe("the host page", () => {
         hostPage();
         await fill("db.internal:5432");
         fireEvent.click(screen.getByRole("button", { name: "Get a code" }));
-        expect(await screen.findByText("t9.SECRET")).toBeInTheDocument();
+        expect(await screen.findByText(`${window.location.host}/t9.SECRET`)).toBeInTheDocument();
+        expect(screen.getByText(new RegExp(`^Your terminal must show ${window.location.origin}\\.`))).toBeInTheDocument();
         expect(api.openTunnel).toHaveBeenCalledWith("p1", "h1", "ports");
         expect(screen.getByText(/for \d+ more seconds/)).toBeInTheDocument();
 
         await act(() => vi.advanceTimersByTimeAsync(61_000));
-        expect(screen.queryByText("t9.SECRET")).not.toBeInTheDocument();
+        expect(screen.queryByText(`${window.location.host}/t9.SECRET`)).not.toBeInTheDocument();
         expect(screen.getByText("This code was used or is too old.")).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Get a new code" }));
-        await screen.findByText("t9.SECRET");
+        await screen.findByText(`${window.location.host}/t9.SECRET`);
         api.listTunnels.mockResolvedValue([tunnel("t9")]);
         await act(() => vi.advanceTimersByTimeAsync(3_000));
         expect(await screen.findByText(en.open.connected)).toBeInTheDocument();
-        expect(screen.queryByText("t9.SECRET")).not.toBeInTheDocument();
+        expect(screen.queryByText(`${window.location.host}/t9.SECRET`)).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Get a new code" })).toBeEnabled();
     });
 

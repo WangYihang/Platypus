@@ -35,7 +35,7 @@ func signInServer(t *testing.T, made string, projects int) (address string, revo
 func TestLoginLeavesNoToken(t *testing.T) {
 	home(t)
 	broken, revoked := signInServer(t, "pat_new", http.StatusInternalServerError)
-	if r := cli(t, "code\n", "login", broken); r.code == 0 || !slices.Equal(*revoked, []string{"Bearer pat_new"}) {
+	if r := cli(t, broken[len("http://"):]+"/code\n", "login", broken); r.code == 0 || !slices.Equal(*revoked, []string{"Bearer pat_new"}) {
 		t.Errorf("a sign-in that failed: %+v, revoked %q", r, *revoked)
 	}
 
@@ -48,7 +48,7 @@ func TestLoginLeavesNoToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	next, revokedNext := signInServer(t, "pat_next", http.StatusOK)
-	if r := cli(t, "code\n", "login", next, "--profile", "work"); r.code != 0 || !slices.Equal(*revokedOld, []string{"Bearer pat_old"}) || len(*revokedNext) != 0 {
+	if r := cli(t, next[len("http://"):]+"/code\n", "login", next, "--profile", "work"); r.code != 0 || !slices.Equal(*revokedOld, []string{"Bearer pat_old"}) || len(*revokedNext) != 0 {
 		t.Errorf("the profile of another server: %+v, revoked %q and %q", r, *revokedOld, *revokedNext)
 	}
 }

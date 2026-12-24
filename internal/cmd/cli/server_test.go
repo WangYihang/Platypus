@@ -74,7 +74,7 @@ func (s *realServer) signIn(t *testing.T, args ...string) result {
 	if err := json.NewDecoder(res.Body).Decode(&code); err != nil || code.Code == "" {
 		t.Fatalf("no code: %d, %v", res.StatusCode, err)
 	}
-	r := cli(t, code.Code+"\n", append([]string{"login", s.address, "--ca", s.ca}, args...)...)
+	r := cli(t, hostOf(s.address)+"/"+code.Code+"\n", append([]string{"login", s.address, "--ca", s.ca}, args...)...)
 	if r.code != 0 {
 		t.Fatalf("login: %+v", r)
 	}
@@ -143,10 +143,10 @@ func TestServerSignIn(t *testing.T) {
 	if r := cli(t, "", "status", "--json"); r.code != exitRefused || !strings.Contains(r.errOut, "unauthenticated") {
 		t.Errorf("status after logout: %+v", r)
 	}
-	if r := cli(t, "wrong\n", "login", s.address, "--ca", s.ca); r.code != exitRefused || !strings.Contains(r.errOut, "the code is wrong") {
+	if r := cli(t, hostOf(s.address)+"/wrong\n", "login", s.address, "--ca", s.ca); r.code != exitRefused || !strings.Contains(r.errOut, "the code is wrong") {
 		t.Errorf("a wrong code: %+v", r)
 	}
-	if r := cli(t, "x\n", "login", s.address); r.code != exitUnreachable || !strings.Contains(r.errOut, "--ca") {
+	if r := cli(t, hostOf(s.address)+"/x\n", "login", s.address); r.code != exitUnreachable || !strings.Contains(r.errOut, "--ca") {
 		t.Errorf("a certificate that is not trusted: %+v", r)
 	}
 }
@@ -249,7 +249,7 @@ func TestServerExec(t *testing.T) {
 		"no such host":      {[]string{"nobody", "--", "true"}, exitNotRun, "", "not found"},
 		"every host":        {[]string{"--all", "--yes", "--", "echo", "hi"}, 0, name + " | hi\n", "1 succeeded."},
 		"it fails on some":  {[]string{"--all", "--yes", "--shell", "--", "echo x; exit 3"}, exitNotAll, name + " | x\n", "exit code 3"},
-		"nobody to ask":     {[]string{"--all", "--", "true"}, exitUsage, "", "--yes"},
+		"nobody to ask":     {[]string{"--all", "--", "true"}, exitUsage, "", "--yes: Run on 1 host of Default (" + hostOf(s.address) + "): true?"},
 		"no host has it":    {[]string{"--tag", "no-such-tag", "--yes", "--", "true"}, exitNotFound, "", "none matches"},
 		"an empty tag":      {[]string{"--tag", "role=", "--yes", "--", "true"}, exitUsage, "", "no value"},
 		"no command":        {[]string{name}, exitUsage, "", "two dashes"},

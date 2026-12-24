@@ -56,6 +56,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   ends with its exit code (#629).
 - (cli) **`platypus-cli cp`** copies files and directories to a host, and from
   hosts to your computer. It replaces a file only with `--force` (#629).
+- (cli, web, security) **A one-time code names the server it is for**, and
+  `platypus-cli login` and `forward` send it to no other: a server that only
+  looks like yours cannot get your access with it. The command and the code
+  have the address of the page that you opened. `forward` of an older
+  `platypus-cli` does not take the new codes, so use the version of your
+  server (#628).
 - (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
   is a [guide](docs/command-line.md) (#627).
 

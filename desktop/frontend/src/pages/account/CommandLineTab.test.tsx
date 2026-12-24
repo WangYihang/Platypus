@@ -24,7 +24,7 @@ const open = async (address = "/account/cli") => {
             <CommandLineTab />
         </MemoryRouter>,
     );
-    await screen.findByText("platypus-cli login https://platypus.example.com");
+    await screen.findByText(`platypus-cli login ${window.location.origin}`);
 };
 const getCode = () => fireEvent.click(screen.getByRole("button", { name: /Get a (new )?code/ }));
 
@@ -41,7 +41,7 @@ it("offers what the commands need and the user has, and nothing else", async () 
     expect(screen.queryByText("admin:users")).not.toBeInTheDocument();
     expect(screen.getByText(/Paste this code only into a terminal/)).toBeInTheDocument();
     getCode();
-    expect(await screen.findByText("CODE1")).toBeInTheDocument();
+    expect(await screen.findByText(`${window.location.host}/CODE1`)).toBeInTheDocument();
     expect(issueCLICode).toHaveBeenCalledWith({
         name: "platypus-cli on laptop",
         scopes: ["hosts:read", "hosts:exec"],
@@ -52,9 +52,9 @@ it("offers what the commands need and the user has, and nothing else", async () 
 it("drops the code when the choice changes", async () => {
     await open();
     getCode();
-    await screen.findByText("CODE1");
+    await screen.findByText(`${window.location.host}/CODE1`);
     fireEvent.click(screen.getByRole("checkbox", { name: /hosts:exec/ }));
-    expect(screen.queryByText("CODE1")).not.toBeInTheDocument();
+    expect(screen.queryByText(`${window.location.host}/CODE1`)).not.toBeInTheDocument();
     getCode();
     await waitFor(() => expect(issueCLICode).toHaveBeenLastCalledWith(expect.objectContaining({ scopes: ["hosts:read"] })));
 });
@@ -64,9 +64,9 @@ it("hides the code after a minute", async () => {
     vi.useFakeTimers();
     getCode();
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(screen.getByText("CODE1")).toBeInTheDocument();
+    expect(screen.getByText(`${window.location.host}/CODE1`)).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(61_000));
-    expect(screen.queryByText("CODE1")).not.toBeInTheDocument();
+    expect(screen.queryByText(`${window.location.host}/CODE1`)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Get a new code" })).toBeInTheDocument();
 });
 

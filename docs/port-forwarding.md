@@ -109,11 +109,11 @@ server. Then, on the host's page under **Port forwarding**:
    certificate, the page offers the file `platypus-ca.pem`, which the
    command needs in the same folder.
 3. Press **Get a code** and paste the code when the command asks for it. It
-   works once, for a minute.
+   works once, for a minute, and only for the server that it names.
 
 ```console
 $ platypus-cli forward -L 5432:db.internal:5432 --server https://platypus.example.com
-Code from the web UI: 9a3f6af4-….HGTCXHCE…
+Code from the web UI of https://platypus.example.com: platypus.example.com/9a3f6af4-….HGTCXHCE…
 Forwarding 127.0.0.1:5432 to db.internal:5432
 ```
 
@@ -124,7 +124,7 @@ With `-D` the command prints the address of the proxy:
 
 ```console
 $ platypus-cli forward -D 1080 --server https://platypus.example.com
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 SOCKS proxy at socks5h://platypus:<password>@127.0.0.1:1080
 $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.internal/
 ```
@@ -185,6 +185,8 @@ answer.
 | the project does not allow … | The target is not in the project's list. For the host itself the list needs `host:<port>`, and you connect to `localhost` |
 | the agent of this host does not forward ports | The agent is older than the server, so upgrade it, or it was started with `--no-forwarding` |
 | the code is wrong, too old or was used before | Get a new code |
+| this code is for … | `--server` has another address than the page. Use the one of the page, if it is your server |
+| the code does not say which server it is for | Copy all of it. If that is all, the server is older than `platypus-cli` |
 | want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
 

@@ -58,7 +58,7 @@ As a person types it:
 ```console
 $ platypus-cli login https://platypus.example.com
 Opening https://platypus.example.com/account/cli
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 Signed in to https://platypus.example.com as alice until 24 March 2027. Profile: platypus.example.com
 Project: web (the only one)
 
@@ -140,7 +140,9 @@ dies with the session. It gets a **purpose**, checked on use, so that
 a WebSocket ticket can never become a token, and the chosen permissions. No third kind.
 
 The page warns: *Paste this code only into a terminal where you started the
-sign-in yourself.* Who gets the code within a minute gets the token.
+sign-in yourself.* Who gets the code within a minute gets the token. The page
+puts its own address in front of the code, and the CLI refuses a code for another
+server than the one the person typed: a look-alike server gets none.
 
 `login --token-stdin` takes an existing token, which works with every v2 server.
 The CLI sends secrets only over `https://` or to this computer, as `forward` does now.

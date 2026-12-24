@@ -127,7 +127,7 @@ func (a *account) exchangeCode(rc *runContext, p *profile.Profile) error {
 	} else {
 		rc.say("Open this page and get a code: %s", page)
 	}
-	code, err := askCode(rc, rc.in, rc.errOut)
+	code, err := askCode(rc, a.server)
 	if err != nil {
 		return err
 	}

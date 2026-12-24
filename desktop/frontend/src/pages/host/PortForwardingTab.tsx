@@ -27,7 +27,7 @@ import {
     getTunnelPolicy,
     openTunnel,
 } from "@/lib/api";
-import { CA_FILE, addressForClients } from "@/lib/clientSetup";
+import { CA_FILE, pageAddress } from "@/lib/clientSetup";
 import { qk } from "@/lib/queryKeys";
 import { useSecondsLeft } from "@/lib/useSecondsLeft";
 import OpenTunnels, { useTunnels } from "@/tunnels/OpenTunnels";
@@ -205,7 +205,7 @@ function Run({ flag, setup }: { flag: string; setup: MCPInfo }) {
                     <CertificateDownload pem={setup.ca_pem} />
                 </>
             )}
-            <CopyBlock text={forwardCommand(flag, addressForClients(setup), setup.ca_pem && CA_FILE)} />
+            <CopyBlock text={forwardCommand(flag, pageAddress(), setup.ca_pem && CA_FILE)} />
         </>
     );
 }

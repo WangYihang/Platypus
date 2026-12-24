@@ -97,7 +97,7 @@ test("a tunnel is opened with the code of the page and ended there", async ({ pa
     cli.stdout!.on("data", (chunk) => (said += chunk));
     cli.stderr!.on("data", (chunk) => (said += chunk));
     const exit = new Promise((ok) => cli!.once("exit", ok));
-    await expect.poll(() => said).toContain("Code from the web UI:");
+    await expect.poll(() => said).toContain("Code from the web UI of");
 
     await page.getByRole("button", { name: "Get a code" }).click();
     await expect(page.getByText(/^Works once, for \d+ more seconds/)).toBeVisible();

@@ -87,11 +87,11 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
    `localhost:5432`。或者选择 **SOCKS 代理**，由你的程序指定目标。
 2. 复制命令，在你的电脑上运行。如果服务端使用自己生成的证书，页面会提供
    `platypus-ca.pem`，请把它保存到运行命令的文件夹。
-3. 点击**获取代码**，在命令询问时粘贴。代码只能用一次，一分钟内有效。
+3. 点击**获取代码**，在命令询问时粘贴。代码只能用一次，一分钟内有效，并且只用于它写明的服务端。
 
 ```console
 $ platypus-cli forward -L 5432:db.internal:5432 --server https://platypus.example.com
-Code from the web UI: 9a3f6af4-….HGTCXHCE…
+Code from the web UI of https://platypus.example.com: platypus.example.com/9a3f6af4-….HGTCXHCE…
 Forwarding 127.0.0.1:5432 to db.internal:5432
 ```
 
@@ -101,7 +101,7 @@ Forwarding 127.0.0.1:5432 to db.internal:5432
 
 ```console
 $ platypus-cli forward -D 1080 --server https://platypus.example.com
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 SOCKS proxy at socks5h://platypus:<password>@127.0.0.1:1080
 $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.internal/
 ```
@@ -152,6 +152,8 @@ platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
 | the project does not allow … | 目标不在项目的列表中。访问主机自己时，列表里要有 `host:<端口>`，连接时写 `localhost` |
 | the agent of this host does not forward ports | agent 比服务端旧，请升级；或者它启动时用了 `--no-forwarding` |
 | the code is wrong, too old or was used before | 重新获取代码 |
+| this code is for … | `--server` 的地址与页面的地址不同。如果页面是你自己的服务端，请使用页面的地址 |
+| the code does not say which server it is for | 请复制完整的代码。如果代码就是这样，说明服务端比 `platypus-cli` 旧 |
 | want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
 

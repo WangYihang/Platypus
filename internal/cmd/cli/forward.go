@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/netip"
 	"strconv"
@@ -45,7 +44,7 @@ func (c *forwardCmd) Run(rc *runContext) error {
 		return err
 	}
 	if c.Host == "" {
-		if tunnels.code, err = askCode(rc, rc.in, rc.errOut); err != nil {
+		if tunnels.code, err = askCode(rc, tunnels.account.server); err != nil {
 			return err
 		}
 	}
@@ -70,17 +69,6 @@ func (c *forwardCmd) tunnels() (*tunnelAPI, error) {
 		mode = "socks"
 	}
 	return &tunnelAPI{account: a, client: client, host: c.Host, mode: mode}, nil
-}
-
-// askCode reads a code of the web UI. It is no flag: other users can see
-// those.
-func askCode(ctx context.Context, in io.Reader, out io.Writer) (string, error) {
-	_, _ = fmt.Fprint(out, "Code from the web UI: ")
-	code, err := readLine(ctx, in)
-	if err == nil && code == "" {
-		err = usagef("no code")
-	}
-	return code, err
 }
 
 // forwardSpec is one -L or -D: where to listen, and for -L where to.

@@ -35,11 +35,14 @@ Use the version of your server.
 ```console
 $ platypus-cli login https://platypus.example.com
 Opening https://platypus.example.com/account/cli?…
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 ```
 
 The page in your browser shows what `platypus-cli` may do. Press **Get a code**
-and paste it into the terminal. It works once, for a minute. This works over SSH
+and paste it into the terminal. It works once, for a minute, and names the
+server it is for: `platypus-cli` sends it to no other. So a server that only
+looks like yours gets nothing. The terminal has to show the address that the
+page says; if the server has several, sign in with the one that you open. This works over SSH
 too: open the address in the browser of any computer.
 
 The sign-in lasts 90 days. It is an access token, so you see it in the web UI
@@ -84,7 +87,7 @@ The command comes after two dashes:
 $ platypus-cli exec web-1 -- uname -r
 6.12.41
 $ platypus-cli exec --tag role=web -- systemctl is-active nginx
-Run on 2 hosts: systemctl is-active nginx? [y/N] y
+Run on 2 hosts of shop (platypus.example.com): systemctl is-active nginx? [y/N] y
 web-1 | active
 web-2 | offline, nothing was sent
 1 succeeded, 1 offline. To try the others again: platypus-cli task retry 5aae2c54-…
@@ -200,7 +203,8 @@ Each sign-in is a profile, with the name of the server or the one of
 chooses the project, and `--project NAME` or `PLATYPUS_PROJECT` names it once. An
 empty `--project` or `--profile`, from a variable that is not set, is an error.
 
-`PLATYPUS_SERVER` and `PLATYPUS_TOKEN` win over a profile. The token of a profile
+`PLATYPUS_SERVER` and `PLATYPUS_TOKEN` win over a profile, but `--profile` beside
+a token or the address of another server is an error. The token of a profile
 is never sent to another address.
 
 ## Complete with the Tab key

@@ -34,11 +34,13 @@ Windows：从[发布页](https://github.com/WangYihang/Platypus/releases)下载
 ```console
 $ platypus-cli login https://platypus.example.com
 Opening https://platypus.example.com/account/cli?…
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 ```
 
 浏览器中的页面会列出 `platypus-cli` 可以做的事。点击**获取代码**，粘贴到终端。
-代码只能用一次，一分钟内有效。通过 SSH 登录时也可以这样做：在任何一台电脑的浏览器里打开这个地址即可。
+代码只能用一次，一分钟内有效，并且写明了它属于哪个服务端：`platypus-cli` 不会把它发给别的地址，
+所以冒充的服务端什么也得不到。终端显示的地址必须与页面上说的一致；如果服务端有多个地址，用你打开的那个登录。
+通过 SSH 登录时也可以这样做：在任何一台电脑的浏览器里打开这个地址即可。
 
 登录有效期为 90 天。它是一个访问令牌，可以在 Web 界面的*账号 → 令牌*中看到和吊销；
 `platypus-cli logout` 也会吊销它。
@@ -77,7 +79,7 @@ Secret Service（GNOME Keyring、KWallet）。如果没有密钥库，例如没�
 $ platypus-cli exec web-1 -- uname -r
 6.12.41
 $ platypus-cli exec --tag role=web -- systemctl is-active nginx
-Run on 2 hosts: systemctl is-active nginx? [y/N] y
+Run on 2 hosts of shop (platypus.example.com): systemctl is-active nginx? [y/N] y
 web-1 | active
 web-2 | offline, nothing was sent
 1 succeeded, 1 offline. To try the others again: platypus-cli task retry 5aae2c54-…
@@ -179,7 +181,7 @@ platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").ti
 `PLATYPUS_PROFILE` 只对一条命令生效。同样，`project use NAME` 选择项目，
 `--project NAME` 或 `PLATYPUS_PROJECT` 只指定一次。变量没有设置而使 `--project` 或 `--profile` 为空时，会报错。
 
-`PLATYPUS_SERVER` 和 `PLATYPUS_TOKEN` 优先于 profile。profile 的令牌不会发送到其他地址。
+`PLATYPUS_SERVER` 和 `PLATYPUS_TOKEN` 优先于 profile；但 `--profile` 与令牌或另一个服务端的地址同时出现时会报错。profile 的令牌不会发送到其他地址。
 
 ## 用 Tab 键补全
 

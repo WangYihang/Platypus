@@ -232,7 +232,7 @@ func start(t *testing.T, s *tunnelServer, code string, cmd forwardCmd) *running 
 		cmd.Token, cmd.Host = "pat_x", "h"
 	}
 	go func() {
-		r.done <- cmd.Run(&runContext{Context: ctx, in: strings.NewReader(code + "\n"), out: &r.out, errOut: &r.errOut})
+		r.done <- cmd.Run(&runContext{Context: ctx, in: strings.NewReader(hostOf(s.URL) + "/" + code + "\n"), out: &r.out, errOut: &r.errOut})
 	}()
 	t.Cleanup(cancel)
 	return r
