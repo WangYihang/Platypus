@@ -284,6 +284,7 @@ terminal, files and what the plugins collect.
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group
+* [Scripts](./docs/scripts.md): commands written once, run again by hand or every night on the hosts with a tag
 * [Port forwarding](./docs/port-forwarding.md): reach a service in a host's network from your own computer ([中文](./docs/zh/port-forwarding.md))
 * [Host report](./docs/host-report.md): one document about a host, kept to look at later, hand over or print
 * [Host timeline](./docs/host-timeline.md): logins, commands, changes, alerts and what was done through Platypus, by time

@@ -241,6 +241,8 @@ Type a command line. It runs in `sh -c`, on Windows in `cmd /c`; untick that to 
 30 seconds unless you give it more, at most 300. For more than one host you type their number before
 **Run** works.
 
+If the project has saved [scripts](scripts.md), the dialog offers them as well. A script has its own interpreter and time limit.
+
 Of what a host prints, the first 16 KiB are kept, and the same of its errors.
 
 Windows programs write in the code page of the system or in UTF-8, and the agent tells which by the bytes. With one

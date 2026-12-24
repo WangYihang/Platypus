@@ -1,6 +1,7 @@
 # Saved scripts, schedules and package updates (#615, #616)
 
-**Status: proposed.** Nothing here is built. The open questions are [at the end](#open-questions).
+**Status:** the scripts of #615 are built, with the [guide](../scripts.md); the updates of #616 are not yet. What was decided is
+[at the end](#decisions), and [what of #615 is left for later](#left-for-later).
 
 One engine, the [bulk tasks](../hosts.md#bulk-tasks), for two things: a script that is written once
 and can run by itself, and a button that installs the updates the server already lists.
@@ -11,7 +12,7 @@ and can run by itself, and a button that installs the updates the server already
 |---|---|
 | Bulk tasks: stored and sealed request, one claim for each host, output kept, cancel, retry, the creator's right checked again before each host | Every run of a script and every update |
 | At most N hosts of a task at once | Groups. **Missing: stop after failures** |
-| Schedules of inspections: day or week, time, time zone, changes of the clocks, one leader | The same code, moved to a package that both use |
+| Schedules of inspections: day or week, time, time zone, changes of the clocks, one leader | The same code, moved to `internal/schedule` |
 | `storedCaller`: work that runs later runs with the present rights of who set it up | Schedules |
 | Alerts and channels | A failed run. **Missing: an alert that is about no host** |
 | Activity log with complete commands up to 64 KiB, for `inventory:history` | The text of each run |
@@ -74,7 +75,7 @@ By hand, a script runs with the right of who starts it, on its hosts or on those
   start at 10 in the morning. (An inspection only reads, so it always catches up.)
 - **Hosts:** those that match at that moment, approved and not archived. No limit of 500.
 - **Offline host:** `offline`, not run later, and no failure. The run shows it and has *Retry*.
-- **Overlap:** while the last run has unfinished hosts, the new one is left out, and the script says so.
+- **Overlap:** while the last run has unfinished hosts, the new one is left out, and the script says so. No task is made for it.
 - **Output:** 16 KiB each of output and errors for a host, as today. The last 30 runs of a schedule are kept, or fewer
   with `bulk_tasks.retention_days`. The activity log keeps text and counts for longer.
 - **Connection lost:** `unknown`, as for commands now. The script may have run.
@@ -134,10 +135,18 @@ when its agent is back within 10 minutes, else as failed (`not_back`), which sto
 `hosts:exec`. Where security updates cannot be told apart (a dnf repository without advisories), the dialog offers only
 "all".
 
-## Left out of the first version
+## Left for later
 
-Versions, parameters, several schedules for a script, cron syntax, hourly and monthly, catching up for offline hosts, comparing output,
-steps and conditions, scripts from Git, MCP tools. For updates: choosing single packages, updates on a schedule (the systems have
+Of what #615 asks for:
+
+- **Versions of a script**: who changed it last is shown, earlier texts are in the activity log only.
+- **Parameters**: two scripts do for 7 and 30 days. If they come, as environment variables and never pasted into the text.
+- **Comparing the output of two runs**: the alert says "failed now" and "good again", no more.
+
+And: several schedules for a script, cron syntax, hourly and monthly, catching up for offline hosts, steps and conditions,
+scripts from Git, MCP tools.
+
+For updates: choosing single packages, updates on a schedule (the systems have
 `unattended-upgrades` and `dnf-automatic`), zypper, pacman, apk, yum on RHEL 7, Windows, undoing.
 
 ## Storage and API
@@ -153,18 +162,27 @@ need it. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete
 | Scripts, beside *Tasks* | ![](saved-scripts/1-scripts-1440.webp) | ![](saved-scripts/1-scripts-390.webp) |
 | One script with its runs | ![](saved-scripts/2-script-1440.webp) | ![](saved-scripts/2-script-390.webp) |
 | The form | ![](saved-scripts/3-form-1440.webp) | ![](saved-scripts/3-form-390.webp) |
-| What will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
-| Installing, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
+| Drawing: what will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
+| Drawing: installing, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
 
-## Open questions
+## Decisions
 
-1. **Versions?** Recommended: no, "last changed by" and the full text in the activity log. #615 names them, so the owner decides.
-2. **Parameters?** Recommended: no. Two scripts do for 7 and 30 days. Later as environment variables, never pasted into the text. #615 names them, so the owner decides.
-3. **One schedule for each script?** Recommended: yes.
-4. **A permission of its own for schedules or updates?** Recommended: no, `hosts:exec`. The owner decides whether operators may do both.
-5. **A host that was offline at 3?** Recommended: not later.
-6. **A run the server missed?** Recommended: made up for within an hour.
-7. **How long is output kept?** Recommended: 30 runs of a schedule.
-8. **One alert for each script or for each host?** Recommended: each script.
-9. **Fixed groups, or 5 at a time?** Recommended: 5 at a time.
-10. **Where in the menu?** Recommended: *Activity → Scripts*, beside *Tasks*.
+| | |
+|---|---|
+| No versions, no parameters | The owner of the project |
+| `hosts:exec` for scripts, schedules and updates, so operators do all of it | The owner |
+| One schedule for each script | To have a second one, copy the script |
+| A host that was offline does not run it later; a run that the server missed is made up for within an hour | |
+| 30 scheduled runs are kept | |
+| One alert for each script | |
+| 5 hosts at a time, not fixed groups | |
+| *Activity → Scripts*, beside *Tasks* | |
+
+## Before the merge
+
+- Migration 000125 is `000125_scripts.sql`. `TestMigrationLint` is red until those before it are there.
+- `internal/inspections/schedule.go` moved to `internal/schedule`, and the schedule's fields and texts of the web UI to
+  `components/ScheduleFields.tsx`, `lib/schedule.ts` and `common:schedule`. A change to the old ones has to go there.
+- `script_failed` is an alert about no host (`NoHost` in `internal/alerts/kinds.go`). Code that expects a `host_id` in every alert has to allow
+  for that, such as one that puts alerts of many hosts into one line.
+- Generate `docs/swagger.*` and `schema.gen.ts` again instead of merging them: `task gen -- swagger`.

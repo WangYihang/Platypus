@@ -31,7 +31,7 @@ func TestAlertRoutes(t *testing.T) {
 		Rules    []struct{ ID, Kind string } `json:"rules"`
 		Interval int                         `json:"collection_interval_sec"`
 	}
-	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 12 || rules.Interval != 3600 {
+	if err := json.Unmarshal([]byte(body), &rules); err != nil || status != 200 || len(rules.Rules) != 13 || rules.Interval != 3600 {
 		t.Fatalf("rules: %d %s", status, body)
 	}
 	enabled, err := db.Alerts().EnabledRules(t.Context())

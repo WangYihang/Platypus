@@ -1394,7 +1394,7 @@
             "text": "定时已重新开启。"
         },
         "script_stopped": {
-            "text": "{{name}} 的定时已停止"
+            "text": "“{{name}}”的定时已停止"
         },
         "script_stopped_why": {
             "text": "最后保存这个脚本的人不再有权运行命令。重新保存脚本即可恢复定时。"

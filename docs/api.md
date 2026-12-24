@@ -188,7 +188,7 @@ than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 
 ## Tasks that take long
 
-Commands, agent upgrades and plugin installs on many hosts are **bulk tasks**.
+Commands, [scripts](scripts.md), agent upgrades and plugin installs on many hosts are **bulk tasks**.
 Start one with `"async": true`; the answer is 202 with the task. It goes on when
 your script or the server stops.
 

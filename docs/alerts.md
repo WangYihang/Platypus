@@ -7,7 +7,7 @@ many failed ones, a failing disk. You find them under *Alerts*, and they can be
 
 ## Rules
 
-A rule says what opens an alert. Every project has these twelve, under *Alerts → Rules*:
+A rule says what opens an alert. Every project has these thirteen, under *Alerts → Rules*:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -23,6 +23,7 @@ A rule says what opens an alert. Every project has these twelve, under *Alerts �
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
+| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or the schedule stops because who saved the script last may no longer run commands | medium | yes |
 
 Four are off, because on many hosts they would alert every day.
 
@@ -44,6 +45,10 @@ its content.
 
 **Host health, failed services and backups** open one alert for each thing. It ends when the thing is well again, or when
 somebody marks the problem as expected under *Inventory → Problems*.
+
+**Scheduled script failed** (`script_failed`) opens one alert for each script, not for each host, and names up to 10 of the
+hosts. It ends with the next scheduled run without failures. The rule is for all scripts, so it has no hosts to
+choose. Reading it takes `hosts:exec`.
 
 When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.
 

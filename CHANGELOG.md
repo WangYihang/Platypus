@@ -7,6 +7,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (ui, server) **Saved scripts** (#615), under *Activity → Scripts*. A script has a text, an
+  interpreter, a time limit and hosts, all or by tag. Run it by hand, also on hosts ticked in the
+  list, or every day or week at a time you choose. A scheduled run has the right of who saved the
+  script last; when they lose it, the schedule stops. Runs are bulk tasks, and the
+  activity log has the full text of each. It takes `hosts:exec`. See [scripts](docs/scripts.md).
+- (alerts) A new rule, *Scheduled script failed* (`script_failed`), is on in every project. It
+  opens one alert for each script. In messages of a webhook its `host` is empty.
 - (ui) The menu behind your initials links to the documentation, the website, GitHub
   and the form to report a problem. **Admin** is there as well, for those who may open it.
 - (ui, server) The projects page names the server and has **New project**, and each project
