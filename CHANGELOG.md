@@ -15,6 +15,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (files, agents, plugins) **Downloads are some nine times faster** where the network allows
+  it: 15 before and 130 MiB/s now through a server and an agent on one computer, with a tenth
+  of the agent's CPU time. It needs a new agent and `sys-files-read` 1.3.0; with either
+  alone, downloads work as before. Archives are as fast as they were. Plugins can use it
+  too, see [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).
 - (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
   *Manage all…* in the server switcher, on a phone from the menu behind your initials.
   A click on a server there opens its projects.

@@ -156,10 +156,21 @@ struct ReadRangeArgs {
     path: String,
     offset: i64,
     length: i64,
+    // The agent sends the range to the stream itself. Older ones do not
+    // know this and return its first bytes.
+    #[serde(skip_serializing_if = "is_false")]
+    to_stream: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !b
 }
 
 #[derive(Deserialize, Default)]
 struct ReadRangeResp {
+    // How much the agent sent to the stream; None when it returns data.
+    #[serde(default)]
+    sent: Option<i64>,
     #[serde(default)]
     data: String, // base64
     #[serde(default)]
@@ -420,11 +431,12 @@ fn for_each_dir_entry(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn call_read_range(path: &str, offset: i64, length: i64) -> Envelope {
+fn call_read_range(path: &str, offset: i64, length: i64, to_stream: bool) -> Envelope {
     let args = ReadRangeArgs {
         path: path.to_string(),
         offset,
         length,
+        to_stream,
     };
     let s = match serde_json::to_string(&args) {
         Ok(s) => s,
@@ -835,8 +847,6 @@ pub fn newest_files(req: Json<newest::Request>) -> FnResult<String> {
 // size + mode, OR error then immediate close) followed by zero or
 // more FileChunk frames; the last one carries eof=true.
 
-const FILE_CHUNK_SIZE: i64 = 256 * 1024;
-
 #[cfg(target_arch = "wasm32")]
 #[plugin_fn]
 pub fn read(input: Vec<u8>) -> FnResult<()> {
@@ -852,10 +862,9 @@ pub fn read(input: Vec<u8>) -> FnResult<()> {
         return Ok(());
     }
 
-    // Probe size+mode before streaming any bytes. A zero-length range
-    // read reports them on every call, so doing one cheap probe avoids
-    // a separate stat host fn.
-    let probe = call_read_range(&req.path, 0, 0);
+    // Every range read reports size and mode, so one byte is enough to know
+    // them, and whether the file can be read, before the header is sent.
+    let probe = call_read_range(&req.path, 0, 1, false);
     if !probe.ok {
         write_read_header(0, 0, &probe.error)?;
         return Ok(());
@@ -876,13 +885,17 @@ pub fn read(input: Vec<u8>) -> FnResult<()> {
     write_read_header(total_size, mode, "")?;
 
     while remaining > 0 {
-        let want = remaining.min(FILE_CHUNK_SIZE);
-        let env = call_read_range(&req.path, offset, want);
+        // The agent sends all of it, the last chunk included. An older one
+        // returns a piece, which is sent from here.
+        let env = call_read_range(&req.path, offset, remaining, true);
+        let resp: ReadRangeResp = serde_json::from_value(env.data).unwrap_or_default();
         if !env.ok {
-            write_file_chunk(&[], true, &env.error, offset)?;
+            write_file_chunk(&[], true, &env.error, offset + resp.sent.unwrap_or(0))?;
             return Ok(());
         }
-        let resp: ReadRangeResp = serde_json::from_value(env.data).unwrap_or_default();
+        if resp.sent.is_some() {
+            return Ok(());
+        }
         let bytes = STANDARD
             .decode(&resp.data)
             .map_err(|e| WithReturnCode::new(Error::msg(format!("base64: {e}")), 2))?;
@@ -1425,7 +1438,7 @@ fn emit_tar_link<W: Write>(out: &mut W, name: &str, e: &ListEntryFull) -> Result
 
 #[cfg(target_arch = "wasm32")]
 fn read_piece(path: &str, offset: u64, want: u64) -> Result<Vec<u8>, String> {
-    let env = call_read_range(path, offset as i64, want as i64);
+    let env = call_read_range(path, offset as i64, want as i64, false);
     if !env.ok {
         return Err(env.error);
     }
@@ -2356,6 +2369,16 @@ mod browse_tests {
         let link = entry(r#"{"name":"l","mode":511,"is_link":true,"link_target":"../x"}"#);
         assert_eq!((link.mode, link.mode_known), (0o120777, true));
         assert_eq!(link.symlink_target, "../x");
+    }
+
+    #[test]
+    fn range_is_sent_by_the_agent_or_returned() {
+        let args = |to_stream| ReadRangeArgs { path: "/a".into(), offset: 0, length: 9, to_stream };
+        assert_eq!(serde_json::to_string(&args(false)).unwrap(), r#"{"path":"/a","offset":0,"length":9}"#);
+        assert!(serde_json::to_string(&args(true)).unwrap().contains(r#""to_stream":true"#));
+        let sent = |json| serde_json::from_str::<ReadRangeResp>(json).unwrap().sent;
+        assert_eq!(sent(r#"{"sent":0}"#), Some(0));
+        assert_eq!(sent(r#"{"data":"YQ==","eof":true,"size":1,"mode":420}"#), None);
     }
 
     #[test]

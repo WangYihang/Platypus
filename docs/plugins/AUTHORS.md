@@ -108,7 +108,7 @@ manifest (and operator confirmation at install time):
 | `host_log`                      | `log`       | Structured log line (always granted)              |
 | `host_kv_get` / `host_kv_put`   | `kv`        | Per-plugin namespaced scratch on disk: 256 KiB a value, 1024 keys, 64 MiB in all |
 | `host_fs_read`                  | `fs.read`   | Read a file under a manifest-allowlisted path     |
-| `host_fs_read_range`            | `fs.read`   | Read up to 256 KiB of a file from an offset        |
+| `host_fs_read_range`            | `fs.read`   | Read up to 256 KiB of a file from an offset, or [send a range of any size](#sending-a-file-to-the-stream) |
 | `host_fs_listdir_page`          | `fs.read`   | One page of a directory listing (see below)        |
 | `host_fs_listdir`               | `fs.read`   | Legacy: first page only, as a bare array           |
 | `host_fs_stat`                  | `fs.read`   | Stat a path under the same allowlist (owner `uid`/`gid` on unix, see [COLLECTORS.md](COLLECTORS.md#file-owners)) |
@@ -146,6 +146,28 @@ extism_pdk::host_fn!("platypus" "host_fs_read" (path: u64) -> u64);
 
 The wire convention for input/output offsets follows extism's own
 PDK; consult its docs.
+
+### Sending a file to the stream
+
+A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent send the
+contents, which is some ten times faster than reading and writing each piece.
+First write the `FileReadResponse`, then call `host_fs_read_range` with
+`to_stream`:
+
+```json
+{"path": "/var/log/big.log", "offset": 0, "length": 1073741824, "to_stream": true}
+```
+
+The agent checks the path as always, sends at most `length` bytes as
+`FileChunk`s, the last one with `eof`, and answers `{"sent": 1073741824}`. A
+file that ends early is sent as far as it goes. When reading fails, no chunk has
+`eof`, and the answer has the error and `sent`: write the last chunk yourself,
+with the error.
+
+An older agent ignores `to_stream` and returns the first 256 KiB as `data`,
+without `sent`. Send those yourself and ask for the rest, and your plugin works
+with every agent. The feature `fs_read_to_stream` tells them apart, but you
+need not require it.
 
 ### Running commands and capturing output
 
@@ -358,6 +380,7 @@ requires_features:
   - plugin_continuation             # agent knows the resumable-job field
   - exec_max_output                 # host_exec enforces max_output_bytes + truncated flags
   - fixed_commands                  # host_command; required with capabilities.commands
+  - fs_read_to_stream               # host_fs_read_range sends to the stream; better fall back, see above
   - fs_stat_owner                   # host_fs_stat / listdir entries carry uid and gid (unix)
 ```
 
