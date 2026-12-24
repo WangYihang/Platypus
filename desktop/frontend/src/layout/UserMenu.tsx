@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Bot, LogOut, SlidersHorizontal, User } from "lucide-react";
+import { BookOpen, Bot, ExternalLink, Globe, LogOut, MessageSquareWarning, SlidersHorizontal, SquareCode, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
+import { GITHUB_URL, NEW_ISSUE_URL, websiteDocsURL, websiteURL } from "../lib/docsLinks";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useT, word } from "@/i18n";
+import { useLanguage, useT, word } from "@/i18n";
 
 const ITEM = "w-full justify-start px-2 font-normal";
 
@@ -19,6 +20,7 @@ interface Props {
 // user, Preferences what only this browser keeps. Admin is a tab.
 export default function UserMenu({ user, serverURL }: Props) {
     const t = useT();
+    const lang = useLanguage();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
     const [menuOpen, setMenuOpen] = useState(false);
     const navigate = useNavigate();
@@ -28,6 +30,13 @@ export default function UserMenu({ user, serverURL }: Props) {
         await logout();
         void navigate("/login", { replace: true });
     }
+
+    const links = [
+        { href: websiteDocsURL(lang), icon: <BookOpen />, text: t("layout:user.docs") },
+        { href: websiteURL(lang), icon: <Globe />, text: t("layout:user.website") },
+        { href: GITHUB_URL, icon: <SquareCode />, text: "GitHub" },
+        { href: NEW_ISSUE_URL, icon: <MessageSquareWarning />, text: t("layout:user.reportProblem") },
+    ];
 
     const popoverContent = (
         <PopoverContent align="end" aria-label={user.username} className="w-[220px] p-1">
@@ -57,6 +66,18 @@ export default function UserMenu({ user, serverURL }: Props) {
                     {t("layout:user.agents")}
                 </Link>
             </Button>
+            <div className="my-1 border-y border-border py-1">
+                {links.map(({ href, icon, text }) => (
+                    <Button key={href} asChild variant="ghost" size="sm" className={ITEM}>
+                        {/* noreferrer: these sites must not learn the server's address. */}
+                        <a href={href} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
+                            {icon}
+                            {text}
+                            <ExternalLink className="ml-auto size-3 text-text-muted" />
+                        </a>
+                    </Button>
+                ))}
+            </div>
             <Button variant="ghost" size="sm" className={ITEM} onClick={() => void handleLogout()}>
                 <LogOut />
                 {t("layout:user.logOut")}

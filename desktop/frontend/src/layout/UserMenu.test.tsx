@@ -9,6 +9,7 @@ vi.mock("../lib/auth", () => ({
     SessionUser: undefined,
 }));
 
+import { setLanguage } from "@/i18n";
 import UserMenu from "./UserMenu";
 
 const adminUser = {
@@ -46,6 +47,24 @@ describe("<UserMenu>", () => {
         expect(prefs).toHaveAttribute("href", "/preferences");
 
         expect(screen.getByRole("link", { name: "AI agents" })).toHaveAttribute("href", "/account/ai-agents");
+    });
+
+    it("links to the project in the language of the UI, without a referrer", async () => {
+        const user = userEvent.setup();
+        await setLanguage("zh-CN");
+        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" />);
+
+        await user.click(screen.getByRole("button", { name: /用户菜单/ }));
+
+        const links = screen.getAllByRole("link").filter((a) => a.getAttribute("target") === "_blank");
+        expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("rel")])).toEqual([
+            ["文档", "https://platypus.execve.workers.dev/zh/docs/install/", "noreferrer"],
+            ["官网", "https://platypus.execve.workers.dev/zh/", "noreferrer"],
+            ["GitHub", "https://github.com/WangYihang/Platypus", "noreferrer"],
+            ["反馈问题", "https://github.com/WangYihang/Platypus/issues/new/choose", "noreferrer"],
+        ]);
+        await setLanguage("en-US");
+        expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/docs/install/");
     });
 
     it("does NOT surface admin links for non-admin users", async () => {

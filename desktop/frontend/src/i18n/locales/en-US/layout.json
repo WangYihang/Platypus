@@ -119,6 +119,9 @@
     "user": {
         "account": "Account",
         "agents": "AI agents",
+        "docs": "Documentation",
+        "website": "Website",
+        "reportProblem": "Report a problem",
         "preferences": "Preferences",
         "logOut": "Log out",
         "menu": "User menu, signed in as {{user}}"

@@ -5,6 +5,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added
+
+- (ui) The menu behind your initials links to the documentation, the website, GitHub
+  and the form to report a problem.
+
 ### Changed
 
 - (security) **The activity log keeps complete commands**, up to 64 KiB each,

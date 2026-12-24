@@ -117,6 +117,9 @@
     "user": {
         "account": "账号",
         "agents": "AI 客户端",
+        "docs": "文档",
+        "website": "官网",
+        "reportProblem": "反馈问题",
         "preferences": "偏好设置",
         "logOut": "退出登录",
         "menu": "用户菜单，已登录为 {{user}}"
