@@ -7,9 +7,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -380,6 +382,48 @@ func TestInventoryStatusSaysCollectorMissing(t *testing.T) {
 	for _, k := range res.Kinds {
 		if k.CollectorMissing != (k.Kind == storage.InventoryKindSSHAudit) {
 			t.Errorf("%s: collector_missing = %v", k.Kind, k.CollectorMissing)
+		}
+	}
+}
+
+// A plugin installed without what it asks for reads nothing and does not say
+// so: the status and the report do.
+func TestInventoryStatusSaysMissingPermissions(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	target := HostTarget{Host: f.dbA.ID}
+	const now = 1000
+	if err := f.db.InventoryStatuses().Record(ctx, f.dbA.ID, "A", storage.InventoryKindEnv, storage.InventoryTriggerManual, now, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ granted, missing []string }{
+		{nil, []string{"fs.read", "sysinfo"}},
+		{[]string{"sysinfo"}, []string{"fs.read"}},
+		{[]string{"fs.read", "sysinfo"}, nil},
+	} {
+		if err := f.db.HostPlugins().ReplaceReported(ctx, f.dbA.ID, []storage.ReportedPlugin{{
+			PluginID: inventory.EnvPluginFor(f.dbA.OS), Version: "1.0.0", Granted: tc.granted, Enabled: true,
+			Scopes: []pluginbundle.CapabilityScope{{Family: "log"}, {Family: "fs.read"}, {Family: "sysinfo"}},
+		}}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{HostTarget: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, k := range res.Kinds {
+			want := tc.missing
+			if k.Kind != storage.InventoryKindEnv {
+				want = nil
+			}
+			if !slices.Equal(k.MissingPermissions, want) {
+				t.Errorf("granted %v, %s: missing %v, want %v", tc.granted, k.Kind, k.MissingPermissions, want)
+			}
+			sec := ReportSection{}
+			sec.describeCollection(&k)
+			if sec.Incomplete != (want != nil) {
+				t.Errorf("granted %v, %s: section incomplete = %v, %q", tc.granted, k.Kind, sec.Incomplete, sec.Notes)
+			}
 		}
 	}
 }

@@ -29780,6 +29780,13 @@
                         "alert"
                     ]
                 },
+                "missing_permissions": {
+                    "description": "MissingPermissions are the capabilities that the plugin asks for and\nwas not granted on this host. It reads nothing there and does not\nalways say so, so what was collected is not complete.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "next_run_unix": {
                     "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies).",
                     "type": "integer"

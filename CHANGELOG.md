@@ -805,6 +805,11 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (inventory) When a plugin was installed without a permission that it asks
+  for, for example through the API without `granted_capabilities`, the pages
+  with its data and the host report name the missing permission. The data
+  counted as complete, although the plugin could read nothing.
+  `inventory/status` has it as `missing_permissions`.
 - (hosts) A host page does not call an agent outdated when the release was
   published without the leading "v" (it said "v0.0.2, outdated, latest
   0.0.2"), or when the agent is newer than the release.

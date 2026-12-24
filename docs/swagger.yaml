@@ -6298,6 +6298,14 @@ definitions:
         - schedule
         - alert
         type: string
+      missing_permissions:
+        description: |-
+          MissingPermissions are the capabilities that the plugin asks for and
+          was not granted on this host. It reads nothing there and does not
+          always say so, so what was collected is not complete.
+        items:
+          type: string
+        type: array
       next_run_unix:
         description: |-
           NextRunUnix is when the scheduler next collects this kind while

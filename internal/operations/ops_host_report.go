@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -383,6 +384,9 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 	}
 	if !st.AutoCollect {
 		add("Automatic collection is off.")
+	}
+	if len(st.MissingPermissions) > 0 {
+		sec.incomplete("The collector lacks permissions on the host: " + strings.Join(st.MissingPermissions, ", ") + ".")
 	}
 	if len(st.Warnings) > 0 {
 		sec.incomplete(st.Warnings...)

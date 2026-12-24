@@ -3862,6 +3862,12 @@ export interface InventoryKindStatus {
     last_success_unix: number;
     last_trigger?: "connect" | "manual" | "schedule" | "alert";
     /**
+     * MissingPermissions are the capabilities that the plugin asks for and
+     * was not granted on this host. It reads nothing there and does not
+     * always say so, so what was collected is not complete.
+     */
+    missing_permissions?: string[];
+    /**
      * NextRunUnix is when the scheduler next collects this kind while
      * the host stays online; 0 when it is not scheduled (scheduling
      * off, kind off by policy, collector held back, no backup check applies).
