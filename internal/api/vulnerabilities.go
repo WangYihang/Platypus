@@ -62,8 +62,8 @@ func (h *HostsHandler) ListVulnerabilities(c *gin.Context) {
 // @Tags        inventory
 // @Produce     json
 // @Param       pid           path  string true  "Project ID"
-// @Param       vulnerability query string true  "Id of the vulnerability"
-// @Param       package       query string true  "Package"
+// @Param       vulnerability query string true  "Id of the vulnerability" example(CVE-2024-6387)
+// @Param       package       query string true  "Package" example(openssh-server)
 // @Param       tag           query string false "Only hosts with this tag: a key, or key=value"
 // @Param       limit         query int    false "Per page (default 50, max 200)"
 // @Param       cursor        query string false "next_cursor of the previous page"

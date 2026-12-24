@@ -29,11 +29,11 @@ func recheckSecondFactor(v *TokenVerifier, key string) {
 }
 
 type setSecondFactorRequest struct {
-	Secret string `json:"secret" binding:"required"`
+	Secret string `json:"secret" binding:"required" example:"JBSWY3DPEHPK3PXP"`
 	// Code is what the new app shows.
-	Code string `json:"code" binding:"required"`
+	Code string `json:"code" binding:"required" example:"123456"`
 	// AccountPassword is that of the caller.
-	AccountPassword string `json:"account_password,omitempty"`
+	AccountPassword string `json:"account_password,omitempty" example:"correct-horse-battery-staple"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode string `json:"current_code,omitempty"`
 }
@@ -120,6 +120,7 @@ func (h *AuthHandler) SetSecondFactor(c *gin.Context) {
 // @Failure     409 {object} errorJSON "there is no second factor"
 // @Failure     429 {object} secondFactorJSON "too many wrong codes; Retry-After says how long to wait"
 // @Security    BearerAuth
+// @x-example   {"account_password": "correct-horse-battery-staple", "code": "123456"}
 // @Router      /api/v1/account/second-factor/recovery-codes [post]
 func (h *AuthHandler) NewRecoveryCodes(c *gin.Context) {
 	req, ok := bindFactorChange(c, h.ops.NewRecoveryCodes)
@@ -145,6 +146,7 @@ func (h *AuthHandler) NewRecoveryCodes(c *gin.Context) {
 // @Failure     409 {object} errorJSON "there is none, or the server requires it"
 // @Failure     429 {object} secondFactorJSON "too many wrong codes; Retry-After says how long to wait"
 // @Security    BearerAuth
+// @x-example   {"account_password": "correct-horse-battery-staple", "code": "123456"}
 // @Router      /api/v1/account/second-factor/remove [post]
 func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
 	req, ok := bindFactorChange(c, h.ops.TurnOffSecondFactor)
@@ -173,6 +175,7 @@ func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the caller's own"
 // @Security    BearerAuth
+// @x-example   {}
 // @Router      /api/v1/users/{id}/second-factor/remove [post]
 func (h *UsersHandler) RemoveSecondFactor(c *gin.Context) {
 	var body proofBody

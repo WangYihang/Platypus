@@ -15,7 +15,7 @@ import (
 // hosts" UI hits this single endpoint.
 type BulkExecRequest struct {
 	AgentIDs []string `json:"agent_ids"`
-	Command  string   `json:"command"`
+	Command  string   `json:"command" example:"uptime"`
 	Args     []string `json:"args,omitempty"`
 	// Shell takes command as a line for the shell of each host:
 	// `sh -c`, on Windows `cmd /c`. args must be empty then.

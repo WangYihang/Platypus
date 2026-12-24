@@ -140,12 +140,12 @@ type BackupCheckPreview struct {
 type SaveBackupCheckRequest struct {
 	Project string `json:"-"`
 	ID      string `json:"-"`
-	Name    string `json:"name"`
+	Name    string `json:"name" example:"Nightly database dump"`
 	// Path or Unit is set, not both.
-	Path      string `json:"path,omitempty"`
+	Path      string `json:"path,omitempty" example:"/srv/backup/*.sql.gz"`
 	Unit      string `json:"unit,omitempty"`
 	Tag       string `json:"tag,omitempty"`
-	MaxAgeSec int64  `json:"max_age_sec"`
+	MaxAgeSec int64  `json:"max_age_sec" example:"93600"`
 	MinSize   int64  `json:"min_size,omitempty"`
 	AgeOnly   bool   `json:"age_only,omitempty"`
 }

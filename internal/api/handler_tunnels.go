@@ -22,7 +22,7 @@ import (
 // Port forwarding: the operations decide, and serve the WebSocket.
 
 type openTunnelRequest struct {
-	Host string `json:"host" binding:"required"` // its id, or its name if no other host has it
+	Host string `json:"host" binding:"required" example:"web-1"` // its id, or its name if no other host has it
 	Mode string `json:"mode" binding:"required" enums:"ports,socks"`
 }
 
@@ -44,7 +44,7 @@ type tunnelResponse struct {
 
 type tunnelPolicyRequest struct {
 	Enabled *bool     `json:"enabled" binding:"required"`
-	Targets *[]string `json:"targets" binding:"required"`
+	Targets *[]string `json:"targets" binding:"required" example:"host:80,db.internal:5432"`
 }
 
 type tunnelPolicyResponse struct {

@@ -32,7 +32,7 @@ type issueCLICodeResponse struct {
 }
 
 type exchangeCLICodeRequest struct {
-	Code string `json:"code" binding:"required"`
+	Code string `json:"code" binding:"required" example:"the-code-from-the-web-ui"`
 }
 
 type exchangeCLICodeResponse struct {

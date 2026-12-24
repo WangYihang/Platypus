@@ -169,6 +169,7 @@ func orEmpty[T any](list []T) []T {
 // @Failure     404 {object} errorJSON "no such role, or no such token of the caller"
 // @Failure     409 {object} errorJSON "the token is revoked or expired"
 // @Security    BearerAuth
+// @x-example   {"version": 1, "kind": "token", "name": "deploy-web", "projects": ["web"], "permissions": ["files:*", "hosts:read"], "expires_in_days": 90}
 // @Router      /api/v1/access/check [post]
 func (h *AccessDocumentsHandler) Check(c *gin.Context) {
 	req := &operations.CheckAccessRequest{Role: c.Query("role"), TokenID: c.Query("token"), Kind: c.Query("kind")}

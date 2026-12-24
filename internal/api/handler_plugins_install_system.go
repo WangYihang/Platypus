@@ -35,8 +35,8 @@ import (
 // so granting their declared caps wholesale matches the trust
 // boundary the operator already accepted at enroll time.
 type installSystemRequest struct {
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.platypus.sys-info"`
+	Version             string                      `json:"version" binding:"required" example:"1.0.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 }

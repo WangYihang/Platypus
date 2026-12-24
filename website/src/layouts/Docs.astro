@@ -1,0 +1,102 @@
+---
+// What is around every page of the docs: the versions, the menu, the headings.
+import "../styles/md.css";
+import Base from "./Base.astro";
+import ReferenceMenu from "../components/ReferenceMenu.astro";
+import type { Version } from "../lib/data.ts";
+import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
+import { translatedIn } from "../lib/guides.ts";
+import { type Lang, inLang, isTranslated, ui } from "../lib/i18n.ts";
+import { titlesOf } from "../lib/paths.ts";
+
+interface Props {
+  title: string; description: string; lang: Lang; version: Version;
+  /** The guide, or the group of the API reference ("" is its overview). */
+  file?: string; group?: string;
+  toc: { depth: number; slug: string; text: string }[];
+  /** This page in another version, or what comes closest to it. */
+  inVersion: (v: Version) => string;
+}
+const { title, description, lang, version: v, file, group, toc, inVersion } = Astro.props;
+const t = ui(lang), en = lang === "en";
+const titles = await titlesOf(v.id, lang);
+// The pages in this language, when it is not English.
+const own = new Set(en ? [] : translatedIn(v));
+const inReference = group !== undefined;
+const guides = sidebar.map((s) => ({ ...s, pages: s.pages.filter((f) => has(v, f)) }));
+const lists = (translated: boolean) => guides.map((s) => ({ name: translated ? s.zh : s.title, pages: s.pages.filter((f) => own.has(f) === translated) })).filter((s) => s.pages.length);
+---
+<Base title={`${title}${en ? ", " : "，"}${t.docsTitle}`} description={description} crumb={t.docs} index={!v.tag}>
+  <div class="wrap docs">
+    <details class="menu" open>
+      <summary>{t.menu}</summary>
+      <nav aria-label={t.docs}>
+        <p class="versions">{versions.map((x) => <a href={inLang(lang, inVersion(x))} hreflang={isTranslated(inVersion(x)) ? lang : "en"} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>
+        {inReference && <ReferenceMenu version={v} lang={lang} group={group} />}
+        {lists(!en).map(({ name, pages }) => (
+          <>
+            <h2>{name}</h2>
+            <ul>{pages.map((f) => <li><a href={inLang(lang, urlOf(v, f))} aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
+          </>
+        ))}
+        {!inReference && <ReferenceMenu version={v} lang={lang} />}
+        {!en && <div lang="en">
+          <p class="small soft others" lang={lang}>{t.others}</p>
+          {lists(false).map(({ name, pages }) => (
+            <>
+              <h2>{name}</h2>
+              <ul>{pages.map((f) => <li><a href={urlOf(v, f)} hreflang="en" aria-current={f === file ? "page" : undefined}>{titles[f]}</a></li>)}</ul>
+            </>
+          ))}
+        </div>}
+      </nav>
+    </details>
+    <article>
+      <slot />
+    </article>
+    {toc.length > 1 && <nav class="toc" aria-label={t.toc}><h2>{t.toc}</h2><ul>{toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}
+  </div>
+  <script>
+    import { codeTabs } from "../lib/tabs.ts";
+    if (matchMedia("(max-width: 900px)").matches) document.querySelector(".menu")!.removeAttribute("open");
+    const text = document.querySelector<HTMLElement>("[data-code-label]")!;
+    codeTabs(text, text.dataset.codeLabel!);
+    // Wide tables and code scroll in their own frame, also with the keyboard.
+    for (const el of document.querySelectorAll<HTMLElement>(".md pre, .md table")) if (el.scrollWidth > el.clientWidth) el.tabIndex = 0;
+  </script>
+</Base>
+<style is:global>
+  .docs { display: grid; grid-template-columns: 220px minmax(0, 1fr) 200px; gap: 56px; padding-block: 40px 96px; }
+  .docs .menu, .docs .toc { position: sticky; top: 124px; align-self: start; max-height: calc(100vh - 150px); overflow: auto; font-size: 14px; }
+  .docs .menu summary { display: none; }
+  .docs nav h2 { font-size: 14px; letter-spacing: 0; margin: 20px 0 6px; padding-left: 10px; }
+  .docs nav ul { list-style: none; padding: 0; }
+  .docs nav li a { display: block; padding: 5px 10px; color: var(--color-text-secondary); text-decoration: none; border-radius: var(--radius-md); }
+  .docs nav li a:hover { color: var(--color-text-primary); }
+  .docs nav a[aria-current] { color: var(--color-text-primary); background: var(--color-surface); }
+  .docs .toc .d3 a, .docs .menu .sub a { padding-left: 22px; }
+  .docs .toc h2 { margin-top: 0; }
+  .docs .others { margin: 24px 0 0; padding-left: 10px; }
+  .versions { display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
+  .versions a { white-space: nowrap; padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
+  .correction { display: grid; gap: 12px; border-left-color: var(--color-warning); background: var(--color-warning-soft); color: var(--color-text-primary); }
+  .correction strong { display: block; margin-bottom: 4px; }
+  .ways { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 36px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); width: fit-content; }
+  .docs .ways a { padding: 7px 14px; font-size: 15px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .docs .ways a:hover { color: var(--color-text-primary); }
+  .related { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .related h2 { font-size: 16px; letter-spacing: 0; }
+  .related ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+  .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
+  .turn a { display: grid; text-decoration: none; }
+  .turn .next { margin-left: auto; text-align: right; }
+  @media (max-width: 1150px) { .docs { grid-template-columns: 210px minmax(0, 1fr); } .docs .toc { display: none; } }
+  @media (max-width: 900px) {
+    .docs { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-top: 20px; }
+    .docs .menu { position: static; max-height: none; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 10px 16px; }
+    .docs .menu summary { display: list-item; padding-block: 1px; cursor: pointer; font-weight: 500; }
+    .docs .menu nav { padding: 12px 0; }
+    .docs .menu li a { padding-block: 9px; }
+  }
+</style>

@@ -202,6 +202,7 @@ export class Operations {
      * Hosts not started yet are cancelled. Running hosts finish: what was
      * already sent to an agent cannot be stopped. Cancelling a finished
      * task changes nothing.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskCancel(pid: string, id: string): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/cancel`);
@@ -213,6 +214,7 @@ export class Operations {
      * command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
      * environment variables (never their values); for an agent upgrade, the
      * target; for a plugin, its version, digest, grant and approval.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskGet(pid: string, id: string): Promise<t.BulkTaskView> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}`);
@@ -224,6 +226,7 @@ export class Operations {
      * for the host: exit_code,
      * and stdout and stderr (base64, each cut to 16 KiB), as the host sent
      * them, unmasked.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskHost(pid: string, id: string, seq: number): Promise<t.BulkTaskHostResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/hosts/${encodeURIComponent(seq)}`);
@@ -237,6 +240,7 @@ export class Operations {
      * Host states: queued, running, succeeded, failed, offline (nothing was
      * sent), cancelled (nothing was sent), unknown (the server stopped or lost
      * the agent after it may have sent the request, which may have taken effect).
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskHosts(pid: string, id: string, query?: BulkTaskHostsQuery): Promise<t.BulkTaskHostsResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/hosts`, { query });
@@ -261,6 +265,7 @@ export class Operations {
      * scope_digest approves that change and repeats only the hosts waiting for
      * it; without them the approval of the first task still counts. The same
      * plugin build is sent again.
+     * Needs the permission for the kind of the task, as in the list: hosts:exec is that of commands.
      */
     bulkTaskRetry(pid: string, id: string, body?: t.BulkTaskRetryRequest): Promise<t.BulkTaskView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/retry`, { body });
@@ -1877,8 +1882,7 @@ export class Operations {
      * holds limit hosts (default 50, at most 200); pass next_cursor
      * back as cursor for the next page (absent on the last page), with the
      * same filters and order.
-     * total counts the matching hosts over all pages. Before #518
-     * this route returned every host in one response.
+     * total counts the matching hosts over all pages.
      * Repeat tag to filter: tag=key keeps hosts
      * with that tag (any value), tag=key=value those with exactly that
      * value; several tags mean all of them. Keys and values match as

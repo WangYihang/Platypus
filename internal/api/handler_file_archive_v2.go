@@ -218,7 +218,7 @@ func v2FilePreviewTokenMint(deps FileArchiveDeps) gin.HandlerFunc {
 // All fields optional but a meaningful request will set paths +
 // format.
 type archiveRequestBody struct {
-	Paths            []string `json:"paths"`
+	Paths            []string `json:"paths" example:"/var/log/nginx"`
 	Format           string   `json:"format,omitempty"`
 	FollowSymlinks   bool     `json:"follow_symlinks,omitempty"`
 	CompressionLevel int32    `json:"compression_level,omitempty"`
@@ -226,7 +226,7 @@ type archiveRequestBody struct {
 
 // scanRequestBody is the JSON for /fs/scan: just paths.
 type scanRequestBody struct {
-	Paths          []string `json:"paths"`
+	Paths          []string `json:"paths" example:"/var/log/nginx"`
 	FollowSymlinks bool     `json:"follow_symlinks,omitempty"`
 }
 

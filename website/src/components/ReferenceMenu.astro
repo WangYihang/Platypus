@@ -1,0 +1,17 @@
+---
+// The API reference in the menu of the docs. `group` is the one on the page, "" its overview.
+import type { Version } from "../lib/data.ts";
+import { referenceUrl } from "../lib/guides.ts";
+import { type Lang, inLang } from "../lib/i18n.ts";
+import { referenceOf, words } from "../lib/reference.ts";
+interface Props { version: Version; lang: Lang; group?: string }
+const { version, lang, group } = Astro.props;
+const groups = referenceOf(version)?.groups;
+---
+{groups && <>
+  <h2>API</h2>
+  <ul>
+    <li><a href={inLang(lang, referenceUrl(version))} aria-current={group === "" ? "page" : undefined}>{words(lang).title}</a></li>
+    {group !== undefined && groups.map((g) => <li class="sub"><a href={inLang(lang, referenceUrl(version, g.id))} hreflang={lang} aria-current={g.id === group ? "page" : undefined} lang="en">{g.title}</a></li>)}
+  </ul>
+</>}

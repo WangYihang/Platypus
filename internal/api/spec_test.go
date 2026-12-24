@@ -26,7 +26,7 @@ var internalRoutes = map[string]string{
 	"GET /assets/*filepath":               "the web UI",
 	"HEAD /assets/*filepath":              "the web UI",
 	"GET /favicon.ico":                    "the web UI",
-	"GET /swagger/*any":                   "shows the API description",
+	"GET /swagger/*any":                   "the API description itself",
 	"GET /livez":                          "health probe, for the platform that runs the server",
 	"GET /healthz":                        "health probe, for the platform that runs the server",
 	"GET /readyz":                         "health probe, for the platform that runs the server",

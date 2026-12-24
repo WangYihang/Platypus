@@ -46,7 +46,7 @@ func (h *AdminSettingsHandler) NewVersion(c *gin.Context) {
 // @ID          hide_new_version
 // @Tags        settings
 // @Produce     json
-// @Param       version path string true "The version to hide, as v2.1.0"
+// @Param       version path string true "The version to hide, as v2.1.0" example(v2.1.0)
 // @Success     204
 // @Failure     400 {object} errorJSON "not a version"
 // @Failure     403 {object} deniedJSON "missing admin:settings"

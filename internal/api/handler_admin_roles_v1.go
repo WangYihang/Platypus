@@ -92,19 +92,19 @@ func describeRole(c *gin.Context, r *storage.Role) roleDetail {
 }
 
 type createRoleRequest struct {
-	Slug        string   `json:"slug"`
-	Name        string   `json:"name"`
+	Slug        string   `json:"slug" example:"deployer"`
+	Name        string   `json:"name" example:"Deployer"`
 	Description string   `json:"description,omitempty"`
 	IsGlobal    bool     `json:"is_global,omitempty"`
-	IsProject   bool     `json:"is_project,omitempty"`
-	Permissions []string `json:"permissions,omitempty"`
+	IsProject   bool     `json:"is_project,omitempty" example:"true"`
+	Permissions []string `json:"permissions,omitempty" example:"hosts:read,files:write"`
 }
 
 type updateRoleRequest struct {
 	// Pointer-typed so a missing field stays unchanged. The
 	// permissions slice is required if present (empty list = strip
 	// everything, allowed for non-admin roles).
-	Name        *string   `json:"name,omitempty"`
+	Name        *string   `json:"name,omitempty" example:"Deployer"`
 	Description *string   `json:"description,omitempty"`
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
@@ -193,7 +193,7 @@ func (h *AdminRolesHandler) ListRoles(c *gin.Context) {
 // @ID          get_role
 // @Tags        roles
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Success     200 {object} roleDetail
 // @Header      200 {string} ETag "for If-Match"
 // @Failure     403 {object} deniedJSON "missing admin:roles"
@@ -263,7 +263,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Tags        roles
 // @Accept      json
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Param       body body updateRoleRequest true "What changes"
 // @Success     200 {object} roleDetail
 // @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
@@ -305,7 +305,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Tags        roles
 // @Accept      json
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Param       If-Match header string false "ETag of the role the change was made from"
 // @Param       body body object true "The document"
 // @Success     200 {object} roleDetail
@@ -315,6 +315,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "changed_meanwhile, or a project would be left without an admin"
 // @Security    BearerAuth
+// @x-example   {"version": 1, "kind": "role", "slug": "deployer", "name": "Deployer", "is_project": true, "permissions": ["hosts:read", "files:write"]}
 // @Router      /api/v1/admin/roles/{slug} [put]
 func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
 	slug := c.Param("slug")
@@ -349,7 +350,7 @@ func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
 // @ID          delete_role
 // @Tags        roles
 // @Produce     json
-// @Param       slug path string true "Role slug"
+// @Param       slug path string true "Role slug" example(deployer)
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing admin:roles"
 // @Failure     404 {object} errorJSON

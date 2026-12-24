@@ -88,6 +88,7 @@ func listInspections(ops *operations.Service) gin.HandlerFunc {
 // @Failure     404 {object} errorJSON "no such project"
 // @Failure     409 {object} errorJSON "the project has as many as it may"
 // @Security    BearerAuth
+// @x-example   {"name": "Access", "checks": [{"check": "sudo", "severity": "medium"}, {"check": "disk", "percent": 90}], "scope": {"tag": "env=prod"}, "schedule": {"every": "day", "at": "06:00", "time_zone": "Europe/Berlin"}}
 // @Router      /api/v1/projects/{pid}/inspections [post]
 func createInspection(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -118,6 +119,7 @@ func createInspection(ops *operations.Service) gin.HandlerFunc {
 // @Failure     403 {object} deniedJSON
 // @Failure     404 {object} errorJSON "no such inspection"
 // @Security    BearerAuth
+// @x-example   {"name": "Access", "only_new_failures": true}
 // @Router      /api/v1/projects/{pid}/inspections/{id} [patch]
 func updateInspection(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {

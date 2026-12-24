@@ -5,7 +5,12 @@ import { t } from "@/i18n";
 export type HostOs = Pick<Host, "os" | "platform" | "platform_version">;
 
 // Names that are not the reported one with a capital first letter.
-const OS_NAMES: Record<string, string> = { darwin: "macOS", openeuler: "openEuler", anolis: "Anolis OS", opencloudos: "OpenCloudOS" };
+const OS_NAMES: Record<string, string> = {
+    darwin: "macOS",
+    openeuler: "openEuler",
+    anolis: "Anolis OS", // i18n-ignore: a name
+    opencloudos: "OpenCloudOS",
+};
 
 // osName is "Ubuntu 24.04", or as much of it as the agent reported. A Mac
 // calls its platform "darwin" too, with the version of macOS, not that of

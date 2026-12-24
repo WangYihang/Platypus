@@ -7,7 +7,7 @@ import type { MarkdownHeading } from "astro";
 import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
 import { joined, mapLinks, slugOf } from "../../../desktop/frontend/src/lib/guideText.ts";
-import { REPOSITORY } from "../../site.config.ts";
+import { REPOSITORY, SITE } from "../../site.config.ts";
 import { REPO, type Version } from "./data.ts";
 import { must } from "./util.ts";
 import { has, main, published, rootOf, sidebar, translatedIn, versions } from "./guides.ts";
@@ -17,7 +17,12 @@ export { has, sidebar, versions };
 
 export const urlOf = (v: Version, file: string) => `/${v.path}/${slugOf(file)}/`;
 
+/** The page in this version, or the first one that it has. */
+export const closest = (v: Version, file: string) => urlOf(v, has(v, file) ? file : must(sidebar.flatMap((s) => s.pages).find((f) => has(v, f)), `a page of ${v.id}`));
+
 function rewrite(target: string, file: string, v: Version): string {
+    // The API reference has no file in docs/, so a guide has its whole address: here it is that of the same version.
+    if (target.startsWith(`${SITE}/docs/`)) return target.replace(`${SITE}/docs/`, `/${v.path}/`);
     if (/^([a-z]+:|#|\/)/i.test(target)) return target;
     const [name = "", hash] = target.split("#");
     const inRepo = path.posix.normalize(path.posix.join("docs", path.posix.dirname(file), name));

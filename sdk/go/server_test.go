@@ -343,4 +343,7 @@ func TestServerExamples(t *testing.T) {
 	if out := run("guide", host.Name); !strings.HasPrefix(out, "0 ") || !strings.Contains(out, host.Name+" succeeded ") || !strings.Contains(out, "Filesystem") {
 		t.Errorf("guide: %s", out)
 	}
+	if out := run("reference", host.Name); !strings.Contains(out, host.Name+" linux") || !strings.Contains(out, "curl ") {
+		t.Errorf("reference: %s", out)
+	}
 }

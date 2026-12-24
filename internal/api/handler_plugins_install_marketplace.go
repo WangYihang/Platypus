@@ -24,8 +24,8 @@ import (
 // fetches the files, so that the browser needs no CORS, checks the sha256 and
 // sends them like an inline install. The agent enforces granted_capabilities.
 type installMarketplaceRequest struct {
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
+	Version             string                      `json:"version" binding:"required" example:"1.2.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	scopeApprovalJSON
 	reviewedBuildJSON
@@ -138,8 +138,8 @@ type marketplaceBuildInfo struct {
 // @ID          inspect_marketplace_plugin
 // @Tags        plugins
 // @Produce     json
-// @Param       id      path string true "Plugin ID"
-// @Param       version path string true "Version"
+// @Param       id      path string true "Plugin ID" example(com.example.disk-monitor)
+// @Param       version path string true "Version" example(1.2.0)
 // @Success     200 {object} marketplaceBuildInfo
 // @Failure     400 {object} errorJSON "the signature or the manifest is not valid"
 // @Failure     404 {object} errorJSON "no such version"

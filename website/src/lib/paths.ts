@@ -3,12 +3,16 @@ import { shownPosts } from "./blog.ts";
 import { feed } from "./feed.ts";
 import { type Lang, ZH, inLang } from "./i18n.ts";
 
+/** The titles of the guides of a version by their file: in the language where there is a translation, else in English. */
+export async function titlesOf(version: string, lang: Lang) {
+  const all = await getCollection("docs", (p) => p.data.version === version);
+  return Object.fromEntries(["en", lang].flatMap((l) => all.filter((p) => p.data.lang === l)).map((p) => [p.data.file, p.data.title]));
+}
+
 /** docPaths are the pages of docs/ in a language, for getStaticPaths. */
 export async function docPaths(lang: Lang) {
   const all = await getCollection("docs");
-  // In the language where there is a translation, else in English.
-  const titles = (version: string) => Object.fromEntries(["en", lang].flatMap((l) => all.filter((p) => p.data.lang === l && p.data.version === version)).map((p) => [p.data.file, p.data.title]));
-  return all.filter((p) => p.data.lang === lang).map((page) => ({ params: { slug: page.data.url.replace(/^(\/zh)?\/docs\/|\/$/g, "") }, props: { page, titles: titles(page.data.version) } }));
+  return all.filter((p) => p.data.lang === lang).map((page) => ({ params: { slug: page.data.url.replace(/^(\/zh)?\/docs\/|\/$/g, "") }, props: { page } }));
 }
 
 // Without a post there is no list and no feed. Asking an empty collection makes Astro warn.

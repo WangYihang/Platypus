@@ -104,6 +104,18 @@ TypeScript clients; the Python client is built from it too. So the Go type has t
 * **One of a few words**: list them, `enums:"open,resolved"`. On a slice they
   are the values of its items.
 
+The [API reference](https://platypus.execve.workers.dev/docs/api-reference/) is made
+from the same file. `scripts/api_spec` adds what the annotations do not say, and
+fails when something is missing:
+
+* **Permission and token**: from the list in `internal/server/access/rules.go`,
+  which a test holds every route against.
+* **Example**: `example:"…"` on a field, `example(…)` in a `@Param`, or `@x-example
+  {…}` on the handler for the whole body. A test sends each to a real server.
+* **Code**: from `sdk/*/examples/reference*` and `internal/cmd/cli/testdata/reference.sh`,
+  for operations that have a call there.
+* **Group**: `@Tags`, with its title in `internal/cmd/server/main.go`.
+
 The tests of `internal/api` hold each answer they get against the description
 and fail with `docs/swagger.json is not true`. The files in
 `desktop/frontend/src/lib/api` give the types the names the UI uses; do not
