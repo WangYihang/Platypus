@@ -1,7 +1,10 @@
 # What belongs in the agent and what in a plugin
 
 **Status: study.** Nothing is changed. It describes v2.1.0 before its release
-(commit 0ec91346).
+(commit 0ec91346). Two functions came to the agent after it, and change nothing
+below: fixed commands for plugins (#605), a host function that gives plugins
+fewer rights than free commands, and the check whether a host reaches a port
+(#606), which uses the rules of port forwarding. Both together are 0.09 MB.
 
 The question: which functions of the agent could be plugins instead?
 
