@@ -278,6 +278,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   file and needs the new permission. This covers all recordings, and none is
   changed. A terminal says that input is recorded. See
   [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
+- (web, website) **The web UI links to the guides of the version that the server
+  runs**, on the website and in the language of the UI, instead of the newest
+  text on GitHub. A development build links to the guides of `main`. The website
+  has the guides of a release in Chinese too, and one address for v2.1.0 and its
+  repairs.
 
 ### Fixed (v2.1.0)
 
