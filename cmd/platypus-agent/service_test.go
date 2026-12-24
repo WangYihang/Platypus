@@ -8,7 +8,26 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
+
+// Of the service's installation, only this and what is below can run without
+// Windows.
+func TestRetry(t *testing.T) {
+	busy := errors.New("Access is denied.")
+	calls := 0
+	if err := retry(time.Hour, func() error {
+		if calls++; calls < 2 {
+			return busy
+		}
+		return nil
+	}); err != nil || calls != 2 {
+		t.Errorf("%v after %d calls", err, calls)
+	}
+	if err := retry(-time.Second, func() error { return busy }); !errors.Is(err, busy) {
+		t.Errorf("gives up with %v", err)
+	}
+}
 
 func TestKeepForwardingOff(t *testing.T) {
 	plain := []string{"agent.exe", "--data-dir", `C:\a b`}

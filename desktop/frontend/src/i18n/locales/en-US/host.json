@@ -10,7 +10,7 @@
     "banner": {
         "pendingYours": "<strong>This host is waiting for approval.</strong> Its agent can’t open links until you approve it.",
         "pending": "<strong>This host is waiting for approval.</strong> Its agent can’t open links until an admin approves it.",
-        "archived": "<strong>Archived <time/>.</strong> This page shows what the host last reported. You can restore it from Hosts, Archived.",
+        "archived": "<strong>Archived <time/>.</strong> This page shows what the host last reported. You can restore it from Hosts, Archived. If it was removed, it comes online again only with a new install command.",
         "duplicate": {
             "title": "Two agents are running with this host’s identity",
             "what": "They keep cutting each other’s connection, which closes terminals and stops transfers. On the host, find them with <code>pgrep -af platypus-agent</code> and stop one. If this machine was copied from another, delete the agent’s data directory on the copy and enroll it again."

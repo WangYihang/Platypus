@@ -134,14 +134,6 @@ func revokeAgentCerts(ctx context.Context, tx *sql.Tx, projectID, agentID, byUse
 	if agentID == "" {
 		return 0, nil
 	}
-	res, err := tx.ExecContext(ctx, `
-		UPDATE issued_certs
-		   SET revoked_at = CASE WHEN issued_at > ? THEN issued_at ELSE ? END,
-		       revoked_by_user = ?, revoked_reason = ?
-		 WHERE project_id = ? AND agent_id = ? AND revoked_at IS NULL`,
-		at, at, byUser, reason, projectID, agentID)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	serials, err := revokeCerts(ctx, tx, projectID, `agent_id = ?`, []any{agentID}, byUser, reason, at)
+	return int64(len(serials)), err
 }

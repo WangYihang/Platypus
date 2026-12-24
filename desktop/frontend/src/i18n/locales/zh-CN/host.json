@@ -10,7 +10,7 @@
     "banner": {
         "pendingYours": "<strong>这台主机等待批准。</strong>你批准之后，它的 agent 才能建立连接。",
         "pending": "<strong>这台主机等待批准。</strong>管理员批准之后，它的 agent 才能建立连接。",
-        "archived": "<strong>已归档（<time/>）。</strong>这里显示的是主机最近一次上报的数据。可以在“主机”下的“已归档”里恢复它。",
+        "archived": "<strong>已归档（<time/>）。</strong>这里显示的是主机最近一次上报的数据。可以在“主机”下的“已归档”里恢复它。如果主机是被移除的，还要运行一条新的安装命令才能重新上线。",
         "duplicate": {
             "title": "有两个 agent 在使用这台主机的身份",
             "what": "它们会不断挤掉对方的连接，导致终端关闭、传输中断。在主机上用 <code>pgrep -af platypus-agent</code> 找到它们，停掉其中一个。如果这台机器是从另一台复制来的，在复制出来的机器上删除 agent 的数据目录，再重新注册。"

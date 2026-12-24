@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 )
 
@@ -199,12 +200,6 @@ func (r *IssuedCertRepo) LatestActiveForKey(ctx context.Context, projectID, agen
 // key in the project, in one transaction, and returns the serials, so that the
 // caller can close their links. ErrNotFound when serial was never issued; one
 // already revoked is no error, its siblings still go.
-//
-// The UPDATE repeats until it revokes nothing: on PostgreSQL a statement that
-// waited for a renewal (LockActiveTx) does not see the certificate of that
-// renewal, the next one does. One statement revokes all, so that two
-// revocations lock the rows in the same order. A certificate issued after at
-// is revoked at its issued_at, as revoked_at may not be earlier.
 func (r *IssuedCertRepo) RevokeKey(ctx context.Context, projectID string, serial int64, byUser, reason string, at time.Time) ([]int64, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -229,6 +224,26 @@ func (r *IssuedCertRepo) RevokeKey(ctx context.Context, projectID string, serial
 	if agentID.String != "" && pubKey != "" {
 		match, args = `(serial = ? OR (agent_id = ? AND pubkey_pem = ?))`, []any{serial, agentID.String, pubKey}
 	}
+	revoked, err := revokeCerts(ctx, tx, projectID, match, args, byUser, reason, at)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	others := slices.DeleteFunc(revoked, func(s int64) bool { return s == serial })
+	return append([]int64{serial}, others...), nil
+}
+
+// revokeCerts revokes the project's certificates that match, a literal
+// condition with args, and returns their serials.
+//
+// The UPDATE repeats until it revokes nothing: on PostgreSQL a statement that
+// waited for a renewal (LockActiveTx) does not see the certificate of that
+// renewal, the next one does. One statement revokes all, so that two
+// revocations lock the rows in the same order. A certificate issued after at
+// is revoked at its issued_at, as revoked_at may not be earlier.
+func revokeCerts(ctx context.Context, tx *sql.Tx, projectID, match string, args []any, byUser, reason string, at time.Time) ([]int64, error) {
 	q := `
 		UPDATE issued_certs
 		   SET revoked_at = CASE WHEN issued_at > ? THEN issued_at ELSE ? END,
@@ -236,30 +251,13 @@ func (r *IssuedCertRepo) RevokeKey(ctx context.Context, projectID string, serial
 		 WHERE project_id = ? AND revoked_at IS NULL AND ` + match + `
 		RETURNING serial`
 	args = append([]any{at.UTC(), at.UTC(), byUser, nullableString(reason), projectID}, args...)
-	revoked, err := revokeUntilNone(ctx, tx, q, args, serial)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return revoked, nil
-}
-
-// revokeUntilNone repeats the revoking UPDATE q until it revokes
-// nothing, and returns serial followed by the other serials revoked.
-func revokeUntilNone(ctx context.Context, tx *sql.Tx, q string, args []any, serial int64) ([]int64, error) {
-	revoked := []int64{serial}
+	var revoked []int64
 	for {
 		more, err := updateReturningSerials(ctx, tx, q, args)
 		if err != nil || len(more) == 0 {
 			return revoked, err
 		}
-		for _, s := range more {
-			if s != serial {
-				revoked = append(revoked, s)
-			}
-		}
+		revoked = append(revoked, more...)
 	}
 }
 
