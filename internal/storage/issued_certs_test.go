@@ -239,3 +239,35 @@ func TestIssuedCerts_RevokeKey_NoKey(t *testing.T) {
 		t.Fatal("a certificate without a key was swept")
 	}
 }
+
+// RecordRenewed adds the row once, never over another one, and not when the
+// certificate that vouches for it is revoked.
+func TestIssuedCerts_RecordRenewed(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	f.insert(t, 1, "agent-a", "key-a")
+	f.insert(t, 7, "agent-b", "key-b")
+	known, err := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := func(serial int64) (bool, error) {
+		c := *known
+		c.Serial = serial
+		return f.db.IssuedCerts().RecordRenewed(f.ctx, known, &c)
+	}
+	for _, step := range []struct {
+		name   string
+		serial int64
+		want   bool
+	}{{"another agent's serial", 7, false}, {"new", 5, true}, {"again", 5, false}} {
+		if got, err := record(step.serial); err != nil || got != step.want {
+			t.Fatalf("%s: %v, %v; want %v", step.name, got, err, step.want)
+		}
+	}
+	if _, err := f.db.IssuedCerts().RevokeKey(f.ctx, f.proj.ID, 1, f.admin.ID, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := record(6); ok || !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("known certificate revoked: %v, %v; want ErrNotFound", ok, err)
+	}
+}
