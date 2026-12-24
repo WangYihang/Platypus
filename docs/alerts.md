@@ -165,12 +165,23 @@ Under *Tell also when* you can choose more:
 | `enrollment_token.created` | Someone creates an enrollment token or an install command |
 | `inspection.ended` | A run of an [inspection](inspections.md) is done or was given up. The inspection can leave out runs without new failures |
 
-- They say who did it, but not commands, output, tokens or IP addresses. A user name with an `@` is left
+- They say who did it, but not commands, output, tokens or, unless you [ask for
+  it](#details-of-hosts), IP addresses. A user name with an `@` is left
   out, because it may be an email address.
 - What was refused or failed is only in the activity log. So are personal access tokens, because they belong to no project.
 - A plugin installed on many hosts at once is one `bulk_task.ended`.
 - To choose an event you also need `activity:read`; for `enrollment_token.created` `hosts:enroll`, and
   for `inspection.ended` `inventory:read`.
+
+### Details of hosts
+
+A message has only the id, name and URL of a host. In a channel of the kind *Webhook (JSON)*
+switch on *Include details of the host* to also send its IP addresses, MAC address, tags, operating system,
+hardware and agent version: when it goes online or offline, waits for approval or is approved. So another
+system can take in a new host by itself: [how to set it up](alert-webhook.md#set-it-up),
+[all fields](alert-webhook.md#details-of-a-host).
+
+It is off at first. To switch it on you also need `hosts:read`.
 
 ### Kinds
 
@@ -184,7 +195,7 @@ Under *Tell also when* you can choose more:
 | Discord | The webhook URL of a channel |
 | ntfy, Gotify, Bark | [Phone push](#phone-push) |
 | [Email](#email) | Up to 10 recipients; the operator sets the mail server |
-| JSON | A service of your own: [use a webhook](alert-webhook.md), with [the format](alert-webhook.md#the-messages) |
+| Webhook (JSON) | The URL of a service of your own: [use a webhook](alert-webhook.md), with [the format](alert-webhook.md#the-messages) |
 
 Settings such as URLs, tokens and keys are stored encrypted. Nobody can read them again.
 
@@ -285,7 +296,7 @@ With a proxy, the server only sends to:
 | A host name in `--allow-internal-address`, such as `chat.example.com`, without wildcards | through the proxy |
 | An address in `--allow-internal-address` | directly |
 
-So **name a JSON receiver on the internet in `--allow-internal-address`**, or it is refused. If the proxy fails, the server tries
+So **name a webhook receiver on the internet in `--allow-internal-address`**, or it is refused. If the proxy fails, the server tries
 again later and never sends directly. Without a proxy, a host name in that setting does nothing: allow the address.
 
 **A proxy that opens TLS, with a certificate authority that the server trusts, sees the messages and the secrets in the URLs.**

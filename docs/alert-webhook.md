@@ -1,34 +1,53 @@
-# Act on alerts with a webhook
+# Use a webhook
 
-Platypus itself never changes a host because of an alert: whoever fails ten
-logins and then gets in can cause one, on purpose. Your own program can act on
-alerts, with your own rules. This page has a complete one. It
+A webhook sends what happens to a program of yours: a host comes online, a new
+host waits for approval, an alert opens. This page sets one up, and has a
+complete program for two jobs:
 
-1. receives the message of a [JSON channel](alerts.md#kinds),
-2. checks the signature, and skips what it had already,
-3. has the server collect more from the host, with a token that can do only
-   that.
+- [Send a host to another system](#send-a-host-to-another-system) when it comes
+  online.
+- [Collect more from a host](#collect-more-after-an-alert) when an alert opens.
 
-When an account accepts a new SSH key, it collects autostart and containers at
-once and not at the next daily turn; after a suspicious login, the SSH keys.
-(Autostart, containers and command history are collected after such a login
-[without any program](alerts.md#collected-sooner).)
+## Set it up
 
-It needs Python 3.9 or newer and nothing else. We ran it as shown, on one
-machine with a server, an agent and a new key.
+You need to be an admin of the project.
+
+1. Open **Alerts → Channels** and select **Add channel**.
+2. As kind choose **Webhook (JSON)**. Enter a name, the URL of your program and a
+   signing key, such as the output of `openssl rand -hex 32`. With the key your
+   program can check that a message is from your server.
+3. Choose what to send. *Tell when a host goes online or offline* and the events
+   under *Tell also when* need no rule. For alerts, choose the channel in the
+   [rules](alerts.md#channels) afterwards.
+4. Without *Include details of the host* a message has only the id, the name and
+   the URL of a host. Switch it on to also send its [details](#details-of-a-host).
+5. *Example of a message* shows what your program will get with these switches.
+6. Select **Add channel**, then **Send test** in the list. Your program gets a
+   message with `"event": "test"` and has to answer with 2xx.
+
+The URL is `https://` and public, through a web server in front of the program.
+For a program in your own network the operator of the server allows its address,
+here for one on the same machine; then `http://127.0.0.1:8099/` works too:
+
+```sh
+platypus-server --allow-internal-address 127.0.0.1 …
+```
 
 ## The program
 
-Save it as `platypus-hook.py`:
+It checks the signature, skips what it had already, answers, and then does its
+work. It needs Python 3.9 or newer and nothing else. Save it as
+`platypus-hook.py`:
 
 ```python
 import hashlib, hmac, json, os, queue, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER = os.environ["PLATYPUS_URL"]
-TOKEN = os.environ["PLATYPUS_TOKEN"]
 KEY = os.environ["HOOK_KEY"].encode()
+INVENTORY = os.environ.get("INVENTORY_URL")  # the other system
+SERVER = os.environ.get("PLATYPUS_URL")
+TOKEN = os.environ.get("PLATYPUS_TOKEN")
 LISTEN = os.environ.get("HOOK_LISTEN", "127.0.0.1"), 8099
 
 # What to collect when an alert of this kind opens.
@@ -78,10 +97,25 @@ def handle(message):
     if message["delivery_id"] in seen:
         return
     seen[message["delivery_id"]] = now
+    for host in message.get("hosts", []):
+        if INVENTORY and host["event"] == "online":
+            register(host)
     for alert in message.get("alerts", []):
-        if alert["event"] == "opened":
+        if TOKEN and alert["event"] == "opened":
             for kind in COLLECT.get(alert["kind"], []):
                 collect(message["project"]["id"], alert["host"], kind)
+
+
+def register(host):
+    # Under the id of the host, so that a second time changes nothing.
+    url = f"{INVENTORY}/{urllib.parse.quote(host['id'], safe='')}"
+    body = json.dumps({"name": host["name"], **host.get("details", {})}).encode()
+    request = urllib.request.Request(url, body, {"Content-Type": "application/json"}, method="PUT")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as r:
+            print(host["name"], "registered", r.status, flush=True)
+    except OSError as e:
+        print(host["name"], "not registered:", e, flush=True)
 
 
 def collect(project, host, kind):
@@ -115,7 +149,76 @@ threading.Thread(target=work, daemon=True).start()
 ThreadingHTTPServer(LISTEN, Hook).serve_forever()
 ```
 
-## A user and a token
+## Send a host to another system
+
+The program sends each host that comes online to the other system, as
+`PUT <INVENTORY_URL>/<id of the host>` with the name and the details as JSON.
+Change `register` to what your system expects.
+
+1. Start the program, with the address of your system:
+
+   ```sh
+   export HOOK_KEY=$(openssl rand -hex 32); echo "$HOOK_KEY"      # the signing key
+   export INVENTORY_URL=https://inventory.example.com/api/hosts
+   python3 platypus-hook.py
+   ```
+
+2. [Add the channel](#set-it-up) with the URL of the program, that signing key,
+   *Tell when a host goes online or offline* and *Include details of the host*.
+3. [Add a host](install.md#add-the-first-host) and approve it. Within half a minute the program
+   prints:
+
+   ```text
+   web-fra-01 registered 200
+   ```
+
+and your system got:
+
+```json
+{
+  "name": "web-fra-01",
+  "os": "linux",
+  "platform": "debian",
+  "platform_version": "13.2",
+  "arch": "amd64",
+  "kernel_version": "6.12.57+deb13-amd64",
+  "cpu_model": "AMD EPYC 9354P 32-Core Processor",
+  "num_cpu": 4,
+  "mem_total_bytes": 8326279168,
+  "primary_ip": "10.0.5.21",
+  "public_ip": "203.0.113.21",
+  "public_ipv4": "203.0.113.21",
+  "primary_mac": "02:42:0a:00:05:15",
+  "tags": [
+    {
+      "key": "env",
+      "value": "prod"
+    },
+    {
+      "key": "web"
+    }
+  ],
+  "build_version": "2.0.0",
+  "first_seen_at": "2026-12-22T05:10:09Z",
+  "last_seen_at": "2026-12-22T05:12:06Z"
+}
+```
+
+A host that was online before you added the channel is sent when it comes online
+the next time. For those that are online already, ask the [API](api.md) once.
+
+## Collect more after an alert
+
+Platypus itself never changes a host because of an alert: whoever fails ten
+logins and then gets in can cause one, on purpose. Your own program can act on
+alerts, with your own rules.
+
+When an account accepts a new SSH key, this one has the server collect autostart
+and containers of the host at once and not at the next daily turn; after a
+suspicious login, the SSH keys. (Autostart, containers and command history are
+collected after such a login [without any program](alerts.md#collected-sooner).)
+
+### A user and a token
 
 A token works in **all** projects of its user. So:
 
@@ -128,7 +231,7 @@ A token works in **all** projects of its user. So:
 The token ends after 90 days unless you choose otherwise. What it does is in
 the activity log under the user `hook`.
 
-## Start it
+### Start it
 
 ```sh
 export PLATYPUS_URL=https://platypus.example.com
@@ -142,24 +245,12 @@ A server with its own certificate authority also needs
 under a user of its own, and keep the key and the token in a file that only
 this user can read.
 
-## Create the channel
+[Add the channel](#set-it-up) with the URL of the program and as signing key what
+`echo` printed. Then choose the channel in the rules *New SSH key* and *Login
+after failed attempts*. *Send test* must succeed: the program answers 204. With
+the wrong key it answers 401, and the channel shows that.
 
-As a project admin, under **Alerts → Channels**: kind **JSON**, the URL of the
-program, and as signing key what `echo` printed. Then choose the channel in the
-rules *New SSH key* and *Login after failed attempts*.
-
-The URL is `https://` and public, through a web server in front of the program.
-For a program in your own network the operator of the server allows its address,
-here for one on the same machine; then `http://127.0.0.1:8099/` works too:
-
-```sh
-platypus-server --allow-internal-address 127.0.0.1 …
-```
-
-*Send test* on the channel must succeed: the program answers 204. With the
-wrong key it answers 401, and the channel shows that.
-
-## What you see
+### What you see
 
 A new key is noticed when the SSH keys are collected next, every hour or with
 *Collect now*. For host `web-1` the program then prints, besides a line for each
@@ -172,7 +263,7 @@ web-1 containers {'host_id': '0895…', 'collected': True, 'incomplete': False, 
 
 ## The messages
 
-A JSON channel sends each message as a `POST`:
+A webhook sends each message as a `POST`:
 
 ```json
 {
@@ -208,24 +299,94 @@ An alert may also have `detail`, and `resolved_at` and `resolved_reason`
 when it is over. A test has `"event": "test"` and no alerts. `total` can be
 larger than the list. The links use `--web-url`.
 
+### Hosts
+
 A message about hosts has `hosts_online`, `hosts_offline` and `hosts`, next
 to alerts if there are any. Without alerts its `event` is `hosts`:
 
 ```json
-"hosts_offline": 1,
-"hosts": [
-  {
-    "event": "offline",
-    "id": "...",
-    "name": "web-fra-01",
-    "since": "2026-12-22T05:11:02Z",
-    "url": "https://platypus.example.com/projects/production/hosts/..."
-  }
-]
+{
+  "version": 1,
+  "event": "hosts",
+  "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+  "sent_at": "2026-12-22T05:12:09Z",
+  "text": "1 host came online in Production",
+  "project": {
+    "id": "0197a1b0-7e61-7f0a-b2c3-d4e5f6071829",
+    "name": "Production"
+  },
+  "url": "https://platypus.example.com/projects/production/hosts",
+  "total": 0,
+  "opened": 0,
+  "resolved": 0,
+  "alerts": [],
+  "hosts_online": 1,
+  "hosts": [
+    {
+      "event": "online",
+      "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+      "name": "web-fra-01",
+      "since": "2026-12-22T05:12:06Z",
+      "url": "https://platypus.example.com/projects/production/hosts/0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+      "details": {
+        "os": "linux",
+        "platform": "debian",
+        "platform_version": "13.2",
+        "arch": "amd64",
+        "kernel_version": "6.12.57+deb13-amd64",
+        "cpu_model": "AMD EPYC 9354P 32-Core Processor",
+        "num_cpu": 4,
+        "mem_total_bytes": 8326279168,
+        "primary_ip": "10.0.5.21",
+        "public_ip": "203.0.113.21",
+        "public_ipv4": "203.0.113.21",
+        "primary_mac": "02:42:0a:00:05:15",
+        "tags": [
+          {
+            "key": "env",
+            "value": "prod"
+          },
+          {
+            "key": "web"
+          }
+        ],
+        "build_version": "2.0.0",
+        "first_seen_at": "2026-12-22T05:10:09Z",
+        "last_seen_at": "2026-12-22T05:12:06Z"
+      }
+    }
+  ]
+}
 ```
 
 `since` is the last contact of a host that is offline. `changed_at` is there
 when the host's state is another one by the time the message is sent.
+
+### Details of a host
+
+`details` is there only when *Include details of the host* is on in the channel:
+in each entry of `hosts`, and in `host` of `host.pending` and `host.approved`.
+The names and values are those of the host in the [API](api.md).
+
+| Field | |
+|---|---|
+| `os`, `platform`, `platform_version`, `arch`, `kernel_version` | The system |
+| `cpu_model`, `num_cpu`, `mem_total_bytes` | Processor and memory |
+| `primary_ip`, `primary_mac` | The address in its own network |
+| `public_ip`, `public_ipv4`, `public_ipv6` | The address on the internet, as the agent found it out |
+| `tags` | A list of `key` and `value`, without `value` for a tag that has none |
+| `build_version` | The version of the agent |
+| `first_seen_at`, `last_seen_at` | First and last contact |
+
+- **What is not known is left out**, so check before you use a field. A new host
+  reports its system, hardware and own address when it enrolls. Its public address
+  comes when it connects, so `host.pending` does not have it. It has tags once
+  somebody sets them.
+- They are what the server knows when it sends the message. A change later sends
+  nothing. A host that was deleted meanwhile has no `details`.
+- They never have commands, output, environment values or secrets.
+
+### Other events
 
 [Other events](alerts.md#other-events) are in `events`, next to alerts and hosts if
 there are any. Without those the `event` of the message is `events`, so read
@@ -247,13 +408,15 @@ the lists rather than this field:
 | Field | In |
 |---|---|
 | `actor` | All. `type` is `user` (also with an access token), `agent` or `system`; `name` can be absent |
-| `host` (`id`, `name`) | `host.*`, `terminal.opened`, `plugin.*`. Absent if the host was deleted meanwhile |
+| `host` (`id`, `name`, [`details`](#details-of-a-host)) | `host.*`, `terminal.opened`, `plugin.*`. Absent if the host was deleted meanwhile |
 | `conflict` | `host.pending`, `true` when the host looks like one that exists |
 | `automatic` | `host.approved`, `true` when its token approved it |
 | `task` | `bulk_task.ended`. `result` is `succeeded` (all hosts), `partial`, `failed` (none) or `cancelled`; `hosts` counts them by state |
 | `plugin` (`id`, `version`, `from_version`) | `plugin.*` |
 | `token` (`id`, `type`) | `enrollment_token.created`. `type` is `enrollment_token` or `install_command` |
 | `inspection` (`id`, `run_id`, `name`, `result`, `hosts`, `hosts_failed`, `newly_failed`, `fixed`) | `inspection.ended`. `result` is `finished`, or `failed` when the run was given up before the last host. `newly_failed` and `fixed` count checks on hosts against the run before |
+
+### What to rely on
 
 **Ignore fields and events you do not know: more can be added at any time.**
 `version` is raised only when a field goes away or changes its meaning.

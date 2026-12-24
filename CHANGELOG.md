@@ -630,7 +630,7 @@ What to do before you upgrade, and what is new, in short:
   login or until someone acknowledges the alert. The alert says so. It only
   reads what is read daily anyway; turn it off with the rule or with the
   collection policy of a project or host.
-- (docs) [Act on alerts with a webhook](docs/alert-webhook.md): a complete
+- (docs) [Collect more after an alert](docs/alert-webhook.md#collect-more-after-an-alert): a complete
   program that receives alerts and uses the API (#469).
 - (files) An upload can be continued after the page was reloaded: choose the
   file again, and only what is missing is sent (#565). Uploads can be paused,
@@ -677,6 +677,14 @@ What to do before you upgrade, and what is new, in short:
   limited per user, as collecting an inventory is (429). The checks include
   hardware, pending security updates and where packages come from. Migrations
   000095 and 000098. See [inspections](docs/inspections.md).
+- (alerts) **A webhook can send the details of a host**, so another system
+  can take in a host by itself when it comes online: IP addresses, MAC address,
+  tags, operating system, hardware and agent version, in `details` of a host
+  that goes online or offline, waits for approval or is approved. The switch
+  *Include details of the host* is off at first and needs `hosts:read`; in the
+  API it is the setting `host_details`. The kind *JSON* is now called *Webhook
+  (JSON)* in the web UI, still `json` in the API, and its dialog shows an example
+  of the messages. See [webhooks](docs/alert-webhook.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
   waits for approval or is approved, a bulk task ends, a terminal is opened,
   a plugin is installed or upgraded, an enrollment token is created. Each is
