@@ -25,6 +25,7 @@ type paper struct {
 	links map[string]int
 	pages map[string]int
 	later []laterLine
+	budget
 }
 
 type laterLine struct {
@@ -71,7 +72,7 @@ func (p *paper) fill(x, y, w, h float64, c colour) {
 
 // set puts a line of text whose top is at y.
 func (p *paper) set(x, y float64, gs []glyph, size float64) {
-	if slices.ContainsFunc(gs, func(g glyph) bool { return g.pageOf != "" }) {
+	if slices.ContainsFunc(gs, func(g glyph) bool { return g.of.PageOf != "" }) {
 		p.later = append(p.later, laterLine{page: p.pdf.PageNo(), x: x, y: y, size: size, glyphs: gs})
 		return
 	}
@@ -82,29 +83,32 @@ func (p *paper) set(x, y float64, gs []glyph, size float64) {
 func (p *paper) draw(x, y float64, gs []glyph, size float64) {
 	for len(gs) > 0 {
 		g := gs[0]
-		n := slices.IndexFunc(gs, func(o glyph) bool { return o.style != g.style || o.face != g.face || o.link != g.link })
+		n := slices.IndexFunc(gs, func(o glyph) bool {
+			return o.face != g.face || (o.of != g.of && (o.of.Style != g.of.Style || o.of.Link != g.of.Link))
+		})
 		if n < 0 {
 			n = len(gs)
 		}
+		p.drawn += runBytes + 2*n
 		run := make([]rune, n)
 		for i, o := range gs[:n] {
 			run[i] = o.r
 		}
-		c, width := colourOf(g.style), widthOf(gs[:n])
-		if g.link != "" {
+		c, width := colourOf(g.of.Style), widthOf(gs[:n])
+		if g.of.Link != "" {
 			c = linked
-			p.pdf.Link(x, y, width, size*leading, p.link(g.link))
+			p.pdf.Link(x, y, width, size*leading, p.link(g.of.Link))
 		}
 		p.pdf.SetFont(g.face.name, "", size)
 		p.pdf.SetTextColor(c[0], c[1], c[2])
-		if isBold(g.style) {
+		if isBold(g.of.Style) {
 			// The fonts have no bold: an outline makes it.
 			p.pdf.SetDrawColor(c[0], c[1], c[2])
 			p.pdf.SetLineWidth(size / 32)
 			p.pdf.SetTextRenderingMode(2)
 		}
 		p.pdf.Text(x, y+size*1.05, string(run))
-		if isBold(g.style) {
+		if isBold(g.of.Style) {
 			p.pdf.SetTextRenderingMode(0)
 		}
 		x += width
@@ -127,6 +131,7 @@ func (p *paper) mark(id string) {
 
 // finish writes what needs the number of pages, and then the file.
 func (p *paper) finish(w io.Writer, footer string) error {
+	p.listCuts()
 	for _, l := range p.later {
 		p.goTo(l.page)
 		gs := p.withPages(l.glyphs, l.size)
@@ -162,10 +167,10 @@ func (p *paper) withPages(gs []glyph, size float64) []glyph {
 	var out []glyph
 	for i, g := range gs {
 		switch {
-		case g.pageOf == "":
+		case g.of.PageOf == "":
 			out = append(out, g)
-		case i == 0 || gs[i-1].pageOf != g.pageOf:
-			out = append(out, p.glyphs(line{{Text: fmt.Sprint(p.pages[g.pageOf]), Style: g.style, Link: g.link}}, size)...)
+		case i == 0 || gs[i-1].of != g.of:
+			out = append(out, p.glyphs(line{{Text: fmt.Sprint(p.pages[g.of.PageOf]), Style: g.of.Style, Link: g.of.Link}}, size)...)
 		}
 	}
 	return out

@@ -38,6 +38,8 @@ func (p *paper) cover(b *book) error {
 	}
 	p.gap(4)
 	p.fill(left, p.y, width, .8, ink)
+	p.gap(16)
+	p.cutNote = p.y
 
 	const square, foot = 58.0, pageHeight - 128
 	if err := p.qrCode(marginX, foot, square); err != nil {
@@ -54,7 +56,7 @@ func (p *paper) short(l line, size, width float64, n int) [][]glyph {
 	if len(lines) > n {
 		lines = lines[:n]
 		last := lines[n-1]
-		lines[n-1] = append(last[:max(0, len(last)-2):max(0, len(last)-2)], p.glyphs(styled("…", last[0].style), size)...)
+		lines[n-1] = append(last[:max(0, len(last)-2):max(0, len(last)-2)], p.glyphs(styled("…", last[0].of.Style), size)...)
 	}
 	return lines
 }

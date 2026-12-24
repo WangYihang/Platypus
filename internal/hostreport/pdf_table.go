@@ -74,6 +74,9 @@ func (p *paper) table(caption string, cols []column, rows [][]cell) {
 	}
 	g.top()
 	for _, r := range rows {
+		if p.full() {
+			break
+		}
 		cells := g.wrapRow(r)
 		if tall := g.height(cells); p.y+tall > pageEnd && tall < (pageEnd-marginTop)/3 {
 			g.next()
@@ -161,7 +164,7 @@ func (g *grid) row(cells []wrapped) {
 			x += g.widths[i]
 		}
 		g.gap(float64(drawn) * h)
-		if at += n; !more {
+		if at += n; !more || g.full() {
 			break
 		}
 		g.next()
@@ -193,7 +196,7 @@ func leadsTo(l line, id string) line {
 func widthOf(gs []glyph) float64 {
 	w := 0.0
 	for _, g := range gs {
-		w += g.w
+		w += float64(g.w)
 	}
 	return w
 }

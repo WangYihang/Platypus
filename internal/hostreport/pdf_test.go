@@ -176,6 +176,33 @@ func TestReferences(t *testing.T) {
 	}
 }
 
+// A host cannot make the server draw thousands of pages: each section is cut,
+// the cover says so, and what comes after it is there.
+func TestPDFOfEndlessLines(t *testing.T) {
+	r := large()
+	for i := range r.Findings.Items {
+		r.Findings.Items[i].Evidence = strings.Repeat("a\n", 2000)
+	}
+	file := pdf(t, r, Chinese)
+	pages := pagesOf(t, file)
+	if len(pages) > 500 { // without the limit: 17,000
+		t.Errorf("%d pages", len(pages))
+	}
+	if bytes.Contains(file, []byte("/Dest [1 0 R")) {
+		t.Error("a link leads nowhere")
+	}
+	cut := slices.IndexFunc(pages, func(p string) bool { return strings.Contains(p, "内容在此截断") }) + 1
+	if want := fmt.Sprintf("2.1  安全问题，页码 %d", cut); cut == 0 || !strings.Contains(strings.ReplaceAll(pages[0], "\n", ""), want) {
+		t.Errorf("the cover does not say %q: %s", want, pages[0])
+	}
+	if all := strings.Join(pages, ""); !strings.Contains(all, "libexample4999-dev") {
+		t.Error("the last section is not whole")
+	}
+	if strings.Contains(strings.Join(pagesOf(t, pdf(t, large(), Chinese)), ""), "内容在此截断") {
+		t.Error("a large report is cut")
+	}
+}
+
 func TestWebsiteOfTheQRCode(t *testing.T) {
 	config, err := os.ReadFile("../../website/site.config.ts")
 	if err != nil {

@@ -49,8 +49,8 @@ func colourOf(s style) colour {
 
 func isBold(s style) bool { return s == strong || strings.HasPrefix(string(s), "sev ") }
 
-// drawing: one PDF at a time, since it takes a processor and 70 MB, or some
-// 460 MB when a host filled every text.
+// drawing: one PDF at a time, since it takes a processor and up to some 200 MB
+// when a host filled every text (pdf_budget.go).
 var drawing sync.Mutex
 
 // WritePDF writes the report as a PDF for A4 paper.
@@ -77,10 +77,10 @@ func (p *paper) chapter(c *chapter) {
 		p.size = smallSize
 	}
 	p.heading(&c.part, 0, 16, c.NewPage)
-	p.blocks(c.Blocks)
+	p.limited(&c.part)
 	for i := range c.Parts {
 		p.heading(&c.Parts[i], 1, 12.5, false)
-		p.blocks(c.Parts[i].Blocks)
+		p.limited(&c.Parts[i])
 	}
 }
 
@@ -121,6 +121,12 @@ func (p *paper) blocks(blocks []block) {
 }
 
 func (p *paper) block(b *block) {
+	if p.full() {
+		if b.ID != "" {
+			p.mark(b.ID) // what refers to it leads to where the section was cut
+		}
+		return
+	}
 	switch b.Kind {
 	case paragraph:
 		p.write(b.Line, bodySize)
@@ -165,6 +171,9 @@ func (p *paper) finding(b *block) {
 // write writes a line of text, wrapped, over as many pages as it takes.
 func (p *paper) write(l line, size float64) {
 	for _, gs := range p.wrap(l, size, textWidth, false) {
+		if p.full() {
+			break
+		}
 		p.need(size * leading)
 		p.set(marginX, p.y, gs, size)
 		p.gap(size * leading)
@@ -176,6 +185,9 @@ func (p *paper) boxed(l line, ground colour, bar *colour) {
 	const pad, size, h = 7.0, 8.0, 8 * leading
 	p.gap(1)
 	for _, gs := range p.wrap(l, size, textWidth-2*pad, true) {
+		if p.full() {
+			break
+		}
 		p.need(h)
 		p.fill(marginX, p.y, textWidth, h+.2, ground)
 		if bar != nil {

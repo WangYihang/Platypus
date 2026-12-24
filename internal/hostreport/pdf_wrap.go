@@ -6,14 +6,13 @@ import (
 	"unicode"
 )
 
-// glyph is a character with its look and place on a line.
+// glyph is a character with its width. It is small, as there can be millions:
+// what it shares with its neighbours is in its span.
 type glyph struct {
-	r     rune
-	style style
-	face  *face
-	w     float64
-	// link and pageOf are those of its span.
-	link, pageOf string
+	r    rune
+	w    float32
+	face *face
+	of   *span
 }
 
 // pageRoom is what a page number takes until it is known.
@@ -28,13 +27,19 @@ func (p *paper) glyphs(l line, size float64) []glyph {
 			s.Text = pageRoom
 		}
 		first := p.faceOf(s.Style)
-		missing := func(r rune) bool { return !p.sans.has(r) && !first.has(r) }
-		for _, r := range escape(showInvisible(strings.ReplaceAll(s.Text, "\t", "    ")), func(r rune) bool { return r != '\n' && missing(r) }) {
+		missing := func(r rune) bool { return r != '\n' && !p.sans.has(r) && !first.has(r) }
+		text := escape(showInvisible(strings.ReplaceAll(s.Text, "\t", "    ")), missing)
+		// A text is not in two faces that take turns, as names with a rare
+		// character would be. Code has its Chinese from the other face anyway.
+		if first == p.serif && strings.ContainsFunc(text, func(r rune) bool { return r != '\n' && !first.has(r) }) {
+			first = p.sans
+		}
+		for _, r := range text {
 			f := first
 			if !f.has(r) {
 				f = p.sans
 			}
-			out = append(out, glyph{r: r, style: s.Style, face: f, w: f.width(r) * size, link: s.Link, pageOf: s.PageOf})
+			out = append(out, glyph{r: r, face: f, w: float32(f.width(r) * size), of: &s})
 		}
 	}
 	return out
@@ -59,7 +64,7 @@ func (p *paper) wrap(l line, size, width float64, keep bool) [][]glyph {
 	if !keep {
 		for i, g := range rest {
 			if g.r == '\n' {
-				rest[i].r, rest[i].w = ' ', g.face.width(' ')*size
+				rest[i].r, rest[i].w = ' ', float32(g.face.width(' ')*size)
 			}
 		}
 	}
@@ -86,7 +91,7 @@ func lineEnd(gs []glyph, width float64) int {
 		if g.r == '\n' {
 			return i
 		}
-		if used+g.w > width && i > 0 {
+		if used+float64(g.w) > width && i > 0 {
 			switch {
 			case g.r == ' ':
 				return i
@@ -95,7 +100,7 @@ func lineEnd(gs []glyph, width float64) int {
 			}
 			return cmp.Or(max(space, sign), i)
 		}
-		used += g.w
+		used += float64(g.w)
 		if g.r == ' ' {
 			space = i + 1
 		} else if breaksAfter(g.r) && (i+1 == len(gs) || !strings.ContainsRune(closing, gs[i+1].r)) {
