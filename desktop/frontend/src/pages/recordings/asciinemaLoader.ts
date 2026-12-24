@@ -13,6 +13,8 @@ interface PlayerOptions {
     fit?: "width" | "height" | "both" | "false" | false | undefined;
     terminalFontSize?: string;
     terminalLineHeight?: number;
+    /** Seconds, and a text for the mark on the time line. */
+    markers?: [number, string][];
 }
 
 export interface AsciinemaPlayer {

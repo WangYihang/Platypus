@@ -67,6 +67,8 @@
         "thinned": "Only one picture every 5 seconds here: too much changed at once",
         "gap": "The picture is missing here: the server could not write it",
         "incomplete": "In the marked stretches the picture is thinned out or missing.",
+        "terminalGap": "Something is missing here: the server could not write it",
+        "terminalIncomplete": "Something is missing where the time line has a mark: the server could not write it.",
         "broken": "The file of this recording is damaged."
     }
 }

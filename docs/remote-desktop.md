@@ -119,8 +119,8 @@ removed. Also when the agent or the server restarts: connect again. The desktop 
 host and its programs go on.
 
 It does not end by time: it may be open for hours, also in a tab in the background. But
-it ends with your sign-in to Platypus, which ends after 24 hours without use of the web
-UI, and after 30 days at the latest.
+it ends with your sign-in to Platypus. That lasts as long as you use the web UI or have a
+desktop or a terminal open, and 30 days at the most.
 
 A user can have 10 desktops open at the same time.
 

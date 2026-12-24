@@ -344,8 +344,8 @@ function DockTabs({
     );
 }
 
-// The setting as the shell opened: turning recording on or off later does
-// not change this session.
+// What the server said as the shell opened: turning recording on or off later
+// does not change this session. An older server is asked for the setting.
 function RecordingNote({ shell }: { shell: ShellEntry }) {
     const t = useT();
     const { data } = useQuery({
@@ -353,7 +353,10 @@ function RecordingNote({ shell }: { shell: ShellEntry }) {
         queryFn: () => listRecordings(shell.projectID, { limit: 1 }),
         staleTime: Infinity,
         meta: NOT_OF_PAGE,
+        enabled: shell.startedShell !== undefined && shell.recording === undefined,
     });
+    if (shell.recording === "failed") return <span className="text-warning">{t("terminal:recordingFailed")}</span>;
+    if (shell.recording) return shell.recording === "on" ? t("terminal:recorded") : t("terminal:notRecorded");
     if (data?.recording_enabled === undefined) return null;
     return data.recording_enabled ? t("terminal:recorded") : t("terminal:notRecorded");
 }

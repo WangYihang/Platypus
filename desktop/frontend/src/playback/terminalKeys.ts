@@ -28,6 +28,11 @@ function modifiers(parameter = "1"): string[] {
     return [bits & 4 && "Ctrl", bits & 2 && "Alt", bits & 1 && "Shift"].filter((name) => typeof name === "string");
 }
 
+/** Seconds where something is missing in a cast: the server puts a mark there. */
+export function terminalGaps(cast: string): number[] {
+    return Array.from(cast.matchAll(/^\[([\d.]+),\s*"m"/gm), ([, seconds]) => Number(seconds));
+}
+
 /** The keys of the input events of an asciicast, version 2. */
 export function terminalKeys(cast: string): KeyEvent[] {
     const events: KeyEvent[] = [];

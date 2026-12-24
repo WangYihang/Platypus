@@ -51,12 +51,42 @@ type Terminal struct {
 	// shell is the command that actually started, set by the handler
 	// so the shell.close row records it; empty until then.
 	shell string
+	// recording is its id, once it began.
+	recording string
 	*hostAccess
 }
 
 // Started records the shell the agent actually started, for the
 // shell.close audit row.
 func (t *Terminal) Started(shell string) { t.shell = shell }
+
+// Recorded notes the recording for the shell.close row: its id, or "" if
+// recording is off. A recording that cannot begin does not end the terminal, so
+// that has a row of its own.
+func (t *Terminal) Recorded(id string, err error) {
+	t.recording = id
+	if err == nil {
+		return
+	}
+	in := t.row("shell.unrecorded")
+	in.Outcome, in.Error = storage.OutcomeError, "the recording cannot be written"
+	activity.Record(in)
+}
+
+// row is a row of the activity log about this terminal.
+func (t *Terminal) row(action string) activity.Input {
+	in := activity.Input{
+		ProjectID:  &t.Host.ProjectID,
+		Category:   storage.CategorySession,
+		Action:     action,
+		TargetType: "agent",
+		TargetID:   t.Host.AgentID,
+		Outcome:    storage.OutcomeSuccess,
+		At:         time.Now().UTC(),
+	}
+	setActor(&in, &t.caller)
+	return in
+}
 
 // OpenShell opens the agent's process stream (a PTY running req), which
 // ends with ctx. It is the only stream a terminal opens.
@@ -105,21 +135,11 @@ func (l *hostLink) Displaced() bool {
 // operation's own.
 func (t *Terminal) Closed(runErr error) {
 	dur := time.Since(t.opened).Milliseconds()
-	pid := t.Host.ProjectID
-	in := activity.Input{
-		ProjectID:  &pid,
-		Category:   storage.CategorySession,
-		Action:     "shell.close",
-		TargetType: "agent",
-		TargetID:   t.Host.AgentID,
-		Outcome:    storage.OutcomeSuccess,
-		DurationMs: &dur,
-		At:         time.Now().UTC(),
-	}
+	in := t.row("shell.close")
+	in.DurationMs = &dur
 	if t.shell != "" {
-		in.Meta = map[string]string{"shell": t.shell}
+		in.Meta = map[string]any{"shell": t.shell, "recorded": t.recording != "", "recording_id": t.recording}
 	}
-	setActor(&in, &t.caller)
 	if runErr != nil && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, io.EOF) {
 		in.Outcome = storage.OutcomeError
 		in.Error = runErr.Error()
@@ -154,7 +174,7 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newHostAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

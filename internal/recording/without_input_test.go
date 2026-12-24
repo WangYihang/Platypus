@@ -14,6 +14,7 @@ func TestWithoutInput(t *testing.T) {
 	for name, c := range map[string]struct{ cast, want string }{
 		"empty":            {"", ""},
 		"in between":       {header + `[0.1, "o", "$ "]` + "\n" + `[0.2, "i", "typed"]` + "\n" + `[0.3, "r", "90x30"]` + "\n", header + `[0.1, "o", "$ "]` + "\n" + `[0.3, "r", "90x30"]` + "\n"},
+		"a gap":            {header + `[0.1, "m", "missing"]` + "\n" + `[0.2, "i", "typed"]` + "\n", header + `[0.1, "m", "missing"]` + "\n"},
 		"without spaces":   {header + `[0.1,"i","typed"]` + "\n" + `[0.2,"o","a"]` + "\n", header + `[0.2,"o","a"]` + "\n"},
 		"looks like it":    {header + `[0.1, "i", ", \"o\", "]` + "\n" + `[0.2, "o", "[1, \"i\", "]` + "\n", header + `[0.2, "o", "[1, \"i\", "]` + "\n"},
 		"long lines":       {header + `[0.1, "i", "` + long + `"]` + "\n" + `[0.2, "o", "` + long + `"]` + "\n", header + `[0.2, "o", "` + long + `"]` + "\n"},

@@ -4,12 +4,12 @@ import { createPortal } from "react-dom";
 import { type AsciinemaPlayer, loadAsciinemaPlayer } from "./asciinemaLoader";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import StateView from "@/components/StateView";
-import { useT } from "@/i18n";
+import { t as translate, useT } from "@/i18n";
 import { fetchRecordingCastBlob } from "@/lib/api";
 import { useAccess } from "@/lib/useAccess";
 import KeyStrip from "@/playback/KeyStrip";
 import { type Caption, captionsAt, captionsOf } from "@/playback/keys";
-import { terminalKeys } from "@/playback/terminalKeys";
+import { terminalGaps, terminalKeys } from "@/playback/terminalKeys";
 
 interface Props {
     projectId: string;
@@ -33,6 +33,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
     const { known } = access;
     const withKeys = access.can("recordings:read-input");
     const [captions, setCaptions] = useState<Caption[]>([]);
+    const [incomplete, setIncomplete] = useState(false);
     const [showKeys, setShowKeys] = useState(true);
     // The element that the player shows in full screen: the keys belong into it.
     const [screen, setScreen] = useState<Element | null>(null);
@@ -59,11 +60,13 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                 // The poster shows the first half second before play, usually the prompt.
                 // Without it the area is black and the duration unknown, as the player
                 // starts only at the first click.
+                const gaps = terminalGaps(text);
                 created = api.create(
                     { data: text },
                     containerRef.current,
-                    { autoPlay, poster: "npt:0:0.5" },
+                    { autoPlay, poster: "npt:0:0.5", markers: gaps.map((seconds) => [seconds, translate("recordings:playback.terminalGap")]) },
                 );
+                setIncomplete(gaps.length > 0);
                 playerRef.current = created;
                 setScreen(containerRef.current.querySelector(".ap-wrapper"));
                 setCaptions(captionsOf(terminalKeys(text)));
@@ -115,6 +118,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                 />
                 {showKeys && screen && createPortal(<Keys captions={captions} player={playerRef} />, screen)}
             </div>
+            {incomplete && <p className="text-xs text-warning">{t("recordings:playback.terminalIncomplete")}</p>}
             {withKeys ? (
                 <CheckboxLabel checked={showKeys} onChange={setShowKeys}>
                     {t("recordings:playback.showKeys")}

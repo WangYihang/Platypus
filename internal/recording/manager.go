@@ -281,8 +281,14 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 	s.finished = true
 	s.mu.Unlock()
 
-	bytes, frames, dur := s.writer.Stats()
-	_ = s.writer.Close()
+	_, _, dur := s.writer.Stats()
+	if err := s.writer.Close(); err != nil {
+		log.L.Error("recording_failed", "id", s.id, "error", err.Error())
+	}
+	bytes, frames, _ := s.writer.Stats()
+	if errMsg == "" {
+		errMsg = s.writer.Missing()
+	}
 
 	// Re-stat the file in case a partial write left bytes behind we
 	// didn't account for (mismatched buffering, etc.).

@@ -120,7 +120,7 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 		hostLink: hostLink{ds.links, sess, agentID}, Host: c.Host, ds: ds, protocol: protocol, port: port,
 		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(), recorded: recorded, told: req.Recorded,
 	}
-	d.hostAccess = d.watched(s.newHostAccess(c))
+	d.hostAccess = d.watched(s.newUsedAccess(c))
 	return d, nil
 }
 

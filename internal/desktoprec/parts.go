@@ -50,16 +50,24 @@ func (p *parts) create() (*os.File, error) {
 	return os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600) //nolint:gosec // G304: <spool>/<random id>/<number>
 }
 
+// WriteWhole writes all of b at end, or nothing.
+func WriteWhole(f *os.File, b []byte, end int64) error {
+	_, err := f.WriteAt(b, end)
+	if err != nil {
+		_ = f.Truncate(end) // half a line or block would spoil what follows
+	}
+	return err
+}
+
 // write writes all of b or nothing. patient: it tries again for a while.
 func (p *parts) write(b []byte, patient bool) error {
 	for began := time.Now(); ; time.Sleep(retryEvery) {
-		_, err := p.f.WriteAt(b, p.end)
+		err := WriteWhole(p.f, b, p.end)
 		if err == nil {
 			p.end += int64(len(b))
 			return nil
 		}
 		if !patient || time.Since(began) >= retryFor {
-			_ = p.f.Truncate(p.end) // what is behind the end is not read
 			return err
 		}
 	}

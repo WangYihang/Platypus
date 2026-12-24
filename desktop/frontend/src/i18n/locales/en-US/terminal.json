@@ -48,7 +48,8 @@
         "confirm": "Close terminal"
     },
     "recorded": "This session is recorded, with all you type",
-    "notRecorded": "This session is not recorded",
+    "notRecorded": "This session is not recorded: recording is turned off",
+    "recordingFailed": "This session is not recorded: the server cannot write the recording",
     "transfer": {
         "title": "File transfer",
         "choose": "Choose files…",

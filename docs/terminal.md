@@ -32,12 +32,27 @@ The browser remembers the last shell that started, for each host, and
 uses it for the next terminal there. **Default** goes back to the list
 above. A remembered shell that no longer starts is forgotten.
 
+## How long a terminal stays open
+
+As long as you like, also in a tab in the background. It ends when you close it, sign
+out, lose the permission, or when the agent or the server restarts.
+
+Your sign-in ends 24 hours after you last used the web UI. An open terminal or
+[remote desktop](remote-desktop.md) counts as use. 30 days after you signed in it ends in
+any case, and what is open ends with it.
+
 ## Recordings
 
 A recording holds what the terminal showed and what was typed. Everybody with
 `recordings:read` in the project can play and download what it showed; the
 built-in roles Viewer, Operator and Admin have it. See
 [turning recording off and how long recordings are kept](object-storage.md#turning-recording-off-and-retention).
+
+The bar of the terminals says whether the open one is recorded. A terminal also opens
+when its recording cannot begin, for example because the disk is full: the bar says so,
+and the activity log has a row `shell.unrecorded`. If the server cannot write for a while
+later on, the player has a mark on the time line where something is missing, and the
+details of the recording say for how long.
 
 ### What was typed
 

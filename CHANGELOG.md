@@ -22,6 +22,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   recording is turned off for the server it does, and the page says that it is not
   recorded. A recording has no limit of size or time. New API paths under a recording: `desktop`,
   `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
+- (server) **An open terminal or desktop keeps you signed in** (#645): it counts as use of
+  the web UI, also in a tab in the background. 30 days after you signed in the sign-in
+  still ends.
+- (server, ui) **A terminal says truly whether it is recorded** (#645). If the recording
+  cannot begin, the terminal opens, says so, and the activity log has a row
+  `shell.unrecorded`. If the server cannot write for a while, it tries again; what is
+  lost then has a mark in the player and a note in the details of the recording.
 - (ui) **The player of terminal recordings shows the keys** (#645) at the lower edge, for
   who has `recordings:read-input`: words, shortcuts and pasted texts. They can be hidden.
   They are there in full screen too.

@@ -93,6 +93,9 @@ type Deps struct {
 	// longer valid, or may no longer be used from ip. Nil keeps the caller
 	// as they were.
 	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
+	// KeepSignedIn counts an open terminal or desktop as a use of the sign-in
+	// of p. Nil does not.
+	KeepSignedIn func(ctx context.Context, p *authz.Principal) error
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -208,6 +211,7 @@ type Service struct {
 	setupLimiter     Limiter
 	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+	keepSignedIn     func(context.Context, *authz.Principal) error
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
@@ -657,7 +661,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),

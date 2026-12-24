@@ -135,7 +135,7 @@ func whatIsMissing(st desktoprec.Stats, err error) string {
 	case err != nil:
 		return "the end could not be written: it is completed when the server starts again"
 	case st.Missed > 0:
-		return "the picture is missing for " + (time.Duration(st.Missed) * time.Millisecond).Round(time.Second).String() + ", as it could not be written"
+		return missingText("the picture", wholeSeconds(float64(st.Missed)/1000))
 	case st.InputLost:
 		return "a part of the input is missing, as it could not be written"
 	}
