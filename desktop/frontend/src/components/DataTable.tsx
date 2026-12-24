@@ -588,19 +588,12 @@ interface ListProps<T> {
 
 function WideTable<T>(props: ListProps<T>) {
     const t = useT();
-    const { id, state, columns, rows, rowID, rowHref, detail, selection, selected, dense } = props;
+    const { id, state, columns, rows, rowID, detail, selection, selected, dense } = props;
     const of = useRowProps(props);
     const lines = linesOf(props, of.opened);
     const window = useRowWindow(lines.keys, dense ? 41 : 49, state.key);
     const keep = useKeepRow(id, rows, window.body);
-    const keys = useRowKeys({
-        rows,
-        rowID,
-        on: !!(rowHref || detail || selection) || columns.some((c) => c.actions),
-        open: rowHref || detail ? of.open : undefined,
-        select: selection && selected.toggle,
-        draw: window.draw,
-    });
+    const keys = useTableKeys(props, of.open, window.draw);
     const { ref, overflows, width: room } = useOverflows();
     const width = columns.length + (selection ? 1 : 0) + (detail ? 1 : 0);
     const { header, widths } = useSteadyColumns(window.on, `${room} ${dense} ${columns.map((c) => c.id).join()}`);
@@ -689,6 +682,20 @@ function WideTable<T>(props: ListProps<T>) {
             </Table>
         </div>
     );
+}
+
+// useTableKeys leaves out a table that is only read: Tab need not stop there.
+function useTableKeys<T>(props: ListProps<T>, open: (row: T) => void, draw: (row: string) => void) {
+    const { columns, rows, rowID, rowHref, detail, selection, selected } = props;
+    const opens = !!(rowHref || detail);
+    return useRowKeys({
+        rows,
+        rowID,
+        on: opens || !!selection || columns.some((c) => c.actions),
+        open: opens ? open : undefined,
+        select: selection && selected.toggle,
+        draw,
+    });
 }
 
 interface Line<T> {

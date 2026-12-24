@@ -18,8 +18,10 @@ export interface CreateActions {
 }
 
 /** What can be added to the folder. The menu of the empty area has the same, but a full folder has none. */
-export default function AddMenu({ onNewFile, onNewFolder, onUploadHere }: CreateActions) {
+export default function AddMenu({ create }: { create?: CreateActions }) {
     const t = useT();
+    if (!create) return null;
+    const { onNewFile, onNewFolder, onUploadHere } = create;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>

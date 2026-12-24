@@ -332,7 +332,7 @@ export default function FilesChrome({
                 </>
             )}
 
-            {create && <AddMenu {...create} />}
+            <AddMenu create={create} />
             <QuickPathsMenu host={host} onCd={onCd} />
 
             {listing && (

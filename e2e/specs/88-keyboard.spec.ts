@@ -61,6 +61,8 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     writeFileSync(src, "report");
     writeFileSync(path.join(remote, "a.txt"), "a");
     await fakeAlerts(page);
+    // From the start: a key is faster than a listener.
+    page.on("filechooser", (chooser) => void chooser.setFiles(src));
 
     // Sign in.
     await page.goto("/login");
@@ -114,9 +116,7 @@ test("a day's work with the keyboard alone", async ({ page }) => {
     await tabTo(page, page.getByTestId("files-add"));
     await keys(page).press("Enter");
     await expect(page.getByRole("menuitem", { name: "Upload" })).toBeFocused();
-    const chooser = page.waitForEvent("filechooser");
     await keys(page).press("Enter");
-    await (await chooser).setFiles(src);
     await expect(row(page, "report.txt")).toBeVisible();
     await keys(page).press("Escape"); // the list of transfers, which lies over the files
     await expect(page.getByTestId("transfers-drawer")).toHaveCount(0);

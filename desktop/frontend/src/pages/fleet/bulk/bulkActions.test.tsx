@@ -83,7 +83,7 @@ describe("tagging the selected hosts", () => {
         const user = userEvent.setup();
         renderWithQueryClient(<Harness />);
         await user.click(screen.getByRole("button", { name: "Tag…" }));
-        expect(screen.getByRole("button", { name: "Add tag" })).toBeDisabled();
+        expect(await screen.findByRole("button", { name: "Add tag" })).toBeDisabled();
         await user.type(screen.getByLabelText("Tag key"), " env ");
         await user.type(screen.getByLabelText("Tag value"), "dev");
         await user.click(screen.getByRole("button", { name: "Add tag" }));

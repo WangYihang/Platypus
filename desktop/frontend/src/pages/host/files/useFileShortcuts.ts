@@ -8,8 +8,10 @@ import { entryNameAt } from "./useRowDropTarget";
 import type { useDirectory } from "./useDirectory";
 
 interface Props {
-    /** Not while the editor is open, where Backspace edits the text wherever the focus is. */
-    on: boolean;
+    active: boolean;
+    editing: boolean;
+    /** Whether the preview is open, with a file in it. */
+    previewing: boolean;
     dir: ReturnType<typeof useDirectory>;
     grid: boolean;
     entries: readonly FileEntryDTO[];
@@ -23,12 +25,11 @@ interface Props {
     create?: CreateActions;
     rename?: () => void;
     remove?: () => void;
-    /** Missing when it is closed. */
-    closePreview?: () => void;
+    closePreview: () => void;
 }
 
 /** The shortcuts of the file browser. */
-export function useFileShortcuts({ on, dir, grid, entries, selected, select, create, rename, remove, closePreview, ...act }: Props) {
+export function useFileShortcuts({ active, editing, previewing, dir, grid, entries, selected, select, create, rename, remove, ...act }: Props) {
     const entryAt = (ev: KeyboardEvent) => entries.find((e) => e.name === entryNameAt(ev.target));
     // With nothing selected it is the file that has the keyboard.
     const onSelection = (ev: KeyboardEvent, run: () => void) => {
@@ -44,6 +45,8 @@ export function useFileShortcuts({ on, dir, grid, entries, selected, select, cre
         run(entry);
         return true;
     };
+    // Not while the editor is open, where Backspace edits the text wherever the focus is.
+    const on = active && !(editing && previewing);
     // The rows of the list open and select for themselves.
     const tiles = grid && dir.path !== DRIVES;
     useShortcuts(
@@ -59,7 +62,7 @@ export function useFileShortcuts({ on, dir, grid, entries, selected, select, cre
                   "files.delete": remove && ((ev) => onSelection(ev, remove)),
                   "files.preview": tiles && ((ev) => onTile(ev, act.togglePreview)),
                   "list.open": tiles && ((ev) => onTile(ev, act.openEntry)),
-                  "files.closePreview": closePreview,
+                  "files.closePreview": previewing && act.closePreview,
                   "files.reload": dir.reload,
               }
             : {},

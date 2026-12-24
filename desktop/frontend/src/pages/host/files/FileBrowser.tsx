@@ -555,7 +555,9 @@ export default function FileBrowser({
         preview.close();
     }
     useFileShortcuts({
-        on: active && !(editMode && previewExpanded),
+        active,
+        editing: editMode,
+        previewing: previewExpanded,
         dir,
         grid: viewMode === "grid",
         entries: visibleEntries,
@@ -571,7 +573,7 @@ export default function FileBrowser({
         create: change.create,
         rename: change.rename,
         remove: change.remove,
-        closePreview: previewExpanded ? closePreview : undefined,
+        closePreview,
     });
 
     const crumbs = splitCrumbs(dir.path, t("files:drives.title"));

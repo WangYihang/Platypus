@@ -320,13 +320,6 @@
     {
       "lang": "ts",
       "metric": "cyclomatic",
-      "file": "desktop/frontend/src/pages/host/files/FileBrowser.tsx",
-      "func": "onKey",
-      "score": 31
-    },
-    {
-      "lang": "ts",
-      "metric": "cyclomatic",
       "file": "desktop/frontend/src/pages/host/files/FileContextMenu.tsx",
       "func": "renderRowItems",
       "score": 16
