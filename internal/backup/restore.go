@@ -66,6 +66,9 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if err := mv.swap(l, b.about, work, writeKEK); err != nil {
 		return nil, errors.Join(err, mv.undo())
 	}
+	for _, dir := range mv.aside {
+		_ = giveTo(l.dataDir, dir) // the restore is complete without it
+	}
 	return &Restored{Manifest: b.about, Aside: mv.aside}, nil
 }
 

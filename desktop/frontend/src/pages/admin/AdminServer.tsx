@@ -54,10 +54,10 @@ export default function AdminServer() {
                 <>
                     <InlineError error={query.error} what={t("admin:server.refreshFailed")} onRetry={query.refetch} />
                     <Metrics info={info} at={query.dataUpdatedAt} series={series} />
+                    <ServerBackupCard />
                     <Card header={t("admin:server.build")}>
                         <Build info={info} />
                     </Card>
-                    <ServerBackupCard />
                 </>
             )}
         </PageShell>
