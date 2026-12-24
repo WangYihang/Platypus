@@ -288,6 +288,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (access) **What gives access or goes on after a request** asks again, with the write
+  itself, whether the session or token still works: access tokens, users, roles, members,
+  second factors, passwords, projects, secrets, enrollment, settings, alert channels and
+  rules, inspections, scripts, schedules and bulk tasks. Otherwise the answer is `401`.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It
   returned the first part as if it were all.
 - (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after

@@ -135,7 +135,7 @@ func (r *InstallDownloadTokenRepo) Create(ctx context.Context, t *InstallDownloa
 	if t.AutoApprove {
 		autoApprove = 1
 	}
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO install_download_tokens (
 			download_id, secret_hash, project_id, issued_by_user,
 			issued_at, expires_at, target_os, target_arch,

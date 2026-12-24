@@ -126,7 +126,7 @@ func (r *RoleRepo) HasPermission(ctx context.Context, roleSlug, permSlug string)
 // initial permission set. Atomic: a partial seed (role row inserted
 // but permissions failed to attach) is impossible.
 func (r *RoleRepo) Create(ctx context.Context, role *Role, perms []string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -185,7 +185,7 @@ type RoleEdit struct {
 // role loses AdminPerm and a project where somebody has the role would be
 // left with nobody who holds it.
 func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -284,7 +284,7 @@ func (r *RoleRepo) Delete(ctx context.Context, slug string) error {
 		return ErrRoleBuiltin
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

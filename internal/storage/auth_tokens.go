@@ -86,7 +86,7 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 	if err := validatePAT(p); err != nil {
 		return err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

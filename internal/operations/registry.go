@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -357,7 +358,13 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 	}
 	final := func(ctx context.Context, c *Call) (any, error) {
 		req, _ := any(c.Request).(*Req)
+		if spec.SideEffect != ReadOnly {
+			ctx = s.checkWrites(ctx, c)
+		}
 		res, err := run(ctx, c, req)
+		if late, ok := errors.AsType[*refusedWrite](err); ok {
+			return nil, late.err
+		}
 		if err != nil {
 			return nil, err
 		}
