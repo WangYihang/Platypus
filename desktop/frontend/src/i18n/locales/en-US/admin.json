@@ -33,7 +33,7 @@
             "deleteOne": "Delete {{role}}",
             "newSubtitle": "A role is a list of what somebody can do.",
             "where": "Can be given",
-            "slugNote": "For programs. Lowercase letters and hyphens; it never changes."
+            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes."
         }
     },
     "users": {

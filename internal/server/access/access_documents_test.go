@@ -190,6 +190,22 @@ func TestTokenWithoutScopesInTheList(t *testing.T) {
 	}
 }
 
+// The slug of a new role cannot look like another one; a role that has such a
+// slug already can still be changed.
+func TestRoleSlugs(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	for _, slug := range []string{"\u0430dmin", "Web", "a b", "a_b", "a/b"} {
+		s.runDocument(t, documentCase{name: slug, token: root, text: roleText(slug, `["hosts:read"]`), problems: "bad_slug", code: http.StatusBadRequest})
+		if w := s.do(http.MethodPost, "/api/v1/admin/roles", root, `{"slug":"`+slug+`","name":"x","is_project":true}`); w.Code != http.StatusBadRequest {
+			t.Errorf("%s, the other body: %d %s", slug, w.Code, w.Body)
+		}
+	}
+	s.runDocument(t, documentCase{name: "new", token: root, text: roleText("web-2", `["hosts:read"]`), code: http.StatusCreated})
+	s.role(t, "web_old", "hosts:read")
+	s.runDocument(t, documentCase{name: "old", token: root, target: "web_old", text: roleText("web_old", `["files:read"]`), code: http.StatusOK})
+}
+
 // PATCH takes single fields; a document there would lose what it limits.
 func TestPatchTakesNoDocument(t *testing.T) {
 	s := newAccessServer(t)

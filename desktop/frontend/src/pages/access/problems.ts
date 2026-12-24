@@ -16,7 +16,7 @@ export const isUnfilled = (p: AccessProblem) => p.code === "missing" || p.code =
 // say it in English.
 const CODES = [
     "syntax", "too_large", "unknown_field", "duplicate_field", "missing", "wrong_type", "wrong_version", "wrong_kind",
-    "bad_text", "empty", "out_of_range", "nowhere", "unknown_permission", "bad_pattern", "not_held", "server_permission",
+    "bad_text", "bad_slug", "empty", "out_of_range", "nowhere", "unknown_permission", "bad_pattern", "not_held", "server_permission",
     "unknown_project", "only_new", "other_slug", "scopes_bind", "not_there", "own_admin_roles",
 ] as const;
 

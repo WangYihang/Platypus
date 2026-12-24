@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -172,12 +173,18 @@ func (s *Service) validatePermissions(ctx context.Context, perms []string) error
 	return nil
 }
 
+// newRoleSlug is what the slug of a new role can be: a letter of another
+// alphabet would look like that of a built-in role.
+var newRoleSlug = regexp.MustCompile(`^[a-z0-9-]+$`)
+
 func validateNewRole(req *CreateRoleRequest) error {
 	req.Slug = strings.TrimSpace(req.Slug)
 	req.Name = strings.TrimSpace(req.Name)
 	switch {
 	case req.Slug == "":
 		return Errorf(apierror.CodeInvalidArgument, "slug required")
+	case !newRoleSlug.MatchString(req.Slug):
+		return Errorf(apierror.CodeInvalidArgument, "a slug has lowercase letters, digits and hyphens only")
 	case req.Name == "":
 		return Errorf(apierror.CodeInvalidArgument, "name required")
 	case !req.IsGlobal && !req.IsProject:

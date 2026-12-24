@@ -62,6 +62,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
   /api/v1/account/pat/{id}` with its own id.
 
+- (roles) **The slug of a new role has lowercase letters, digits and hyphens
+  only**, so that none looks like another one. Roles you have keep their slugs.
 - (api) **A request for a new token with a field the server does not know is
   refused** with 400 and the names of the fields; they were ignored. Send only
   those of the [API guide](docs/api.md). Without `scopes` a token still gets every

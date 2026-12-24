@@ -59,6 +59,7 @@
         "wrong_version": "这个服务端支持的版本是 {{value}}。",
         "wrong_kind": "这里的 kind 必须是“{{value}}”。",
         "bad_text": "这里不能有控制字符或看不见的字符。",
+        "bad_slug": "新角色的标识只能有小写字母、数字和连字符。",
         "empty": "“{{value}}”不能为空。",
         "out_of_range": "范围是 {{value}}。",
         "nowhere": "选择角色可以用在哪里：全局、项目，或两者都可以。",

@@ -229,11 +229,11 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 		IsGlobal: body.IsGlobal, IsProject: body.IsProject, Permissions: body.Permissions,
 	}
 	if doc != nil {
+		req = operations.NewRoleFromDocument(doc)
 		if doc.Err() != nil {
 			writeProblems(c, h.ops.CreateRole.Check(c.Request.Context(), restCaller(c), nil), doc)
 			return
 		}
-		req = operations.NewRoleFromDocument(doc.Document)
 	}
 	res, err := h.ops.CreateRole.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
