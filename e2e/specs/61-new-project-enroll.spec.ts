@@ -10,7 +10,7 @@ import { backendURL } from "../fixtures/env";
 // not initialised" and nothing in the UI could fix it.
 test("an agent enrolls into a project just created in the UI", async ({ page }) => {
     await loginAsAdmin(page);
-    await page.getByRole("button", { name: /Default created/i }).click();
+    await page.getByRole("button", { name: /Default .*created/i }).click();
     await page.getByTestId("project-switcher-trigger").click();
     await page.getByRole("button", { name: /new project/i }).first().click();
     const slug = `enroll-${Date.now().toString(36)}`;

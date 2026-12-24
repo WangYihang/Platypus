@@ -30,6 +30,10 @@ type ActivityView struct {
 	RequestID    string    `json:"request_id,omitempty"`
 	SessionID    string    `json:"session_id,omitempty"`
 	Meta         any       `json:"meta,omitempty"`
+	// FullCommand is the complete command when Meta has it shortened, up to
+	// 64 KiB. Without inventory:history FullCommandHidden is set instead.
+	FullCommand       string `json:"full_command,omitempty"`
+	FullCommandHidden bool   `json:"full_command_hidden,omitempty"`
 	// Count, FirstAt and LastAt describe coalesced read rows (#427):
 	// repeated allow-listed reads by the same actor on the same host
 	// and target within a short window share one row. Count is 1 and
@@ -77,6 +81,8 @@ func NewActivityView(a *storage.Activity) ActivityView {
 		FirstAt:      a.At.UTC(),
 		LastAt:       activityLastAt(a).UTC(),
 		ActorName:    a.ActorName,
+
+		FullCommand: a.FullCommand, FullCommandHidden: a.FullCommandHidden,
 	}
 	if a.Meta != "" {
 		var decoded any

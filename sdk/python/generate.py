@@ -22,6 +22,15 @@ HERE = Path(__file__).resolve().parent
 SPEC = HERE.parent.parent / "docs" / "swagger.json"
 OUT = HERE / "platypus_client" / "_generated"
 
+# Besides those that only a page of the web UI needs (x-web-ui); the Go client
+# leaves out the same (scripts/api_types).
+LEFT_OUT = {
+    "open_terminal": "a WebSocket",
+    "connect_tunnel": "a WebSocket",
+    "dispatch": "bulk_exec does more",
+    "list_hosts_by_tag": "list_hosts does more",
+}
+
 # Words that Python reserves, or that the generator renames otherwise.
 NAMES = ["async=async_", "from=from_"]
 
@@ -71,7 +80,14 @@ def sent_types(spec: dict[str, Any]) -> set[str]:
     return found
 
 
+def in_client(operation: dict[str, Any]) -> bool:
+    return not operation.get("x-web-ui") and operation["operationId"] not in LEFT_OUT
+
+
 def prepare(spec: dict[str, Any]) -> dict[str, Any]:
+    spec["paths"] = {
+        path: {method: o for method, o in operations.items() if in_client(o)} for path, operations in spec["paths"].items()
+    }
     names = short_names(spec["definitions"])
 
     def walk(node: Any) -> Any:
@@ -107,6 +123,9 @@ def prepare(spec: dict[str, Any]) -> dict[str, Any]:
             # An export is CSV unless asked for JSON: the caller gets the bytes.
             if "text/csv" in operation.get("produces", []):
                 operation["responses"]["200"]["schema"] = {"type": "file"}
+            # The contents of a file are bytes; the generator would take only text.
+            if "application/octet-stream" in operation.get("consumes", []):
+                next(p for p in operation["parameters"] if p["in"] == "body")["schema"]["format"] = "byte"
     return spec
 
 

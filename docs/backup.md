@@ -195,6 +195,9 @@ What happened after the backup is gone:
   `certificate serial … was not issued by this server`. All others connect by themselves.
 - Hosts, users, tokens and certificates that were removed or revoked since are valid
   again: remove or revoke them once more.
+- Passwords and [second factors](hardening.md#a-second-factor) are those of the backup. Who has set up a second factor
+  since signs in without one until they set it up again, and recovery codes that were used
+  since work again.
 
 Everybody has to sign in again, as `restore` ends all sessions. Access tokens go on working. With
 PostgreSQL the sessions of the dump stay.

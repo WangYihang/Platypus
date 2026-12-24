@@ -25,7 +25,7 @@ export const DECIDED = ["online", "offline", "rejected"];
 
 // The filters and the orders of the host list: columns, and parameters of
 // the hosts API.
-export const HOST_FILTERS = ["status", "tag", "os", "agent", "machine_type"] as const;
+export const HOST_FILTERS = ["status", "tag", "os", "agent", "machine_type", "machine"] as const;
 type HostFilter = (typeof HOST_FILTERS)[number];
 export const HOST_SORTS: readonly string[] = ["hostname", "os", "last_seen", "cpu", "memory"];
 export const HOSTS_BY_NAME: TableSort = { id: "hostname", desc: false };

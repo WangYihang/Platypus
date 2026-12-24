@@ -119,7 +119,7 @@ export const PROJECT_NAV = named([
         label: "layout:nav.settings",
         keywords: "project",
         children: [
-            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete" },
+            { path: "settings/general", label: "layout:nav.general", keywords: "identity slug delete relay gateway through other hosts" },
             { path: "settings/members", label: "layout:nav.members", keywords: "team roles users" },
             { path: "settings/collection", label: "layout:nav.dataCollection", needs: ["inventory:policy", "projects:settings"], keywords: "inventory policy log forwarding" },
             { path: "settings/port-forwarding", label: "layout:nav.portForwarding", keywords: "tunnels socks proxy targets" },
@@ -127,9 +127,11 @@ export const PROJECT_NAV = named([
     },
 ]);
 
+// The saved servers, one level above GLOBAL_NAV, which is one server's.
+export const SERVERS_HREF = "/servers";
+
 export const GLOBAL_NAV = named([
     { path: "projects", label: "layout:nav.projects" },
-    { path: "servers", label: "layout:nav.servers" },
     { path: "marketplace", label: "layout:nav.marketplace", keywords: "plugins" },
     {
         path: "admin",
@@ -144,6 +146,8 @@ export const GLOBAL_NAV = named([
         ],
     },
 ]);
+
+export const ADMIN_PAGE = GLOBAL_NAV.find((p) => p.path === "admin")!;
 
 // MOVED_PAGES are project pages that used to live elsewhere. What
 // followed the old path, and the query, stay.
@@ -189,7 +193,7 @@ export function inspectionRunHref(slug: string, runID: string, query: readonly [
 // enroll dialog open.
 export function hostsHref(
     slug: string,
-    query: { status?: "online" | "offline"; agent?: "outdated"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
+    query: { status?: "online" | "offline"; agent?: "outdated"; machine?: "shared"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
 ): string {
     const search = new URLSearchParams(query).toString();
     return projectHref(slug, search ? `hosts?${search}` : "hosts");

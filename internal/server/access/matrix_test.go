@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 func TestEveryRouteHasARule(t *testing.T) {
@@ -166,6 +168,16 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 		caller{"admin of another project", s.session(t, "neighbour", "viewer", s.there.id, "admin"), never},
 		caller{"server admin", s.sessionOf(t, s.root.ID), always},
 	)
+	only := func(p *accessProject) string {
+		return s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{p.id}}, all...)
+	}
+	// Tokens of the server admin with every permission.
+	limited := []caller{
+		{"token for another project", only(s.there), never},
+		{"token for this project", only(s.here), func(need string) bool {
+			return !slices.ContainsFunc(strings.Fields(need), func(p string) bool { return p == "everywhere" || serverPermissions[p] })
+		}},
+	}
 	exact := map[string][]caller{}
 	return func(need string) []caller {
 		out := slices.Clone(everybody)
@@ -190,7 +202,7 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 		if exact[need] == nil {
 			exact[need] = s.exactCallers(t, need, all)
 		}
-		out = append(out, exact[need]...)
+		out = append(append(out, limited...), exact[need]...)
 		slices.SortStableFunc(out, func(a, b caller) int {
 			switch {
 			case a.may(need) == b.may(need):
@@ -209,6 +221,7 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 func (s *accessServer) exactCallers(t *testing.T, need string, all []string) []caller {
 	t.Helper()
 	list, everywhere := strings.CutPrefix(need, "everywhere ")
+	list, person := strings.CutPrefix(list, needPerson+" ")
 	perms := strings.Fields(list)
 	slug := strings.NewReplacer(":", "-", " ", "-").Replace(need)
 	add := func(name, slug string, perms []string, may func(string) bool) []caller {
@@ -217,7 +230,11 @@ func (s *accessServer) exactCallers(t *testing.T, need string, all []string) []c
 		if everywhere {
 			user.may = never // a role of one's own is not the admin role
 		}
-		return []caller{user, {"token with " + name, s.token(t, s.root.ID, perms...), may}}
+		token := caller{"token with " + name, s.token(t, s.root.ID, perms...), may}
+		if person {
+			token.may = never
+		}
+		return []caller{user, token}
 	}
 	out := add("only "+list, "only-"+slug, perms, always)
 	for i, p := range perms {

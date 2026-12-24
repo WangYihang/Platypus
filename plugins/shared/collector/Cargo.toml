@@ -10,6 +10,9 @@ publish = false
 [features]
 # The host made of maps that the plugins' tests run on.
 fake = []
+# Other host functions than those of the collectors. A feature, so that the
+# system plugins stay as they were signed.
+host_call = []
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

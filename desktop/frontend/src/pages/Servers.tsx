@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { DndContext, DragEndEvent } from "@dnd-kit/core";
 import {
     SortableContext,
@@ -26,10 +27,11 @@ import StateView from "@/components/StateView";
 import Card from "@/components/Card";
 import { useT } from "@/i18n";
 
-// The page of the saved servers, with the rows of the switcher. A click makes a server the
-// active one and stays here, or goes to /login when not signed in there.
+// The page of the saved servers, with the rows of the switcher. A click opens a server's
+// projects, or /login when not signed in there.
 export default function Servers() {
     const t = useT();
+    const navigate = useNavigate();
     const profiles = useServerList();
     const activeId = useActiveServerId();
     const sensors = useSortSensors();
@@ -46,10 +48,8 @@ export default function Servers() {
     };
 
     const onActivate = (profile: ServerProfile) => {
-        // Fire-and-forget: switchServer updates the active session
-        // pool; if a refresh token is missing the user lands on
-        // /login via the auth handler. We don't navigate from here.
-        void switchServer(profile.id);
+        // Without a session /projects itself leads to /login, and back.
+        void switchServer(profile.id).then(() => navigate("/projects"));
     };
 
     return (

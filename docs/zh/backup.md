@@ -168,6 +168,8 @@ sudo systemctl start platypus-server
 - 备份之后添加的主机需要重新安装 agent：它的 agent 会停止，并提示
   `certificate serial … was not issued by this server`。其他主机会自动重新连接。
 - 备份之后移除的主机、删除的用户，以及吊销的令牌和证书会重新生效，需要再移除或吊销一次。
+- 密码和[第二步验证](hardening.md#第二步验证)恢复成备份时的状态。备份之后才设置第二步验证的用户，重新设置之前登录时不需要验证码；
+  备份之后用过的恢复代码又可以使用。
 
 `restore` 会结束所有登录会话，所以每个人都要重新登录；访问令牌继续有效。使用 PostgreSQL 时，转储里的会话会保留。
 

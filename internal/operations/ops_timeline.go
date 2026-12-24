@@ -184,17 +184,15 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err := checkChangeFilter(req.Kinds, req.Changes, req.Severities); err != nil {
 		return nil, err
 	}
-	since, until := req.SinceUnix, req.UntilUnix
-	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
-		return nil, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
-	}
-	if until == 0 {
-		until = s.now().Add(timelineAhead).Unix()
-	}
-	if since == 0 && strings.TrimSpace(req.Query) != "" {
-		since = max(until-timelineSearchDays*24*3600, 0)
+	since, until, err := s.timelineRange(req)
+	if err != nil {
+		return nil, err
 	}
 	canSee, err := s.canSeeValues(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	fullCommands, err := s.seesCommands(ctx, c)
 	if err != nil {
 		return nil, err
 	}
@@ -210,9 +208,25 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 		HostID: c.Host.ID, ProjectID: c.Host.ProjectID, AgentID: c.Host.AgentID,
 		SinceUs: since * 1_000_000, UntilUs: until * 1_000_000, Severities: req.Severities,
 		ChangeKinds: req.Kinds, Changes: req.Changes,
-		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee,
+		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee, FullCommands: fullCommands,
 		NotActions: s.timelineNotActions(), Visible: visibleMatches(req.Query, pol, false), PageOpts: page,
 	}, nil
+}
+
+// timelineRange is the time that req asks for. A search without a beginning
+// goes back timelineSearchDays.
+func (s *Service) timelineRange(req *HostTimelineRequest) (since, until int64, err error) {
+	since, until = req.SinceUnix, req.UntilUnix
+	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
+		return 0, 0, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
+	}
+	if until == 0 {
+		until = s.now().Add(timelineAhead).Unix()
+	}
+	if since == 0 && strings.TrimSpace(req.Query) != "" {
+		since = max(until-timelineSearchDays*24*3600, 0)
+	}
+	return since, until, nil
 }
 
 // timelineNotActions are the actions the timeline leaves out: the views of a
@@ -235,7 +249,7 @@ func (s *Service) timelineAccess(ctx context.Context, c *Call, req *HostTimeline
 	out := make([]TimelineSource, len(timelineSources))
 	for i, src := range timelineSources {
 		asked := slices.Contains(req.Sources, src.name)
-		ok, err := s.mayRead(ctx, c, src.needs)
+		ok, err := s.allowed(ctx, c, src.needs)
 		if err != nil {
 			return nil, err
 		}
@@ -371,7 +385,7 @@ func timelineActivity(c *Call, a *storage.Activity, cut *InventoryCut) *Activity
 	v := NewActivityView(a)
 	if c.Caller.Origin.bounded() {
 		if v.Meta != nil {
-			v.Meta = nil
+			v.Meta, v.FullCommand, v.FullCommandHidden = nil, "", false
 			cut.Values++
 		}
 		cut.text(MaxInventoryTextBytes, &v.TargetLabel, &v.Error, &v.ActorUA)

@@ -33,6 +33,7 @@ const (
 	KeyAuthAccessTokenTTL         = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
 	KeyAuthRefreshTokenTTL        = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
+	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -91,6 +92,8 @@ const (
 	KeyTunnelsConnectionIdleMinutes = "tunnels.connection_idle_minutes"
 	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
 	KeyTunnelsMaxHours              = "tunnels.max_hours"
+
+	KeyRelayEnabled = "relay.enabled"
 )
 
 // Hardcoded defaults — the last line of the resolution chain. Must
@@ -146,6 +149,7 @@ const (
 	// Port forwarding is off until an admin turns it on. A tunnel in use
 	// has no longest life; 0 = no limit in each of the numbers.
 	DefaultTunnelsEnabled               = false
+	DefaultRelayEnabled                 = false
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10
 	DefaultTunnelsMaxPerServer          = 100
@@ -212,4 +216,5 @@ const (
 	typeString          = "string"
 	typeInt             = "int"
 	typeStringList      = "string_list"
+	typeChoice          = "choice" // a string out of Options
 )

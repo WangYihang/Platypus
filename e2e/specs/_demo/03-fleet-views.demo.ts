@@ -17,7 +17,7 @@ test.skip("walk: Table → Timeline → Graph in the Fleet view", async ({ page 
     await loginAsAdmin(page);
     await pause(page, 500);
 
-    await page.getByRole("button", { name: /Default created/i }).click();
+    await page.getByRole("button", { name: /Default .*created/i }).click();
     await pause(page, 600);
 
     await caption(page, "Fleet replaces the old Hosts / Sessions / Topology pages.", 1300);

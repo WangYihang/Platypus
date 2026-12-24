@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { setLanguage } from "@/i18n";
 import {
@@ -8,7 +8,6 @@ import {
     fromNowPrecise,
     hostCounts,
     hostState,
-    hostLastSeen,
 } from "./time";
 
 const now = new Date("2026-12-20T15:30:00.000Z");
@@ -72,27 +71,6 @@ describe("absoluteTimestamp", () => {
     it("returns an em dash for missing or unparseable input", () => {
         expect(absoluteTimestamp(null)).toBe("—");
         expect(absoluteTimestamp("nope")).toBe("—");
-    });
-});
-
-describe("hostLastSeen", () => {
-    // hostLastSeen reads the real clock; pin it to the fixed now.
-    beforeEach(() => {
-        vi.useFakeTimers();
-        vi.setSystemTime(now);
-    });
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
-    it("reads 'just now' for an online host regardless of last_seen_at", () => {
-        expect(hostLastSeen({ online: true, last_seen_at: ago(5 * D) })).toBe("just now");
-    });
-
-    it("renders the two-unit time since the last heartbeat when offline", () => {
-        const out = hostLastSeen({ online: false, last_seen_at: ago(2 * D + 3 * H) });
-        expect(out.endsWith("ago")).toBe(true);
-        expect(out.startsWith("2d")).toBe(true);
     });
 });
 

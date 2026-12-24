@@ -67,7 +67,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--listen` | `PLATYPUS_LISTEN` |  | 监听地址。默认是 0.0.0.0:&lt;external-addr 的端口&gt;。 |
 | `--listen-plain` | `PLATYPUS_LISTEN_PLAIN` |  | 在 --listen 上提供明文 HTTP（没有 TLS），用于前面有可信的反向代理、Ingress 或 CDN 终止 TLS 的情况。agent 连接和注册仍然是端到端加密的（Noise，固定的服务端密钥）；网页界面和 API 的 TLS 由代理负责。只有代理能连到这个地址时，才可以这样设置。 |
 | `--shutdown-grace` | `PLATYPUS_SHUTDOWN_GRACE` | `20s` | 收到 SIGTERM 后，服务端开始收尾：/readyz 立刻返回 503，不再接受新的 agent 连接，并交出已有的 agent 连接（使用 --cluster 时交给其他副本）；正在处理的请求、终端和文件传输最多还有这么长时间，到时间会以 "connection moved" 为原因关闭。它要比编排工具强制结束进程的时限（Kubernetes 的 terminationGracePeriodSeconds、Docker 的停止超时）至少短 15 秒左右。见 docs/upgrading.md。 |
-| `--trusted-proxy` | `PLATYPUS_TRUSTED_PROXIES` |  | 信任哪些反向代理（IP 或 CIDR，例如 10.0.0.0/8）用 X-Forwarded-For / X-Real-IP 请求头给出的客户端地址。登录限速、活动日志和注册记录都使用客户端地址。留空（默认）表示不信任任何代理：TCP 连接的对端地址就是客户端，忽略这些请求头。请填 Ingress 控制器或负载均衡器的地址范围，绝不要填 0.0.0.0/0。可以重复使用；在环境变量里用逗号分隔。 |
+| `--trusted-proxy` | `PLATYPUS_TRUSTED_PROXIES` |  | 信任哪些反向代理（IP 或 CIDR，例如 10.0.0.0/8）用 X-Forwarded-For / X-Real-IP 请求头给出的客户端地址。登录限速、访问令牌的地址限制、活动日志和注册记录都使用客户端地址。留空（默认）表示不信任任何代理：TCP 连接的对端地址就是客户端，忽略这些请求头。请填 Ingress 控制器或负载均衡器的地址范围，绝不要填 0.0.0.0/0。可以重复使用；在环境变量里用逗号分隔。 |
 | `--allow-internal-address` | `PLATYPUS_ALLOW_INTERNAL_ADDRESS` |  | 允许服务端连接的内网地址（IP 或 CIDR，例如 10.0.5.20 或 10.0.5.0/24），用于项目的告警渠道（对这些地址也可以用明文的 `http://`），以及下载插件索引里列出的构建文件。渠道的 URL 由项目管理员填写，请求却从服务端所在的网络发出，所以默认拒绝环回、私有、链路本地和其他非公网地址。请只允许接收方的地址，不要允许整个网络。设置了 --alert-channel-proxy 时，也可以填完整的主机名，例如 chat.example.com，表示可以通过代理访问它；没有代理时，主机名不起作用。可以重复使用；在环境变量里用逗号分隔。见 docs/alerts.md。 |
 | `--max-request-size` | `PLATYPUS_MAX_REQUEST_SIZE` | `1` | API 请求体的最大值，单位是 MiB，从 1 到 1024。更大的请求不会读取，直接返回 413。服务端处理请求体时，会把它放在内存里。写入主机的文件没有大小限制，因为它们是边接收边转发的；登录（16 KiB）、注册 agent 和安装插件（96 MiB）有各自的限制。 |
 | `--agent-hostname` | `PLATYPUS_AGENT_HOSTNAMES` |  | 除了 --external-addr 里的主机和环回名称，agent 还可以用哪些主机名连接这个服务端。agent 会把它连接的主机名写进握手，不在允许范围内的主机名会被服务端拒绝。可以重复使用；在环境变量里用逗号分隔。 |
@@ -162,9 +162,11 @@ Go 自己的 GOGC 变量对 agent 也有效。没有设置时，agent 用的是 
 | `--tls-ca` | `PLATYPUS_TLS_CA` |  | 到服务端的 HTTPS 连接额外信任的 CA 证书，可以有多个，格式是 base64 编码的 PEM；系统自带的根证书仍然信任。只有服务端（或它前面的代理）使用私有 CA 时才需要。注册时会保存下来。 |
 | `--tls-ca-file` | `PLATYPUS_TLS_CA_FILE` |  | 与 --tls-ca 相同，但从这个文件读取 PEM。 |
 | `--data-dir` | `PLATYPUS_DATA_DIR` |  | 保存数据的根目录。默认是 ~/.platypus/agent（以 root 运行时是 /var/lib/platypus）。 |
+| `--enroll-through` | `PLATYPUS_ENROLL_THROUGH` |  | 本机无法直接连接服务端时，经一台已管理的主机注册：`https://join:TICKET@HOST:PORT`，取自安装命令。注册后忽略。 |
 | `--detach` |  |  | 启动后转到后台运行（setsid，父进程变为 init）。安装脚本会自动加上它；默认在前台运行。 |
 | `--self-delete` |  |  | 转到后台后，删除安装时使用的临时程序文件。只对名为 platypus-agent-* 的临时文件有效。 |
 | `--no-forwarding` | `PLATYPUS_AGENT_NO_FORWARDING` |  | 不管服务端怎样设置，都不通过这台主机转发端口。 |
+| `--no-relay` | `PLATYPUS_AGENT_NO_RELAY` |  | 不管服务端怎样设置，都不让其他主机经由这台主机连接服务端。它自己仍可以经由其他主机连接。 |
 | `--service` |  |  | 只用于 Windows，需要管理员身份。install：像第一次运行那样注册，然后作为服务 platypus-agent 运行，随 Windows 启动；如果以前手动启动过 agent，会沿用它的身份（见 --data-dir）。remove：删除这个服务和它的数据。 |
 | `--metrics-listen` | `PLATYPUS_AGENT_METRICS_LISTEN` |  | 在这个地址上提供 Prometheus 的 /metrics、/livez 和 net/http/pprof（/debug/pprof/），使用明文 HTTP。默认关闭。没有设置 --metrics-allow-remote 时，只接受环回地址（127.0.0.1、[::1]、localhost）。 |
 | `--metrics-allow-remote` | `PLATYPUS_AGENT_METRICS_ALLOW_REMOTE` |  | 允许 --metrics-listen 监听非环回地址。这个端口没有任何认证，只能在可信的网络里使用。 |

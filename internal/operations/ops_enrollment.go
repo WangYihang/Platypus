@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -221,6 +222,9 @@ func (s *Service) issueEnrollmentToken(ctx context.Context, c *Call, req *IssueE
 	if err != nil {
 		return nil, err
 	}
+	if err := nameFits("description", req.Description); err != nil {
+		return nil, err
+	}
 	c.Meta = metaOf(req)
 	c.setTarget("pat_token", "", "")
 	res, err := svc.MintEnrollmentToken(ctx, enrollment.MintEnrollmentTokenInput{
@@ -299,6 +303,9 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 	if err := checkServerEndpoint(req.ServerEndpoint); err != nil {
 		return nil, err
 	}
+	if err := nameFits("pat_description", req.PATDescription); err != nil {
+		return nil, err
+	}
 	if s.agentHostAllowed != nil {
 		if host := link.NormalizeHost(req.ServerEndpoint); !s.agentHostAllowed(host) {
 			return nil, errAgentHost(host)
@@ -322,6 +329,9 @@ func (s *Service) issueInstallArtifact(ctx context.Context, c *Call, req *IssueI
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "issue install artifact", Err: err}
 	}
 	c.setTarget("install_download", res.DownloadID, res.DownloadID)
+	if res.Through, err = s.enrollThrough(ctx, req.Project, res.DownloadID); err != nil {
+		log.L.Warn("relay: the install command does not lead through other hosts", "error", err.Error())
+	}
 	return res, nil
 }
 
@@ -360,6 +370,7 @@ func (s *Service) revokeInstallArtifact(ctx context.Context, c *Call, req *Insta
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke install artifact", Err: err}
 	}
+	s.db.Relay().Notify()
 	return &Done{}, nil
 }
 
@@ -371,10 +382,21 @@ func errDuplicatePreset(c *Call) error {
 }
 
 // validPreset trims the name and requires one. The server address may be empty.
-func validPreset(f *PresetFields) error {
+// was is the preset before a change, else empty: its longer texts may stay.
+func validPreset(f *PresetFields, was *storage.EnrollmentPreset) error {
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" {
 		return Errorf(apierror.CodeInvalidArgument, "name is required")
+	}
+	if f.Name != was.Name {
+		if err := nameFits("name", f.Name); err != nil {
+			return err
+		}
+	}
+	if f.PATDescription != was.PATDescription {
+		if err := nameFits("pat_description", f.PATDescription); err != nil {
+			return err
+		}
 	}
 	f.ServerEndpoint = strings.TrimSpace(f.ServerEndpoint)
 	if f.ServerEndpoint != "" {
@@ -393,7 +415,7 @@ func applyPreset(p *storage.EnrollmentPreset, f *PresetFields) {
 }
 
 func (s *Service) createPreset(ctx context.Context, c *Call, req *CreatePresetRequest) (*storage.EnrollmentPreset, error) {
-	if err := validPreset(&req.PresetFields); err != nil {
+	if err := validPreset(&req.PresetFields, &storage.EnrollmentPreset{}); err != nil {
 		return nil, err
 	}
 	c.Meta = metaOf(req.PresetFields)
@@ -430,12 +452,12 @@ func (s *Service) getPreset(_ context.Context, c *Call, _ *PresetRequest) (*stor
 }
 
 func (s *Service) updatePreset(ctx context.Context, c *Call, req *UpdatePresetRequest) (*storage.EnrollmentPreset, error) {
-	if err := validPreset(&req.PresetFields); err != nil {
+	p, _ := c.Object.(*storage.EnrollmentPreset)
+	if err := validPreset(&req.PresetFields, p); err != nil {
 		return nil, err
 	}
 	c.Meta = metaOf(req.PresetFields)
 	c.setTarget("enrollment_preset", req.PresetID, req.PresetID)
-	p, _ := c.Object.(*storage.EnrollmentPreset)
 	applyPreset(p, &req.PresetFields)
 	p.UpdatedAt = time.Now().UTC()
 	if err := s.db.EnrollmentPresets().Update(ctx, p); err != nil {

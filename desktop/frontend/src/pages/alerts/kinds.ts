@@ -70,6 +70,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         params: { offline_min: 15 },
         severity: "medium",
     },
+    host_indirect: {
+        view: "info",
+        when: () => t("alerts:when.host_indirect"),
+        params: {},
+        severity: "low",
+    },
     usage_high: {
         view: "usage",
         when: usageWhen,
@@ -111,6 +117,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
         when: (p) => t("alerts:when.file_changed", orWorse(p)),
         params: { min_severity: "high" },
         severity: "high",
+    },
+    machine_changed: {
+        view: "timeline",
+        when: () => t("alerts:when.machine_changed"),
+        params: {},
+        severity: "medium",
     },
 };
 

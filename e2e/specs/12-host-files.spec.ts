@@ -9,7 +9,7 @@ test.describe("host files", () => {
     // "Load error: 404: agent ... not connected" banner.
     test("Files tab loads root directory entries from the agent", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await page
             .getByTestId("hosts-table")

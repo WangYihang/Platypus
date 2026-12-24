@@ -1,0 +1,149 @@
+[
+  {
+    "name": "an answer",
+    "call": "read",
+    "answers": [{"status": 200, "body": {"hosts": [], "total": 0}}],
+    "calls": 1
+  },
+  {
+    "name": "new fields, new values and a list that is null",
+    "call": "read",
+    "answers": [{"status": 200, "body": {"hosts": null, "total": 0, "of_the_future": {"a": 1}}}],
+    "calls": 1
+  },
+  {
+    "name": "rate_limited, with the pause the server asks for and then without one",
+    "call": "change",
+    "answers": [
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "7"},
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}},
+      {"status": 202, "body": {"id": "t"}}
+    ],
+    "calls": 3,
+    "pauses": [7, 2]
+  },
+  {
+    "name": "unavailable: the server did nothing, so a change is repeated too",
+    "call": "change",
+    "answers": [
+      {"status": 503, "body": {"error": "text", "code": "unavailable"}},
+      {"status": 202, "body": {"id": "t"}}
+    ],
+    "calls": 2,
+    "pauses": [1]
+  },
+  {
+    "name": "request_timeout",
+    "call": "change",
+    "answers": [
+      {"status": 408, "body": {"error": "text", "code": "request_timeout"}},
+      {"status": 202, "body": {"id": "t"}}
+    ],
+    "calls": 2,
+    "pauses": [1]
+  },
+  {
+    "name": "gives up after three repetitions",
+    "call": "read",
+    "answers": [
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "1"},
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "1"},
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "1"},
+      {"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "1"}
+    ],
+    "calls": 4,
+    "pauses": [1, 1, 1],
+    "error": {"status": 429, "code": "rate_limited", "retry_after": 1}
+  },
+  {
+    "name": "leaves a pause of more than a minute to the caller",
+    "call": "read",
+    "answers": [{"status": 429, "body": {"error": "text", "code": "rate_limited"}, "retry_after": "900"}],
+    "calls": 1,
+    "error": {"status": 429, "code": "rate_limited", "retry_after": 900}
+  },
+  {
+    "name": "canceled is not repeated, although its status is that of request_timeout",
+    "call": "read",
+    "answers": [{"status": 408, "body": {"error": "text", "code": "canceled"}}],
+    "calls": 1,
+    "error": {"status": 408, "code": "canceled"}
+  },
+  {
+    "name": "not_configured is not repeated, although its status is that of unavailable",
+    "call": "read",
+    "answers": [{"status": 503, "body": {"error": "text", "code": "not_configured"}}],
+    "calls": 1,
+    "error": {"status": 503, "code": "not_configured"}
+  },
+  {
+    "name": "upstream",
+    "call": "change",
+    "answers": [{"status": 502, "body": {"error": "text", "code": "upstream"}}],
+    "calls": 1,
+    "error": {"status": 502, "code": "upstream"}
+  },
+  {
+    "name": "timeout",
+    "call": "change",
+    "answers": [{"status": 504, "body": {"error": "text", "code": "timeout"}}],
+    "calls": 1,
+    "error": {"status": 504, "code": "timeout"}
+  },
+  {
+    "name": "forbidden names the permission",
+    "call": "read",
+    "answers": [{"status": 403, "body": {"error": "no", "code": "forbidden", "permission": "hosts:read"}}],
+    "calls": 1,
+    "error": {"status": 403, "code": "forbidden", "permission": "hosts:read"}
+  },
+  {
+    "name": "a code of a newer server",
+    "call": "read",
+    "answers": [{"status": 409, "body": {"error": "text", "code": "of_the_future"}}],
+    "calls": 1,
+    "error": {"status": 409, "code": "of_the_future"}
+  },
+  {
+    "name": "a proxy answers while the server restarts: a read is repeated",
+    "call": "read",
+    "answers": [{"status": 502, "text": "<html>bad gateway"}, {"status": 200, "body": {"hosts": [], "total": 0}}],
+    "calls": 2,
+    "pauses": [1]
+  },
+  {
+    "name": "a proxy answers: a change may have happened",
+    "call": "change",
+    "answers": [{"status": 502, "text": "<html>bad gateway"}],
+    "calls": 1,
+    "error": {"status": 502, "code": null}
+  },
+  {
+    "name": "a proxy says 404",
+    "call": "read",
+    "answers": [{"status": 404, "text": "<html>nginx"}],
+    "calls": 1,
+    "error": {"status": 404, "code": null}
+  },
+  {
+    "name": "the connection breaks: a read is repeated",
+    "call": "read",
+    "answers": [{"broken": true}, {"status": 200, "body": {"hosts": [], "total": 0}}],
+    "calls": 2,
+    "pauses": [1]
+  },
+  {
+    "name": "the connection breaks: a change may have happened",
+    "call": "change",
+    "answers": [{"broken": true}],
+    "calls": 1,
+    "error": {"connection": true}
+  },
+  {
+    "name": "a page of something else",
+    "call": "read",
+    "answers": [{"status": 200, "text": "<html>sign in"}],
+    "calls": 1,
+    "error": {"not_platypus": true}
+  }
+]

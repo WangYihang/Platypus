@@ -88,6 +88,9 @@ func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectReq
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pending approvals", Err: err}
 	}
+	if err := s.dropClones(ctx, hosts, time.Now()); err != nil {
+		return nil, err
+	}
 	return &HostRows{Hosts: hosts}, nil
 }
 
@@ -143,8 +146,10 @@ func (s *Service) rejectHost(ctx context.Context, c *Call, req *HostDecisionRequ
 	return &Done{}, nil
 }
 
-// endHostLinks closes the live links of h's agent on every replica.
+// endHostLinks closes the live links of h's agent on every replica, and has
+// the hosts told that carry others.
 func (s *Service) endHostLinks(h *storage.Host) {
+	s.db.Relay().Notify()
 	if s.links != nil && h != nil && h.AgentID != "" {
 		s.links.RevokeAgent(h.AgentID)
 	}

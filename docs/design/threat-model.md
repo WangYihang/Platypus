@@ -116,6 +116,7 @@ the tests.
 | SRV-8 | Paths, archives, uploads, searches and oversized requests cannot leave their place or run something. | A body has a limit, `api/body_limit.go:55-90`. Tests send hostile input to every route, `internal/server/access/input_test.go` |
 | SRV-9 | Secrets do not appear in logs, errors, traces, exports or the activity log. | A test looks for planted secrets in answers, logs, traces, the activity log and the database, `internal/server/access/secrets_test.go`. |
 | SRV-10 | One user, or somebody without an account, cannot stop the server for others. | Limits for the size of a body and the time to send it, `api/body_limit.go:55-90` ([limits](../api.md#limits)). Without a session they are smaller, `internal/server/access/body_test.go`. See R-17 |
+| SRV-11 | With a second factor, the password alone gives no session, and codes cannot be guessed or used twice. Where it is required, a session without one can only set it up. | The code is checked, counted and used up in one write transaction, `operations/second_factor_check.go`; refused at sign-in and in `authz`, `api/rbac.go` (`admit`), `authz/authz.go` (`mustSetUp`). See [the design](second-factor.md) and R-21 |
 
 ### Web UI (A1, A2, A4)
 
@@ -240,6 +241,9 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-18 | An entry in a project's list of forwarding targets that covers a cloud metadata address, such as `0.0.0.0/0`, gives every operator of the project the cloud credentials of its machines. Accepted with the design (#491): the settings and the activity log show it, nothing prevents it. | List only the addresses you need. Give cloud machines no role they do not need. Start the agent with `--no-forwarding` where nobody needs it. |
 | R-19 | A compromised agent can connect a tunnel elsewhere than it reports, and so can answer in place of the target. Its host is lost anyway (A4). | Use services that prove who they are, with TLS or SSH, also through a tunnel. |
 | R-20 | The local port of a tunnel (`-L`) asks for no password: other users of the computer reach it, and web pages in a browser there can send requests to it and, by DNS rebinding, read answers. As with `ssh -L`. | End a tunnel that is not needed. Take care with services that ask for no password. |
+| R-21 | A false sign-in page can ask for password and code and use both at once. Where a second factor is required, whoever has the password of a user who has not set one up yet can do so first. An access token works without a code. | Require it early; *Admin → Users* shows who has none. Revoke tokens that are not needed. |
+| R-22 | A right password without the code of the second factor leaves no row in the activity log. Accepted: the page always asks in two steps, so every sign-in would leave such a row and hide the ones that matter. | Look at failed sign-ins with a wrong code: whoever made them had the password. Change it. |
+| R-23 | Whoever has the password of a user can keep the codes of that user's app locked with wrong ones, for up to 24 hours at a time. Accepted: a limit that they could not reach would not stop guessing. | Sign in with a recovery code, which works all the same, and change the password. Or an administrator removes the second factor. |
 
 ## What the review tested
 
@@ -255,6 +259,7 @@ other tests or were only read. No outside party took part.
 | Live events need a ticket; a terminal ends with the access (WEB-2, WEB-4) | `internal/server/access/open_test.go`, `terminal_test.go` |
 | A tunnel ends with the access, on one server and on several replicas; a name that changes its address; the limits (FWD-1 to FWD-6) | `internal/server/access/tunnel_test.go`, `internal/operations/tunnels_test.go`, `internal/forward/address_test.go`, `forward_test.go` |
 | Parallel guesses of a password (SRV-6) | `internal/server/access/open_test.go` |
+| Codes used twice or guessed at the same moment, the lock, a lost key; every route with a session that must set up a second factor first (SRV-11) | `internal/server/access/second_factor_test.go` |
 | Frames and handshakes of the link and of enrollment (LINK-1, LINK-3, AGT-2) | `internal/link/fuzz_test.go` |
 | Manifest, signature and imports of a plugin (PLG-1) | `internal/pluginbundle/fuzz_test.go`, `internal/plugincompat/fuzz_test.go` |
 | Terminal recordings, install bundles, continued uploads | `internal/llm/fuzz_test.go`, `pkg/installbundle/fuzz_test.go`, `internal/resumable/fuzz_test.go` |

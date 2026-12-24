@@ -4,6 +4,7 @@ import { useT } from "@/i18n";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import { useSignInCode } from "@/components/CodeField";
 import Card from "../components/Card";
 import CenteredPage from "../components/CenteredPage";
 import { returnTo } from "../layout/Redirect";
@@ -64,6 +65,7 @@ export default function Onboarding() {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [wrongLogin, setWrongLogin] = useState(false);
+    const code = useSignInCode();
     const [secret, setSecret] = useState("");
     const [wrongSecret, setWrongSecret] = useState(false);
     const [bootstrapUsername, setBootstrapUsername] = useState("admin");
@@ -83,6 +85,7 @@ export default function Onboarding() {
         setUsername("");
         setPassword("");
         setWrongLogin(false);
+        code.reset();
         setSecret("");
         setWrongSecret(false);
         setBootstrapPassword("");
@@ -121,11 +124,13 @@ export default function Onboarding() {
         setWrongLogin(false);
         const profile = addServer({ name: displayName, url });
         try {
-            await login(profile, username, password);
+            await login(profile, username, password, code.given);
             await finish(profile);
         } catch (err) {
-            if (err instanceof InvalidCredentialsError) setWrongLogin(true);
-            else toast.error(t("onboarding:login.failed", { error: humanizeError(err) }));
+            if (err instanceof InvalidCredentialsError) {
+                code.reset();
+                setWrongLogin(true);
+            } else if (!code.refused(err)) toast.error(t("onboarding:login.failed", { error: humanizeError(err) }));
             forgetAndRemoveServer(profile.id);
         } finally {
             setBusy(false);
@@ -182,6 +187,7 @@ export default function Onboarding() {
                         onUsername={setUsername}
                         onPassword={setPassword}
                         wrongLogin={wrongLogin}
+                        code={code}
                         onBack={() => setStep("probe")}
                         onSubmit={doLogin}
                     />

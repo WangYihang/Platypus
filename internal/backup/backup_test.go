@@ -186,7 +186,7 @@ func TestRestoreEndsSessionsAndKeepsTokens(t *testing.T) {
 	if err := errors.Join(
 		db.Users().Create(t.Context(), &user.User{ID: "u-1", Username: "ada", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}),
 		db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{TokenID: "session", SecretHash: hash, UserID: "u-1", CreatedAt: now, ExpiresAt: later, IdleExpiresAt: later}),
-		db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: "token", SecretHash: hash, UserID: "u-1", Name: "ci", Scopes: []string{"hosts:read"}, CreatedAt: now, ExpiresAt: later}),
+		db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: "token", SecretHash: hash, UserID: "u-1", Name: "ci", Scopes: []string{"hosts:read"}, Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: later}),
 		db.Close(),
 	); err != nil {
 		t.Fatal(err)
@@ -408,7 +408,9 @@ func TestRestoreRefusesADamagedBackup(t *testing.T) {
 			whole := create(t, src, opts)
 			damaged := [][]byte{whole[:len(whole)-1], whole[:len(whole)-9], whole[:len(whole)-40], whole[:len(whole)/2], whole[:300]}
 			flipped := slices.Clone(whole)
-			flipped[len(flipped)/2] ^= 1
+			// In the checksum at the end: some bits in the middle can change and
+			// still unpack to the same files.
+			flipped[len(flipped)-6] ^= 1
 			for i, data := range append(damaged, flipped) {
 				cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
 				if err := restore(cfg, false, data); err == nil {

@@ -33,14 +33,14 @@ func TestVerifier_ChangeWhileInUse(t *testing.T) {
 		// The first requests read the token while it changes.
 		var wg sync.WaitGroup
 		for range 8 {
-			wg.Go(func() { _, _, _ = v.Verify(ctx, raw) })
+			wg.Go(func() { _, _, _ = v.Verify(ctx, raw, "192.0.2.1") })
 		}
 		if err := db.AuthTokens().Revoke(ctx, id, "u", "test", now); err != nil {
 			t.Fatal(err)
 		}
 		v.InvalidateLocal(id)
 		wg.Wait()
-		if p, _, _ := v.Verify(ctx, raw); p != nil {
+		if p, _, _ := v.Verify(ctx, raw, "192.0.2.1"); p != nil {
 			t.Fatalf("round %d: an old entry was used", round)
 		}
 	}

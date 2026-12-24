@@ -86,6 +86,10 @@ var Kinds = []Kind{
 		Params: Params{OfflineMin: 15},
 	},
 	{
+		Name: storage.AlertHostIndirect, Reads: authz.HostsRead,
+		Title: "Host connected through another", Severity: storage.SeverityLow,
+	},
+	{
 		Name: storage.AlertUsageHigh, Reads: authz.HostsRead,
 		Title: "High usage", Severity: storage.SeverityMedium,
 		Params: Params{Metric: MetricDisk, LimitPercent: 90, HighMin: 15},
@@ -122,6 +126,10 @@ var Kinds = []Kind{
 		Name: storage.AlertFileChanged, Reads: authz.InventoryRead,
 		Title: "Watched file changed", Severity: storage.SeverityHigh, Enabled: true,
 		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
+	{
+		Name: storage.AlertMachineChanged, Reads: authz.InventoryRead,
+		Title: "Different machine", Severity: storage.SeverityMedium,
 	},
 }
 

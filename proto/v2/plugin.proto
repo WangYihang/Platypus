@@ -291,6 +291,9 @@ message PluginInfo {
   // hosts), so the server can diff them against an upgrade's (#475).
   // Empty from agents built before it: the diff is then unknown.
   repeated PluginCapabilityScope declared_scopes = 10;
+  // The methods of the manifest, so that the web UI can offer "report"
+  // (docs/design/optional-plugin-pages.md). Empty from older agents.
+  repeated string methods = 11;
 }
 
 // PluginCapabilityScope is one capability family a manifest requests

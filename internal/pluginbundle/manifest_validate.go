@@ -121,7 +121,7 @@ func (m *Manifest) Validate() error {
 			errs = append(errs, fmt.Errorf("streams[%d].host_handler is required", i))
 		}
 	}
-	if err := m.Capabilities.validate(); err != nil {
+	if err := errors.Join(m.Capabilities.validate(), m.validateCommands()); err != nil {
 		errs = append(errs, err)
 	}
 	errs = append(errs, m.Resources.validate()...)
@@ -352,6 +352,9 @@ func (m *Manifest) DeclaredCapabilities() []CapabilityID {
 	}
 	if m.Capabilities.Exec != nil {
 		out = append(out, CapExec)
+	}
+	if len(m.Capabilities.Commands) > 0 {
+		out = append(out, CapCommands)
 	}
 	if m.Capabilities.FSRead != nil {
 		out = append(out, CapFSRead)

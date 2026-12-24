@@ -136,6 +136,9 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 	if !SlugPattern.MatchString(req.Slug) {
 		return nil, Errorf(apierror.CodeInvalidArgument, "slug must match %s", SlugPattern.String())
 	}
+	if err := nameFits("name", req.Name); err != nil {
+		return nil, err
+	}
 	p := &storage.Project{
 		ID: uuid.NewString(), Name: req.Name, Slug: req.Slug,
 		CreatedAt: time.Now().UTC(), CreatedBy: c.Caller.UserID,
@@ -259,7 +262,7 @@ func (s *Service) listMembers(ctx context.Context, c *Call, _ *ProjectRequest) (
 func (s *Service) listProjectRoles(ctx context.Context, c *Call, req *ProjectRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsProject: &yes}, func(slug string) error {
-		return s.AddMember.Check(ctx, c.Caller, &AddMemberRequest{Project: req.Project, Role: slug})
+		return s.AddMember.Check(ctx, c.Caller.asking(), &AddMemberRequest{Project: req.Project, Role: slug})
 	})
 }
 

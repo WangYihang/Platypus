@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -27,7 +28,7 @@ func TestNotifyVisibility(t *testing.T) {
 	}
 	visible := NotifyVisibility(db)
 	member := &Principal{UserID: vera.ID, Role: user.RoleViewer}
-	hostsOnlyToken := &Principal{UserID: vera.ID, Role: user.RoleViewer, Kind: PrincipalPATKind,
+	hostsOnlyToken := &Principal{UserID: vera.ID, Role: user.RoleViewer, Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true},
 		Scopes: []string{string(authz.HostsRead)}, ScopesEnforced: true}
 	for _, tc := range []struct {
 		name   string
@@ -42,6 +43,10 @@ func TestNotifyVisibility(t *testing.T) {
 		{"operator, transfer events", &Principal{UserID: oscar.ID, Role: user.RoleViewer}, proj.ID, authz.FilesRead, true},
 		{"non-member", member, other.ID, authz.HostsRead, false},
 		{"global admin", &Principal{UserID: admin.ID, Role: user.RoleAdmin}, other.ID, authz.HostsRead, true},
+		{"token for another project", &Principal{UserID: admin.ID, Role: user.RoleAdmin, Kind: PrincipalPATKind,
+			Scopes: []string{string(authz.HostsRead)}, ScopesEnforced: true, Projects: storage.TokenProjects{IDs: []string{proj.ID}}}, other.ID, authz.HostsRead, false},
+		{"token for this project", &Principal{UserID: admin.ID, Role: user.RoleAdmin, Kind: PrincipalPATKind,
+			Scopes: []string{string(authz.HostsRead)}, ScopesEnforced: true, Projects: storage.TokenProjects{IDs: []string{proj.ID}}}, proj.ID, authz.HostsRead, true},
 		{"bound to another project", &Principal{UserID: admin.ID, Role: user.RoleAdmin, ProjectID: proj.ID}, other.ID, authz.HostsRead, false},
 		{"token with the scope", hostsOnlyToken, proj.ID, authz.HostsRead, true},
 		{"token without the scope", hostsOnlyToken, proj.ID, authz.FilesRead, false},

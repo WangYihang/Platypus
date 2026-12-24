@@ -31,7 +31,7 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	w.eq("actor_token_id", f.ActorTokenID)
 	w.eq("target_type", f.TargetType)
 	w.eq("target_id", f.TargetID)
-	w.search(f.Search)
+	w.search(f.Search, f.FullCommands)
 	if !f.From.IsZero() {
 		w.add(`at >= ?`, f.From.UTC())
 	}
@@ -92,17 +92,28 @@ func (w *whereBuilder) project(pid *string, includeGlobal bool, globalActor stri
 // search keeps rows whose action, target_label or meta match. SQLite has the
 // FTS5 index activities_fts, PostgreSQL the column search_vec with a GIN index
 // and the same semantics (tsMatchQuery). A query without a word matches
-// nothing.
-func (w *whereBuilder) search(s string) {
+// nothing. With commands it looks in complete commands, too: rows that have one
+// are in a second index, with all their text.
+func (w *whereBuilder) search(s string, commands bool) {
 	if strings.TrimSpace(s) == "" {
 		return
 	}
 	if w.dialect == dialectPostgres {
 		if q := tsMatchQuery(s); q != "" {
-			w.add(`search_vec @@ to_tsquery('simple', lower(unaccent(?)))`, q)
+			const match = ` @@ to_tsquery('simple', lower(unaccent(?)))`
+			if commands {
+				w.add(`(search_vec`+match+` OR search_full`+match+`)`, q, q)
+				return
+			}
+			w.add(`search_vec`+match, q)
 			return
 		}
 	} else if q := ftsMatchQuery(s); q != "" {
+		if commands {
+			w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?
+				UNION SELECT rowid FROM activities_fts_full WHERE activities_fts_full MATCH ?)`, q, q)
+			return
+		}
 		w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)`, q)
 		return
 	}

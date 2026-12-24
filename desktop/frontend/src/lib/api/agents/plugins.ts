@@ -494,3 +494,21 @@ function base64Decode(b64: string): Uint8Array {
     for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
 }
+
+/** The method that a plugin of any origin may have to show what it found
+ *  (docs/design/optional-plugin-pages.md). */
+export const REPORT_METHOD = "report";
+
+/** What the plugin found, as it says it: any JSON. */
+export async function getPluginReport(pid: string, agentID: string, pluginID: string): Promise<unknown> {
+    const { results } = await postJSON<api.BulkPluginCallResponse>(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/plugin_call`, {
+        agent_ids: [agentID],
+        plugin_id: pluginID,
+        method: REPORT_METHOD,
+        payload: btoa("{}"),
+        timeout_ms: 30_000,
+    } satisfies api.BulkPluginCallRequest);
+    const [answer] = results;
+    if (!answer?.ok) throw new Error(answer?.error);
+    return JSON.parse(new TextDecoder().decode(base64Decode(answer.payload ?? "")));
+}

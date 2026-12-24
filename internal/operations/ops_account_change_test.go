@@ -25,7 +25,7 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	}
 	// tok-1 is the token that calls.
 	for _, id := range []string{"p1", "tok-1"} {
-		if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"admin:users"}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+		if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"admin:users"}, Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,7 +37,12 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 		},
 		"revoke_pat":     func(c *Caller) error { _, err := s.RevokePAT.Do(ctx, c, &PATRequest{TokenID: "p1"}); return err },
 		"revoke nothing": func(c *Caller) error { _, err := s.RevokePAT.Do(ctx, c, &PATRequest{TokenID: "nope"}); return err },
-		"issue_pat":      func(c *Caller) error { _, err := s.IssuePAT.Do(ctx, c, &IssuePATRequest{Name: "n"}); return err },
+		"new_pat_secret": func(c *Caller) error {
+			_, err := s.NewPATSecret.Do(ctx, c, &NewPATSecretRequest{TokenID: "p1"})
+			return err
+		},
+		"end_old_pat_secret": func(c *Caller) error { _, err := s.EndOldPATSecret.Do(ctx, c, &PATRequest{TokenID: "p1"}); return err },
+		"issue_pat":          func(c *Caller) error { _, err := s.IssuePAT.Do(ctx, c, &IssuePATRequest{Name: "n"}); return err },
 		"change_password": func(c *Caller) error {
 			_, err := s.ChangePassword.Do(ctx, c, &ChangePasswordRequest{OldPassword: "x", NewPassword: pw})
 			return err
@@ -85,7 +90,7 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 		}
 	}
 	// The same calls work in a session.
-	for _, name := range []string{"revoke_auth_session", "revoke_pat", "issue_pat"} {
+	for _, name := range []string{"revoke_auth_session", "new_pat_secret", "end_old_pat_secret", "revoke_pat", "issue_pat"} {
 		if err := changes[name](root); err != nil {
 			t.Errorf("%s in a session: %v", name, err)
 		}

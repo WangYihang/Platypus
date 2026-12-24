@@ -104,7 +104,9 @@ func openRecordedTerminal(t *testing.T, f *agentRouteFixture, rec *recording.Man
 	if len(perms) > 0 {
 		token = shellUserToken(t, f, perms)
 		tt.revoke = func(keep ...string) {
-			if err := f.DB.Roles().Update(context.Background(), &storage.Role{Slug: "shell", Name: "Shell", IsProject: true, UpdatedAt: time.Now().UTC()}, keep, "projects:settings"); err != nil {
+			if err := f.DB.Roles().Edit(context.Background(), storage.RoleEdit{
+				Slug: "shell", AdminPerm: "projects:settings", Change: func(r *storage.Role) error { r.Permissions = keep; return nil },
+			}); err != nil {
 				t.Error(err)
 			}
 		}
@@ -805,7 +807,8 @@ func TestTerminalBridge_PassesOutput(t *testing.T) {
 	}()
 	var out bytes.Buffer
 	b := &terminalBridge{ctx: t.Context(), deps: &FileArchiveDeps{}, toWS: func(_ byte, p []byte) error { out.Write(p); return nil }}
-	if err := b.run(pr); err != nil {
+	var exit *shellExit
+	if err := b.run(pr); !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
 	if want := strings.Join(chunks, "") + "**\x18B"; out.String() != want {

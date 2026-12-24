@@ -53,8 +53,8 @@ func TestPostgresSchemaMatchesSQLite(t *testing.T) {
 }
 
 // Tables the comparison leaves out: the runner's own bookkeeping and the
-// SQLite FTS5 index with its shadow tables (activities.search_vec is the
-// Postgres counterpart, also left out below).
+// SQLite FTS5 indexes with their shadow tables (the tsvector columns of activities are
+// the Postgres counterpart, also left out below).
 const sqliteColumnsSQL = `
 SELECT m.name || '.' || c.name || ' ' ||
        CASE
@@ -80,7 +80,7 @@ SELECT table_name || '.' || column_name || ' ' ||
   FROM information_schema.columns
  WHERE table_schema = current_schema()
    AND table_name NOT IN ('schema_migrations', 'schema_contracts')
-   AND NOT (table_name = 'activities' AND column_name = 'search_vec')`
+   AND NOT (table_name = 'activities' AND data_type = 'tsvector')`
 
 const sqliteIndexesSQL = `
 SELECT m.tbl_name || '.' || m.name || ' ' ||
@@ -98,7 +98,7 @@ SELECT t.relname || '.' || i.relname || ' ' ||
   JOIN pg_class t ON t.oid = x.indrelid
   JOIN pg_namespace n ON n.oid = t.relnamespace
  WHERE n.nspname = current_schema() AND i.relname LIKE 'idx_%'
-   AND i.relname != 'idx_activities_search'`
+   AND i.relname NOT LIKE 'idx_activities_search%'`
 
 const sqliteTriggersSQL = `
 SELECT tbl_name || '.' || name FROM sqlite_master

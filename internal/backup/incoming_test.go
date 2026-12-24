@@ -275,7 +275,7 @@ func TestIncomingEndsAMigrationWithoutAnEnd(t *testing.T) {
 	}
 	_, err = db.ExecContext(t.Context(), `
 		DROP TABLE server_state;
-		DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations);
+		DELETE FROM schema_migrations WHERE version >= 121; -- which makes it
 		CREATE TRIGGER endless BEFORE INSERT ON schema_migrations BEGIN
 			SELECT (WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n);
 		END`)

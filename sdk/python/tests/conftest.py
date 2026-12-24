@@ -14,7 +14,7 @@ from typing import Any, TypeVar
 import pytest
 import urllib3
 
-from platypus_client import Client
+from platypus_client import Client, errors
 from platypus_client.models import IssueAccountPATRequest
 
 T = TypeVar("T")
@@ -26,9 +26,9 @@ class Server:
     address: str
     ca_file: str
     token: str
-    project: str
     client: Client
     session: Client  # signed in as the admin
+    session_token: str
 
 
 def wait(what: str, ready: Callable[[], T | None], process: "subprocess.Popen[bytes]", log: Path) -> T:
@@ -93,12 +93,10 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
             ca = tmp / "ca.pem"
             ca.write_text(trust["tls_ca_pem"])
             session = Client(f"https://{where}", signed_in, ca_file=str(ca))
-            scopes = ["projects:read", "hosts:read", "hosts:annotate", "hosts:exec"]
-            token = session.issue_pat(IssueAccountPATRequest(name="test", scopes=scopes)).token
+            scopes = ["projects:read", "hosts:read", "hosts:annotate", "hosts:exec", "files:read", "files:write"]
+            token = session.api.issue_pat(IssueAccountPATRequest(name="test", scopes=scopes)).token
             assert token
             client = Client(f"https://{where}", token, ca_file=str(ca))
-            project = (client.list_projects().projects or [])[0].id
-            assert project
 
             agent_env = {
                 **env,
@@ -111,8 +109,15 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
                     env=agent_env, stdout=out, stderr=out,
                 )
             )
-            wait("the agent", lambda: [h for h in client.list_hosts(project).hosts or [] if h.online], started[1], log)
-            yield Server(f"https://{where}", str(ca), token, project, client, session)
+            # Online comes before its system plugins, which run the commands.
+            def runs_commands() -> bool:
+                try:
+                    return any(h.exec("true").ok for h in client.hosts(status="online"))
+                except (errors.NotRun, errors.ApiError):
+                    return False
+
+            wait("the agent", runs_commands, started[1], log)
+            yield Server(f"https://{where}", str(ca), token, client, session, signed_in)
         finally:
             for process in reversed(started):
                 process.terminate()

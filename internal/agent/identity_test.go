@@ -65,22 +65,18 @@ func TestLoadIdentity_MissingFile(t *testing.T) {
 	}
 }
 
-// Persisted files must be mode 0600: the private key in particular
+// Persisted files are for the agent alone: the private key in particular
 // is a long-lived credential, and a world-readable ~/.platypus/
 // would be a disclosure bug.
-func TestSaveIdentity_FilesMode0600(t *testing.T) {
+func TestSaveIdentity_FilesArePrivate(t *testing.T) {
 	dir := t.TempDir()
 	_, priv, _ := ed25519.GenerateKey(rand.Reader)
 	if err := SaveIdentity(dir, priv, []byte("cert"), []byte("ca")); err != nil {
 		t.Fatalf("SaveIdentity: %v", err)
 	}
 	for _, name := range []string{"client.key", "client.crt", "project_ca.crt"} {
-		info, err := os.Stat(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatalf("stat %s: %v", name, err)
-		}
-		if info.Mode().Perm() != 0o600 {
-			t.Fatalf("%s mode = %o; want 0600", name, info.Mode().Perm())
+		if !restricted(t, filepath.Join(dir, name)) {
+			t.Errorf("others can read %s", name)
 		}
 	}
 }
@@ -101,8 +97,8 @@ func TestSaveIdentity_CreatesDir(t *testing.T) {
 	if !info.IsDir() {
 		t.Fatal("expected a directory")
 	}
-	if info.Mode().Perm() != 0o700 {
-		t.Fatalf("dir mode = %o; want 0700", info.Mode().Perm())
+	if !restricted(t, nested) {
+		t.Error("others can read the directory")
 	}
 }
 

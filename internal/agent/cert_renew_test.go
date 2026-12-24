@@ -391,8 +391,8 @@ func TestSaveCertificate_Atomic(t *testing.T) {
 	if err != nil || string(id.CertPEM) != string(renewed) {
 		t.Fatalf("LoadActiveIdentity after SaveCertificate: %v", err)
 	}
-	if fi, err := os.Stat(filepath.Join(dir, crtFileName)); err != nil || fi.Mode().Perm() != 0o600 {
-		t.Fatalf("certificate file mode: %v %v", fi, err)
+	if !restricted(t, filepath.Join(dir, crtFileName)) {
+		t.Fatal("others can read the certificate")
 	}
 	// A failed write leaves the old file in place.
 	if err := SaveCertificate(filepath.Join(dir, "missing"), renewed); err == nil {

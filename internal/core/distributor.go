@@ -750,6 +750,8 @@ var posixDownloadFunc = []string{
 	// Less to download, where this curl can unpack it; the sha256 is that of
 	// the unpacked file.
 	"    curl -V 2>/dev/null | grep -q libz && set -- \"$@\" --compressed",
+	// The host that the install command goes through. Only curl can.
+	"    [ -n \"${PLATYPUS_ENROLL_THROUGH:-}\" ] && set -- \"$@\" --proxy-insecure --noproxy - -x \"$PLATYPUS_ENROLL_THROUGH\"",
 	"    if curl \"$@\" \"$_url\" -o \"$_out\" 2>/dev/null; then return 0; fi",
 	"    echo 'platypus: curl failed, trying wget...' >&2",
 	"  fi",

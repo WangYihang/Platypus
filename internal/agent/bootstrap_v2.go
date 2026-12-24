@@ -2,9 +2,11 @@ package agent
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,6 +32,9 @@ type BootstrapV2Options struct {
 
 	ServerKey string
 	TLSCAPEM  []byte
+
+	// Reach, when set, makes the connections to the server (#595).
+	Reach Reach
 
 	// Enroll-only fields.
 	PAT       string
@@ -68,6 +73,15 @@ type BootstrapV2Options struct {
 	// import that one). nil sends nothing, which the server reads as
 	// a legacy agent until the first SysInfo refresh.
 	AgentSupport *v2pb.AgentSupport
+}
+
+// Reach is a way to connect to the server that is more than the network's.
+type Reach interface {
+	// Transport returns a transport with cfg for requests to the server.
+	Transport(cfg *tls.Config) *http.Transport
+	// LinkTransport is Transport for the link. Hello says what it did.
+	LinkTransport(cfg *tls.Config) *http.Transport
+	Hello() *link.HelloRelay
 }
 
 // ErrNoServerKey is returned when the agent has no pinned server key
@@ -176,13 +190,18 @@ func linkDialOptions(id *Identity, opts BootstrapV2Options) (link.DialOptions, e
 	if err != nil {
 		return link.DialOptions{}, err
 	}
-	return link.DialOptions{
+	dopts := link.DialOptions{
 		URL:       opts.ServerURL,
 		TLSConfig: tlsCfg,
 		Static:    static,
 		Cert:      block.Bytes,
 		OnWelcome: func(w *link.Welcome) { rememberServerKeys(id, w.ServerKeys) },
-	}, nil
+	}
+	if opts.Reach != nil {
+		dopts.HTTPClient = &http.Client{Transport: opts.Reach.LinkTransport(tlsCfg)}
+		dopts.Relay = opts.Reach.Hello
+	}
+	return dopts, nil
 }
 
 // rememberServerKeys persists the server's current key set from its
@@ -259,7 +278,12 @@ func enrollAndPersist(ctx context.Context, opts BootstrapV2Options) (*Identity, 
 	// the SysInfo RPC.
 	snap := CollectSysInfo(ctx)
 	snap.AgentSupport = opts.AgentSupport
+	var client *http.Client
+	if opts.Reach != nil {
+		client = &http.Client{Timeout: enrollTimeout, Transport: opts.Reach.Transport(tlsCfg)}
+	}
 	res, err := Enroll(ctx, EnrollOptions{
+		HTTPClient:      client,
 		ServerURL:       opts.EnrollURL,
 		PAT:             opts.PAT,
 		Hostname:        opts.Hostname,

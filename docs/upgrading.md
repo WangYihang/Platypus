@@ -330,7 +330,10 @@ while an old replica runs, nothing it cannot read is written. Once the
 rollout has finished, rows in the new format exist; going back to the
 older release after that means restoring the backup. Formats switched
 this way so far: compressed environment snapshots
-([host inventory](host-inventory.md#storage-lifecycle)).
+([host inventory](host-inventory.md#storage-lifecycle)), and the
+[second factor](hardening.md#a-second-factor): nobody can set one up while a
+replica of a release without it runs. After going back to such a release, the
+password alone is enough to sign in, also for users who have one.
 
 ## Version skew
 
@@ -343,6 +346,9 @@ connected. What each side promises:
   is answered `unsupported_op` and the caller falls back. Bus events
   carry a version and unknown fields and topics are ignored. Tested
   with a fake older peer (`internal/cluster/skew_test.go`).
+* **Access tokens.** Limit existing tokens to
+  [chosen projects or addresses](api.md#tokens-for-chosen-projects) only when all replicas are
+  upgraded: a connection that is already open on an older one stays unlimited.
 * **Web UI and REST API.** JSON changes are additive within a major
   version: new fields and new endpoints only. A field is never removed,
   renamed or given a new meaning, so a page loaded from the new replica

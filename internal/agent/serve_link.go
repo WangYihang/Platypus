@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -37,6 +38,13 @@ type AgentHandlerDeps struct {
 	// #438): the link is about to close and the agent should reconnect
 	// after a random delay below within. Nil rejects the stream type.
 	OnDrain func(within time.Duration, reason string)
+
+	// OnRelayHosts hears STREAM_TYPE_RELAY_HOSTS (#595). Nil rejects it.
+	OnRelayHosts func(*v2pb.RelayHosts)
+
+	// Open, when set, counts the streams of the server that are open:
+	// terminals, transfers, tunnels, requests.
+	Open *atomic.Int64
 }
 
 // PluginStreamDispatcher is Registry.DispatchStream of internal/agent/plugin,
@@ -113,6 +121,10 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 			return fmt.Errorf("agent: ServeLink accept: %w", err)
 		}
 		wg.Go(func() {
+			if deps.Open != nil {
+				deps.Open.Add(1)
+				defer deps.Open.Add(-1)
+			}
 			dispatchStream(ctx, hdr, stream, deps)
 		})
 	}
@@ -147,6 +159,16 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 			return
 		}
 		deps.OnDrain(within, reason)
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_RELAY_HOSTS && deps.OnRelayHosts != nil {
+		defer func() { _ = stream.Close() }()
+		var hosts v2pb.RelayHosts
+		if err := link.ReadFrame(stream, &hosts); err != nil {
+			log.Warn("agent: malformed relay hosts: %v", err)
+			return
+		}
+		deps.OnRelayHosts(&hosts)
 		return
 	}
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_TCP_CONNECT && deps.TCPConnect != nil {

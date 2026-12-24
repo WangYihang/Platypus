@@ -113,7 +113,7 @@ func (s *Service) nameContainers(ctx context.Context, c *Call, list []*inventory
 	if !slices.ContainsFunc(list, func(l *inventory.Listener) bool { return slices.ContainsFunc(l.Owners, inContainer) }) {
 		return nil
 	}
-	may, err := s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryRead, c.Resource)
+	may, err := s.authz.Uses(ctx, &c.Caller.Principal, authz.InventoryRead, c.Resource)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "authorization lookup", Err: err}
 	}

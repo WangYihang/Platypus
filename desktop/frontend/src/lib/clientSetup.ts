@@ -9,4 +9,14 @@ export const CA_FILE = "platypus-ca.pem";
 
 /** The server's address, without a slash at the end. */
 export const addressForClients = (info: Pick<MCPInfo, "url">): string =>
-    (info.url || getSession()?.serverURL || defaultServerURL()).replace(/\/+$/, "");
+    info.url?.replace(/\/+$/, "") || pageAddress();
+
+/** The address that this page talks to. A server may have several; a code works
+ *  with the one of the page that gave it, so the command names that. */
+export const pageAddress = (): string => (getSession()?.serverURL || defaultServerURL()).replace(/\/+$/, "");
+
+/** A code with the server it is for: platypus-cli sends it to no other. */
+export const codeWithServer = (code: string): string => `${new URL(pageAddress()).host}/${code}`;
+
+export const loginCommand = (info: Pick<MCPInfo, "ca_pem">): string =>
+    `platypus-cli login ${pageAddress()}${info.ca_pem ? ` --ca ${CA_FILE}` : ""}`;

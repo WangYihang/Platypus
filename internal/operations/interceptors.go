@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -87,9 +88,23 @@ func (s *Service) authorizeInterceptor(next Handler) Handler {
 			return nil, refuse(Errorf(apierror.CodeInvalidArgument, "missing request"))
 		}
 		if err := s.authorize(ctx, c); err != nil {
+			s.nameUser(ctx, c)
 			return nil, refuse(err)
 		}
 		return next(ctx, c)
+	}
+}
+
+// nameUser makes the user whom a refused call is about the target of its
+// activity row. An operation that runs does that itself.
+func (s *Service) nameUser(ctx context.Context, c *Call) {
+	g := c.Request.scope().Grants
+	if c.Spec.Audit == nil || g == nil || g.UserRole == "" {
+		return
+	}
+	c.setTarget("user", g.UserRole, "")
+	if u, err := s.db.Users().GetByID(ctx, g.UserRole); err == nil {
+		c.setTarget("user", u.ID, u.Username)
 	}
 }
 
@@ -106,7 +121,7 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if sc.BulkTask != "" {
 		return s.authorizeBulkTask(ctx, c, sc)
 	}
-	if err := authz.CheckScope(p, action); err != nil {
+	if err := s.authz.CheckScope(p, action); err != nil {
 		return fromAuthz(err)
 	}
 	if sc.AllProjects && !sc.lookedUp() && !sc.Server && sc.Project == "" && !sc.Global {
@@ -149,7 +164,7 @@ func (s *Service) resolveScope(ctx context.Context, c *Call, sc Scope) error {
 	case sc.OwnAgent != "":
 		return s.scopeOwnAgent(ctx, c, sc)
 	case sc.Server:
-		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project}
+		c.Resource = authz.Resource{Server: true, ProjectID: sc.Project, Session: sc.Session}
 	case sc.Project != "":
 		c.Resource = authz.Resource{ProjectID: sc.Project}
 	case sc.Global:
@@ -306,7 +321,7 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 // mayInProject is nil when caller may do action in the project, within
 // the scopes of its token.
 func (s *Service) mayInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) error {
-	if err := authz.CheckScope(&caller.Principal, action); err != nil {
+	if err := s.authz.CheckScope(&caller.Principal, action); err != nil {
 		return err
 	}
 	return s.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: projectID})
@@ -398,14 +413,17 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
-		switch KindOf(err) {
-		case apierror.CodeForbidden, apierror.CodeSessionRequired, apierror.CodeUnauthenticated:
+		if k := HTTPStatus(err); k == http.StatusForbidden || k == http.StatusUnauthorized {
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()
 	}
 	if c.outcome != "" {
 		in.Outcome, in.Error = c.outcome, c.auditErr
+	}
+	if c.fullCommand != "" {
+		in.FullCommand, in.Error = c.fullCommand, TruncateForAudit(in.Error, shortTextBytes)
+		c.shortenAgentError()
 	}
 	if c.Caller.Origin != OriginREST {
 		c.setMeta("origin", string(c.Caller.Origin))

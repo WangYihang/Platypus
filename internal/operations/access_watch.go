@@ -103,7 +103,7 @@ func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.
 func (s *Service) principalNow(ctx context.Context, caller *Caller) (*authz.Principal, error) {
 	p := caller.Principal
 	if s.refresh != nil {
-		cur, err := s.refresh(ctx, &p)
+		cur, err := s.refresh(ctx, &p, caller.IP)
 		if err != nil {
 			return nil, err
 		}

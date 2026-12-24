@@ -1,6 +1,6 @@
 version: 2
 
-# Manifests in this repo: two Go modules, three npm projects, a Python client, and one
+# Manifests in this repo: three Go modules, four npm projects, a Python client, and one
 # Cargo.lock per wasm plugin crate under plugins/ and examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
@@ -147,6 +147,19 @@ updates:
         patterns:
           - "*"
 
+  - package-ecosystem: npm
+    directory: "/sdk/typescript"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "build(deps)"
+    groups:
+      sdk-all:
+        patterns:
+          - "*"
+
   # ---------- Rust (wasm plugins) ----------
   # 38 crates, one Cargo.lock each. Security alerts already cover them;
   # without this entry nothing ever proposed the fix. One grouped PR
@@ -157,6 +170,7 @@ updates:
   - package-ecosystem: cargo
     directories:
       - "/examples/plugins/*"
+      - "/plugins/optional/*"
       - "/plugins/system/*"
       - "/plugins/shared/*"
     schedule:

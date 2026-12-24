@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/WangYihang/Platypus/internal/hardwareid"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 )
 
@@ -118,6 +119,14 @@ type Host struct {
 	ConflictHostID     string
 	ConflictField      string
 	ConflictKeptHostID string
+	// ConflictKeptField is ConflictField of then, "" for the machine id.
+	ConflictKeptField string
+
+	// Hardware tells the machine. Private: only for inventory:secrets.
+	// HardwareMissing is why there is none ("container", "no_permission",
+	// "none"), "" also for an agent that does not say.
+	Hardware        hardwareid.Values `json:"-"`
+	HardwareMissing string
 
 	// LatencyMS is the round trip to the agent in milliseconds, as the
 	// link's heartbeat last measured it (migration 000078). Nil until
@@ -129,6 +138,8 @@ type Host struct {
 const (
 	ConflictFieldMachineID   = "machine_id"
 	ConflictFieldFingerprint = "fingerprint"
+	ConflictFieldHardwareID  = "hardware_id"
+	ConflictFieldSerial      = "serial_number"
 )
 
 // HostApprovalStatus is the host-level approval state. See migration
@@ -191,6 +202,11 @@ type HostIdentity struct {
 	BIOSVersion   string
 	GPUSummary    string
 
+	// Hardware and HardwareMissing are as in Host, both empty when the agent
+	// does not say.
+	Hardware        hardwareid.Values
+	HardwareMissing string
+
 	// InitialApproval is the approval_status to stamp on a fresh
 	// hosts row only — Upsert never overwrites an existing row's
 	// approval state. Empty defaults to HostApprovalPending so a
@@ -219,7 +235,8 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        plugin_specs,
        archived_at, archived_by_user, archived_reason,
        agent_support,
-       conflict_host_id, conflict_field, conflict_kept_host_id,
+       conflict_host_id, conflict_field, conflict_kept_host_id, conflict_kept_field,
+       hardware_uuid, hardware_serial, hardware_model, hardware_missing,
        latency_ms, ` + hostUnlinkedSQL("hosts")
 
 // Upsert stores what an agent reports. It updates the row of its agent id,
@@ -254,7 +271,10 @@ func (r *HostRepo) Upsert(ctx context.Context, ident *HostIdentity) (*Host, erro
 	var h *Host
 	switch {
 	case existing == nil:
-		h, err = insertHost(ctx, tx, newHostFromIdentity(ident))
+		h = newHostFromIdentity(ident)
+		if err = noteReinstalled(ctx, tx, h, nil); err == nil {
+			h, err = insertHost(ctx, tx, h)
+		}
 	case existing.AgentID != ident.AgentID:
 		h, err = insertHost(ctx, tx, newConflictingHost(ident, existing, field))
 	default:
@@ -332,19 +352,6 @@ func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *
 	return holder, err
 }
 
-// noteReinstalled marks h, a working host without a machine id, as conflicting
-// with holder, which has the id that h's agent reports: perhaps h is holder,
-// installed again. "" takes the mark away.
-func noteReinstalled(h *Host, holder string) {
-	if h.ApprovalStatus == HostApprovalPending {
-		return
-	}
-	h.ConflictHostID, h.ConflictField = "", ""
-	if holder != "" && h.MachineID == "" && holder != h.ConflictKeptHostID {
-		h.ConflictHostID, h.ConflictField = holder, ConflictFieldMachineID
-	}
-}
-
 // MachineIDHolder returns the host that has the machine id which h's agent
 // reports too, or "".
 func (h *Host) MachineIDHolder() string {
@@ -353,6 +360,8 @@ func (h *Host) MachineIDHolder() string {
 		return ""
 	case h.ConflictField == ConflictFieldMachineID:
 		return h.ConflictHostID
+	case h.ConflictKeptField != "":
+		return ""
 	}
 	return h.ConflictKeptHostID
 }
@@ -367,6 +376,10 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 	merged.Hostname = coalesceString(ident.Hostname, existing.Hostname)
 	merged.OS = coalesceString(ident.OS, existing.OS)
 	merged.LastSeenAt = ident.SeenAt.UTC()
+	if err := mergeHardware(ctx, tx, merged, existing, ident); err != nil {
+		return nil, err
+	}
+	var machineIDHolder *string
 	if ident.MachineID != "" && ident.MachineID != existing.MachineID {
 		holder, err := claimIdentity(ctx, tx, "machine_id", ident.MachineID, existing)
 		if err != nil {
@@ -375,7 +388,10 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		if holder == "" {
 			merged.MachineID, merged.FingerprintFallback = ident.MachineID, false
 		}
-		noteReinstalled(merged, holder)
+		machineIDHolder = &holder
+	}
+	if err := noteReinstalled(ctx, tx, merged, machineIDHolder); err != nil {
+		return nil, err
 	}
 	if ident.Fingerprint != existing.Fingerprint {
 		holder, err := claimIdentity(ctx, tx, "fingerprint", ident.Fingerprint, existing)
@@ -401,6 +417,9 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		       machine_type = ?, chassis_type = ?, product_vendor = ?,
 		       product_name = ?, bios_vendor = ?, bios_version = ?,
 		       gpu_summary = ?, conflict_host_id = ?, conflict_field = ?,
+		       conflict_kept_host_id = ?, conflict_kept_field = ?,
+		       hardware_uuid = ?, hardware_serial = ?, hardware_model = ?,
+		       hardware_key = ?, hardware_missing = ?,
 		       -- An agent that comes back un-archives its own
 		       -- row. The alternative is a machine that is
 		       -- demonstrably live staying invisible in the
@@ -431,6 +450,9 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		nullIfEmpty(merged.ProductVendor), nullIfEmpty(merged.ProductName),
 		nullIfEmpty(merged.BIOSVendor), nullIfEmpty(merged.BIOSVersion),
 		nullIfEmpty(merged.GPUSummary), nullIfEmpty(merged.ConflictHostID), nullIfEmpty(merged.ConflictField),
+		nullIfEmpty(merged.ConflictKeptHostID), nullIfEmpty(merged.ConflictKeptField),
+		nullIfEmpty(merged.Hardware.UUID), nullIfEmpty(merged.Hardware.Serial), nullIfEmpty(merged.Hardware.Model),
+		nullIfEmpty(merged.Hardware.Key()), nullIfEmpty(merged.HardwareMissing),
 		existing.ID,
 	); err != nil {
 		return nil, err
@@ -506,6 +528,8 @@ func newHostFromIdentity(ident *HostIdentity) *Host {
 		BIOSVendor:          ident.BIOSVendor,
 		BIOSVersion:         ident.BIOSVersion,
 		GPUSummary:          ident.GPUSummary,
+		Hardware:            ident.Hardware,
+		HardwareMissing:     ident.HardwareMissing,
 		ApprovalStatus:      approval,
 	}
 	// auto_approve=true on the PAT → admin/system already decided at
@@ -537,7 +561,8 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		   machine_type, chassis_type, product_vendor, product_name,
 		   bios_vendor, bios_version, gpu_summary,
 		   approval_status, approval_decided_at, approval_decided_by, approval_reason,
-		   conflict_host_id, conflict_field)
+		   conflict_host_id, conflict_field,
+		   hardware_uuid, hardware_serial, hardware_model, hardware_key, hardware_missing)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 		        ?,
@@ -545,7 +570,8 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		        ?, ?, ?, ?,
 		        ?, ?, ?, ?, ?, ?, ?,
 		        ?, ?, ?, ?,
-		        ?, ?)`,
+		        ?, ?,
+		        ?, ?, ?, ?, ?)`,
 		h.ID, h.ProjectID, nullIfEmpty(h.MachineID), h.Fingerprint,
 		h.FingerprintFallback, h.Hostname, h.PrimaryAlias, h.OS,
 		h.FirstSeenAt, h.LastSeenAt,
@@ -567,6 +593,8 @@ func insertHost(ctx context.Context, tx *sql.Tx, h *Host) (*Host, error) {
 		string(h.ApprovalStatus), decidedAt,
 		nullIfEmpty(h.ApprovalDecidedBy), nullIfEmpty(h.ApprovalReason),
 		nullIfEmpty(h.ConflictHostID), nullIfEmpty(h.ConflictField),
+		nullIfEmpty(h.Hardware.UUID), nullIfEmpty(h.Hardware.Serial), nullIfEmpty(h.Hardware.Model),
+		nullIfEmpty(h.Hardware.Key()), nullIfEmpty(h.HardwareMissing),
 	); err != nil {
 		return nil, err
 	}
@@ -841,6 +869,11 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		conflictHostID  sql.NullString
 		conflictField   sql.NullString
 		conflictKept    sql.NullString
+		keptField       sql.NullString
+		hwUUID          sql.NullString
+		hwSerial        sql.NullString
+		hwModel         sql.NullString
+		hwMissing       sql.NullString
 	)
 	err := s.Scan(
 		&h.ID, &h.ProjectID, &machineID, &h.Fingerprint, &h.FingerprintFallback,
@@ -857,13 +890,16 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
 		&agentSupport,
-		&conflictHostID, &conflictField, &conflictKept,
+		&conflictHostID, &conflictField, &conflictKept, &keptField,
+		&hwUUID, &hwSerial, &hwModel, &hwMissing,
 		&h.LatencyMS, &h.Unlinked,
 	)
 	if err != nil {
 		return nil, err
 	}
 	h.ConflictHostID, h.ConflictField, h.ConflictKeptHostID = conflictHostID.String, conflictField.String, conflictKept.String
+	h.ConflictKeptField, h.HardwareMissing = keptField.String, hwMissing.String
+	h.Hardware = hardwareid.Values{UUID: hwUUID.String, Serial: hwSerial.String, Model: hwModel.String}
 	if agentSupport.Valid && agentSupport.String != "" {
 		var adv plugincompat.Advertisement
 		if err := json.Unmarshal([]byte(agentSupport.String), &adv); err != nil {
@@ -1063,7 +1099,10 @@ func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at ti
 			       approval_reason = ?,
 			       -- Approving a conflicting row makes it a host of
 			       -- its own: the conflict is decided, for good.
-			       conflict_kept_host_id = CASE WHEN conflict_field = 'machine_id' THEN conflict_host_id ELSE conflict_kept_host_id END,
+			       conflict_kept_field = CASE WHEN conflict_field IN ('hardware_id', 'serial_number') THEN conflict_field
+			                                  WHEN conflict_field = 'machine_id' THEN NULL ELSE conflict_kept_field END,
+			       conflict_kept_host_id = CASE WHEN conflict_field IN ('machine_id', 'hardware_id', 'serial_number')
+			                                    THEN conflict_host_id ELSE conflict_kept_host_id END,
 			       conflict_host_id = NULL,
 			       conflict_field = NULL
 			 WHERE id = ?`,
@@ -1089,6 +1128,7 @@ func (r *HostRepo) Reject(ctx context.Context, id, byUser, reason string, at tim
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE hosts
 		   SET approval_status = 'rejected',
+		       hardware_uuid = NULL, hardware_serial = NULL, hardware_model = NULL, hardware_key = NULL,
 		       approval_decided_at = ?,
 		       approval_decided_by = ?,
 		       approval_reason = ?

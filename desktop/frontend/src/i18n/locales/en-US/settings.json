@@ -84,5 +84,21 @@
         "none": "No members",
         "noneManage": "Members give Operator or Viewer access to this project. Global admins (you included) can already see every project — they don't need to be members.",
         "noneAsk": "No members on this project yet. Global admins still have access; ask one to add a user if other operators or viewers need it."
+    },
+    "relay": {
+        "title": "Hosts without a way to the server",
+        "switch": "Connect them through other hosts",
+        "what": "A host that cannot reach the server connects through another host of this project, and changes to the next one when that fails. The host between passes the data on but cannot read it. Every host opens port 7420 to the other hosts for this. To leave a host out, use the menu on its page.",
+        "on": "Hosts connect through other hosts now",
+        "off": "Hosts connect only by themselves now",
+        "serverOff": "This is off on this server. A server admin can turn it on.",
+        "serverSettings": "Server settings",
+        "turnOff": "Stop connecting hosts through other hosts?",
+        "turnOffText": "Hosts that do not reach the server themselves go offline now, and you cannot manage them from here until this is on again. Then they come back within about a minute, and a minute more for each further host in between. Port 7420 is closed.",
+        "turnOffButton": "Turn off",
+        "never": "Hosts that connect no others",
+        "allow": "Allow",
+        "refuses": "Its agent refuses, as it was started with --no-relay",
+        "allowNamed": "Allow {{host}} to connect others"
     }
 }

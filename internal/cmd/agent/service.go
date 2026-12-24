@@ -10,26 +10,38 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 // serviceLogDir, in the data directory, has the logs of the Windows service.
 const serviceLogDir = "logs"
 
-// noForwardingFlag is the one option that whatever starts the agent again has
-// to repeat: the data directory has what else the agent needs to run.
-const noForwardingFlag = "--no-forwarding"
+// refusals are the options that whatever starts the agent again has to repeat:
+// the data directory has what else the agent needs to run.
+func refusals(opts *options.Options) (flags []string) {
+	if opts.NoForwarding {
+		flags = append(flags, "--no-forwarding")
+	}
+	if opts.NoRelay {
+		flags = append(flags, "--no-relay")
+	}
+	return flags
+}
 
-// keepForwardingOff is the command line had of a service, with
-// noForwardingFlag if off. The flag of a service that has it stays without
-// off too, which kept reports: installing again must not lift it.
-func keepForwardingOff(had []string, off bool) (args []string, kept bool) {
-	if slices.Contains(had, noForwardingFlag) {
-		return had, !off
+// keepRefusals is the command line had of a service, with the refusals now.
+// Those it had stay without now too, which kept reports: installing again must
+// not lift them.
+func keepRefusals(had, now []string) (args, kept []string) {
+	args = slices.Clone(had)
+	for _, flag := range refusals(&options.Options{NoForwarding: true, NoRelay: true}) {
+		switch has, asked := slices.Contains(had, flag), slices.Contains(now, flag); {
+		case has && !asked:
+			kept = append(kept, flag)
+		case asked && !has:
+			args = append(args, flag)
+		}
 	}
-	if off {
-		return append(slices.Clone(had), noForwardingFlag), false
-	}
-	return had, false
+	return args, kept
 }
 
 // retry calls f until it succeeds, for as long as within, and returns its last

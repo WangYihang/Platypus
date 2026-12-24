@@ -90,6 +90,8 @@ function show(url = "/projects/shop/hosts") {
 }
 
 const values = {
+    machines: 2,
+    shared_machine: 0,
     status: [{ value: "online", count: 1 }, { value: "offline", count: 1 }],
     os: [{ value: "ubuntu", count: 2 }],
     machine_type: [{ value: "vm", count: 1 }],
@@ -179,7 +181,7 @@ describe("<HostsView>", () => {
         show("/projects/shop/hosts?q=al&status=online&tag=env%3Dprod&os=ubuntu&sort=last_seen&desc=true");
         await screen.findByRole("link", { name: "alpha" });
         expect(lastQuery()).toEqual({
-            q: "al", status: ["online"], tag: ["env=prod"], os: ["ubuntu"], agent: [], machine_type: [],
+            q: "al", status: ["online"], tag: ["env=prod"], os: ["ubuntu"], agent: [], machine_type: [], machine: [],
             sort: "last_seen", desc: true,
         });
         expect(screen.getByRole("columnheader", { name: "Last seen" })).toHaveAttribute("aria-sort", "descending");

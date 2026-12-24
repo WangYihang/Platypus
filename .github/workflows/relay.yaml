@@ -1,0 +1,68 @@
+name: Relay
+
+# Hosts in networks of their own reach the server through each other, while
+# hosts, cables and the server fail (docs/design/mesh.md). This needs real time,
+# so it runs each night and when something it uses changes. The same networks in
+# memory are in every CI run.
+on:
+  push:
+    branches: [master, main]
+    paths: &paths
+      - "internal/relay/**"
+      - "internal/link/**"
+      - "internal/agent/ways/**"
+      - "internal/operations/relay.go"
+      - "scripts/relaylab/**"
+      - "scripts/relay_nettest/**"
+      - ".github/workflows/relay.yaml"
+  pull_request:
+    branches: [master, main]
+    paths: *paths
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  networks:
+    name: relay between networks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Break things and measure
+        run: |
+          go build -o build/relaylab ./scripts/relaylab
+          sudo unshare --net build/relaylab heal -small -runs 1 -most 12s -dir "$(mktemp -d)"
+
+  containers:
+    name: real server and agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Take hosts off the network of the server
+        run: |
+          CGO_ENABLED=0 go build -o build/ ./cmd/platypus-server ./cmd/platypus-agent
+          python3 scripts/relay_nettest/run.py
+          python3 scripts/relay_nettest/run.py --replicas

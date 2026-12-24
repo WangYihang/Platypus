@@ -16,6 +16,7 @@ var webUIOnly = map[string]string{
 	"list_auth_sessions":  "signing in with a browser",
 	"revoke_auth_session": "signing in with a browser",
 	"issue_ws_ticket":     "signing in with a browser",
+	"issue_cli_code":      "the page that signs a command line in",
 	"get_mcp_setup":       "the page that connects an AI client",
 
 	"host_filters":              "filters of a page",

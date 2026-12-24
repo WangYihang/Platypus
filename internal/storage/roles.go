@@ -11,7 +11,7 @@ import (
 
 // Role names a permission set. The slug is the wire identifier (kept
 // in users.role / project_members.role); name + description are
-// human-facing. Permissions is populated by Get and Update; List
+// human-facing. Permissions is populated by Get; List
 // leaves it nil for cheapness.
 type Role struct {
 	Slug        string
@@ -39,13 +39,19 @@ type RoleRepo struct {
 	db *sql.DB
 }
 
+const (
+	selectRole = `
+	SELECT slug, name, description, is_builtin, is_global, is_project, created_at, updated_at
+	  FROM roles`
+	selectRolePermissions = `SELECT perm_slug FROM role_permissions WHERE role_slug = ? ORDER BY perm_slug`
+)
+
 // List returns roles matching the filter, ordered by slug. Permissions
 // are NOT populated — callers that need them call Get on the rows
 // they care about. Avoids the N+1 flatten-then-group cost when an
 // admin UI just wants the role list.
 func (r *RoleRepo) List(ctx context.Context, f RoleFilter) ([]*Role, error) {
-	q := `SELECT slug, name, description, is_builtin, is_global, is_project, created_at, updated_at
-	        FROM roles`
+	q := selectRole
 	var args []any
 	var clauses []string
 	if f.IsGlobal != nil {
@@ -82,9 +88,7 @@ func (r *RoleRepo) List(ctx context.Context, f RoleFilter) ([]*Role, error) {
 // Get returns a single role with its permissions populated. ErrNotFound
 // for missing.
 func (r *RoleRepo) Get(ctx context.Context, slug string) (*Role, error) {
-	role, err := scanRole(r.db.QueryRowContext(ctx, `
-		SELECT slug, name, description, is_builtin, is_global, is_project, created_at, updated_at
-		  FROM roles WHERE slug = ?`, slug))
+	role, err := scanRole(r.db.QueryRowContext(ctx, selectRole+` WHERE slug = ?`, slug))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -159,61 +163,83 @@ func (r *RoleRepo) Create(ctx context.Context, role *Role, perms []string) error
 	return nil
 }
 
-// Update replaces a role's mutable fields and its full permission set.
-// Atomic: the row's name/description and its permissions move
-// together. The DB-side trigger that protects the admin role from
-// losing admin:* permissions fires inside this transaction; if it
-// does, the entire Update aborts with no partial change applied.
+// RoleEdit changes a role with RoleRepo.Edit.
+type RoleEdit struct {
+	Slug string
+	// AdminPerm is the permission by which a project has an admin.
+	AdminPerm string
+	// Change gets the role as it is now, with its permissions, and edits
+	// it. Its error ends the edit.
+	Change func(*Role) error
+	// DryRun does everything and keeps nothing.
+	DryRun bool
+}
+
+// Edit changes a role and its permissions in one transaction. The trigger
+// that protects the admin:* permissions of the admin role works in it too.
 //
-// It returns ErrLastProjectAdmin when the role loses adminPerm and a
-// project where somebody has the role would be left with nobody who
-// holds it.
-func (r *RoleRepo) Update(ctx context.Context, role *Role, perms []string, adminPerm string) error {
+// It returns ErrNotFound without the role, and ErrLastProjectAdmin when the
+// role loses AdminPerm and a project where somebody has the role would be
+// left with nobody who holds it.
+func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	rollback := true
-	defer func() {
-		if rollback {
-			_ = tx.Rollback()
-		}
-	}()
-
-	if !slices.Contains(perms, adminPerm) {
-		if err := keepProjectAdmins(ctx, tx, role.Slug, adminPerm); err != nil {
+	defer func() { _ = tx.Rollback() }()
+	role, err := scanRole(tx.QueryRowContext(ctx, selectRole+` WHERE slug = ?`, e.Slug))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if role.Permissions, err = queryTxStrings(ctx, tx, selectRolePermissions, e.Slug); err != nil {
+		return err
+	}
+	before := role.Permissions
+	if err := e.Change(role); err != nil {
+		return err
+	}
+	if !slices.Contains(role.Permissions, e.AdminPerm) {
+		if err := keepProjectAdmins(ctx, tx, e.Slug, e.AdminPerm); err != nil {
 			return err
 		}
 	}
+	if err := writeRole(ctx, tx, role, before); err != nil || e.DryRun {
+		return err
+	}
+	return tx.Commit()
+}
+
+// without are the entries of a that b does not have.
+func without(a, b []string) []string {
+	return slices.DeleteFunc(slices.Clone(a), func(s string) bool { return slices.Contains(b, s) })
+}
+
+// writeRole writes the role, which had the permissions before.
+func writeRole(ctx context.Context, tx *sql.Tx, role *Role, before []string) error {
+	role.UpdatedAt = time.Now().UTC()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE roles
 		   SET name = ?, description = ?, is_global = ?, is_project = ?, updated_at = ?
 		 WHERE slug = ?`,
 		role.Name, nullableString(role.Description),
 		boolToInt(role.IsGlobal), boolToInt(role.IsProject),
-		time.Now().UTC(), role.Slug,
+		role.UpdatedAt, role.Slug,
 	); err != nil {
 		return err
 	}
-
-	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM role_permissions WHERE role_slug = ?`, role.Slug,
-	); err != nil {
-		return err
-	}
-	for _, p := range perms {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO role_permissions (role_slug, perm_slug) VALUES (?, ?)`,
-			role.Slug, p,
-		); err != nil {
+	for _, p := range without(before, role.Permissions) {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM role_permissions WHERE role_slug = ? AND perm_slug = ?`, role.Slug, p); err != nil {
 			return err
 		}
 	}
-
-	if err := tx.Commit(); err != nil {
-		return err
+	for _, p := range without(role.Permissions, before) {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO role_permissions (role_slug, perm_slug) VALUES (?, ?)`, role.Slug, p); err != nil {
+			return err
+		}
 	}
-	rollback = false
 	return nil
 }
 
@@ -265,22 +291,11 @@ func (r *RoleRepo) Delete(ctx context.Context, slug string) error {
 }
 
 func (r *RoleRepo) listPermissions(ctx context.Context, roleSlug string) ([]string, error) {
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT perm_slug FROM role_permissions
-		 WHERE role_slug = ? ORDER BY perm_slug`, roleSlug)
+	rows, err := r.db.QueryContext(ctx, selectRolePermissions, roleSlug)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	var out []string
-	for rows.Next() {
-		var p string
-		if err := rows.Scan(&p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, rows.Err()
+	return scanStrings(rows)
 }
 
 func scanRole(s rowScanner) (*Role, error) {

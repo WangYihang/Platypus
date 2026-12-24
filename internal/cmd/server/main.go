@@ -47,6 +47,7 @@ type serverCLI struct {
 	Serve     struct{}        `cmd:"" default:"1" help:"Run the server (the default when no command is given)."`
 	ConfigCmd configCmd       `cmd:"" name:"config" help:"Inspect the configuration."`
 	LinkKey   linkKeyCmd      `cmd:"" name:"link-key" help:"Show or rotate the server's agent-link key."`
+	User      userCmd         `cmd:"" name:"user" help:"Help users who cannot sign in."`
 	Install   installCmd      `cmd:"" name:"install" help:"Install this binary as a systemd service (Linux) and start it."`
 	Health    healthcheckCmd  `cmd:"" name:"healthcheck" help:"Probe the running server's /readyz; exit 0 when ready (for container healthchecks)."`
 	PreStop   preStopCmd      `cmd:"" name:"pre-stop" help:"Sleep before shutdown so load balancers stop routing here (a Kubernetes preStop hook for images without a shell)."`
@@ -137,6 +138,8 @@ func runSubcommand(cli *serverCLI, command string) (code int, ok bool) {
 		return runObjects(cfg, cli.Objects.Migrate, os.Stdout), true
 	case strings.HasPrefix(command, "link-key"):
 		return runLinkKey(cfg, strings.TrimSpace(strings.TrimPrefix(command, "link-key")), os.Stdout), true
+	case command == "user remove-second-factor <name>":
+		return runRemoveSecondFactor(cfg, cli.User.RemoveSecondFactor.Name, os.Stdout), true
 	case command == "backup":
 		return runBackup(cfg, cli.Backup), true
 	case strings.HasPrefix(command, "restore"):

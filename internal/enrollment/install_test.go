@@ -1,14 +1,45 @@
 package enrollment_test
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
+
+// logged is the server's log of all tests. It is set before the first one, as
+// what they leave running logs too.
+var logged lockedLog
+
+type lockedLog struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLog) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLog) count(s string) int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return strings.Count(l.buf.String(), s)
+}
+
+func TestMain(m *testing.M) {
+	log.SetHandler(slog.NewTextHandler(&logged, nil))
+	os.Exit(m.Run())
+}
 
 // Happy path: admin mints an install artifact → curl consumes it once
 // → fresh PAT is usable once → second attempt is already_consumed.
@@ -303,5 +334,40 @@ func TestConsumeInstallDownload_ReusableLink(t *testing.T) {
 	}
 	if third.Outcome != "already_consumed" {
 		t.Fatalf("third Outcome = %q; want already_consumed", third.Outcome)
+	}
+}
+
+// A download that the database refuses leaves no enrollment token that works,
+// and the server's log says what could not be recorded.
+func TestConsumeInstallDownload_ErrorRevokesTheToken(t *testing.T) {
+	svc := newSvc(t)
+	admin, proj := bootstrap(t, svc.DB())
+	ctx := context.Background()
+	before := logged.count("install.download_not_recorded")
+	for _, q := range []string{
+		`CREATE UNIQUE INDEX one_client ON install_download_tokens(consumed_ua)`, // refuses the second one
+		`DROP TABLE install_download_events`,
+	} {
+		if _, err := svc.DB().Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, want := range []string{"success", "error"} {
+		link, err := svc.Svc.MintInstallArtifact(ctx, enrollment.MintInstallArtifactInput{
+			ProjectID: proj.ID, IssuedByUser: admin.ID, ServerEndpoint: "127.0.0.1:13337",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res, err := svc.Svc.ConsumeInstallDownload(ctx, link.PlaintextDownloadToken, enrollment.ConsumeContext{ClientUA: "curl"}); res.Outcome != want {
+			t.Fatalf("%s, %v; want %s", res.Outcome, err, want)
+		}
+	}
+	works, _, err := svc.DB().EnrollmentTokens().ListByProject(ctx, proj.ID, false, storage.PageOpts{})
+	if err != nil || len(works) != 1 {
+		t.Errorf("%d tokens work, %v; want that of the first download", len(works), err)
+	}
+	if n := logged.count("install.download_not_recorded") - before; n != 2 {
+		t.Errorf("%d of 2 lost records are in the log", n)
 	}
 }

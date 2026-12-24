@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
@@ -20,6 +21,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -86,8 +88,9 @@ type Deps struct {
 	BootstrapSecret string
 	// Refresh re-reads a signed-in caller for streams that outlive their
 	// authorization: an *authz.Denied once their session or token is no
-	// longer valid. Nil keeps the caller as they were.
-	Refresh func(context.Context, *authz.Principal) (*authz.Principal, error)
+	// longer valid, or may no longer be used from ip. Nil keeps the caller
+	// as they were.
+	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -98,6 +101,11 @@ type Deps struct {
 	PasswordThrottle LoginThrottle
 	// SetupRefusals limits refused attempts to set the server up. Nil disables it.
 	SetupRefusals SetupRefusals
+	// Codes keeps the codes that sign a command line in. Nil disables them.
+	Codes authn.Codes
+	// SecondFactorRequired says whether a user must have a second factor
+	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
+	SecondFactorRequired func(context.Context, *user.User) (bool, error)
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -171,6 +179,7 @@ type Service struct {
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
 	refreshing, collecting turns
+	relays                 relayProjects
 	// resumable and logs: see Deps.
 	resumable ResumableRunner
 	logs      HostLogSource
@@ -184,19 +193,22 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	codes            authn.Codes
 	passwordThrottle LoginThrottle
 	setupRefusals    SetupRefusals
-	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
-	accessRecheck    time.Duration
-	enrollment       *enrollment.Service
-	pki              *pki.Service
-	agentHostAllowed func(string) bool
-	settings         *settings.Registry
-	agentLinks       AgentLinkDeps
-	backups          *ServerBackups
-	restores         *backup.Incoming
-	chain            []Interceptor
-	specs            []Spec
+	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+
+	secondFactorRequired func(context.Context, *user.User) (bool, error)
+	accessRecheck        time.Duration
+	enrollment           *enrollment.Service
+	pki                  *pki.Service
+	agentHostAllowed     func(string) bool
+	settings             *settings.Registry
+	agentLinks           AgentLinkDeps
+	backups              *ServerBackups
+	restores             *backup.Incoming
+	chain                []Interceptor
+	specs                []Spec
 	// now is the clock of certificate renewal and usage history.
 	now func() time.Time
 
@@ -234,6 +246,7 @@ type Service struct {
 	AgentSysInfo   *Op[SysInfoRequest, SysInfoResult]
 	HostSysInfo    *Op[SysInfoRequest, SysInfoResult]
 	BulkExec       *Op[BulkExecRequest, BulkResult]
+	BulkConnect    *Op[BulkConnectRequest, BulkTaskView]
 	BulkSysInfo    *Op[BulkSysInfoRequest, BulkResult]
 	BulkPluginCall *Op[BulkPluginCallRequest, BulkResult]
 
@@ -457,6 +470,9 @@ type Service struct {
 	UpdateUser *Op[UpdateUserRequest, UserRow]
 	DeleteUser *Op[DeleteUserRequest, Done]
 
+	RemoveSecondFactor   *Op[RemoveSecondFactorRequest, Done]
+	SecondFactorCoverage *Op[SettingsRequest, SecondFactorCoverage]
+
 	ListPermissions  *Op[ListPermissionsRequest, Permissions]
 	ListRoles        *Op[ListRolesRequest, Roles]
 	GetRole          *Op[RoleRequest, RoleRow]
@@ -476,6 +492,10 @@ type Service struct {
 	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
 	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
+	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
+	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
+	SetHostRelay   *Op[SetHostRelayRequest, Done]
+
 	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
 	GetRecording         *Op[RecordingRequest, RecordingView]
 	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
@@ -491,10 +511,22 @@ type Service struct {
 	ListAuthSessions  *Op[AuthRequest, AuthSessions]
 	RevokeAuthSession *Op[AuthSessionRequest, Done]
 
+	GetSecondFactor     *Op[AuthRequest, SecondFactorStatus]
+	NewSecondFactor     *Op[NewSecondFactorRequest, NewSecondFactor]
+	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
+	NewRecoveryCodes    *Op[SecondFactorCodeRequest, RecoveryCodes]
+	TurnOffSecondFactor *Op[SecondFactorCodeRequest, Done]
+
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
+	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
+	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
 	ListPATs          *Op[ListPATsRequest, PATs]
-	GetPAT            *Op[PATRequest, storage.PAT]
+	GetPAT            *Op[PATRequest, PATDetail]
 	RevokePAT         *Op[PATRequest, Done]
+	UpdatePAT         *Op[UpdatePATRequest, PATRow]
+	NewPATSecret      *Op[NewPATSecretRequest, NewPAT]
+	EndOldPATSecret   *Op[PATRequest, Done]
+	CheckAccess       *Op[CheckAccessRequest, AccessCheck]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
 	GetAccess         *Op[AccessRequest, Access]
 
@@ -583,8 +615,9 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, setupRefusals: d.SetupRefusals,
-		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupRefusals: d.SetupRefusals,
+		secondFactorRequired: d.SecondFactorRequired,
+		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
@@ -642,10 +675,14 @@ func New(d Deps) *Service {
 	s.registerRestore()
 	s.registerTerminal()
 	s.registerTunnels()
+	s.registerRelay()
 	s.registerRecordings()
 
 	s.registerAuth()
+	s.registerSecondFactor()
 	s.registerAccountTokens()
+	s.registerCLICodes()
+	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()

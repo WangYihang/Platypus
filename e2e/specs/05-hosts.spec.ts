@@ -5,7 +5,7 @@ import { loginAsAdmin } from "../fixtures/auth";
 test.describe("hosts", () => {
     test("populated list shows the baseline agent's host", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts(?:\?.*)?$/);
 

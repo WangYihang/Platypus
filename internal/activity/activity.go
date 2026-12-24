@@ -42,6 +42,7 @@ type Input struct {
 	RequestID    string
 	SessionID    string
 	Meta         any // marshalled to JSON; pass a string to skip re-marshalling
+	FullCommand  string
 
 	At time.Time
 }
@@ -230,6 +231,7 @@ func buildActivity(in Input) *storage.Activity {
 		RequestID:    in.RequestID,
 		SessionID:    in.SessionID,
 		Meta:         marshalMeta(in.Meta),
+		FullCommand:  in.FullCommand,
 	}
 }
 

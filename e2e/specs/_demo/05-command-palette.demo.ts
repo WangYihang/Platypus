@@ -10,7 +10,7 @@ test("walk: Cmd/Ctrl+K command palette", async ({ page }) => {
     await loginAsAdmin(page);
     await pause(page, 500);
 
-    await page.getByRole("button", { name: /Default created/i }).click();
+    await page.getByRole("button", { name: /Default .*created/i }).click();
     await pause(page, 600);
 
     await caption(

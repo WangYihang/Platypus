@@ -6,6 +6,7 @@ import { t, useT } from "@/i18n";
 
 const COUNTS = {
     host_offline: "offline",
+    host_indirect: "indirect",
     usage_high: "usage",
     finding_new: "findings",
     host_health: "problems",
@@ -17,6 +18,7 @@ const COUNTS = {
     login_after_failures: "past",
     login_failures: "past",
     oom_kill: "past",
+    machine_changed: "past",
 } as const satisfies Record<AlertKind, string>;
 
 // summary says what a preview counted, which depends on the kind of rule,

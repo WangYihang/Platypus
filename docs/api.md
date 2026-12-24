@@ -15,8 +15,9 @@ see [webhooks](alert-webhook.md).
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
-For Python there is a [client](../sdk/python/README.md) with paging, retries and
-errors by code.
+For [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
+[TypeScript](../sdk/typescript/README.md) there is a client with short calls for
+hosts, commands, terminals, files and alerts, and with paging, retries and errors by code for the rest.
 
 For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It
 is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
@@ -67,6 +68,111 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
 `scopes` and `ttl_seconds`. That takes the session of a signed-in user.
 
+A program on the user's computer gets a token without seeing the password or the
+session: the user opens **Account → Command line** in the web UI, chooses what
+the program may do and copies a code. The program sends it once, within a
+minute, to `POST /api/v1/auth/cli-codes/exchange` as `{"code": "…"}`, without a
+token, and gets the token in `token`. It can open the page with the token's
+name filled in: `/account/cli?name=backup%20on%20laptop`. To sign out,
+`POST /api/v1/auth/logout` with the token revokes it.
+
+### Tokens for chosen projects
+
+A token can work in some of your projects only: choose them under *Account →
+Tokens → Issue token*, or in the API. Then it sees nothing of the
+others, and it has no permission for the whole server, such as `admin:users` or
+`projects:create`, even if you do. In the API,
+send a document in place of the fields above; the page has the same under *JSON*:
+
+```json
+{
+  "version": 1,
+  "kind": "token",
+  "name": "deploy-web",
+  "projects": ["web", "shop"],
+  "permissions": ["files:*", "hosts:read"],
+  "expires_in_days": 90
+}
+```
+
+* `projects` has the slugs of the projects. `"all"` is every project you are in,
+  also later ones.
+* `files:*` stands for every permission for files there is now. It is written out
+  when the token is saved, so an upgrade adds nothing to it.
+* A field the server does not know is an error, never ignored.
+* If every project of a token is deleted, it works nowhere.
+* With `"addresses": ["203.0.113.0/24", "2001:db8::7"]` the token works only from there,
+  up to 50 addresses and ranges. Elsewhere the answer is 403 with the address the
+  server saw. Behind a proxy that is not in `--trusted-proxy`, that is the address of
+  the proxy, for everyone. Whoever connects from an address in `--trusted-proxy` can
+  claim to be at any other, so name only your proxies there: the Helm chart trusts
+  all private addresses unless you
+  [narrow it](deploy-kubernetes.md#client-addresses).
+* New addresses end what the token has open from elsewhere, such as a terminal, a
+  tunnel or live events, within half a minute. A bulk task that runs goes on. If the token
+  was stolen, revoke it.
+* A try from elsewhere with the right token is in the activity log as
+  `pat.wrong_address`, once an hour for each address. It may be the sign of a stolen token.
+* Ending a token does not end what it scheduled. A
+  [schedule or job](plugins/RESUMABLE_JOBS.md#schedules) belongs to you, and each time a
+  schedule starts its jobs, your own permissions count. The list of schedules shows
+  who made each one.
+
+The page of a token, and `permission_use` in `GET /api/v1/account/pat/{id}`, say
+when it last used each permission, and how often a call failed because it lacked one.
+What it never used you can take off, but think of what runs once a year. This is known
+from the date in `since` on, and what another replica of the server knows comes up to a
+minute later. A server of an older version notes nothing: after a rollback, wait before
+you take permissions off. A schedule or resumable job works with your own permissions, so it is
+no use of the token that made it.
+
+`POST /api/v1/access/check` says what is wrong with a document and what it would
+change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for
+your editor.
+
+To change a token, read it with `GET /api/v1/account/pat/{id}`, change its
+`document` and send that with `PUT`. The token keeps its secret and its end. With
+the `ETag` you read in `If-Match`, the answer is `changed_meanwhile` if somebody
+saved it in between. [Roles](permissions.md#roles-as-json) work the same way.
+
+### A new secret for a token
+
+*New secret* on the page of a token, or `POST /api/v1/account/pat/{id}/secret`, replaces
+the secret: what the token can do stays the same. The old secret
+works for another day, so that you can change your scripts one by one. Choose up to
+7 days, or 0, with `old_secret_seconds`. The page says when the old one was last used.
+
+If somebody may have the secret, let it end at once, or press *End the old secret*
+(`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
+a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
+says so. To renew it, choose another end with the new secret, or send `expires_in_days`,
+1 to 365 from now. Without it the end stays. The old secret never works longer than it
+would have. An older token, whose scopes do not count everywhere yet, gets a new end only
+after you have saved its permissions once.
+
+During a rolling update, what the old secret has open on a server of the version before,
+such as `/notify`, stays open until that server is replaced. After a leak, revoke the token.
+
+### A link that fills in the form
+
+A guide can bring its readers to the form for a new token with the right permissions
+ticked. The link is `/account/tokens/new#` and a document, URL-encoded:
+
+```sh
+doc='{"version":1,"kind":"token","name":"backup","permissions":["files:read","hosts:read"]}'
+echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
+```
+
+**Copy a link to this form** on the page makes one, too. What is after `#` is
+not sent to the server, so it is in no log.
+
+* The link never chooses the projects, also if the document names them, and it
+  creates nothing: a person checks the form and sends it.
+* Nor does it tick a permission for the whole server, such as `admin:users`. The page
+  names those that the link asks for, and a person can tick them.
+* The page says that a link filled it in. Go on only if you know who made the link.
+* If the document has something the server does not know, nothing is filled in.
+
 ## Errors
 
 Every error is JSON with two fields that are always there:
@@ -88,13 +194,16 @@ Every error is JSON with two fields that are always there:
 | `invalid_argument` | 400 | The request is malformed or a value is not allowed. | no |
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
+| `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
-| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, or backs up the server. | after signing in |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or it backs up the server. | after signing in |
+| `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |
 | `request_timeout` | 408 | The request body did not arrive in time. | yes |
 | `conflict` | 409 | The current state does not allow this. | no |
+| `changed_meanwhile` | 409 | Somebody saved it after you read it: your `If-Match` is old. | after reading it again |
 | `already_exists` | 409 | The name is taken. | no |
 | `already_running` | 409 | Such a job is running already: `active_job_id`. | once that job has ended |
 | `needs_agent_upgrade` | 409 | The agent is too old for this plugin or job: `missing`. | after upgrading the agent |
@@ -170,16 +279,19 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | What | Limit |
 |---|---|
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
-| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. |
+| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
 | Wrong current passwords when changing the password | 5 a minute per session |
+| Wrong codes of the second factor | 5 in a row per user. Then they are locked, for 30 seconds at first and up to 24 hours. A recovery code still works, and ends the lock; a new password does not. |
 | Hosts in one bulk call | 500 |
 | A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
+| A new name of a user, project, role, token or preset, and a new description of an enrollment token | 255 characters, else a 400 `invalid_argument`. Longer ones from before stay usable. |
+| Text in a request | UTF-8 without NUL. A NUL in the path, the query or a JSON body (`\u0000`) is a 400 `invalid_argument`. The content of files may hold any byte. |
 | Time to send a request body | 30 seconds, except for a plugin or a file. Then the answer is a 408 `request_timeout`. |
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |
 | Output kept per host of a bulk command | 16 KiB of `stdout` and of `stderr` |
 
-Past the first three the answer is 429 `rate_limited`, with the seconds to wait in
+Past the first four the answer is 429 `rate_limited`, with the seconds to wait in
 `Retry-After`. Ordinary reads are not limited. Do not ask for a list more often
 than you need it; `GET .../hosts` sends an `ETag` and answers 304 to
 `If-None-Match` when nothing changed.

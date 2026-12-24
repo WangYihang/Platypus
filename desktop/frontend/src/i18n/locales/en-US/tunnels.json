@@ -51,11 +51,6 @@
         "stepRun": "Run this on your computer",
         "stepCode": "Paste the code when the command asks for it",
         "download": "Download platypus-cli",
-        "certificate": "Your computer does not trust this server's certificate by itself. Save this file in the folder where you run the command:",
-        "get": "Get a code",
-        "again": "Get a new code",
-        "codeLeft": "Works once, for {{seconds}} more seconds.",
-        "codeOver": "This code was used or is too old.",
         "connected": "The tunnel is open. It lasts as long as the command runs.",
         "ends": "The tunnel also ends when you sign out here, 24 hours after you last used this web UI, and at the latest 30 days after you signed in. A tunnel without a connection ends after a while, which a server admin sets."
     },

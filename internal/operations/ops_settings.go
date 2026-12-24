@@ -31,7 +31,9 @@ type SetSettingRequest struct {
 	Value string
 }
 
-func (*SetSettingRequest) scope() Scope { return Scope{Server: true} }
+func (r *SetSettingRequest) scope() Scope {
+	return Scope{Server: true, Session: r.Key == settings.KeyAuthRequireSecondFactor}
+}
 
 func (s *Service) registerSettings() {
 	s.GetServerBackup = define(s, Spec{Name: "get_server_backup", Action: authz.AdminSettings}, s.getServerBackup)
@@ -40,6 +42,7 @@ func (s *Service) registerSettings() {
 		Name: "hide_new_version", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("new_version.hide"),
 	}, s.hideNewVersion)
 	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings}, s.listSettings)
+	s.SecondFactorCoverage = define(s, Spec{Name: "second_factor_coverage", Action: authz.AdminSettings}, s.secondFactorCoverage)
 	s.SetSetting = define(s, Spec{
 		Name: "set_setting", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("settings.set"),
 	}, s.setSetting)
@@ -90,6 +93,9 @@ func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingReques
 	}
 	c.setTarget("setting", req.Key, req.Key)
 	c.setMeta("value", req.Value)
+	if err := s.mayRequireSecondFactor(ctx, c, req); err != nil {
+		return nil, err
+	}
 	if err := reg.Set(ctx, req.Key, req.Value, c.Caller.UserID); err != nil {
 		return nil, settingError(err, "set")
 	}

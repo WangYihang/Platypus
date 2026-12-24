@@ -108,10 +108,11 @@ type topologyNode struct {
 }
 
 type topologyLink struct {
-	A     string `json:"a"`
-	B     string `json:"b"`
-	Up    bool   `json:"up"`
-	RTTNs int64  `json:"rtt_ns,omitempty"`
+	A  string `json:"a"`
+	B  string `json:"b"`
+	Up bool   `json:"up"`
+	// RTTNs is from B to the server and back, also if A is a host between.
+	RTTNs int64 `json:"rtt_ns,omitempty"`
 }
 
 // Get handles GET /api/v1/projects/:pid/topology.
@@ -120,8 +121,9 @@ type topologyLink struct {
 //
 //   - one "self" node for the server;
 //   - one machine per host of the project, in every state of approval;
-//   - for each host that is online, an "agent" node and a link from the
-//     server to it, with the round trip of the last heartbeat.
+//   - for each host that is online, an "agent" node and a link to it from the
+//     server or the host that carries its connection, with the round trip of
+//     the last heartbeat; and those that went offline behind such a host.
 //
 // @Summary     Get a project's topology
 // @Description The hosts of the project and how they are connected, live and as last
@@ -176,14 +178,8 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 		snap.Machines = append(snap.Machines, machine)
 	}
 
-	// 3. Live agent nodes + reachability links. Only hosts that
-	//    are online get a node + edge — that's
-	//    the thing the graph is uniquely positioned to surface vs. a
-	//    flat table.
-	for _, host := range res.Hosts {
-		if host.AgentID == "" || !res.Linked[host.AgentID] {
-			continue
-		}
+	// 3. The links, with the hosts at their ends as nodes.
+	for _, host := range linkedHosts(res) {
 		nodeID := agentNodeID(host.AgentID)
 		snap.Nodes = append(snap.Nodes, topologyNode{
 			NodeID:    nodeID,
@@ -191,8 +187,11 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 			HostID:    host.ID,
 			ProjectID: pid,
 		})
-		link := topologyLink{A: serverNodeID, B: nodeID, Up: true}
-		if host.LatencyMS != nil {
+		link := topologyLink{A: serverNodeID, B: nodeID, Up: res.Linked[host.AgentID]}
+		if next := res.Through[host.AgentID]; next != "" {
+			link.A = agentNodeID(next)
+		}
+		if link.Up && host.LatencyMS != nil {
 			// Under a millisecond is stored as 0, which would read as not
 			// measured.
 			link.RTTNs = max((time.Duration(*host.LatencyMS) * time.Millisecond).Nanoseconds(), 1)
@@ -201,6 +200,23 @@ func (h *TopologyHandler) Get(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, snap)
+}
+
+// linkedHosts are those that are online, and of the others those that were
+// connected through a host, or had one connected through them: what went
+// offline with a host is seen behind it.
+func linkedHosts(res *operations.TopologyResult) []*storage.Host {
+	carries := map[string]bool{}
+	for _, next := range res.Through {
+		carries[next] = true
+	}
+	var out []*storage.Host
+	for _, h := range res.Hosts {
+		if h.AgentID != "" && (res.Linked[h.AgentID] || res.Through[h.AgentID] != "" || carries[h.AgentID]) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // topologyMachineOf is a host and its live sessions as a graph node.

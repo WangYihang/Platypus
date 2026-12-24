@@ -79,6 +79,14 @@ linters:
           list-mode: lax
           files: ["**/internal/operations/**", "!$test"]
           deny: [*api, *mcpserver, *server]
+        # 4 MB of TCP/IP stack that only the CLI needs.
+        vpn:
+          list-mode: lax
+          files: ["**/*.go", "!**/internal/vpn/**", "!**/internal/cmd/cli/**"]
+          deny:
+            - { pkg: github.com/WangYihang/Platypus/internal/vpn }
+            - { pkg: gvisor.dev/gvisor }
+            - { pkg: golang.zx2c4.com }
     gosec:
       excludes:
         # errcheck already covers unhandled errors, and it has the

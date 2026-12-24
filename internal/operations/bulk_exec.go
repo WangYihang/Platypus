@@ -60,7 +60,7 @@ type BulkTaskOptions struct {
 type BulkExecOutput struct {
 	StdoutTruncated bool
 	StderrTruncated bool
-	// StdoutBytes / StderrBytes are the sizes of the full output.
+	// StdoutBytes / StderrBytes are the sizes of what the host sent.
 	StdoutBytes int
 	StderrBytes int
 }
@@ -190,12 +190,11 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	// Every origin is bounded: one bulk call may hold up to
 	// MaxBulkAgents replies in memory.
 	timeout, _ := clampExecTimeout(req.TimeoutMs)
-	c.setMeta("command", TruncateForAudit(req.Command, 256))
-	c.setMeta("args", truncateArgsForAudit(req.Args, 16, 64))
+	c.setCommand(req.Command, req.Args)
 	if req.Shell {
 		c.setMeta("shell", true)
 	}
-	c.setMeta("cwd", req.Cwd)
+	c.setMeta("cwd", TruncateForAudit(req.Cwd, maxFolderBytes))
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
 	if s.links == nil {
@@ -382,8 +381,8 @@ func clipBulkExec(ex *v2pb.ExecResponse) *BulkExecOutput {
 	out := &BulkExecOutput{StdoutBytes: len(ex.Stdout), StderrBytes: len(ex.Stderr)}
 	stdout := clipUTF8(ex.Stdout, MaxBulkExecOutputBytes)
 	stderr := clipUTF8(ex.Stderr, MaxBulkExecOutputBytes)
-	out.StdoutTruncated = len(stdout) < len(ex.Stdout)
-	out.StderrTruncated = len(stderr) < len(ex.Stderr)
+	out.StdoutTruncated = ex.StdoutTruncated || len(stdout) < len(ex.Stdout)
+	out.StderrTruncated = ex.StderrTruncated || len(stderr) < len(ex.Stderr)
 	ex.Stdout, ex.Stderr = stdout, stderr
 	return out
 }

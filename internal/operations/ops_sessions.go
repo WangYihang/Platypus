@@ -343,7 +343,8 @@ func (s *Service) dispatch(ctx context.Context, c *Call, req *DispatchRequest) (
 	if len(out.Results) > 0 && errCount == len(out.Results) {
 		c.setFailed()
 	}
-	c.setMeta("command", TruncateForAudit(req.Command, 256))
+	c.setMeta("command", TruncateForAudit(req.Command, shortTextBytes))
+	c.keepCommand(req.Command, nil)
 	c.setMeta("timeout_s", req.Timeout)
 	c.setMeta("dispatched", len(out.Results))
 	c.setMeta("errors", errCount)

@@ -13,7 +13,7 @@ appeared, went or changed on a host between two collections:
 | [SSH](access.md#ssh-audit) | a key that can log in, its comment and options; a setting of sshd |
 | [Credential files](access.md#credential-files) | permissions, owner |
 | [Network security](network.md#network-security) | a port, its program and who can reach it; the firewall; DNS servers, files and settings; certificates |
-| [Hardware](health.md#hardware) | processor, memory, devices, disks, modules; the kernel, its command line and the installed ones |
+| [Hardware](health.md#hardware) | processor, memory, devices, disks, modules; the kernel, its command line and the installed ones; that the host runs on [another machine](../agent-link.md#how-a-machine-is-recognised) |
 | [Developer tools](software.md#developer-tools) | version, default |
 | [Repositories](software.md#git-repositories) | remotes, branch, commit, hooks and the like, permissions, owner |
 | [Updates & trust](software.md#updates-and-package-trust) | package repositories and trusted keys, not the updates |
@@ -55,7 +55,7 @@ not seen, and nor is who did it.
 jobs, systemd units, shell startup files, kernel settings and package
 repositories. A change of `/etc/ld.so.preload` is critical; accounts, `sudo`,
 PAM and SSH are high; the rest, and `/etc/shadow`, is medium. A file that
-everyone can write after the change is at least high.
+everyone can write after the change is at least high. On Windows hosts no files are watched.
 
 In *Settings → Data collection → Watched files* an admin can drop these paths
 and add up to 50 for the project. A directory includes everything below it; `*`

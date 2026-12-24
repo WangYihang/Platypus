@@ -72,6 +72,15 @@ fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, HostE
     serde_json::from_value(env.data).map_err(bad_reply)
 }
 
+/// host_call is call for the host functions of other crates.
+#[cfg(feature = "host_call")]
+pub fn host_call<T: for<'de> Deserialize<'de>>(
+    f: unsafe extern "C" fn(u64) -> u64,
+    arg: String,
+) -> Result<T, HostError> {
+    call(f, arg)
+}
+
 fn bad_reply(_: serde_json::Error) -> HostError {
     HostError::Other("bad host reply".into())
 }

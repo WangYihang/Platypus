@@ -89,7 +89,7 @@ var systemPluginRules = func() map[string]map[string]pluginRule {
 	list := pluginRule{}
 
 	add(map[string]pluginRule{"exec": {
-		needs: []authz.Action{authz.HostsExec}, category: storage.CategoryCommand, action: "command.exec",
+		needs: []authz.Action{authz.HostsExec}, category: storage.CategoryCommand, action: actionExec,
 		describe: []string{"command", "args", "cwd"},
 	}}, "process")
 	add(map[string]pluginRule{
@@ -213,12 +213,14 @@ func describePluginCall(c *Call, ref *PluginRef) {
 	if rule.action == "" {
 		return
 	}
-	var fields map[string]any
-	_ = json.Unmarshal(ref.Payload, &fields)
-	for _, name := range rule.describe {
-		if v, ok := auditField(fields[name]); ok {
-			c.setMeta(name, v)
-		}
+	for name, v := range rule.described(ref.Payload) {
+		c.setMeta(name, v)
+	}
+	if rule.action == actionExec {
+		fields := payloadFields(ref.Payload)
+		command, _ := fields["command"].(string)
+		args, _ := fields["args"].([]any)
+		c.keepCommand(command, auditArgs(args))
 	}
 	// A schedule only names what its firings will do.
 	if c.Spec.Name != "create_resumable_schedule" {
@@ -229,19 +231,43 @@ func describePluginCall(c *Call, ref *PluginRef) {
 	}
 }
 
-// auditField is a payload field as the activity row shows it.
-func auditField(v any) (any, bool) {
+func payloadFields(payload []byte) map[string]any {
+	var fields map[string]any
+	_ = json.Unmarshal(payload, &fields)
+	return fields
+}
+
+// described are the fields of payload that r.describe names, as the activity
+// row shows them.
+func (r pluginRule) described(payload []byte) map[string]any {
+	fields, out := payloadFields(payload), map[string]any{}
+	for _, name := range r.describe {
+		if v, ok := auditField(name, fields[name]); ok {
+			out[name] = v
+		}
+	}
+	return out
+}
+
+func auditArgs(vs []any) []string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = fmt.Sprint(v)
+	}
+	return out
+}
+
+func auditField(name string, v any) (any, bool) {
 	switch v := v.(type) {
 	case string:
-		return TruncateForAudit(v, 256), true
+		if name == "cwd" {
+			return TruncateForAudit(v, maxFolderBytes), true
+		}
+		return TruncateForAudit(v, shortTextBytes), true
 	case float64, bool:
 		return v, true
 	case []any:
-		args := make([]string, len(v))
-		for i, a := range v {
-			args[i] = fmt.Sprint(a)
-		}
-		return truncateArgsForAudit(args, 16, 64), true
+		return truncateArgsForAudit(auditArgs(v)), true
 	}
 	return nil, false
 }

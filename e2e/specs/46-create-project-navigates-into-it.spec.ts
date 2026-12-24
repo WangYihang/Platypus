@@ -21,7 +21,7 @@ test.describe("project creation — navigates into the new project", () => {
         // (which hosts the "+ new project" footer action) renders —
         // the trigger is gated on `currentProject != null` and the
         // /projects landing page never mounts it.
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await expect(page).toHaveURL(/\/projects\/default\/overview$/);
 
         await page.getByTestId("project-switcher-trigger").click();

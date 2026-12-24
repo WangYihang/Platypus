@@ -11,7 +11,7 @@ test("walk: terminal survives route changes", async ({ page }) => {
     await loginAsAdmin(page);
     await pause(page, 500);
 
-    await page.getByRole("button", { name: /Default created/i }).click();
+    await page.getByRole("button", { name: /Default .*created/i }).click();
     await pause(page, 500);
     await page.getByRole("link", { name: /Hosts$/ }).click();
     await pause(page, 500);

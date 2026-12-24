@@ -119,6 +119,10 @@
     "user": {
         "account": "Account",
         "agents": "AI agents",
+        "cli": "Command line",
+        "docs": "Documentation",
+        "website": "Website",
+        "reportProblem": "Report a problem",
         "preferences": "Preferences",
         "logOut": "Log out",
         "menu": "User menu, signed in as {{user}}"
@@ -186,6 +190,7 @@
         "network-security": "Network security",
         "neighbours": "Neighbours",
         "network": "Network",
+        "reachability": "Reachability",
         "port-forwarding": "Port forwarding",
         "firewall": "Firewall",
         "file-caps": "File capabilities",

@@ -15,16 +15,19 @@
 #   3. goreleaser: static binaries, the SBOM, the licence texts, checksums.txt and agent-manifest.json
 #      signed with the release key, GitHub Release as a draft that only the
 #      maintainers see (pre-release for -rc.N), with docs/whats-new.md as its text
-#   4. verifies the signed assets in dist/
+#   4. verifies the signed assets in dist/, and writes the Homebrew and Scoop files
+#      of platypus-cli to build/release/packages/
 #   5. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
 #      (and :latest unless VERSION is a pre-release), docker buildx --push
 #   6. adds release.json to the draft: the digests of the images, the schema and
 #      the oldest secure version (scripts/secure-from), signed
 #   7. pushes the chart to oci://ghcr.io/wangyihang/charts
-#   8. makes the GitHub Release public
+#   8. pushes the tag sdk/go/VERSION, the version of the Go client
+#   9. makes the GitHub Release public
 #
 # When a step fails, run the same command again: until step 8 everything is
-# replaced, after it the script refuses.
+# replaced. After step 9 the script refuses. The tag of step 8 stays: Go keeps
+# what a version once was, so another commit needs another version.
 #
 # Snapshot: the same steps with a throwaway signing key under
 # build/release-snapshot/, goreleaser --snapshot, images built for this
@@ -76,7 +79,7 @@ need cargo 'https://rustup.rs/ (for the licence texts of the plugins)'
 
 preflight_publish() {
   [ -z "$(git status --porcelain)" ] || die "the working tree is not clean; commit or stash first"
-  [ "$(git describe --tags --exact-match 2>/dev/null || true)" = "$VERSION" ] \
+  [ "$(git describe --tags --exact-match --match 'v*' 2>/dev/null || true)" = "$VERSION" ] \
     || die "HEAD is not tagged $VERSION: git tag -s $VERSION -m $VERSION"
   [ "$(git ls-remote origin "refs/tags/$VERSION" | cut -f1)" = "$(git rev-parse "refs/tags/$VERSION")" ] \
     || die "GitHub does not have this tag $VERSION: git push origin $VERSION"
@@ -185,6 +188,7 @@ goreleaser "${args[@]}"
 
 step "verify signed assets"
 go run ./scripts/release_tool verify -pub "$PUB_FILE" -dir dist
+go run ./scripts/release_tool packages -checksums dist/checksums.txt -version "$VERSION" -out build/release/packages
 
 build_images() {
   local commit date tags target
@@ -237,8 +241,12 @@ else
   gh release upload "$VERSION" --repo "$REPO" --clobber build/release/release.json build/release/release.json.sig
   step "push $CHART"
   helm push "$CHART" "$CHART_REPO"
+  step "tag sdk/go/$VERSION"
+  # Nothing to do when it is there; an error when it is on another commit.
+  git push origin "refs/tags/$VERSION^{commit}:refs/tags/sdk/go/$VERSION"
   step "publish the GitHub Release"
   gh release edit "$VERSION" --repo "$REPO" --draft=false
   step "released $VERSION"
+  [ "$prerelease" = 1 ] || echo "Homebrew and Scoop: commit the files of build/release/packages (docs/releasing.md)."
   echo "First release? Make the GHCR packages public once (docs/releasing.md)."
 fi

@@ -1,0 +1,144 @@
+api_version: 1
+id: io.github.wangyihang.databases
+name: Databases (PostgreSQL, MySQL, Redis)
+version: 1.0.0
+author:
+  name: Platypus
+  email: dev@example.com
+license: Apache-2.0
+homepage: https://github.com/WangYihang/Platypus
+description: |
+  Connections against the limit, replication delay and size of PostgreSQL,
+  MySQL, MariaDB and Redis on this host.
+
+  It stores and asks for no password: it gets in where the database lets a
+  local system user in by itself, and says where that does not work. It
+  changes nothing. It can only run the command lines listed below, which the
+  agent starts as they are. For PostgreSQL, MySQL and MariaDB the agent has to
+  run as root.
+
+runtime:
+  type: wasm
+  entry: databases_linux.wasm
+  abi: extism/1
+  lang: rust
+  os_targets: [linux]
+
+rpc:
+  - name: report
+
+capabilities:
+  # The plugin names a command and can add nothing to it.
+  commands:
+    # The search path keeps functions out that any user of the database could
+    # have created in `public`, and that would run as the superuser. -X and -w:
+    # no file of the user, and no question for a password. A replica that lost
+    # its primary has applied all it received, so it only is up to date if it is
+    # connected too. Clients before 15 look for .pgpass without asking HOME.
+    - name: postgresql
+      user: postgres
+      program: [/usr/bin/psql, /usr/local/bin/psql]
+      args:
+        - -XwAtq
+        - -h
+        - /run/postgresql
+        - -p
+        - "5432"
+        - -d
+        - >-
+          dbname=postgres application_name=platypus connect_timeout=3 passfile=/dev/null
+          options='-c search_path=pg_catalog,pg_temp -c default_transaction_read_only=on -c statement_timeout=5000'
+        - -c
+        - >-
+          SELECT json_build_object(
+          'version', split_part(current_setting('server_version'), ' ', 1),
+          'max', current_setting('max_connections')::int,
+          'connections', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()),
+          'replica', pg_is_in_recovery(),
+          'receiving', r.receiving,
+          'delay', CASE WHEN NOT pg_is_in_recovery() THEN NULL
+          WHEN r.receiving AND pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0
+          ELSE greatest(0, extract(epoch FROM now() - pg_last_xact_replay_timestamp()))::bigint END,
+          'replicas', (SELECT coalesce(json_agg(json_build_object(
+          'name', concat_ws(' ', host(client_addr), application_name), 'state', state,
+          'delay', extract(epoch FROM replay_lag)::bigint,
+          'bytes', CASE WHEN NOT pg_is_in_recovery() THEN greatest(0, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn))::bigint END)), '[]')
+          FROM pg_stat_replication))
+          FROM (SELECT EXISTS (SELECT 1 FROM pg_stat_wal_receiver WHERE status = 'streaming') AS receiving) r
+        - -c
+        - >-
+          SELECT json_object_agg(datname, pg_database_size(oid)) FROM pg_database
+          WHERE datallowconn AND has_database_privilege(oid, 'CONNECT')
+      timeout_seconds: 8
+      max_output_kb: 1024
+
+    # --no-defaults comes first: no file with a password is read. Without
+    # --skip-local-infile whoever answers on the socket can read files of root
+    # through the client of MySQL 5.7.
+    - name: mysql
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, --skip-column-names, -e,
+        "SELECT @@version, @@max_connections, @@socket; SHOW GLOBAL STATUS LIKE 'Threads_connected'"]
+      timeout_seconds: 8
+      max_output_kb: 16
+    - name: mysql-replication
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW REPLICA STATUS\G']
+      timeout_seconds: 8
+      max_output_kb: 256
+    # For versions that do not know the one above.
+    - name: mysql-replication-old
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW SLAVE STATUS\G']
+      timeout_seconds: 8
+      max_output_kb: 256
+    # Only MariaDB runs the first comment, only MySQL 8 the second. Without
+    # it, MySQL would store what it looks up.
+    - name: mysql-sizes
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args:
+        - --no-defaults
+        - --skip-local-infile
+        - --protocol=socket
+        - --user=root
+        - --skip-password
+        - --connect-timeout=3
+        - --batch
+        - --skip-column-names
+        - -e
+        - >-
+          /*M!100100 SET SESSION max_statement_time=5 */;
+          /*!80000 SET SESSION max_execution_time=5000, information_schema_stats_expiry=0 */;
+          SELECT table_schema, SUM(data_length + index_length) FROM information_schema.tables
+          WHERE table_type = 'BASE TABLE' GROUP BY table_schema
+      timeout_seconds: 8
+      max_output_kb: 1024
+
+    - name: redis
+      program: [/usr/bin/redis-cli, /usr/local/bin/redis-cli, /usr/bin/valkey-cli]
+      args: [-h, 127.0.0.1, -p, "6379", INFO]
+      timeout_seconds: 8
+      max_output_kb: 1024
+  fs.read:
+    paths:
+      # Which databases run, and where the sockets of PostgreSQL are.
+      - /pro?
+      - /proc/*/comm
+      - /run/postgresq?
+
+requires_features:
+  - fixed_commands
+
+resources:
+  max_memory_mb: 64
+  max_invocation_ms: 30000
+
+signature:
+  algo: minisign-ed25519
+  # Not signed yet: see README.md.
+  key_id: REPLACE_WITH_YOUR_KEY_ID
+  sig_file: databases_linux.wasm.minisig

@@ -609,7 +609,7 @@ func browseTypeRank(e browseEntry) int {
 	switch {
 	case e.typ.IsDir():
 		return 0
-	case e.typ&fs.ModeSymlink != 0:
+	case maybeLink(e.typ):
 		return 1
 	default:
 		return 2

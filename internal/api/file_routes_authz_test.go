@@ -148,7 +148,7 @@ func TestFileRoutes_ParityWithOperations(t *testing.T) {
 	pid := e.fixture.ProjectID
 	ctx := context.Background()
 	for role, tok := range e.tokens {
-		p, reason, err := NewTokenVerifier(e.fixture.DB, optoken.NewCache(8, time.Minute)).Verify(ctx, tok)
+		p, reason, err := NewTokenVerifier(e.fixture.DB, optoken.NewCache(8, time.Minute)).Verify(ctx, tok, "192.0.2.1")
 		if err != nil || reason != "success" {
 			t.Fatalf("%s: verify %s %v", role, reason, err)
 		}
@@ -246,9 +246,9 @@ func TestRESTPrincipalScopeModes(t *testing.T) {
 		mcpLimited  bool
 	}{
 		{"session", Principal{UserID: "u", Kind: PrincipalUser, Scopes: []string{"hosts:read"}}, false, false},
-		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
-		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}}, false, true},
-		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, ScopesEnforced: true}, false, false},
+		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
+		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}}, false, true},
+		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, ScopesEnforced: true}, false, false},
 	}
 	for _, tc := range cases {
 		for _, viaREST := range []bool{true, false} {

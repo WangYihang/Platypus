@@ -31,7 +31,7 @@ func TestBackupDownloadEnds(t *testing.T) {
 	now := time.Now()
 	b.now = func() time.Time { return now }
 	signedOut := make(chan struct{})
-	f.svc = New(Deps{DB: db, Backups: b, AccessRecheck: time.Millisecond, Refresh: func(_ context.Context, p *authz.Principal) (*authz.Principal, error) {
+	f.svc = New(Deps{DB: db, Backups: b, AccessRecheck: time.Millisecond, Refresh: func(_ context.Context, p *authz.Principal, _ string) (*authz.Principal, error) {
 		select {
 		case <-signedOut:
 			return nil, &authz.Denied{Kind: authz.ErrUnauthenticated, Msg: "signed out"}

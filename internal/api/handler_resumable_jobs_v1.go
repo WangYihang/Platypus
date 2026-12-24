@@ -188,7 +188,8 @@ func (h *ResumableJobsHandler) StartJob(c *gin.Context) {
 //
 // @Summary     List resumable plugin jobs
 // @Description Newest first, without results. Optional filters: agent_id, host_id,
-// @Description plugin_id, method, state; limit defaults to 50 (max 500).
+// @Description plugin_id, method, state; limit defaults to 50 (max 500). Without
+// @Description inventory:history the request of a job that runs a command is shortened.
 // @ID          list_resumable_jobs
 // @Tags        resumable-jobs
 // @Produce     json
@@ -227,6 +228,8 @@ func restJobRequest(c *gin.Context) *operations.ResumableJobRequest {
 // GetJob handles GET /projects/:pid/resumable-jobs/:jid.
 //
 // @Summary     Get a resumable plugin job with its latest result
+// @Description Without inventory:history the request of a job that runs a command is
+// @Description shortened.
 // @ID          get_resumable_job
 // @Tags        resumable-jobs
 // @Produce     json
@@ -309,7 +312,8 @@ func (h *ResumableJobsHandler) CreateSchedule(c *gin.Context) {
 //
 // @Summary     List resumable-job schedules
 // @Description Optional agent_id narrows to that agent's schedules plus the
-// @Description project-wide ones.
+// @Description project-wide ones. Without inventory:history the request of a schedule
+// @Description that runs a command is shortened.
 // @ID          list_resumable_schedules
 // @Tags        resumable-jobs
 // @Produce     json

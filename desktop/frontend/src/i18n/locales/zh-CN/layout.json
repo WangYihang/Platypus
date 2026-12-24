@@ -117,6 +117,10 @@
     "user": {
         "account": "账号",
         "agents": "AI 客户端",
+        "cli": "命令行",
+        "docs": "文档",
+        "website": "官网",
+        "reportProblem": "反馈问题",
         "preferences": "偏好设置",
         "logOut": "退出登录",
         "menu": "用户菜单，已登录为 {{user}}"
@@ -184,6 +188,7 @@
         "network-security": "网络安全",
         "neighbours": "网络邻居",
         "network": "网络",
+        "reachability": "连通性",
         "port-forwarding": "端口转发",
         "firewall": "防火墙",
         "file-caps": "文件 capabilities",

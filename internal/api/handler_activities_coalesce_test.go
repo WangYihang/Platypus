@@ -110,7 +110,7 @@ func TestActivities_ListExposesCoalescedFields(t *testing.T) {
 		t.Fatalf("export status=%d", w.Code)
 	}
 	lines := strings.Split(strings.TrimSpace(w.Body.String()), "\n")
-	if !strings.HasSuffix(lines[0], ",meta,count,first_at,last_at,actor_name") {
+	if !strings.HasSuffix(lines[0], ",meta,count,first_at,last_at,actor_name,full_command") {
 		t.Fatalf("csv header = %q", lines[0])
 	}
 	if !strings.Contains(w.Body.String(), ",3,2026-03-01T10:01:00Z,2026-03-01T10:05:00Z") {

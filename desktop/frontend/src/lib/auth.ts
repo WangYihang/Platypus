@@ -2,7 +2,7 @@
 // (pst_…), in localStorage. The server ends it after 24 h without use, after 30 days, at
 // sign-out and when the password changes.
 
-import { ApiError, statusOf } from "./apiError";
+import { errorOf, statusOf } from "./apiError";
 import {
     ServerProfile,
     addServer,
@@ -14,6 +14,7 @@ import {
     removeServer,
     setActiveServerId,
 } from "./servers";
+import { codeRefused } from "./codeRefused";
 import { t } from "@/i18n";
 
 export interface SessionUser {
@@ -34,6 +35,12 @@ export interface Session {
     // bound on inactivity.
     expiresAt: number;
     idleExpiresAt: number;
+    /** The server requires a second factor and the user has none: until they
+     *  set one up it refuses everything else. */
+    mustSetUp?: boolean;
+    /** The password just typed, so that the setup does not ask again. Only in
+     *  memory. */
+    typedPassword?: string;
 }
 
 // Persisted shape — only the long-lived session token plus enough
@@ -162,7 +169,7 @@ async function postJSON<T>(url: string, body: unknown): Promise<T> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
-    if (!r.ok) throw new ApiError(r.status, await r.text());
+    if (!r.ok) throw await errorOf(r);
     return (await r.json()) as T;
 }
 
@@ -172,14 +179,17 @@ interface LoginResponse {
     expires_at: string;
     idle_expires_at: string;
     user?: SessionUser;
+    must_set_up_second_factor?: boolean;
+    wrong_codes?: number;
+    recovery_codes_left?: number;
 }
 
 function storeSession(
     profile: ServerProfile,
     resp: LoginResponse,
-    fallbackUser?: SessionUser,
+    password: string,
 ): Session {
-    const user = resp.user ?? fallbackUser;
+    const user = resp.user;
     if (!user) throw new Error("auth response missing user");
     const session: Session = {
         serverId: profile.id,
@@ -189,6 +199,7 @@ function storeSession(
         user,
         expiresAt: Date.parse(resp.expires_at),
         idleExpiresAt: Date.parse(resp.idle_expires_at),
+        ...(resp.must_set_up_second_factor && { mustSetUp: true, typedPassword: password }),
     };
     sessions.set(profile.id, session);
     persistSession(session);
@@ -271,14 +282,30 @@ export function refusedCredential(status: number, message: string) {
     };
 }
 
-export interface LoginOpts {
-    profile?: ServerProfile;
+/** What to tell the user after signing in with a code. */
+export interface SignInNotice {
+    /** Since the last sign-in: somebody else may know the password. */
+    wrongCodes: number;
+    /** Set after a recovery code. */
+    recoveryCodesLeft?: number;
+}
+const notices = new Map<string, SignInNotice>();
+
+/** The notice of the active server, once. */
+export function takeSignInNotice(): SignInNotice | undefined {
+    const id = getActiveServerId() ?? "";
+    const notice = notices.get(id);
+    notices.delete(id);
+    return notice;
 }
 
+/** code is of the second factor. Without the one it needs, the server
+ *  refuses with the code second_factor_required (see lib/codeRefused). */
 export async function login(
     urlOrProfile: string | ServerProfile,
     username: string,
     password: string,
+    code?: string,
 ): Promise<ServerProfile> {
     const profile =
         typeof urlOrProfile === "string"
@@ -286,9 +313,15 @@ export async function login(
             : urlOrProfile;
     const resp = await postJSON<LoginResponse>(
         profile.url + "/api/v1/auth/login",
-        { username, password },
-    ).catch(refusedCredential(401, t("common:errors.wrongCredentials")));
-    storeSession(profile, resp);
+        { username, password, code },
+    ).catch((err: unknown) => {
+        if (codeRefused(err)) throw err;
+        return refusedCredential(401, t("common:errors.wrongCredentials"))(err);
+    });
+    if (resp.wrong_codes || resp.recovery_codes_left !== undefined) {
+        notices.set(profile.id, { wrongCodes: resp.wrong_codes ?? 0, recoveryCodesLeft: resp.recovery_codes_left });
+    }
+    storeSession(profile, resp, password);
     setActiveServerId(profile.id);
     return profile;
 }
@@ -308,7 +341,7 @@ export async function bootstrap(
         { secret, username, password },
         // i18n-ignore: the forms go by the class of the error
     ).catch(refusedCredential(401, "Wrong bootstrap secret"));
-    storeSession(profile, resp);
+    storeSession(profile, resp, password);
     setActiveServerId(profile.id);
     return profile;
 }
@@ -420,20 +453,30 @@ export async function authFetch(path: string, init: RequestInit = {}): Promise<R
     if (active !== id) {
         throw new StaleServerResponseError(id, active);
     }
-    return refuseErrors(r);
+    return refuseErrors(id, r);
 }
 
 /** authFetch on this server, whichever is active: for work that goes on
  *  after the user switched to another. */
 export async function authFetchOn(serverId: string, path: string, init: RequestInit = {}): Promise<Response> {
-    return refuseErrors(await send(serverId, path, init));
+    return refuseErrors(serverId, await send(serverId, path, init));
 }
 
-async function refuseErrors(r: Response): Promise<Response> {
+/** The setup is done, or needed: the pages follow (layout/RequireAuth). */
+export function setMustSetUp(serverId: string, mustSetUp: boolean): void {
+    const s = sessions.get(serverId);
+    if (!s || !!s.mustSetUp === mustSetUp) return;
+    sessions.set(serverId, { ...s, mustSetUp, typedPassword: undefined });
+    emit();
+}
+
+async function refuseErrors(id: string, r: Response): Promise<Response> {
     // 304 only answers a request that sent If-None-Match; the caller
     // that sent it handles it (see authJSONRevalidated).
     if (!r.ok && r.status !== 304) {
-        throw new ApiError(r.status, await r.text());
+        const err = await errorOf(r);
+        if (err.code === "second_factor_setup_required") setMustSetUp(id, true);
+        throw err;
     }
     return r;
 }

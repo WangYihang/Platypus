@@ -49,6 +49,8 @@ type TimelineFilter struct {
 	Query         string
 	// PrivateNames: User and Query match names that may be passwords, too.
 	PrivateNames bool
+	// FullCommands is that of ActivityFilter.
+	FullCommands bool
 	// NotActions are actions in Platypus to leave out.
 	NotActions []string
 	// Visible is that of CommandHistoryFilter, for the commands.
@@ -467,7 +469,7 @@ func platypusFeed(name, targetType string, id func(*TimelineFilter) string) time
 		}
 		af := ActivityFilter{
 			ProjectID: &f.ProjectID, TargetType: targetType, TargetID: id(f), ActorUser: f.User, ActorUserID: f.ActorID,
-			NotActions: f.NotActions, Unrepeated: true, Search: f.Query, Limit: f.Size(), Cursor: f.Cursor,
+			NotActions: f.NotActions, Unrepeated: true, Search: f.Query, FullCommands: f.FullCommands, Limit: f.Size(), Cursor: f.Cursor,
 		}
 		if since := sinceTime(f.SinceUs); since != nil {
 			af.From = *since

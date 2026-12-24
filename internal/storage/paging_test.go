@@ -376,6 +376,7 @@ func TestHostFacets(t *testing.T) {
 		OS:          []storage.HostFacet{{Value: "ubuntu", Count: 2}, {Value: "windows", Count: 1}},
 		MachineType: []storage.HostFacet{{Value: "vm", Count: 2}},
 		Tag:         []storage.HostFacet{{Value: "env=prod", Count: 3}, {Value: "canary", Count: 1}},
+		Machines:    3,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v, want %+v", got, want)

@@ -406,3 +406,23 @@ func TestActivities_KeepLongIDs(t *testing.T) {
 		}
 	}
 }
+
+// A row is kept whole however long its texts are. The search finds the start.
+func TestActivities_KeepLongTexts(t *testing.T) {
+	db := newTestDB(t)
+	raw := make([]byte, 1<<19)
+	_, _ = rand.Read(raw)
+	var words strings.Builder
+	words.WriteString("needle")
+	for i := 0; i+4 <= len(raw); i += 4 {
+		words.WriteString(" " + hex.EncodeToString(raw[i:i+4]))
+	}
+	long := words.String()
+	if err := db.Activities().Record(t.Context(), &storage.Activity{Category: storage.CategoryAuth, Action: "x.y", TargetLabel: long, Meta: long}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _, err := db.Activities().List(t.Context(), storage.ActivityFilter{Search: "needle"})
+	if err != nil || len(rows) != 1 || rows[0].TargetLabel != long || rows[0].Meta != long {
+		t.Fatalf("%d rows, %v", len(rows), err)
+	}
+}

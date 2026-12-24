@@ -1450,8 +1450,11 @@ type PluginInfo struct {
 	// hosts), so the server can diff them against an upgrade's (#475).
 	// Empty from agents built before it: the diff is then unknown.
 	DeclaredScopes []*PluginCapabilityScope `protobuf:"bytes,10,rep,name=declared_scopes,json=declaredScopes,proto3" json:"declared_scopes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The methods of the manifest, so that the web UI can offer "report"
+	// (docs/design/optional-plugin-pages.md). Empty from older agents.
+	Methods       []string `protobuf:"bytes,11,rep,name=methods,proto3" json:"methods,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PluginInfo) Reset() {
@@ -1550,6 +1553,13 @@ func (x *PluginInfo) GetPublisherKeyId() string {
 func (x *PluginInfo) GetDeclaredScopes() []*PluginCapabilityScope {
 	if x != nil {
 		return x.DeclaredScopes
+	}
+	return nil
+}
+
+func (x *PluginInfo) GetMethods() []string {
+	if x != nil {
+		return x.Methods
 	}
 	return nil
 }
@@ -2188,7 +2198,7 @@ const file_plugin_proto_rawDesc = "" +
 	"\x11PluginListRequest\"]\n" +
 	"\x12PluginListResponse\x121\n" +
 	"\aplugins\x18\x01 \x03(\v2\x17.platypus.v2.PluginInfoR\aplugins\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\xd9\x02\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"\xf3\x02\n" +
 	"\n" +
 	"PluginInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -2202,7 +2212,8 @@ const file_plugin_proto_rawDesc = "" +
 	"source_url\x18\b \x01(\tR\tsourceUrl\x12(\n" +
 	"\x10publisher_key_id\x18\t \x01(\tR\x0epublisherKeyId\x12K\n" +
 	"\x0fdeclared_scopes\x18\n" +
-	" \x03(\v2\".platypus.v2.PluginCapabilityScopeR\x0edeclaredScopes\"w\n" +
+	" \x03(\v2\".platypus.v2.PluginCapabilityScopeR\x0edeclaredScopes\x12\x18\n" +
+	"\amethods\x18\v \x03(\tR\amethods\"w\n" +
 	"\x15PluginCapabilityScope\x12\x16\n" +
 	"\x06family\x18\x01 \x01(\tR\x06family\x12\x14\n" +
 	"\x05paths\x18\x02 \x03(\tR\x05paths\x12\x1a\n" +

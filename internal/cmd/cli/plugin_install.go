@@ -1,36 +1,29 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginInstallCmd installs a plugin the operator built and signed
 // onto one agent through the server's inline install route.
-// It authenticates with a personal access token (Account → Tokens in
-// the web UI); the token's owner needs plugins:manage in the project.
+// It needs plugins:manage in the project, in the role and in the token.
 type pluginInstallCmd struct {
-	Server  string        `required:"" env:"PLATYPUS_SERVER" help:"Server URL, e.g. https://platypus.example.com."`
-	Token   string        `required:"" env:"PLATYPUS_TOKEN" help:"Personal access token (pat_...); prefer the environment variable to the flag, which other users can see in the process list."`
-	CA      string        `name:"ca" type:"existingfile" help:"PEM file of a CA to trust for the server's certificate, in addition to the system roots."`
-	Project string        `required:"" help:"Project ID the agent belongs to."`
 	Agent   string        `required:"" help:"Agent ID (as shown on the host page) to install on."`
 	Grant   string        `help:"Capabilities to grant: 'all' (everything the manifest requests) or a comma list such as log,fs.read. Default: none."`
 	Pubkey  string        `type:"existingfile" help:"Publisher public key (.pub written by 'plugin keygen'). Default: the single *.pub in the plugin directory."`
 	Timeout time.Duration `default:"5m" help:"How long to wait for the install."`
 	Paths   []string      `arg:"" name:"dir-or-files" help:"A plugin directory (plugin.yaml, the wasm and .minisig it names), or the files themselves: plugin.yaml, <name>.wasm, <name>.wasm.minisig and optionally the .pub."`
 
-	out io.Writer // stdout; tests capture it
+	connection
 }
 
 func (c *pluginInstallCmd) Run(rc *runContext) error {
-	w := c.out
-	if w == nil {
-		w = os.Stdout
-	}
 	b, err := resolveBundle(c.Paths, c.Pubkey)
 	if err != nil {
 		return err
@@ -40,35 +33,41 @@ func (c *pluginInstallCmd) Run(rc *runContext) error {
 	}
 	granted, err := parseGrant(c.Grant, b.Info.Capabilities)
 	if err != nil {
-		return err
+		return usageError{err}
 	}
-	describeInstall(w, b, granted)
-	return c.send(rc, w, b, granted)
+	describeInstall(rc.out, b, granted)
+	return c.send(rc, b, granted)
 }
 
 // send posts the bundle and reports the agent's progression.
-func (c *pluginInstallCmd) send(rc *runContext, w io.Writer, b *pluginBundle, granted []string) error {
-	endpoint, err := installURL(c.Server, c.Project, c.Agent)
+func (c *pluginInstallCmd) send(rc *runContext, b *pluginBundle, granted []string) error {
+	a, err := c.account()
 	if err != nil {
 		return err
 	}
-	client, err := httpClient(c.CA)
+	a.transport.ResponseHeaderTimeout = 0 // --timeout bounds it
+	client, err := a.client()
 	if err != nil {
 		return err
 	}
-	client.Timeout = c.Timeout
-	_, _ = fmt.Fprintf(w, "Installing on agent %s (project %s)...\n", c.Agent, c.Project)
-	reply, err := postInstall(rc, client, endpoint, c.Token, newInstallBody(b, granted))
+	ctx, cancel := context.WithTimeout(rc, c.Timeout)
+	defer cancel()
+	project, err := client.ProjectID(ctx)
 	if err != nil {
 		return err
+	}
+	_, _ = fmt.Fprintf(rc.out, "Installing on agent %s (project %s)...\n", c.Agent, project)
+	reply, err := client.API().InstallPlugin(ctx, project, c.Agent, newInstallRequest(b, granted))
+	if err != nil {
+		return installRefused(err)
 	}
 	for _, p := range reply.Progress {
-		_, _ = fmt.Fprintf(w, "  %s\n", strings.TrimPrefix(p.Phase, "PHASE_"))
+		_, _ = fmt.Fprintf(rc.out, "  %s\n", strings.TrimPrefix(p.Phase, "PHASE_"))
 	}
 	if reply.Status != "installed" {
 		return failureError(reply)
 	}
-	_, _ = fmt.Fprintf(w, "Installed %s v%s.\n", reply.PluginID, reply.Version)
+	_, _ = fmt.Fprintf(rc.out, "Installed %s v%s.\n", reply.PluginID, reply.Version)
 	return nil
 }
 
@@ -82,6 +81,12 @@ func describeInstall(w io.Writer, b *pluginBundle, granted []string) {
 		requested = append(requested, c.Family)
 	}
 	_, _ = fmt.Fprintf(w, "Requests   %s\n", strings.Join(requested, ", "))
+	for _, c := range i.Capabilities {
+		// A grant of commands approves these lines, so they have to be seen.
+		if c.Family == string(pluginbundle.CapCommands) {
+			_, _ = fmt.Fprintf(w, "Commands   %s\n", strings.Join(c.Commands, "\n           "))
+		}
+	}
 	if len(granted) == 0 {
 		_, _ = fmt.Fprintln(w, "Granting   none: every host call except log will be denied; pass --grant all or --grant <cap,...> to grant some.")
 		return

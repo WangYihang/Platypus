@@ -284,5 +284,14 @@ test("the shell stays one page between a project and the server's pages", async 
     await page.goto(`${baseURL}${P}/overview`);
     await page.getByRole("link", { name: "Platypus, all projects" }).click();
     await expect(page).toHaveURL("/projects");
-    await expect(main(page).getByRole("link")).toHaveText(["Projects", "Servers", "Marketplace", "Admin"]);
+    await expect(main(page).getByRole("link")).toHaveText(["Projects", "Marketplace", "Admin"]);
+
+    // The servers are the level above: nothing of the current one is there.
+    await page.getByTestId("server-switcher-trigger").click();
+    await page.getByTestId("server-switcher-manage").click();
+    await expect(page.getByRole("heading", { name: "Servers", level: 1 })).toBeVisible();
+    await expect(main(page)).toHaveCount(0);
+    await expect(page.getByTestId("server-switcher-trigger")).toHaveCount(0);
+    await page.getByRole("button", { name: /^Switch to / }).click();
+    await expect(page).toHaveURL("/projects");
 });

@@ -88,7 +88,7 @@ func seedCopySource(t *testing.T, db *storage.DB) (hostID string, lastActivity i
 		t.Fatalf("scan: %v", err)
 	}
 	for _, label := range []string{"/etc/passwd", "carol", "Café menu"} {
-		e := &storage.Activity{Category: storage.CategoryFile, Action: "download.file", TargetLabel: label}
+		e := &storage.Activity{Category: storage.CategoryFile, Action: "download.file", TargetLabel: label, FullCommand: "cat " + label}
 		record(t, db, e)
 		lastActivity = e.ID
 	}
@@ -116,6 +116,10 @@ func assertCopiedRows(t *testing.T, src, dst *storage.DB, hostID string, lastAct
 	rows, _, err := dst.Activities().List(ctx, storage.ActivityFilter{Search: "cafe"})
 	if err != nil || len(rows) != 1 || rows[0].TargetLabel != "Café menu" {
 		t.Fatalf("search on copy = %v, %v", rows, err)
+	}
+	rows, _, err = dst.Activities().List(ctx, storage.ActivityFilter{Search: "cat cafe", FullCommands: true})
+	if err != nil || len(rows) != 1 || rows[0].FullCommand != "cat Café menu" {
+		t.Fatalf("search of commands on copy = %v, %v", rows, err)
 	}
 	var srcRev, dstRev int64
 	_ = src.QueryRow(`SELECT rev FROM host_list_revs`).Scan(&srcRev)

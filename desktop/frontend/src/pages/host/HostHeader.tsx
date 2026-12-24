@@ -1,11 +1,12 @@
-import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2, Waypoints } from "lucide-react";
+import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CopyButton from "@/components/CopyButton";
+import { lazyPart } from "@/components/lazyPart";
 import OsName from "@/components/OsName";
 import RelativeTime from "@/components/RelativeTime";
 import { Badge } from "@/components/ui/badge";
@@ -18,8 +19,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { projectHref } from "@/layout/nav";
-import { type Host, archiveHost } from "@/lib/api";
+import { type Host, archiveHost, getRelayPolicy, setHostRelay } from "@/lib/api";
 import { hostName } from "@/lib/hostName";
+import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import type { Access, Permission } from "@/lib/permissions";
 import { usePageTitle } from "@/lib/pageTitle";
@@ -30,9 +32,13 @@ import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 import { RemoveHostDialog, StopAgentDialog } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
-import ReportDialog from "./ReportDialog";
 import Trans from "@/i18n/Trans";
-import { useT } from "@/i18n";
+import { useT, withTexts } from "@/i18n";
+
+const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "host"), ({ onClose }) => ({
+    open: true,
+    onOpenChange: (open) => !open && onClose(),
+}));
 
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
@@ -46,6 +52,7 @@ const CHANGES: readonly Permission[] = [
     "inventory:refresh",
     "plugins:manage",
     "rpc:invoke",
+    "projects:settings",
     "tunnels:open",
 ];
 
@@ -82,12 +89,9 @@ export default function HostHeader({ host, access, live, view }: Props) {
                         </span>
                     )}
                     {host.approval_status === "rejected" && <Badge tone="danger">{t("host:header.rejected")}</Badge>}
-                    {host.fingerprint_fallback && (
-                        <Badge
-                            tone="warning"
-                            title={t(host.machine_id_holder ? "host:header.sharedIdHint" : "host:header.weakIdentityHint")}
-                        >
-                            {t(host.machine_id_holder ? "host:header.sharedId" : "host:header.weakIdentity")}
+                    {host.machine_id_holder && !host.machine?.clone && (
+                        <Badge tone="warning" title={t("host:header.sharedIdHint")}>
+                            {t("host:header.sharedId")}
                         </Badge>
                     )}
                 </div>
@@ -131,7 +135,11 @@ function ReportButton({ host, access, live }: Pick<Props, "host" | "access" | "l
                 <FileText />
                 {t("host:header.report")}
             </Button>
-            {open && <ReportDialog host={host} canRefresh={live && access.can("inventory:refresh")} onClose={() => setOpen(false)} />}
+            {open && (
+                <Suspense fallback={null}>
+                    <ReportDialog host={host} canRefresh={live && access.can("inventory:refresh")} onClose={() => setOpen(false)} />
+                </Suspense>
+            )}
         </>
     );
 }
@@ -159,13 +167,13 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {access.can("hosts:manage") && <MoreMenu host={host} live={live} />}
+            {(access.can("hosts:manage") || (access.can("projects:settings") && !host.archived_at)) && <MoreMenu host={host} access={access} live={live} />}
         </div>
     );
 }
 
-// MoreMenu has what only those who manage the hosts may do.
-function MoreMenu({ host, live }: { host: Host; live: boolean }) {
+// MoreMenu has what only those who manage the hosts or the project may do.
+function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { live: boolean }) {
     const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
@@ -204,22 +212,28 @@ function MoreMenu({ host, live }: { host: Host; live: boolean }) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    {live && (
-                        <DropdownMenuItem onSelect={() => setAsking("stop")}>
-                            <Power />
-                            {t("host:stop.do")}
-                        </DropdownMenuItem>
+                    {access.can("hosts:manage") && (
+                        <>
+                            {live && (
+                                <DropdownMenuItem onSelect={() => setAsking("stop")}>
+                                    <Power />
+                                    {t("host:stop.do")}
+                                </DropdownMenuItem>
+                            )}
+                            {!live && !host.archived_at && (
+                                <DropdownMenuItem onSelect={() => setAsking("archive")}>
+                                    <Archive />
+                                    {t("host:archive.do")}
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onSelect={() => setAsking("remove")}>
+                                <Trash2 />
+                                {t("host:remove.do")}
+                            </DropdownMenuItem>
+                        </>
                     )}
-                    {!live && !host.archived_at && (
-                        <DropdownMenuItem onSelect={() => setAsking("archive")}>
-                            <Archive />
-                            {t("host:archive.do")}
-                        </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem onSelect={() => setAsking("remove")}>
-                        <Trash2 />
-                        {t("host:remove.do")}
-                    </DropdownMenuItem>
+                    {/* Last, as it may go once it is loaded: nothing moves under the pointer. */}
+                    {access.can("projects:settings") && !host.archived_at && <RelayItem host={host} />}
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog
@@ -236,5 +250,34 @@ function MoreMenu({ host, live }: { host: Host; live: boolean }) {
             />
             <RemoveHostDialog host={host} live={live} {...asks("remove")} onDone={left} />
         </>
+    );
+}
+
+// RelayItem says whether other hosts may be connected through this one,
+// where the project has that (#595).
+function RelayItem({ host }: { host: Host }) {
+    const t = useT();
+    const queryClient = useQueryClient();
+    const queryKey = qk.relayPolicy(host.project_id);
+    const { data: policy } = useQuery({ queryKey, queryFn: () => getRelayPolicy(host.project_id) });
+    if (!policy) return <DropdownMenuItem disabled>{t("common:state.loadingShort")}</DropdownMenuItem>;
+    if (policy.enabled && policy.server_enabled && policy.refusing_hosts.includes(host.id)) return <DropdownMenuItem disabled><Waypoints />{t("host:relay.refuses")}</DropdownMenuItem>;
+    const never = policy.never_hosts.includes(host.id);
+    if (!(policy.enabled && policy.server_enabled) && !never) return null;
+
+    async function change() {
+        try {
+            await setHostRelay(host.project_id, host.id, !never);
+            toast.success(t(never ? "host:relay.allowed" : "host:relay.forbidden", { host: hostName(host) }));
+        } catch (e) {
+            toast.error(humanizeError(e));
+        }
+        void queryClient.invalidateQueries({ queryKey });
+    }
+    return (
+        <DropdownMenuItem onSelect={() => void change()}>
+            <Waypoints />
+            {t(never ? "host:relay.allow" : "host:relay.forbid")}
+        </DropdownMenuItem>
     );
 }

@@ -3,6 +3,7 @@ import Mono from "@/components/Mono";
 import type { ActivityItem } from "@/lib/api";
 
 import { useCoalescedDetailRows } from "./CoalescedBadge";
+import CommandText from "./CommandText";
 import { locale, useT } from "@/i18n";
 
 // ActivityDetail is the rest of an event's record, beneath its row.
@@ -30,6 +31,7 @@ export default function ActivityDetail({ item }: { item: ActivityItem }) {
                     ...mono(t("activities:column.project"), item.project_id),
                 ]}
             />
+            <CommandText item={item} />
             {meta && (
                 <pre
                     aria-label={t("activities:detail.meta")}

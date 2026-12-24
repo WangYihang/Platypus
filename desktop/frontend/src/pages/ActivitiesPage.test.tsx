@@ -129,6 +129,28 @@ describe("<ActivitiesPage>", () => {
         expect(screen.getByText(ITEM.actor_user)).toBeInTheDocument();
     });
 
+    it("shows the command of an event: all of it, or that it is shortened", async () => {
+        const meta = { command: "sh", args: ["-c", "curl a…"] };
+        list.mockResolvedValue({
+            items: [
+                { ...ITEM, meta, full_command: "sh -c 'curl a | b'" },
+                { ...ITEM, id: 2, meta, full_command_hidden: true },
+                { ...ITEM, id: 3, meta: { path: "/etc" } },
+            ],
+            total: 3,
+        });
+        renderPage();
+        await advance(0);
+        for (const button of screen.getAllByRole("button", { name: "Details" })) fireEvent.click(button);
+        const [all, short, ...rest] = screen.getAllByRole("region", { name: "Command" });
+        expect(rest).toHaveLength(0);
+        expect(within(all!).getByText("sh -c 'curl a | b'")).toBeInTheDocument();
+        expect(within(all!).getByRole("button", { name: "Copy" })).toBeInTheDocument();
+        expect(within(all!).queryByText(/shortened/)).toBeNull();
+        expect(within(short!).getByText("sh -c 'curl a…'")).toBeInTheDocument();
+        expect(within(short!).getByText(/you need the permission inventory:history/)).toBeInTheDocument();
+    });
+
     it("shows a capped total as 10,000+", async () => {
         list.mockResolvedValue({ items: [ITEM], total: 10000, total_capped: true });
         renderPage();

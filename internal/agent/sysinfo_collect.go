@@ -44,7 +44,7 @@ func CollectSysInfo(ctx context.Context) *v2pb.SysInfoResponse {
 	// Hardware / chassis / machine classification. Pulled after the
 	// gopsutil host probe so we can reuse its VirtualizationSystem
 	// field without a second read.
-	mach := collectMachineSnapshot(hostStat)
+	mach := collectMachineSnapshot(ctx, hostStat)
 	resp.MachineType = mach.MachineType
 	resp.ContainerRuntime = mach.ContainerRuntime
 	resp.ChassisType = mach.ChassisType
@@ -293,7 +293,7 @@ func networkInterfaces() []*v2pb.NetworkInterface {
 			Mac:        ifi.HardwareAddr.String(),
 			Addrs:      cidrs,
 			Flags:      ifi.Flags.String(),
-			Mtu:        uint64(ifi.MTU),
+			Mtu:        uint64(max(ifi.MTU, 0)), // -1 on the loopback of Windows
 			IsUp:       ifi.Flags&net.FlagUp != 0,
 			IsLoopback: isLoop,
 			Outside:    !isLoop && neighbours.Outside(ifi.Name),
@@ -494,6 +494,7 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
+		resp.Hardware = MachineHardware(ctx)
 		return resp
 	}
 }

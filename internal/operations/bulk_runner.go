@@ -170,6 +170,7 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b.hosts.bulk = b
 	b.kinds = map[string]bulkKind{
 		bulkKindExec:          execBulkKind(links),
+		bulkKindConnect:       connectBulkKind(links),
 		bulkKindAgentUpgrade:  b.Upgrades.bulkKind(),
 		bulkKindPluginInstall: b.pluginKind(false),
 		bulkKindPluginUpgrade: b.pluginKind(true),
@@ -421,7 +422,7 @@ func (b *BulkTasks) admit(ctx context.Context, t *storage.BulkTask, h *storage.B
 	action := b.kinds[t.Kind].action
 	caller, err := storedCaller(ctx, b.db, t.CreatedBy, t.TokenID, OriginREST)
 	if err == nil {
-		err = authz.CheckScope(&caller.Principal, action)
+		err = b.authz.CheckScope(&caller.Principal, action)
 	}
 	if err == nil {
 		err = b.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: t.ProjectID})

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -488,6 +490,8 @@ func validate(key, rawJSON string) error {
 		if err := json.Unmarshal([]byte(rawJSON), &s); err != nil {
 			return fmt.Errorf("%w: expected string: %v", ErrBadValue, err)
 		}
+	case typeChoice:
+		return validateChoice(d.Options, rawJSON)
 	case typeStringList:
 		var l []string
 		if err := json.Unmarshal([]byte(rawJSON), &l); err != nil {
@@ -500,6 +504,14 @@ func validate(key, rawJSON string) error {
 		}
 	default:
 		return fmt.Errorf("%w: unknown descriptor type %q", ErrBadValue, d.Type)
+	}
+	return nil
+}
+
+func validateChoice(options []string, rawJSON string) error {
+	var s string
+	if err := json.Unmarshal([]byte(rawJSON), &s); err != nil || !slices.Contains(options, s) {
+		return fmt.Errorf("%w: expected one of %s", ErrBadValue, strings.Join(options, ", "))
 	}
 	return nil
 }

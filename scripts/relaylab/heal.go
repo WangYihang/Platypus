@@ -26,13 +26,11 @@ import (
 	"syscall"
 	"time"
 
-	"golang.org/x/sys/unix"
-
 	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
-// Experiment 3: 30 hosts in three networks, one behind the other.
+// Experiment 3: 30 hosts, or -hosts, in three networks, one behind the other.
 //
 //	net0: server, g1, g2      netA: g1, g2, a1…a10
 //	netB: a1, a2, b1…b10      netC: b1, b2, c1…c8
@@ -46,7 +44,7 @@ type host struct {
 	nets []string // of net0, netA, …
 }
 
-func healHosts() []host {
+func healHosts(small bool, n int) []host {
 	out := []host{{"g1", []string{"0", "a"}}, {"g2", []string{"0", "a"}}}
 	add := func(name string, n int, own, next string) {
 		for i := 1; i <= n; i++ {
@@ -57,16 +55,21 @@ func healHosts() []host {
 			out = append(out, h)
 		}
 	}
-	add("a", 10, "a", "b")
-	add("b", 10, "b", "c")
-	add("c", 8, "c", "")
+	if small {
+		add("a", 6, "a", "b")
+		add("b", 3, "b", "c")
+		add("c", 2, "c", "")
+		return out
+	}
+	add("a", n/3, "a", "b")
+	add("b", n/3, "b", "c")
+	add("c", n-2-n/3*2, "c", "")
 	return out
 }
 
 const (
 	pulse   = 200 * time.Millisecond
 	gapMost = 700 * time.Millisecond // a longer one is an outage
-	quiet   = 12 * time.Second       // without an outage: it has settled
 )
 
 // --- the server: who answers ----------------------------------------------
@@ -141,6 +144,10 @@ type heal struct {
 	hosts []host
 	procs map[string][]*exec.Cmd
 	addr  string // of the server
+	most  time.Duration
+	quiet time.Duration // without an outage: it has settled
+	long  time.Duration // how long a network or the server is away
+	bad   int           // cases that failed or took longer than most
 }
 
 func sh(format string, a ...any) error {
@@ -176,7 +183,7 @@ func (h *heal) up() error {
 }
 
 func (h *heal) join(name, net string, i int) error {
-	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add %s/24 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
+	return sh("ip link add h%s%s type veth peer name net%s netns h-%s; ip link set h%s%s master hbr%s up; ip -n h-%s addr add %s/16 dev net%s; ip -n h-%s link set net%s up; ip -n h-%s route add 239.0.0.0/8 dev net%s 2>/dev/null || true",
 		name, net, net, name, name, net, net, name, address(net, i), net, name, net, name, net)
 }
 
@@ -233,6 +240,13 @@ func (h *heal) kill(names ...string) {
 		for _, c := range h.procs[name] {
 			_ = c.Process.Signal(syscall.SIGKILL)
 		}
+	}
+	for _, name := range names { // its port has to be free for the next one
+		for _, c := range h.procs[name] {
+			for syscall.Kill(c.Process.Pid, 0) == nil {
+				time.Sleep(time.Millisecond)
+			}
+		}
 		delete(h.procs, name)
 	}
 }
@@ -279,7 +293,7 @@ func address(net string, i int) string {
 	if i > 0 {
 		i += 8
 	}
-	return fmt.Sprintf("10.50.%d.%d", strings.Index("0abc", net), i+1)
+	return fmt.Sprintf("10.%d.%d.%d", 50+strings.Index("0abc", net), i/250, i%250+1)
 }
 
 func (h *heal) state() map[string]pulseOf {
@@ -307,7 +321,7 @@ func (h *heal) settle(begin time.Time, want []string, most time.Duration) ([]tim
 		var missing []string
 		for _, w := range want {
 			p := st[w]
-			if now.Sub(p.Last) > gapMost+pulse || now.Sub(p.Since) < quiet || now.Sub(begin) < quiet {
+			if now.Sub(p.Last) > gapMost+pulse || now.Sub(p.Since) < h.quiet || now.Sub(begin) < h.quiet {
 				missing = append(missing, w)
 				continue
 			}
@@ -392,12 +406,12 @@ func healCases() []healCase {
 			h.cable(gone, "0", "down")
 			return time.Now(), h.names()
 		}, undo: func(h *heal) { h.cable(gone, "0", "up") }},
-		{name: "8 hosts killed, one of each pair", do: func(h *heal) (time.Time, []string) {
+		{name: "a quarter of the hosts killed, one of each pair", do: func(h *heal) (time.Time, []string) {
 			some = nil
 			for _, l := range []string{"g", "a", "b"} {
 				some = append(some, fmt.Sprint(l, 1+mrand.IntN(2)))
 			}
-			for len(some) < 8 {
+			for len(some) < min(8, len(h.hosts)/3) {
 				if n := h.hosts[mrand.IntN(len(h.hosts))].name; !slices.Contains(some, n) && !strings.HasSuffix(n, "1") && !strings.HasSuffix(n, "2") {
 					some = append(some, n)
 				}
@@ -409,17 +423,17 @@ func healCases() []healCase {
 				h.startHost(n)
 			}
 		}},
-		{name: "network split for 60 s, then joined", do: func(h *heal) (time.Time, []string) {
+		{name: "network split for a while, then joined", do: func(h *heal) (time.Time, []string) {
 			h.cable("a1", "b", "down")
 			h.cable("a2", "b", "down")
-			time.Sleep(time.Minute)
+			time.Sleep(h.long)
 			h.cable("a1", "b", "up")
 			h.cable("a2", "b", "up")
 			return time.Now(), h.names()
 		}},
-		{name: "server away for 60 s", do: func(h *heal) (time.Time, []string) {
+		{name: "server away for a while", do: func(h *heal) (time.Time, []string) {
 			h.kill("srv")
-			time.Sleep(time.Minute)
+			time.Sleep(h.long)
 			h.startServer()
 			return time.Now(), h.names()
 		}},
@@ -434,9 +448,10 @@ func liar(how string) healCase {
 		h.startHost("a3", "-lie", how)
 		time.Sleep(4 * time.Second)
 		// Whoever looks for a way now meets the lie.
-		h.kill("a4", "a5", "a6", "a1", "a7", "a8")
+		some := slices.DeleteFunc(h.names("a2", "a3", "a9", "a10"), func(n string) bool { return n[0] != 'a' })
+		h.kill(some...)
 		begin := time.Now()
-		for _, n := range []string{"a4", "a5", "a6", "a1", "a7", "a8"} {
+		for _, n := range some {
 			h.startHost(n)
 		}
 		return begin, h.names("a3")
@@ -445,12 +460,19 @@ func liar(how string) healCase {
 
 func runHeal(args []string) error {
 	fs := flag.NewFlagSet("heal", flag.ExitOnError)
-	h := &heal{hosts: healHosts(), procs: map[string][]*exec.Cmd{}}
+	h := &heal{procs: map[string][]*exec.Cmd{}}
 	fs.StringVar(&h.dir, "dir", "", "an empty directory")
 	fs.StringVar(&h.other, "other", "", "a program that finds the ways in place of relaylab node: -id, -peers, and for the server -hosts and -state")
 	runs := fs.Int("runs", 5, "")
+	many := fs.Int("hosts", 30, "12 or more; for hundreds the kernel needs room, see net.ipv4.neigh.default.gc_thresh3")
+	small := fs.Bool("small", false, "13 hosts and not 30, for CI")
+	most := fs.Duration("most", 0, "fail if a repair takes longer; 0 only measures")
 	only := fs.String("only", "", "cases with this in their name")
 	_ = fs.Parse(args)
+	h.hosts, h.most, h.quiet, h.long = healHosts(*small, *many), *most, 12*time.Second, time.Minute
+	if *small { // and no liars: they are tested in memory
+		h.quiet, h.long = 6*time.Second, 12*time.Second
+	}
 	h.addr = "10.50.0.1:9443"
 	h.down()
 	defer h.down()
@@ -467,16 +489,19 @@ func runHeal(args []string) error {
 	if err != nil {
 		return errors.New("the first start failed")
 	}
+	cases := slices.DeleteFunc(healCases(), func(c healCase) bool {
+		return !strings.Contains(c.name, *only) || c.own && h.other != "" || *small && strings.Contains(c.name, "lies")
+	})
 	for run := range *runs {
-		for _, c := range healCases() {
-			if !strings.Contains(c.name, *only) || c.own && h.other != "" {
-				continue
-			}
+		for _, c := range cases {
 			h.try(run+1, c)
 		}
 	}
 	if h.other == "" {
 		h.tryForeign()
+	}
+	if h.bad > 0 {
+		return fmt.Errorf("%d cases failed or took more than %s", h.bad, h.most)
 	}
 	return nil
 }
@@ -487,6 +512,13 @@ func (h *heal) try(run int, c healCase) {
 	begin, want := c.do(h)
 	took, err := h.settle(begin, want, 2*time.Minute)
 	report(fmt.Sprintf("run %d: %s", run, c.name), took, err)
+	most := h.most
+	if strings.HasPrefix(c.name, "server") {
+		most += 20 * time.Second // hosts wait so long at most, by chance, before they try again
+	}
+	if err != nil || len(took) > 0 && h.most > 0 && took[len(took)-1] > most {
+		h.bad++
+	}
 	if c.name[0] != 'a' && c.name[0] != 's' {
 		fmt.Printf("        links made meanwhile: %d\n", h.links()-links)
 	}
@@ -504,12 +536,17 @@ func (h *heal) tryForeign() {
 	foreign.dir = filepath.Join(h.dir, "foreign")
 	must(os.MkdirAll(foreign.dir, 0o700))
 	must(foreign.keys())
-	h.kill("c8")
+	last := h.hosts[len(h.hosts)-1].name
+	h.kill(last)
 	time.Sleep(time.Second)
 	self, _ := os.Executable()
-	h.start("c8", self, "node", "-id", "c8", "-server", h.addr, "-keys", foreign.dir, "-state", filepath.Join(h.dir, "c8.peers"))
-	time.Sleep(30 * time.Second)
-	fmt.Printf("a host of another project: online %v\n", time.Since(h.state()["c8"].Last) < 25*time.Second)
+	h.start(last, self, "node", "-id", last, "-server", h.addr, "-keys", foreign.dir, "-state", filepath.Join(h.dir, last+".peers"))
+	time.Sleep(h.quiet + 10*time.Second)
+	online := time.Since(h.state()[last].Last) < h.quiet
+	fmt.Println("a host of another project: online", online)
+	if online {
+		h.bad++
+	}
 }
 
 func (h *heal) links() int {
@@ -537,17 +574,4 @@ func report(name string, took []time.Duration, err error) {
 		fmt.Print("  FAILED: ", err)
 	}
 	fmt.Println()
-}
-
-// multicastFrom sends what c multicasts out of the interface with address ip.
-func multicastFrom(c *net.UDPConn, ip net.IP) error {
-	raw, err := c.SyscallConn()
-	if err != nil {
-		return err
-	}
-	var set error
-	err = raw.Control(func(fd uintptr) {
-		set = unix.SetsockoptInet4Addr(int(fd), unix.IPPROTO_IP, unix.IP_MULTICAST_IF, [4]byte(ip.To4()))
-	})
-	return errors.Join(err, set)
 }

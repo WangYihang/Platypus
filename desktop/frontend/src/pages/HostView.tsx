@@ -16,7 +16,7 @@ import { type Host, getHost, getHostSysInfo, listHostSessions, listProjectActivi
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
 import { qk } from "@/lib/queryKeys";
-import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
+import { clockTime, hostOnline, hostPending } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 
 import { ApproveButton, PendingConflict, Reinstalled, RejectButton } from "./fleet/HostConflict";
@@ -200,6 +200,7 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
                                 host={host}
                                 disabled={rejectMu.isPending}
                                 approving={approveMu.isPending}
+                                opensReplaced
                                 onApprove={() => approveMu.mutate({ hid: host.id, reason: "" })}
                             />
                             <RejectButton
@@ -244,7 +245,7 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
         <>
             {notes}
             <Stopped host={host} />
-            <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />
+            <StateView state="offline" lastSeen={host.last_seen_at} dataFrom={clockTime(host.last_seen_at)} />
         </>
     );
 }

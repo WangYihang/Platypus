@@ -7,6 +7,154 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (ui) The menu behind your initials links to the documentation, the website, GitHub
+  and the form to report a problem. **Admin** is there as well, for those who may open it.
+- (ui, server) The projects page names the server and has **New project**, and each project
+  shows how many hosts it has and how many are online. The list of projects of the API has
+  them as `host_count` and `online_count`, where you have `hosts:read`.
+
+### Changed
+
+- (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
+  *Manage all…* in the server switcher, on a phone from the menu behind your initials.
+  A click on a server there opens its projects.
+- (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
+  your initials.
+- (security) **The activity log keeps complete commands**, up to 64 KiB each,
+  and shows them to those with `inventory:history`: operators and admins. It
+  kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone
+  else still sees, now with a sign when arguments are left out. The new field is
+  `full_command`, also the last column of a CSV export. The search finds what is only in a
+  complete command for the same people. Commands from before the upgrade stay
+  short. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log).
+- (security) Resumable jobs and schedules that run a command show it to those
+  without `inventory:history` as the activity log does, and without the values of its
+  environment variables. They showed all of it to everyone with `hosts:read`.
+- (server) The entry of an export of the activity log no longer has what was
+  searched for if the search went through complete commands, only that there was a
+  search.
+
+### Fixed
+
+- (server) **A server restored from an older copy takes its hosts back.** It refused
+  every host whose agent had renewed its certificate since the copy was made (about every
+  60 days), so the agent had to be installed again. Hosts that were added after the
+  copy still need that.
+- (server) New names of users, projects, roles and access tokens have 255 characters at
+  most, with a clear message. Very long ones were an internal error on PostgreSQL.
+- (server) An install link whose download failed no longer leaves an enrollment
+  token that nobody has.
+- (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
+  and a NUL character in a request no longer end in an internal error.
+- (agents) **Windows**: junctions and folders with a volume open in *Files*, and
+  the loopback interface no longer has an MTU of 18446744073709551615.
+- (inventory) **Windows**: *File integrity* is no longer collected there. It gave
+  a warning for each of the paths of Linux.
+- (web) The notice of an offline host goes on counting how long ago it was seen.
+- (web) The badge "Weak identity" is now "No machine ID", and says what that means.
+
+### Added (v2.1.0)
+
+- (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
+  for hosts, commands, files, terminals and alerts, and every other operation
+  of the API behind `client.API()`. See its
+  [README](sdk/go/README.md) (#627).
+- (sdk) A [TypeScript client](sdk/typescript/README.md) for Node.js, with the
+  same 21 calls and every operation of the API. It takes the certificate
+  authority of a server. It comes to npm as `platypus-client` with v2.1.0 (#627).
+- (sdk) **A terminal for programs** in Python and TypeScript too:
+  `host.terminal(80, 24)` with write, read, resize, close and the exit code.
+  TypeScript has an example with xterm.js (#627).
+- (files) **A download goes on after a broken connection** as the same
+  transfer, when a request has the `X-Transfer-Id` of its first answer and
+  `Range: bytes=N-`. If the file changed or the transfer was canceled, it is a
+  409. The Go client does this by itself. See
+  [downloads that go on](docs/transfers.md#downloads-that-go-on) (#627).
+- (cli) **`platypus-cli login`** signs in once, with a code from *Account →
+  Command line*, and keeps the access token in the key store of the computer.
+  After that there are commands for hosts, alerts, problems and projects, with
+  `--json` for scripts and exit codes that say what went wrong, several
+  profiles, and completion for bash, zsh, fish and PowerShell. `forward` and
+  `plugin install` use the sign-in too and take a project by name (#628).
+- (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
+  with a tag or on all, and `task` lists, follows, cancels and repeats what runs
+  on many (#629).
+- (api, agents, cli) **The output of a command byte by byte**, with `raw` in the
+  `exec` call and `platypus-cli exec --raw`. Before, a byte that is no text was
+  lost. It needs an agent of this version; an older one is refused before the
+  command runs (#629).
+- (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
+  ends with its exit code (#629).
+- (cli) **`platypus-cli cp`** copies files and directories to a host, and from
+  hosts to your computer. It replaces a file only with `--force` (#629).
+- (cli, web, security) **A one-time code names the server it is for**, and
+  `platypus-cli login` and `forward` send it to no other: a server that only
+  looks like yours cannot get your access with it. The command and the code
+  have the address of the page that you opened. `forward` of an older
+  `platypus-cli` does not take the new codes, so use the version of your
+  server (#628).
+- (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
+  is a [guide](docs/command-line.md) (#627).
+- (tokens) **An access token can be limited to chosen projects.** It sees nothing
+  of the others and has no permission for the whole server. A token can also be
+  changed now, without a new secret. Both are under *Account → Tokens*, and in the
+  API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
+  /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
+  everywhere, as before. A limited token also gets no list of your sessions and
+  no counts over all projects from `GET /api/v1/info`. During a rolling update, a
+  server of the version before refuses limited tokens. See
+  [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
+- (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
+  the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single
+  permissions, and beside it stands what the token can do, or what your change
+  adds and removes. *JSON* shows the same as text to copy, paste and edit, with
+  each mistake in its line.
+- (tokens) **An access token can be limited to addresses**, such as
+  `203.0.113.0/24`, in the form and as `addresses` in its document. From anywhere
+  else it is refused with 403. Behind a proxy, set `--trusted-proxy` first, or the
+  server sees only the address of the proxy. The list of tokens now shows
+  the address of the last use. During a rolling update, a server of the version
+  before refuses tokens with addresses. New addresses end what the token has open
+  from elsewhere, and a try from elsewhere is in the activity log as
+  `pat.wrong_address`.
+- (tokens) **The page of a token says when it last used each permission** and
+  which ones it lacked, and takes off those it never used. In the API it is
+  `permission_use` in `GET /api/v1/account/pat/{id}` (#626).
+- (tokens) **A token can get a new secret.** The old one works for another 24
+  hours, for up to 7 days or not at all, and can be ended at any time. The
+  token can get a new end with it. During a rolling update, a server of the
+  version before refuses the old one. Tokens that end within two weeks are
+  marked (#626).
+- (web) The pages of a role and a token ask before you leave them with changes,
+  or with a new secret on the screen.
+- (tokens, web) **Templates for a new token, and a link that fills in the form.**
+  *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
+  link to the form with the permissions ticked; the link never chooses
+  projects or permissions for the whole server and creates nothing, and the page says that a link filled it in. See
+  [a link that fills in the form](docs/api.md#a-link-that-fills-in-the-form).
+- (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
+  /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
+  a document and what it would change, and `GET /api/v1/access/schema.json` helps an
+  editor. The activity log now names the permissions that a change adds and
+  removes.
+- (sign-in) **A second factor** (#610): signing in can take a code of an
+  authenticator app besides the password. Ten recovery codes help when the
+  phone is gone, then an administrator. The setting `auth.require_second_factor`
+  asks nobody (the default), administrators or everybody for it. Access tokens
+  work as before, but cannot remove a second factor or change that setting
+  (403, `session_required`). For a user who has one, `POST /auth/login` without `code`
+  answers the new `second_factor_required`; an older desktop app then says that
+  the password is wrong, so upgrade it first. See
+  [hardening](docs/hardening.md#a-second-factor).
+- (agents, inventory, alerts) **Hosts on one machine are recognised by its hardware**
+  (#634): agents report the UUID in the firmware and the serial number when they
+  enroll and connect. A host whose system was installed again can replace the old one,
+  also while it waits for approval. A clone on other hardware is not taken
+  for it any more. It is only a hint: approval stays as it is, and a person decides.
+  A host that moves to another machine gets an entry in the timeline, and there is an
+  alert rule for it, off by default. Seeing and searching the values takes
+  `inventory:secrets`. See
+  [how a machine is recognised](docs/agent-link.md#how-a-machine-is-recognised).
 - (server) **Back up and restore the server with one command** (#620):
   `platypus-server backup` writes the database, the files and the keys into one
   file while the server runs, and `platypus-server restore` checks it and puts it back.
@@ -36,6 +184,63 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a day** for the list of releases; it sends nothing about itself. The setting
   `updates.notice` or `--release-url off` switches it off. See
   [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
+- (cli) **`platypus-cli forward --vpn 10.0.5.0/24`** opens a network of a host under
+  its own addresses, as with a VPN (#596). TCP only, without the names of that
+  network. It needs root or administrator rights to start. The server and the
+  agents need no upgrade; permission, switches, targets and limits are those of
+  port forwarding. Tried on Linux; on macOS and Windows not yet. See
+  [a whole network, as with a VPN](docs/port-forwarding.md#a-whole-network-as-with-a-vpn).
+
+- (agents) **Hosts behind other hosts** (#595): a host that does not reach the
+  server connects through another host of its project that does, and changes to the
+  next one if that fails. New hosts can be installed that way too. Off by default: an
+  administrator switches it on for the server, and then for a project. A host that is
+  started with `--no-relay` never connects others. A new alert rule, off by default,
+  tells of hosts that are connected through another. See
+  [Hosts behind other hosts](docs/hosts-behind-hosts.md).
+- (hosts) **Reachability** (#606): *Reachability* on a host, or *Check a connection…* for
+  selected hosts, says whether they reach one address and port: what the name leads
+  to, open, refused or no answer, the time, and with TLS the certificate and when it ends.
+  Needs `hosts:exec` and is recorded. New in the API: `POST
+  /projects/{pid}/agents/bulk/connect` and the task kind `connect_check`. Agents have to be
+  upgraded. See [Check a connection](docs/hosts.md#check-a-connection).
+- (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
+  plugin cannot change, each shown before it is installed, instead of a program with any
+  arguments. For Linux hosts, and agents of this release.
+- (plugins) A plugin that is not built in and has a method `report` can show what it
+  found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
+  to be upgraded.
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), an optional plugin: sites and
+  addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
+  and the share of 5xx answers of the last day. It changes nothing on the host.
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
+  against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
+  It stores no password and changes nothing.
+
+### Changed (v2.1.0)
+
+- (sdk) The Python client has 21 calls of its own, the same as the Go client:
+  `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
+  the results of a task as they come, and copies files of any size, which go on
+  after a broken connection. Every operation of the API is now a method of
+  `client.api`, no longer of `client`, and `wait_for_task` is gone: use
+  `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
+  v2.0.0 (#627).
+- (roles) **The slug of a new role has lowercase letters, digits and hyphens
+  only**, so that none looks like another one. Roles you have keep their slugs.
+- (api) **A request for a new token with a field the server does not know is
+  refused** with 400 and the names of the fields; they were ignored. Send only
+  those of the [API guide](docs/api.md). Without `scopes` a token still gets every
+  permission you have.
+
+### Fixed (v2.1.0)
+
+- (agents, api) **A command with much output** no longer ends in an error of the
+  plugin. The host sends the first 900 KiB of the output and 100 KiB of the
+  errors, and `stdout_truncated` or `stderr_truncated` says that there was more
+  (#629).
+- (roles) The description and other permissions of the built-in role *Admin* can be
+  changed. Every change was refused, as if it lost `admin:*`.
 
 ## v2.0.0-rc.3 (2026-12-24)
 
@@ -107,6 +312,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) An open host page shows the new version of the agent within seconds
   after an upgrade. It kept the old one, with "outdated", until it was loaded
   again.
+- (hosts) The notice on the page of an offline host goes on counting since when
+  it is offline. It stayed at, for example, "30s ago" beside a header that said
+  "1m 46s ago".
 - (terminal) What you type or paste right after opening a terminal arrives. The
   first characters were lost until the connection was there, more of them the
   farther away the server is, and the rest of the command ran.

@@ -97,13 +97,13 @@ test("a tunnel is opened with the code of the page and ended there", async ({ pa
     cli.stdout!.on("data", (chunk) => (said += chunk));
     cli.stderr!.on("data", (chunk) => (said += chunk));
     const exit = new Promise((ok) => cli!.once("exit", ok));
-    await expect.poll(() => said).toContain("Code from the web UI:");
+    await expect.poll(() => said).toContain("Code from the web UI of");
 
     await page.getByRole("button", { name: "Get a code" }).click();
     await expect(page.getByText(/^Works once, for \d+ more seconds/)).toBeVisible();
-    cli.stdin!.write(`${await page.getByTestId("tunnel-code").locator("code").innerText()}\n`);
+    cli.stdin!.write(`${await page.getByTestId("one-time-code").locator("code").innerText()}\n`);
     await expect(page.getByText("The tunnel is open.")).toBeVisible();
-    await expect(page.getByTestId("tunnel-code")).toHaveCount(0);
+    await expect(page.getByTestId("one-time-code")).toHaveCount(0);
 
     const proxy = /socks5h:\/\/\S+/.exec(said)![0];
     // Without --noproxy a NO_PROXY of the machine sends it past the tunnel.

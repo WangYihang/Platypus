@@ -40,7 +40,7 @@ describe("<Account> wrong current password (#531)", () => {
                 </Routes>
             </MemoryRouter>,
         );
-        await user.click(screen.getByRole("tab", { name: "Password" }));
+        await user.click(screen.getByRole("tab", { name: "Sign-in" }));
         await user.type(screen.getByLabelText("Current password"), "nope");
         await user.type(screen.getByLabelText("New password"), "new-password-1");
         await user.type(screen.getByLabelText("Confirm new password"), "new-password-1");

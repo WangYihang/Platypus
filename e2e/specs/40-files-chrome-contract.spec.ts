@@ -19,7 +19,7 @@ import { loginAsAdmin, openBaselineHost } from "../fixtures/auth";
 test.describe("host files chrome + right-click menu contract", () => {
     test.beforeEach(async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         // Not `tbody tr` .first(): 22-recording-playback runs earlier
         // and leaves behind host rows for agents it spawned and
         // killed, and those have no system plugins, so /fs/list 502s.

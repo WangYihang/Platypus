@@ -12,6 +12,60 @@ export interface AcceptFileGroupRequest {
     state_hash: string;
 }
 
+export interface AccessCheckJSON {
+    /**
+     * Added and Removed are the permissions that change, for a new role or
+     * token all of them.
+     */
+    added: string[];
+    /**
+     * AddressesAdded and AddressesRemoved are where a token may be used
+     * from, or "anywhere".
+     */
+    addresses_added: string[];
+    addresses_removed: string[];
+    /**
+     * Document is what would be saved, with files:* and the like written
+     * out; absent while there are problems.
+     */
+    document?: Record<string, unknown>;
+    problems: DocProblem[];
+    /** ProjectsAdded and ProjectsRemoved are slugs, or "all". */
+    projects_added: string[];
+    projects_removed: string[];
+    removed: string[];
+    /**
+     * SeenAddress is where this request came from, as the server sees it:
+     * behind a proxy that it does not trust, the address of the proxy.
+     */
+    seen_address: string;
+    /**
+     * SeenRange is what to allow for it: an IPv6 address changes within its
+     * network.
+     */
+    seen_range: string;
+    warnings: DocProblem[];
+}
+
+export interface AccessLevel {
+    change: string[];
+    kind: string;
+    view: string[];
+}
+
+export interface AccessLevelsJSON {
+    levels: AccessLevel[];
+    /** OneByOne are permissions that no level gives. */
+    one_by_one: string[];
+    /**
+     * Server are permissions for the whole server: only a global role
+     * gives them, and no token for chosen projects has them.
+     */
+    server: string[];
+    /** Unused permissions are in older roles and allow nothing. */
+    unused: string[];
+}
+
 export interface Account {
     /** AuthorizedKeys counts the account's keys that were kept. */
     authorized_keys: number;
@@ -39,7 +93,54 @@ export interface Account {
     warnings?: SshauditWarning[];
 }
 
+export interface AccountPATDetail {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
+    expires_at: string;
+    last_used_at?: string;
+    last_used_ip?: string;
+    /**
+     * MCPClient is the AI client that last connected with the token over
+     * MCP: absent for an ordinary token, "" for one made for an AI agent
+     * that has not connected yet.
+     */
+    mcp_client?: string;
+    name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
+    /**
+     * PermissionUse is how the token used its permissions; only in the
+     * answer of GET.
+     */
+    permission_use?: PermissionUseJSON;
+    projects?: string[];
+    revoked: boolean;
+    revoked_at?: string;
+    scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
+    token_id: string;
+}
+
 export interface AccountPATListItem {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     description?: string;
     expires_at: string;
@@ -52,9 +153,17 @@ export interface AccountPATListItem {
      */
     mcp_client?: string;
     name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -95,6 +204,12 @@ export interface ActivityView {
     duration_ms?: number;
     error?: string;
     first_at: string;
+    /**
+     * FullCommand is the complete command when Meta has it shortened, up to
+     * 64 KiB. Without inventory:history FullCommandHidden is set instead.
+     */
+    full_command?: string;
+    full_command_hidden?: boolean;
     id: number;
     last_at: string;
     meta?: unknown;
@@ -322,7 +437,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -357,7 +472,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -378,7 +493,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -442,7 +557,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -1240,6 +1355,18 @@ export interface BootstrapRequest {
     username: string;
 }
 
+export interface BulkConnectRequest {
+    /** Address is one DNS name or one IP address, without a range. */
+    address: string;
+    agent_ids: string[];
+    max_concurrency?: number;
+    port: number;
+    /** Selector is how the caller chose agent_ids, for the activity log. */
+    selector?: string;
+    /** TLS also does a TLS handshake and reads the certificate. */
+    tls?: boolean;
+}
+
 export interface BulkExecRequest {
     agent_ids: string[];
     args?: string[];
@@ -1454,11 +1581,14 @@ export interface BulkTaskHostResponse {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
      */
     code?: string;
+    /** Connection is what a connection check found. */
+    connection?: ConnectionCheck;
     error?: string;
     /**
      * ExitCode and Output are those of a host that ran a command: its exit
@@ -1498,11 +1628,14 @@ export interface BulkTaskHostView {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
      */
     code?: string;
+    /** Connection is what a connection check found. */
+    connection?: ConnectionCheck;
     error?: string;
     /**
      * ExitCode and Output are those of a host that ran a command: its exit
@@ -1576,13 +1709,14 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade";
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade";
     max_concurrency: number;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
      * command: command, args, cwd, timeout_ms and env_names (the names
-     * of its environment variables; their values are not kept). For an
+     * of its environment variables; their values are not kept). For a
+     * connection check: address, port and tls. For an
      * agent upgrade: target_version and channel. For a plugin install or
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
@@ -1621,7 +1755,7 @@ export interface CaResponse {
     serial_counter: number;
 }
 
-export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen";
+export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "commands" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen";
 
 export interface CapabilityScope {
     commands?: string[];
@@ -1673,6 +1807,37 @@ export interface ChangedFile {
     path: string;
 }
 
+export interface CheckedAddress {
+    address: string;
+    /** What the operating system says to unreachable. */
+    detail?: string;
+    ms: number;
+    result: "open" | "connection_refused" | "timeout" | "unreachable";
+}
+
+export interface CheckedCertificate {
+    issuer: string;
+    more_names?: number;
+    /** The names and addresses it is for, at most 20. */
+    names?: string[];
+    not_after_unix: number;
+    not_before_unix: number;
+    /** By the clock and the certificate authorities of the host. */
+    problems?: ("expired" | "not_yet_valid" | "wrong_name" | "untrusted")[];
+    subject: string;
+}
+
+export interface CheckedTLS {
+    address: string;
+    /** Can be there although the handshake failed. */
+    certificate?: CheckedCertificate;
+    detail?: string;
+    /** Absent when the handshake was done. */
+    error?: "not_tls" | "closed" | "timeout" | "failed";
+    ms: number;
+    version?: string;
+}
+
 export interface ClientFile {
     gid?: number;
     hosts: number;
@@ -1701,7 +1866,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -1813,6 +1978,20 @@ export interface Config {
     sshd: SSHD;
     truncated: boolean;
     warnings: SshauditWarning[] | null;
+}
+
+export interface ConnectionCheck {
+    /** What the name leads to, each address with its result. */
+    addresses: CheckedAddress[];
+    lookup_detail?: string;
+    /** LookupError is why the name led to no address. */
+    lookup_error?: "name_not_found" | "name_lookup_failed";
+    /** Time to look the name up, 0 for an IP address. */
+    lookup_ms: number;
+    /** Addresses of the name that were not tried because there are too many. */
+    more_addresses?: number;
+    /** Only when TLS was asked for and a port is open. */
+    tls?: CheckedTLS;
 }
 
 export interface Container {
@@ -2175,6 +2354,20 @@ export interface DispatchV2Request {
     timeout?: number;
 }
 
+export interface DocProblem {
+    /** Code says what, for programs; Value is what it is about. */
+    code: string;
+    /** Line is the line in the text, from 1; 0 if it has none. */
+    line?: number;
+    /** Message says it in English. */
+    message: string;
+    /** Path is where, as a JSON pointer: /permissions/3. */
+    path: string;
+    /** Suggestion is what was probably meant. */
+    suggestion?: string;
+    value?: string;
+}
+
 export interface Effective {
     settings: EffectiveSetting[] | null;
     /**
@@ -2302,12 +2495,46 @@ export interface ErrorJSON {
     error: string;
 }
 
+export interface ExchangeCLICodeRequest {
+    code: string;
+}
+
+export interface ExchangeCLICodeResponse {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: it works in every project of its owner; else only in
+     * Projects, by their slugs.
+     */
+    all_projects: boolean;
+    created_at: string;
+    expires_at: string;
+    name: string;
+    /** OldSecret is there after a new secret, while the one before works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
+    scopes: string[];
+    /** pat_<id>.<secret> */
+    token: string;
+    token_id: string;
+    username: string;
+}
+
 export interface ExecResponse {
     /** Error says why the command could not be started, else "". */
     error: string;
     exit_code: number;
     stderr: string;
+    stderr_base64?: string;
+    stderr_truncated?: boolean;
     stdout: string;
+    /** StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw. */
+    stdout_base64?: string;
+    /**
+     * The end of the output is missing: a host sends at most 900 KiB of stdout and
+     * 100 KiB of stderr.
+     */
+    stdout_truncated?: boolean;
 }
 
 export interface ExpectProblemRequest {
@@ -2933,7 +3160,14 @@ export interface HostFacet {
 
 export interface HostFacets {
     machine_type: HostFacet[];
+    /**
+     * Machines is how many machines the hosts run on, as far as they are known
+     * by their hardware; a container counts for none. SharedMachine is how many
+     * hosts are on a machine that has several.
+     */
+    machines: number;
     os: HostFacet[];
+    shared_machine: number;
     status: HostFacet[];
     tag: HostFacet[];
 }
@@ -3046,6 +3280,15 @@ export interface HostLogsResponse {
     forwarding: HostLogForwarding;
 }
 
+export interface HostMachineView {
+    /** Clone: the machine id is that of a host on another machine. */
+    clone?: boolean;
+    hardware_id?: string;
+    hidden?: boolean;
+    missing?: "container" | "no_permission" | "none" | "not_reported";
+    serial_number?: string;
+}
+
 export interface HostMetrics {
     host_id: string;
     oom_kills: OomKill[];
@@ -3111,6 +3354,11 @@ export interface HostPlacesResult {
     /** Places have the most hosts first. */
     places: HostPlace[];
     unknown: HostCount;
+}
+
+export interface HostRelayRequest {
+    /** Never: the host carries nobody. */
+    never: boolean;
 }
 
 export interface HostReport {
@@ -3197,11 +3445,11 @@ export interface HostResponse {
     build_date?: string;
     build_version?: string;
     chassis_type?: string;
-    conflict_field?: "machine_id" | "fingerprint";
+    conflict_field?: "machine_id" | "fingerprint" | "hardware_id" | "serial_number";
     /**
      * Identity conflict: set on a host whose agent reported the machine
-     * id or fingerprint (conflict_field) of another host
-     * (conflict_host_id) bound to a different agent. Approve makes it a
+     * id, fingerprint, hardware ID or serial number (conflict_field) of
+     * another host (conflict_host_id) bound to a different agent. Approve makes it a
      * new host; POST .../replace lets it take that host over. A host
      * that is approved already has it only while the other is offline.
      */
@@ -3240,6 +3488,11 @@ export interface HostResponse {
      * most about two minutes old.
      */
     latency_ms?: number;
+    /**
+     * Machine is what tells the machine that the host runs on. Single host
+     * only, not in the list.
+     */
+    machine?: HostMachineView;
     machine_id?: string;
     /**
      * MachineIDHolder is the host that has the machine id which the agent of
@@ -3814,6 +4067,14 @@ export interface InstallSystemRequest {
     version: string;
 }
 
+export interface InstallThroughHost {
+    /** host:port, to be reached from the new host */
+    address: string;
+    command: string;
+    host_id: string;
+    hostname: string;
+}
+
 export interface InstallTrustResponse {
     server_key: string;
     tls_ca_pem?: string;
@@ -3831,6 +4092,8 @@ export interface InstalledPlugin {
     granted_capabilities: string[];
     id: string;
     install_unix: number;
+    /** Methods are those of the manifest; absent from older agents. */
+    methods?: string[];
     name: string;
     publisher_key_id: string;
     /**
@@ -4021,13 +4284,35 @@ export interface IssueAccountPATRequest {
 }
 
 export interface IssueAccountPATResponse {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: it works in every project of its owner; else only in
+     * Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     expires_at: string;
     name: string;
+    /** OldSecret is there after a new secret, while the one before works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
     scopes: string[];
     /** pat_<id>.<secret> */
     token: string;
     token_id: string;
+}
+
+export interface IssueCLICodeRequest {
+    /** Name is that of the token, for example "platypus-cli on laptop". */
+    name: string;
+    scopes?: string[];
+    ttl_seconds?: number;
+}
+
+export interface IssueCLICodeResponse {
+    code: string;
+    expires_at: string;
 }
 
 export interface IssueEnrollmentTokenRequest {
@@ -4130,6 +4415,17 @@ export interface IssueInstallResponse {
     server_endpoint: string;
     target_arch?: string;
     target_os?: string;
+    /**
+     * ThroughExpiresAt is when the link expires, an hour after it was made at
+     * the latest.
+     */
+    through_expires_at?: string;
+    /**
+     * ThroughHosts are for a host that does not reach the server itself:
+     * one command for each address of a host that carries others. Empty
+     * where that is off, and for Windows.
+     */
+    through_hosts?: InstallThroughHost[];
     uses: number;
 }
 
@@ -4253,6 +4549,11 @@ export interface ListenerOwner {
 }
 
 export interface LoginRequest {
+    /**
+     * Code is of the second factor, if the user has one: the six digits of the
+     * app, or a recovery code.
+     */
+    code?: string;
     password: string;
     username: string;
 }
@@ -4260,15 +4561,40 @@ export interface LoginRequest {
 export interface LoginResponse {
     expires_at: string;
     idle_expires_at: string;
+    /**
+     * MustSetUpSecondFactor: this session can only set up a second factor and
+     * sign out.
+     */
+    must_set_up_second_factor?: boolean;
+    /** RecoveryCodesLeft is set after signing in with a recovery code. */
+    recovery_codes_left?: number;
     session_token: string;
     token_id: string;
     user?: UserBody;
+    /** WrongCodes were given since the last sign-in with a right one. */
+    wrong_codes?: number;
 }
 
 export interface MachineAddress {
     address: string;
     first_seen_unix: number;
     last_seen_unix: number;
+}
+
+export interface MachineHardware {
+    /**
+     * Why uuid and serial are empty: "container" (the values would be those of
+     * the machine below), "no_permission" or "none".
+     */
+    missing?: string;
+    model?: string;
+    serial?: string;
+    /** SMBIOS UUID, or the IOPlatformUUID of a Mac. */
+    uuid?: string;
+    /** The vendor and model that the serial number belongs to. */
+    vendor?: string;
+    /** The agent sees that this is a virtual machine. */
+    virtual?: boolean;
 }
 
 export interface MarkNetworkMachineRequest {
@@ -4504,6 +4830,25 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewSecondFactor {
+    secret: string;
+    /** URI is what the QR code holds. */
+    uri: string;
+}
+
+export interface NewSecretRequest {
+    /**
+     * ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+     * it the end stays.
+     */
+    expires_in_days?: number;
+    /**
+     * OldSecretSeconds is how long the secret of now works on: 86400 without
+     * it, 604800 at most, 0 to end it at once.
+     */
+    old_secret_seconds?: number;
+}
+
 export interface NewVersionJSON {
     /** Security: this server has a known security problem that is fixed. */
     security: boolean;
@@ -4521,6 +4866,13 @@ export interface Node {
     cpus?: string;
     id: number;
     total_bytes?: number;
+}
+
+export interface OldSecretJSON {
+    /** LastUsedAt is when it was last used since there is a new one. */
+    last_used_at?: string;
+    /** it works until then */
+    until: string;
 }
 
 export interface OomKill {
@@ -4676,6 +5028,28 @@ export interface PermissionDTO {
     description: string;
     resource: string;
     slug: string;
+}
+
+export interface PermissionUseItem {
+    permission: string;
+    /** Refused is how many calls failed for that. */
+    refused: number;
+    /**
+     * RefusedAt is when a call last failed because this permission was
+     * missing, in the token or in the role of its owner.
+     */
+    refused_at?: string;
+    used_at?: string;
+}
+
+export interface PermissionUseJSON {
+    /** Permissions has those that were used or refused since then. */
+    permissions: PermissionUseItem[];
+    /**
+     * Since is from when on this is known: nothing says what the token did
+     * before.
+     */
+    since: string;
 }
 
 export interface PluginCompatJSON {
@@ -5021,6 +5395,14 @@ export interface Problems {
     problems: Problem[];
 }
 
+export interface ProblemsJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    problems?: DocProblem[];
+}
+
 export interface ProcessInfo {
     cmdline?: string;
     cpu_percent?: number;
@@ -5062,6 +5444,12 @@ export interface ProjectResponse {
     ai_summaries_enabled: boolean;
     created_at: string;
     created_by: string;
+    /**
+     * HostCount and OnlineCount are the project's approved hosts and those of
+     * them online. Only in the list of projects, and only where the caller
+     * has hosts:read.
+     */
+    host_count?: number;
     id: string;
     /**
      * LogForwardLevel is the minimum level of agent and plugin log
@@ -5070,6 +5458,7 @@ export interface ProjectResponse {
      */
     log_forward_level: "off" | "error" | "warn" | "info" | "debug";
     name: string;
+    online_count?: number;
     /**
      * SignsServerCertificate is true for the project whose CA signs the
      * server's own TLS certificate. It cannot be deleted.
@@ -5179,6 +5568,10 @@ export interface RecordingView {
     username?: string;
 }
 
+export interface RecoveryCodes {
+    recovery_codes: string[];
+}
+
 export type Redaction = "none" | "policy" | "all";
 
 export interface RefreshHistoryResult {
@@ -5188,6 +5581,20 @@ export interface RefreshHistoryResult {
      * denied (#512). Also in the status's warnings.
      */
     warnings?: string[];
+}
+
+export interface RelayPolicy {
+    enabled: boolean;
+    /** NeverHosts are the ids of the hosts marked to carry nobody. */
+    never_hosts: string[];
+    /** RefusingHosts are those whose agent was started with --no-relay. */
+    refusing_hosts: string[];
+    /** ServerEnabled is the switch of the server. */
+    server_enabled: boolean;
+}
+
+export interface RelayPolicyRequest {
+    enabled: boolean;
 }
 
 export interface Remote {
@@ -5627,6 +6034,19 @@ export interface RoleDTO {
     updated_at: string;
 }
 
+export interface RoleDetail {
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
+    is_builtin: boolean;
+    is_global: boolean;
+    is_project: boolean;
+    name: string;
+    permissions?: string[];
+    slug: string;
+    updated_at: string;
+}
+
 export interface Runtime {
     /**
      * Message says why it could not be asked, or, with StatusOK, what it
@@ -5825,6 +6245,52 @@ export interface ScopeChangeJSON {
     version: string;
 }
 
+export interface SecondFactorCodeRequest {
+    /** Code of the app, or a recovery code. */
+    code: string;
+}
+
+export interface SecondFactorCount {
+    users: number;
+    /** Without have no second factor. */
+    without: number;
+}
+
+export interface SecondFactorCoverage {
+    administrators: SecondFactorCount;
+    everybody: SecondFactorCount;
+}
+
+export interface SecondFactorJSON {
+    /**
+     * ClockDifferenceSeconds is how far the phone is ahead, if the first code
+     * of a new app tells.
+     */
+    clock_difference_seconds?: number;
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    /** Methods are the ways the user has: totp, recovery_code. */
+    methods: string[];
+    /**
+     * Reason is missing, wrong, used (wait for the next code), locked
+     * (Retry-After) or new_code_wrong (the first code of a new app).
+     */
+    reason: "missing" | "wrong" | "used" | "locked" | "new_code_wrong";
+    /** ServerTime is to compare the clock of the phone with. */
+    server_time: string;
+}
+
+export interface SecondFactorStatus {
+    /** CreatedAt is when it was set up. */
+    created_at?: string;
+    enabled: boolean;
+    recovery_codes_left: number;
+    /** Required: the server asks for one, so it cannot be turned off. */
+    required: boolean;
+}
+
 export interface Sentence {
     code: string;
     values?: Record<string, string>;
@@ -5845,25 +6311,25 @@ export interface ServerInfoResponse {
     git_repo: string;
     /** Runtime stats — sampled per request. */
     goroutines: number;
-    host_count: number;
-    live_host_count: number;
-    live_session_count: number;
+    host_count?: number;
+    live_host_count?: number;
+    live_session_count?: number;
     mem_alloc_bytes: number;
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts.
+     * Counts over all projects, absent for a token for chosen projects.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
      * LiveSessionCount / TotalSessionCount and HostCount /
      * LiveHostCount.
      */
-    session_count: number;
+    session_count?: number;
     /** Process lifetime. */
     started_at: string;
     started_at_unix: number;
-    total_session_count: number;
+    total_session_count?: number;
     /** Build metadata. */
     version: string;
 }
@@ -5995,6 +6461,16 @@ export interface SetInventoryPolicyRequest {
     redact_patterns?: string[];
 }
 
+export interface SetSecondFactorRequest {
+    /** Code is what the new app shows. */
+    code: string;
+    /** CurrentCode, of the old app or a recovery code, is needed for another app. */
+    current_code?: string;
+    /** Password is needed for the first app. */
+    password?: string;
+    secret: string;
+}
+
 export interface SettingDescriptor {
     db?: unknown;
     default: unknown;
@@ -6002,10 +6478,12 @@ export interface SettingDescriptor {
     effective: unknown;
     key: string;
     label: string;
+    /** Options are the values of a choice. */
+    options?: string[];
     section: string;
     /** "db" | "yaml" | "default" */
     source: "default" | "yaml" | "db";
-    type: "duration_seconds" | "bool" | "string" | "int" | "string_list";
+    type: "duration_seconds" | "bool" | "string" | "int" | "string_list" | "choice";
     yaml?: unknown;
 }
 
@@ -6156,6 +6634,8 @@ export interface SysInfoResponse {
      * nvidia-smi when it's on PATH.
      */
     gpus?: GPUInfo[];
+    /** What tells the machine below the system. Set by the agent itself. */
+    hardware?: MachineHardware;
     hostname?: string;
     interfaces?: NetworkInterface[];
     kernel_version?: string;
@@ -6370,6 +6850,7 @@ export interface Tool {
 export interface TopologyLink {
     a: string;
     b: string;
+    /** RTTNs is from B to the server and back, also if A is a host between. */
     rtt_ns?: number;
     up: boolean;
 }
@@ -6798,6 +7279,8 @@ export interface UserListing {
     /** Those the caller can see. */
     projects: UserProject[];
     role: string;
+    /** SecondFactor says whether signing in takes a code too. */
+    second_factor: boolean;
     username: string;
 }
 
@@ -6824,6 +7307,8 @@ export interface V2RPCExecBody {
     command: string;
     cwd?: string;
     env?: Record<string, string>;
+    /** Raw asks for the output byte by byte, in stdout_base64 and stderr_base64. */
+    raw?: boolean;
     timeout_ms?: number;
 }
 

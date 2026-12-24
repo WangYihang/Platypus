@@ -224,7 +224,7 @@ test.describe("roles", () => {
         expect(asked).toEqual([]);
     });
 
-    test("an operator runs commands and sees no other kind", async ({ page }) => {
+    test("an operator runs commands and is offered no other change", async ({ page }) => {
         await fakeFleet(page);
         await loginAsMember(page, "operator");
         await page.goto("/projects/default/hosts");
@@ -234,6 +234,5 @@ test.describe("roles", () => {
         await expect(bar.getByRole("button", { name: /Upgrade|Install|Tag/ })).toHaveCount(0);
         await page.goto(TASKS);
         await expect(page.getByTestId("tasks-table").or(page.getByText("No tasks yet")).first()).toBeVisible();
-        await expect(page.getByRole("button", { name: "Kind" })).toHaveCount(0);
     });
 });

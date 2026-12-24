@@ -23,6 +23,10 @@ type Project struct {
 	Name      string    `json:"name"`
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
+	// Approved hosts, and those of them online. Absent for a project whose
+	// hosts the caller may not read.
+	HostCount   *int `json:"host_count,omitempty"`
+	OnlineCount *int `json:"online_count,omitempty"`
 	// Row is the storage row, for adapters that render more fields.
 	Row *storage.Project `json:"-"`
 }
@@ -45,7 +49,7 @@ func (s *Service) registerProjects() {
 }
 
 func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRequest) (*ListProjectsResult, error) {
-	rows, err := s.db.Projects().ListForUser(ctx, c.Caller.UserID, c.Caller.Role)
+	rows, err := s.authz.Projects(ctx, &c.Caller.Principal)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list projects", Err: err}
 	}
@@ -53,9 +57,21 @@ func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRe
 	if err != nil {
 		return nil, err
 	}
+	readable, err := s.authz.VisibleProjects(ctx, &c.Caller.Principal, authz.HostsRead)
+	if err != nil {
+		return nil, fromAuthz(err)
+	}
+	counts, err := s.db.Hosts().CountByProject(ctx, readable, time.Now().Add(-HostOnlineWindow))
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count hosts", Err: err}
+	}
 	out := &ListProjectsResult{Projects: make([]Project, 0, len(pageRows)), NextCursor: next, Total: len(rows)}
 	for _, p := range pageRows {
-		out.Projects = append(out.Projects, Project{ID: p.ID, Name: p.Name, Slug: p.Slug, CreatedAt: p.CreatedAt, Row: p})
+		view := Project{ID: p.ID, Name: p.Name, Slug: p.Slug, CreatedAt: p.CreatedAt, Row: p}
+		if n, ok := counts[p.ID]; ok {
+			view.HostCount, view.OnlineCount = &n.Hosts, &n.Online
+		}
+		out.Projects = append(out.Projects, view)
 	}
 	return out, nil
 }

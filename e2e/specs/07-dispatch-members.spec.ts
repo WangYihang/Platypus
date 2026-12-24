@@ -7,7 +7,7 @@ import { loginAsAdmin } from "../fixtures/auth";
 test.describe("members", () => {
     test("members page renders the empty-state explainer", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Settings$/ }).click();
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page).toHaveURL(/\/projects\/default\/settings\/members$/);
