@@ -1,13 +1,15 @@
 # Remote desktop in the browser (#645)
 
-**Status: trial done, not decided.** Can the desktop that a host already has
+**Status: decided, to be built for v2.2.0:** VNC and RDP, recorded, with a
+player. The trial asked: can the desktop that a host already has
 (RDP on Windows, VNC on Linux and macOS) be opened in the web UI, with open
-source clients and through the agent's connection? The prototype is in the
-commits before this one and is not to be merged.
+source clients and through the agent's connection? Its prototype is in the
+history of this branch and is not to be merged.
 
 **Result: yes.** Server and agent add no delay that could be measured. VNC is
 ready to be built. RDP works too, but has **not been tried with a real
-Windows**, and with today's client the server gets to see the RDP password.
+Windows**, and with today's client the server gets to see the RDP password. One
+recording format and one player serve both; tried, see [Recording](#recording).
 
 ![VNC, with Chinese from the text box](../screenshots/remote-desktop-vnc.webp)
 ![RDP with NLA](../screenshots/remote-desktop-rdp.webp)
@@ -35,8 +37,8 @@ commits since 2023 or longer). The npm package `guacamole-common-js` is not
 published by Apache.
 
 **Choice: noVNC and IronRDP.** guacd would be a second service to run and to
-patch, and holds every password. FreeRDP's web client is new; it would solve
-the password problem below, so look at it again before RDP is built.
+patch, and holds every password. FreeRDP's web client would keep the password
+from the server, but the recording as well: see [The RDP password](#the-rdp-password).
 
 ## What was measured
 
@@ -104,10 +106,7 @@ replicas, a slow line between browser and server.
   | RDP without NLA | the password, readable |
   | RDP **with NLA** | **also readable.** NLA protects it, but IronRDP sends it once more afterwards (Client Info), inside the TLS that the server ends |
 
-  Both were checked in the bytes. A way out: an option in IronRDP that leaves
-  it out after NLA (ours to propose or to build), or a client with TLS in the
-  browser. Whoever controls the server also controls the page that asks for the
-  password, so this protects against leaks, not against a taken-over server.
+  Both were checked in the bytes. What to do: [The RDP password](#the-rdp-password).
 - **The server could read the screen**, the keys and the clipboard, as with a
   terminal. Between browser, server and agent everything is encrypted.
 - **The desktop's certificate** (RDP) is not checked by the prototype. The
@@ -117,16 +116,10 @@ replicas, a slow line between browser and server.
   project, off at first, that the server enforces for VNC by dropping these
   messages; for RDP it would have to refuse the clipboard's channel. The screen
   itself can always be photographed.
-- **Recording** as with terminals: possible, as the bytes can be kept and
-  played with the same client. Light work (typing, listings, one window moved)
-  made 23 MB an hour with TigerVNC and 159 MB with xrdp; steady scrolling would
-  make about 27 GB. It would hold the RDP password and every key typed. Not in
-  the first version, and the page says that nothing is recorded.
 - **Activity log:** `desktop.open` (who, host, protocol, port) and
   `desktop.close` (duration, bytes each way, reason). Neither holds content.
 - **Ending it.** Taking away the role or the membership ended an open desktop
-  after 14 s, by the check of terminals (every 15 s). With the event that
-  tunnels use it is at once.
+  after 14 s, by the check of terminals (every 15 s). See [Ending at once](#ending-at-once).
 - An agent with `--no-forwarding` offers no desktop either.
 - WebAssembly in a `data:` URL needs `data:` in the `connect-src` of the
   content security policy; a file of its own avoids that.
@@ -147,34 +140,221 @@ any machine, with a right for this alone. For a day's work, and wherever the ser
 must not see the password, one's own client stays better. The page should say
 so and link to port forwarding.
 
+## Recording
+
+As with asciinema, the server keeps what it passes on, with times, and the same
+client plays it. Each hard part was tried once, with
+`scripts/desktop_lab/record` and `play.mjs`.
+
+**What is in it.** Only what goes from host to browser: pictures, sizes, the
+shape of the pointer. Not keys, clipboard, sound or sign-in, which the server
+recognises and leaves out. So a password that is typed is in it only if the
+screen shows it. (Terminal recordings do hold what is typed.) The *place* of the
+pointer goes from browser to host, so it is missing as well: see "Open".
+
+**One format for both: RFB, the protocol of VNC** (RFC 6143). A recording is an
+RFB stream from the host, which noVNC plays unchanged over a connection that is
+only an object in the page.
+
+```
+{"version":1,"protocol":"rfb","width":1104,"height":700, ...}\n
+block, block, ...     header: seek point or not, first and last ms, packed length
+                      content: zstd of (ms, length, RFB message)...
+index                 at the end; without it, the player reads the block headers
+```
+
+- **Seek points.** Tight and ZRLE share their zlib streams from the first picture
+  to the last, so nothing can be played from the middle. The server therefore
+  unpacks each rectangle and writes it as stored deflate, which needs nothing
+  before it; the block is packed as a whole. And every 30 s in which something
+  changed it asks the desktop for a full picture, a normal request of the
+  protocol. TigerVNC and x11vnc both answered it. A block starts there, with the
+  size and the pointer's shape before it.
+- **What the server must understand.** Every rectangle, to know where it ends. So
+  it takes out of the client's list the encodings that it does not know, which
+  was tried with ZRLE. It does the same with sign-in types; RA2, which encrypts
+  the whole session, cannot be recorded and is not offered.
+- **RDP is translated.** Its data is no format to keep: IronRDP's replay player
+  is not published, plays nothing from xrdp (which sends its pictures by the
+  older "slow path", and the player ignores that), and has no EGFX, the way that
+  today's Windows sends pictures. Instead IronRDP's decoder runs **in the server**, as
+  WebAssembly in wazero, which we have for plugins. It keeps the picture and writes
+  the 32x32 tiles that changed, at most 5 times a second, and a full picture
+  every 30 s without asking the host. The host's bytes are thus parsed in a
+  sandbox. Old recordings do not depend on any version of IronRDP.
+
+| Tried | Result |
+|---|---|
+| Picture after a jump = picture after playing from the start | the same pixels, at 4 places in each of 8 recordings (Tight, ZRLE, x11vnc, xrdp, NLA, scrolling, with limit) |
+| Time of a jump, in recordings of half a minute | mostly 15 to 150 ms, up to 0.3 s; 2.3 s in full scrolling with VNC, where all since the seek point is played |
+| 8 times as fast, pauses cut to 0.5 s | in time for ordinary work, same last picture; full scrolling with VNC falls 2.7 s behind |
+| File cut off at 60 % | plays to its last whole block |
+| Unpacking and packing a VNC recording (gzip) | 20 to 60 ms for 34 s of work, 2.1 s for 30 s with 10 s of scrolling |
+| Decoding RDP in wazero | 0.5 s for 36 s of work, 5 s for 33 s with 10 s of scrolling: half a core while it scrolls |
+
+**Sizes.** Typing, long listings, one window moved; and full scrolling:
+
+| | Passed on | Recorded |
+|---|---|---|
+| TigerVNC, work | 28 MB an hour | 27 MB an hour |
+| xrdp, work | 528 MB an hour | 62 MB an hour |
+| TigerVNC, 30 s with about 10 s of scrolling | 60 MB | 11 MB (gzip: 55 MB) |
+| the same with the limit | 60 MB | 3.8 MB |
+| xrdp, the same | 143 MB | 5.6 MB |
+
+The first version of this page said 159 MB an hour for xrdp. That was wrong: the
+script's `_` arrived as `-`, so its listings failed there. Blocks of 8 MB
+unpacked and zstd are what makes scrolling small; browsers do not all unpack
+zstd themselves, `fzstd` (MIT, 65 kB before packing) does.
+
+**Limits.** First **fewer pictures**, then the end of the session; never a desktop
+that goes on without its recording.
+
+1. More than 1 GB an hour, with 10 s in reserve: a VNC recording keeps only full
+   pictures, one every 5 s, until it is calmer. Tried: such a file plays and
+   jumps like any other. The person at work notices nothing. The player marks
+   the stretch. RDP needs only its 5 pictures a second.
+2. 2 GB for one recording (a setting): a notice at 90 %, then the desktop ends. The
+   same if the disk is full or writing fails.
+
+**Playing.** Speeds 0.5 to 8, "skip pauses" (longer than 2 s, on at first), a time
+line with the stretches in which something changed, from the block headers. The
+player asks for the index and then only for the blocks it needs, with HTTP
+`Range`: from the server, or from the presigned address, for which the bucket's
+CORS rules must allow `Range`. Download gives the file; a video is not made.
+
+**Keeping.** As terminal recordings: spool file, then the object store (local or
+S3), a row in the same table with a new column for the kind, one list,
+`recordings:read` and `recordings:manage`, `recordings.retention_days`. A block is
+written at the latest after 10 s, so a crash costs 10 s. After it the server
+adds the index and keeps the file, marked as cut off; terminals call it failed.
+
+**The switch and what people are told.** "Record desktops", per project, on at
+first, changed only by admins and written to the activity log. An open desktop
+keeps the value it began with. If a recording cannot start, the desktop does
+not open. Before connecting, and all the time beside the picture, the page says:
+"This desktop is recorded: everything on the screen, not your keys." **Somebody
+who sits at the host is told nothing by Platypus.** With RDP, Windows locks the
+screen there. With VNC they see only that the pointer moves, so the project's
+switch for desktops says that telling them is up to the project.
+
+**Not tried:** the index and zstd in the player (the test files have gzip; zstd was only measured); decoding EGFX in the server (the test program reads only plain
+bitmaps, and Windows would normally use EGFX); long recordings; a real bucket;
+RRE, Hextile, Zlib, JPEG and H.264 from VNC, which the server would not offer.
+IronRDP can be told to ask for plain bitmaps, which the decoder read. But with
+FreeRDP's server that mode smeared the text, live as well as recorded, and it
+doubled the data from xrdp. So it is only the second choice for Windows.
+
+**Open:** should the recording have the *place* of the pointer? Without it one sees
+menus open but not where the click was. Recommended: yes, the place only, no
+buttons and no keys, and the page says so.
+
+## The RDP password
+
+| | (a) IronRDP leaves it out after NLA | (b) TLS in the browser (FreeRDP's web client) | (c) as it is, and the page says so |
+|---|---|---|---|
+| The server gets the password | with NLA no; without NLA yes | no | yes |
+| The server can record | yes | **no**: it sees only encrypted bytes. The browser would have to hand in the pictures, and whoever records themselves can leave things out | yes |
+| Tried | 5 lines (`record/ironrdp-nla-password.patch`). FreeRDP's NLA server signs in, and the password is nowhere in the bytes | no | yes |
+| Not known | whether **Windows** signs in. Microsoft's pages on Client Info and CredSSP say neither that it must be there nor that it may be empty | everything | - |
+| Our work now | build IronRDP ourselves: Rust, wasm-pack, two npm packages | build FreeRDP with Emscripten, write the page around it, COOP and COEP headers for the page | a sentence |
+| Our work for years | the patch on every update, until IronRDP has it. An open pull request there, #2462, "allow an empty Client Info password", seems to be the same; only its title was read | a second C program in the browser to keep patched | none |
+
+**Recommended: (a), with the sentence of (c) wherever there is no NLA.** (b) is out: it
+cannot be recorded by the server. (a) costs little more than (c), because the
+decoder for recordings needs a build of IronRDP anyway. Take #2462 if it is
+merged by then, else carry the patch. If Windows refuses, (c) stays.
+
+What (a) is worth: the password is then in no memory, dump or trace of the server.
+It does not protect from who has taken over the server: they have the page that
+asks for the password, and they see the screen, as any server that can record.
+
+## Ending at once
+
+Tunnels hear of a change by an event (`Tunnels.Recheck`, which roles, users, tokens
+and settings call, and which goes to all replicas), and each checks at once. Desktops
+use the same: the open ones are kept in a list as the tunnels are, and an event
+pokes the check that `WatchAccess` makes every 15 s. That check already has the
+channel for it (`hostAccess.now`), which only tunnels fill today.
+
+**Terminals can use the same**, and should, in the same change: they already run
+`WatchAccess`, only nobody pokes them. Make the list one of "open sessions" for
+tunnels, desktops and terminals, not three. The 15 s check stays as a net below.
+For desktops the event must also come from their own switches and list of
+ports, as it does for tunnels.
+
 ## First version
 
 **Has:** VNC and RDP, a page beside the terminal, full screen, Ctrl+Alt+Del,
 size that follows the window, the text box for input methods, a choice of
-quality for slow lines (VNC), permission, switches, ports, activity log, ending
-at once.
+quality for slow lines (VNC), recording and its player, permission, switches,
+ports, activity log, ending at once.
 
-**Leaves out:** recording, files, sound, printers, several screens, sharing or
+**Leaves out:** files, sound, printers, several screens, sharing or
 only watching a session, passwords that Platypus keeps, starting or installing
-a desktop on the host, touch beyond what noVNC has.
+a desktop on the host, touch beyond what noVNC has, video files.
 
 ## Steps
 
-1. Try RDP with a real Windows (10 or 11, Server) and VNC with a Mac. If
-   Windows fails, only VNC is built.
-2. Server: permission, switches and ports (one migration), the operation,
-   ending by event, limits, activity rows, RDCleanPath with tests and fuzzing.
-3. Web UI with VNC: page, text box, clipboard switch, both languages.
-4. The RDP password: an option in IronRDP, or FreeRDP's client. Then RDP in the
-   web UI.
-5. Docs (hardening, permissions), notices of the licences, e2e with TigerVNC
-   and xrdp in containers.
+Each is a pull request that can be merged by itself; the switches stay off until 6.
+
+| | What | Needs |
+|---|---|---|
+| 1 | Ending at once: one list of open sessions; terminals join | nothing |
+| 2 | Server: permission, switches, ports, clipboard switch, operation, limits, activity rows; parser of VNC in both directions, fuzzed | 1, a migration |
+| 3 | Web UI with VNC: page, text box, both languages; noVNC bundled on its own | 2 |
+| 4 | Recording of VNC, player, list, retention | 2, 3; a migration, `fzstd` |
+| 5 | **The list below, on real machines** | the prototype of this branch is enough; best before 6, and possible today |
+| 6 | IronRDP built by us in CI (Rust; checked-in result or an artefact with its hash), with (a) | 5 |
+| 7 | RDP: RDCleanPath with tests and fuzzing, the desktop's certificate, web UI | 2, 6 |
+| 8 | Recording of RDP: decoder in wazero, with EGFX | 4, 6, 7 |
+| 9 | Docs, licence notices, e2e with TigerVNC and xrdp in containers | all |
+
+If Windows fails in 5, 1 to 4 and 9 are still a whole: VNC only.
 
 noVNC has a top-level `await`, which makes the bundler split the first load into
-about 90 files and grow by 32 kB, for every page. It has to be bundled on its own.
+about 90 files and grow by 32 kB, for every page. So it is bundled on its own.
+WebAssembly must be a file, not a `data:` URL, to leave the content security
+policy as it is.
+
+## To try on a real Windows and a Mac
+
+Everything prepared before: agent and server built, IronRDP with and without the
+patch, the tap that keeps the raw bytes for later work. **Try GitHub's own Windows
+and macOS runners first**: they are free for a public repository and may do for
+most of this. Whether RDP and Screen Sharing can be used on them is not checked.
+
+**Windows Server 2022 or 2025 and Windows 11 Pro** (an hour or two; then delete):
+
+1. Signs in with NLA as it is; then **with the patch (a)**: a session, or a second
+   question for the password? Local user, and a domain user if there is one.
+2. Which way the pictures come (EGFX, RemoteFX, bitmaps, H.264), and with plain
+   bitmaps asked for: is the text clean? Does Refresh Rect give a full picture?
+3. Keep the raw bytes of 5 minutes of work and 1 minute of scrolling and video in
+   each mode: with them the decoder is written and tested **without** the machine.
+4. Delay, pictures a second, Mbit/s and CPU, as in the tables above.
+5. Unicode keys (中, é) from the text box; clipboard both ways; a new size;
+   Ctrl+Alt+Del; the UAC question, the lock screen, signing out.
+6. The agent as a service connects to `127.0.0.1:3389`; what somebody at the
+   machine sees; a second user (Windows 11 has one session only).
+7. The certificate: the same after a restart?
+
+**macOS** (current version; half an hour; borrowed rather than rented):
+
+1. Screen Sharing with "VNC viewers may control screen with password" (type 2),
+   and without it: which sign-in types it offers, and does noVNC's 30 work?
+2. Which encodings it sends when only Tight, ZRLE, Raw and CopyRect are asked
+   for; does it answer a request for a full picture? Keep the raw bytes.
+3. Delay and pictures a second on a Retina screen; Cmd key; Chinese; clipboard.
+4. The agent connects to `127.0.0.1:5900`; what somebody at the Mac sees; does the
+   login window work after a restart?
 
 ## Again
 
 `scripts/desktop_lab`: `lab.py` starts everything (how is in its first lines),
 `measure.mjs`, `probe.mjs`, `access.mjs`, `work.mjs` and `idle.mjs` are the
 tables above. The desktops there have passwords of the test, on loopback only.
+`record` makes a recording from a tap of the raw bytes, `play.mjs` plays and
+checks it, `record/torfb.rs` is the RDP decoder (an example of IronRDP's crate
+`ironrdp-web-replay` at the commit named in the patch). The tap itself, a few lines
+around the two copies in `handler_desktop.go`, is not kept.

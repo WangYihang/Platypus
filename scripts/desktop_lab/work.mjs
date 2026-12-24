@@ -12,7 +12,7 @@ const [x, y] = [box.x + 200, box.y + 48];
 await page.mouse.click(x, y);
 const before = await up(), start = Date.now();
 for (let i = 0; i < 3; i++) {
-    await page.keyboard.type("ls -l /usr/lib/x86_64-linux-gnu", { delay: 90 });
+    await page.keyboard.type("ls -l /usr/bin", { delay: 90 });
     await page.keyboard.press("Enter");
     await sleep(2500);
 }
