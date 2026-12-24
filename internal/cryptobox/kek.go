@@ -97,6 +97,15 @@ func Mark(raw string) (string, error) {
 	return hex.EncodeToString(derive(kek, "platypus-kek-mark/v1")[:8]), nil
 }
 
+// OpenWith is Open with raw as the KEK, to see whether it is the right one.
+func OpenWith(raw string, nonce, ciphertext []byte) ([]byte, error) {
+	kek, err := decodeKEK(raw)
+	if err != nil {
+		return nil, err
+	}
+	return aesGCMOpen(kek, nonce, ciphertext)
+}
+
 // readKEK takes the KEK from EnvVar, else from the file at FilePath, else
 // makes one there and warns. It returns ErrKEKMissing without any of them, and
 // ErrKEKMalformed for a value that is not 32 bytes of hex.

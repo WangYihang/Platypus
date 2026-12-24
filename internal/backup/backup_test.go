@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/internal/storage/storagetest" // databases from a migrated template
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -194,6 +196,39 @@ func TestBackupWhileTheServerWrites(t *testing.T) {
 	}
 	if err := restore(src, true, data); err == nil || !strings.Contains(err.Error(), "the server is running") {
 		t.Errorf("restore under a running server: %v", err)
+	}
+}
+
+// With systemd's DynamicUser the data directory is a link.
+func TestBackupOfALinkedDataDirectory(t *testing.T) {
+	src := newServer(t, kekA, map[string]string{"plugin-artifacts/p.wasm": "wasm"})
+	link := filepath.Join(t.TempDir(), "platypus")
+	if err := os.Symlink(src.DataDir, link); err != nil {
+		t.Skip(err)
+	}
+	src.DataDir = link
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, create(t, src, backup.CreateOptions{Password: password})); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, dst.DataDir), map[string]string{"plugin-artifacts/p.wasm": "wasm"})
+}
+
+func TestCreateRefusesTheKeyOfAnotherServer(t *testing.T) {
+	cfg := newServer(t, kekA, nil)
+	db, err := storage.Open(cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(cryptobox.EnvVar, kekA)
+	if _, err := linkkey.New(db).Rotate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	create(t, cfg, backup.CreateOptions{})
+	cfg.CAKEK = kekB
+	if _, err := backup.Create(context.Background(), cfg, backup.CreateOptions{}, io.Discard); err == nil || !strings.Contains(err.Error(), "does not open") {
+		t.Errorf("another key: %v", err)
 	}
 }
 
