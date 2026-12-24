@@ -17,6 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -127,6 +128,15 @@ type accessCheckJSON struct {
 	SeenAddress string `json:"seen_address"`
 }
 
+// seenAddress is where the request came from, in the spelling that a document
+// can have.
+func seenAddress(c *gin.Context) string {
+	if a, ok := optoken.ClientAddress(c.ClientIP()); ok {
+		return a.String()
+	}
+	return c.ClientIP()
+}
+
 // orEmpty is list, but never null in JSON.
 func orEmpty[T any](list []T) []T {
 	if list == nil {
@@ -178,7 +188,7 @@ func (h *AccessDocumentsHandler) Check(c *gin.Context) {
 		Document: res.Document, Problems: orEmpty(res.Problems), Warnings: orEmpty(res.Warnings),
 		Added: orEmpty(res.Added), Removed: orEmpty(res.Removed),
 		ProjectsAdded: orEmpty(res.ProjectsAdded), ProjectsRemoved: orEmpty(res.ProjectsRemoved),
-		AddressesAdded: orEmpty(res.AddressesAdded), AddressesRemoved: orEmpty(res.AddressesRemoved), SeenAddress: c.ClientIP(),
+		AddressesAdded: orEmpty(res.AddressesAdded), AddressesRemoved: orEmpty(res.AddressesRemoved), SeenAddress: seenAddress(c),
 	})
 }
 

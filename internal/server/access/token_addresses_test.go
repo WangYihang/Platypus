@@ -150,6 +150,21 @@ func TestTokenAddressBehindProxy(t *testing.T) {
 	}
 }
 
+// The form offers the address that the server sees: a document can have it.
+func TestSeenAddressCanBeUsed(t *testing.T) {
+	s := newAccessServerOn(t, storagetest.OpenDB(t), t.TempDir(), &config.Options{TrustedProxies: []string{"10.1.1.1"}})
+	for forwarded, want := range map[string]string{"::ffff:203.0.113.9": "203.0.113.9", "2001:DB8:0::7": "2001:db8::7"} {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/access/check", strings.NewReader(`{}`))
+		r.RemoteAddr = "10.1.1.1:4000"
+		r.Header.Set("Authorization", "Bearer "+s.sessionOf(t, s.root.ID))
+		r.Header.Set("X-Forwarded-For", forwarded)
+		w := httptest.NewRecorder()
+		if s.engine.ServeHTTP(w, r); !strings.Contains(w.Body.String(), `"seen_address":"`+want+`"`) {
+			t.Errorf("%s: %d %s", forwarded, w.Code, w.Body)
+		}
+	}
+}
+
 // waitForUse waits until the last use of the token is noted, from address.
 func (s *accessServer) waitForUse(t *testing.T, id, address string) {
 	t.Helper()
