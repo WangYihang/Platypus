@@ -293,6 +293,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (ui) On a host's page, the tabs Groups, Sudoers, fstab and Upgradable no longer show the
+  rows of another tab.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It
   returned the first part as if it were all.
 - (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
