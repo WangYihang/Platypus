@@ -28,8 +28,9 @@ interface Props {
     wide?: boolean;
     // The dialog is busy until this settles; if it throws, the error shows
     // in the dialog. Closing on success is up to the caller. With
-    // react-hook-form pass form.handleSubmit(save).
-    onSubmit: () => unknown;
+    // react-hook-form pass form.handleSubmit(save). Without it the dialog
+    // only shows something, and Close is its only button.
+    onSubmit?: () => unknown;
     // More buttons beside submit, such as "Add another" or "Back".
     extraActions?: ReactNode;
     children: ReactNode;
@@ -67,7 +68,7 @@ export default function FormDialog({
         e.preventDefault();
         // A dialog inside another form must not submit that one too.
         e.stopPropagation();
-        if (submitting || submitDisabled) return;
+        if (!onSubmit || submitting || submitDisabled) return;
         setSubmitting(true);
         setError(null);
         try {
@@ -95,12 +96,14 @@ export default function FormDialog({
                     <InlineError error={error} />
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => change(false)}>
-                            {cancelLabel ?? t("common:actions.cancel")}
+                            {cancelLabel ?? t(onSubmit ? "common:actions.cancel" : "common:actions.close")}
                         </Button>
                         {extraActions}
-                        <Button type="submit" variant={destructive ? "destructive" : "default"} loading={submitting} disabled={submitDisabled}>
-                            {submitLabel ?? t("common:actions.save")}
-                        </Button>
+                        {onSubmit && (
+                            <Button type="submit" variant={destructive ? "destructive" : "default"} loading={submitting} disabled={submitDisabled}>
+                                {submitLabel ?? t("common:actions.save")}
+                            </Button>
+                        )}
                     </DialogFooter>
                 </form>
             </DialogContent>

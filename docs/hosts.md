@@ -144,7 +144,7 @@ problem, and what to do about it:
 | Agents | Online agents that are outdated | admins |
 | Plugins | Plugins with a newer version for a host that is online | admins |
 
-After 7 days a host is no longer in the *Offline* row. Archive a host that is gone for good. Archived hosts are never counted.
+After 7 days a host is no longer in the *Offline* row. Archive a host that is gone for good, or [remove](agent-link.md#stopping-an-agent-or-removing-a-host) it with its agent. Archived hosts are never counted.
 
 Below it, **Hosts** shows the [map](#the-host-map) or the **topology**: a card for each host
 with a line to the server.

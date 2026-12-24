@@ -118,6 +118,23 @@ export interface Address {
     last_seen_unix: number;
 }
 
+export interface AgentLeftover {
+    message?: string;
+    path: string;
+    /**
+     * Reason: not_ours, the agent did not make it; program, the agent's
+     * program, which somebody else put there; restart, Windows deletes it at
+     * its next restart; failed, with why in message.
+     */
+    reason: "not_ours" | "program" | "restart" | "failed";
+}
+
+export interface AgentSupervisor {
+    kind: "container" | "systemd" | "systemd_user" | "launchd";
+    /** Name is the unit or job, if it is known. */
+    name?: string;
+}
+
 export interface AgentSupport {
     /**
      * Protocol features that are not host functions, e.g.
@@ -5117,6 +5134,19 @@ export interface Remote {
     url: string;
 }
 
+export interface RemovedHost {
+    /**
+     * Agent: removed, it deleted its files; offline, too_old and no_answer:
+     * its files may still be on the host, but the server refuses it.
+     */
+    agent: "removed" | "offline" | "too_old" | "no_answer";
+    /** Left is what it did not delete, LeftMore how much there is besides. */
+    left: AgentLeftover[];
+    left_more?: number;
+    /** Supervisor still has to be told not to start the agent. */
+    supervisor?: AgentSupervisor;
+}
+
 export interface ReplaceHostRequest {
     reason?: string;
     replace_host_id: string;
@@ -5939,11 +5969,25 @@ export interface StartUpgradeBatchRequest {
     target_version?: string;
 }
 
+export interface StoppedAgent {
+    run_as?: string;
+    /** StartCommand is run on the host, by the user RunAs. */
+    start_command: string;
+}
+
 export interface StorageHostRef {
     alias: string;
     hostname: string;
     id: string;
     last_seen_at: string;
+}
+
+export interface SupervisedJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    supervisor: AgentSupervisor;
 }
 
 export interface SysInfoResponse {

@@ -115,9 +115,7 @@ steps for each deployment.
   channel can also be told [when a host goes online or
   offline](alerts.md#hosts-online-and-offline) and of
   [other events](alerts.md#other-events), such as a host that waits for
-  approval, a terminal that is opened or a bulk task that ends. A
-  [webhook](alert-webhook.md) can send the details of a host to another system
-  when it comes online.
+  approval, a terminal that is opened or a bulk task that ends.
 - The [overview](hosts.md#the-project-overview) of a project starts with what
   needs attention. The [map](hosts.md#the-host-map) shows where the hosts are,
   and the list the [latency](hosts.md#latency) of each.

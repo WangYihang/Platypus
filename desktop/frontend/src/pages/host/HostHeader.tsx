@@ -1,4 +1,4 @@
-import { Archive, FileText, Info, MoreHorizontal, TerminalSquare } from "lucide-react";
+import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -27,6 +27,7 @@ import { hostState } from "@/lib/time";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
+import { RemoveHostDialog, StopAgentDialog } from "./AgentEnd";
 import { latencyText } from "./format";
 import HostTags from "./HostTags";
 import ReportDialog from "./ReportDialog";
@@ -155,22 +156,31 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {access.can("hosts:manage") && !host.archived_at && <MoreMenu host={host} />}
+            {access.can("hosts:manage") && <MoreMenu host={host} live={live} />}
         </div>
     );
 }
 
 // MoreMenu has what only those who manage the hosts may do.
-function MoreMenu({ host }: { host: Host }) {
+function MoreMenu({ host, live }: { host: Host; live: boolean }) {
     const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [archiving, setArchiving] = useState(false);
+    const [asking, setAsking] = useState<"archive" | "stop" | "remove">();
+    const asks = (what: typeof asking) => ({
+        open: asking === what,
+        onOpenChange: (open: boolean) => setAsking(open ? what : undefined),
+    });
 
     async function archive() {
         await archiveHost(project.id, host.id, "");
         toast.success(t("host:archive.done"));
+        left();
+    }
+
+    // The host is not in the lists any more.
+    function left() {
         for (const queryKey of [
             qk.hosts(project.id),
             qk.archivedHosts(project.id),
@@ -191,20 +201,37 @@ function MoreMenu({ host }: { host: Host }) {
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
-                    <DropdownMenuItem onSelect={() => setArchiving(true)}>
-                        <Archive />
-                        {t("host:archive.do")}
+                    {live && (
+                        <DropdownMenuItem onSelect={() => setAsking("stop")}>
+                            <Power />
+                            {t("host:stop.do")}
+                        </DropdownMenuItem>
+                    )}
+                    {!live && !host.archived_at && (
+                        <DropdownMenuItem onSelect={() => setAsking("archive")}>
+                            <Archive />
+                            {t("host:archive.do")}
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onSelect={() => setAsking("remove")}>
+                        <Trash2 />
+                        {t("host:remove.do")}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
             <ConfirmDialog
-                open={archiving}
-                onOpenChange={setArchiving}
+                {...asks("archive")}
                 title={t("host:archive.title", { host: hostName(host) })}
                 description={t("host:archive.what")}
                 confirmLabel={t("common:actions.archive")}
                 onConfirm={archive}
             />
+            <StopAgentDialog
+                host={host}
+                {...asks("stop")}
+                onDone={() => void queryClient.invalidateQueries({ queryKey: qk.host(project.id, host.id) })}
+            />
+            <RemoveHostDialog host={host} live={live} {...asks("remove")} onDone={left} />
         </>
     );
 }

@@ -41,6 +41,10 @@ type BootstrapV2Options struct {
 	// connect of a process (a re-run install command), not for every
 	// retry with the token still in memory.
 	ReenrollExpired bool
+	// ReenrollRefused does the same for a certificate that the server refuses
+	// for good. Only for the first connect of the install command: a container
+	// that starts again with its token must not undo a revocation.
+	ReenrollRefused bool
 	// OnEnrolled, when set, is called once this call has written a
 	// fresh enrollment to disk.
 	OnEnrolled func()
@@ -105,6 +109,13 @@ func BootstrapV2(ctx context.Context, opts BootstrapV2Options) (*link.Session, e
 	}
 
 	sess, err := dialLink(ctx, id, opts)
+	if errors.Is(err, link.ErrLinkDenied) && opts.ReenrollRefused && opts.PAT != "" {
+		log.L.Warn("agent: the server refuses the certificate that is here; enrolling anew with the install token", "error", err)
+		if id, err = enrollAndPersist(ctx, opts); err != nil {
+			return nil, fmt.Errorf("agent: BootstrapV2 enroll anew: %w", err)
+		}
+		sess, err = dialLink(ctx, id, opts)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("agent: BootstrapV2 dial: %w", err)
 	}

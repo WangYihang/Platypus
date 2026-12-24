@@ -95,6 +95,9 @@ const (
 	// for what uses the space of a file system. On a system where it
 	// cannot search, it says so.
 	FeatureDiskSpace = "disk_space"
+	// FeatureAgentEnd: the agent serves STREAM_TYPE_AGENT_END: it stops, or
+	// removes itself from the host. Older ones have to be stopped there.
+	FeatureAgentEnd = "agent_end"
 	// FeatureWindowsSecurity: on Windows the agent runs the security checks of
 	// sys-security-windows. Older ones ask sys-security, which is for
 	// Linux only.

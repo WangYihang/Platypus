@@ -54,7 +54,7 @@ role lost [reading files](#reading-files).
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
-| `hosts:manage` | Approve, reject, archive, restore and replace hosts | | | ✓ |
+| `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
 | `hosts:upgrade` | **Upgrade agents**, one or in a batch; read every upgrade batch of the project, whoever started it, cancel and retry it | | | ✓ |
 | `hosts:enroll` | Issue and revoke enrollment tokens and install links; enrollment presets | | | ✓ |
 | `hosts:logs` | Read the agent and plugin logs a host forwards | | | ✓ |

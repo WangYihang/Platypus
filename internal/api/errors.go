@@ -35,6 +35,13 @@ type incompatibleJSON struct {
 	Missing  []string `json:"missing"`
 }
 
+// supervisedJSON is the 409 body of a refused stop of an agent, with what on
+// the host would start it again; it is empty for another refusal.
+type supervisedJSON struct {
+	apierror.Body
+	Supervisor operations.AgentSupervisor `json:"supervisor"`
+}
+
 // publisherRefusedJSON is the 409 body of an install refused because of
 // the key that signs the build (publisher_not_trusted,
 // publisher_key_conflict).
@@ -106,10 +113,13 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		missing      *operations.PluginNotInstalled
 		position     *operations.UploadPosition
 		exists       *operations.UploadTargetExists
+		supervised   *operations.AgentSupervised
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
 		return deniedJSON{Body: b, Permission: string(authz.PermissionOf(err))}
+	case errors.As(err, &supervised):
+		return supervisedJSON{Body: b, Supervisor: supervised.Supervisor}
 	case errors.As(err, &incompatible):
 		return incompatibleJSON{Body: b, PluginID: incompatible.PluginID, Version: incompatible.Version, Missing: incompatible.Missing}
 	case errors.As(err, &publisher):

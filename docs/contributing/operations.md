@@ -15,7 +15,7 @@ for the streaming routes), the transfer operations (`list_transfers`,
 `list_all_transfers`, `cancel_transfer`), the host lifecycle
 (`list_pending_hosts`, `count_pending_hosts`, `list_archived_hosts`,
 `approve_host`, `reject_host`, `archive_host`, `restore_host`,
-`replace_host`), the live
+`replace_host`, `stop_agent`, `remove_host`), the live
 and bulk agent RPCs (`agent_sysinfo`, `host_sysinfo`, `bulk_exec`,
 `bulk_sysinfo`, `bulk_plugin_call`), the stored bulk tasks
 (`bulk_task_list`, `bulk_task_get`, `bulk_task_hosts`,

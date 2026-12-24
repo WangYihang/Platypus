@@ -50,6 +50,9 @@ async function ensureEnrollCreds(projectID: string): Promise<EnrollCreds> {
 export interface AgentHandle {
     pid: number;
     proc: ChildProcess;
+    dataDir: string;
+    // Starts it again with the identity it has, once it has ended.
+    restart: () => Promise<AgentHandle>;
     kill: () => Promise<void>;
 }
 
@@ -83,23 +86,7 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     ];
     args.push(creds.pat);
 
-    const proc = spawn(AGENT_BINARY, args, {
-        // Not a pipe unless it is read: see the baseline agent in
-        // global-setup.
-        stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
-        env: {
-            ...process.env,
-            ...creds.trustEnv,
-        },
-    });
-    if (!proc.pid) throw new Error(`failed to spawn agent: ${opts.labelForLogs || "agent"}`);
-
-    const label = opts.labelForLogs || "agent";
-    if (process.env.E2E_VERBOSE_AGENT) {
-        proc.stdout?.on("data", (c: Buffer) => process.stdout.write(`[${label}] ${c}`));
-        proc.stderr?.on("data", (c: Buffer) => process.stderr.write(`[${label}!] ${c}`));
-    }
-
+    const handle = launch(args, agentHome, creds, opts.labelForLogs || "agent");
     if (opts.waitForHost !== false) {
         await waitForHosts(
             backendURL,
@@ -109,10 +96,31 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
             opts.waitTimeoutMs ?? 15_000,
         );
     }
+    return handle;
+}
+
+function launch(args: string[], agentHome: string, creds: EnrollCreds, label: string): AgentHandle {
+    const proc = spawn(AGENT_BINARY, args, {
+        // Not a pipe unless it is read: see the baseline agent in
+        // global-setup.
+        stdio: process.env.E2E_VERBOSE_AGENT ? ["ignore", "pipe", "pipe"] : "ignore",
+        env: {
+            ...process.env,
+            ...creds.trustEnv,
+        },
+    });
+    if (!proc.pid) throw new Error(`failed to spawn agent: ${label}`);
+
+    if (process.env.E2E_VERBOSE_AGENT) {
+        proc.stdout?.on("data", (c: Buffer) => process.stdout.write(`[${label}] ${c}`));
+        proc.stderr?.on("data", (c: Buffer) => process.stderr.write(`[${label}!] ${c}`));
+    }
 
     return {
         pid: proc.pid,
         proc,
+        dataDir: agentHome,
+        restart: async () => launch(["--data-dir", agentHome], agentHome, creds, label),
         async kill() {
             try {
                 process.kill(proc.pid!, "SIGTERM");

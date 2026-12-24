@@ -75,6 +75,14 @@ type UpgradeRunner struct {
 	running sync.Mutex
 }
 
+// Hold keeps upgrades from starting until release. It fails while one runs.
+func (u *UpgradeRunner) Hold() (release func(), ok bool) {
+	if u == nil {
+		return func() {}, true
+	}
+	return u.running.Unlock, u.running.TryLock()
+}
+
 func (u *UpgradeRunner) runningVersion() string {
 	if u.CurrentVersion != "" {
 		return u.CurrentVersion

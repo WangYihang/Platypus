@@ -221,6 +221,22 @@ export async function archiveHost(pid: string, hid: string, reason: string): Pro
     });
 }
 
+export type AgentSupervisor = api.AgentSupervisor;
+
+export type StoppedAgent = api.StoppedAgent;
+
+export type RemovedHost = api.RemovedHost;
+
+/** The agent ends and stays stopped until somebody starts it on the host. */
+export function stopAgent(pid: string, hid: string): Promise<StoppedAgent> {
+    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/stop`, { method: "POST" });
+}
+
+/** The agent deletes its files if it can; the server refuses it from then on. */
+export function removeHost(pid: string, hid: string): Promise<RemovedHost> {
+    return authJSON(`/api/v1/projects/${pid}/hosts/${hid}/remove`, { method: "POST" });
+}
+
 export async function restoreHost(pid: string, hid: string): Promise<void> {
     await authFetch(`/api/v1/projects/${pid}/hosts/${hid}/restore`, {
         method: "POST",

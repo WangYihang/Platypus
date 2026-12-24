@@ -6,6 +6,16 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
+  - heading: Unreleased
+    slug: next
+    en:
+      new:
+        - "Stop an agent, or remove a host together with its agent, from the page of the host. The agent must be upgraded. See [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host)."
+        - "A webhook can send the details of a host to another system, for example when the host comes online. See [webhooks](docs/alert-webhook.md)."
+    zh:
+      new:
+        - "可以在主机的页面上停止 agent，或者把主机和它的 agent 一起移除。需要先升级 agent。参见[停止 agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host)。"
+        - "Webhook 可以把主机的详细信息发给其他系统，例如在主机上线时。参见 [webhook](docs/alert-webhook.md)。"
   - heading: v2.0.0-rc.2
     slug: v2.0.0-rc.2
     en:

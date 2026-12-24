@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -15,13 +16,14 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 
 	"github.com/WangYihang/Platypus/internal/agent"
+	"github.com/WangYihang/Platypus/internal/agent/ending"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/pkg/options"
 )
 
 const (
-	serviceName        = "platypus-agent"
+	serviceName        = ending.ServiceName
 	serviceDescription = "Connects this computer to its Platypus server, which manages it."
 	// serviceWait is for the service to start or stop.
 	serviceWait = time.Minute
@@ -118,6 +120,9 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	}
 	defer func() { _ = s.Close() }()
 	lock.release()
+	if err := ending.Start(data); err != nil {
+		return err
+	}
 	if err := s.Start(); err != nil {
 		return fmt.Errorf("start the service %s: %w", serviceName, err)
 	}
@@ -157,6 +162,7 @@ func enrollForService(opts *options.Options, data string, enrolled func()) (pend
 	defer cancel()
 	bootstrap := bootstrapOptions(opts, data)
 	bootstrap.ReenrollExpired, bootstrap.OnEnrolled = true, enrolled
+	bootstrap.ReenrollRefused = true
 	sess, err := agent.BootstrapV2(ctx, bootstrap)
 	if pending = errors.Is(err, link.ErrPendingApproval); err != nil && !pending {
 		return false, err
@@ -298,7 +304,7 @@ func runAsService(opts *options.Options) bool {
 	if err != nil {
 		os.Exit(1)
 	}
-	if err := svc.Run(serviceName, agentService{func(ctx context.Context) { run(ctx, opts, logTo) }}); err != nil {
+	if err := svc.Run(serviceName, agentService{func(ctx context.Context) bool { return run(ctx, opts, logTo) }}); err != nil {
 		slog.Error("service", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
@@ -326,26 +332,45 @@ func openServiceLogs(dir string) (*log.RotatingFile, error) {
 	return logTo, nil
 }
 
+// closeLogs closes what openServiceLogs opened.
+func closeLogs(logTo io.Writer) {
+	if f, ok := logTo.(*log.RotatingFile); ok {
+		_ = f.Close()
+		_ = debug.SetCrashOutput(nil, debug.CrashOptions{})
+		_ = os.Stderr.Close()
+	}
+}
+
+// isServiceProgram reports whether installService put program where it is.
+func isServiceProgram(program string) bool {
+	dir, _, err := servicePaths()
+	return err == nil && inService() && sameDir(filepath.Dir(program), dir)
+}
+
 // agentService answers the service manager while run is the agent.
 type agentService struct {
-	run func(ctx context.Context)
+	run func(ctx context.Context) (stopped bool)
 }
 
 // Execute implements svc.Handler. An agent that ends by itself is a failure,
-// also with an os.Exit in run: Windows then starts it again.
+// also with an os.Exit in run: Windows then starts it again. One that the
+// server stopped is not.
 func (s agentService) Execute(_ []string, requests <-chan svc.ChangeRequest, status chan<- svc.Status) (bool, uint32) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan struct{})
+	done := make(chan uint32, 1)
 	go func() {
-		defer close(done)
-		s.run(ctx)
+		if s.run(ctx) {
+			done <- 0
+		} else {
+			done <- 1
+		}
 	}()
 	status <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	for {
 		select {
-		case <-done:
-			return false, 1
+		case code := <-done:
+			return false, code
 		case r := <-requests:
 			switch r.Cmd {
 			case svc.Interrogate:

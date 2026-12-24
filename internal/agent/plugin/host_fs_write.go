@@ -284,7 +284,7 @@ func (pctx *pluginCtx) fsWriteAllowed(resolved string) bool {
 // folder that exists (resolveForCreate).
 func (pctx *pluginCtx) fsWriteAllowedEntry(resolved, allowed string) bool {
 	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
-		home, err := pluginHomeDir()
+		home, err := HomeDir()
 		if err != nil {
 			return false
 		}

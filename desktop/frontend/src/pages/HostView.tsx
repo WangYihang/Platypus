@@ -12,7 +12,7 @@ import Redirect, { Goto } from "@/layout/Redirect";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import { hostName } from "@/lib/hostName";
 import { hostHref } from "@/layout/nav";
-import { type Host, getHost, getHostSysInfo, listHostSessions } from "@/lib/api";
+import { type Host, getHost, getHostSysInfo, listHostSessions, listProjectActivities } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useInstalledPluginIDs } from "@/lib/installedPlugins";
 import { qk } from "@/lib/queryKeys";
@@ -21,6 +21,7 @@ import { useAccess } from "@/lib/useAccess";
 
 import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
+import { StartCommand } from "./host/AgentEnd";
 import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
@@ -237,8 +238,34 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
     return (
         <>
             {duplicate}
+            <Stopped host={host} />
             <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />
         </>
+    );
+}
+
+// A host that was seen this long after it was stopped has been started again.
+const STOP_TAKES_MS = 60_000;
+
+// Stopped says how the agent starts again, if it was stopped from here.
+function Stopped({ host }: { host: Host }) {
+    const t = useT();
+    const access = useAccess(host.project_id);
+    const query = { action: ["host.stop"], targetId: host.id, outcome: "success" as const, limit: 1 };
+    const { data } = useQuery({
+        queryKey: qk.activities(host.project_id, query),
+        queryFn: () => listProjectActivities(host.project_id, query),
+        enabled: access.can("activity:read"),
+    });
+    const stop = data?.items[0];
+    const meta = stop?.meta;
+    if (!stop || !meta || typeof meta === "string" || typeof meta.start_command !== "string") return null;
+    if (Date.parse(host.last_seen_at) > Date.parse(stop.at) + STOP_TAKES_MS) return null;
+    const stopped = { start_command: meta.start_command, run_as: typeof meta.run_as === "string" ? meta.run_as : undefined };
+    return (
+        <Alert title={t("host:stop.isStopped")} className="border-border-strong">
+            <StartCommand stopped={stopped} windows={host.os === "windows"} />
+        </Alert>
     );
 }
 

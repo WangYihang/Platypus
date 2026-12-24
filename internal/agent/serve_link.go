@@ -22,6 +22,7 @@ type AgentHandlerDeps struct {
 	Upgrade    UpgradeHandler
 	PluginMgmt PluginMgmtHandler
 	DiskSpace  DiskSpaceHandler
+	End        EndHandler
 
 	// TCPConnect serves STREAM_TYPE_TCP_CONNECT, port forwarding:
 	// (*forward.Connector).Serve. Its ctx also ends with the link. Nil
@@ -58,6 +59,9 @@ type PluginMgmtHandler func(ctx context.Context, stream io.ReadWriteCloser, req 
 // DiskSpaceHandler processes one STREAM_TYPE_DISK_SPACE stream. Production
 // impl: (*diskspace.Searcher).Handle in internal/agent/diskspace.
 type DiskSpaceHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.DiskSpaceRequest) error
+
+// EndHandler processes STREAM_TYPE_AGENT_END, see (*ending.Ender).Handle.
+type EndHandler func(ctx context.Context, stream io.ReadWriteCloser, req *v2pb.AgentEndRequest) error
 
 // ServeLink accepts the streams of the link and gives each to the handler of
 // its type, in a goroutine of its own. It returns nil when the session was
@@ -135,8 +139,8 @@ func withLink(ctx, link context.Context) (context.Context, func()) {
 	return ctx, func() { stop(); cancel() }
 }
 
-// dispatchStream handles the server's drain notice and forwarded
-// connections, and passes every other stream to dispatchAgentStream.
+// dispatchStream handles the server's drain notice, forwarded connections
+// and the end of the agent, and passes every other stream to dispatchAgentStream.
 func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadWriteCloser, deps AgentHandlerDeps) {
 	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_LINK_DRAIN && deps.OnDrain != nil {
 		within, reason, err := ReadLinkDrain(hdr, stream)
@@ -152,6 +156,11 @@ func dispatchStream(ctx context.Context, hdr *v2pb.StreamHeader, stream io.ReadW
 		if err := deps.TCPConnect(ctx, stream, hdr.GetMetadata()); err != nil {
 			log.Debug("agent: forwarded connection %s: %v", hdr.GetCorrelationId(), err)
 		}
+		return
+	}
+	if hdr.GetType() == v2pb.StreamType_STREAM_TYPE_AGENT_END {
+		// Before the plugins: none may claim it.
+		serveRequest(ctx, hdr, stream, "end", deps.End)
 		return
 	}
 	dispatchAgentStream(ctx, hdr, stream, deps)

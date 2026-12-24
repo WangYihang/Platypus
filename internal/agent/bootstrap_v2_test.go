@@ -245,6 +245,30 @@ func TestBootstrapV2_LearnsRotatedServerKeys(t *testing.T) {
 	}
 }
 
+// Over a certificate that the server refuses, only the install command enrolls
+// anew: any other start with a token, as of a container, stays refused.
+func TestBootstrapV2_RefusedCertificate(t *testing.T) {
+	for _, install := range []bool{true, false} {
+		pki := mintLinkTestPKI(t, "agent-r", "proj-1")
+		serverKey := mustServerKey(t)
+		root := t.TempDir()
+		saveEnrolled(t, root, pki, link.EncodeServerKey(serverKey.Public))
+		srv, _ := stubLinkServer(t, pki, serverKey, link.Welcome{Status: link.WelcomeDenied, Message: "revoked"})
+		enroll := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "enrollment was asked for", http.StatusUnauthorized)
+		}))
+		_, err := BootstrapV2(t.Context(), BootstrapV2Options{
+			IdentityDir: root, ServerURL: wsURL(srv), EnrollURL: enroll.URL,
+			PAT: "pat", ServerKey: link.EncodeServerKey(serverKey.Public), ReenrollRefused: install,
+		})
+		srv.Close()
+		enroll.Close()
+		if err == nil || strings.Contains(err.Error(), "enrollment was asked for") != install {
+			t.Errorf("install command %v: %v", install, err)
+		}
+	}
+}
+
 // Pending approval arrives inside the authenticated channel and maps
 // to link.ErrPendingApproval.
 func TestBootstrapV2_PendingApproval(t *testing.T) {
