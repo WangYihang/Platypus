@@ -29,6 +29,7 @@ import OptionSelect from "@/components/OptionSelect";
 import Field from "@/components/Field";
 import { Alert } from "@/components/ui/alert";
 import { type T, useT } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
 
 const LISTED = { description: "plugins:upgrade.description", none: "plugins:upgrade.none", noneWhy: "plugins:upgrade.noneWhy" } as const;
 const OWN = { description: "plugins:upgrade.ownDescription", none: "plugins:upgrade.ownNone", noneWhy: "plugins:upgrade.ownNoneWhy" } as const;
@@ -117,7 +118,7 @@ export default function UpgradePluginDialog({
         <Dialog open={open} onOpenChange={(o) => !o && !upgrade.isPending && onClose()}>
             <DialogContent className="sm:max-w-2xl" data-testid="upgrade-plugin-dialog">
                 <DialogHeader>
-                    <DialogTitle>{t("plugins:upgrade.title", { plugin: plugin?.name ?? "" })}</DialogTitle>
+                    <DialogTitle>{t("plugins:upgrade.title", { plugin: plugin ? pluginName(plugin) : "" })}</DialogTitle>
                     <DialogDescription>
                         {t(texts.description, { version: plugin?.version ?? "" })}
                     </DialogDescription>

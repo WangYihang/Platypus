@@ -11,6 +11,23 @@ const OS_NAMES: Record<string, string> = {
     anolis: "Anolis OS", // i18n-ignore: a name
     opencloudos: "OpenCloudOS",
     openkylin: "openKylin",
+    almalinux: "AlmaLinux",
+    amazon: "Amazon Linux", // i18n-ignore: a name
+    centos: "CentOS",
+    freebsd: "FreeBSD",
+    linuxmint: "Linux Mint", // i18n-ignore: a name
+    netbsd: "NetBSD",
+    nixos: "NixOS",
+    openbsd: "OpenBSD",
+    opensuse: "openSUSE",
+    "opensuse-leap": "openSUSE Leap", // i18n-ignore: a name
+    "opensuse-tumbleweed": "openSUSE Tumbleweed", // i18n-ignore: a name
+    oracle: "Oracle Linux", // i18n-ignore: a name
+    redhat: "Red Hat Enterprise Linux", // i18n-ignore: a name
+    rhel: "Red Hat Enterprise Linux", // i18n-ignore: a name
+    rocky: "Rocky Linux", // i18n-ignore: a name
+    sles: "SLES",
+    uos: "UOS",
 };
 
 /** Whether a plugin for these systems runs on os. A host that has not said

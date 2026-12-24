@@ -608,6 +608,7 @@ describe("<PluginsTab>", () => {
         expect(mocked.installFromSystem).toHaveBeenLastCalledWith(
             "proj1", "agent-a1", expect.objectContaining({ grantedCapabilities: ["commands", "fs.read"], approve: { digest: "d1" } }),
         );
+        await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Permissions of Redis saved"));
     });
 
     it("approves no change that the dialog did not show", async () => {

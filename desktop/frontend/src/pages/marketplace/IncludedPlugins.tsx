@@ -19,6 +19,7 @@ import { osName, runsOn } from "@/lib/os";
 import { useHost } from "@/lib/queries/hosts";
 import { useProjectsWhere } from "@/lib/useProjectsWhere";
 import PluginItem from "@/pages/host/PluginItem";
+import { pluginName } from "@/lib/pluginName";
 
 // IncludedPlugins are those that come with the server and that not every host gets. They
 // are here without a plugin index too.
@@ -28,7 +29,7 @@ export default function IncludedPlugins({ query }: { query: string }) {
     const projects = useProjectsWhere(useShell().projects, "plugins:manage");
     const { data = [] } = useQuery({ queryKey: ["system-plugins"], queryFn: listSystemPlugins });
     const wanted = query.trim().toLowerCase();
-    const plugins = data.filter((p) => p.optional && `${p.id} ${p.name} ${p.description ?? ""}`.toLowerCase().includes(wanted));
+    const plugins = data.filter((p) => p.optional && `${p.id} ${p.name} ${pluginName(p)} ${p.description ?? ""}`.toLowerCase().includes(wanted));
     if (plugins.length === 0) return null;
     return (
         <Section title={t("plugins:included.title")}>
@@ -38,7 +39,7 @@ export default function IncludedPlugins({ query }: { query: string }) {
                     <PluginItem
                         key={p.id}
                         id={p.id}
-                        name={p.name}
+                        name={pluginName(p)}
                         version={p.version}
                         description={p.description}
                         capabilities={p.capabilities}
@@ -69,7 +70,7 @@ function ChooseHost({ projects, plugin, onClose }: { projects: Project[]; plugin
         <FormDialog
             open
             onOpenChange={onClose}
-            title={t("plugins:included.choose", { plugin: plugin.name })}
+            title={t("plugins:included.choose", { plugin: pluginName(plugin) })}
             description={t("plugins:included.next")}
             submitLabel={t("common:actions.continue")}
             submitDisabled={!fits}
@@ -89,7 +90,7 @@ function ChooseHost({ projects, plugin, onClose }: { projects: Project[]; plugin
             )}
             {project && <HostPicker projectID={project.id} host={host} onChange={setHost} />}
             {chosen && !fits && (
-                <Alert tone="warning">{t("plugins:included.otherSystem", { plugin: plugin.name, system: osName({ os: chosen.os }) })}</Alert>
+                <Alert tone="warning">{t("plugins:included.otherSystem", { plugin: pluginName(plugin), system: osName({ os: chosen.os }) })}</Alert>
             )}
         </FormDialog>
     );

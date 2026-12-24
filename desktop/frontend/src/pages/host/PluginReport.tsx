@@ -18,6 +18,7 @@ import { usePluginReports } from "@/lib/installedPlugins";
 import { formatSeconds } from "@/lib/time";
 
 import { useWhyNot } from "./HostContext";
+import { pluginName } from "@/lib/pluginName";
 
 type Row = Record<string, unknown>;
 
@@ -46,7 +47,8 @@ export default function PluginReport({ projectID, agentID, pluginID }: { project
         retry: false,
         refetchOnWindowFocus: false,
     });
-    const plugin = plugins.data?.find((p) => p.id === pluginID)?.name ?? pluginID;
+    const known = plugins.data?.find((p) => p.id === pluginID);
+    const plugin = known ? pluginName(known) : pluginID;
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
             <div className="grid gap-1">

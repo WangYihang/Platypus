@@ -12,6 +12,7 @@ import { useOnValueChange } from "@/lib/useOnValueChange";
 
 import { type HostView, VIEW_GROUPS, hostViews, missingPlugins } from "./views";
 import { useT } from "@/i18n";
+import { pluginName } from "@/lib/pluginName";
 
 interface Props {
     os: string;
@@ -72,11 +73,11 @@ export default function HostSidebar({ os, access, active, reports, ...item }: Pr
                                     <li key={r.id}>
                                         <Link
                                             to={`${item.href("plugins")}?report=${encodeURIComponent(r.id)}`}
-                                            title={r.name}
+                                            title={pluginName(r)}
                                             aria-current={r === shown ? "page" : undefined}
                                             className={cn(LOOK, LINK)}
                                         >
-                                            <span className="truncate">{r.name}</span>
+                                            <span className="truncate">{pluginName(r)}</span>
                                         </Link>
                                     </li>
                                 ))}

@@ -209,7 +209,8 @@
         "changeVersion": "Change version…",
         "permissions": "Permissions…",
         "lacks": "Not granted: {{permissions}}",
-        "unknown": "The server has no plugin {{plugin}}."
+        "unknown": "The server has no plugin {{plugin}}.",
+        "permissionsSaved": "Permissions of {{plugin}} saved"
     },
     "oom": {
         "title": "Ended for lack of memory",
