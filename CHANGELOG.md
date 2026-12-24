@@ -25,6 +25,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the downloads. New alert rule `vulnerability_new`,
   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
   `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
+  same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its

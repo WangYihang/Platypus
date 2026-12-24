@@ -10,6 +10,11 @@
 .md ul, .md ol { padding-left: 22px; }
 .md :not(pre) > code { background: var(--color-surface); padding: 1px 5px; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .md pre { padding: 16px; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-rail) !important; line-height: 1.6; }
+.code-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.md > .code-tabs + pre, .md > .code-tabs ~ pre[hidden] + pre { margin-top: 8px; }
+.code-tabs button { padding: 6px 12px; font: inherit; font-size: 14px; color: var(--color-text-secondary); background: none; border: 0; border-radius: var(--radius-md); cursor: pointer; }
+.code-tabs button:hover { color: var(--color-text-primary); }
+.code-tabs button[aria-pressed="true"] { color: var(--color-text-primary); background: var(--color-surface); }
 .md table { display: block; width: fit-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 14px; }
 .md th, .md td { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--color-border); min-width: 110px; }
 .md th { font-weight: 500; }
