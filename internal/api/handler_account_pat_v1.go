@@ -249,12 +249,14 @@ func (h *AccountPATHandler) Access(c *gin.Context) {
 // not leak.
 //
 // @Summary     Revoke one of your personal access tokens
-// @Description Also answers 204 when there is no such token.
+// @Description Also answers 204 when there is no such token. Needs a signed-in session: a
+// @Description token cannot revoke one, not even itself.
 // @ID          revoke_pat
 // @Tags        account
 // @Produce     json
 // @Param       tid path string true "Token ID"
 // @Success     204
+// @Failure     403 {object} deniedJSON "not a session"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat/{tid} [delete]
 func (h *AccountPATHandler) Revoke(c *gin.Context) {
@@ -268,8 +270,8 @@ func (h *AccountPATHandler) Revoke(c *gin.Context) {
 
 // RegisterV1AccountPATRoutes mounts the user-self PAT routes and the
 // /api/v1/account/permissions and /access reflectors behind RequireAuth. The
-// operations enforce "browser session only" on POST and ownership on
-// GET / DELETE.
+// operations enforce "browser session only" on POST and DELETE, and
+// ownership on GET and DELETE.
 func RegisterV1AccountPATRoutes(engine *gin.Engine, h *AccountPATHandler, rbac *RBAC) {
 	auth := engine.Group("/api/v1/account").Use(rbac.RequireAuth())
 	auth.GET("/permissions", h.ListMyPermissions)

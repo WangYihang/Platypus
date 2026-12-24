@@ -59,11 +59,12 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
   [all permissions](permissions.md#built-in-roles).
 * It is valid for 90 days unless you choose otherwise, at most a year. It is
   shown once.
+* It cannot change your account: not the password, not your sessions, and it
+  cannot make or revoke a token. Such a call answers `session_required`.
 * You can revoke it at any time under **Account → Tokens**.
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
-`scopes` and `ttl_seconds`. That takes the session of a signed-in user: a token
-cannot make another one.
+`scopes` and `ttl_seconds`. That takes the session of a signed-in user.
 
 ## Errors
 
@@ -87,6 +88,7 @@ Every error is JSON with two fields that are always there:
 | `manifest_not_signed` | 400 | The plugin's signature does not cover `plugin.yaml`. | after signing the plugin again |
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner. | after signing in |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |
 | `canceled` | 408 | Somebody canceled the transfer. | no |

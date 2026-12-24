@@ -20,8 +20,9 @@ import (
 // Signing in and the caller's own browser sessions.
 // auth_info, bootstrap and login are Public: the request carries its
 // own credential (a password, the bootstrap secret) or asks for
-// nothing secret. The others are Authenticated, and act on the
-// caller's own sessions only: another user's session is "not found".
+// nothing secret. The others act on the caller's own sessions only:
+// another user's session is "not found". Those that change something are
+// ChangeAccount, which an access token may not do.
 
 // SessionHardTTL is the absolute upper bound on a browser session's
 // lifetime; the sliding idle window (authn.SessionIdleWindow) signs
@@ -137,14 +138,14 @@ func (s *Service) registerAuth() {
 		Name: "login", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
 	s.Logout = define(s, Spec{
-		Name: "logout", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.logout"),
+		Name: "logout", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
-		Name: "change_password", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.password_change"),
+		Name: "change_password", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.password_change"),
 	}, s.changePassword)
 	s.ListAuthSessions = define(s, Spec{Name: "list_auth_sessions", Action: authz.Authenticated}, s.listAuthSessions)
 	s.RevokeAuthSession = define(s, Spec{
-		Name: "revoke_auth_session", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
+		Name: "revoke_auth_session", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
 	}, s.revokeAuthSession)
 }
 

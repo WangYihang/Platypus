@@ -219,7 +219,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Also answers 204 when there is no such token.",
+                "description": "Also answers 204 when there is no such token. Needs a signed-in session: a\ntoken cannot revoke one, not even itself.",
                 "produces": [
                     "application/json"
                 ],
@@ -240,6 +240,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -1163,7 +1169,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Revokes the token the request was made with.",
+                "description": "Ends the session the request was made with. A personal access token cannot\ndo this: revoke it in a signed-in session.",
                 "produces": [
                     "application/json"
                 ],
@@ -1175,6 +1181,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -1186,7 +1198,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Signs out all other sessions of the caller.",
+                "description": "Signs out all other sessions of the caller. Needs a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1220,7 +1232,7 @@
                         }
                     },
                     "403": {
-                        "description": "the current password is wrong",
+                        "description": "the current password is wrong, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1274,6 +1286,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Needs a signed-in session: a personal access token cannot do this.",
                 "produces": [
                     "application/json"
                 ],
@@ -1294,6 +1307,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     },
                     "404": {
                         "description": "no such session of the caller",
@@ -21377,7 +21396,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users.",
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner.",
                 "produces": [
                     "application/json"
                 ],
@@ -21425,7 +21444,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users.",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -21708,6 +21727,7 @@
                 "unavailable",
                 "not_configured",
                 "timeout",
+                "session_required",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -21744,6 +21764,7 @@
                 "CodeRateLimited": "Too many requests.",
                 "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
                 "CodeUnauthenticated": "No valid session or access token.",
@@ -21772,6 +21793,7 @@
                 "The server is too busy or is stopping.",
                 "The server is not set up for this.",
                 "No answer in time.",
+                "An access token cannot do this. Sign in with a password.",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -21804,6 +21826,7 @@
                 "CodeUnavailable",
                 "CodeNotConfigured",
                 "CodeTimeout",
+                "CodeSessionRequired",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",

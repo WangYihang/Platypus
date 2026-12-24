@@ -141,7 +141,7 @@ func TestRoutesNeedTheirPermission(t *testing.T) {
 		}
 		for _, c := range callersFor(need) {
 			token := c.token
-			if strings.HasSuffix(name, "/auth/logout") {
+			if strings.HasSuffix(name, "/auth/logout") && c.may(need) {
 				token = s.sessionOf(t, s.root.ID)
 			}
 			code, body := s.call(t, name, s.here.id, s.here.objects, token)

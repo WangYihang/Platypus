@@ -167,7 +167,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Summary     Change the role or password of a user
 // @Description A new password signs the user out everywhere and revokes their tokens. The
 // @Description caller must hold every permission of the roles involved. Needs
-// @Description admin:users.
+// @Description admin:users. A personal access token cannot change its owner.
 // @ID          update_user
 // @Tags        users
 // @Accept      json
@@ -201,7 +201,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 //
 // @Summary     Delete a user
 // @Description The caller must hold every permission of the roles the user has. Needs
-// @Description admin:users.
+// @Description admin:users. A personal access token cannot delete its owner.
 // @ID          delete_user
 // @Tags        users
 // @Produce     json
