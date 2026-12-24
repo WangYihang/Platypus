@@ -175,7 +175,9 @@ agent 已连接，并且最近一分钟内收到过它的消息，主机就是�
 systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus-agent; rm -rf ~/.platypus/agent ~/.platypus/proof.json /etc/cron.d/platypus-agent /etc/systemd/system/platypus-agent.service
 ```
 
-如果要在这台主机上重新安装 agent，不用先删除它们：新的安装命令会重新注册这台主机。如果用了 `--data-dir`，就改为删除那个目录。Windows 见[作为 Windows 服务运行](#作为-windows-服务运行)。
+如果要在这台主机上重新安装 agent，不用先删除它们：新的安装命令会重新注册这台主机。只有在 Windows 上没有管理员权限时，要先删除数据目录。如果用了 `--data-dir`，就改为删除那个目录。Windows 上的命令见[作为 Windows 服务运行](#作为-windows-服务运行)。
+
+**一台主机上有多个 agent 时**，这条命令也会停止同一用户的其他 agent，要重新启动它们。如果第二个 agent 用自己的 `--data-dir` 运行第一个 agent 的程序，移除第一个就会删除这个程序：给每个 agent 各用一份程序。
 
 ## 在终止 TLS 的代理后面运行
 

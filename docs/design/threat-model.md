@@ -222,7 +222,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 |---|---|---|
 | R-1 | A compromised server controls all of its hosts. | Keep the UI and API off the internet. Run agents without root where that is enough. |
 | R-2 | `hosts:exec` is the agent's account, and `files:read` its files. | Give them for few projects. |
-| R-3 | Root on a host gets around the plugin sandbox and can lie about the host. | Treat what a host reports as its own claim. |
+| R-3 | Root on a host gets around the plugin sandbox and can lie about the host. | Treat what a host reports as its own claim. The command that starts a stopped agent and its user come from the agent too: read it before you run it. |
 | R-4 | Bulk output, recordings and what is collected are stored unencrypted. Recordings hold what was typed, passwords included, and every built-in role may play them. Bulk tasks, recordings, reports, alerts, login events and the activity log are kept for ever by default (`settings/keys.go:79-161`). | Set the retention settings, or turn recording off. Protect backups like the hosts' credentials. |
 | R-5 | Text from a host can mislead an AI client, and what the client reads goes to its model provider. The server cannot ask a person to confirm. | Give narrow tokens. Leave `--mcp-allow-exec` off. |
 | R-6 | Command history is not masked unless the policy says so. | Set the [inventory policy](../host-inventory.md) to `masked` or `disabled`. |

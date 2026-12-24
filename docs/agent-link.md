@@ -249,8 +249,14 @@ systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus
 ```
 
 With `--data-dir`, delete that directory instead. If you install the agent there
-again, you need not delete them: a new install command enrolls the host anew. For Windows, see
-[As a Windows service](#as-a-windows-service).
+again, you need not delete them: a new install command enrolls the host anew.
+Only on Windows without administrator rights, delete the data directory first.
+For the commands on Windows, see [As a Windows service](#as-a-windows-service).
+
+**With several agents on one host**, this command also stops every other agent
+of the same user: start those again. If a second agent runs the program of the
+first with its own `--data-dir`, removing the first deletes that program: give
+each agent its own copy.
 
 ## Running behind a TLS-terminating proxy
 
