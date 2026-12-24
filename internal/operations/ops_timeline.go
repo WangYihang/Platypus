@@ -198,6 +198,10 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err != nil {
 		return nil, err
 	}
+	fullCommands, err := s.seesCommands(ctx, c)
+	if err != nil {
+		return nil, err
+	}
 	pol, err := s.redactionPolicy(ctx, c, c.Host)
 	if err != nil {
 		return nil, err
@@ -210,7 +214,7 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 		HostID: c.Host.ID, ProjectID: c.Host.ProjectID, AgentID: c.Host.AgentID,
 		SinceUs: since * 1_000_000, UntilUs: until * 1_000_000, Severities: req.Severities,
 		ChangeKinds: req.Kinds, Changes: req.Changes,
-		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee,
+		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee, FullCommands: fullCommands,
 		NotActions: s.timelineNotActions(), Visible: visibleMatches(req.Query, pol, false), PageOpts: page,
 	}, nil
 }
@@ -371,7 +375,7 @@ func timelineActivity(c *Call, a *storage.Activity, cut *InventoryCut) *Activity
 	v := NewActivityView(a)
 	if c.Caller.Origin.bounded() {
 		if v.Meta != nil {
-			v.Meta = nil
+			v.Meta, v.FullCommand, v.FullCommandHidden = nil, "", false
 			cut.Values++
 		}
 		cut.text(MaxInventoryTextBytes, &v.TargetLabel, &v.Error, &v.ActorUA)

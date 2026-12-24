@@ -2322,6 +2322,13 @@ definitions:
         type: string
       first_at:
         type: string
+      full_command:
+        description: |-
+          FullCommand is the complete command when Meta has it shortened, up to
+          64 KiB. Without inventory:history FullCommandHidden is set instead.
+        type: string
+      full_command_hidden:
+        type: boolean
       id:
         type: integer
       last_at:
@@ -14479,7 +14486,9 @@ paths:
       - account
   /api/v1/activities:
     get:
-      description: Same filters as the project listing, plus scope.
+      description: |-
+        Same filters as the project listing, plus scope. full_command needs
+        inventory:history among the scopes of a token.
       operationId: list_all_activities
       parameters:
       - description: RFC3339 lower bound (inclusive)
@@ -14574,7 +14583,8 @@ paths:
     get:
       description: |-
         Newest first, all that match. The export is itself an entry of the
-        activity log. Needs activity:export.
+        activity log. Needs activity:export. full_command is empty without
+        inventory:history.
       operationId: export_all_activities
       parameters:
       - description: File format (default jsonl)
@@ -15780,7 +15790,9 @@ paths:
     get:
       description: |-
         Newest first. Repeated reads may be coalesced into one row with
-        count, first_at and last_at.
+        count, first_at and last_at. A long command is shortened in meta;
+        full_command has all of it, and q finds it there, for callers with
+        inventory:history in the project.
       operationId: list_activities
       parameters:
       - description: Project ID
@@ -15881,7 +15893,8 @@ paths:
     get:
       description: |-
         Newest first, all that match. The export is itself an entry of the
-        activity log. Needs activity:export.
+        activity log. Needs activity:export. full_command is empty without
+        inventory:history.
       operationId: export_activities
       parameters:
       - description: Project ID
@@ -27870,7 +27883,8 @@ paths:
     get:
       description: |-
         Optional agent_id narrows to that agent's schedules plus the
-        project-wide ones.
+        project-wide ones. Without inventory:history the request of a schedule
+        that runs a command is shortened.
       operationId: list_resumable_schedules
       parameters:
       - description: Project ID
@@ -27979,7 +27993,8 @@ paths:
     get:
       description: |-
         Newest first, without results. Optional filters: agent_id, host_id,
-        plugin_id, method, state; limit defaults to 50 (max 500).
+        plugin_id, method, state; limit defaults to 50 (max 500). Without
+        inventory:history the request of a job that runs a command is shortened.
       operationId: list_resumable_jobs
       parameters:
       - description: Project ID
@@ -28086,6 +28101,9 @@ paths:
       - resumable-jobs
   /api/v1/projects/{pid}/resumable-jobs/{jid}:
     get:
+      description: |-
+        Without inventory:history the request of a job that runs a command is
+        shortened.
       operationId: get_resumable_job
       parameters:
       - description: Project ID

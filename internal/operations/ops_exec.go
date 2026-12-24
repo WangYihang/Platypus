@@ -50,7 +50,7 @@ func (s *Service) registerExec() {
 		Action:      authz.HostsExec,
 		SideEffect:  Destructive,
 		RateLimited: true,
-		Audit:       &AuditSpec{Category: storage.CategoryCommand, Action: "command.exec"},
+		Audit:       &AuditSpec{Category: storage.CategoryCommand, Action: actionExec},
 	}, s.exec)
 }
 
@@ -58,12 +58,8 @@ func (s *Service) exec(ctx context.Context, c *Call, req *ExecRequest) (*ExecRes
 	if req.Command == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "command required")
 	}
-	// Args go in truncated form so a "rg foo /" with thousands of
-	// paths does not bloat the activity row; full args land in the
-	// agent's structured logs.
-	c.setMeta("command", TruncateForAudit(req.Command, 256))
-	c.setMeta("args", truncateArgsForAudit(req.Args, 16, 64))
-	c.setMeta("cwd", req.Cwd)
+	c.setCommand(req.Command, req.Args)
+	c.setMeta("cwd", TruncateForAudit(req.Cwd, maxFolderBytes))
 	agentID, err := needAgent(c)
 	if err != nil {
 		return nil, err
@@ -117,24 +113,4 @@ func clampExecTimeout(ms uint32) (uint32, time.Duration) {
 	}
 	d = min(d, MaxExecTimeout)
 	return uint32(d.Milliseconds()), d
-}
-
-// TruncateForAudit clips s to n bytes with an ellipsis.
-func TruncateForAudit(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + "…"
-}
-
-// truncateArgsForAudit caps the slice at maxArgs entries of maxLen.
-func truncateArgsForAudit(args []string, maxArgs, maxLen int) []string {
-	if len(args) > maxArgs {
-		args = args[:maxArgs]
-	}
-	out := make([]string, len(args))
-	for i, a := range args {
-		out[i] = TruncateForAudit(a, maxLen)
-	}
-	return out
 }

@@ -95,6 +95,12 @@ export interface ActivityView {
     duration_ms?: number;
     error?: string;
     first_at: string;
+    /**
+     * FullCommand is the complete command when Meta has it shortened, up to
+     * 64 KiB. Without inventory:history FullCommandHidden is set instead.
+     */
+    full_command?: string;
+    full_command_hidden?: boolean;
     id: number;
     last_at: string;
     meta?: unknown;

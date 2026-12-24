@@ -169,6 +169,8 @@ type Call struct {
 	Object any
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
+	// fullCommand is set by keepCommand.
+	fullCommand string
 	// project, when Run sets it, is the activity row's project in
 	// place of the authorized one (a project it just created).
 	project string

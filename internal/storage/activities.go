@@ -34,6 +34,12 @@ type Activity struct {
 	SessionID    string
 	Meta         string // JSON-encoded payload; "" when none
 
+	// FullCommand is the complete command if Meta has it shortened, "" otherwise.
+	// It may hold a password: a reader without ActivityFilter.FullCommands gets
+	// FullCommandHidden instead.
+	FullCommand       string
+	FullCommandHidden bool
+
 	// Count is how many calls this row stands for. 1 for an ordinary
 	// row; > 1 when coalescible reads were folded into it.
 	Count int64
@@ -174,7 +180,7 @@ func normalizeActivity(e *Activity) error {
 	}
 	for _, s := range []*string{
 		&e.ActorUser, &e.ActorIP, &e.ActorUA, &e.ActorTokenID, &e.Action, &e.TargetType, &e.TargetID,
-		&e.TargetLabel, &e.Error, &e.RequestID, &e.SessionID, &e.Meta,
+		&e.TargetLabel, &e.Error, &e.RequestID, &e.SessionID, &e.Meta, &e.FullCommand,
 	} {
 		*s = storableText(*s)
 	}
@@ -222,8 +228,8 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 			at, project_id, actor_type, actor_user, actor_ip, actor_ua,
 			actor_token_id, category, action, target_type, target_id,
 			target_label, outcome, error, duration_ms, request_id,
-			session_id, meta, coalesce_key
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			session_id, meta, full_command, coalesce_key
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		RETURNING id`,
 		e.At.UTC(),
 		projectID,
@@ -243,6 +249,7 @@ func insertActivity(ctx context.Context, x queryRower, e *Activity, coalesceKey 
 		nullableString(e.RequestID),
 		nullableString(e.SessionID),
 		nullableString(e.Meta),
+		nullableString(e.FullCommand),
 		nullableString(coalesceKey),
 	).Scan(&e.ID)
 	if err != nil {
@@ -297,6 +304,9 @@ type ActivityFilter struct {
 	TargetType   string
 	TargetID     string
 	Search       string // full-text (FTS5) match against action / target_label / meta
+	// FullCommands: the caller may see complete commands. Without it the rows
+	// lack them, and Search does not find what is only there.
+	FullCommands bool
 	From         time.Time
 	To           time.Time
 	Limit        int
@@ -321,11 +331,16 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 		limit = MaxActivityListLimit
 	}
 
+	command := `NULL`
+	if f.FullCommands {
+		command = `full_command`
+	}
 	q := `
 		SELECT id, at, project_id, actor_type, actor_user, actor_ip,
 		       actor_ua, actor_token_id, category, action, target_type,
 		       target_id, target_label, outcome, error, duration_ms,
-		       request_id, session_id, meta, count, last_at
+		       request_id, session_id, meta, count, last_at,
+		       ` + command + `, full_command IS NOT NULL
 		  FROM activities`
 	where, args := activityWhere(f, r.dialect)
 
@@ -426,12 +441,14 @@ func scanActivity(row rowScanner) (*Activity, error) {
 		sessionID    sql.NullString
 		meta         sql.NullString
 		lastAt       sql.NullTime
+		command      sql.NullString
+		hasCommand   bool
 	)
 	if err := row.Scan(
 		&a.ID, &a.At, &projectID, &a.ActorType, &actorUser, &actorIP,
 		&actorUA, &actorTokenID, &a.Category, &a.Action, &targetType,
 		&targetID, &targetLabel, &a.Outcome, &errStr, &duration,
-		&requestID, &sessionID, &meta, &a.Count, &lastAt,
+		&requestID, &sessionID, &meta, &a.Count, &lastAt, &command, &hasCommand,
 	); err != nil {
 		return nil, err
 	}
@@ -454,6 +471,7 @@ func scanActivity(row rowScanner) (*Activity, error) {
 	a.RequestID = requestID.String
 	a.SessionID = sessionID.String
 	a.Meta = meta.String
+	a.FullCommand, a.FullCommandHidden = command.String, hasCommand && !command.Valid
 	a.LastAt = a.At
 	if lastAt.Valid && lastAt.Time.After(a.At) {
 		a.LastAt = lastAt.Time
