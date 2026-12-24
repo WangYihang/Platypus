@@ -70,5 +70,8 @@ project. Choose one that the new host reaches.
   [alert rules](alerts.md) tell of it: *Host offline* counts the hosts that
   went with it, *Host connected through another* names those that depend on one.
   Both are off by default.
+- At most **128 hosts** can be behind one host that itself connects through another. With
+  more, some stay offline or take turns. Then give one more host there a way to the
+  server: one that reaches it directly can carry 512.
 - Archiving does not keep a host out: it comes back when its agent connects. Reject
   it instead.

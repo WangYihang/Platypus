@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -23,7 +25,7 @@ import (
 )
 
 // linkedAs runs the link of an agent of project A, and returns the lists it
-// is sent.
+// is sent until it ends.
 func linkedAs(t *testing.T, s *Service, agentID string, said *link.HelloRelay) <-chan *v2pb.RelayHosts {
 	t.Helper()
 	agentConn, serverConn := net.Pipe()
@@ -40,6 +42,7 @@ func linkedAs(t *testing.T, s *Service, agentID string, said *link.HelloRelay) <
 	t.Cleanup(func() { _ = agent.Close(); <-ended })
 	lists := make(chan *v2pb.RelayHosts, 100)
 	go func() {
+		defer close(lists)
 		for {
 			hdr, stream, err := agent.Accept()
 			if err != nil {
@@ -63,8 +66,11 @@ func awaitList(t *testing.T, lists <-chan *v2pb.RelayHosts, what string, ok func
 	var last *v2pb.RelayHosts
 	for after := time.After(20 * time.Second); ; {
 		select {
-		case last = <-lists:
-			if ok(last) {
+		case h, open := <-lists:
+			if !open {
+				t.Fatalf("the link ended, not told %s; last: %v", what, last)
+			}
+			if last = h; ok(last) {
 				return
 			}
 		case <-after:
@@ -223,6 +229,73 @@ func TestRejectHost_IsNews(t *testing.T) {
 }
 
 // A database that does not answer switches nothing off.
+// A host between that goes on carrying while it is off gains nothing by it.
+func TestRelayHosts_OffEndsLinksThroughOthers(t *testing.T) {
+	f := newFixtureOn(t, storagetest.OpenDB(t))
+	ctx := t.Context()
+	reg := settings.New(f.db, nil)
+	f.svc = New(Deps{DB: f.db, Links: newLinks(), Settings: reg})
+	f.svc.relays.every, f.svc.relays.fresh, f.svc.relays.end = 20*time.Millisecond, time.Nanosecond, 100*time.Millisecond
+	set := func(on bool) {
+		if _, err := f.svc.SetRelayPolicy.Do(ctx, f.callers["admin"], &SetRelayPolicyRequest{Project: "A", Enabled: &on}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := reg.Set(ctx, settings.KeyRelayEnabled, "true", "u-global-admin"); err != nil {
+		t.Fatal(err)
+	}
+	set(true)
+	web := linkedAs(t, f.svc, "ag-web-a", &link.HelloRelay{Addrs: []string{"10.0.0.1:7420"}})
+	on := func(h *v2pb.RelayHosts) bool { return h.GetOn() }
+	off := func(h *v2pb.RelayHosts) bool { return !h.GetOn() }
+	awaitList(t, web, "that it is on", on)
+	behind := &link.HelloRelay{Addrs: []string{"10.0.0.2:7420"}, Next: "ag-web-a"}
+	db := linkedAs(t, f.svc, "ag-db-a", behind)
+	awaitList(t, db, "that it is on", on)
+	ends := func(lists <-chan *v2pb.RelayHosts) {
+		t.Helper()
+		awaitList(t, lists, "that it is off", off)
+		for after := time.After(20 * time.Second); ; {
+			select {
+			case _, open := <-lists:
+				if !open {
+					return
+				}
+			case <-after:
+				t.Fatal("still linked through another host")
+			}
+		}
+	}
+	set(false)
+	ends(db)
+	ends(linkedAs(t, f.svc, "ag-db-a", behind)) // and so does the next one
+	awaitList(t, web, "that it is off", off)
+	set(true)
+	awaitList(t, web, "that it is on again: its own link stays", on)
+}
+
+func TestRelayBehind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var ended atomic.Int32
+		b := &relayBehind{after: relayEnd, end: func() { ended.Add(1) }}
+		b.told(true)
+		b.told(false)
+		time.Sleep(relayEnd / 2)
+		b.told(true) // in time
+		time.Sleep(time.Hour)
+		if ended.Load() != 0 {
+			t.Error("it ended although it was on again")
+		}
+		b.told(false)
+		time.Sleep(relayEnd / 2)
+		b.told(false) // does not begin anew
+		time.Sleep(relayEnd/2 + time.Second)
+		if ended.Load() != 1 {
+			t.Errorf("ended %d times", ended.Load())
+		}
+	})
+}
+
 func TestRelayHosts_Error(t *testing.T) {
 	f := newFixtureOn(t, storagetest.OpenDB(t))
 	f.svc = New(Deps{DB: f.db, Settings: settings.New(f.db, nil)})

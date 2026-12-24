@@ -34,9 +34,10 @@ const (
 	relayNear   = relayMost * 3 / 4
 	relayAddrs  = 8 // of one host
 	relaySendIn = 10 * time.Second
-	relayTicket = time.Hour       // the owner's rule: no new host later than that
-	relayNow    = 5 * time.Minute // seen since then, a host is there
-	relayDoors  = 32              // hosts named for enrolling
+	relayEnd    = 15 * time.Second // an agent goes on for 10 s, so that those behind it hear that it is off
+	relayTicket = time.Hour        // the owner's rule: no new host later than that
+	relayNow    = 5 * time.Minute  // seen since then, a host is there
+	relayDoors  = 32               // hosts named for enrolling
 )
 
 // relayProjects keeps the last look at each project.
@@ -45,6 +46,8 @@ type relayProjects struct {
 	of map[string]*relayLook
 	// every and fresh replace relayEvery and relayFresh, in tests.
 	every, fresh time.Duration
+	// end replaces relayEnd, in tests.
+	end time.Duration
 }
 
 type relayLook struct {
@@ -124,6 +127,13 @@ func (l *AgentLink) tellRelayHosts(ctx context.Context, sess *link.Session, seen
 	}
 	every := cmp.Or(l.s.relays.every, relayEvery)
 	told := &relayTold{l: l, sess: sess, addrs: said.Addrs}
+	if said.Next != "" {
+		told.behind = &relayBehind{after: cmp.Or(l.s.relays.end, relayEnd), end: func() {
+			log.L.Info("relay: off, so the link through another host ends", "agent_id", l.agent.AgentID, "next", said.Next)
+			_ = sess.Close()
+		}}
+		defer told.behind.told(true)
+	}
 	for {
 		news := l.s.db.Relay().Changed() // before the look, so that no change is missed
 		if err := told.tell(ctx); err != nil && ctx.Err() == nil {
@@ -148,6 +158,28 @@ type relayTold struct {
 	addrs []string // its own
 	of    *storage.RelayProject
 	sent  *v2pb.RelayHosts // nil: nothing yet
+	// behind is set for a link that came through another host.
+	behind *relayBehind
+}
+
+// relayBehind ends a link through another host some time after its agent was
+// told that this is off: the host between may not do so by itself. It is a plain
+// end, as an agent that is refused stops for good.
+type relayBehind struct {
+	after time.Duration
+	end   func()
+	timer *time.Timer
+}
+
+// told is called with what the agent was told, by one goroutine.
+func (b *relayBehind) told(on bool) {
+	switch {
+	case !on && b.timer == nil:
+		b.timer = time.AfterFunc(b.after, b.end)
+	case on && b.timer != nil:
+		b.timer.Stop()
+		b.timer = nil
+	}
 }
 
 // tell sends the hosts if they are others than the last ones.
@@ -161,6 +193,9 @@ func (r *relayTold) tell(ctx context.Context) error {
 		if err := sendRelayHosts(r.sess, hosts); err != nil {
 			return err
 		}
+	}
+	if r.behind != nil {
+		r.behind.told(hosts.GetOn())
 	}
 	r.of, r.sent = p, hosts
 	return nil

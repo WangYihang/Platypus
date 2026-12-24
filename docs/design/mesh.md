@@ -177,7 +177,8 @@ so that it is back when this is switched on again. It asks 16 of them about once
 minute, also after a restart, and searches as seldom: it must not look like a port scan by
 something that is off. The server itself it tries as often as any agent. So it is back a
 minute after the switch, and a host behind it another minute later. A failure while this is
-on is repaired as fast as before.
+on is repaired as fast as before. Should a host go on carrying, the server ends the links
+through it 15 s after it said that this is off.
 
 **Behind a proxy.** A host with a proxy in its environment has a way, and takes no part.
 

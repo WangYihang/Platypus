@@ -147,8 +147,9 @@ most if a server missed the word of another.
   links end before they are told. They have no way then, so they carry nobody.
 - **"Off" ends carrying on honest hosts at once** (10 s, so that those behind hear it). A
   host that was taken over can go on, for hosts that still ask it, about once a minute, or
-  that were taken over too. It reads nothing, as before, and the server does not refuse
-  such a link.
+  that were taken over too. It reads nothing, as before. The server ends a link through
+  another host 15 s after it told the agent that this is off, each time again. It knows
+  such a link only by the agent's own word, so not if both hosts were taken over.
 - **Not decided:**
   1. Whether the server's port should have a way to accept only the agent's requests from
      gateways. It would need a port or a name of its own.
