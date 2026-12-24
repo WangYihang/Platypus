@@ -85,8 +85,12 @@ func startedBy(unit string, ofUser, detached bool) bool {
 		args = append([]string{"--user"}, args...)
 	}
 	out, err := systemctl(args...)
-	pid, convErr := strconv.Atoi(strings.TrimSpace(out))
-	return err == nil && convErr == nil && (pid == os.Getpid() || !detached && pid == os.Getppid())
+	if err != nil {
+		// A normal user may have no way to ask.
+		return !detached && os.Getppid() == 1
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(out))
+	return err == nil && (pid == os.Getpid() || !detached && pid == os.Getppid())
 }
 
 func inContainer() bool {
