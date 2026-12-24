@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 
 // pluginInstallCmd installs a plugin the operator built and signed
@@ -82,6 +84,12 @@ func describeInstall(w io.Writer, b *pluginBundle, granted []string) {
 		requested = append(requested, c.Family)
 	}
 	_, _ = fmt.Fprintf(w, "Requests   %s\n", strings.Join(requested, ", "))
+	for _, c := range i.Capabilities {
+		// A grant of commands approves these lines, so they have to be seen.
+		if c.Family == string(pluginbundle.CapCommands) {
+			_, _ = fmt.Fprintf(w, "Commands   %s\n", strings.Join(c.Commands, "\n           "))
+		}
+	}
 	if len(granted) == 0 {
 		_, _ = fmt.Fprintln(w, "Granting   none: every host call except log will be denied; pass --grant all or --grant <cap,...> to grant some.")
 		return

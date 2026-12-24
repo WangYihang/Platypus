@@ -149,6 +149,16 @@ func TestPluginInstallDirGrantAll(t *testing.T) {
 	}
 }
 
+func TestPluginInstallShowsFixedCommands(t *testing.T) {
+	var out bytes.Buffer
+	describeInstall(&out, &pluginBundle{Info: &pluginbundle.BundleInfo{Capabilities: []pluginbundle.CapabilityScope{
+		{Family: "commands", Commands: []string{"one, as user root: /bin/a", "two, as user root: /bin/b"}},
+	}}}, []string{"commands"})
+	if want := "Commands   one, as user root: /bin/a\n           two, as user root: /bin/b\n"; !strings.Contains(out.String(), want) {
+		t.Fatalf("out = %s", out.String())
+	}
+}
+
 func TestPluginInstallFilesNoGrant(t *testing.T) {
 	dir := signedPluginDir(t)
 	fs := newFakeServer(t, http.StatusOK, installedReply)
