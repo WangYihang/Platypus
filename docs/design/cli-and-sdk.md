@@ -337,7 +337,7 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | | Step | Size | Needs |
 |---|---|---|---|
 | A | `api_types` writes Go operations and codes; `sdk/go` with its layer, `sdk/cases.json`, checks | L | – |
-| B | Python: codes from the description, prepared description from `api_types`, the shared cases | S | A |
+| B | Python: the shared cases. **Done**, with [the calls](client-front-door.md). Its codes stay a list by hand, which a test compares with the description | S | A |
 | C | Server: code for signing in, and the page *Account → Command line* | M | – |
 | D | Server: end of a terminal with its exit code, its description, test for routes without one | S | – |
 | D2 | Agent, plugin and server: `exec` byte by byte | M | after the CLI, F to K |

@@ -1,7 +1,7 @@
 # A small library in front (#627)
 
 **Status: accepted** (2026-12-24), with all three [questions](#questions) answered as recommended. The marks on the
-operations of the web UI and the Go library are done, but for `host.Dial`. It changes section 3 of
+operations of the web UI, the Go library but for `host.Dial`, and the Python library are done. It changes section 3 of
 [The command line and the client libraries](cli-and-sdk.md#3-the-clients).
 
 **In short.** Today every operation of the API is a method of the client: 312. In their place come
@@ -329,7 +329,10 @@ within 2.x. Once v2.0.0 is out, the 29 are promised until 3.0.
 
 ## Python
 
-Nothing is on PyPI, so everything can still change. As it is now it should not be published: `Client` *is* the
+**Done.** Different from Go: a name that no host has is `errors.NotFound`, the same class as for a code of the server, so that one
+`except` is enough; a file that is there already is Python's own `FileExistsError`; `client.api` leaves out the same 33 operations.
+
+Before it was done: nothing is on PyPI, so everything can still change. As it is now it should not be published: `Client` *is* the
 generated class, so taking its methods away later would break every script, and it cannot upload a file that is not
 text. The smallest thing to do first is `client.api` in place of the inherited methods. But a first version
 without the short calls would teach the long way.
@@ -344,7 +347,7 @@ places that name 2.0.0 for PyPI have to change: the client's README, the changel
 | The mark on 29 operations, a sentence in the API guide, the three places for PyPI | S | before v2.0.0 |
 | Go: generated part into `api`, the calls with tests, against a real server too | L | after |
 | E, as decided: downloads that go on, used by `Download`. **Done** | M | after |
-| Python: the calls, bytes for uploads | M | after Go |
+| Python: the calls, bytes for uploads. **Done** | M | after Go |
 | TypeScript, with step L | M | last |
 
 The CLI loses about as much as Go gains: names, pages, tasks and copies would be written there otherwise. The cases in

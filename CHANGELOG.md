@@ -80,8 +80,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   description. They are not among
   [what stays stable](docs/api.md#what-stays-stable) and may change in any
   version (#627).
-- (sdk) The Python client comes to PyPI with v2.1.0, not with v2.0.0. Its calls
-  will become fewer and shorter until then (#627).
+- (sdk) The Python client has 21 calls of its own, the same as the Go client:
+  `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
+  the results of a task as they come, and copies files of any size, which go on
+  after a broken connection. Every operation of the API is now a method of
+  `client.api`, no longer of `client`, and `wait_for_task` is gone: use
+  `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
+  v2.0.0 (#627).
 
 ### Fixed
 

@@ -13,6 +13,19 @@ class ConnectionFailed(PlatypusError):
     or the connection broke. A change may have happened."""
 
 
+class Ambiguous(PlatypusError):
+    """Several hosts or projects have the name, or there are several projects
+    and none was named. The message has their ids."""
+
+
+class FilterError(PlatypusError, ValueError):
+    """A filter that says nothing, where that could reach more hosts than meant."""
+
+
+class NotRun(PlatypusError):
+    """The host could not run the command."""
+
+
 class ApiError(PlatypusError):
     """The server refused or failed. The classes below are for the codes; a
     code this version does not know is a plain ApiError: go by status."""
@@ -85,3 +98,8 @@ def from_answer(status: int, body: bytes, retry_after: str | None) -> ApiError:
     message = details.get("error") or body[:200].decode("utf-8", "replace")
     seconds = float(retry_after) if retry_after and retry_after.isdecimal() else None
     return BY_CODE.get(details.get("code"), ApiError)(status, details, message, seconds)
+
+
+def not_found(message: str) -> ApiError:
+    """The server has no such name: the same error as if it had said so."""
+    return NotFound(404, {"code": NotFound.code}, message)
