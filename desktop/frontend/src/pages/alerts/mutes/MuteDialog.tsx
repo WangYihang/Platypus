@@ -14,7 +14,7 @@ import { qk } from "@/lib/queryKeys";
 import { ruleName } from "@/lib/sentence";
 import { useT } from "@/i18n";
 
-import Choices from "./Choices";
+import Choices from "@/components/Choices";
 import { at, span } from "./words";
 import { endOf, type Length, LengthField, lengthLabel, MOST, nextHour, TimeInput } from "./times";
 

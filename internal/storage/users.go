@@ -47,6 +47,13 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := createUser(ctx, tx, u, check, memberships); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func createUser(ctx context.Context, tx *sql.Tx, u *user.User, check RoleCheck, memberships []Membership) error {
 	var lastLogin any
 	if u.LastLoginAt != nil {
 		lastLogin = u.LastLoginAt.UTC()
@@ -62,10 +69,7 @@ func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, 
 			return err
 		}
 	}
-	if err := check.of(ctx, tx, string(u.Role)); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return check.of(ctx, tx, string(u.Role))
 }
 
 // ErrUsersExist is CreateFirst's answer when a human user already
@@ -164,13 +168,22 @@ func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, ch
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := setPassword(ctx, tx, id, hash, check); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// setPassword also ends an open link that would set another one.
+func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, check RoleCheck) error {
 	if err := check.ofUser(ctx, tx, id); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
 		return err
 	}
-	return tx.Commit()
+	_, err := tx.ExecContext(ctx, `DELETE FROM account_links WHERE user_id = ?`, id)
+	return err
 }
 
 // ofUser is of for the role that the user has.

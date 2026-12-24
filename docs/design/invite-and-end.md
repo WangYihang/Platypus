@@ -1,6 +1,6 @@
 # Invite with a link (#657), access that ends by itself (#653)
 
-**Status: proposed.** The open questions are [at the end](#questions). Drawings: [new user](invite-and-end/1-invite-1440.webp),
+**Status: accepted**, with the [decisions](#decisions) at the end. Drawings: [new user](invite-and-end/1-invite-1440.webp),
 [the link, shown once](invite-and-end/2-link-1440.webp), [open links](invite-and-end/3-open-links-1440.webp),
 [what the other person sees](invite-and-end/4-pages-1440.webp), [forgotten password](invite-and-end/5-forgotten-1440.webp),
 [members with an end](invite-and-end/6-members-1440.webp).
@@ -16,15 +16,15 @@ the server requires one. A membership can have an end, and from that moment it c
 | Who may make one | who may create that user today: `admin:users`, and every permission of the roles in it | who may set that password today: `admin:users`, and every permission the user has. Not for oneself |
 | Lasts | 7 days | 24 hours, one for each user; a new one replaces it |
 | Gives | an account with the role and the projects in it, each with its end | a new password. Sessions and tokens of the user end, as with a reset today |
-| Administrators | no role with an `admin:` permission ([question 1](#questions)) | password and code of the maker when the link is made; no token |
+| Administrators | no role with an `admin:` permission ([decision 1](#decisions)) | password and code of the maker when the link is made; no token |
 
-**The secret.** 32 random bytes from `optoken`, with a prefix of its own; the table has only the SHA-256. The address is
+**The secret.** 104 random bits from `optoken`, as in every token, with a prefix of its own; the table has only the SHA-256. The address is
 `/link#<secret>`: a browser sends nothing after `#`, so no proxy, access log or link preview sees it. The page takes it out of
 the address bar and sends it in the body of a `POST`. The activity log names the link by its id. Opening the page uses nothing up.
 
 **Once.** One write transaction deletes the row (id, hash, not expired) and creates the user with the projects, or sets
 the password. Of two requests at the same time one finds no row. A name that is taken rolls all back, so the link still works. Wrong, used,
-expired and taken back get the same answer. Tries are limited by address, and names by link.
+expired and taken back get the same answer. Wrong links and taken names are limited by address.
 
 **Checked again when it is used.** The server loads who made the link as they are now, with their token if they used one
 (`storedCaller`, as for schedules), and runs the checks of `create_user` or `update_user` for them again. The answer is all or nothing.
@@ -72,23 +72,22 @@ and nobody becomes administrator with an end in a project that has none without.
 
 ## Storage, upgrade, API
 
-- **133** `account_links`: id, hash, kind, user (password link; deleted with the user), what it gives as JSON, for whom, maker and
+- **133** `account_links`: id, hash, user (password link; deleted with the user), what it gives as JSON, for whom, maker and
   their token, confirmed or not, created, expires. **134** `project_members.ends_at`, default 0. 135 stays free.
 - An older server would ignore an end. So none can be set until every replica knows it (`FormatReady`, as for the second factor).
   After going back to an older release, ended access would count again: the upgrade guide says to remove those members first.
-- `POST/GET /account-links`, `DELETE /account-links/{id}` with `admin:users`; public: `POST /auth/link` (what it is for) and
-  `POST /auth/link/use`. `ends_at` in the member and user calls. A change of the role alone keeps the end.
-- Activity: a link made, taken back and used, with maker and id; `user.create` and `project.member_add` as today.
+- `GET/POST /account-links`, `DELETE /account-links/{id}` and `POST /users/{id}/password-link` with `admin:users`; public:
+  `POST /auth/link` (what it is for), `/auth/link/account` and `/auth/link/password`. `ends_at` in the member and user calls. A change of the role alone keeps the end.
+- Activity: a link made or taken back; used, it is `user.create` with `project.member_add`, or `user.update`, with maker and id. Only
+  there one sees who used a link: the list and the dialog say so.
 
 **For the review:** one link used twice at once, or against taking it back; an administrator out of a link after a role edit or
 a promotion; outliving one's own end; the secret in logs, activity, `Referer`; a query that forgets the end; a project left
 without administrator by changes at the same moment; guessing through the public calls.
 
-## Questions
+## Decisions
 
-1. **May an invitation make an administrator?** Recommended: no. Invite first, then change the role when you know that the right person
-   joined; that asks for password and code as today. A link for the forgotten password of an administrator is allowed, with password and code.
-2. **May the admin of a project invite new people?** Recommended: no. Who gets an account stays with `admin:users`; project admins add
-   existing users by name, now with an end.
-3. **Should a role on the server be able to end too, such as global admin for a weekend?** Recommended: not now. Only administrator roles
-   give something there; the contractor of #653 needs memberships only.
+1. **An invitation never makes an administrator.** Invite first, then change the role when you know that the right person joined;
+   that asks for password and code as today. A link for the forgotten password of an administrator takes password and code too.
+2. **Only `admin:users` may invite**, not the admin of a project. Project admins add existing users by name, now with an end.
+3. **Only memberships end**, not a role on the server: the contractor of #653 needs no more.

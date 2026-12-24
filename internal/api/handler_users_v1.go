@@ -137,12 +137,8 @@ func (h *UsersHandler) Create(c *gin.Context) {
 		writeUnparsed(c, h.ops.CreateUser.Check(c.Request.Context(), restCaller(c), nil), "%s", err)
 		return
 	}
-	projects := make([]operations.ProjectRole, 0, len(req.Projects))
-	for _, p := range req.Projects {
-		projects = append(projects, operations.ProjectRole{Project: p.ProjectID, Role: p.Role})
-	}
 	res, err := h.ops.CreateUser.Do(c.Request.Context(), restCaller(c), &operations.CreateUserRequest{
-		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects, Proof: req.proof(),
+		Username: req.Username, Password: req.Password, Role: req.Role, Projects: toProjectRoles(req.Projects), Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -257,7 +253,8 @@ func (h *UsersHandler) ListRoles(c *gin.Context) {
 	writeRoleChoices(c, res, err)
 }
 
-// RegisterV1UsersRoutes mounts /api/v1/users. The routes carry
+// RegisterV1UsersRoutes mounts /api/v1/users and
+// /api/v1/account-links. The routes carry
 // authentication only.
 func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 	g := engine.Group("/api/v1/users")
@@ -270,5 +267,11 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
 		g.POST("/:id/second-factor/remove", h.RemoveSecondFactor)
+		g.POST("/:id/password-link", h.PasswordLink)
 	}
+	links := engine.Group("/api/v1/account-links")
+	links.Use(rbac.RequireAuth())
+	links.GET("", h.ListLinks)
+	links.POST("", h.Invite)
+	links.DELETE("/:id", h.DeleteLink)
 }

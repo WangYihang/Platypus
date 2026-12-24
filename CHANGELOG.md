@@ -5,6 +5,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.3.0)
+
+- (users) **Invite somebody with a link** (#657): *New user* makes a link, and
+  whoever opens it chooses their user name and password. *Reset password* makes one
+  for a forgotten password. A link works once, for 7 days or 24 hours, and gives only
+  what its maker may still give when it is used. *Admin → Users* lists the open ones.
+  Routes `/api/v1/account-links`, `/api/v1/users/{id}/password-link` and
+  `/api/v1/auth/link`. Migration 000133.
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

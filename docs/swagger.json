@@ -146,6 +146,143 @@
                 }
             }
         },
+        "/api/v1/account-links": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Who used a link, and when, is in the activity log. Needs admin:users.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "List the open links for new users and new passwords",
+                "operationId": "list_account_links",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "links": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/definitions/internal_api.openLinkJSON"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whoever opens the link chooses a user name and a password. It works once, for\nseven days, and only while the caller may still give what is in it. The rights\nneeded are those of create_user. It cannot make an administrator.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Invite somebody with a link",
+                "operationId": "create_invitation",
+                "parameters": [
+                    {
+                        "description": "Whom it is for, and what they get",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.createInvitationRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or role, or the role of an administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account-links/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs admin:users.",
+                "tags": [
+                    "users"
+                ],
+                "summary": "Take back a link",
+                "operationId": "delete_account_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Link ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no open link has this ID",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/access": {
             "get": {
                 "security": [
@@ -2344,6 +2481,171 @@
                     }
                 },
                 "x-web-ui": true
+            }
+        },
+        "/api/v1/auth/link": {
+            "post": {
+                "description": "That does not use it up. The secret is the credential.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "See what a link is for",
+                "operationId": "look_at_account_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPurpose"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work: wrong, used, taken back, too old or refused",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/link/account": {
+            "post": {
+                "description": "Uses the link up, and gives no session: sign in afterwards.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Create your account with an invitation",
+                "operationId": "use_invitation",
+                "parameters": [
+                    {
+                        "description": "The secret of the link, and the name and password you choose",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkAccountRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, name or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user name is taken; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links or taken names; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/link/password": {
+            "post": {
+                "description": "Uses the link up, signs you out everywhere and revokes your tokens. It gives no\nsession: sign in afterwards, with the code if you have a second factor.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Set your new password with a link",
+                "operationId": "use_password_link",
+                "parameters": [
+                    {
+                        "description": "The secret of the link and the new password",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkPasswordRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.userBody"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body or password; the link still works",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link does not work",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong links; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
             }
         },
         "/api/v1/auth/login": {
@@ -25095,6 +25397,70 @@
                 }
             }
         },
+        "/api/v1/users/{id}/password-link": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It works once, for 24 hours, and replaces an earlier one. Nothing changes until it\nis used; then the user is signed out everywhere and their tokens are revoked. A\nsecond factor stays. The rights needed are those of a new password by update_user;\nfor an administrator it takes a signed-in session, with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Let a user set a new password with a link",
+                "operationId": "create_password_link",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "For an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newLinkJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, session_required, or missing admin:users",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller, or too many open links",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/users/{id}/second-factor/remove": {
             "post": {
                 "security": [
@@ -41977,6 +42343,28 @@
                 }
             }
         },
+        "internal_api.createInvitationRequest": {
+            "type": "object",
+            "required": [
+                "recipient",
+                "role"
+            ],
+            "properties": {
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProjectRole"
+                    }
+                },
+                "recipient": {
+                    "description": "Recipient says whom it is for. Only the list and the activity log show it.",
+                    "type": "string"
+                },
+                "role": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.createProjectRequest": {
             "type": "object",
             "required": [
@@ -43798,6 +44186,26 @@
                 }
             }
         },
+        "internal_api.linkAccountRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret",
+                "username"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8
+                },
+                "secret": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.linkBackupRequest": {
             "type": "object",
             "properties": {
@@ -43807,6 +44215,71 @@
                 },
                 "code": {
                     "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkPasswordRequest": {
+            "type": "object",
+            "required": [
+                "password",
+                "secret"
+            ],
+            "properties": {
+                "password": {
+                    "type": "string",
+                    "minLength": 8
+                },
+                "secret": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkPurpose": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "kind",
+                "made_by",
+                "projects"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.linkRequest": {
+            "type": "object",
+            "required": [
+                "secret"
+            ],
+            "properties": {
+                "secret": {
                     "type": "string"
                 }
             }
@@ -44133,6 +44606,26 @@
                 }
             }
         },
+        "internal_api.newLinkJSON": {
+            "type": "object",
+            "required": [
+                "expires_at",
+                "id",
+                "secret"
+            ],
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "secret": {
+                    "description": "Secret is shown only here. The link is the address of the server with\n/link# and the secret.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.newSecretRequest": {
             "type": "object",
             "properties": {
@@ -44175,6 +44668,68 @@
                 },
                 "until": {
                     "description": "it works until then",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.openLinkJSON": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "id",
+                "kind",
+                "made_by",
+                "other_projects",
+                "projects"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "invitation",
+                        "password"
+                    ]
+                },
+                "made_by": {
+                    "description": "MadeBy is empty when that user was deleted.",
+                    "type": "string"
+                },
+                "other_projects": {
+                    "description": "that the caller cannot see",
+                    "type": "integer"
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.userProject"
+                    }
+                },
+                "recipient": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused says why the link would not work now: maker, who made it may not\ngive this any more; changed, a role, project or user in it is not what it was.",
+                    "type": "string",
+                    "enum": [
+                        "maker",
+                        "changed"
+                    ]
+                },
+                "role": {
+                    "type": "string"
+                },
+                "username": {
+                    "description": "Username is the user who gets a new password.",
                     "type": "string"
                 }
             }

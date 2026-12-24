@@ -184,11 +184,13 @@ shortened, too. A token needs the scope as well.
 A new user:
 
 1. Open *Admin → Users* and choose **New user**.
-2. Enter a name and a first password of at least 8 characters. Leave the
+2. Keep **Send an invitation link** and write whom it is for. To choose the
+   name and a first password for them, take **Set a password myself**. Leave the
    global role at **Viewer**: by itself it shows no project.
 3. Under *Projects* choose **Add project**, then the project and the role
    in it. Repeat for more projects.
-4. **Create**. The user and all of their projects are saved together, or
+4. **Create link**, and send the link to that person. They choose their user
+   name and password. The user and all of their projects are saved together, or
    nothing is.
 
 Signed in, they see that project and no other. To change it later, choose
@@ -203,6 +205,28 @@ possible each minute, and each try is in the project's activity log.
 
 Both offer every role marked for projects, custom ones too, that holds no
 more than you do. A user without a project can sign in and sees none.
+
+## Links to join and for a new password
+
+A link to join comes from **New user**, one for a forgotten password from
+**Reset password** in the same list (`admin:users`).
+
+- **Whoever has the link can use it.** Send it only to the person it is for. Before you
+  make one for a password, make sure who asks. The link is shown once; the server
+  keeps only a hash of it.
+- It **works once**: an invitation for 7 days, a link for a password for 24 hours. A new
+  link for the password of a user replaces the one before, and so does a new password.
+- **It gives what you could give yourself**, and this is checked again when it is
+  used. If you have lost a right that it needs by then, or a role or project in it
+  is gone or now makes an administrator, it does not work. *Links not used yet*
+  below the list of users says so. There you can also **take back** a link.
+- When an administrator resets your password, the links that you made stop working, like your
+  tokens.
+- **No invitation makes an administrator.** Invite first, then change the role. A link for
+  the password of an administrator takes your own password and code when you make it.
+- **A second factor stays.** After a new password, signing in still takes the code. The
+  new password ends the sessions and tokens of the user.
+- Who made, took back or used a link, and when, is in the activity log.
 
 ## Roles as JSON
 

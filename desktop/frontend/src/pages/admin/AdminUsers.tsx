@@ -2,29 +2,21 @@ import { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "@/lib/zod";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import { field } from "@/components/tableField";
-import FormDialog from "@/components/FormDialog";
 import PageShell from "@/components/PageShell";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
 import RoleSelect from "@/components/RoleSelect";
 import StateView from "@/components/StateView";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Form, FormRow } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import {
     type RoleChoice,
     type UserRow,
     deleteUser,
     listUsers,
-    removeSecondFactorOf,
     updateUser,
 } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
@@ -33,20 +25,19 @@ import { qk } from "@/lib/queryKeys";
 import { useGlobalRoles } from "@/lib/useRoles";
 import { useTableState } from "@/lib/useTableState";
 
+import LinkDialog, { type MadeLink } from "./users/LinkDialog";
 import NewUserDialog from "./users/NewUserDialog";
+import OpenLinks from "./users/OpenLinks";
+import RemoveFactorDialog from "./users/RemoveFactorDialog";
+import ResetPasswordDialog from "./users/ResetPasswordDialog";
 import UserProjectsDialog from "./users/UserProjectsDialog";
 import { type T, t, translated, useT } from "@/i18n";
 
 const FILTERS = ["role", "second_factor"] as const;
 const BY_NAME = { id: "username", desc: false };
 
-const resetPasswordSchema = z.object({
-    password: z.string().min(8, { error: () => t("common:password.min") }),
-});
-type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
-
 // AdminUsers is the /users admin surface: list / create / change-role /
-// change-password / delete. Single-table view so admins can scan the
+// change-password / delete, and the links that nobody has used yet. Single-table view so admins can scan the
 // whole roster without scrolling through cards.
 export default function AdminUsers() {
     const t = useT();
@@ -54,14 +45,10 @@ export default function AdminUsers() {
     const [createOpen, setCreateOpen] = useState(false);
     // By id, so that the open dialog shows what a change made of them.
     const [projectsOf, setProjectsOf] = useState<string | null>(null);
-    const [pwOpen, setPwOpen] = useState<string | null>(null);
+    const [resetFor, setResetFor] = useState<UserRow | null>(null);
+    const [link, setLink] = useState<MadeLink | null>(null);
     const [pendingDelete, setPendingDelete] = useState<UserRow | null>(null);
     const [lostPhone, setLostPhone] = useState<UserRow | null>(null);
-
-    const pwForm = useForm<ResetPasswordValues>({
-        resolver: zodResolver(resetPasswordSchema),
-        defaultValues: { password: "" },
-    });
 
     const {
         data: users,
@@ -77,7 +64,7 @@ export default function AdminUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const columns = useMemo(() => userColumns(t, roles, { editProjects: setProjectsOf, resetPassword: setPwOpen, removeFactor: setLostPhone, remove: setPendingDelete }), [t, roles]);
+    const columns = useMemo(() => userColumns(t, roles, { editProjects: setProjectsOf, resetPassword: setResetFor, removeFactor: setLostPhone, remove: setPendingDelete }), [t, roles]);
     const state = useTableState(FILTERS, BY_NAME);
 
     async function confirmDelete() {
@@ -85,21 +72,6 @@ export default function AdminUsers() {
         await deleteUser(pendingDelete.id);
         toast.success(t("admin:users.delete.done", { user: pendingDelete.username }));
         void invalidateUsers();
-    }
-
-    async function confirmRemoveFactor() {
-        if (!lostPhone) return;
-        await removeSecondFactorOf(lostPhone.id);
-        toast.success(t("admin:users.secondFactor.removed", { user: lostPhone.username }));
-        void invalidateUsers();
-    }
-
-    async function handlePasswordReset(v: ResetPasswordValues) {
-        if (!pwOpen) return;
-        await updateUser(pwOpen, { password: v.password });
-        toast.success(t("admin:users.reset.done"));
-        setPwOpen(null);
-        pwForm.reset();
     }
 
     const projectsUser = users?.find((u) => u.id === projectsOf);
@@ -146,30 +118,14 @@ export default function AdminUsers() {
                         <StateView state="empty" title={t("admin:users.none")} description={t("admin:users.noneHint")} />
                     }
                 />
+                <OpenLinks roles={roles} />
             </PageShell>
 
-            {createOpen && <NewUserDialog roles={roles} onClose={() => setCreateOpen(false)} />}
+            {createOpen && <NewUserDialog roles={roles} onClose={() => setCreateOpen(false)} onLink={setLink} />}
+            {lostPhone && <RemoveFactorDialog user={lostPhone} onClose={() => setLostPhone(null)} />}
+            {resetFor && <ResetPasswordDialog user={resetFor} onClose={() => setResetFor(null)} onLink={setLink} />}
+            {link && <LinkDialog link={link} onClose={() => setLink(null)} />}
             {projectsUser && <UserProjectsDialog user={projectsUser} onClose={() => setProjectsOf(null)} />}
-
-            <Form {...pwForm}>
-                <FormDialog
-                    open={pwOpen !== null}
-                    onOpenChange={(o) => !o && setPwOpen(null)}
-                    title={t("admin:users.reset.title")}
-                    description={t("admin:users.reset.description")}
-                    submitLabel={t("admin:users.reset.do")}
-                    onSubmit={pwForm.handleSubmit(handlePasswordReset)}
-                >
-                    <FormRow
-                        control={pwForm.control}
-                        name="password"
-                        label={t("admin:users.reset.password")}
-                        description={t("common:password.hint")}
-                    >
-                        {(field) => <Input type="password" autoFocus {...field} />}
-                    </FormRow>
-                </FormDialog>
-            </Form>
 
             <ConfirmDialog
                 open={pendingDelete !== null}
@@ -180,25 +136,13 @@ export default function AdminUsers() {
                 destructive
                 onConfirm={confirmDelete}
             />
-
-            <ConfirmDialog
-                open={lostPhone !== null}
-                onOpenChange={(o) => !o && setLostPhone(null)}
-                title={t("admin:users.secondFactor.title", { user: lostPhone?.username ?? "" })}
-                description={t("admin:users.secondFactor.description", { user: lostPhone?.username ?? "" })}
-                confirmLabel={t("common:actions.remove")}
-                destructive
-                onConfirm={confirmRemoveFactor}
-            >
-                <Alert tone="warning">{t("admin:users.secondFactor.whoAsks", { user: lostPhone?.username ?? "" })}</Alert>
-            </ConfirmDialog>
         </>
     );
 }
 
 interface Actions {
     editProjects: (userID: string) => void;
-    resetPassword: (userID: string) => void;
+    resetPassword: (user: UserRow) => void;
     removeFactor: (user: UserRow) => void;
     remove: (user: UserRow) => void;
 }
@@ -254,7 +198,7 @@ const userColumns = (
                         {t("admin:users.secondFactor.do")}
                     </Button>
                 )}
-                <Button variant="ghost" size="sm" onClick={() => resetPassword(u.id)}>
+                <Button variant="ghost" size="sm" onClick={() => resetPassword(u)}>
                     {t("admin:users.reset.title")}
                 </Button>
                 <Button variant="ghost" size="sm" className="text-danger hover:text-danger" onClick={() => remove(u)}>

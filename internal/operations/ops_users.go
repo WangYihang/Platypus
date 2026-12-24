@@ -266,13 +266,11 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	c.setMeta("role", string(u.Role))
-	projects := map[string]string{}
 	for _, m := range memberships {
-		projects[m.ProjectID] = string(m.Role)
 		s.recordNewMember(c, u, m)
 	}
-	if len(projects) > 0 {
-		c.setMeta("projects", projects)
+	if len(memberships) > 0 {
+		c.setMeta("projects", projectRoles(memberships))
 	}
 	return &UserRow{User: u}, nil
 }
@@ -308,6 +306,10 @@ func (s *Service) recordNewMember(c *Call, u *user.User, m storage.Membership) {
 	row.setProject(m.ProjectID)
 	row.setTarget("user", u.ID, u.Username)
 	row.setMeta("role", string(m.Role))
+	if by := c.Meta["link_by"]; by != nil {
+		row.setActorUser(u.ID)
+		row.setMeta("link_by", by)
+	}
 	activity.Record(auditRow(row, nil))
 }
 
@@ -394,12 +396,18 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string,
 		}
 		return userLookup(err, "update password")
 	}
+	return s.endAccess(ctx, c, id, c.Caller.UserID, "admin password reset")
+}
+
+// endAccess revokes all sessions and tokens of the user after a new password,
+// and with the tokens the links that they made.
+func (s *Service) endAccess(ctx context.Context, c *Call, id, by, reason string) error {
 	now := time.Now().UTC()
-	sessions, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
+	sessions, err := s.db.AuthTokens().RevokeAllSessionsForUser(ctx, id, by, reason, now)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "revoke sessions", Err: err}
 	}
-	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, id, c.Caller.UserID, "admin password reset", now)
+	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, id, by, reason, now)
 	if err != nil {
 		return &Error{Kind: apierror.CodeInternal, Msg: "revoke tokens", Err: err}
 	}

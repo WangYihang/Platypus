@@ -49,7 +49,10 @@ docs/host-inventory.md), containers (`container_logs`, `start_container`,
 `add_project_member`, `remove_project_member`), project secrets
 (`list_project_secrets`, `create_project_secret`,
 `revoke_project_secret`), users (`list_users`, `get_user`,
-`create_user`, `update_user`, `delete_user`) and roles
+`create_user`, `update_user`, `delete_user`), links for new users and new
+passwords (`list_account_links`, `create_invitation`, `create_password_link`,
+`delete_account_link`, `look_at_account_link`, `use_invitation`,
+`use_password_link`) and roles
 (`list_permissions`, `list_roles`, `get_role`, `create_role`,
 `update_role`, `delete_role`), agent sessions (`list_sessions`,
 `list_host_sessions`, `dispatch`), the interactive terminal

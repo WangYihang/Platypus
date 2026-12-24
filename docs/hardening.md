@@ -47,7 +47,9 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
 - **Recovery codes**, ten, are shown at setup. Each replaces the app for one
   sign-in. Keep them where the phone is not.
 - **Somebody lost the phone and the codes**: an administrator removes the
-  second factor under **Admin → Users**. Make sure who is asking, for example
+  second factor under **Admin → Users**. A
+  [link for a new password](permissions.md#links-to-join-and-for-a-new-password)
+  does not remove it. Make sure who is asking, for example
   by calling them.
 - **The last administrator lost them**: run
   `platypus-server user remove-second-factor NAME` on the server, with its

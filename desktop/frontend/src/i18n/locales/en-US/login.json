@@ -16,5 +16,27 @@
     "backToServers": "Back to servers",
     "url": "Must be a valid URL",
     "required": "Required",
-    "min8": "Min 8 chars"
+    "min8": "Min 8 chars",
+    "link": {
+        "join": "Join Platypus",
+        "newPassword": "Set a new password",
+        "by": "Invited by",
+        "gives": "You can use",
+        "roleIn": "{{project}}: {{role}}",
+        "noProject": "No project yet",
+        "until": "Works until",
+        "usernameHint": "You sign in with it.",
+        "taken": "This name is taken. Choose another one.",
+        "password": "New password",
+        "again": "The password again",
+        "notSame": "The two passwords are not the same",
+        "ends": "This ends your sessions and access tokens. A second factor stays: signing in still takes a code.",
+        "create": "Create account and log in",
+        "save": "Save and log in",
+        "joined": "Your account is ready.",
+        "changed": "Your new password is saved.",
+        "dead": "This link does not work",
+        "deadWhy": "It was used, taken back or is too old. Ask whoever sent it for a new one.",
+        "toLogin": "To the login page"
+    }
 }

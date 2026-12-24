@@ -2104,6 +2104,13 @@ type CreateHostReportRequest struct {
 	Values *bool `json:"values,omitzero"`
 }
 
+type CreateInvitationRequest struct {
+	Projects []UserProjectRole `json:"projects,omitzero"`
+	// Recipient says whom it is for. Only the list and the activity log show it.
+	Recipient string `json:"recipient"`
+	Role      string `json:"role"`
+}
+
 type CreateProjectRequest struct {
 	Name string `json:"name"`
 	Slug string `json:"slug"`
@@ -4420,11 +4427,38 @@ type Line struct {
 	Text string `json:"text"`
 }
 
+type LinkAccountRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+	Username string `json:"username"`
+}
+
 type LinkBackupRequest struct {
 	// AccountPassword is that of the caller.
 	AccountPassword *string `json:"account_password,omitzero"`
 	// Code of the caller's second factor, or a recovery code, if they have one.
 	Code *string `json:"code,omitzero"`
+}
+
+type LinkPasswordRequest struct {
+	Password string `json:"password"`
+	Secret   string `json:"secret"`
+}
+
+type LinkPurpose struct {
+	ExpiresAt string `json:"expires_at"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy   string        `json:"made_by"`
+	Projects []UserProject `json:"projects"`
+	Role     string        `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
+}
+
+type LinkRequest struct {
+	Secret string `json:"secret"`
 }
 
 type ListActivitiesResponse struct {
@@ -4726,6 +4760,14 @@ type NetworksecuritySetting struct {
 	Value string `json:"value"`
 }
 
+type NewLinkJSON struct {
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// Secret is shown only here. The link is the address of the server with
+	// /link# and the secret.
+	Secret string `json:"secret"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -4777,6 +4819,27 @@ type OomKill struct {
 	Service     string `json:"service,omitzero"`
 	// ServiceLimit: the service reached its own limit.
 	ServiceLimit bool `json:"service_limit,omitzero"`
+}
+
+type OpenLinkJSON struct {
+	CreatedAt string `json:"created_at"`
+	ExpiresAt string `json:"expires_at"`
+	ID        string `json:"id"`
+	// One of: invitation, password
+	Kind string `json:"kind"`
+	// MadeBy is empty when that user was deleted.
+	MadeBy string `json:"made_by"`
+	// that the caller cannot see
+	OtherProjects int64         `json:"other_projects"`
+	Projects      []UserProject `json:"projects"`
+	Recipient     string        `json:"recipient,omitzero"`
+	// Refused says why the link would not work now: maker, who made it may not
+	// give this any more; changed, a role, project or user in it is not what it was.
+	// One of: maker, changed
+	Refused string `json:"refused,omitzero"`
+	Role    string `json:"role,omitzero"`
+	// Username is the user who gets a new password.
+	Username string `json:"username,omitzero"`
 }
 
 type OpenTunnelRequest struct {

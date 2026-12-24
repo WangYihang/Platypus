@@ -92,7 +92,12 @@
             "title": "重置密码",
             "description": "这个用户的所有登录都会失效。",
             "do": "重置",
-            "password": "新密码"
+            "password": "新密码",
+            "of": "重置 {{user}} 的密码",
+            "how": "设置方式",
+            "byLink": "发链接",
+            "linkDescription": "对方用链接在 24 小时内设置新密码。设置后，原有的登录和令牌失效；在那之前什么都不变。",
+            "factorStays": "第二步验证不变，登录时仍然需要验证码。"
         },
         "subtitle": "管理谁可以登录、能做什么",
         "counts": "共 {{n}} 个，其中 Admin {{admins}} 个，Operator {{operators}} 个",
@@ -370,5 +375,45 @@
             "vulnerabilities.download": "开启“已知漏洞”后，每天从 osv-vulnerabilities.storage.googleapis.com 和 security-metadata.canonical.com 下载一次主机所用发行版的数据文件。这两个网站会看到这台服务端的地址。关闭后，只读取有人放到数据目录下 vulnerabilities 目录中的文件。",
             "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 有哪些版本。请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。"
         }
+    },
+    "links": {
+        "title": "未使用的链接",
+        "whoUsed": "谁在什么时候用了链接，只能在活动日志里查到。",
+        "how": "加入方式",
+        "invite": "发邀请链接",
+        "typePassword": "自己设置密码",
+        "description": "对方打开链接后，自己填写用户名和密码。",
+        "recipient": "给谁",
+        "recipientHint": "只用来在列表里认出这个链接。用户名和密码由对方自己填。",
+        "recipientRequired": "填写给谁",
+        "noAdministrator": "管理员角色不能通过邀请给出：先邀请，等对方加入后再修改角色。",
+        "create": "创建链接",
+        "made": {
+            "invitation": "邀请链接已创建",
+            "password": "设置新密码的链接已创建",
+            "description": "发给 {{recipient}}。只能用一次，{{until}} 前有效。",
+            "invitationNote": "谁拿到它，谁就能加入，所以只发给本人。发错了可以在列表里撤回。",
+            "passwordNote": "谁拿到它，谁就能设置密码，所以先确认是本人要的，也只发给本人。发错了可以在列表里撤回。"
+        },
+        "kind": "用途",
+        "kinds": {
+            "invitation": "邀请",
+            "password": "设置新密码"
+        },
+        "gives": "会得到",
+        "givesPassword": "新密码",
+        "roleIn": "{{project}}：{{role}}",
+        "noProject": "没有项目",
+        "madeBy": "创建人",
+        "nobody": "已删除的用户",
+        "until": "有效期到",
+        "refused": {
+            "maker": "不能使用：{{user}} 已没有这个权限",
+            "changed": "不能使用：其中的角色、项目或用户变了"
+        },
+        "takeBack": "撤回",
+        "takeBackTitle": "撤回给 {{recipient}} 的链接？",
+        "takeBackNote": "链接马上失效，之后可以再创建一个。",
+        "takenBack": "链接已撤回"
     }
 }

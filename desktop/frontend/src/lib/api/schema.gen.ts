@@ -2221,6 +2221,13 @@ export interface CreateHostReportRequest {
     values?: boolean;
 }
 
+export interface CreateInvitationRequest {
+    projects?: UserProjectRole[];
+    /** Recipient says whom it is for. Only the list and the activity log show it. */
+    recipient: string;
+    role: string;
+}
+
 export interface CreateProjectRequest {
     name: string;
     slug: string;
@@ -4644,11 +4651,37 @@ export interface Line {
     text: string;
 }
 
+export interface LinkAccountRequest {
+    password: string;
+    secret: string;
+    username: string;
+}
+
 export interface LinkBackupRequest {
     /** AccountPassword is that of the caller. */
     account_password?: string;
     /** Code of the caller's second factor, or a recovery code, if they have one. */
     code?: string;
+}
+
+export interface LinkPasswordRequest {
+    password: string;
+    secret: string;
+}
+
+export interface LinkPurpose {
+    expires_at: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    projects: UserProject[];
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
+}
+
+export interface LinkRequest {
+    secret: string;
 }
 
 export interface ListActivitiesResponse {
@@ -4977,6 +5010,16 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewLinkJSON {
+    expires_at: string;
+    id: string;
+    /**
+     * Secret is shown only here. The link is the address of the server with
+     * /link# and the secret.
+     */
+    secret: string;
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5032,6 +5075,27 @@ export interface OomKill {
     service?: string;
     /** ServiceLimit: the service reached its own limit. */
     service_limit?: boolean;
+}
+
+export interface OpenLinkJSON {
+    created_at: string;
+    expires_at: string;
+    id: string;
+    kind: "invitation" | "password";
+    /** MadeBy is empty when that user was deleted. */
+    made_by: string;
+    /** that the caller cannot see */
+    other_projects: number;
+    projects: UserProject[];
+    recipient?: string;
+    /**
+     * Refused says why the link would not work now: maker, who made it may not
+     * give this any more; changed, a role, project or user in it is not what it was.
+     */
+    refused?: "maker" | "changed";
+    role?: string;
+    /** Username is the user who gets a new password. */
+    username?: string;
 }
 
 export interface OpenTunnelRequest {

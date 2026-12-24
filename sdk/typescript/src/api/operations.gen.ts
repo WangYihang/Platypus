@@ -434,6 +434,27 @@ export class Operations {
     }
 
     /**
+     * Invite somebody with a link
+     * Whoever opens the link chooses a user name and a password. It works once, for
+     * seven days, and only while the caller may still give what is in it. The rights
+     * needed are those of create_user. It cannot make an administrator.
+     */
+    createInvitation(body: t.CreateInvitationRequest): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/account-links`, { body });
+    }
+
+    /**
+     * Let a user set a new password with a link
+     * It works once, for 24 hours, and replaces an earlier one. Nothing changes until it
+     * is used; then the user is signed out everywhere and their tokens are revoked. A
+     * second factor stays. The rights needed are those of a new password by update_user;
+     * for an administrator it takes a signed-in session, with account_password (and code).
+     */
+    createPasswordLink(id: string, body?: t.ProofBody): Promise<t.NewLinkJSON> {
+        return this.#http.json("POST", `/api/v1/users/${encodeURIComponent(id)}/password-link`, { body });
+    }
+
+    /**
      * Create a project
      * The caller becomes its admin. Needs projects:create on the server.
      */
@@ -480,6 +501,14 @@ export class Operations {
      */
     createUser(body: t.CreateUserRequest): Promise<t.UserBody> {
         return this.#http.json("POST", `/api/v1/users`, { body });
+    }
+
+    /**
+     * Take back a link
+     * Needs admin:users.
+     */
+    deleteAccountLink(id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/account-links/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1496,6 +1525,14 @@ export class Operations {
     }
 
     /**
+     * List the open links for new users and new passwords
+     * Who used a link, and when, is in the activity log. Needs admin:users.
+     */
+    listAccountLinks(): Promise<{ links?: t.OpenLinkJSON[] }> {
+        return this.#http.json("GET", `/api/v1/account-links`);
+    }
+
+    /**
      * List a project's activity
      * Newest first. Repeated reads may be coalesced into one row with
      * count, first_at and last_at. A long command is shortened in meta;
@@ -2227,6 +2264,14 @@ export class Operations {
      */
     logout(): Promise<void> {
         return this.#http.none("POST", `/api/v1/auth/logout`);
+    }
+
+    /**
+     * See what a link is for
+     * That does not use it up. The secret is the credential.
+     */
+    lookAtAccountLink(body: t.LinkRequest): Promise<t.LinkPurpose> {
+        return this.#http.json("POST", `/api/v1/auth/link`, { body });
     }
 
     /**
@@ -3186,6 +3231,23 @@ export class Operations {
      */
     upgradePlugin(pid: string, agentId: string, pluginId: string, body: t.PluginUpgradeRequest): Promise<t.PluginUpgradeResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}/upgrade`, { body });
+    }
+
+    /**
+     * Create your account with an invitation
+     * Uses the link up, and gives no session: sign in afterwards.
+     */
+    useInvitation(body: t.LinkAccountRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/account`, { body });
+    }
+
+    /**
+     * Set your new password with a link
+     * Uses the link up, signs you out everywhere and revokes your tokens. It gives no
+     * session: sign in afterwards, with the code if you have a second factor.
+     */
+    usePasswordLink(body: t.LinkPasswordRequest): Promise<t.UserBody> {
+        return this.#http.json("POST", `/api/v1/auth/link/password`, { body });
     }
 }
 

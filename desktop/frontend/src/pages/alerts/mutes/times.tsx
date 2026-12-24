@@ -3,7 +3,7 @@ import dayjs from "dayjs";
 import { Input } from "@/components/ui/input";
 import { t, useT } from "@/i18n";
 
-import Choices from "./Choices";
+import Choices from "@/components/Choices";
 
 const HOUR = 3_600_000;
 

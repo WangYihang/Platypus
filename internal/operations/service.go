@@ -533,6 +533,14 @@ type Service struct {
 	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
 	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
 
+	ListAccountLinks   *Op[ListUsersRequest, AccountLinks]
+	CreateInvitation   *Op[CreateInvitationRequest, NewAccountLink]
+	CreatePasswordLink *Op[CreatePasswordLinkRequest, NewAccountLink]
+	DeleteAccountLink  *Op[AccountLinkRequest, Done]
+	LookAtLink         *Op[LookAtLinkRequest, AccountLinkView]
+	UseInvitation      *Op[UseInvitationRequest, UserRow]
+	UsePasswordLink    *Op[UsePasswordLinkRequest, UserRow]
+
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
 	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
@@ -716,6 +724,7 @@ func New(d Deps) *Service {
 	s.registerSecondFactor()
 	s.registerAccountTokens()
 	s.registerCLICodes()
+	s.registerAccountLinks()
 	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
