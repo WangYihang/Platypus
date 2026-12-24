@@ -57,7 +57,7 @@ The [upgrade guide](../../docs/upgrading.md) has the steps. If you use v2.0.0-rc
 - The Linux distributions were tested in containers. Services, the system log and reboots were not part of these tests.
 - The health check for disks has not been tried on a physical disk.
 - We measured the server with up to 1,000 simulated hosts. 5,000 hosts have not been measured.
-- There is a desktop app, but no download for it yet. Use the web interface, or [build the app](../../README.md#build-the-desktop-app) from the source.
+- There is a desktop app, but no download for it yet. Use the web interface, or [build the app](../../desktop/README.md#build) from the source.
 - The [Python client](../../sdk/python/README.md) comes to PyPI with v2.1.0. Its calls will change until then.
 
 The [compatibility page](/platforms/) lists what was tested on each system.

@@ -84,7 +84,11 @@ task check                # also builds the frontend for the desktop app
 
 ## Build
 
+You need Node 22+, what `wails doctor` asks for, and the WebView of the system:
+webkit2gtk-4.1 on Linux, WebView2 on Windows, WKWebView on macOS.
+
 ```bash
+task desktop:deps         # one-time: install Wails CLI + pnpm packages
 task desktop:build        # wails build -clean → desktop/build/bin/<name>
 ```
 

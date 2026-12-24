@@ -44,6 +44,8 @@ platypus-server
 
 打开链接，接受自签名证书，创建第一个管理员。管理员创建以后，这个密钥就失效了。
 
+网页界面按宽度 1280 px 以上的窗口设计。在更窄的窗口和手机上，每个页面都能打开，较宽的表格在自己的框内横向滚动。
+
 `platypus-server --version` 显示版本；`platypus-server config print` 显示当前生效的全部配置。
 
 ## 3. 添加主机
@@ -121,4 +123,4 @@ sudo platypus-server install --external-addr platypus.example.com:9443
   （需要先运行 `scripts/task data -- v6`）都打包进服务端，运行时完全不需要网络。它会先构建界面和一份
   签名的开发版 agent（需要 Node、`goreleaser` 和 `openssl`），体积很大：约 650 MB，因为包含所有平台的
   agent。运行 `./build/platypus-server-full`，然后从第 2 步继续。
-- **从源码构建**：运行 `scripts/task build`，见 README。
+- **从源码构建**：运行 `scripts/task build`，见 [CONTRIBUTING.md](../../CONTRIBUTING.md#build-from-source)。
