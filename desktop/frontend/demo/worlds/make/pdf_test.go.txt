@@ -1,0 +1,40 @@
+package hostreport
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/operations"
+)
+
+// TestPDFForDemo is laid over the package by pdf.mjs.
+func TestPDFForDemo(t *testing.T) {
+	for _, l := range []Language{English, Chinese} {
+		at := filepath.Join(os.Getenv("DEMO_DIR"), string(l))
+		raw, err := os.ReadFile(at + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A field that the server does not have is a mistake of the demo.
+		read := json.NewDecoder(bytes.NewReader(raw))
+		read.DisallowUnknownFields()
+		var r operations.HostReport
+		if err := read.Decode(&r); err != nil {
+			t.Fatal(err)
+		}
+		var file bytes.Buffer
+		if err := WritePDF(&file, &r, l); err != nil {
+			t.Fatal(err)
+		}
+		to, err := os.ReadFile(at + ".to")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(string(to), file.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -31,6 +31,9 @@ package versions in the lists beside it. `make/make.py` writes it with the
 comparison of the server; run it after a change to the lists of Debian, Ubuntu
 or Rocky Linux.
 
+`worlds/*/files-01.pdf` is the report on that host as the server makes it.
+`node demo/worlds/make/pdf.mjs` writes both again.
+
 `api/catalog/` has the permissions, roles and settings of the server, as its
 migrations and `internal/settings` have them.
 

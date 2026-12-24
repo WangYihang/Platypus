@@ -152,6 +152,8 @@ export interface World {
     index: { author: string; plugins: IndexPlugin[] };
     /** The names of the tokens of the visitor. */
     tokens: [assistant: string, report: string, firstTry: string];
+    /** The report on one host as a server made it a file (worlds/make/pdf.mjs), as a data: address. */
+    reportPDF: { host: string; made: string; load: () => Promise<{ default: string }> };
     /** What the line at the top offers, one after the other. */
     stories: [Story, ...Story[]];
 }

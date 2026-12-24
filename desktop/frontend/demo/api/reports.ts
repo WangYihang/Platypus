@@ -4,7 +4,7 @@ import type { Host } from "../world/host";
 import { world } from "../world/current";
 import { iso, now } from "../world/time";
 import { page } from "./pages";
-import { HOST, type Routes, hostOf, notFound } from "./server";
+import { HOST, Refusal, type Routes, hostOf, notFound } from "./server";
 import type { Options } from "./report_data";
 
 interface Report {
@@ -37,6 +37,15 @@ function reportOf(id = "") {
     return report;
 }
 
+/** The page may not ask for a file, so it comes as a script with the bytes in it. */
+async function pdfOf(hostname: string): Promise<Response> {
+    const { host, made: day, load } = world.reportPDF;
+    if (hostname !== host) throw new Refusal(400, "unsupported", `This is not part of the demo: it has the PDF of ${host} only.`);
+    const [, base64 = ""] = (await load()).default.split(",");
+    const bytes = Uint8Array.from(atob(base64), (b) => b.charCodeAt(0));
+    return new Response(bytes, { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="report-${host}-${day}.pdf"` } });
+}
+
 export const reportRoutes: Routes = {
     [`GET ${HOST}/report/contents`]: async (c): Promise<api.HostReportContents> => ({ can_see_values: true, online: hostOf(c).online, sections: (await import("./report_data")).sectionsOf(hostOf(c)) }),
     [`GET ${HOST}/reports`]: async (c): Promise<api.HostReportsPage> => {
@@ -48,6 +57,7 @@ export const reportRoutes: Routes = {
     [`GET ${HOST}/reports/:report`]: async (c) => {
         await earlier(hostOf(c));
         const { data } = reportOf(c.at.report);
+        if (c.query.get("format") === "pdf") return pdfOf(data.host.hostname);
         const json = c.query.get("format") === "json";
         const file = `${data.host.hostname}-${iso(now()).slice(0, 10)}.${json ? "json" : "html"}`;
         const headers = { "Content-Type": json ? "application/json" : "text/html", "Content-Disposition": `attachment; filename="${file}"` };

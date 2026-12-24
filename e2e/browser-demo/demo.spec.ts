@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import { SITE, command, expect, test } from "./site";
 
 const FULL = "hosts/host-files-01";
@@ -130,6 +132,18 @@ test("sees a mistake in the configuration of nginx, in the terminal and in the r
     await expect(servers).toContainText("Invalid");
     await expect(servers).toContainText("/etc/nginx/conf.d/shop.conf:2");
 });
+
+for (const [lang, at, name] of [["en", "hosts/host-files-01", "Download PDF"], ["zh", "plant/hosts/host-files-01", "下载 PDF"]] as const) {
+    test(`gives the report on files-01 as a PDF (${lang})`, async ({ page, demo }) => {
+        await demo.open(`${at}/reports`, lang);
+        await page.getByRole("button", { name: lang === "en" ? "Report" : "生成报告", exact: true }).click();
+        await page.getByRole("dialog").getByRole("button", { name: lang === "en" ? "Create report" : "生成报告" }).click();
+        const saved = page.waitForEvent("download");
+        await page.getByRole("button", { name }).first().click();
+        const file = await readFile(await (await saved).path());
+        expect(file.subarray(0, 5).toString()).toBe("%PDF-");
+    });
+}
 
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
     await demo.open("alerts/rules");

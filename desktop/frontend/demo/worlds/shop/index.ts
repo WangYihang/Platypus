@@ -62,6 +62,7 @@ export const shop: World = {
         ],
     },
     tokens: ["Assistant on the laptop", "Weekly list of the hosts", "Assistant, first try"],
+    reportPDF: { host: "files-01", made: "2026-12-24", load: () => import("./files-01.pdf?inline") },
     stories: [
         fullDisk("files-01", "Try it: files-01 is nearly full. Find the old backup."),
         passwordLogins("mail-01", "Next: mail-01 accepts passwords. Change the settings of sshd in the terminal."),

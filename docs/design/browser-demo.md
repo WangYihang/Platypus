@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** both worlds are built, the shop and the [Chinese one](#the-chinese-world). Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** both worlds are built, the shop and the [Chinese one](#the-chinese-world). It shows v2.1.0; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 
@@ -22,9 +22,9 @@ The visitor is an admin so that every page can be opened. What would need a serv
 |---|---|---|---|
 | web-01, web-02 | Ubuntu 24.04 | Frankfurt | nginx and the shop, in containers |
 | api-01 | Ubuntu 24.04 | Frankfurt | Orders, stock and a worker, in containers |
-| db-01 | Debian 12 | Frankfurt | PostgreSQL |
+| db-01 | Debian 12 | Frankfurt | PostgreSQL, with db-02 as its replica |
 | metrics-01 | Ubuntu 24.04 | Frankfurt | Prometheus |
-| db-02 | Debian 12, a physical server | Amsterdam | Second PostgreSQL, on a RAID 1 |
+| db-02 | Debian 12, a physical server | Amsterdam | Replica of db-01, on a RAID 1 |
 | files-01 | Debian 12 | Amsterdam | Shared files and their backup |
 | mail-01 | Rocky Linux 9 | Amsterdam | Mail |
 | ci-01 | Ubuntu 24.04 | Amsterdam | Builds; offline for three hours |
@@ -33,7 +33,7 @@ The visitor is an admin so that every page can be opened. What would need a serv
 | win-office | Windows Server 2022 | Amsterdam | Accounting |
 | mac-design | macOS | Amsterdam | Product pictures |
 
-web-old is archived: web-01 and web-02 replaced it. Windows and macOS have the pages that v2.0.0 has for them, and each opens its own shell: PowerShell and zsh. On win-office the scan finds SMBv1, which an old scanner still needs; `Set-SmbServerConfiguration -EnableSMB1Protocol $false` closes the finding.
+web-old is archived: web-01 and web-02 replaced it. Windows and macOS have the pages that the product has for them, and each opens its own shell: PowerShell and zsh. On win-office the scan finds SMBv1, which an old scanner still needs; `Set-SmbServerConfiguration -EnableSMB1Protocol $false` closes the finding.
 
 ## What happened
 
@@ -90,7 +90,13 @@ Taken from the first page and the features page of the website and from the navi
 | Resource usage | Usage | Shop hours on web-01; nightly peaks on db-01 |
 | Processes, services, logs, network | Host pages | All |
 | Disk space | Disk space | Story 1 |
-| Containers | Containers | web-01, web-02, api-01 |
+| Containers, their logs, start and stop | Containers | web-01, web-02, api-01 |
+| Web servers | Host page, System | web-01, web-02: a mistake in the file of nginx shows in the report and in `nginx -t`, and keeps nginx from starting |
+| Databases | Host page, System | db-01 and its replica db-02 |
+| Known vulnerabilities | Inventory, Vulnerabilities; a host's page | db-02, files-01 and mail-01 have some with a repair |
+| Install updates | Hosts, Activity, Tasks | db-02, files-01, mail-01 |
+| Scripts and schedules | Activity, Scripts | Disk space each day; the version of the shop by hand, which shows story 4 |
+| Muting alerts | Alerts, Mutes | One planned for the hosts of the office, one that ended early |
 | Problems | Inventory, Problems | Stories 2 and 5 |
 | Backups | Inventory, Backups | files-01 failed, db-01 good |
 | Hardware | Hardware | db-02 |
@@ -105,12 +111,13 @@ Taken from the first page and the features page of the website and from the navi
 | Changed files | File integrity, File changes | `nginx.conf` on web-01, `sshd_config` on mail-01 |
 | Timeline | Timeline | web-01: the deployment and the change of nginx |
 | Command history | History, Inventory search | The deployments of ben |
-| Updates and vulnerabilities | Updates & trust | db-02 has 57 security updates waiting; `apt upgrade` in the terminal installs them |
+| Updates | Updates & trust | db-02 has 57 security updates waiting; `apt upgrade` in the terminal installs them |
 | Packages, users, tasks, autostart, environment | Host pages | All Linux hosts |
 | Git repositories, developer tools | Host pages | ci-01, web-01 |
 | Inspections | Security, Inspections | A weekly check of all hosts |
 | Machines without an agent | Inventory, Machines | Printers in the office and the warehouse |
-| Report on a host | Report, Reports | Two that ben made, on web-01 and files-01; the visitor can make more |
+| Report on a host | Report, Reports | Two that ben made, on web-01 and files-01; the visitor can make more. The PDF is one real file for each language, of files-01 on the day it was made; other hosts say that it is not part of the demo |
+| Backup of the server | Admin, Server status | Its state; to start one is not part of the demo |
 | Port forwarding | Port forwarding | PostgreSQL on db-01; shown, not connected |
 | Members and roles | Settings, Admin | ada, ben, chloe |
 | Activity log | Activity, Events | All of the above |
@@ -123,6 +130,8 @@ Taken from the first page and the features page of the website and from the navi
 - **Numbers agree.** `df`, `du`, the pages and the alerts are computed from the same files.
 - **Usage follows work.** Hours of a shop or an office, weekends, bursts, a job every hour, a backup at night. There is no peak in the night in which the backup failed.
 - **Versions belong together.** The packages, their versions and the updates that wait are from the lists of the distributions.
+- **Vulnerabilities** are the real ones of these versions, as Debian, Ubuntu and Rocky Linux publish them. The day of the data is fixed. There is none for openEuler, Anolis OS, OpenCloudOS and Windows, and the page says so. Hosts that install updates themselves have none with a repair.
+- **The kernel** is held back by every update: the demo cannot restart a host.
 - **Processes** have the roles, the load and the numbers of real ones: the workers of nginx do the work, and what started later has a higher number.
 - **News.** The hosts tell something new every five seconds, by the event `hosts.changed` of the product. A real server sends it less often.
 - **Addresses** are from the ranges for documentation, names from `example.com`.
@@ -167,7 +176,9 @@ Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two s
 | | edge-01 | Debian 12 | 入口代理 |
 | | mac-design | macOS | 商品图片 |
 
-v2.0.0 has no page of known vulnerabilities. OpenCloudOS publishes no advisories, so the page of updates says for it, as the product does, that it is not known which updates close a hole. edge-01 was planned with Alpine, which would leave several pages empty in v2.0.0. No Podman on these hosts. Of Windows only Server 2022 is tested; the system of the three hosts of the workshop stands in one place (`WORKSHOP` in `worlds/group/hosts.ts`), to be changed when Windows 10 and 11 are.
+Known vulnerabilities and updates to install are on backup-01. The report of databases is on db-01 only: whether it gets into PostgreSQL as openEuler installs it was not tested. The report of web servers is on web-01 and web-02. The scripts check the disks each day and the version of the shop by hand; a planned mute is for the lines of 生产基地.
+
+OpenCloudOS publishes no advisories, so the page of updates says for it, as the product does, that it is not known which updates close a hole. edge-01 was planned with Alpine, which would have left several pages empty. No Podman on these hosts. Of Windows only Server 2022 is tested; the system of the three hosts of the workshop stands in one place (`WORKSHOP` in `worlds/group/hosts.ts`), to be changed when Windows 10 and 11 are.
 
 ### The stories
 
