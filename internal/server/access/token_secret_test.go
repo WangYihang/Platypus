@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -175,6 +176,25 @@ func TestNewSecretRefused(t *testing.T) {
 		}
 	}
 	s.wantWork(t, "after refused calls", map[string]bool{s.token: true})
+}
+
+// An old secret that ended at once is also refused where the clock is behind.
+func TestOldSecretEndsForEveryClock(t *testing.T) {
+	s := newSecretScene(t)
+	id := tokenIDOf(t, s.token)
+	refused := func(what, token string) {
+		t.Helper()
+		_, secret, err := optoken.Parse(token, optoken.PATPrefix)
+		must(t, err)
+		if _, reason, err := s.db.AuthTokens().Verify(t.Context(), id, secret, optoken.KindPAT, time.Now().Add(-10*time.Minute)); err != nil || reason != "invalid_secret" {
+			t.Errorf("%s: %s, %v", what, reason, err)
+		}
+	}
+	second := s.renew(t, `{"old_secret_seconds":0}`)
+	refused("no time for the old one", s.token)
+	s.renew(t, "")
+	s.do(http.MethodDelete, s.path+"/old_secret", s.owner, "")
+	refused("ended", second.Token)
 }
 
 // The audit log says that there is a new secret and until when the old one

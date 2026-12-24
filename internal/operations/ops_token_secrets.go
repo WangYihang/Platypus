@@ -79,11 +79,15 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err != nil {
 		return nil, err
 	}
+	var oldUntil time.Time
+	if life > 0 {
+		oldUntil = now.Add(life)
+	}
 	_, hash, plaintext, err := optoken.NewSecret(req.TokenID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate secret", Err: err}
 	}
-	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, storage.NewSecret{Hash: hash, OldUntil: now.Add(life), End: end}, patUsable)
+	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, storage.NewSecret{Hash: hash, OldUntil: oldUntil, End: end}, patUsable)
 	var refused *Error
 	switch {
 	case errors.As(err, &refused):
@@ -98,7 +102,9 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read pat", Err: err}
 	}
-	c.setMeta("old_secret_until", pat.Old.Until)
+	if life > 0 {
+		c.setMeta("old_secret_until", pat.Old.Until)
+	}
 	if !end.IsZero() {
 		c.setMeta("expires_at", pat.ExpiresAt)
 	}

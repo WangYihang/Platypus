@@ -18,7 +18,7 @@ func (p *PAT) SecretWorks(id string, now time.Time) bool {
 type NewSecret struct {
 	Hash []byte
 	// OldUntil is how long the one before works, but not longer than the
-	// token would have.
+	// token would have. Zero ends it now.
 	OldUntil time.Time
 	End      time.Time // the new end of the token; zero keeps the one it has
 }
@@ -53,17 +53,18 @@ func (r *AuthTokenRepo) NewPATSecret(ctx context.Context, tokenID string, n NewS
 		UPDATE auth_tokens
 		   SET secret_hash = ?, old_secret_hash = ?, old_secret_until = ?, old_secret_used_at = 0, expires_at = ?
 		 WHERE token_id = ?`,
-		p.mark().Put(n.Hash), hex.EncodeToString(p.SecretHash), until.UnixMilli(), end.UTC(), tokenID); err != nil {
+		p.mark().Put(n.Hash), hex.EncodeToString(p.SecretHash), max(0, until.UnixMilli()), end.UTC(), tokenID); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-// EndOldPATSecret ends the old secret of a token now, if one works.
+// EndOldPATSecret ends the old secret of a token now, if one works: with the
+// time 0, so that a server whose clock is behind refuses it, too.
 func (r *AuthTokenRepo) EndOldPATSecret(ctx context.Context, tokenID string, now time.Time) error {
 	_, err := r.db.ExecContext(ctx, `
-		UPDATE auth_tokens SET old_secret_until = ? WHERE token_id = ? AND kind = 'pat' AND old_secret_until > ?`,
-		now.UnixMilli(), tokenID, now.UnixMilli())
+		UPDATE auth_tokens SET old_secret_until = 0 WHERE token_id = ? AND kind = 'pat' AND old_secret_until > ?`,
+		tokenID, now.UnixMilli())
 	return err
 }
 
