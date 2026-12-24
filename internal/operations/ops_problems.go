@@ -176,8 +176,8 @@ func problemView(p *storage.Problem) *Problem {
 		rule = of(p.Problem)
 	}
 	out := &Problem{
-		ProblemKey: ProblemKey{HostID: p.HostID, Kind: p.Kind, Item: p.Item, Problem: p.Problem},
-		Hostname:   p.Hostname, Name: p.Name, Severity: p.Severity, Title: p.Title, Detail: p.Detail,
+		HostID: p.HostID, Kind: p.Kind, Item: p.Item, Problem: p.Problem,
+		Hostname: p.Hostname, Name: p.Name, Severity: p.Severity, Title: p.Title, Detail: p.Detail,
 		Description: rule.Description, Remediation: rule.Remediation,
 		FirstSeenUnix: p.FirstSeen, CheckedAtUnix: p.SeenAt,
 	}

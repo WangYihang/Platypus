@@ -124,7 +124,7 @@ func (f *jobFixture) call(name string, c *Caller, h *storage.Host) error {
 	case "export_all_activities":
 		_, err = f.svc.ExportAllActivities.Do(ctx, c, &ExportAllActivitiesRequest{Format: "jsonl"})
 	case "host_logs":
-		_, err = f.svc.HostLogs.Do(ctx, c, &HostLogsRequest{HostTarget: HostTarget{Project: "A", HostID: h.ID}})
+		_, err = f.svc.HostLogs.Do(ctx, c, &HostLogsRequest{Project: "A", HostID: h.ID})
 	default:
 		panic(name)
 	}
@@ -180,7 +180,7 @@ func TestJobActivityOperationsCustomRolePerPermission(t *testing.T) {
 		if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
 			t.Fatal(err)
 		}
-		c := &Caller{Principal: authz.Principal{UserID: u.ID, Username: slug, Role: user.RoleViewer}, Origin: OriginREST}
+		c := &Caller{UserID: u.ID, Username: slug, Role: user.RoleViewer, Origin: OriginREST}
 		for _, op := range jobActivityOps {
 			global := op == "list_all_activities" || op == "export_all_activities"
 			exp := specAction(f.svc, op) == perm && !global
@@ -479,7 +479,7 @@ func TestExportActivitiesAudits(t *testing.T) {
 func TestHostLogs(t *testing.T) {
 	f := newJobFixture(t)
 	ctx := context.Background()
-	req := &HostLogsRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}}
+	req := &HostLogsRequest{Project: "A", HostID: f.dbA.ID}
 	res, err := f.svc.HostLogs.Do(ctx, f.callers["admin"], req)
 	if err != nil {
 		t.Fatal(err)

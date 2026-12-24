@@ -170,7 +170,7 @@ func parseGrant(grant string, requested []pluginbundle.CapabilityScope) ([]strin
 		return all, nil
 	}
 	var out []string
-	for _, g := range strings.Split(grant, ",") {
+	for g := range strings.SplitSeq(grant, ",") {
 		g = strings.TrimSpace(g)
 		if !want[g] {
 			return nil, fmt.Errorf("--grant %s: the manifest does not request it (requested: %s)", g, strings.Join(all, ", "))

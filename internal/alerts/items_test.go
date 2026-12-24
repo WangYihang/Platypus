@@ -64,7 +64,7 @@ func (w *world) ssh(audit sshaudit.Audit, keys ...*storage.SSHKey) {
 func (w *world) changed() []*storage.InventoryChange {
 	w.Helper()
 	out, next, err := w.db.InventoryChanges().List(w.Context(), storage.InventoryChangeFilter{
-		ProjectID: w.host.ProjectID, HostID: w.host.ID, PageOpts: storage.PageOpts{Limit: 200},
+		ProjectID: w.host.ProjectID, HostID: w.host.ID, Limit: 200,
 	})
 	if err != nil || next != "" {
 		w.Fatalf("changes: %q, %v", next, err)
@@ -97,14 +97,14 @@ func (w *world) wantChanged(want ...string) []*storage.InventoryChange {
 func cronLine(line int64, schedule, command string) *storage.AutostartEntry {
 	return &storage.AutostartEntry{
 		Kind: storage.AutostartCron, Scope: "system", User: "root", Name: "backup", Path: "/etc/cron.d/backup", Line: line, Schedule: schedule, Enabled: true,
-		Commands: []storage.AutostartCommand{{Command: command}}, AutostartDetails: storage.AutostartDetails{Mode: 0o644, MtimeUnix: 77},
+		Commands: []storage.AutostartCommand{{Command: command}}, Mode: 0o644, MtimeUnix: 77,
 	}
 }
 
 func unit(name string, mode uint32) *storage.AutostartEntry {
 	return &storage.AutostartEntry{
 		Kind: storage.AutostartSystemd, Scope: "system", User: "root", Name: name, Path: "/etc/systemd/system/" + name, Enabled: true,
-		Commands: []storage.AutostartCommand{{Directive: "ExecStart", Command: "/usr/bin/" + name}}, AutostartDetails: storage.AutostartDetails{Mode: mode},
+		Commands: []storage.AutostartCommand{{Directive: "ExecStart", Command: "/usr/bin/" + name}}, Mode: mode,
 	}
 }
 
@@ -185,9 +185,9 @@ func TestContainerChanges(t *testing.T) {
 	web := func(image string) *storage.Container {
 		return &storage.Container{
 			Runtime: "docker", ID: fmt.Sprint(w.now.Unix()), Name: "web", Image: image, State: "running", Command: "nginx",
-			ContainerDetails: storage.ContainerDetails{Started: w.now.String(), Mounts: []storage.ContainerMount{
+			Started: w.now.String(), Mounts: []storage.ContainerMount{
 				{Kind: "volume", Source: "/v/" + fmt.Sprint(w.now.Unix()), Destination: "/data"}, {Kind: "bind", Source: "/srv", Destination: "/srv", Writable: true},
-			}},
+			},
 		}
 	}
 	w.containers(docker, web("nginx:1"))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -41,9 +42,7 @@ func autostartAgent(calls *int, pages ...item) func(*v2pb.PluginCallRequest) *v2
 			return &v2pb.PluginCallResponse{Error: "plugin timed out"}
 		}
 		page := item{"next_cursor": fmt.Sprintf("p%d", n+1), "done": n == len(pages)-1}
-		for k, v := range pages[n] {
-			page[k] = v
-		}
+		maps.Copy(page, pages[n])
 		return pluginResp(page)
 	}
 }

@@ -48,7 +48,7 @@ func triggerUpdateColumns(t *testing.T, db *DB, name string) []string {
 		t.Fatalf("no UPDATE OF list in %s", trigger)
 	}
 	var listed []string
-	for _, c := range strings.Split(m[1], ",") {
+	for c := range strings.SplitSeq(m[1], ",") {
 		listed = append(listed, strings.TrimSpace(c))
 	}
 	sort.Strings(listed)

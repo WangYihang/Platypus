@@ -256,8 +256,7 @@ func TestResumeAfterReconnect(t *testing.T) {
 func TestLevelChangeFromServer(t *testing.T) {
 	s := New(Options{FlushInterval: 10 * time.Millisecond})
 	o := newPipeOpener()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go func() { _ = s.Serve(ctx, o) }()
 	srv := <-o.server
 	go func() { _, _ = io.Copy(io.Discard, srv) }()

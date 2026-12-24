@@ -199,7 +199,7 @@ func (l *AgentLink) serveCertRenew(ctx context.Context, stream io.Writer) {
 	caller := l.caller
 	if caller == nil {
 		ag := l.agent
-		caller = &Caller{Principal: authz.Principal{Agent: &ag}, Origin: OriginREST}
+		caller = &Caller{Agent: &ag, Origin: OriginREST}
 	}
 	resp := &v2pb.CertRenewResponse{}
 	res, err := l.s.RenewAgentCert.Do(ctx, caller, &RenewAgentCertRequest{

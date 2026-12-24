@@ -71,7 +71,7 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 		return nil, fmt.Errorf("the key of the server: %w", err)
 	}
 	s := &fileScan{
-		Scan: fileintegrity.Scan{Key: key, At: now.Unix(), Packages: map[string]fileintegrity.Delivered{}},
+		Key: key, At: now.Unix(), Packages: map[string]fileintegrity.Delivered{},
 		repo: db.FileIntegrity(), project: host.ProjectID, contents: map[string][]byte{},
 		ask: func(plugin, method string, req, out any) error {
 			return CallPluginJSON(ctx, svc, host.AgentID, plugin, method, req, out)

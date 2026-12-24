@@ -193,7 +193,6 @@ func TestAgentLinkService_CloseAllUnblocksAccept(t *testing.T) {
 	type acceptResult struct{ err error }
 	out := make(chan acceptResult, 2)
 	for _, p := range []*link.Session{p1, p2} {
-		p := p
 		go func() {
 			_, _, err := p.Accept()
 			out <- acceptResult{err: err}
@@ -210,7 +209,7 @@ func TestAgentLinkService_CloseAllUnblocksAccept(t *testing.T) {
 	s.CloseAll()
 
 	// Both Accepts must unblock with EOF (yamux session shutdown).
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		select {
 		case <-out:
 			// The error value doesn't matter: any return means Accept
@@ -234,7 +233,7 @@ func TestAgentLinkService_CloseAllUnblocksAccept(t *testing.T) {
 func TestAgentLinkService_ConcurrentSafe(t *testing.T) {
 	s := NewAgentLinkService()
 	var wg sync.WaitGroup
-	for i := 0; i < 64; i++ {
+	for i := range 64 {
 		wg.Add(1)
 		i := i
 		go func() {

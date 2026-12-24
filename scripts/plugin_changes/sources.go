@@ -131,7 +131,7 @@ func (s *sources) changedFiles(crate, staged string) ([]string, error) {
 		return nil, err
 	}
 	var files []string
-	for _, f := range strings.Fields(out) {
+	for f := range strings.FieldsSeq(out) {
 		if base := path.Base(f); base != "plugin.yaml" && base != "platforms.yaml" && path.Ext(f) != ".md" {
 			files = append(files, f)
 		}

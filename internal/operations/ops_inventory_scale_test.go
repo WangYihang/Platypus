@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 )
@@ -32,7 +31,7 @@ func newScaleFixture(tb testing.TB, hosts int) *scaleFixture {
 	fl := storagetest.SeedFleet(tb, db, 1, hosts)
 	return &scaleFixture{
 		svc: New(Deps{DB: db}), fleet: fl,
-		mcp: &Caller{Principal: authz.Principal{UserID: fl.Admin.ID, Username: fl.Admin.Username, Role: fl.Admin.Role}, Origin: OriginMCP},
+		mcp: &Caller{UserID: fl.Admin.ID, Username: fl.Admin.Username, Role: fl.Admin.Role, Origin: OriginMCP},
 	}
 }
 
@@ -92,7 +91,7 @@ func walkHistorySearch(tb testing.TB, f *scaleFixture, req HistorySearchRequest)
 // walkEnvVariables pages one host's variables to the end.
 func walkEnvVariables(tb testing.TB, f *scaleFixture, host string, limit int) (int, int) {
 	tb.Helper()
-	req := HostEnvVariablesRequest{HostTarget: HostTarget{Host: host}, Limit: limit}
+	req := HostEnvVariablesRequest{Host: host, Limit: limit}
 	n, pages := 0, 0
 	for {
 		res, err := f.svc.ListHostEnvVariables.Do(context.Background(), f.mcp, &req)
@@ -141,7 +140,7 @@ func TestInventoryViewsPageAcrossFleet(t *testing.T) {
 	if n, pages := walkHistorySearch(t, f, HistorySearchRequest{Project: f.project(), Limit: 1 << 20}); n != hosts*150 || pages != (hosts*150+199)/200 {
 		t.Fatalf("history search: %d entries in %d pages", n, pages)
 	}
-	sum, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{HostTarget: HostTarget{Host: big.ID}, Limit: 1 << 20})
+	sum, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{Host: big.ID, Limit: 1 << 20})
 	if err != nil || len(sum.Processes) != summaryRowPages.max || !sum.ProcessesTruncated || sum.ProcessCount != 250 {
 		t.Fatalf("summary: %d processes, truncated %v, %v", len(sum.Processes), sum.ProcessesTruncated, err)
 	}
@@ -170,21 +169,21 @@ func TestInventoryViewsPageSize(t *testing.T) {
 			t.Errorf("%s: %d bytes, want at most %d", name, len(raw), maxMCPPageBytes)
 		}
 	}
-	vars, err := f.svc.ListHostEnvVariables.Do(ctx, f.mcp, &HostEnvVariablesRequest{HostTarget: HostTarget{Host: h.ID}, Limit: 1 << 20})
+	vars, err := f.svc.ListHostEnvVariables.Do(ctx, f.mcp, &HostEnvVariablesRequest{Host: h.ID, Limit: 1 << 20})
 	if err == nil && (len(vars.Variables) != envVarPages.max || !vars.Variables[0].ValueTruncated) {
 		t.Fatalf("variables: %d, truncated %v", len(vars.Variables), vars.Variables[0].ValueTruncated)
 	}
 	sizeOf("list_host_env_variables", vars, err)
 	env, err := f.svc.SearchEnvironment.Do(ctx, f.mcp, &EnvSearchRequest{Project: f.project(), Limit: 1 << 20})
 	sizeOf("search_environment", env, err)
-	hist, err := f.svc.ListCommandHistory.Do(ctx, f.mcp, &CommandHistoryRequest{HostTarget: HostTarget{Host: h.ID}, Limit: 1 << 20})
+	hist, err := f.svc.ListCommandHistory.Do(ctx, f.mcp, &CommandHistoryRequest{Host: h.ID, Limit: 1 << 20})
 	if err == nil && (len(hist.Entries) != historyPages.max || !hist.Entries[0].Truncated) {
 		t.Fatalf("history: %d, truncated %v", len(hist.Entries), hist.Entries[0].Truncated)
 	}
 	sizeOf("list_command_history", hist, err)
 	hs, err := f.svc.SearchCommandHistory.Do(ctx, f.mcp, &HistorySearchRequest{Project: f.project(), Limit: 1 << 20})
 	sizeOf("search_command_history", hs, err)
-	sum, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{HostTarget: HostTarget{Host: h.ID}, Limit: 1 << 20})
+	sum, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{Host: h.ID, Limit: 1 << 20})
 	sizeOf("get_host_environment_summary", sum, err)
 }
 
@@ -205,7 +204,7 @@ func BenchmarkInventoryViewsLargeSnapshot(b *testing.B) {
 	name := storagetest.Engine() + "/15MiB"
 	b.Run(name+"/summary", func(b *testing.B) {
 		for b.Loop() {
-			res, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{HostTarget: HostTarget{Host: host}})
+			res, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.mcp, &HostEnvironmentSummaryRequest{Host: host})
 			if err != nil || len(res.Processes) != DefaultSummaryRows {
 				b.Fatalf("%v", err)
 			}
@@ -214,7 +213,7 @@ func BenchmarkInventoryViewsLargeSnapshot(b *testing.B) {
 	for _, c := range []struct{ name, cursor string }{{"first", ""}, {"last", "131000"}} {
 		b.Run(name+"/variables-"+c.name, func(b *testing.B) {
 			for b.Loop() {
-				res, err := f.svc.ListHostEnvVariables.Do(ctx, f.mcp, &HostEnvVariablesRequest{HostTarget: HostTarget{Host: host}, Cursor: c.cursor, Limit: 500})
+				res, err := f.svc.ListHostEnvVariables.Do(ctx, f.mcp, &HostEnvVariablesRequest{Host: host, Cursor: c.cursor, Limit: 500})
 				if err != nil || len(res.Variables) == 0 {
 					b.Fatalf("%v", err)
 				}
@@ -225,7 +224,7 @@ func BenchmarkInventoryViewsLargeSnapshot(b *testing.B) {
 		rest := *f.mcp
 		rest.Origin = OriginREST
 		for b.Loop() {
-			if _, err := f.svc.GetHostEnvironment.Do(ctx, &rest, &HostEnvironmentRequest{HostTarget: HostTarget{Host: host}}); err != nil {
+			if _, err := f.svc.GetHostEnvironment.Do(ctx, &rest, &HostEnvironmentRequest{Host: host}); err != nil {
 				b.Fatal(err)
 			}
 		}
@@ -303,7 +302,7 @@ func BenchmarkInventoryHistoryWalk(b *testing.B) {
 	host := f.hosts()[0].ID
 	b.Run(storagetest.Engine()+"/rows=50000/walk-200", func(b *testing.B) {
 		for b.Loop() {
-			req := CommandHistoryRequest{HostTarget: HostTarget{Host: host}, Limit: 200}
+			req := CommandHistoryRequest{Host: host, Limit: 200}
 			n := 0
 			for {
 				res, err := f.svc.ListCommandHistory.Do(context.Background(), f.mcp, &req)

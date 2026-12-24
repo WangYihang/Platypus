@@ -33,7 +33,7 @@ func TestRPCv2_ReadsCoalesceExecDoesNot(t *testing.T) {
 	activity.SetRecorder(rec)
 	t.Cleanup(func() { activity.SetRecorder(nil) })
 
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		mustOK(t, env.do(t, http.MethodGet, "/fs/list?path=/tmp", nil))
 		mustOK(t, env.do(t, http.MethodGet, "/fs/stat?path=/tmp/x", nil))
 		mustOK(t, env.do(t, http.MethodPost, "/exec", bytes.NewReader([]byte(`{"command":"id"}`))))
@@ -74,7 +74,7 @@ func TestActivities_ListExposesCoalescedFields(t *testing.T) {
 	r, db, adminID, pid := activitiesTestSetup(t)
 	ctx := context.Background()
 	first := time.Date(2026, 3, 1, 10, 1, 0, 0, time.UTC)
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if err := db.Activities().Record(ctx, &storage.Activity{
 			At: first.Add(time.Duration(i) * 2 * time.Minute), ProjectID: &pid,
 			ActorType: storage.ActorTypeUser, ActorUser: adminID,

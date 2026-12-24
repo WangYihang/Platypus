@@ -105,7 +105,7 @@ func collectAutostart(
 	}
 	s := &autostartState{
 		audit: &autostart.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: autostart.RulesVersion, Kinds: map[string]int{}, Counts: map[string]int64{},
 		},
 		limits: limits, perUser: map[string]int{},

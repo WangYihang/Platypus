@@ -189,7 +189,7 @@ func (b *reportBuild) evidence(f *storage.SecurityFinding) string {
 func (b *reportBuild) alerts(sec *ReportSection) error {
 	req := &ListAlertsRequest{
 		HostID: b.call.Host.ID, State: storage.AlertOpen + "," + storage.AlertAcknowledged,
-		ListPage: ListPage{Limit: strconv.Itoa(storage.MaxPageLimit)},
+		Limit: strconv.Itoa(storage.MaxPageLimit),
 	}
 	page, err := b.s.listAlerts(b.ctx, b.call, req)
 	if err != nil {

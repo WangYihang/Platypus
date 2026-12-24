@@ -117,7 +117,7 @@ func (r *ListHostsRequest) listOpts(projects []string, now time.Time) (storage.H
 		ProjectIDs: projects, Query: r.Query, OnlineAfter: now.Add(-HostOnlineWindow),
 		Platforms: r.Platforms, MachineTypes: r.MachineTypes, NeedsUpgrade: r.Agent != "",
 		Sort: storage.HostSort(r.Sort), Desc: r.Desc,
-		PageOpts: storage.PageOpts{Limit: r.Limit, Cursor: r.Cursor},
+		Limit: r.Limit, Cursor: r.Cursor,
 	}
 	var err error
 	if o.Tags, err = ParseTagFilters(r.Tags); err != nil {

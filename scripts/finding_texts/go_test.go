@@ -144,7 +144,7 @@ func (p *goPackage) add(into texts) {
 			case *ast.CompositeLit:
 				fields := fieldsOf(n)
 				switch {
-				case (n.Type == nil || name(n.Type) == "Rule") && fields["ID"] != nil && fields["Remediation"] != nil:
+				case (n.Type == nil || name(n.Type) == "Rule" || name(n.Type) == "FlagRule") && fields["ID"] != nil && fields["Remediation"] != nil:
 					rules = append(rules, fields)
 				case name(n.Type) == "Ruleset" && fields["Prefix"] != nil && !shared:
 					prefix, notes = p.text(fields["Prefix"]), fields["Notes"]

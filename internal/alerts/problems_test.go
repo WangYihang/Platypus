@@ -41,7 +41,7 @@ func (w *world) services(problems map[string]string) {
 	w.Helper()
 	var items []*storage.AuditItem
 	for name, active := range problems {
-		s := &hostservices.Service{State: hostservices.State{Name: name, Active: active}}
+		s := &hostservices.Service{Name: name, Active: active}
 		if active == "looping" {
 			s.LoopingSinceUnix = 1
 		}
@@ -155,7 +155,7 @@ func TestExpectedProblems(t *testing.T) {
 // A release before had one alert for each check, whatever it was about.
 func TestProblemsAfterUpgrade(t *testing.T) {
 	w := newWorld(t, 1)
-	degraded := &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: "hardware.raid_degraded", Severity: "high", Title: "A RAID is missing a disk"}}
+	degraded := &storage.AuditFinding{CheckID: "hardware.raid_degraded", Severity: "high", Title: "A RAID is missing a disk"}
 	w.broken(1, "", nil)
 	r := w.rule(storage.AlertHostHealth)
 	in := &input{host: w.host}

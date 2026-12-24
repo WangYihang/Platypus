@@ -47,12 +47,10 @@ func IsUniqueViolation(err error) bool {
 // what names the violated constraint: the constraint (index) name on
 // PostgreSQL, the "table.col, …" list in the message on SQLite.
 func uniqueViolation(err error) (string, bool) {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		return pgErr.ConstraintName, pgErr.Code == pgUniqueViolation
 	}
-	var sqliteErr *sqlite.Error
-	if errors.As(err, &sqliteErr) {
+	if sqliteErr, ok := errors.AsType[*sqlite.Error](err); ok {
 		code := sqliteErr.Code()
 		return sqliteErr.Error(), code == sqlite3lib.SQLITE_CONSTRAINT_UNIQUE ||
 			code == sqlite3lib.SQLITE_CONSTRAINT_PRIMARYKEY

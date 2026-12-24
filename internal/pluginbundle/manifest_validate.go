@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -195,14 +196,9 @@ func IsHomeRelativePath(p string) bool {
 	if rest == "" || strings.ContainsRune(rest, 0) {
 		return false
 	}
-	for _, part := range strings.FieldsFunc(rest, func(r rune) bool {
+	return !slices.Contains(strings.FieldsFunc(rest, func(r rune) bool {
 		return r == '/' || r == '\\'
-	}) {
-		if part == ".." {
-			return false
-		}
-	}
-	return true
+	}), "..")
 }
 
 // MaxManifestInstances is the most that resources.max_instances may ask for.

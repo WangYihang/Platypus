@@ -703,8 +703,7 @@ func (pctx *pluginCtx) checkFSReadPath(path string) (string, error) {
 		}
 		// The error names the component that failed, which can be a
 		// link's target; report the requested path only.
-		var pe *fs.PathError
-		if errors.As(err, &pe) {
+		if pe, ok := errors.AsType[*fs.PathError](err); ok {
 			err = pe.Err
 		}
 		return "", &fs.PathError{Op: "open", Path: clean, Err: err}

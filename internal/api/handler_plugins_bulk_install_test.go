@@ -60,7 +60,7 @@ func TestBulkInstallPlugin_Inline(t *testing.T) {
 		if req.GetInstall().GetPluginId() != "com.example.x" {
 			t.Errorf("install request %+v", req.GetInstall())
 		}
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			_ = link.ReadFrame(stream, &c)
 			if c.GetKind() == v2pb.PluginInstallChunk_KIND_WASM {

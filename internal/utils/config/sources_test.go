@@ -84,8 +84,7 @@ func TestConfigFileErrors(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			file := writeTemp(t, "c.yaml", content)
 			_, err := parseArgs(t, []string{"--config", file}, map[string]string{"PLATYPUS_CA_KEK": testKEK})
-			var fe *config.FileError
-			if !errors.As(err, &fe) {
+			if _, ok := errors.AsType[*config.FileError](err); !ok {
 				t.Fatalf("want *config.FileError, got %v", err)
 			}
 		})

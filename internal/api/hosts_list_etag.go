@@ -99,7 +99,7 @@ func (h *HostsHandler) hostListUnchanged(c *gin.Context, project string) (done b
 // etagMatches reports whether an If-None-Match header names etag
 // (weak or strong, or "*").
 func etagMatches(ifNoneMatch, etag string) bool {
-	for _, tag := range strings.Split(ifNoneMatch, ",") {
+	for tag := range strings.SplitSeq(ifNoneMatch, ",") {
 		tag = strings.TrimPrefix(strings.TrimSpace(tag), "W/")
 		if tag == etag || tag == "*" {
 			return true

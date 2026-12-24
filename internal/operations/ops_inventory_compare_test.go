@@ -457,7 +457,7 @@ func TestCompareRequests(t *testing.T) {
 		"section":         {CompareHostsRequest{Section: "x", HostIDs: []string{a, b}}, apierror.CodeInvalidArgument},
 		"status":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Status: []string{"x"}}, apierror.CodeInvalidArgument},
 		"row":             {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Row: "x"}, apierror.CodeInvalidArgument},
-		"cursor":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, ListPage: ListPage{Cursor: "x"}}, apierror.CodeInvalidArgument},
+		"cursor":          {CompareHostsRequest{Section: "facts", HostIDs: []string{a, b}, Cursor: "x"}, apierror.CodeInvalidArgument},
 	} {
 		if got := do("operator", tc.req); got != tc.want {
 			t.Errorf("%s: %v, want %v", name, got, tc.want)

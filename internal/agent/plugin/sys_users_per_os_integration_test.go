@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -45,10 +46,5 @@ func TestSysUsersWindows_Manifest(t *testing.T) {
 }
 
 func containsString(haystack []string, needle string) bool {
-	for _, h := range haystack {
-		if h == needle {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(haystack, needle)
 }

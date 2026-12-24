@@ -12,7 +12,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/WangYihang/Platypus/internal/authn"
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
@@ -201,7 +200,7 @@ func (h *EnrollV2Handler) enrollRequest(c *gin.Context, req *v2pb.EnrollRequest)
 		return nil, enrollFail(http.StatusInternalServerError, "enroll: redeem PAT")
 	}
 	caller := &operations.Caller{
-		Principal: authz.Principal{Agent: &agent},
+		Agent:     &agent,
 		Origin:    operations.OriginREST,
 		IP:        c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),

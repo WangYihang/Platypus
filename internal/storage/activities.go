@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 )
 
@@ -456,12 +457,13 @@ func appendWhere(q string, clauses []string) string {
 	if len(clauses) == 0 {
 		return q
 	}
-	out := q + ` WHERE `
+	var out strings.Builder
+	out.WriteString(q + ` WHERE `)
 	for i, c := range clauses {
 		if i > 0 {
-			out += ` AND `
+			out.WriteString(` AND `)
 		}
-		out += c
+		out.WriteString(c)
 	}
-	return out
+	return out.String()
 }

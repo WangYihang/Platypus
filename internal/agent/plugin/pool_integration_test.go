@@ -164,9 +164,7 @@ func TestPool_ConcurrentCallsBounded(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan string, 64)
 	for i := range 32 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			var e string
 			if i%2 == 0 {
 				e = bridge.Stat(reg)(context.Background(), &v2pb.StatRequest{Path: dir}).GetError()
@@ -176,7 +174,7 @@ func TestPool_ConcurrentCallsBounded(t *testing.T) {
 			if e != "" {
 				errs <- e
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)

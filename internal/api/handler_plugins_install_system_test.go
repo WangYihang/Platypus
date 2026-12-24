@@ -95,7 +95,7 @@ func TestInstallFromSystem_HappyPath(t *testing.T) {
 			// The plugin arrives as three chunks: manifest, wasm and
 			// signature. The wasm must be what stageSystemBundle wrote.
 			seenWasm := false
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				var c v2pb.PluginInstallChunk
 				if err := link.ReadFrame(stream, &c); err != nil {
 					t.Errorf("read chunk %d: %v", i, err)

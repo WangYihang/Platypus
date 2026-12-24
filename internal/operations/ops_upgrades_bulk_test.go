@@ -146,12 +146,12 @@ func TestUpgradeBatchOutcomes(t *testing.T) {
 	// The task's own routes show the same; a retry by default repeats
 	// what failed or was offline.
 	page, err := svc.ListBulkTaskHosts.Do(ctx, f.callers["admin"], &ListBulkTaskHostsRequest{
-		BulkTaskRequest: BulkTaskRequest{Project: "A", ID: started.ID}, State: storage.BulkUnknown,
+		Project: "A", ID: started.ID, State: storage.BulkUnknown,
 	})
 	if err != nil || len(page.Hosts) != 1 || page.Hosts[0].Upgrade == nil || page.Hosts[0].Upgrade.Phase != "PHASE_DOWNLOAD" {
 		t.Errorf("unknown hosts = %+v, %v", page, err)
 	}
-	again, err := svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{BulkTaskRequest: BulkTaskRequest{Project: "A", ID: started.ID}})
+	again, err := svc.RetryBulkTask.Do(ctx, f.callers["admin"], &RetryBulkTaskRequest{Project: "A", ID: started.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -106,8 +106,7 @@ func worthRetry(err error, lost time.Time) bool {
 	if lost.IsZero() {
 		return false
 	}
-	var ended *tunnelEnded
-	if errors.As(err, &ended) {
+	if ended, ok := errors.AsType[*tunnelEnded](err); ok {
 		return ended.code != tunnelFinal
 	}
 	var se *serverError

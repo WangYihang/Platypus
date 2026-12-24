@@ -73,7 +73,7 @@ func TestHardwarePrivateValues(t *testing.T) {
 		if page := list(c, AuditItemsRequest{Query: hardwareSecret}); page.Total != 0 || len(page.Items) != 0 {
 			t.Errorf("%s: %d parts found by a private value", name, page.Total)
 		}
-		head, err := f.svc.GetHostHardware.Do(ctx, c, &HostAuditRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+		head, err := f.svc.GetHostHardware.Do(ctx, c, &HostAuditRequest{Host: f.hostA.ID})
 		if err != nil || len(head.Findings) != 4 || strings.Contains(asJSON(head), hardwareSecret) {
 			t.Errorf("%s: head = %s, %v", name, asJSON(head), err)
 		}

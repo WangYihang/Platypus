@@ -20,9 +20,8 @@ func saveAutostart(t *testing.T, db *storage.DB, h *storage.Host, hash string, e
 }
 
 func autostartFinding(rule, severity string) *storage.AuditFinding {
-	return &storage.AuditFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
-		FindingID: "autostart." + rule, CheckID: "autostart." + rule, Category: "autostart", Severity: severity, Title: rule, Evidence: "/etc/crontab:1",
-	}}
+	return &storage.AuditFinding{Confidence: "high",
+		FindingID: "autostart." + rule, CheckID: "autostart." + rule, Category: "autostart", Severity: severity, Title: rule, Evidence: "/etc/crontab:1"}
 }
 
 func TestAutostartEntries(t *testing.T) {
@@ -32,8 +31,8 @@ func TestAutostartEntries(t *testing.T) {
 	uid := uint32(0)
 	entries := []*storage.AutostartEntry{
 		{Kind: "cron", Scope: "system", User: "root", Name: "crontab", Path: "/etc/crontab", Line: 1, Trigger: "schedule", Schedule: "@daily", Enabled: true,
-			Commands:         []storage.AutostartCommand{{Command: "backup --TOKEN=x\ty\nz"}, {Directive: "a", Command: ""}},
-			AutostartDetails: storage.AutostartDetails{Mode: 0o600, UID: &uid, Flags: []storage.AutostartFlag{{Flag: "preload", Severity: "high", Lines: []int64{1}, Count: 1}, {Flag: "hidden_path", Severity: "medium"}}}},
+			Commands: []storage.AutostartCommand{{Command: "backup --TOKEN=x\ty\nz"}, {Directive: "a", Command: ""}},
+			Mode:     0o600, UID: &uid, Flags: []storage.AutostartFlag{{Flag: "preload", Severity: "high", Lines: []int64{1}, Count: 1}, {Flag: "hidden_path", Severity: "medium"}}},
 		{Kind: "shell", Scope: "user", User: "ann", Name: ".bashrc", Path: "/home/ann/.bashrc", Trigger: "login"},
 		{Kind: "sudo", Scope: "system", User: "%wh_eel", Name: "ALL", Path: "/etc/sudoers", Line: 3, Trigger: "sudo", Enabled: true},
 	}

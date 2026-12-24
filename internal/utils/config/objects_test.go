@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 )
@@ -45,9 +46,7 @@ func TestObjectsValidation(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			env := map[string]string{"PLATYPUS_EXTERNAL_ADDR": "a:1", "PLATYPUS_CA_KEK": testKEK}
-			for k, v := range c.env {
-				env[k] = v
-			}
+			maps.Copy(env, c.env)
 			_, err := parseFromEnv(t, env)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("err = %v, want one naming %s", err, c.want)

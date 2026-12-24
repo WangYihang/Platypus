@@ -237,7 +237,7 @@ func (h *AgentLinkHandler) accept(c *gin.Context, peer *link.Peer) (authz.Agent,
 		return agent, nil, link.Welcome{Status: link.WelcomeError, Message: "server error checking agent certificate"}
 	}
 	caller := &operations.Caller{
-		Principal: authz.Principal{Agent: &agent},
+		Agent:     &agent,
 		Origin:    operations.OriginREST,
 		IP:        c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),

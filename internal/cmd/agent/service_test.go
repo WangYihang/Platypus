@@ -57,8 +57,7 @@ func TestTakeOverIdentity(t *testing.T) {
 	old := t.TempDir()
 	startHelper(t, "hold", nil, old)
 	_, _, err := takeOverIdentity(quietLogger(), old, t.TempDir())
-	var dup *duplicateAgentError
-	if !errors.As(err, &dup) {
+	if _, ok := errors.AsType[*duplicateAgentError](err); !ok {
 		t.Errorf("beside a running agent: %v", err)
 	}
 

@@ -112,11 +112,9 @@ func ServeLink(ctx context.Context, sess *link.Session, deps AgentHandlerDeps) e
 			// again; nil would end the process.
 			return fmt.Errorf("agent: ServeLink accept: %w", err)
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			dispatchStream(ctx, hdr, stream, deps)
-		}()
+		})
 	}
 }
 

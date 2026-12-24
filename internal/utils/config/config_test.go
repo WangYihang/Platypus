@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"maps"
 	"net"
 	"os"
 	"testing"
@@ -38,9 +39,7 @@ func hasKEKSource(env map[string]string) bool {
 
 func withEnv(env map[string]string, k, v string) map[string]string {
 	out := map[string]string{k: v}
-	for kk, vv := range env {
-		out[kk] = vv
-	}
+	maps.Copy(out, env)
 	return out
 }
 
@@ -193,8 +192,7 @@ func TestExternalAddrMustBeHostPort(t *testing.T) {
 	if err == nil {
 		t.Fatal("external_addr without :port should fail")
 	}
-	var addrErr *net.AddrError
-	if errors.As(err, &addrErr) {
+	if _, ok := errors.AsType[*net.AddrError](err); ok {
 		// fine
 		return
 	}

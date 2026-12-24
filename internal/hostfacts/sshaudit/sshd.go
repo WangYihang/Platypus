@@ -278,7 +278,7 @@ func (e *evaluation) algorithms() {
 // weakIn returns the weak names in an algorithm list and the highest of
 // their severities.
 func weakIn(list string, weak []weakAlgorithm) (names []string, severity string) {
-	for _, name := range strings.Split(list, ",") {
+	for name := range strings.SplitSeq(list, ",") {
 		i := slices.IndexFunc(weak, func(w weakAlgorithm) bool {
 			return strings.HasPrefix(name, w.prefix) && (w.prefix != "aes" || strings.HasSuffix(name, "-cbc"))
 		})

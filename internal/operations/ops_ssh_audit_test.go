@@ -57,9 +57,8 @@ func seedSSHAuditAt(t *testing.T, f *fixture, h *storage.Host, accounts int, at 
 	if err := f.db.SSHAudits().Save(context.Background(), &storage.HostSnapshot{
 		HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: at, UpdatedAtUnix: at, ContentHash: "h", Payload: payload,
 	}, keys, func(storage.SharedKeys) []*storage.AuditFinding {
-		return []*storage.AuditFinding{{SecurityFinding: storage.SecurityFinding{
-			FindingID: "ssh_audit.permit_tunnel", CheckID: "ssh_audit.permit_tunnel", Category: "ssh", Severity: "low", Title: "Tunnels", Evidence: "/etc/ssh/sshd_config:3",
-		}, Confidence: "high"}}
+		return []*storage.AuditFinding{{
+			FindingID: "ssh_audit.permit_tunnel", CheckID: "ssh_audit.permit_tunnel", Category: "ssh", Severity: "low", Title: "Tunnels", Evidence: "/etc/ssh/sshd_config:3", Confidence: "high"}}
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +128,7 @@ func TestSSHAuditPagesAndBounds(t *testing.T) {
 	for _, caller := range []*Caller{&rest, &mcp} {
 		seen, cursor, pages := map[string]bool{}, "", 0
 		for {
-			res, err := f.svc.GetHostSSHAudit.Do(ctx, caller, &HostSSHAuditRequest{HostTarget: target, ListPage: ListPage{Cursor: cursor}})
+			res, err := f.svc.GetHostSSHAudit.Do(ctx, caller, &HostSSHAuditRequest{HostTarget: target, Cursor: cursor})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,8 +157,8 @@ func TestSSHAuditPagesAndBounds(t *testing.T) {
 	}
 
 	for name, err := range map[string]error{
-		"account cursor": second(f.svc.GetHostSSHAudit.Do(ctx, c, &HostSSHAuditRequest{HostTarget: target, ListPage: ListPage{Cursor: "nope"}})),
-		"key cursor":     second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, ListPage: ListPage{Cursor: "nope"}})),
+		"account cursor": second(f.svc.GetHostSSHAudit.Do(ctx, c, &HostSSHAuditRequest{HostTarget: target, Cursor: "nope"})),
+		"key cursor":     second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, Cursor: "nope"})),
 		"kind":           second(f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: target, Kind: "nope"})),
 	} {
 		if KindOf(err) != apierror.CodeInvalidArgument {
@@ -286,7 +285,7 @@ func TestSSHAuditInSecurityResults(t *testing.T) {
 	if v := viewSecurity(t, f); !slices.Equal(v.scan, only) || !slices.Equal(v.project, only) || !slices.Equal(v.scanChecks, only) || !slices.Equal(v.checkList, both) {
 		t.Fatalf("audit without a scan: %+v", v)
 	}
-	if _, err := f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{HostTarget: HostTarget{Host: id}, ScanID: "s1"}); KindOf(err) != apierror.CodeNotFound {
+	if _, err := f.svc.GetSecurityScan.Do(ctx, f.callers["admin"], &GetSecurityScanRequest{Host: id, ScanID: "s1"}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("unknown scan id: %v", err)
 	}
 
@@ -330,12 +329,12 @@ func TestSSHAuditInSecurityResults(t *testing.T) {
 				}
 			}
 			// The audit stays readable, with its time.
-			audit, err := f.svc.GetHostSSHAudit.Do(ctx, f.callers["viewer"], &HostSSHAuditRequest{HostTarget: HostTarget{Host: id}})
+			audit, err := f.svc.GetHostSSHAudit.Do(ctx, f.callers["viewer"], &HostSSHAuditRequest{Host: id})
 			if err != nil || audit.CollectedAtUnix != scanAt-c.age || len(audit.Findings) != 1 {
 				t.Errorf("audit = %+v, %v", audit, err)
 			}
 			// A scan asked for by id is shown as it was.
-			past, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{HostTarget: HostTarget{Host: id}, ScanID: "s1"})
+			past, err := f.svc.GetSecurityScan.Do(ctx, f.callers["viewer"], &GetSecurityScanRequest{Host: id, ScanID: "s1"})
 			if err != nil || len(past.Findings) != 2 || past.Scan.SeverityCounts.High != 2 {
 				t.Errorf("by id: %+v, %v", past, err)
 			}
@@ -351,7 +350,7 @@ func TestSetInventoryPolicyKeepsUnnamedKinds(t *testing.T) {
 	set := func(collect map[string]bool) *InventoryPolicyView {
 		t.Helper()
 		pv, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
-			InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull, Collect: collect,
+			Project: "A", Mode: storage.InventoryModeFull, Collect: collect,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -375,7 +374,7 @@ func TestInventoryStatusSaysCollectorMissing(t *testing.T) {
 		storage.InventoryTriggerConnect, 1000, "plugin_not_installed", nil); err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{Host: f.dbA.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

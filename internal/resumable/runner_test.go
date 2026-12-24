@@ -471,7 +471,7 @@ func TestRunner_TransientErrorsRetryThenFail(t *testing.T) {
 	}
 	j := f.start(t)
 	f.step()
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		f.clock.Advance(30 * time.Second)
 		f.step()
 	}

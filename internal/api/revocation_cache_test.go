@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -242,7 +241,7 @@ func TestRevocation_RolePermissionEdit(t *testing.T) {
 	}
 	// The edit goes through the role operation, which runs the hook.
 	rolesH := NewAdminRolesHandler(e.db).WithRoleChangeHook(e.verifier.InvalidateRole)
-	admin := &operations.Caller{Principal: authz.Principal{UserID: "global-admin", Role: user.RoleAdmin}, Origin: operations.OriginREST}
+	admin := &operations.Caller{UserID: "global-admin", Role: user.RoleAdmin, Origin: operations.OriginREST}
 	perms := role.Permissions[1:]
 	if _, err := rolesH.ops.UpdateRole.Do(testCtx(), admin, &operations.UpdateRoleRequest{Slug: "viewer", Permissions: &perms}); err != nil {
 		t.Fatal(err)

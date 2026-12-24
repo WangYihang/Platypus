@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -200,10 +201,10 @@ func clearTarget(ctx context.Context, tx *sql.Tx, tables []string, overwrite boo
 			return fmt.Errorf("%w: table %s has rows (pass --truncate to replace them)", ErrTargetNotEmpty, t)
 		}
 	}
-	for i := len(tables) - 1; i >= 0; i-- {
+	for _, table := range slices.Backward(tables) {
 		//nolint:gosec // G202: identifier from the catalog, quoted
-		if _, err := tx.ExecContext(ctx, `DELETE FROM `+quoteIdent(tables[i])); err != nil {
-			return fmt.Errorf("clear %s: %w", tables[i], err)
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+quoteIdent(table)); err != nil {
+			return fmt.Errorf("clear %s: %w", table, err)
 		}
 	}
 	return nil

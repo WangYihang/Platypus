@@ -38,48 +38,55 @@ const (
 
 var rules = hostaudit.NewFlagRules(Category+".", Category,
 	nil,
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+	hostaudit.FlagRule{
 		ID:          repositoryWritable,
 		Title:       "Others than root can change where packages come from",
 		Description: "Whoever can write to a repository file or a key can have this host install packages of their own as root.",
 		Remediation: "Give the file or directory to root with `chown root:root`, and close it with `chmod go-w`. Check that its content is what you expect.",
-	}, Severity: high, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    high, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          repositoryNotSigned,
 		Title:       "Packages of a repository are installed without a check of who made them",
 		Description: "The check of the signature is turned off. Whoever controls the server can have this host install anything as root; over plain HTTP, so can everyone on the way.",
 		Remediation: "Add the key of the repository and turn the check on again: remove the setting that the evidence names.",
-	}, Severity: high, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    high, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          securityUpdatesPending,
 		Title:       "Security updates are not installed",
 		Description: "The distribution has published fixes for security flaws in installed packages. There may be more since the host last refreshed its package lists.",
 		Remediation: "Install them: `apt upgrade`, `dnf upgrade --security` or `zypper patch --category security`; on Windows under Settings, Windows Update, or with `sconfig` on a server without a desktop. Windows usually has to restart after that.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          listsOutdated,
 		Title:       "The host has not looked for updates for a long time",
 		Description: "The number of pending updates is as old as the package lists of the host, on Windows as its last search, so newer fixes are not in it.",
 		Remediation: "Refresh the lists with `apt update`, `dnf makecache`, `zypper refresh`, `apk update` or, on Arch, `pacman -Syu`, which installs the updates too. On Windows, search under Settings, Windows Update, and check that the host reaches Microsoft or its WSUS server. Find out why it does not happen by itself.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          restartNeeded,
 		Title:       "The host needs a restart to finish an update",
 		Description: "Fixes in the kernel, or in what the system asks a restart for, do not work before that. Windows installs no further updates until then.",
 		Remediation: "Restart the host when it suits.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          repositoryOverHTTP,
 		Title:       "Packages are fetched over plain HTTP",
 		Description: "Signatures protect the packages. But someone on the way sees which ones this host installs, and can hold updates back.",
 		Remediation: "Use https:// in the address if the server offers it.",
-	}, Severity: low, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    low, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          filesChanged,
 		Title:       "Programs or libraries are not what their package installed",
 		Description: "Their content differs from the checksum in the package database. The usual cause is harmless: a customised image, or software that patches or replaces files of packages. It can also be a program that an intruder replaced. This finding stays until a new check finds none.",
 		Remediation: "Find out who changed the files. If nobody did on purpose, treat the host as taken over; otherwise install the package again, such as with `apt install --reinstall` or `dnf reinstall`, and check again.",
-	}, Severity: medium, Confidence: likely},
+		Severity:    medium, Confidence: likely,
+	},
 )
 
 // Flags lists the flags that have a rule.

@@ -333,7 +333,7 @@ func scanEnrollmentPreset(row rowScanner) (*EnrollmentPreset, error) {
 // the int. Mirrors nullableString but for the optional integer
 // columns ttl_seconds / pat_max_uses where "unset" must round-trip
 // as NULL rather than 0.
-func nullableIntPtr(p *int) interface{} {
+func nullableIntPtr(p *int) any {
 	if p == nil {
 		return nil
 	}

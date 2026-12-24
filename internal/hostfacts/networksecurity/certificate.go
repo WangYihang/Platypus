@@ -48,8 +48,7 @@ func readCertificate(raw json.RawMessage) (*Certificate, error) {
 	c := &Certificate{Names: []string{}}
 	err := json.Unmarshal(raw, &in)
 	c.Path, c.More = in.Path, in.More
-	var corrupt base64.CorruptInputError
-	if errors.As(err, &corrupt) {
+	if _, ok := errors.AsType[base64.CorruptInputError](err); ok {
 		c.Error, err = "not base64", nil
 		return c, err
 	}

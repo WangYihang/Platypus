@@ -44,7 +44,7 @@ func TestExtractFromCast_TailTrim(t *testing.T) {
 	var b strings.Builder
 	b.WriteString(`{"version":2,"width":80,"height":24,"timestamp":1}` + "\n")
 	chunk := strings.Repeat("a", 1024)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		b.WriteString(`[`)
 		b.WriteString("0.001,")
 		b.WriteString(` "o", "`)
@@ -144,7 +144,7 @@ func TestExtractFromCast_MatchesWholeStringReference(t *testing.T) {
 		"\x1b]0;my title\x07", "\r\n", "output line\n", "abc\bd",
 		"\x1b[?25l", "\x1b[2J", "deadbeef ", "café ", "\x1b=",
 	}
-	for i := 0; i < 40000; i++ {
+	for range 40000 {
 		p := pieces[next()%uint32(len(pieces))]
 		full.WriteString(p)
 	}

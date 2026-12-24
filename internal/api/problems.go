@@ -107,9 +107,7 @@ func (h *HostsHandler) ExpectProblem(c *gin.Context) {
 func (h *HostsHandler) UnexpectProblem(c *gin.Context) {
 	if _, err := h.ops.UnexpectProblem.Do(c.Request.Context(), restCaller(c), &operations.UnexpectProblemRequest{
 		Project: c.Param("pid"),
-		ProblemKey: operations.ProblemKey{
-			HostID: c.Query("host_id"), Kind: c.Query("kind"), Item: c.Query("item"), Problem: c.Query("problem"),
-		},
+		HostID:  c.Query("host_id"), Kind: c.Query("kind"), Item: c.Query("item"), Problem: c.Query("problem"),
 	}); err != nil {
 		writeError(c, err)
 		return

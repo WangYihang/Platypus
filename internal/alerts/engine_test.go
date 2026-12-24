@@ -74,7 +74,7 @@ func (w *world) alerts(states ...string) []*storage.Alert {
 		all = append(all, k.Name)
 	}
 	out, _, err := w.db.Alerts().List(w.Context(), storage.AlertFilter{
-		ProjectID: w.host.ProjectID, Kinds: all, States: states, PageOpts: storage.PageOpts{Limit: 200},
+		ProjectID: w.host.ProjectID, Kinds: all, States: states, Limit: 200,
 	})
 	w.must(err)
 	return out
@@ -165,7 +165,7 @@ func (w *world) sshAudit(a audit) {
 	w.must(err)
 	var findings []*storage.AuditFinding
 	for check, severity := range a.findings {
-		findings = append(findings, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
+		findings = append(findings, &storage.AuditFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"})
 	}
 	w.must(w.db.SSHAudits().Save(w.Context(), &storage.HostSnapshot{
 		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(a),
@@ -358,7 +358,7 @@ func (w *world) collect(kind string, head kindHead, findings map[string]string) 
 	w.must(err)
 	var rows []*storage.AuditFinding
 	for check, severity := range findings {
-		rows = append(rows, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"}})
+		rows = append(rows, &storage.AuditFinding{CheckID: check, Severity: severity, Title: check, Evidence: "private evidence"})
 	}
 	snap := &storage.HostSnapshot{
 		HostID: w.host.ID, ProjectID: w.host.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload, ContentHash: fmt.Sprint(head, findings),

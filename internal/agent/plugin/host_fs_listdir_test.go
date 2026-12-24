@@ -18,7 +18,7 @@ func seedDir(t *testing.T, n int) (string, []string) {
 	t.Helper()
 	dir := t.TempDir()
 	names := make([]string, 0, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		name := fmt.Sprintf("f%05d", i)
 		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
 			t.Fatal(err)

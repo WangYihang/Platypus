@@ -44,8 +44,7 @@ func (e *uploadReplyError) Error() string { return e.reply.GetError() + ": " + e
 
 // replyCode is the agent's error code in err, or "".
 func replyCode(err error) string {
-	var re *uploadReplyError
-	if errors.As(err, &re) {
+	if re, ok := errors.AsType[*uploadReplyError](err); ok {
 		return re.reply.GetError()
 	}
 	return ""
@@ -55,8 +54,7 @@ func replyCode(err error) string {
 func uploadStepError(err error) error {
 	var re *uploadReplyError
 	if !errors.As(err, &re) {
-		var e *Error
-		if errors.As(err, &e) {
+		if _, ok := errors.AsType[*Error](err); ok {
 			return err
 		}
 		return &Error{Kind: apierror.CodeUpstream, Msg: "upload: " + err.Error(), Err: err}
@@ -264,8 +262,7 @@ func pumpUploadPart(stream io.Writer, p uploadPart, body io.Reader) ([]byte, err
 }
 
 func bodyError(err error) error {
-	var e *Error
-	if errors.As(err, &e) {
+	if _, ok := errors.AsType[*Error](err); ok {
 		return err
 	}
 	return &Error{Kind: apierror.CodeInvalidArgument, Msg: "read the request's body: " + err.Error(), Err: err}

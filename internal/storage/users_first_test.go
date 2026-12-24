@@ -28,9 +28,7 @@ func TestCreateFirst_ConcurrentOnlyOneWins(t *testing.T) {
 		other   []error
 	)
 	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			<-start
 			err := db.Users().CreateFirst(ctx, &user.User{
 				ID: fmt.Sprintf("u-%d", i), Username: fmt.Sprintf("admin%d", i),
@@ -46,7 +44,7 @@ func TestCreateFirst_ConcurrentOnlyOneWins(t *testing.T) {
 			default:
 				other = append(other, err)
 			}
-		}()
+		})
 	}
 	close(start)
 	wg.Wait()

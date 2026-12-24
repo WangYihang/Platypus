@@ -78,11 +78,11 @@ func TestBackupChecks(t *testing.T) {
 	if _, err := f.svc.ListBackupCheckHosts.Do(ctx, viewer, &BackupCheckHostsRequest{Project: "A", ID: check.ID, State: "x"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("an unknown state: %v", err)
 	}
-	host, err := f.svc.GetHostBackups.Do(ctx, viewer, &HostAuditRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	host, err := f.svc.GetHostBackups.Do(ctx, viewer, &HostAuditRequest{Host: f.dbA.ID})
 	if err != nil || !host.Collected || len(host.Backups) != 1 || host.Backups[0].State != "problem" || host.Backups[0].Result.Files[0].Path == "" {
 		t.Errorf("host = %+v, %v", host, err)
 	}
-	if host, err := f.svc.GetHostBackups.Do(ctx, viewer, &HostAuditRequest{HostTarget: HostTarget{Host: f.hostA.ID}}); err != nil || host.Collected || len(host.Backups) != 1 || host.Backups[0].Result != nil {
+	if host, err := f.svc.GetHostBackups.Do(ctx, viewer, &HostAuditRequest{Host: f.hostA.ID}); err != nil || host.Collected || len(host.Backups) != 1 || host.Backups[0].Result != nil {
 		t.Errorf("a host that was not looked at = %+v, %v", host, err)
 	}
 
@@ -101,13 +101,13 @@ func TestBackupChecks(t *testing.T) {
 	if _, err := f.svc.DeleteBackupCheck.Do(ctx, other, &BackupCheckRequest{Project: "B", ID: check.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("deleted from another project: %v", err)
 	}
-	if _, err := f.svc.ListHostBackups.Do(ctx, other, &BackupFilesRequest{HostTarget: HostTarget{Host: f.dbB.ID}, CheckID: check.ID}); KindOf(err) != apierror.CodeNotFound {
+	if _, err := f.svc.ListHostBackups.Do(ctx, other, &BackupFilesRequest{Host: f.dbB.ID, CheckID: check.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("history of a check of another project: %v", err)
 	}
 	if err := f.db.Backups().AddFiles(ctx, f.dbA.ID, map[string]storage.BackupFile{check.ID: {Path: "/backup/a", Size: 1, MadeAtUnix: 5}}); err != nil {
 		t.Fatal(err)
 	}
-	if files, err := f.svc.ListHostBackups.Do(ctx, viewer, &BackupFilesRequest{HostTarget: HostTarget{Host: f.dbA.ID}, CheckID: check.ID}); err != nil || len(files.Files) != 1 || files.Check.Name != "Dump" {
+	if files, err := f.svc.ListHostBackups.Do(ctx, viewer, &BackupFilesRequest{Host: f.dbA.ID, CheckID: check.ID}); err != nil || len(files.Files) != 1 || files.Check.Name != "Dump" {
 		t.Errorf("history = %+v, %v", files, err)
 	}
 	if _, err := f.svc.DeleteBackupCheck.Do(ctx, admin, &BackupCheckRequest{Project: "A", ID: check.ID}); err != nil || len(list(viewer).Checks) != 0 {

@@ -206,14 +206,15 @@ func (r *FileTransfersRepo) List(ctx context.Context, f FileTransferFilter) ([]*
 // CountActive returns the number of transfers in pending/running
 // state matching the filter.
 func (r *FileTransfersRepo) CountActive(ctx context.Context, f FileTransferFilter) (int, error) {
-	q := `SELECT COUNT(*) FROM file_transfers WHERE status IN ('pending','running')`
+	var q strings.Builder
+	q.WriteString(`SELECT COUNT(*) FROM file_transfers WHERE status IN ('pending','running')`)
 	conds, args := buildTransferWhere(f)
 	for _, c := range conds {
 		// status filter is meaningless here; ignore if present.
 		if strings.HasPrefix(c, "status =") {
 			continue
 		}
-		q += " AND " + c
+		q.WriteString(" AND " + c)
 	}
 	// Re-walk args so they line up with the conds we kept.
 	if f.Status != "" {
@@ -221,7 +222,7 @@ func (r *FileTransfersRepo) CountActive(ctx context.Context, f FileTransferFilte
 		args = args[:len(args)-1]
 	}
 	var n int
-	if err := r.db.QueryRowContext(ctx, q, args...).Scan(&n); err != nil {
+	if err := r.db.QueryRowContext(ctx, q.String(), args...).Scan(&n); err != nil {
 		return 0, err
 	}
 	return n, nil

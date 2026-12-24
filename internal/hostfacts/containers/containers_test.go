@@ -96,9 +96,9 @@ func TestRules_Complete(t *testing.T) {
 
 func TestSortAndUse(t *testing.T) {
 	list := []*storage.Container{
-		{Name: "a", State: "exited", Runtime: "docker", ContainerDetails: storage.ContainerDetails{ImageID: "1"}},
-		{Name: "c", State: "running", Runtime: "docker", ContainerDetails: storage.ContainerDetails{ImageID: "1"}},
-		{Name: "b", State: "paused", Runtime: "cri", ContainerDetails: storage.ContainerDetails{ImageID: "x@sha256:9"}},
+		{Name: "a", State: "exited", Runtime: "docker", ImageID: "1"},
+		{Name: "c", State: "running", Runtime: "docker", ImageID: "1"},
+		{Name: "b", State: "paused", Runtime: "cri", ImageID: "x@sha256:9"},
 	}
 	images := []*storage.ContainerImage{
 		{ID: "2", Runtime: "docker"}, {ID: "3", Runtime: "cri", Tags: []string{"z:1"}, Digests: []string{"x@sha256:9"}}, {ID: "1", Runtime: "docker", Tags: []string{"a:1"}},

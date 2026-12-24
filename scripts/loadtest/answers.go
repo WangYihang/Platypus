@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -217,7 +218,7 @@ func (h host) loginsPage(req pluginRequest) any {
 	for _, source := range req.Sources {
 		st := storage.AuthSourceStatus{Source: source, Path: source, Available: source != storage.AuthSourceAuthLog}
 		if st.Available {
-			st.CoversFromTs = ptr(now - int64(90*day/time.Second))
+			st.CoversFromTs = new(now - int64(90*day/time.Second))
 		} else {
 			st.Reason = "not on this host"
 		}
@@ -275,7 +276,7 @@ func (h host) newLogins() []*storage.AuthEvent {
 		last := i == len(out)-1
 		e := &storage.AuthEvent{
 			Source: storage.AuthSourceJournal, Kind: storage.AuthKindLoginFailed, User: "root", RemoteIP: fmt.Sprintf("203.0.113.%d", int(h)%250+1), Service: "sshd", Method: "password",
-			TsUs: (at - 60 + int64(i)) * 1_000_000, PID: 4000, EventKey: fmt.Sprintf("journal:new-%d-%d", h, i), UserKnown: ptr(true), Success: ptr(last),
+			TsUs: (at - 60 + int64(i)) * 1_000_000, PID: 4000, EventKey: fmt.Sprintf("journal:new-%d-%d", h, i), UserKnown: new(true), Success: new(last),
 		}
 		if last {
 			e.Kind = storage.AuthKindLogin
@@ -291,12 +292,12 @@ func (h host) sshConfig() any {
 		"AllowTcpForwarding", "ClientAliveInterval", "LoginGraceTime", "MaxSessions", "PermitEmptyPasswords", "Ciphers", "MACs", "KexAlgorithms",
 	}
 	c := sshaudit.Config{
-		SSHD:               sshaudit.SSHD{Path: "/usr/sbin/sshd", Installed: ptr(true), Version: ptr("OpenSSH_9.6p1"), ConfigPresent: true},
-		Files:              []sshaudit.File{{Path: "/etc/ssh/sshd_config", Size: 3300, SHA256: token(h.rand("sshd"), 64), Owned: sshaudit.Owned{Mode: 0o644}}},
+		SSHD:               sshaudit.SSHD{Path: "/usr/sbin/sshd", Installed: new(true), Version: new("OpenSSH_9.6p1"), ConfigPresent: true},
+		Files:              []sshaudit.File{{Path: "/etc/ssh/sshd_config", Size: 3300, SHA256: token(h.rand("sshd"), 64), Mode: 0o644}},
 		MatchBlocks:        []sshaudit.MatchBlock{},
 		ExternalKeySources: []sshaudit.KeySource{},
-		HostKeys:           []sshaudit.HostKey{{Path: "/etc/ssh/ssh_host_ed25519_key.pub", Type: "ED25519", Bits: ptr(int64(256)), Fingerprint: "SHA256:" + token(h.rand("host key"), 43)}},
-		PrivateHostKeys:    []sshaudit.File{{Path: "/etc/ssh/ssh_host_ed25519_key", Owned: sshaudit.Owned{Mode: 0o600}}},
+		HostKeys:           []sshaudit.HostKey{{Path: "/etc/ssh/ssh_host_ed25519_key.pub", Type: "ED25519", Bits: new(int64(256)), Fingerprint: "SHA256:" + token(h.rand("host key"), 43)}},
+		PrivateHostKeys:    []sshaudit.File{{Path: "/etc/ssh/ssh_host_ed25519_key", Mode: 0o600}},
 		Warnings:           []sshaudit.Warning{},
 	}
 	for i, k := range keywords {
@@ -318,7 +319,7 @@ func (h host) sshKeys() any {
 	account := func(name, home, shell string, login bool) {
 		a := sshaudit.Account{User: name, Home: home, Shell: shell, LoginShell: login, Source: "passwd", HomeDir: sshaudit.DirState{Status: sshaudit.DirStatusOK}, SSHDir: sshaudit.DirState{Status: "missing"}}
 		if login {
-			a.SSHDir = sshaudit.DirState{Status: sshaudit.DirStatusOK, Owned: sshaudit.Owned{Mode: 0o700}}
+			a.SSHDir = sshaudit.DirState{Status: sshaudit.DirStatusOK, Mode: 0o700}
 		}
 		items = append(items, withFields(a, map[string]any{"kind": "user"}))
 	}
@@ -349,9 +350,7 @@ func withFields(v any, more map[string]any) map[string]any {
 	raw, _ := json.Marshal(v)
 	out := map[string]any{}
 	_ = json.Unmarshal(raw, &out)
-	for k, f := range more {
-		out[k] = f
-	}
+	maps.Copy(out, more)
 	return out
 }
 

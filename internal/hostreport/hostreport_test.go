@@ -44,9 +44,9 @@ func fill(v reflect.Value, text string) {
 		fill(val, text)
 		v.SetMapIndex(key, val)
 	case reflect.Struct:
-		for i := range v.NumField() {
-			if v.Field(i).CanSet() { // not a private one, which no template reads
-				fill(v.Field(i), text)
+		for _, field := range v.Fields() {
+			if field.CanSet() { // not a private one, which no template reads
+				fill(field, text)
 			}
 		}
 	}
@@ -153,7 +153,7 @@ func TestStatesAndCutLists(t *testing.T) {
 			{Section: "packages", Title: "Packages", State: operations.ReportFailed, Notes: []string{"The server could not read it."}},
 		},
 		Environment: &operations.ReportList[operations.ReportEnvVar]{Items: names, Total: 1240, Order: "by name"},
-		Services:    &operations.ReportItems{ReportList: operations.ReportList[operations.HostFact]{Order: "by name"}},
+		Services:    &operations.ReportItems{Order: "by name"},
 	}
 	page := render(t, r)
 	for _, want := range []string{

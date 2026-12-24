@@ -2,6 +2,8 @@ package fileintegrity
 
 import (
 	"bytes"
+	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -119,9 +121,7 @@ func matches(a, b []string) [][2]int {
 			}
 		}
 		steps = append(steps, step)
-		for k, x := range step {
-			far[k] = x
-		}
+		maps.Copy(far, step)
 	}
 	return [][2]int{ends}
 }
@@ -138,7 +138,7 @@ func shared(a, b []string, x, y int) int {
 // walkBack follows the steps from the end and returns the shared lines.
 func walkBack(steps []map[int]int, x, y int, a, b []string) [][2]int {
 	var out [][2]int
-	for d := len(steps) - 1; d >= 0; d-- {
+	for d := range slices.Backward(steps) {
 		k, px, py := x-y, 0, 0
 		if d > 0 {
 			last := steps[d-1]

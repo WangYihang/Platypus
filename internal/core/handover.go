@@ -64,11 +64,9 @@ func (s *AgentLinkService) Handover(ctx context.Context, o HandoverOptions) {
 	for _, sess := range links {
 		delay := lead + step*time.Duration(i)
 		i++
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			handoverOne(ctx, idleCtx, sess, delay, o.ReconnectWithin)
-		}()
+		})
 	}
 	wg.Wait()
 }

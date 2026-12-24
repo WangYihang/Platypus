@@ -51,7 +51,7 @@ func hostFacts(h *storage.Host) []HostFact {
 
 func (s *Service) compareFacts(_ context.Context, _ *inventory.Redactor, h *storage.Host) (*compareSide, error) {
 	// A fact that is not there was not reported.
-	side := &compareSide{at: h.LastSeenAt.Unix(), CompareSide: inventory.CompareSide{Collected: true, Covers: notCovered}}
+	side := &compareSide{at: h.LastSeenAt.Unix(), Collected: true, Covers: notCovered}
 	for i, f := range hostFacts(h) {
 		if f.Value != "" {
 			side.Add(inventory.CompareKey{Order: i, Name: f.Name}, f.Value, false, false)
@@ -65,7 +65,7 @@ func (s *Service) compareTags(ctx context.Context, _ *inventory.Redactor, h *sto
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load host tags", Err: err}
 	}
-	side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}}
+	side := &compareSide{Collected: true}
 	for _, t := range tags {
 		side.Add(inventory.CompareKey{Name: t.Key}, t.Value, false, false)
 	}
@@ -87,7 +87,7 @@ func (s *Service) environmentSide(ctx context.Context, h *storage.Host) (*compar
 		return &compareSide{at: stored.CollectedAtUnix, notes: []string{"the stored snapshot cannot be read"}}, nil, nil
 	}
 	return &compareSide{
-		CompareSide: inventory.CompareSide{Collected: true}, at: stored.CollectedAtUnix, incomplete: snap.Truncated, notes: snap.Errors,
+		Collected: true, at: stored.CollectedAtUnix, incomplete: snap.Truncated, notes: snap.Errors,
 	}, snap, nil
 }
 
@@ -274,7 +274,7 @@ func compareHostList(kind string) func(*Service, context.Context, *inventory.Red
 		if err != nil || list == nil {
 			return &compareSide{}, err
 		}
-		side := &compareSide{CompareSide: inventory.CompareSide{Collected: true}, at: at, source: list.Source}
+		side := &compareSide{Collected: true, at: at, source: list.Source}
 		for _, it := range list.Items {
 			side.Add(inventory.CompareKey{Order: it.Order, Name: it.Name}, it.Value, false, false)
 		}

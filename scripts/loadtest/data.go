@@ -108,7 +108,7 @@ func (g *history) activity(ctx context.Context, from, to time.Time) error {
 			rows = append(rows, &storage.Activity{
 				At: at, ProjectID: &h.ProjectID, ActorType: actor, ActorUser: who, ActorIP: fmt.Sprintf("10.0.0.%d", r.IntN(250)+1),
 				ActorUA: "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36", Category: category, Action: action, TargetType: "host", TargetID: h.ID,
-				TargetLabel: h.Hostname, RequestID: uuid.NewString(), DurationMs: ptr(int64(r.IntN(400))), Meta: meta,
+				TargetLabel: h.Hostname, RequestID: uuid.NewString(), DurationMs: new(int64(r.IntN(400))), Meta: meta,
 			})
 		}
 		for _, at := range some(r, actionsPerDay, from, to) {
@@ -240,7 +240,7 @@ func (g *history) fleetWide(ctx context.Context, from, to time.Time) error {
 
 // acknowledge leaves the newest alerts open.
 func (g *history) acknowledge(ctx context.Context, project string, kinds []string) error {
-	f := storage.AlertFilter{ProjectID: project, Kinds: kinds, States: []string{storage.AlertOpen}, PageOpts: storage.PageOpts{Limit: 20}}
+	f := storage.AlertFilter{ProjectID: project, Kinds: kinds, States: []string{storage.AlertOpen}, Limit: 20}
 	_, after, err := g.db.Alerts().List(ctx, f)
 	for err == nil && after != "" {
 		var page []*storage.Alert

@@ -130,7 +130,7 @@ func (f *fakeSession) serveInstall(pluginID string) io.ReadWriteCloser {
 	go func() {
 		// Drain the three install chunks the pusher writes
 		// (manifest + wasm + sig).
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			if err := link.ReadFrame(b, &c); err != nil {
 				return

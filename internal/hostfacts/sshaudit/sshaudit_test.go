@@ -10,8 +10,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-func ptr[T any](v T) *T { return &v }
-
 func effective(source string, kv ...string) Effective {
 	e := Effective{Source: source}
 	for i := 0; i < len(kv); i += 2 {
@@ -34,9 +32,9 @@ func sshdAudit(kv ...string) *Audit {
 
 func account(edit func(a *Account)) *Audit {
 	a := &Account{
-		User: "bob", UID: ptr(uint32(1000)), Home: "/home/bob",
-		HomeDir: DirState{Status: DirStatusOK, Owned: Owned{Mode: 0o750, UID: ptr(uint32(1000))}},
-		SSHDir:  DirState{Status: DirStatusOK, Owned: Owned{Mode: 0o700, UID: ptr(uint32(1000))}},
+		User: "bob", UID: new(uint32(1000)), Home: "/home/bob",
+		HomeDir: DirState{Status: DirStatusOK, Owned: Owned{Mode: 0o750, UID: new(uint32(1000))}},
+		SSHDir:  DirState{Status: DirStatusOK, Owned: Owned{Mode: 0o700, UID: new(uint32(1000))}},
 	}
 	edit(a)
 	return &Audit{Accounts: []*Account{a}}
@@ -47,7 +45,7 @@ func authorized(user, options string) *storage.SSHKey {
 		Kind: storage.SSHKeyAuthorized, User: user, Path: "/home/" + user + "/.ssh/authorized_keys", Line: 3,
 		KeyType: "ssh-ed25519", Bits: 256, Fingerprint: "SHA256:k",
 	}
-	for _, o := range strings.Fields(options) {
+	for o := range strings.FieldsSeq(options) {
 		name, value, has := strings.Cut(o, "=")
 		opt := storage.SSHKeyOption{Name: name, Known: name != "frob"}
 		if has {
@@ -69,7 +67,7 @@ const ps, pn = "passwordauthentication", "permitrootlogin"
 // TestRules has a case per rule: what it says, how severe, and the
 // evidence. The other rules must stay silent unless listed.
 func TestRules(t *testing.T) {
-	root := &Account{User: "root", UID: ptr(uint32(0)), Home: "/root"}
+	root := &Account{User: "root", UID: new(uint32(0)), Home: "/root"}
 	hostKey := &storage.SSHKey{Kind: storage.SSHKeyHost, Path: "/etc/ssh/ssh_host_rsa_key.pub", Fingerprint: "SHA256:h"}
 	shared := storage.SharedKeys{
 		storage.SSHKeyHost:       {"SHA256:h": {Hosts: 2, Example: "db"}},
@@ -161,17 +159,17 @@ func TestRules(t *testing.T) {
 		"sshd files": {
 			audit: &Audit{Config: Config{
 				Files: []File{
-					{Path: "/a", Owned: Owned{Mode: 0o664, UID: ptr(uint32(0))}}, {Path: "/b", Owned: Owned{Mode: 0o644, UID: ptr(uint32(7))}},
-					{Path: "/c", Owned: Owned{Mode: 0o644}},
+					{Path: "/a", Mode: 0o664, UID: new(uint32(0))}, {Path: "/b", Mode: 0o644, UID: new(uint32(7))},
+					{Path: "/c", Mode: 0o644},
 				},
 				Settings:           []Setting{{Keyword: "authorizedkeyscommand", Value: "/bin/x --token hunter2", File: "/a", Line: 5}},
 				ExternalKeySources: []KeySource{{Keyword: "authorizedkeyscommand", Value: "/bin/x --token hunter2"}, {Keyword: "trustedusercakeys", Value: "/ca"}},
 				Warnings:           []Warning{{Code: "private_key_in_config", Path: "/a"}},
 				PrivateHostKeys: []File{
-					{Path: "/k1", Owned: Owned{Mode: 0o640, UID: ptr(uint32(0))}}, {Path: "/k2", Owned: Owned{Mode: 0o644, UID: ptr(uint32(0))}},
-					{Path: "/k3", Owned: Owned{Mode: 0o600}},
+					{Path: "/k1", Mode: 0o640, UID: new(uint32(0))}, {Path: "/k2", Mode: 0o644, UID: new(uint32(0))},
+					{Path: "/k3", Mode: 0o600},
 				},
-				HostKeys: []HostKey{{Path: "/p", Type: "ssh-dss", Bits: ptr(int64(1024)), Fingerprint: "SHA256:d"}, {Path: "/q", Type: "ssh-rsa", Bits: ptr(int64(3072))}},
+				HostKeys: []HostKey{{Path: "/p", Type: "ssh-dss", Bits: new(int64(1024)), Fingerprint: "SHA256:d"}, {Path: "/q", Type: "ssh-rsa", Bits: new(int64(3072))}},
 			}},
 			want: []string{
 				"config_file_permissions high high /a: writable by its group (mode 0664)\n/b: owned by uid 7 (mode 0644)",
@@ -182,19 +180,19 @@ func TestRules(t *testing.T) {
 			},
 		},
 		"host key only open to its group": {
-			audit: &Audit{Config: Config{PrivateHostKeys: []File{{Path: "/k1", Owned: Owned{Mode: 0o640}}}}},
+			audit: &Audit{Config: Config{PrivateHostKeys: []File{{Path: "/k1", Mode: 0o640}}}},
 			want:  []string{"host_private_key_permissions info high "},
 		},
 		"a sound account": {audit: account(func(a *Account) {
-			a.AuthorizedKeysFiles = []File{{Path: "/f", Owned: Owned{Mode: 0o644, UID: ptr(uint32(0))}}}
-			a.PrivateKeys = []PrivateKey{{Path: "/k", Owned: Owned{Mode: 0o600, UID: ptr(uint32(1000))}, Encrypted: ptr(true)}}
+			a.AuthorizedKeysFiles = []File{{Path: "/f", Mode: 0o644, UID: new(uint32(0))}}
+			a.PrivateKeys = []PrivateKey{{Path: "/k", Mode: 0o600, UID: new(uint32(1000)), Encrypted: new(true)}}
 		})},
 		"an account with everything open": {
 			audit: account(func(a *Account) {
 				a.HomeDir.Mode, a.SSHDir.Mode = 0o777, 0o770
-				a.AuthorizedKeysFiles = []File{{Path: "/f", Owned: Owned{Mode: 0o600, UID: ptr(uint32(5))}}}
+				a.AuthorizedKeysFiles = []File{{Path: "/f", Mode: 0o600, UID: new(uint32(5))}}
 				a.InvalidKeyLines = []InvalidKeys{{File: "/f", Line: 2, LastLine: 2, Count: 1, Reason: "no key"}, {File: "/f", Line: 5, LastLine: 9, Count: 3, Reason: "bad"}}
-				a.PrivateKeys = []PrivateKey{{Path: "/k", Owned: Owned{Mode: 0o644}, Encrypted: ptr(false)}, {Path: "/l"}}
+				a.PrivateKeys = []PrivateKey{{Path: "/k", Mode: 0o644, Encrypted: new(false)}, {Path: "/l"}}
 				a.Warnings = []Warning{{Code: "private_key_in_config", Path: "/home/bob/.ssh/config"}}
 			}),
 			want: []string{
@@ -210,7 +208,7 @@ func TestRules(t *testing.T) {
 		"home of an account without .ssh, unknown uid": {audit: account(func(a *Account) {
 			a.HomeDir.Mode, a.SSHDir.Status = 0o777, "missing"
 			a.UID = nil
-			a.AuthorizedKeysFiles = []File{{Path: "/f", Owned: Owned{Mode: 0o600, UID: ptr(uint32(5))}}}
+			a.AuthorizedKeysFiles = []File{{Path: "/f", Mode: 0o600, UID: new(uint32(5))}}
 		})},
 		"keys": {
 			audit: &Audit{Accounts: []*Account{root}},

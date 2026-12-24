@@ -95,7 +95,7 @@ func TestListDirPaging_ServerAgent25k(t *testing.T) {
 
 	const n = 25_000
 	dir := t.TempDir()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("f%05d", i)))
 		if err != nil {
 			t.Fatal(err)
@@ -171,7 +171,7 @@ func TestListDirBrowse_ServerAgent(t *testing.T) {
 	reg := sourceBuiltSysFilesRead(t)
 	const n = 1_234
 	dir := t.TempDir()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("f%d", i)))
 		if err != nil {
 			t.Fatal(err)

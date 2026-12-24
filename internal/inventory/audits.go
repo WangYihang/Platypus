@@ -217,7 +217,7 @@ func (k *auditKind) collect(
 	s := &auditState{
 		of: k, limits: limits, perUser: map[string]int{},
 		audit: &hostaudit.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: k.rulesVersion, Types: map[string]int{}, Counts: map[string]int64{},
 		},
 	}

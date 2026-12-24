@@ -292,7 +292,7 @@ func TestPaging_HostSorts(t *testing.T) {
 			t.Run(fmt.Sprintf("%s desc=%v", sort, desc), func(t *testing.T) {
 				o := storage.HostListOpts{
 					ProjectIDs: []string{proj.ID}, Sort: sort, Desc: desc, OnlineAfter: after,
-					PageOpts: storage.PageOpts{Limit: 7},
+					Limit: 7,
 				}
 				var walked []*storage.Host
 				for {

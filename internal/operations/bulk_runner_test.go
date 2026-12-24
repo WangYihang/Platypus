@@ -156,7 +156,7 @@ func (s *bulkServer) run(t *testing.T) {
 func (s *bulkServer) submit(t *testing.T, caller *Caller, concurrency int, env map[string]string, hosts ...*storage.Host) *storage.BulkTask {
 	t.Helper()
 	c := &Call{Caller: caller, Hosts: hosts, Resource: authz.Resource{ProjectID: "A"}}
-	req := &BulkExecRequest{BulkRequest: BulkRequest{Project: "A", MaxConcurrency: concurrency}, Command: "id", Env: env}
+	req := &BulkExecRequest{Project: "A", MaxConcurrency: concurrency, Command: "id", Env: env}
 	task, err := s.svc.createBulkExec(context.Background(), c, req, uint32(DefaultExecTimeout.Milliseconds()))
 	if err != nil {
 		t.Fatal(err)
@@ -380,7 +380,7 @@ func testBulkCrashPoints(t *testing.T, kind string) {
 			delete(agents.hold, first)
 			agents.mu.Unlock()
 			again, err := b.svc.RetryBulkTask.Do(context.Background(), f.callers["admin"], &RetryBulkTaskRequest{
-				BulkTaskRequest: BulkTaskRequest{Project: "A", ID: task.ID}, States: []string{storage.BulkUnknown},
+				Project: "A", ID: task.ID, States: []string{storage.BulkUnknown},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -748,7 +748,7 @@ func TestBulkExecRepeatedAgentRunsOnce(t *testing.T) {
 	agents.connect(t, links, f.hostA.AgentID, f.dbA.AgentID)
 	s := newBulkServer(f.db, links, "s/1", "")
 	res, err := s.svc.BulkExec.Do(context.Background(), f.callers["operator"], &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID, f.hostA.AgentID}}, Command: "id",
+		Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID, f.hostA.AgentID}, Command: "id",
 	})
 	if err != nil || len(res.Replies) != 3 {
 		t.Fatalf("res = %+v, %v", res, err)
@@ -777,7 +777,7 @@ func TestBulkExecCallerDisconnects(t *testing.T) {
 		disconnect()
 	}()
 	res, err := s.svc.BulkExec.Do(ctx, f.callers["operator"], &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID}, MaxConcurrency: 1}, Command: "id",
+		Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID}, MaxConcurrency: 1, Command: "id",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -813,7 +813,7 @@ func TestBulkExecEnvironmentStaysSecret(t *testing.T) {
 	}, f.hostA.AgentID)
 	s := newBulkServer(f.db, links, "s/1", "")
 	if _, err := s.svc.BulkExec.Do(context.Background(), f.callers["operator"], &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Command: "id", Env: map[string]string{"TOKEN": "s3cret"},
+		Project: "A", Agents: []string{f.hostA.AgentID}, Command: "id", Env: map[string]string{"TOKEN": "s3cret"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -847,7 +847,7 @@ func TestBulkExecNeedsKey(t *testing.T) {
 	agents, links := newExecCounter(), core.NewAgentLinkService()
 	agents.connect(t, links, f.hostA.AgentID)
 	_, err := New(Deps{DB: f.db, Links: links}).BulkExec.Do(context.Background(), f.callers["operator"], &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID}}, Command: "id",
+		Project: "A", Agents: []string{f.hostA.AgentID}, Command: "id",
 	})
 	if KindOf(err) != apierror.CodeNotConfigured || agents.count(f.hostA.AgentID) != 0 {
 		t.Errorf("err = %v, run %d times", err, agents.count(f.hostA.AgentID))

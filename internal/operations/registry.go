@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -259,8 +260,8 @@ func buildChain(interceptors []Interceptor, final Handler) Handler {
 		panic("operations: interceptor chain without " + authorizeName)
 	}
 	h := final
-	for i := len(interceptors) - 1; i >= 0; i-- {
-		h = interceptors[i].Wrap(h)
+	for _, interceptor := range slices.Backward(interceptors) {
+		h = interceptor.Wrap(h)
 	}
 	return h
 }

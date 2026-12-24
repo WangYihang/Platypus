@@ -444,12 +444,12 @@ func checkContracts(q interface {
 const contractMarker = "-- platypus:contract"
 
 func contractRequires(m migration) (int64, bool) {
-	for _, line := range strings.Split(m.body, "\n") {
+	for line := range strings.SplitSeq(m.body, "\n") {
 		line = strings.TrimSpace(line)
 		if !strings.HasPrefix(line, contractMarker) {
 			continue
 		}
-		for _, f := range strings.Fields(line[len(contractMarker):]) {
+		for f := range strings.FieldsSeq(line[len(contractMarker):]) {
 			if v, ok := strings.CutPrefix(f, "requires="); ok {
 				if n, err := strconv.ParseInt(v, 10, 64); err == nil && n > 0 {
 					return n, true
@@ -637,8 +637,7 @@ func beginSQLiteMigrationTx(ctx context.Context, conn *sql.Conn) (*sql.Tx, error
 }
 
 func isSQLiteBusy(err error) bool {
-	var se *sqlite.Error
-	if errors.As(err, &se) {
+	if se, ok := errors.AsType[*sqlite.Error](err); ok {
 		code := se.Code() & 0xff
 		return code == sqlite3.SQLITE_BUSY || code == sqlite3.SQLITE_LOCKED
 	}

@@ -174,7 +174,7 @@ func TestSysEnvLinux_CollectsProcessEnvironment(t *testing.T) {
 
 	after := 0
 	foundSelf := false
-	for pages := 0; pages < 64; pages++ {
+	for range 64 {
 		var pg page
 		invokePluginJSON(t, reg, "com.platypus.sys-env-linux", "collect_env", map[string]any{
 			"after_pid": after, "max_items": 256, "max_bytes": 400000,
@@ -250,7 +250,7 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 
 	cursor := ""
 	total := 0
-	for pages := 0; pages < 5; pages++ {
+	for range 5 {
 		var pg page
 		invokePluginJSON(t, reg, "com.platypus.sys-command-history-linux", "collect_history",
 			map[string]any{"cursor": cursor, "max_entries": 25, "max_bytes": 400000}, &pg)
@@ -448,7 +448,7 @@ func TestSysCommandHistory_SourceInstallsAndCollects(t *testing.T) {
 	crate := strings.TrimPrefix(pluginID, "com.platypus.")
 	reg := installSourceInventoryPlugin(t, crate, pluginID, strings.ReplaceAll(crate, "-", "_")+".wasm")
 	cursor := ""
-	for pages := 0; pages < 200; pages++ {
+	for range 200 {
 		var pg struct {
 			NextCursor string   `json:"next_cursor"`
 			Done       bool     `json:"done"`

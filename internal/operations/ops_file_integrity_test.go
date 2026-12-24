@@ -65,7 +65,7 @@ func TestFileWatch(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	put := func(entries []storage.FileWatchEntry, disabled ...string) (*FileWatchView, error) {
-		return f.svc.PutFileWatch.Do(ctx, f.callers["admin"], &PutFileWatchRequest{FileWatchRequest: FileWatchRequest{Project: "A"}, Entries: entries, Disabled: disabled})
+		return f.svc.PutFileWatch.Do(ctx, f.callers["admin"], &PutFileWatchRequest{Project: "A", Entries: entries, Disabled: disabled})
 	}
 	if _, err := put([]storage.FileWatchEntry{{Path: "etc/x", Severity: "high"}}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("a relative path: %v", err)
@@ -90,7 +90,7 @@ func TestDiffFileChange_ContentIsGone(t *testing.T) {
 	if err != nil || len(open) != 1 {
 		t.Fatalf("open = %v, %v", open, err)
 	}
-	got, err := f.svc.DiffFileChange.Do(ctx, f.callers["operator"], &FileDiffRequest{HostTarget: HostTarget{Project: "A", Host: f.dbA.ID}, ID: open[0].ID})
+	got, err := f.svc.DiffFileChange.Do(ctx, f.callers["operator"], &FileDiffRequest{Project: "A", Host: f.dbA.ID, ID: open[0].ID})
 	if err != nil || got.Reason != fileintegrity.NoContentDropped {
 		t.Errorf("diff = %+v, %v", got, err)
 	}

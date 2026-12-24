@@ -99,7 +99,7 @@ func TestJudgeFiles(t *testing.T) {
 
 func TestJudgeUnits(t *testing.T) {
 	run := func(active string, good int64) *hostservices.Service {
-		return &hostservices.Service{State: hostservices.State{Name: "b.service", Load: "loaded", Active: active}, LastGoodUnix: good}
+		return &hostservices.Service{Name: "b.service", Load: "loaded", Active: active, LastGoodUnix: good}
 	}
 	was := func(since, newest int64) *Backup {
 		return &Backup{Target: "b.service", SinceUnix: since, NewestUnix: newest, Found: true}
@@ -120,7 +120,7 @@ func TestJudgeUnits(t *testing.T) {
 		"unloaded after a run":    {"db", nil, was(now-9*86400, now-hour), "good"},
 		"unknown here":            {"", nil, nil, "absent"},
 		"unknown, with a tag":     {"db", nil, nil, "backup_missing"},
-		"OpenRC has no results":   {"", &hostservices.Service{State: hostservices.State{Name: "b", Active: "started"}}, nil, "no_results"},
+		"OpenRC has no results":   {"", &hostservices.Service{Name: "b", Active: "started"}, nil, "no_results"},
 		"of another unit, no use": {"", run("inactive", 0), &Backup{Target: "x.service", NewestUnix: now}, "no_run"},
 	} {
 		b := New(&storage.BackupCheck{ID: "c", Unit: "b.service", Tag: c.tag, MaxAgeSec: 26 * hour}, now).OfUnit(c.unit)

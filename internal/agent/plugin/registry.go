@@ -120,11 +120,9 @@ func (r *Registry) Close(ctx context.Context) {
 	r.mu.Unlock()
 	var wg sync.WaitGroup
 	for _, l := range plugins {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			l.close(ctx)
-		}()
+		})
 	}
 	wg.Wait()
 }

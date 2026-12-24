@@ -85,18 +85,18 @@ func shortNames(definitions map[string]json.RawMessage) (map[string]string, erro
 	}
 	names, owners := map[string]string{}, map[string]string{}
 	for full := range definitions {
-		var name string
+		var name strings.Builder
 		for typ := range strings.SplitSeq(full, "-") {
 			parts := separator.Split(typ, -1)
 			if count[strings.ToLower(short(parts))] > 1 {
-				name += upperFirst(parts[len(parts)-2])
+				name.WriteString(upperFirst(parts[len(parts)-2]))
 			}
-			name += short(parts)
+			name.WriteString(short(parts))
 		}
-		if other, ok := owners[name]; ok {
-			return nil, fmt.Errorf("%s and %s are both %s", full, other, name)
+		if other, ok := owners[name.String()]; ok {
+			return nil, fmt.Errorf("%s and %s are both %s", full, other, name.String())
 		}
-		names[full], owners[name] = name, full
+		names[full], owners[name.String()] = name.String(), full
 	}
 	return names, nil
 }

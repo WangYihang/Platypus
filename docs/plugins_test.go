@@ -34,7 +34,7 @@ func TestPluginAuthors_ListsEveryHostFunction(t *testing.T) {
 	var got []string
 	row := regexp.MustCompile("(?m)^\\| (`host_[^|]+)\\|")
 	for _, m := range row.FindAllStringSubmatch(readDoc(t, path), -1) {
-		for _, name := range strings.Split(m[1], "/") {
+		for name := range strings.SplitSeq(m[1], "/") {
 			got = append(got, strings.Trim(name, " `"))
 		}
 	}

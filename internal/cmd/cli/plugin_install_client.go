@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -201,8 +202,7 @@ var agentFailureHints = map[string]string{
 // failureError is the error for a progression that did not end in
 // INSTALLED.
 func failureError(r *installReply) error {
-	for i := len(r.Progress) - 1; i >= 0; i-- {
-		p := r.Progress[i]
+	for _, p := range slices.Backward(r.Progress) {
 		if p.ErrorCode == "" {
 			continue
 		}

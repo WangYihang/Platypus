@@ -76,8 +76,7 @@ func parseFlags() (*serverCLI, string) {
 		os.Exit(1)
 	}
 	kctx, err := parser.Parse(os.Args[1:])
-	var fileErr *config.FileError
-	if errors.As(err, &fileErr) {
+	if fileErr, ok := errors.AsType[*config.FileError](err); ok {
 		exitConfigError(fileErr)
 	}
 	parser.FatalIfErrorf(err)

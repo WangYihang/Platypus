@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 )
 
@@ -72,10 +73,8 @@ func (s *session) expect(types ...byte) (header, error) {
 		if err != nil {
 			return h, err
 		}
-		for _, t := range types {
-			if h.typ == t {
-				return h, nil
-			}
+		if slices.Contains(types, h.typ) {
+			return h, nil
 		}
 	}
 }

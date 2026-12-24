@@ -194,7 +194,7 @@ func TestAgentPluginsV1_Install(t *testing.T) {
 				t.Errorf("granted = %v", got)
 			}
 			// Drain + discard the three inline chunks.
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				var c v2pb.PluginInstallChunk
 				_ = link.ReadFrame(stream, &c)
 			}
@@ -246,7 +246,7 @@ func TestAgentPluginsV1_Install(t *testing.T) {
 func TestAgentPluginsV1_InstallAgentReportsFailure(t *testing.T) {
 	a := setupPluginsAgent(t, "agent-plug-install-fail",
 		func(req *v2pb.PluginMgmtRequest, stream io.ReadWriteCloser) {
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				var c v2pb.PluginInstallChunk
 				_ = link.ReadFrame(stream, &c)
 			}

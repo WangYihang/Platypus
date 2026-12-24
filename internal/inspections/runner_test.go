@@ -61,7 +61,7 @@ func (w *world) collected(h *storage.Host, s snapshot) {
 	snap := &storage.HostSnapshot{HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: w.now.Unix(), Payload: payload}
 	var findings []*storage.AuditFinding
 	for id, severity := range s.findings {
-		findings = append(findings, &storage.AuditFinding{SecurityFinding: storage.SecurityFinding{CheckID: id, Severity: severity, Title: "title of " + id, Evidence: "private evidence"}})
+		findings = append(findings, &storage.AuditFinding{CheckID: id, Severity: severity, Title: "title of " + id, Evidence: "private evidence"})
 	}
 	switch s.kind {
 	case storage.InventoryKindSSHAudit:
@@ -230,7 +230,7 @@ func h8time(w *world) int64 { return w.now.Add(-time.Second).Unix() }
 func TestFindingsAreCut(t *testing.T) {
 	w := newWorld(t, 1)
 	findings := map[string]string{}
-	for _, rule := range strings.Fields(restRules[Persistence]) {
+	for rule := range strings.FieldsSeq(restRules[Persistence]) {
 		findings["autostart."+rule] = "high"
 	}
 	w.collected(w.hosts[0], snapshot{kind: storage.InventoryKindAutostart, findings: findings})
@@ -269,7 +269,7 @@ func TestAllowedPortsAndDisk(t *testing.T) {
 		listener("tcp", networksecurity.ScopeAll, 53), listener("tcp", networksecurity.ScopePrivate, 5432), listener("tcp6", networksecurity.ScopeAll, 5432),
 	}})
 	disks := func(h *storage.Host, disks map[string]float64) {
-		w.must(w.db.HostUsage().Insert(t.Context(), storage.UsageMinutes, []storage.UsageRow{{HostID: h.ID, HostUsage: storage.HostUsage{At: w.now.Truncate(time.Minute), Disks: disks}}}))
+		w.must(w.db.HostUsage().Insert(t.Context(), storage.UsageMinutes, []storage.UsageRow{{HostID: h.ID, At: w.now.Truncate(time.Minute), Disks: disks}}))
 	}
 	disks(w.hosts[0], map[string]float64{"/": 89.9})
 	disks(w.hosts[1], map[string]float64{"/": 90, "/data": 97.4, "/boot": 5})
@@ -577,7 +577,7 @@ func benchRun(b *testing.B, n int) {
 		w.collected(h, snapshot{kind: storage.InventoryKindCredentialFiles})
 		w.collected(h, snapshot{kind: storage.InventoryKindNetworkSecurity, listeners: listeners})
 		for m := range 60 {
-			usage = append(usage, storage.UsageRow{HostID: h.ID, HostUsage: storage.HostUsage{At: w.now.Truncate(time.Minute).Add(time.Duration(-m) * time.Minute), Disks: map[string]float64{"/": 50, "/data": 20}}})
+			usage = append(usage, storage.UsageRow{HostID: h.ID, At: w.now.Truncate(time.Minute).Add(time.Duration(-m) * time.Minute), Disks: map[string]float64{"/": 50, "/data": 20}})
 		}
 		if len(usage) >= 6000 {
 			w.must(w.db.HostUsage().Insert(b.Context(), storage.UsageMinutes, usage))

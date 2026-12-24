@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -25,9 +26,7 @@ func auditAgent(kind *auditKind, pages ...item) func(*v2pb.PluginCallRequest) *v
 		}
 		n++
 		page := item{"next_cursor": fmt.Sprint(n), "done": n == len(pages)}
-		for k, v := range pages[n-1] {
-			page[k] = v
-		}
+		maps.Copy(page, pages[n-1])
 		return pluginResp(page)
 	}
 }

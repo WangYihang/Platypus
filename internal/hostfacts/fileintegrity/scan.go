@@ -190,8 +190,8 @@ func (s *Scan) Compare(old *Head, files []*storage.WatchedFile, recent func(path
 // head is the head of the scan before any file is looked at.
 func (s *Scan) head(old *Head) *Head {
 	head := &Head{
-		Coverage: hostaudit.Coverage{CollectedAtUnix: s.At, Warnings: []hostaudit.Warning{}},
-		Entries:  s.Entries, Stopped: s.Stopped, BaselineAt: s.At, KeyID: s.Key.hash("id")[:8],
+		CollectedAtUnix: s.At, Warnings: []hostaudit.Warning{},
+		Entries: s.Entries, Stopped: s.Stopped, BaselineAt: s.At, KeyID: s.Key.hash("id")[:8],
 	}
 	if old != nil {
 		head.BaselineAt = old.BaselineAt

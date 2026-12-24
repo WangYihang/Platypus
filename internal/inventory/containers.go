@@ -88,7 +88,7 @@ func collectContainers(
 	}
 	s := &containersState{
 		audit: &containers.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: containers.RulesVersion, Runtimes: []containers.Runtime{}, States: map[string]int{},
 		},
 		limits: limits,

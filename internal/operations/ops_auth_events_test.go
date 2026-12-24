@@ -124,18 +124,18 @@ func TestAuthEventsHideTypedPasswords(t *testing.T) {
 		}
 		// Asking for the name finds nothing, as for one that is not there.
 		for _, user := range []string{typedPassword, inventory.Mask, "nobody"} {
-			res, err := f.svc.SearchAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: "A", AuthEventFilter: AuthEventFilter{User: user}})
+			res, err := f.svc.SearchAuthEvents.Do(ctx, c, &AuthEventSearchRequest{Project: "A", User: user})
 			if err != nil || len(res.Events) != 0 || res.MaskedValues != 0 {
 				t.Errorf("%s: %q found %+v, %v", name, user, res, err)
 			}
 		}
 	}
-	res, err := f.svc.SearchAuthEvents.Do(ctx, &rest, &AuthEventSearchRequest{Project: "A", AuthEventFilter: AuthEventFilter{User: typedPassword}})
+	res, err := f.svc.SearchAuthEvents.Do(ctx, &rest, &AuthEventSearchRequest{Project: "A", User: typedPassword})
 	if err != nil || len(res.Events) != 1 {
 		t.Errorf("with inventory:secrets: %+v, %v", res, err)
 	}
 	// Nor do errors and activity rows have the name.
-	_, err = f.svc.SearchAuthEvents.Do(ctx, &rest, &AuthEventSearchRequest{Project: "A", AuthEventFilter: AuthEventFilter{User: typedPassword, Result: "maybe"}})
+	_, err = f.svc.SearchAuthEvents.Do(ctx, &rest, &AuthEventSearchRequest{Project: "A", User: typedPassword, Result: "maybe"})
 	if KindOf(err) != apierror.CodeInvalidArgument || strings.Contains(err.Error(), typedPassword) {
 		t.Errorf("err = %v", err)
 	}
@@ -171,7 +171,7 @@ func TestAuthEventsCommandsAndBounds(t *testing.T) {
 	rest.Origin = OriginREST
 	sudo := func(c *Caller) (AuthEventView, inventory.Redaction) {
 		t.Helper()
-		res, err := f.svc.ListAuthEvents.Do(ctx, c, &HostAuthEventsRequest{HostTarget: HostTarget{Host: f.dbA.ID}, AuthEventFilter: AuthEventFilter{Kind: "sudo"}})
+		res, err := f.svc.ListAuthEvents.Do(ctx, c, &HostAuthEventsRequest{Host: f.dbA.ID, Kind: "sudo"})
 		if err != nil || len(res.Events) != 1 {
 			t.Fatalf("%+v, %v", res, err)
 		}
@@ -194,11 +194,11 @@ func TestAuthEventsCommandsAndBounds(t *testing.T) {
 	// A name of 104 bytes.
 	for _, c := range []*Caller{&rest, &mcp} {
 		bounded := c == &mcp
-		list, err := f.svc.ListAuthEvents.Do(ctx, c, &HostAuthEventsRequest{HostTarget: HostTarget{Host: f.dbA.ID}, ListPage: ListPage{Limit: "1"}})
+		list, err := f.svc.ListAuthEvents.Do(ctx, c, &HostAuthEventsRequest{Host: f.dbA.ID, Limit: "1"})
 		if err != nil || list.NextCursor == "" || list.Coverage == nil {
 			t.Fatalf("%+v, %v", list, err)
 		}
-		sum, err := f.svc.GetAuthEventsSummary.Do(ctx, c, &AuthEventsSummaryRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		sum, err := f.svc.GetAuthEventsSummary.Do(ctx, c, &AuthEventsSummaryRequest{Host: f.dbA.ID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -265,7 +265,7 @@ func TestExportAuthEventsPages(t *testing.T) {
 	op := f.callers["operator"]
 	seen := 0
 	for cursor := ""; ; {
-		res, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: "400", Cursor: cursor}})
+		res, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", Limit: "400", Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,7 +281,7 @@ func TestExportAuthEventsPages(t *testing.T) {
 	// In pages it has the same events, and ends at the same place, also when
 	// others come and go meanwhile.
 	for _, limit := range []string{"1", "200", "201", "400", "450", ""} {
-		req := AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: limit}}
+		req := AuthEventSearchRequest{Project: "A", Limit: limit}
 		whole, err := f.svc.ExportAuthEvents.Do(ctx, op, &req)
 		if err != nil {
 			t.Fatal(err)
@@ -308,7 +308,7 @@ func TestExportAuthEventsPages(t *testing.T) {
 	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", Each: func([]AuthEventView) error { return failed }}); !errors.Is(err, failed) {
 		t.Errorf("a failure of the reader: %v", err)
 	}
-	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", ListPage: ListPage{Limit: "10001"}}); KindOf(err) != apierror.CodeInvalidArgument {
+	if _, err := f.svc.ExportAuthEvents.Do(ctx, op, &AuthEventSearchRequest{Project: "A", Limit: "10001"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("a limit over the maximum: %v", err)
 	}
 }
@@ -321,7 +321,7 @@ func TestSSHKeysLastLogin(t *testing.T) {
 	seedAuthEvents(t, f, f.dbA)
 	keys := func(c *Caller, h *storage.Host) []SSHKeyView {
 		t.Helper()
-		res, err := f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{HostTarget: HostTarget{Host: h.ID}})
+		res, err := f.svc.ListHostSSHKeys.Do(ctx, c, &HostSSHKeysRequest{Host: h.ID})
 		if err != nil || len(res.Keys) != 2 {
 			t.Fatalf("%+v, %v", res, err)
 		}

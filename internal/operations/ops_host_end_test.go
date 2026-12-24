@@ -89,7 +89,7 @@ func TestRemoveHost(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, asked, ended := endFixture(t, tc.reply)
-			req := &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}}
+			req := &HostDecisionRequest{Project: "A", HostID: f.dbA.ID}
 			res, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], req)
 			if err != nil || res.Agent != tc.agent || len(res.Left) != tc.left {
 				t.Fatalf("result %+v, %v", res, err)
@@ -118,7 +118,7 @@ func TestRemoveHost(t *testing.T) {
 // While an upgrade runs nothing is changed.
 func TestRemoveHostDuringAnUpgrade(t *testing.T) {
 	f, _, _ := endFixture(t, &v2pb.AgentEndReply{Error: "busy", Message: "an upgrade of the agent is running"})
-	_, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+	_, err := f.svc.RemoveHost.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.dbA.ID})
 	if KindOf(err) != apierror.CodeAlreadyRunning {
 		t.Errorf("error %v", err)
 	}
@@ -129,7 +129,7 @@ func TestRemoveHostDuringAnUpgrade(t *testing.T) {
 
 func TestStopAgent(t *testing.T) {
 	stop := func(f *fixture) (*StoppedAgent, error) {
-		return f.svc.StopAgent.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.dbA.ID}})
+		return f.svc.StopAgent.Do(t.Context(), f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.dbA.ID})
 	}
 	f, asked, ended := endFixture(t, &v2pb.AgentEndReply{StartCommand: "agent --detach", RunAs: "root"})
 	res, err := stop(f)

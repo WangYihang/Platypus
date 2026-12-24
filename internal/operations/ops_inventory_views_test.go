@@ -56,7 +56,7 @@ func masking(c *Caller) *Caller {
 func TestEnvironmentSummaryHasNoValues(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
-	req := &HostEnvironmentSummaryRequest{HostTarget: HostTarget{Host: f.dbA.ID}}
+	req := &HostEnvironmentSummaryRequest{Host: f.dbA.ID}
 	// No snapshot yet.
 	if res, err := f.svc.GetHostEnvironmentSummary.Do(ctx, f.callers["operator"], req); err != nil || res.Collected || res.Processes == nil {
 		t.Fatalf("empty summary: %+v %v", res, err)
@@ -153,7 +153,7 @@ func TestListHostEnvVariablesPagesAndMasks(t *testing.T) {
 	if res = list(op, HostEnvVariablesRequest{Source: "file"}); res.Total != 1 || res.Variables[0].Path != "/etc/environment" {
 		t.Fatalf("source filter: %+v", res)
 	}
-	if _, err := f.svc.ListHostEnvVariables.Do(ctx, op, &HostEnvVariablesRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Cursor: "x"}); KindOf(err) != apierror.CodeInvalidArgument {
+	if _, err := f.svc.ListHostEnvVariables.Do(ctx, op, &HostEnvVariablesRequest{Host: f.dbA.ID, Cursor: "x"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("bad cursor: %v", err)
 	}
 	// The MCP default hides values from the operator too; a viewer

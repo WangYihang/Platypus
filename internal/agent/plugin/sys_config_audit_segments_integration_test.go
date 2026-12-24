@@ -104,9 +104,9 @@ func seedAppTree(t *testing.T) string {
 		root = r
 	}
 	apps := filepath.Join(root, "apps")
-	for i := 0; i < 30; i++ {
+	for i := range 30 {
 		site := filepath.Join(apps, fmt.Sprintf("site%02d", i))
-		for j := 0; j < 150; j++ {
+		for j := range 150 {
 			mustWrite(t, filepath.Join(site, "public", fmt.Sprintf("asset%03d.js", j)), nil)
 		}
 		mustWrite(t, filepath.Join(site, ".env"), []byte("APP_ENV=prod\n"))

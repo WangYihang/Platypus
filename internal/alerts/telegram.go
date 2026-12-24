@@ -97,8 +97,7 @@ type telegramAnswer struct {
 
 // telegramError reads the outcome of Post.
 func telegramError(answer []byte, err error) error {
-	var failed *notify.SendError
-	if errors.As(err, &failed) {
+	if failed, ok := errors.AsType[*notify.SendError](err); ok {
 		if failed.Status == 0 {
 			return err
 		}

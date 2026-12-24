@@ -350,9 +350,7 @@ func (m *Manager) upload(id, spoolPath string) error {
 // cast stays in the spool until it succeeds; RecoverSpool picks up
 // whatever is left at the next start.
 func (m *Manager) retryUpload(id, spoolPath string, summarise bool) {
-	m.wg.Add(1)
-	go func() {
-		defer m.wg.Done()
+	m.wg.Go(func() {
 		delay := uploadRetryDelay
 		for range uploadRetries {
 			time.Sleep(delay)
@@ -366,7 +364,7 @@ func (m *Manager) retryUpload(id, spoolPath string, summarise bool) {
 		}
 		log.L.Error("recording_upload_gave_up", "id", id, "spool", spoolPath,
 			"hint", "the cast stays in the spool and is uploaded at the next server start")
-	}()
+	})
 }
 
 // RecoverSpool uploads casts a previous run left in the spool (the

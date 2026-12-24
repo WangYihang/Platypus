@@ -45,72 +45,83 @@ var rules = hostaudit.NewFlagRules(Category+".", Category,
 	map[string]string{
 		likely: "Confidence: medium. A port says what usually runs there, and a firewall outside this host may be in between.",
 	},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+	hostaudit.FlagRule{
 		ID:          data,
 		Title:       "A service that often has no login can be reached from other hosts",
 		Description: "Services such as Redis, etcd or the Docker API answer everyone who reaches them unless a login was set up. With the Docker API that means root on this host.",
 		Remediation: "Check whether it asks for a login." + closeIt,
-	}, Severity: high, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    high, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          resolverFileWritable,
 		Title:       "Any user can change who answers this host's DNS questions",
 		Description: "Every user can write to the file. Who changes it can send the host's connections elsewhere.",
 		Remediation: "Remove the write permission with `chmod o-w`, and check that the servers in it are the ones you expect.",
-	}, Severity: high, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    high, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          database,
 		Title:       "A database can be reached from other hosts",
 		Description: "Passwords can be tried, and flaws in the database used, from every host that reaches the port.",
 		Remediation: strings.TrimSpace(closeIt),
-	}, Severity: medium, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          clear,
 		Title:       "A service that sends passwords unencrypted can be reached",
 		Description: "Telnet, FTP and the r-commands send logins as plain text, and TFTP asks for none. Whoever is on the way can read and change it.",
 		Remediation: "Use SSH, SFTP or HTTPS instead, and turn the service off once that works.",
-	}, Severity: medium, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          noFirewall,
 		Title:       "No firewall on this host filters what comes in",
 		Description: "The kernel drops nothing, so every service that listens can be reached. A firewall in front of the host, such as a security group, is not seen here.",
 		Remediation: "Set a default of drop for what comes in, and allow what is needed. Allow SSH first, or you lock yourself out.",
-	}, Severity: medium, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          ipv6NotFiltered,
 		Title:       "The firewall filters IPv4 but not IPv6",
 		Description: "The host has a public IPv6 address. What the firewall closes over IPv4 can be reached over IPv6.",
 		Remediation: "Set the same rules for IPv6, and allow ICMPv6 too: IPv6 does not work without it. Or turn IPv6 off, if nobody reaches the host over it. Allow SSH first, or you may lock yourself out.",
-	}, Severity: medium, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          certificateExpired,
 		Title:       "A certificate has expired",
 		Description: "Clients refuse it. Whether something still uses it is not known.",
 		Remediation: "Renew it and reload the service, or delete the file if it is not used.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          certificateExpiresSoon,
 		Title:       "A certificate expires soon",
 		Description: "Less than a quarter of its lifetime is left, and at most 30 days. A certificate that is renewed by itself is usually renewed before. Whether something uses it is not known.",
 		Remediation: "Renew it, or check why it was not renewed by itself.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          weakCertificate,
 		Title:       "A certificate uses weak cryptography",
 		Description: "RSA keys under 2048 bits, and signatures with MD5 or SHA-1, can be forged with enough effort. Current clients refuse them. Whether something uses it is not known.",
 		Remediation: "Issue a new one with RSA 2048 or ECDSA P-256 and SHA-256.",
-	}, Severity: medium, Confidence: sure},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    medium, Confidence: sure,
+	},
+	hostaudit.FlagRule{
 		ID:          firewallAllowsRest,
 		Title:       "The firewall only blocks some of what comes in",
 		Description: "What no rule names is let in, so a new service can be reached at once.",
 		Remediation: "Set a default of drop for what comes in, and allow what is needed. Allow SSH first, or you lock yourself out.",
-	}, Severity: low, Confidence: likely},
-	hostaudit.FlagRule{Rule: hostaudit.Rule{
+		Severity:    low, Confidence: likely,
+	},
+	hostaudit.FlagRule{
 		ID:          resolverUnknown,
 		Title:       "The host asks a public DNS server that is not a well-known one",
 		Description: "Whoever runs the server sees every name the host looks up, and can answer with an address of their own. It may well be your provider's.",
 		Remediation: "Check who runs it.",
-	}, Severity: low, Confidence: sure},
+		Severity:    low, Confidence: sure,
+	},
 )
 
 // Complete adds the firewall, flags what the rules are about and puts what

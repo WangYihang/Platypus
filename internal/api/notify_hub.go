@@ -16,8 +16,8 @@ import (
 
 // Event is one /notify frame: {"type": ..., "data": ...}.
 type Event struct {
-	Type string      `json:"type"`
-	Data interface{} `json:"data"`
+	Type string `json:"type"`
+	Data any    `json:"data"`
 }
 
 // NotifyScope says who may receive a /notify event. The zero value is
@@ -56,7 +56,7 @@ var notifyEvents = map[string]authz.Action{ // type -> permission
 
 // NotifyPublisher sends /notify events; *NotifyHub in production.
 type NotifyPublisher interface {
-	Publish(scope NotifyScope, eventType string, data interface{})
+	Publish(scope NotifyScope, eventType string, data any)
 }
 
 // PrincipalRefresher re-reads a principal's session from storage: ok is
@@ -167,9 +167,9 @@ func (h *NotifyHub) Len() int { return h.ws.Len() }
 // handle upgrades an authenticated request (wsAuthMiddleware ran)
 // and remembers its principal, if any.
 func (h *NotifyHub) handle(c *gin.Context) {
-	var keys map[string]interface{}
+	var keys map[string]any
 	if p, ok := PrincipalFromContext(c); ok && p != nil {
-		keys = map[string]interface{}{notifyPrincipalKey: p}
+		keys = map[string]any{notifyPrincipalKey: p}
 	}
 	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, keys)
 }
@@ -198,7 +198,7 @@ func notifySessionPrincipal(s *melody.Session) *Principal {
 // Publish sends one event to the connections scope allows. A
 // malformed scope, an undeclared event type, or project data under
 // NoProjectDataScope is logged and dropped.
-func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data interface{}) {
+func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data any) {
 	if !h.PublishLocal(scope, eventType, data) || len(h.onPublish) == 0 {
 		return
 	}
@@ -216,7 +216,7 @@ func (h *NotifyHub) Publish(scope NotifyScope, eventType string, data interface{
 // events every replica produces on its own (the host-list notifier
 // polls the shared database on each replica). It reports whether the
 // event was valid.
-func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data interface{}) bool {
+func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data any) bool {
 	msg, ok := h.encode(scope, eventType, data)
 	if !ok {
 		return false
@@ -235,7 +235,7 @@ func (h *NotifyHub) PublishLocal(scope NotifyScope, eventType string, data inter
 
 // encode validates scope against the event registry and marshals the
 // frame.
-func (h *NotifyHub) encode(scope NotifyScope, eventType string, data interface{}) ([]byte, bool) {
+func (h *NotifyHub) encode(scope NotifyScope, eventType string, data any) ([]byte, bool) {
 	need, known := notifyEvents[eventType]
 	if !known || !scope.valid() || (need != "") != (scope.projectID != "") {
 		log.L.Error("notify: dropped event with missing or wrong scope", "type", eventType)

@@ -7,6 +7,7 @@ package logfwd
 import (
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
@@ -38,10 +39,8 @@ func ParseLevel(s string) (Level, error) {
 	if l == "warning" {
 		l = LevelWarn
 	}
-	for _, v := range Levels {
-		if v == l {
-			return l, nil
-		}
+	if slices.Contains(Levels, l) {
+		return l, nil
 	}
 	return "", fmt.Errorf("log forwarding level %q: must be one of off, error, warn, info, debug", s)
 }

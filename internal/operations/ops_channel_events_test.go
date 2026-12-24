@@ -35,7 +35,7 @@ func TestChannelEventsNeedTheirSource(t *testing.T) {
 		{only, []string{}, ""},
 		{only, []string{storage.EventHostPending}, apierror.CodeForbidden},
 	} {
-		v, err := f.svc.UpdateAlertChannel.Do(ctx, c.who, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Events: &c.events}})
+		v, err := f.svc.UpdateAlertChannel.Do(ctx, c.who, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, Events: &c.events})
 		if c.want == "" && (err != nil || len(v.Events) != len(c.events)) || c.want != "" && KindOf(err) != c.want {
 			t.Errorf("%s chooses %v: %+v, %v", c.who.Username, c.events, v, err)
 		}
@@ -62,7 +62,7 @@ func TestHostDetailsNeedHostsRead(t *testing.T) {
 		{only, "true", apierror.CodeForbidden},
 	} {
 		_, err := f.svc.UpdateAlertChannel.Do(t.Context(), c.who, &UpdateAlertChannelRequest{
-			Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Settings: map[string]string{alerts.SettingHostDetails: c.value}},
+			Project: "A", ID: ch.ID, Settings: map[string]string{alerts.SettingHostDetails: c.value},
 		})
 		if (err == nil) != (c.want == "") || err != nil && KindOf(err) != c.want {
 			t.Errorf("%s sets %q: %v, want %q", c.who.Username, c.value, err, c.want)
