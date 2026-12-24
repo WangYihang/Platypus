@@ -264,6 +264,17 @@ func TestNotify_RequiredSecondFactorEndsSockets(t *testing.T) {
 	bob.want(AlertsNotifyEvent, e.projB.ID)
 }
 
+// A page that is reloaded can leave while its socket is still being checked.
+// That says nothing about the session: the socket of the next page opens.
+func TestNotify_SocketAfterOneThatLeft(t *testing.T) {
+	e := newNotifyEnv(t)
+	session := e.session(e.alice)
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	e.r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/notify?ticket="+e.ticketFor(session), nil).WithContext(gone))
+	e.dial("alice", session, true)
+}
+
 // tokenID returns the id part of a raw session token.
 func tokenID(t *testing.T, raw string) string {
 	t.Helper()
