@@ -11,11 +11,11 @@ import (
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/authz"
-	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/networksecurity"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
-	"github.com/WangYihang/Platypus/internal/sshaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

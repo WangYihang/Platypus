@@ -69,7 +69,6 @@ func FanOutRPC(
 	sem := make(chan struct{}, limit)
 	var wg sync.WaitGroup
 	for i, id := range agentIDs {
-		i, id := i, id
 		// Pre-flight cancellation check: if the parent ctx is
 		// already canceled, mark unstarted agents with ctx.Err()
 		// rather than queuing a goroutine that does the same.
@@ -79,9 +78,7 @@ func FanOutRPC(
 			continue
 		case sem <- struct{}{}:
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			defer func() { <-sem }()
 			var resp *v2pb.RpcResponse
 			err := log.Guard("a call to an agent", func() (err error) {
@@ -93,7 +90,7 @@ func FanOutRPC(
 				return
 			}
 			results[i].Resp = resp
-		}()
+		})
 	}
 	wg.Wait()
 	return results

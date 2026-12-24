@@ -12,7 +12,7 @@ import (
 func Redact(s string) (string, int) {
 	count := 0
 	out := make([]string, 0, 256)
-	for _, line := range strings.Split(s, "\n") {
+	for line := range strings.SplitSeq(s, "\n") {
 		clean, n := redactLine(line)
 		count += n
 		out = append(out, clean)

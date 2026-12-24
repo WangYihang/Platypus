@@ -10,7 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
 	"github.com/WangYihang/Platypus/internal/agent/plugin/bridge"
-	"github.com/WangYihang/Platypus/internal/hostservices"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"

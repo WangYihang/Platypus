@@ -54,8 +54,8 @@ func sessionsResponse(c *gin.Context, res *operations.Sessions) {
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/sessions [get]
 func (h *SessionsV2Handler) ListForHost(c *gin.Context) {
 	res, err := h.ops.ListHostSessions.Do(c.Request.Context(), restCaller(c), &operations.ListHostSessionsRequest{
-		HostTarget: operations.HostTarget{Project: c.Param("pid"), HostID: c.Param("hid")},
-		ListPage:   listPage(c),
+		Project: c.Param("pid"), HostID: c.Param("hid"),
+		ListPage: listPage(c),
 	})
 	if err != nil {
 		writeError(c, err)

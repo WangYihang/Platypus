@@ -230,6 +230,7 @@
         "value": "Value",
         "snapshot": "Environment snapshot",
         "truncated": "truncated",
+        "incomplete": "incomplete",
         "complete": "complete",
         "collected": "Collected",
         "unique": "Unique variables",

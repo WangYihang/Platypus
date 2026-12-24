@@ -18,7 +18,7 @@ func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
 	// A viewer may read annotations (hosts:read), and is told it may
 	// not edit them; an admin is told it may.
 	for role, want := range map[string]bool{"viewer": false, "operator": false, "admin": true} {
-		res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers[role], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}})
+		res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers[role], &HostAnnotationsRequest{Host: h.ID})
 		if err != nil {
 			t.Fatalf("%s read: %v", role, err)
 		}
@@ -29,19 +29,19 @@ func TestHostAnnotations_ReadAndEditPermissions(t *testing.T) {
 	// A viewer and an operator may not edit them (needs hosts:annotate).
 	// A denial is Forbidden or NotFound (the authz layer may hide the
 	// resource rather than admit it exists).
-	if k := KindOf(f.svc.SetHostNote.Check(ctx, f.callers["viewer"], &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "x"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
+	if k := KindOf(f.svc.SetHostNote.Check(ctx, f.callers["viewer"], &SetHostNoteRequest{Host: h.ID, Note: "x"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
 		t.Fatalf("viewer set note: kind = %v, want Forbidden or NotFound", k)
 	}
-	if k := KindOf(f.svc.SetHostTag.Check(ctx, f.callers["operator"], &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
+	if k := KindOf(f.svc.SetHostTag.Check(ctx, f.callers["operator"], &SetHostTagRequest{Host: h.ID, Key: "role"})); k != apierror.CodeForbidden && k != apierror.CodeNotFound {
 		t.Fatalf("operator set tag: kind = %v, want Forbidden or NotFound", k)
 	}
 
 	// An admin may edit, and the note then reads back.
 	admin := f.callers["admin"]
-	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{HostTarget: HostTarget{Host: h.ID}, Note: "do not reboot"}); err != nil {
+	if _, err := f.svc.SetHostNote.Do(ctx, admin, &SetHostNoteRequest{Host: h.ID, Note: "do not reboot"}); err != nil {
 		t.Fatalf("admin set note: %v", err)
 	}
-	res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers["viewer"], &HostAnnotationsRequest{HostTarget: HostTarget{Host: h.ID}})
+	res, err := f.svc.GetHostAnnotations.Do(ctx, f.callers["viewer"], &HostAnnotationsRequest{Host: h.ID})
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}
@@ -56,7 +56,7 @@ func TestHostAnnotations_TagLifecycleAndFilter(t *testing.T) {
 	admin := f.callers["admin"]
 	h := f.hostA
 
-	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role", Value: "dc"}); err != nil {
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{Host: h.ID, Key: "role", Value: "dc"}); err != nil {
 		t.Fatalf("set tag: %v", err)
 	}
 	// Filter by key=value finds the host.
@@ -68,7 +68,7 @@ func TestHostAnnotations_TagLifecycleAndFilter(t *testing.T) {
 		t.Fatalf("by tag = %v, want [%s]", got.HostIDs, h.ID)
 	}
 	// Delete removes it.
-	del, err := f.svc.DeleteHostTag.Do(ctx, admin, &DeleteHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "role"})
+	del, err := f.svc.DeleteHostTag.Do(ctx, admin, &DeleteHostTagRequest{Host: h.ID, Key: "role"})
 	if err != nil || !del.Removed {
 		t.Fatalf("delete tag: removed=%v err=%v", del, err)
 	}
@@ -115,11 +115,11 @@ func TestListHosts_TagFilter(t *testing.T) {
 		t.Fatalf("fixture has %d hosts in the project; want at least 2", all.Total)
 	}
 	for _, h := range all.Hosts[:2] {
-		if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: h.ID}, Key: "env", Value: "prod"}); err != nil {
+		if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{Host: h.ID, Key: "env", Value: "prod"}); err != nil {
 			t.Fatalf("tag %s: %v", h.ID, err)
 		}
 	}
-	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{HostTarget: HostTarget{Host: all.Hosts[0].ID}, Key: "role", Value: "dc"}); err != nil {
+	if _, err := f.svc.SetHostTag.Do(ctx, admin, &SetHostTagRequest{Host: all.Hosts[0].ID, Key: "role", Value: "dc"}); err != nil {
 		t.Fatal(err)
 	}
 

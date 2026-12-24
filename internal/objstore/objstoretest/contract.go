@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -244,20 +245,16 @@ func testConcurrentPuts(t *testing.T, s objstore.Store) {
 	var wg sync.WaitGroup
 	for i := range writers {
 		bodies[i] = strings.Repeat(string(rune('a'+i)), 64<<10)
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			if _, err := s.Put(context.Background(), "conc/k", strings.NewReader(bodies[i]), int64(len(bodies[i])), objstore.PutOptions{}); err != nil {
 				t.Errorf("put: %v", err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	got := get(t, s, "conc/k", nil)
-	for _, b := range bodies {
-		if got == b {
-			return
-		}
+	if slices.Contains(bodies, got) {
+		return
 	}
 	t.Fatalf("object is a mix of concurrent writes (len %d)", len(got))
 }

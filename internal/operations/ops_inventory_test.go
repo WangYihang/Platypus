@@ -57,8 +57,8 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.GetInventoryPolicy.Do(ctx, c, &InventoryPolicyRequest{Project: h.ProjectID})
 	case "set_inventory_policy":
 		_, err = f.svc.SetInventoryPolicy.Do(ctx, c, &SetInventoryPolicyRequest{
-			InventoryPolicyRequest: InventoryPolicyRequest{Project: h.ProjectID, HostID: h.ID},
-			Mode:                   storage.InventoryModeFull,
+			Project: h.ProjectID, HostID: h.ID,
+			Mode: storage.InventoryModeFull,
 		})
 	case "get_inventory_status":
 		_, err = f.svc.GetInventoryStatus.Do(ctx, c, &InventoryStatusRequest{HostTarget: target})
@@ -135,7 +135,7 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 	case "get_file_watch":
 		_, err = f.svc.GetFileWatch.Do(ctx, c, &FileWatchRequest{Project: h.ProjectID})
 	case "put_file_watch":
-		_, err = f.svc.PutFileWatch.Do(ctx, c, &PutFileWatchRequest{FileWatchRequest: FileWatchRequest{Project: h.ProjectID}})
+		_, err = f.svc.PutFileWatch.Do(ctx, c, &PutFileWatchRequest{Project: h.ProjectID})
 	case "get_host_git_repositories":
 		_, err = f.svc.GetHostGitRepositories.Do(ctx, c, &HostAuditRequest{HostTarget: target})
 	case "list_host_git_repositories":
@@ -155,11 +155,11 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 	case "expect_problem":
 		_, _ = f.db.ExecContext(ctx, `INSERT INTO host_problems (id, host_id, project_id, kind, item, problem, severity, severity_rank, name, title, first_seen_unix, seen_at_unix)
 			VALUES ('p', ?, ?, 'hardware', 'disk md0', 'raid_degraded', 'high', 1, 'md0', '', 1, 1) ON CONFLICT DO NOTHING`, h.ID, h.ProjectID)
-		_, err = f.svc.ExpectProblem.Do(ctx, c, &ExpectProblemRequest{Project: h.ProjectID, ProblemKey: ProblemKey{Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"}})
+		_, err = f.svc.ExpectProblem.Do(ctx, c, &ExpectProblemRequest{Project: h.ProjectID, Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"})
 	case "unexpect_problem":
 		_, _ = f.db.ExecContext(ctx, `INSERT INTO expected_problems (project_id, kind, item, problem, severity_rank, marked_at_unix)
 			VALUES (?, 'hardware', 'disk md0', 'raid_degraded', 1, 1) ON CONFLICT DO NOTHING`, h.ProjectID)
-		_, err = f.svc.UnexpectProblem.Do(ctx, c, &UnexpectProblemRequest{Project: h.ProjectID, ProblemKey: ProblemKey{Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"}})
+		_, err = f.svc.UnexpectProblem.Do(ctx, c, &UnexpectProblemRequest{Project: h.ProjectID, Kind: "hardware", Item: "disk md0", Problem: "raid_degraded"})
 	case "mark_network_machine":
 		if _, err := f.db.NetworkMachines().Record(ctx, h.ProjectID, h.ID, []storage.SeenMachine{{MAC: "52:54:00:00:00:01", SeenUnix: 1}}); err != nil {
 			return err
@@ -286,7 +286,7 @@ func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
 	ctx := context.Background()
 	seedInventory(t, f, f.dbA)
 	get := func(role string) *HostEnvironmentResult {
-		res, err := f.svc.GetHostEnvironment.Do(ctx, f.callers[role], &HostEnvironmentRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+		res, err := f.svc.GetHostEnvironment.Do(ctx, f.callers[role], &HostEnvironmentRequest{Host: f.dbA.ID})
 		if err != nil {
 			t.Fatalf("%s: %v", role, err)
 		}
@@ -310,7 +310,7 @@ func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
 	// Masked policy on the project: secrets are masked for everyone,
 	// other values stay readable to those allowed to see them.
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked,
+		Project: "A", Mode: storage.InventoryModeMasked,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +322,7 @@ func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
 	if strings.Contains(string(op.Snapshot), "raw-secret") || strings.Contains(string(op.Snapshot), "--token=abc") {
 		t.Fatalf("masked snapshot leaks: %s", op.Snapshot)
 	}
-	hist, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	hist, err := f.svc.ListCommandHistory.Do(ctx, f.callers["operator"], &CommandHistoryRequest{Host: f.dbA.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
 
 	// A host override back to full wins over the project's policy.
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A", HostID: f.dbA.ID}, Mode: storage.InventoryModeFull,
+		Project: "A", HostID: f.dbA.ID, Mode: storage.InventoryModeFull,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestInventoryRedactionByRoleAndPolicy(t *testing.T) {
 	}
 	// Inherit drops the override.
 	if pv, err = f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A", HostID: f.dbA.ID}, Inherit: true,
+		Project: "A", HostID: f.dbA.ID, Inherit: true,
 	}); err != nil || !pv.Inherited || pv.Mode != storage.InventoryModeMasked {
 		t.Fatalf("inherit = %+v, %v", pv, err)
 	}
@@ -355,8 +355,8 @@ func TestInventoryPolicyValidation(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	for _, req := range []*SetInventoryPolicyRequest{
-		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: "open"},
-		{InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked, RedactPatterns: []string{"[bad"}},
+		{Project: "A", Mode: "open"},
+		{Project: "A", Mode: storage.InventoryModeMasked, RedactPatterns: []string{"[bad"}},
 	} {
 		if _, err := f.svc.SetInventoryPolicy.Do(ctx, f.callers["admin"], req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%+v: %v, want invalid argument", req, err)
@@ -369,7 +369,7 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 	ctx := context.Background()
 	svc := New(Deps{DB: f.db, Links: core.NewAgentLinkService()})
 	op := f.callers["operator"]
-	target := &RefreshRequest{HostTarget: HostTarget{Host: f.dbA.ID}}
+	target := &RefreshRequest{Host: f.dbA.ID}
 	// No agent connected.
 	if _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); KindOf(err) != apierror.CodeOffline {
 		t.Fatalf("offline refresh: %v", err)
@@ -417,7 +417,7 @@ func TestInventoryAuditRows(t *testing.T) {
 	_, _ = f.svc.ListCommandHistory.Do(ctx, rest("viewer"), &CommandHistoryRequest{HostTarget: target})
 	_, _ = f.svc.RefreshHostEnvironment.Do(ctx, rest("viewer"), &RefreshRequest{HostTarget: target})
 	_, _ = f.svc.SetInventoryPolicy.Do(ctx, rest("admin"), &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeMasked,
+		Project: "A", Mode: storage.InventoryModeMasked,
 	})
 	rec.Close()
 	// A REST denial names the missing permission.
@@ -475,8 +475,8 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	}
 	off := false
 	pv, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"},
-		Mode:                   storage.InventoryModeFull, CollectHistory: &off,
+		Project: "A",
+		Mode:    storage.InventoryModeFull, CollectHistory: &off,
 	})
 	if err != nil || !pv.CollectEnv || pv.CollectHistory ||
 		!pv.Collect[storage.InventoryKindEnv] || pv.Collect[storage.InventoryKindHistory] {
@@ -486,20 +486,20 @@ func TestInventoryStatusAndCollectSwitches(t *testing.T) {
 	// refused.
 	on := true
 	pv, err = f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull,
+		Project: "A", Mode: storage.InventoryModeFull,
 		Collect: map[string]bool{storage.InventoryKindEnv: false}, CollectEnv: &on, CollectHistory: &off,
 	})
 	if err != nil || pv.Collect[storage.InventoryKindEnv] || pv.CollectHistory {
 		t.Fatalf("set by kind = %+v, %v", pv, err)
 	}
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull,
+		Project: "A", Mode: storage.InventoryModeFull,
 		Collect: map[string]bool{"bogus": true},
 	}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Fatalf("unknown kind: %v", err)
 	}
 	if _, err := f.svc.SetInventoryPolicy.Do(ctx, admin, &SetInventoryPolicyRequest{
-		InventoryPolicyRequest: InventoryPolicyRequest{Project: "A"}, Mode: storage.InventoryModeFull, CollectHistory: &off,
+		Project: "A", Mode: storage.InventoryModeFull, CollectHistory: &off,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -565,7 +565,7 @@ func TestInventoryHeldBackCollector(t *testing.T) {
 	}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
+	res, err := f.svc.GetInventoryStatus.Do(ctx, f.callers["viewer"], &InventoryStatusRequest{Host: f.dbA.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

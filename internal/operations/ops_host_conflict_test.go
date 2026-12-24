@@ -83,7 +83,7 @@ func TestEnrollWithAnotherHostsMachineIDGetsConflictingRow(t *testing.T) {
 			}
 			// Approved as a new host it links, and only as itself.
 			if _, err := f.svc.ApproveHost.Do(context.Background(), f.callers["admin"],
-				&HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: h.ID}}); err != nil {
+				&HostDecisionRequest{Project: "A", HostID: h.ID}); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.linkWelcome(t, "agent-attacker"); got != link.WelcomeOK {
@@ -116,7 +116,7 @@ func TestEnrollArchivedHostByAnotherAgentConflicts(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	f.approveHostA(t)
-	if _, err := f.svc.ArchiveHost.Do(ctx, f.callers["admin"], &HostDecisionRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}}); err != nil {
+	if _, err := f.svc.ArchiveHost.Do(ctx, f.callers["admin"], &HostDecisionRequest{Project: "A", HostID: f.hostA.ID}); err != nil {
 		t.Fatal(err)
 	}
 	h := f.enrollAs(t, "agent-new", f.hostA.MachineID, storage.HostApprovalApproved)
@@ -211,7 +211,7 @@ func TestReplaceHost(t *testing.T) {
 	pending := f.enrollAs(t, "agent-reinstalled", f.hostA.MachineID, storage.HostApprovalPending)
 
 	// Operators cannot decide; admins can.
-	req := &ReplaceHostRequest{HostTarget: HostTarget{Project: "A", HostID: pending.ID}, ReplaceHostID: f.hostA.ID, Reason: "reinstalled"}
+	req := &ReplaceHostRequest{Project: "A", HostID: pending.ID, ReplaceHostID: f.hostA.ID, Reason: "reinstalled"}
 	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["operator"], req); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("operator replace: %v", err)
 	}

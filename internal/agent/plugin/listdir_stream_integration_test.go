@@ -62,7 +62,7 @@ func TestListdirStream_SourceScanLargeTree(t *testing.T) {
 	big := filepath.Join(root, "big")
 	mustMkdir(t, big)
 	n := listdirHardMax + 321
-	for i := 0; i < n; i++ {
+	for i := range n {
 		mustWrite(t, filepath.Join(big, fmt.Sprintf("f%05d", i)), []byte("x"))
 	}
 	mustWrite(t, filepath.Join(root, "top.txt"), []byte("12345"))
@@ -87,8 +87,8 @@ func TestListdirStream_SourceArchiveTree(t *testing.T) {
 	reg := sourceSysFilesRead(t)
 	root := t.TempDir()
 	want := map[string][]byte{}
-	for d := 0; d < 3; d++ {
-		for f := 0; f < 20; f++ {
+	for d := range 3 {
+		for f := range 20 {
 			rel := fmt.Sprintf("d%d/f%02d.txt", d, f)
 			full := filepath.Join(root, rel)
 			mustMkdir(t, filepath.Dir(full))

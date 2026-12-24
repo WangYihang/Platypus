@@ -2,11 +2,14 @@ package operations
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -76,7 +79,7 @@ func TestGetHostShowsDuplicateAgent(t *testing.T) {
 	want := func(dup bool) {
 		t.Helper()
 		v, err := svc.GetHost.Do(context.Background(), f.callers["viewer"],
-			&GetHostRequest{HostTarget: HostTarget{Project: "A", HostID: f.hostA.ID}})
+			&GetHostRequest{Project: "A", HostID: f.hostA.ID})
 		if err != nil || v.DuplicateAgent != dup {
 			t.Fatalf("duplicate_agent = %+v, %v; want %v", v, err, dup)
 		}
@@ -86,4 +89,47 @@ func TestGetHostShowsDuplicateAgent(t *testing.T) {
 		links.NoteDisplaced(core.LinkDisplaced{AgentID: f.hostA.AgentID, LinkSessionID: id, Young: true})
 	}
 	want(true)
+}
+
+// A new Linux host learns its machine id from a plugin that is installed
+// after it connected. A clone, whose id another host has, keeps its own
+// approved row, without a conflict.
+func TestAfterConnectAsksForMachineIDAgain(t *testing.T) {
+	for _, tc := range []struct{ name, reported, want string }{
+		{"new host", "m-new", "m-new"},
+		{"clone", "m-original", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			ctx := context.Background()
+			original := f.enrollAs(t, "agent-original", "m-original", storage.HostApprovalApproved)
+			before := f.enrollAs(t, "agent-new", "", storage.HostApprovalApproved)
+			var installed atomic.Bool
+			links := fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+				s := &v2pb.SysInfoResponse{Hostname: "newcomer"}
+				if installed.Load() {
+					s.MachineId = tc.reported
+				}
+				return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_SysInfo{SysInfo: s}}
+			}, "agent-new")
+			l := &AgentLink{agent: authz.Agent{AgentID: "agent-new", ProjectID: "A"}, s: New(Deps{DB: f.db, Links: links, AgentLinks: AgentLinkDeps{
+				SystemPlugins: func(context.Context, *link.Session, *storage.Host) { installed.Store(true) },
+			}})}
+			sess, _ := links.Get("agent-new")
+			l.afterConnect(ctx, sess)
+			// The page of a clone offers to replace the original (#624).
+			conflict := ""
+			if tc.want == "" {
+				conflict = original.ID
+			}
+
+			h, err := f.db.Hosts().GetByAgentID(ctx, "agent-new")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if h.ID != before.ID || h.MachineID != tc.want || h.ConflictHostID != conflict || h.ApprovalStatus != storage.HostApprovalApproved {
+				t.Fatalf("host = %s, machine id %q, conflict %q, %s", h.ID, h.MachineID, h.ConflictHostID, h.ApprovalStatus)
+			}
+		})
+	}
 }

@@ -168,7 +168,7 @@ func seedSecurityFixture(t *testing.T, db *DB, save scanSaver) securityFixture {
 	categories := []string{"ssh", "kernel", "sysctl", "filesystem"}
 	titles := []string{"PermitRootLogin yes", "Kernel pointer leak", "World-writable /tmp", "Weak SSH cipher", "ip_forward on"}
 	n := 0
-	for h := 0; h < 14; h++ {
+	for h := range 14 {
 		pid := fx.project
 		if h >= 12 {
 			pid = fx.other
@@ -420,7 +420,7 @@ func TestSecurityLatest_PointerMaintainedBySave(t *testing.T) {
 	if got := pointer(); got != "new" {
 		t.Fatalf("pointer = %s; want new", got)
 	}
-	for i := 0; i < SCAN_KEEP_PER_HOST+2; i++ {
+	for i := range SCAN_KEEP_PER_HOST + 2 {
 		save(fmt.Sprintf("r%d", i), int64(300+i))
 	}
 	if got := pointer(); got != fmt.Sprintf("r%d", SCAN_KEEP_PER_HOST+1) {

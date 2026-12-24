@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -105,7 +105,7 @@ func collectAutostart(
 	}
 	s := &autostartState{
 		audit: &autostart.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: autostart.RulesVersion, Kinds: map[string]int{}, Counts: map[string]int64{},
 		},
 		limits: limits, perUser: map[string]int{},

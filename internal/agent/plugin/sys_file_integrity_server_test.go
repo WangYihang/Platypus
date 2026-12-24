@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
-	"github.com/WangYihang/Platypus/internal/fileintegrity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"

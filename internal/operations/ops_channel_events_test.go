@@ -35,9 +35,37 @@ func TestChannelEventsNeedTheirSource(t *testing.T) {
 		{only, []string{}, ""},
 		{only, []string{storage.EventHostPending}, apierror.CodeForbidden},
 	} {
-		v, err := f.svc.UpdateAlertChannel.Do(ctx, c.who, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, AlertChannelFields: AlertChannelFields{Events: &c.events}})
+		v, err := f.svc.UpdateAlertChannel.Do(ctx, c.who, &UpdateAlertChannelRequest{Project: "A", ID: ch.ID, Events: &c.events})
 		if c.want == "" && (err != nil || len(v.Events) != len(c.events)) || c.want != "" && KindOf(err) != c.want {
 			t.Errorf("%s chooses %v: %+v, %v", c.who.Username, c.events, v, err)
+		}
+	}
+}
+
+func TestHostDetailsNeedHostsRead(t *testing.T) {
+	f, _ := alertFixture(t)
+	f.svc.channels = alerts.NewChannels(f.db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil)
+	ch := &storage.AlertChannel{ProjectID: "A", Name: "x", Kind: "json", Enabled: true}
+	if err := f.db.Alerts().CreateChannel(t.Context(), ch, storage.ChannelSettings{"url": "https://x.example"}, 20, "", f.svc.now()); err != nil {
+		t.Fatal(err)
+	}
+	only := (&adminFixture{fixture: f}).customCaller(t, authz.AlertsManage)
+	for _, c := range []struct {
+		who   *Caller
+		value string
+		want  apierror.Code
+	}{
+		{only, "true", apierror.CodeForbidden},
+		{f.callers["admin"], "true", ""},
+		{only, "true", ""}, // it is on already
+		{only, "", ""},
+		{only, "true", apierror.CodeForbidden},
+	} {
+		_, err := f.svc.UpdateAlertChannel.Do(t.Context(), c.who, &UpdateAlertChannelRequest{
+			Project: "A", ID: ch.ID, Settings: map[string]string{alerts.SettingHostDetails: c.value},
+		})
+		if (err == nil) != (c.want == "") || err != nil && KindOf(err) != c.want {
+			t.Errorf("%s sets %q: %v, want %q", c.who.Username, c.value, err, c.want)
 		}
 	}
 }

@@ -272,16 +272,17 @@ func (r *BackupsRepo) OfHost(ctx context.Context, hostID string) ([]*BackupResul
 // OfCheck returns one page of the hosts that a check applies to, in the order of
 // states, or only those of the state only, unless it is nil.
 func (r *BackupsRepo) OfCheck(ctx context.Context, checkID string, states []string, only *string, page PageOpts) ([]*BackupResult, string, error) {
-	place := `CASE state`
+	var place strings.Builder
+	place.WriteString(`CASE state`)
 	for i, s := range states {
-		place += fmt.Sprintf(` WHEN '%s' THEN %d`, s, i)
+		fmt.Fprintf(&place, ` WHEN '%s' THEN %d`, s, i)
 	}
 	by := listOrder{name: "state", expr: "place", parse: anyKey(keyInt)}
 	after, afterArgs, err := by.after(page.Cursor)
 	if err != nil {
 		return nil, "", err
 	}
-	q := `SELECT * FROM (SELECT found.*, ` + place + ` ELSE ` + strconv.Itoa(len(states)) + ` END AS place, host_id AS id FROM (SELECT ` +
+	q := `SELECT * FROM (SELECT found.*, ` + place.String() + ` ELSE ` + strconv.Itoa(len(states)) + ` END AS place, host_id AS id FROM (SELECT ` +
 		strings.Replace(backupResultCols(), "c.id,", "c.id AS check_id,", 1) + backupHosts + backupResults + ` WHERE c.id = ?) found) placed WHERE 1 = 1`
 	args := []any{checkID}
 	if only != nil {

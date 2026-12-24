@@ -88,7 +88,7 @@ func TestFileIntegrity(t *testing.T) {
 	}
 	var seen []int64
 	for cursor := ""; ; {
-		page, next, err := repo.ListVersions(ctx, storage.FileChangeFilter{HostID: h.ID, Path: "/etc/n", PageOpts: storage.PageOpts{Limit: 3, Cursor: cursor}})
+		page, next, err := repo.ListVersions(ctx, storage.FileChangeFilter{HostID: h.ID, Path: "/etc/n", Limit: 3, Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -102,7 +102,7 @@ func TestFileIntegrity(t *testing.T) {
 	if !slices.Equal(seen, []int64{23, 22, 21, 20}) {
 		t.Errorf("pages = %v", seen)
 	}
-	if _, _, err := repo.ListVersions(ctx, storage.FileChangeFilter{HostID: h.ID, PageOpts: storage.PageOpts{Cursor: "nope"}}); !errors.Is(err, storage.ErrInvalidCursor) {
+	if _, _, err := repo.ListVersions(ctx, storage.FileChangeFilter{HostID: h.ID, Cursor: "nope"}); !errors.Is(err, storage.ErrInvalidCursor) {
 		t.Errorf("a bad cursor: %v", err)
 	}
 

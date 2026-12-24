@@ -125,8 +125,8 @@ func TestSysAutostartLinux_Collects(t *testing.T) {
 		items, raw := autostartItems(t, reg, maxItems)
 		mine := map[string]autostartItem{}
 		for _, it := range items {
-			if strings.HasPrefix(it.Path, home+"/") {
-				mine[strings.TrimPrefix(it.Path, home+"/")] = it
+			if after, ok := strings.CutPrefix(it.Path, home+"/"); ok {
+				mine[after] = it
 			}
 		}
 		if len(mine) != 4 {

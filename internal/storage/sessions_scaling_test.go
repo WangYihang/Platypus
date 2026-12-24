@@ -23,7 +23,7 @@ func TestSessions_KeysetPagination(t *testing.T) {
 
 	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	const total = 25
-	for i := 0; i < total; i++ {
+	for i := range total {
 		s := &storage.Session{
 			ID: fmt.Sprintf("s-%02d", i), ProjectID: p.ID, IngressAddr: "a", HostID: h.ID,
 			ConnectedAt: base.Add(time.Duration(i) * time.Minute),
@@ -37,7 +37,7 @@ func TestSessions_KeysetPagination(t *testing.T) {
 	cursor := ""
 	pages := 0
 	for {
-		page, next, err := repo.ListForProject(ctx, p.ID, storage.SessionListOpts{PageOpts: storage.PageOpts{Limit: 10, Cursor: cursor}})
+		page, next, err := repo.ListForProject(ctx, p.ID, storage.SessionListOpts{Limit: 10, Cursor: cursor})
 		if err != nil {
 			t.Fatalf("page %d: %v", pages, err)
 		}

@@ -225,6 +225,7 @@
         "value": "值",
         "snapshot": "环境变量快照",
         "truncated": "不完整",
+        "incomplete": "不完整",
         "complete": "完整",
         "collected": "采集时间",
         "unique": "不重复的变量",

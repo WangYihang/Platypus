@@ -59,7 +59,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 			return
 		}
 		e.pushed <- req.GetInstall().GetVersion()
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			var c v2pb.PluginInstallChunk
 			_ = link.ReadFrame(stream, &c)
 		}

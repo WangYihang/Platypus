@@ -12,8 +12,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/devtools"
-	"github.com/WangYihang/Platypus/internal/gitrepos"
+	"github.com/WangYihang/Platypus/internal/hostfacts/devtools"
+	"github.com/WangYihang/Platypus/internal/hostfacts/gitrepos"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"

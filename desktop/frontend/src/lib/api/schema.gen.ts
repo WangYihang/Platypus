@@ -179,7 +179,9 @@ export interface AlertChannelCreateRequest {
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
-     * and the bot's signing secret. telegram has bot_token, chat_id and
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. In a
      * change "" removes one, and those that are absent stay.
@@ -223,7 +225,9 @@ export interface AlertChannelFields {
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
-     * and the bot's signing secret. telegram has bot_token, chat_id and
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. In a
      * change "" removes one, and those that are absent stay.
@@ -3884,6 +3888,12 @@ export interface InventoryKindStatus {
     last_error?: string;
     last_success_unix: number;
     last_trigger?: "connect" | "manual" | "schedule" | "alert";
+    /**
+     * MissingPermissions are the capabilities that the plugin asks for and
+     * was not granted on this host. It reads nothing there and does not
+     * always say so, so what was collected is not complete.
+     */
+    missing_permissions?: string[];
     /**
      * NextRunUnix is when the scheduler next collects this kind while
      * the host stays online; 0 when it is not scheduled (scheduling

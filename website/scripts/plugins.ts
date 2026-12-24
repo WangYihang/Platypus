@@ -8,7 +8,7 @@ import { Manifest, type Os, PluginPlatforms, REPO, readYaml } from "../src/lib/d
 import { must } from "../src/lib/util.ts";
 
 export const EMBEDDED = path.join(REPO, "internal/server/sysplugins/embedded/system-plugins");
-const SOURCES = path.join(REPO, "examples/plugins/system");
+const SOURCES = path.join(REPO, "plugins/system");
 
 /** One <id>/<version> directory. */
 export interface Bundle { dir: string; id: string; version: string; os: Os[]; manifest: Manifest }

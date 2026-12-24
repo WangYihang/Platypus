@@ -244,7 +244,7 @@ func documentedRoles(t *testing.T) map[string][]string {
 	doc, err := os.ReadFile("../../../docs/permissions.md")
 	must(t, err)
 	out := map[string][]string{}
-	for _, line := range strings.Split(string(doc), "\n") {
+	for line := range strings.SplitSeq(string(doc), "\n") {
 		m := permissionRow.FindStringSubmatch(line)
 		if m == nil {
 			continue

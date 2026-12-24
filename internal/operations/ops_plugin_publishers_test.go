@@ -184,7 +184,7 @@ func publisherFixture(t *testing.T) (*fixture, *activity.Recorder, *atomic.Int32
 
 func installBuild(f *fixture, b *PluginBuild, source string) (*PluginInstallOutcome, error) {
 	return f.svc.InstallPlugin.Do(context.Background(), f.callers["admin"], &InstallPluginRequest{
-		HostTarget: HostTarget{Project: "A", AgentID: f.hostA.AgentID}, Source: source,
+		Project: "A", AgentID: f.hostA.AgentID, Source: source,
 		Resolve: func(context.Context) (*PluginBuild, error) { return b, nil },
 	})
 }
@@ -376,9 +376,9 @@ func TestBulkInstallPluginUntrustedPublisher(t *testing.T) {
 	f, rec, pushed := publisherFixture(t)
 	p := newTestPublisher()
 	_, err := f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID}},
-		Source:      "inline",
-		Resolve:     func(context.Context) (*PluginBuild, error) { return p.build(), nil },
+		Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID},
+		Source:  "inline",
+		Resolve: func(context.Context) (*PluginBuild, error) { return p.build(), nil },
 	})
 	if refusedCode(err) != CodePublisherNotTrusted {
 		t.Fatalf("err = %v", err)
@@ -400,9 +400,9 @@ func TestBulkInstallPluginReservedID(t *testing.T) {
 	p.trust(t, f.db)
 	install := func() (*BulkInstallResult, error) {
 		return f.svc.BulkInstallPlugin.Do(context.Background(), f.callers["admin"], &BulkInstallPluginRequest{
-			BulkRequest: BulkRequest{Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID}},
-			Source:      "inline",
-			Resolve:     func(context.Context) (*PluginBuild, error) { return p.buildOf("com.platypus.sys-info"), nil },
+			Project: "A", Agents: []string{f.hostA.AgentID, f.dbA.AgentID},
+			Source:  "inline",
+			Resolve: func(context.Context) (*PluginBuild, error) { return p.buildOf("com.platypus.sys-info"), nil },
 		})
 	}
 	if _, err := install(); KindOf(err) != apierror.CodeInvalidArgument || !strings.Contains(err.Error(), "reserved") || pushed.Load() != 0 {
@@ -434,7 +434,7 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 		}}})
 	}, f.hostA.AgentID)
 	f.svc = New(Deps{DB: f.db, Links: links})
-	out, err := f.svc.ListPlugins.Do(context.Background(), f.callers["admin"], &PluginsRequest{HostTarget: HostTarget{Project: "A", AgentID: f.hostA.AgentID}})
+	out, err := f.svc.ListPlugins.Do(context.Background(), f.callers["admin"], &PluginsRequest{Project: "A", AgentID: f.hostA.AgentID})
 	if err != nil || len(out.Plugins) != 4 {
 		t.Fatalf("list: %v %+v", err, out)
 	}
@@ -529,7 +529,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	var paged []PluginPublisherView
 	cursor := ""
 	for range 10 {
-		pg, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Limit: "1", Cursor: cursor}})
+		pg, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{Limit: "1", Cursor: cursor})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -541,7 +541,7 @@ func TestPluginPublisherOperations(t *testing.T) {
 	if !slices.EqualFunc(paged, list.Publishers, func(a, b PluginPublisherView) bool { return a.KeyID == b.KeyID }) {
 		t.Errorf("paged = %+v, want %+v", paged, list.Publishers)
 	}
-	if _, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{ListPage: ListPage{Cursor: "!"}}); KindOf(err) != apierror.CodeInvalidArgument {
+	if _, err := f.svc.ListPluginPublishers.Do(ctx, admin, &PluginPublishersRequest{Cursor: "!"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("bad cursor: %v", err)
 	}
 

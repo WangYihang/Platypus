@@ -233,3 +233,4 @@ docker run --rm -v platypus_platypus_data:/data alpine:3.22 rm -r /data/releases
 ```
 
 你用 `task release:dev` 构建的 agent，以及服务端读不了的清单（`agent_releases_unreadable`），都不会被跳过。
+运行过 `main` 构建的服务端换成正式发布的版本时，要用同样的方法删除它们，否则会优先于镜像里的 agent。

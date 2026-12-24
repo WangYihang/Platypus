@@ -158,7 +158,7 @@ func TestHostOperationsCustomRolePerPermission(t *testing.T) {
 		if err := f.db.Projects().AddMember(ctx, "A", u.ID, user.Role(slug)); err != nil {
 			t.Fatal(err)
 		}
-		c := &Caller{Principal: authz.Principal{UserID: u.ID, Username: slug, Role: user.RoleViewer}, Origin: OriginREST}
+		c := &Caller{UserID: u.ID, Username: slug, Role: user.RoleViewer, Origin: OriginREST}
 		for _, op := range hostOps {
 			err := f.callHostOp(op, c, f.dbA)
 			if got, exp := authorized(err), specAction(f.svc, op) == perm; got != exp {
@@ -196,11 +196,11 @@ func TestHostOperationsCrossProject(t *testing.T) {
 	if _, err := f.svc.HostMetrics.Do(ctx, admin, &HostMetricsRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("machine history of a host of B under A: %v, want not found", err)
 	}
-	_, err := f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{HostTarget: HostTarget{Project: "A", AgentID: f.dbB.AgentID}})
+	_, err := f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{Project: "A", AgentID: f.dbB.AgentID})
 	if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent not in project" {
 		t.Errorf("upgrade agent of B under A: %v, want agent not in project", err)
 	}
-	_, err = f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{HostTarget: HostTarget{Project: "A", AgentID: "ghost"}})
+	_, err = f.svc.UpgradeAgent.Do(ctx, admin, &UpgradeAgentRequest{Project: "A", AgentID: "ghost"})
 	if KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("upgrade unknown agent: %v, want forbidden", err)
 	}
@@ -223,7 +223,7 @@ func TestBulkOperationsAuthorizeEveryAgent(t *testing.T) {
 	f.svc = New(Deps{DB: f.db, Links: links})
 	op := f.callers["operator"]
 	exec := func(agents ...string) (*BulkResult, error) {
-		return f.svc.BulkExec.Do(ctx, op, &BulkExecRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}, Command: "id"})
+		return f.svc.BulkExec.Do(ctx, op, &BulkExecRequest{Project: "A", Agents: agents, Command: "id"})
 	}
 
 	for _, tc := range []struct {
@@ -253,7 +253,7 @@ func TestBulkOperationsAuthorizeEveryAgent(t *testing.T) {
 	// A global admin may target agents of any project only through
 	// that project.
 	if _, err := f.svc.BulkExec.Do(ctx, f.callers["global-admin"], &BulkExecRequest{
-		BulkRequest: BulkRequest{Project: "A", Agents: []string{f.dbB.AgentID}}, Command: "id",
+		Project: "A", Agents: []string{f.dbB.AgentID}, Command: "id",
 	}); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("global admin, agent of B under A: %v, want forbidden", err)
 	}
@@ -280,7 +280,7 @@ func TestBulkRateLimitAfterAuthorization(t *testing.T) {
 	op := *f.callers["operator"]
 	op.Origin = OriginREST
 	req := func(agents ...string) *BulkSysInfoRequest {
-		return &BulkSysInfoRequest{BulkRequest: BulkRequest{Project: "A", Agents: agents}}
+		return &BulkSysInfoRequest{Project: "A", Agents: agents}
 	}
 	if _, err := f.svc.BulkSysInfo.Do(ctx, &op, req(f.dbA.AgentID, f.dbB.AgentID)); KindOf(err) != apierror.CodeForbidden {
 		t.Fatalf("bulk with a foreign agent: %v", err)
@@ -385,7 +385,7 @@ func TestListProcesses_TotalIsMoreOnlyWhenCut(t *testing.T) {
 	} {
 		listed, counted = tc.listed, tc.counted
 		got, err := f.svc.ListProcesses.Do(context.Background(), &caller,
-			&ListProcessesRequest{HostTarget: HostTarget{Host: f.hostA.ID}, Limit: tc.limit})
+			&ListProcessesRequest{Host: f.hostA.ID, Limit: tc.limit})
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
@@ -393,6 +393,27 @@ func TestListProcesses_TotalIsMoreOnlyWhenCut(t *testing.T) {
 		if got.TotalCount != tc.total || got.Raw.TotalCount != tc.total || got.Truncated != cut {
 			t.Errorf("%s: total %d (raw %d), truncated %v; want %d, %v",
 				tc.name, got.TotalCount, got.Raw.TotalCount, got.Truncated, tc.total, cut)
+		}
+	}
+}
+
+// A process list that failed is an error with what the agent said, not a host
+// without processes. The plugin does not say that it lacks a permission.
+func TestListProcessesFailedOnTheHost(t *testing.T) {
+	f := newFixture(t)
+	for _, tc := range []struct {
+		said, want string
+		kind       apierror.Code
+	}{
+		{"plugin_not_installed: com.platypus.sys-procs", "plugin_not_installed: com.platypus.sys-procs", apierror.CodePluginNotInstalled},
+		{"", "the host listed no processes; its process list plugin may lack a permission", apierror.CodeUpstream},
+	} {
+		f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ProcessList{ProcessList: &v2pb.ProcessListResponse{Error: tc.said}}}
+		}, f.hostA.AgentID)})
+		got, err := f.svc.ListProcesses.Do(context.Background(), f.callers["viewer"], &ListProcessesRequest{Host: f.hostA.ID})
+		if KindOf(err) != tc.kind || err.Error() != tc.want {
+			t.Errorf("%+v, %v; want %q", got, err, tc.want)
 		}
 	}
 }

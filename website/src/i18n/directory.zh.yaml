@@ -4,7 +4,7 @@
 #   features:           data/features.yaml
 #   limits, needs:      platforms.yaml 和 data/features.yaml 里的 limits、impossible 和 needs
 #   records:            data/results.json 里测试记下的内容，数字和路径写成 #，顺序不能变
-#   plugins:            examples/plugins/system/<name>/platforms.yaml，name 来自 plugin.yaml
+#   plugins:            plugins/system/<name>/platforms.yaml，name 来自 plugin.yaml
 # 风险等级和权限的中文取自网页界面（desktop/frontend/src/i18n/locales/zh-CN/plugins.json）。
 # 插件已经签名，不要把翻译写进 plugin.yaml。
 status: { tested: 已测试, limited: 可用，但有限制, expected: 应该可用，未测试, none: 不支持 }

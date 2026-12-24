@@ -98,11 +98,11 @@ func TestLegacyToken_Expires(t *testing.T) {
 func tokenFrom(t *testing.T, body string) string {
 	t.Helper()
 	const key = `"token":"`
-	i := strings.Index(body, key)
-	if i < 0 {
+	_, after, ok := strings.Cut(body, key)
+	if !ok {
 		t.Fatalf("no token in %s", body)
 	}
-	rest := body[i+len(key):]
+	rest := after
 	return rest[:strings.IndexByte(rest, '"')]
 }
 

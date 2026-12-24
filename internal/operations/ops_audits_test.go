@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/credentialfiles"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -67,7 +67,7 @@ func TestHostAuditViews(t *testing.T) {
 	if err != nil || len(page.Items) != 50 || page.Total != 60 || page.Cut != nil || page.Items[0].Mode != 420 || page.Items[0].Flags[0].Severity != "high" {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
-	if page, err = f.svc.ListHostCredentialFiles.Do(ctx, &mcp, &AuditItemsRequest{HostTarget: target, ListPage: ListPage{Cursor: page.NextCursor}}); err != nil ||
+	if page, err = f.svc.ListHostCredentialFiles.Do(ctx, &mcp, &AuditItemsRequest{HostTarget: target, Cursor: page.NextCursor}); err != nil ||
 		len(page.Items) != 10 || page.NextCursor != "" || page.Cut.Values != 10 || !strings.HasSuffix(page.Items[0].Path, "...[cut]") {
 		t.Errorf("page 2 = %+v, %v", page, err)
 	}

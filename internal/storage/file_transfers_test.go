@@ -243,14 +243,14 @@ func TestFileTransfers_ListLimit(t *testing.T) {
 	proj := seedProject(t, db, "prod", "Prod", admin)
 
 	ctx := context.Background()
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		tr := newRunningTransfer(proj.ID, "h", admin.ID)
 		tr.ID = "ft-" + itoaInt(i)
 		if err := db.FileTransfers().Create(ctx, tr); err != nil {
 			t.Fatalf("Create: %v", err)
 		}
 	}
-	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{PageOpts: storage.PageOpts{Limit: 2}})
+	rows, _, err := db.FileTransfers().List(ctx, storage.FileTransferFilter{Limit: 2})
 	if err != nil {
 		t.Fatalf("List: %v", err)
 	}

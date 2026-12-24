@@ -1,6 +1,7 @@
 package optoken
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/WangYihang/Platypus/internal/user"
@@ -127,12 +128,7 @@ func HasScope(granted []string, want string) bool {
 	if want == "" {
 		return false
 	}
-	for _, s := range granted {
-		if s == want {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(granted, want)
 }
 
 // IntersectScopes returns a new slice with the scopes in both, in a's order. A

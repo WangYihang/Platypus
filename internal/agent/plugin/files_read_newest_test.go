@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent/plugin"
-	"github.com/WangYihang/Platypus/internal/hostbackups"
+	"github.com/WangYihang/Platypus/internal/hostfacts/hostbackups"
 	"github.com/WangYihang/Platypus/internal/inventory"
 )
 
@@ -95,7 +95,8 @@ func TestNewestFiles_LargeDirectory(t *testing.T) {
 	if testing.Short() {
 		t.Skip("creates 100k files")
 	}
-	reg := sourceSysFilesRead(t)
+	// Enough for one reading, not for three that keep what they read.
+	reg := sourceSysFilesReadIn(t, 16)
 	dir := t.TempDir()
 	for i := range 100_000 {
 		f, err := os.Create(filepath.Join(dir, fmt.Sprintf("%06d.gz", i)))
@@ -109,10 +110,9 @@ func TestNewestFiles_LargeDirectory(t *testing.T) {
 	if err := os.Chtimes(newest, later, later); err != nil {
 		t.Fatal(err)
 	}
-	// The same directory many times: the memory of the plugin must not grow
-	// with what is read in one call.
+	// The memory of the plugin must not grow with what is read in one call.
 	start := time.Now()
-	paths := make([]string, 10)
+	paths := make([]string, 3)
 	for i := range paths {
 		paths[i] = dir + "/*.gz"
 	}

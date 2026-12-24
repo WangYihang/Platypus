@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
-	"github.com/WangYihang/Platypus/internal/autostart"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/autostart"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -54,7 +54,7 @@ func TestAutostartMasksCommands(t *testing.T) {
 	seedAutostart(t, f, f.dbA, 2)
 	list := func(c *Caller, query string) (*HostAutostartEntries, string) {
 		t.Helper()
-		res, err := f.svc.ListHostAutostart.Do(ctx, c, &AutostartListRequest{HostTarget: HostTarget{Host: f.dbA.ID}, Query: query})
+		res, err := f.svc.ListHostAutostart.Do(ctx, c, &AutostartListRequest{Host: f.dbA.ID, Query: query})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +112,7 @@ func TestAutostartViews(t *testing.T) {
 	if err != nil || len(page.Entries) != 50 || page.Total != 60 || page.Cut != nil || len(page.Entries[0].Commands) != 12 {
 		t.Fatalf("page = %+v, %v", page, err)
 	}
-	if page, err = f.svc.ListHostAutostart.Do(ctx, &rest, &AutostartListRequest{HostTarget: target, ListPage: ListPage{Cursor: page.NextCursor}}); err != nil || len(page.Entries) != 10 || page.NextCursor != "" {
+	if page, err = f.svc.ListHostAutostart.Do(ctx, &rest, &AutostartListRequest{HostTarget: target, Cursor: page.NextCursor}); err != nil || len(page.Entries) != 10 || page.NextCursor != "" {
 		t.Errorf("page 2 = %+v, %v", page, err)
 	}
 	if page, err = f.svc.ListHostAutostart.Do(ctx, &mcp, &AutostartListRequest{HostTarget: target, Flagged: true}); err != nil || page.Total != 1 || page.Cut.Rows["entries.commands"] != 2 {

@@ -47,14 +47,14 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 	if err != nil {
 		return fmt.Errorf("plugin %q: compile config schema: %w", manifest.ID, err)
 	}
-	var configValue interface{}
+	var configValue any
 	if len(configJSON) == 0 {
 		// jsonschema treats nil and {} differently for `required:` —
 		// passing nil makes the validator generate "expected object,
 		// got null" which isn't what we want. Decode as the empty
 		// object so missing required fields surface as the actual
 		// "missing X" error.
-		configValue = map[string]interface{}{}
+		configValue = map[string]any{}
 	} else if err := json.Unmarshal(configJSON, &configValue); err != nil {
 		return fmt.Errorf("plugin %q: parse config JSON: %w", manifest.ID, err)
 	}
@@ -72,7 +72,7 @@ func ValidateConfig(manifest *pluginbundle.Manifest, configJSON []byte, schemaVe
 // take the YAML path through and convert at the boundary so plugin
 // authors don't have to switch encodings mid-file.
 func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
-	var v interface{}
+	var v any
 	if err := n.Decode(&v); err != nil {
 		return nil, err
 	}
@@ -83,22 +83,22 @@ func yamlNodeToJSON(n *yaml.Node) ([]byte, error) {
 // normaliseYAMLValue turns map[interface{}]interface{}, as YAML can give, into
 // map[string]interface{} for encoding/json. Keys that are no strings are
 // formatted.
-func normaliseYAMLValue(v interface{}) interface{} {
+func normaliseYAMLValue(v any) any {
 	switch t := v.(type) {
-	case map[string]interface{}:
-		out := make(map[string]interface{}, len(t))
+	case map[string]any:
+		out := make(map[string]any, len(t))
 		for k, vv := range t {
 			out[k] = normaliseYAMLValue(vv)
 		}
 		return out
-	case map[interface{}]interface{}:
-		out := make(map[string]interface{}, len(t))
+	case map[any]any:
+		out := make(map[string]any, len(t))
 		for k, vv := range t {
 			out[fmt.Sprintf("%v", k)] = normaliseYAMLValue(vv)
 		}
 		return out
-	case []interface{}:
-		out := make([]interface{}, len(t))
+	case []any:
+		out := make([]any, len(t))
 		for i, vv := range t {
 			out[i] = normaliseYAMLValue(vv)
 		}

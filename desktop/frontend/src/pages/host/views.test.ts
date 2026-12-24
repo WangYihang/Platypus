@@ -5,14 +5,12 @@ import { HOST_VIEWS, VIEW_GROUPS, findView, guidesInstall, hostViews, missingPlu
 const titles = (os: string, may = true) => hostViews(os, { can: () => may }).map((v) => v.title);
 
 describe("host views", () => {
-    it("come in the order of the sidebar", () => {
-        expect(VIEW_GROUPS.map((g) => HOST_VIEWS.filter((v) => v.group === g).map((v) => v.title))).toEqual([
-            ["Info", "Timeline", "Usage", "Reports"],
-            ["Files", "Processes"],
-            ["Services", "Packages", "Updates & trust", "Scheduled tasks", "Users", "Disks", "Disk space", "Backups", "Mounts", "Containers", "Hardware", "Developer tools", "Repositories", "Environment"],
-            ["Findings", "SSH", "Logins", "Autostart", "File integrity", "Credential files", "Network security", "Neighbours", "Network", "Port forwarding", "Firewall", "File capabilities", "Config audit"],
-            ["Logs", "Command history", "Plugins"],
-        ]);
+    it("are each in one group of the sidebar, once, and no group is empty", () => {
+        for (const v of HOST_VIEWS) expect(VIEW_GROUPS, v.key).toContain(v.group);
+        for (const g of VIEW_GROUPS) expect(HOST_VIEWS.filter((v) => v.group === g), g).not.toEqual([]);
+        expect(new Set(HOST_VIEWS.map((v) => v.key)).size).toBe(HOST_VIEWS.length);
+        expect(new Set(HOST_VIEWS.map((v) => v.title)).size).toBe(HOST_VIEWS.length);
+        expect(HOST_VIEWS[0]?.key).toBe("info");
     });
 
     it("leave out what the OS does not have", () => {

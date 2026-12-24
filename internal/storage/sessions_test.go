@@ -184,7 +184,7 @@ func TestSessions_ListForProject(t *testing.T) {
 	}
 
 	// Limit=1 only returns the newest.
-	one, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{PageOpts: storage.PageOpts{Limit: 1}})
+	one, _, err := db.Sessions().ListForProject(ctx, proj.ID, storage.SessionListOpts{Limit: 1})
 	if err != nil {
 		t.Fatalf("ListForProject limit: %v", err)
 	}

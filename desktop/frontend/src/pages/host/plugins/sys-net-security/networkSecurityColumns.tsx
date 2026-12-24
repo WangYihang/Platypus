@@ -5,7 +5,7 @@ import type { HostCertificate, HostListener, NetworkSecurityItem } from "@/lib/a
 import { flagsColumn, labelled } from "../shared/flags";
 import { locale, type T, t, type TextKey, word } from "@/i18n";
 
-// The flags of internal/networksecurity/rules.go, by the table their items
+// The flags of internal/hostfacts/networksecurity/rules.go, by the table their items
 // are in. Those of the firewall and of DNS are not in a table.
 export const LISTENER_FLAGS: Record<string, TextKey> = {
     data_service_exposed: "system:netSecurity.flags.dataService",

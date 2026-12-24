@@ -131,8 +131,7 @@ func TestConfigAuditAdapter(t *testing.T) {
 	// Bridge-level error with nothing else → plugin error.
 	_, err = a.ParseResponse(&v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConfigAudit{
 		ConfigAudit: &v2pb.ConfigAuditResponse{Error: "plugin_not_installed: x"}}})
-	var pe *PluginError
-	if !errors.As(err, &pe) {
+	if _, ok := errors.AsType[*PluginError](err); !ok {
 		t.Fatalf("err = %v", err)
 	}
 	// A one-shot (non-segmenting) audit completes in one segment.

@@ -139,9 +139,7 @@ func TestPool_BoundedUnderLoad(t *testing.T) {
 	var cur, peak atomic.Int32
 	var wg sync.WaitGroup
 	for range 64 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			_ = p.do(context.Background(), func(*instance) error {
 				n := cur.Add(1)
 				for {
@@ -154,7 +152,7 @@ func TestPool_BoundedUnderLoad(t *testing.T) {
 				cur.Add(-1)
 				return nil
 			})
-		}()
+		})
 	}
 	wg.Wait()
 	if peak.Load() > size {
@@ -268,13 +266,11 @@ func TestPool_ConcurrentWithClose(t *testing.T) {
 	p := newFakePool(4)
 	var wg sync.WaitGroup
 	for range 32 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range 20 {
 				_ = p.do(context.Background(), func(*instance) error { return nil })
 			}
-		}()
+		})
 	}
 	time.Sleep(5 * time.Millisecond)
 	p.close(context.Background())

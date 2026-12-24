@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

@@ -181,7 +181,11 @@ The machine id that an agent sends is only its own claim, and whoever has a
 token can send any. So a new agent never takes over a host by itself: a person
 decides.
 
-A token can be bound to a machine id. That prevents mistakes, not attacks.
+An enrollment token can be restricted to one machine, by the content of its
+`/etc/machine-id`. An agent on another machine is refused, and so is one that
+sends no id because it is older than this check or its host has none; its log
+says why. That prevents mistakes, not attacks. The id is used for this check
+only: a cloned machine does not become a conflict by it.
 
 ### When an agent was installed again
 
@@ -209,9 +213,9 @@ There is no offer if you installed a new operating system, as that has a new
 machine id, or if you [removed](#stopping-an-agent-or-removing-a-host) the old
 host: the new one gets the machine id then.
 
-An agent that sends the machine id of another host when it enrolls waits for
-approval, also with a token that approves by itself. The agents of this version
-do not send it then.
+Older agents may send the machine id of the host when they enroll. If it is that
+of another host, the new one waits for approval, also with a token that approves
+by itself. The agents of this version send it only for the check of the token.
 
 ### Online or offline
 

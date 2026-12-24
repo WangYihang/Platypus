@@ -263,8 +263,7 @@ func statusError(status int) *SendError {
 // connectError names the kind of failure only: the error itself has the
 // URL in it.
 func connectError(err error) error {
-	var own *SendError
-	if errors.As(err, &own) {
+	if own, ok := errors.AsType[*SendError](err); ok {
 		return own
 	}
 	var dns *net.DNSError

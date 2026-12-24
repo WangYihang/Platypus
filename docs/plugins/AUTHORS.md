@@ -45,7 +45,7 @@ Plugins are written in **Rust** against the
 [Extism PDK](https://extism.org/docs/concepts/pdk) — smallest
 binaries, fastest startup, strongest type system. The scaffolder
 (`platypus-cli plugin new`) and every shipped example
-(`examples/plugins/echo/`, `examples/plugins/system/*`) target Rust;
+(`examples/plugins/echo/`, `plugins/system/*`) target Rust;
 the bundled toolchain expects a `cargo build --release --target
 wasm32-unknown-unknown` artefact.
 
@@ -135,7 +135,7 @@ manifest (and operator confirmation at install time):
 
 Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
 calls in one invocation, import them as plain functions instead and free each
-result, as `examples/plugins/shared/collector/src/wasm.rs` does: `host_fn!`
+result, as `plugins/shared/collector/src/wasm.rs` does: `host_fn!`
 frees none, and every call gets slower with what is not freed.
 
 ```rust
@@ -238,7 +238,7 @@ page in memory. Rules:
   `listdir_stream` feature flag; you don't need to require it.
 
 The system plugins' `walk_dir_pages` helper (for example in
-`examples/plugins/system/sys-info/src/lib.rs`) implements this loop,
+`plugins/system/sys-info/src/lib.rs`) implements this loop,
 including the release on early stop.
 
 For browsing across calls (the file browser's sorted pages with a total

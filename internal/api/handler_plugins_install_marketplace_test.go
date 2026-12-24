@@ -68,7 +68,7 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 				t.Errorf("plugin_id = %q", install.GetPluginId())
 			}
 			// Drain the three install chunks the handler pushes.
-			for i := 0; i < 3; i++ {
+			for range 3 {
 				var c v2pb.PluginInstallChunk
 				_ = link.ReadFrame(stream, &c)
 			}

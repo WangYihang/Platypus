@@ -1,29 +1,44 @@
-# 用 webhook 处理告警
+# 使用 webhook
 
-Platypus 自己从不因为告警而改动主机：任何人只要先登录失败十次再成功登录，就能故意制造一条告警。
-你可以用自己的程序、按自己的规则处理告警。这里有一个完整的程序，它会：
+webhook 会把发生的事发给你自己的程序：主机上线、新主机等待批准、出现告警。这里先说明怎么设置，
+再给出一个完整的程序，它能做两件事：
 
-1. 接收 [JSON 渠道](alerts.md#种类)发来的消息；
-2. 验证签名，跳过已经处理过的消息；
-3. 让服务端多采集这台主机的数据，使用的令牌只能做这一件事。
+- 主机上线时，[把主机信息发到其他系统](#把主机信息发到其他系统)；
+- 出现告警时，[多采集这台主机的数据](#出现告警后多采集数据)。
 
-有账号开始接受新的 SSH 密钥时，它马上采集自启动项和容器，不用等到每天一次的采集；出现可疑登录后，它采集 SSH 密钥。
-（这样的登录之后，自启动项、容器和命令历史[不需要任何程序](alerts.md#提前采集)就会采集。）
+## 设置
 
-它只需要 Python 3.9 或更新版本。我们在一台机器上，用一个服务端、一个 agent 和一个新密钥，按下面的样子运行过。
+你必须是项目的管理员。
+
+1. 打开**告警 → 渠道**，点击**添加渠道**。
+2. 种类选 **Webhook（JSON）**。填写名称、你的程序的 URL 和签名密钥，密钥可以用 `openssl rand -hex 32` 生成。
+   有了密钥，你的程序就能验证消息来自你的服务端。
+3. 选择要发送什么。*主机上线或离线时通知*和*还在这些时候通知*下面的事件不需要规则。
+   要接收告警，之后还要在[规则](alerts.md#渠道)里选择这个渠道。
+4. 不打开*附带主机信息*时，消息里只有主机的 id、名称和 URL。打开后还会发送[主机信息](#主机信息)。
+5. *消息示例*显示按现在的选项，你的程序会收到什么。
+6. 点击**添加渠道**，再在列表里点击**发送测试**。你的程序会收到 `"event": "test"` 的消息，必须返回 2xx。
+
+URL 必须是 `https://` 开头的公网地址，所以要在程序前面放一个 web 服务器。如果程序在你自己的网络里，由服务端的运维人员允许它的地址。
+下面是程序和服务端在同一台机器上的例子，这时也可以用 `http://127.0.0.1:8099/`：
+
+```sh
+platypus-server --allow-internal-address 127.0.0.1 …
+```
 
 ## 程序
 
-保存为 `platypus-hook.py`：
+它验证签名，跳过已经处理过的消息，先回复，再做事。它只需要 Python 3.9 或更新版本。保存为 `platypus-hook.py`：
 
 ```python
 import hashlib, hmac, json, os, queue, threading, time
 import urllib.error, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SERVER = os.environ["PLATYPUS_URL"]
-TOKEN = os.environ["PLATYPUS_TOKEN"]
 KEY = os.environ["HOOK_KEY"].encode()
+INVENTORY = os.environ.get("INVENTORY_URL")  # the other system
+SERVER = os.environ.get("PLATYPUS_URL")
+TOKEN = os.environ.get("PLATYPUS_TOKEN")
 LISTEN = os.environ.get("HOOK_LISTEN", "127.0.0.1"), 8099
 
 # What to collect when an alert of this kind opens.
@@ -73,10 +88,25 @@ def handle(message):
     if message["delivery_id"] in seen:
         return
     seen[message["delivery_id"]] = now
+    for host in message.get("hosts", []):
+        if INVENTORY and host["event"] == "online":
+            register(host)
     for alert in message.get("alerts", []):
-        if alert["event"] == "opened":
+        if TOKEN and alert["event"] == "opened":
             for kind in COLLECT.get(alert["kind"], []):
                 collect(message["project"]["id"], alert["host"], kind)
+
+
+def register(host):
+    # Under the id of the host, so that a second time changes nothing.
+    url = f"{INVENTORY}/{urllib.parse.quote(host['id'], safe='')}"
+    body = json.dumps({"name": host["name"], **host.get("details", {})}).encode()
+    request = urllib.request.Request(url, body, {"Content-Type": "application/json"}, method="PUT")
+    try:
+        with urllib.request.urlopen(request, timeout=30) as r:
+            print(host["name"], "registered", r.status, flush=True)
+    except OSError as e:
+        print(host["name"], "not registered:", e, flush=True)
 
 
 def collect(project, host, kind):
@@ -110,7 +140,69 @@ threading.Thread(target=work, daemon=True).start()
 ThreadingHTTPServer(LISTEN, Hook).serve_forever()
 ```
 
-## 用户和令牌
+## 把主机信息发到其他系统
+
+每当有主机上线，程序就把它发到另一个系统：`PUT <INVENTORY_URL>/<主机 id>`，内容是 JSON，包括主机名称和主机信息。
+请按你的系统的要求修改 `register`。
+
+1. 启动程序，并给出你的系统的地址：
+
+   ```sh
+   export HOOK_KEY=$(openssl rand -hex 32); echo "$HOOK_KEY"      # the signing key
+   export INVENTORY_URL=https://inventory.example.com/api/hosts
+   python3 platypus-hook.py
+   ```
+
+2. [添加渠道](#设置)：填写程序的 URL 和这个签名密钥，打开*主机上线或离线时通知*和*附带主机信息*。
+3. [添加一台主机](install.md#添加第一台主机)并批准它。半分钟之内，程序会打印：
+
+   ```text
+   web-fra-01 registered 200
+   ```
+
+你的系统会收到：
+
+```json
+{
+  "name": "web-fra-01",
+  "os": "linux",
+  "platform": "debian",
+  "platform_version": "13.2",
+  "arch": "amd64",
+  "kernel_version": "6.12.57+deb13-amd64",
+  "cpu_model": "AMD EPYC 9354P 32-Core Processor",
+  "num_cpu": 4,
+  "mem_total_bytes": 8326279168,
+  "primary_ip": "10.0.5.21",
+  "public_ip": "203.0.113.21",
+  "public_ipv4": "203.0.113.21",
+  "primary_mac": "02:42:0a:00:05:15",
+  "tags": [
+    {
+      "key": "env",
+      "value": "prod"
+    },
+    {
+      "key": "web"
+    }
+  ],
+  "build_version": "2.0.0",
+  "first_seen_at": "2026-12-22T05:10:09Z",
+  "last_seen_at": "2026-12-22T05:12:06Z"
+}
+```
+
+添加渠道之前已经在线的主机，下次上线时才会发送。现在就需要它们的话，用 [API](api.md) 查询一次。
+
+## 出现告警后多采集数据
+
+Platypus 自己从不因为告警而改动主机：任何人只要先登录失败十次再成功登录，就能故意制造一条告警。
+你可以用自己的程序、按自己的规则处理告警。
+
+有账号开始接受新的 SSH 密钥时，这个程序让服务端马上采集自启动项和容器，不用等到每天一次的采集；出现可疑登录后，它采集 SSH 密钥。
+（这样的登录之后，自启动项、容器和命令历史[不需要任何程序](alerts.md#提前采集)就会采集。）
+
+### 用户和令牌
 
 一个令牌在它所属用户的**所有**项目里都有效。所以：
 
@@ -120,7 +212,7 @@ ThreadingHTTPServer(LISTEN, Hook).serve_forever()
 
 除非你另外选择，令牌 90 天后过期。它做过的事记在活动日志里，用户是 `hook`。
 
-## 启动
+### 启动
 
 ```sh
 export PLATYPUS_URL=https://platypus.example.com
@@ -132,21 +224,10 @@ python3 platypus-hook.py
 如果服务端使用自己的证书颁发机构，还需要 `export SSL_CERT_FILE=/path/to/ca.pem`。正式使用时，请把它作为系统服务运行，
 使用单独的系统用户，并把签名密钥和令牌放在只有这个用户能读的文件里。
 
-## 创建渠道
+[添加渠道](#设置)：URL 填这个程序的地址，签名密钥填 `echo` 显示的内容。然后在*新的 SSH 密钥*和*多次失败后登录成功*这两条规则里选择这个渠道。
+*发送测试*必须成功：程序返回 204。如果密钥不对，程序返回 401，渠道上会显示。
 
-由项目管理员在**告警 → 渠道**里添加：种类选 **JSON**，URL 填这个程序的地址，签名密钥填 `echo` 显示的内容。
-然后在*新的 SSH 密钥*和*多次失败后登录成功*这两条规则里选择这个渠道。
-
-URL 必须是 `https://` 开头的公网地址，所以要在程序前面放一个 web 服务器。如果程序在你自己的网络里，由服务端的运维人员允许它的地址。
-下面是程序和服务端在同一台机器上的例子，这时也可以用 `http://127.0.0.1:8099/`：
-
-```sh
-platypus-server --allow-internal-address 127.0.0.1 …
-```
-
-在渠道上点击*发送测试*，必须成功：程序返回 204。如果密钥不对，程序返回 401，渠道上会显示。
-
-## 运行结果
+### 运行结果
 
 下一次采集 SSH 密钥时会发现新的密钥：每小时一次，或者点击*立即采集*。如果主机是 `web-1`，程序除了为每个收到的请求打印一行，
 还会打印（这里有删减）：
@@ -158,7 +239,7 @@ web-1 containers {'host_id': '0895…', 'collected': True, 'incomplete': False, 
 
 ## 消息的格式
 
-JSON 渠道用 `POST` 发送每条消息：
+webhook 用 `POST` 发送每条消息：
 
 ```json
 {
@@ -193,23 +274,89 @@ JSON 渠道用 `POST` 发送每条消息：
 告警里还可能有 `detail`；已经结束的告警还有 `resolved_at` 和 `resolved_reason`。测试消息里是
 `"event": "test"`，没有告警。`total` 可能大于列表中的条数。链接使用 `--web-url`。
 
+### 主机
+
 主机上线和离线的消息带有 `hosts_online`、`hosts_offline` 和 `hosts`。如果同时有告警，也在同一条消息里；
 没有告警时，`event` 是 `hosts`：
 
 ```json
-"hosts_offline": 1,
-"hosts": [
-  {
-    "event": "offline",
-    "id": "...",
-    "name": "web-fra-01",
-    "since": "2026-12-22T05:11:02Z",
-    "url": "https://platypus.example.com/projects/production/hosts/..."
-  }
-]
+{
+  "version": 1,
+  "event": "hosts",
+  "delivery_id": "0197a1c3-0d2f-7a10-8f21-6c5d4e3b2a19",
+  "sent_at": "2026-12-22T05:12:09Z",
+  "text": "1 host came online in Production",
+  "project": {
+    "id": "0197a1b0-7e61-7f0a-b2c3-d4e5f6071829",
+    "name": "Production"
+  },
+  "url": "https://platypus.example.com/projects/production/hosts",
+  "total": 0,
+  "opened": 0,
+  "resolved": 0,
+  "alerts": [],
+  "hosts_online": 1,
+  "hosts": [
+    {
+      "event": "online",
+      "id": "0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+      "name": "web-fra-01",
+      "since": "2026-12-22T05:12:06Z",
+      "url": "https://platypus.example.com/projects/production/hosts/0197a1c2-5b1e-7c44-9d0e-3f6a2b8c9d10",
+      "details": {
+        "os": "linux",
+        "platform": "debian",
+        "platform_version": "13.2",
+        "arch": "amd64",
+        "kernel_version": "6.12.57+deb13-amd64",
+        "cpu_model": "AMD EPYC 9354P 32-Core Processor",
+        "num_cpu": 4,
+        "mem_total_bytes": 8326279168,
+        "primary_ip": "10.0.5.21",
+        "public_ip": "203.0.113.21",
+        "public_ipv4": "203.0.113.21",
+        "primary_mac": "02:42:0a:00:05:15",
+        "tags": [
+          {
+            "key": "env",
+            "value": "prod"
+          },
+          {
+            "key": "web"
+          }
+        ],
+        "build_version": "2.0.0",
+        "first_seen_at": "2026-12-22T05:10:09Z",
+        "last_seen_at": "2026-12-22T05:12:06Z"
+      }
+    }
+  ]
+}
 ```
 
 `since` 是离线主机最后一次联系服务端的时间。如果发送时主机的状态已经变了，还会有 `changed_at`。
+
+### 主机信息
+
+只有渠道打开了*附带主机信息*，才有 `details`：它在 `hosts` 的每一项里，以及 `host.pending` 和 `host.approved` 的 `host` 里。
+字段名和值与 [API](api.md) 里的主机相同。
+
+| 字段 | |
+|---|---|
+| `os`、`platform`、`platform_version`、`arch`、`kernel_version` | 系统 |
+| `cpu_model`、`num_cpu`、`mem_total_bytes` | 处理器和内存 |
+| `primary_ip`、`primary_mac` | 主机在自己网络里的地址 |
+| `public_ip`、`public_ipv4`、`public_ipv6` | 公网地址，由 agent 自己查到 |
+| `tags` | 标签列表，每个有 `key` 和 `value`；没有值的标签没有 `value` |
+| `build_version` | agent 的版本 |
+| `first_seen_at`、`last_seen_at` | 第一次和最近一次联系服务端的时间 |
+
+- **不知道的字段不会出现**，使用前请先检查。新主机注册时就会报告系统、硬件和自己的地址；公网地址要等它连接之后才有，
+  所以 `host.pending` 里没有。标签要等有人设置之后才有。
+- 内容是发送消息时服务端知道的情况，之后的变化不会再通知。如果主机在此期间被删除，就没有 `details`。
+- 其中从来没有命令、输出、环境变量的值和密钥。
+
+### 其他事件
 
 [其他事件](alerts.md#其他事件)在 `events` 里，同一条消息里也可能有告警和主机。只有其他事件时，消息的 `event` 是 `events`。
 所以要判断消息里有什么，请看各个列表，不要只看 `event`：
@@ -230,13 +377,15 @@ JSON 渠道用 `POST` 发送每条消息：
 | 字段 | 出现在 |
 |---|---|
 | `actor` | 所有事件。`type` 是 `user`（使用访问令牌时也是）、`agent` 或 `system`；可能没有 `name` |
-| `host`（`id`、`name`） | `host.*`、`terminal.opened`、`plugin.*`。如果主机在此期间被删除，就没有这个字段 |
+| `host`（`id`、`name`、[`details`](#主机信息)） | `host.*`、`terminal.opened`、`plugin.*`。如果主机在此期间被删除，就没有这个字段 |
 | `conflict` | `host.pending`，值为 `true` 表示这台主机看起来和已有的某台是同一台 |
 | `automatic` | `host.approved`，值为 `true` 表示由令牌自动批准 |
 | `task` | `bulk_task.ended`。`result` 是 `succeeded`（全部主机成功）、`partial`（部分成功）、`failed`（全部失败）或 `cancelled`；`hosts` 是各种状态的主机数 |
 | `plugin`（`id`、`version`、`from_version`） | `plugin.*` |
 | `token`（`id`、`type`） | `enrollment_token.created`。`type` 是 `enrollment_token` 或 `install_command` |
 | `inspection`（`id`、`run_id`、`name`、`result`、`hosts`、`hosts_failed`、`newly_failed`、`fixed`） | `inspection.ended`。`result` 是 `finished`；如果没等到最后一台主机完成就放弃了，则是 `failed`。`newly_failed` 和 `fixed` 是和上一次运行相比，新失败和已修复的检查数，每台主机上的每个检查项算一个 |
+
+### 可以依赖什么
 
 **遇到不认识的字段和事件，请忽略：以后随时可能增加。** 只有删除字段或改变字段含义时，`version` 才会增加。
 

@@ -40,7 +40,7 @@ func TestStreamCtx_ProducerConsumer(t *testing.T) {
 
 	var produced int32
 	go func() {
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			s.inbound <- []byte{byte(i)}
 			atomic.AddInt32(&produced, 1)
 		}

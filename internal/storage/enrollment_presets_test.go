@@ -9,8 +9,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-func intPtr(v int) *int { return &v }
-
 func newPresetID(t *testing.T) string {
 	t.Helper()
 	id, err := storage.NewPresetID()
@@ -34,9 +32,9 @@ func TestEnrollmentPresets_CreateGetList(t *testing.T) {
 		ServerEndpoint:      "203.0.113.5:13337",
 		TargetOS:            "linux",
 		TargetArch:          "amd64",
-		TTLSeconds:          intPtr(300),
-		MaxUses:             intPtr(20),
-		PATMaxUses:          intPtr(1),
+		TTLSeconds:          new(300),
+		MaxUses:             new(20),
+		PATMaxUses:          new(1),
 		AutoApprove:         false,
 		SkipTLSVerification: true,
 		PluginSpecs: []storage.PluginSpec{
@@ -101,8 +99,8 @@ func TestEnrollmentPresets_Update(t *testing.T) {
 		Name:                "win",
 		TargetOS:            "windows",
 		TargetArch:          "amd64",
-		TTLSeconds:          intPtr(60),
-		PATMaxUses:          intPtr(1),
+		TTLSeconds:          new(60),
+		PATMaxUses:          new(1),
 		AutoApprove:         false,
 		SkipTLSVerification: true,
 		CreatedByUser:       admin.ID,
@@ -114,7 +112,7 @@ func TestEnrollmentPresets_Update(t *testing.T) {
 	}
 
 	p.Name = "win-prod"
-	p.TTLSeconds = intPtr(900)
+	p.TTLSeconds = new(900)
 	p.AutoApprove = true
 	p.PluginSpecs = []storage.PluginSpec{{PluginID: "shell"}}
 	p.UpdatedAt = now.Add(time.Minute)

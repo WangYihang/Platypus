@@ -393,7 +393,7 @@ func parseActivityListQuery(c *gin.Context) (storage.ActivityFilter, error) {
 		f.To = t
 	}
 	if s := c.Query("category"); s != "" {
-		for _, p := range strings.Split(s, ",") {
+		for p := range strings.SplitSeq(s, ",") {
 			p = strings.TrimSpace(p)
 			if p != "" {
 				f.Categories = append(f.Categories, p)
@@ -402,7 +402,7 @@ func parseActivityListQuery(c *gin.Context) (storage.ActivityFilter, error) {
 	}
 	if actions := c.QueryArray("action"); len(actions) > 0 {
 		for _, a := range actions {
-			for _, p := range strings.Split(a, ",") {
+			for p := range strings.SplitSeq(a, ",") {
 				p = strings.TrimSpace(p)
 				if p != "" {
 					f.Actions = append(f.Actions, p)
@@ -427,12 +427,12 @@ func parseActivityListQuery(c *gin.Context) (storage.ActivityFilter, error) {
 		f.ActorTypes = append(f.ActorTypes, t)
 	}
 	if s := c.Query("actor_type"); s != "" {
-		for _, p := range strings.Split(s, ",") {
+		for p := range strings.SplitSeq(s, ",") {
 			addActorType(p)
 		}
 	}
 	if s := c.Query("source"); s != "" {
-		for _, p := range strings.Split(s, ",") {
+		for p := range strings.SplitSeq(s, ",") {
 			for _, t := range expandSourceAlias(p) {
 				addActorType(t)
 			}

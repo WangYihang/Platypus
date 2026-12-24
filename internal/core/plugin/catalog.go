@@ -417,8 +417,8 @@ func webURL(u string) string {
 // readURLBytes reads the index at url, the operator's own setting: a
 // file for file://, everything else through the http.Client.
 func readURLBytes(ctx context.Context, client *http.Client, url string) ([]byte, error) {
-	if strings.HasPrefix(url, "file://") {
-		f, err := os.Open(strings.TrimPrefix(url, "file://"))
+	if after, ok := strings.CutPrefix(url, "file://"); ok {
+		f, err := os.Open(after)
 		if err != nil {
 			return nil, err
 		}

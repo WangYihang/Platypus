@@ -11,7 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 

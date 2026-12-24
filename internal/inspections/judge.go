@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/logfwd"
-	"github.com/WangYihang/Platypus/internal/networksecurity"
-	"github.com/WangYihang/Platypus/internal/packageaudit"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )

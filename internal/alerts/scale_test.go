@@ -90,7 +90,7 @@ func BenchmarkFleet(b *testing.B) {
 	for m := range 15 {
 		rows := make([]storage.UsageRow, len(hosts))
 		for i, h := range hosts {
-			rows[i] = storage.UsageRow{HostID: h.ID, HostUsage: storage.HostUsage{At: e.now().Truncate(time.Minute).Add(-time.Duration(m) * time.Minute), Disks: map[string]float64{"/": 95, "/a": 10, "/b": 20}}}
+			rows[i] = storage.UsageRow{HostID: h.ID, At: e.now().Truncate(time.Minute).Add(-time.Duration(m) * time.Minute), Disks: map[string]float64{"/": 95, "/a": 10, "/b": 20}}
 		}
 		must(db.HostUsage().Insert(ctx, storage.UsageMinutes, rows))
 	}

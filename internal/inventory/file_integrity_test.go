@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/cryptobox"
-	"github.com/WangYihang/Platypus/internal/fileintegrity"
+	"github.com/WangYihang/Platypus/internal/hostfacts/fileintegrity"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )

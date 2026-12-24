@@ -15,11 +15,10 @@ func TestContainers(t *testing.T) {
 	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
 	project := "shop"
 	containers := []*storage.Container{
-		{Runtime: "docker", ID: "aaa", Name: "web", Image: "nginx:1", State: "running", Command: "nginx --TOKEN=x", ContainerDetails: storage.ContainerDetails{
+		{Runtime: "docker", ID: "aaa", Name: "web", Image: "nginx:1", State: "running", Command: "nginx --TOKEN=x",
 			Privileged: true, Ports: []storage.ContainerPort{{HostPort: 80, ContainerPort: 80, Protocol: "tcp"}},
 			Labels: []storage.ContainerLabel{{Name: "com.docker.compose.project", Value: &project}, {Name: "token"}},
-			Flags:  []storage.AuditFlag{{Flag: "privileged", Severity: "high"}, {Flag: "host_pid", Severity: "medium"}},
-		}},
+			Flags:  []storage.AuditFlag{{Flag: "privileged", Severity: "high"}, {Flag: "host_pid", Severity: "medium"}}},
 		{Runtime: "podman", ID: "bbb", Name: "job_1", Image: "alpine", State: "exited"},
 		{Runtime: "cri", ID: "ccc", Name: "dns", Pod: "kube-system/core", Image: "coredns", State: "running"},
 	}
@@ -31,8 +30,8 @@ func TestContainers(t *testing.T) {
 	save := func(hash string, containers []*storage.Container, images []*storage.ContainerImage) *storage.HostSnapshot {
 		t.Helper()
 		snap := &storage.HostSnapshot{HostID: h.ID, ProjectID: h.ProjectID, CollectedAtUnix: 5, UpdatedAtUnix: 5, Payload: []byte("{}"), ContentHash: hash}
-		f := &storage.AuditFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
-			FindingID: "containers.privileged", CheckID: "containers.privileged", Category: "containers", Severity: "high", Title: "t", Evidence: "e"}}
+		f := &storage.AuditFinding{Confidence: "high",
+			FindingID: "containers.privileged", CheckID: "containers.privileged", Category: "containers", Severity: "high", Title: "t", Evidence: "e"}
 		if err := db.Containers().Save(ctx, snap, containers, images, []*storage.AuditFinding{f}); err != nil {
 			t.Fatal(err)
 		}
@@ -139,8 +138,8 @@ func TestContainersFindingsInSecurity(t *testing.T) {
 	db := storagetest.OpenDB(t)
 	ctx := context.Background()
 	h := storagetest.SeedFleet(t, db, 1, 1).Hosts[0][0]
-	f := &storage.AuditFinding{Confidence: "high", SecurityFinding: storage.SecurityFinding{
-		FindingID: "containers.privileged", CheckID: "containers.privileged", Category: "containers", Severity: "high", Title: "t", Evidence: "e"}}
+	f := &storage.AuditFinding{Confidence: "high",
+		FindingID: "containers.privileged", CheckID: "containers.privileged", Category: "containers", Severity: "high", Title: "t", Evidence: "e"}
 	if err := db.Containers().Save(ctx, &storage.HostSnapshot{HostID: h.ID, ProjectID: h.ProjectID, Payload: []byte("{}"), ContentHash: "1"}, nil, nil, []*storage.AuditFinding{f}); err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func newRepo(t *testing.T) repo {
 	r.git("init", "-q")
 	r.git("config", "core.autocrlf", "false")
 	r.write(".gitignore", "build/\n")
-	r.write("examples/plugins/shared/collector/src/lib.rs", "shared")
+	r.write("plugins/shared/collector/src/lib.rs", "shared")
 	for _, name := range []string{"a", "b"} {
 		dir := filepath.Join(pluginsRoot, name)
 		r.write(dir+"/plugin.yaml", manifestOf(name, "0"))
@@ -113,8 +113,26 @@ func (r repo) changes() (string, int) {
 	return out.String(), builds
 }
 
+// The source of what was staged is found at the path it had then.
+func TestChangesAfterTheMove(t *testing.T) {
+	r := newRepo(t)
+	r.write(filepath.Dir(oldCratesRoot)+"/README.md", "x")
+	r.git("mv", cratesRoot, oldCratesRoot)
+	for _, name := range []string{"a", "b"} {
+		r.write(stagedRoot+"/com.platypus."+name+"/1.0.0/"+name+".wasm", "staged before the move")
+	}
+	r.commit()
+	r.git("mv", oldCratesRoot, cratesRoot)
+	r.write(pluginsRoot+"/a/src/lib.rs", "new code of a")
+	r.commit()
+	out, _ := r.changes()
+	if want := "1 unchanged, 1 need a new version"; !strings.Contains(out, want) {
+		t.Errorf("got %q, want %q", out, want)
+	}
+}
+
 func TestChanges(t *testing.T) {
-	const a, b, shared = pluginsRoot + "/a", pluginsRoot + "/b", "examples/plugins/shared/collector/src/lib.rs"
+	const a, b, shared = pluginsRoot + "/a", pluginsRoot + "/b", "plugins/shared/collector/src/lib.rs"
 	for name, c := range map[string]struct {
 		change func(repo)
 		want   string

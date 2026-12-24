@@ -153,9 +153,7 @@ func (h *AgentPluginsHandler) Upgrade(c *gin.Context) {
 		return
 	}
 	resp := pluginUpgradeResponse{
-		installResponse: installResponse{
-			Status: res.Status, PluginID: res.PluginID, Version: res.Version, Progress: operations.InstallProgressRows(res.Progress),
-		},
+		Status: res.Status, PluginID: res.PluginID, Version: res.Version, Progress: operations.InstallProgressRows(res.Progress),
 		FromVersion: res.FromVersion, ScopeChange: res.ScopeChange,
 	}
 	if res.Unknown {
@@ -204,7 +202,7 @@ func (h *AgentPluginsHandler) BulkUpgrade(c *gin.Context) {
 	res, err := h.ops.BulkUpgradePlugin.Do(c.Request.Context(), restCaller(c), &operations.BulkUpgradePluginRequest{
 		BulkRequest: bulkTargets(c, body.AgentIDs, 0, body.Selector),
 		PluginID:    body.PluginID, Version: body.Version, GrantedCapabilities: body.GrantedCapabilities,
-		ScopeApproval: body.approval(), BulkTaskOptions: operations.BulkTaskOptions{Async: body.Async},
+		ScopeApproval: body.approval(), Async: body.Async,
 		Resolve: h.marketplaceResolver(body.PluginID, body.Version, body.BuildSHA256),
 	})
 	writeBulkPluginResult(c, res, err)

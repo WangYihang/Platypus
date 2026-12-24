@@ -4,11 +4,11 @@ A collector is a plugin method that gathers more data than fits in one
 reply: every process's environment, every user's shell history, every
 file under a tree. This guide shows the pattern the host inventory
 collectors use, with `sys-env-linux` and `sys-command-history-linux`
-(`examples/plugins/system/`) as worked examples. Read
+(`plugins/system/`) as worked examples. Read
 [AUTHORS.md](AUTHORS.md) first; what the server does with their data is
 in [host inventory](../host-inventory.md).
 
-`examples/plugins/shared/collector` is a library crate for the Linux
+`plugins/shared/collector` is a library crate for the Linux
 collectors: the file calls behind a trait with a fake for tests, the
 accounts of `/etc/passwd` and `/home`, text cleaning, a page with its
 budgets, a cursor over named sources, a file source that keeps warnings,
@@ -19,12 +19,12 @@ processes that have each socket. `sys-ssh-audit-linux`, `sys-cron-linux`,
 `sys-pkg-audit-linux`, `sys-net-linux`, `sys-systemd-linux`,
 `sys-hardware-linux`, `sys-devtools-linux` and `sys-git-repos-linux` use it.
 
-`examples/plugins/shared/powershell` runs one PowerShell script and decodes
+`plugins/shared/powershell` runs one PowerShell script and decodes
 its answer, for `sys-pkg-audit-windows` and `sys-security-windows`. It is a
 crate of its own because a change of `collector` is a new version of every
 plugin that uses it.
 
-`examples/plugins/shared/shell` puts a path of the host into a command that a
+`plugins/shared/shell` puts a path of the host into a command that a
 finding shows. Use it for every such command: anyone can choose a file name.
 
 ## The limits a page must fit
@@ -502,7 +502,7 @@ refreshes its timestamps.
      on a tagged group with the bulk install
      ([USERS.md](USERS.md#installing-on-many-agents));
    - a system plugin: `scripts/task plugins:stage` builds every crate
-     under `examples/plugins/system/`, signs them with the system key
+     under `plugins/system/`, signs them with the system key
      (`scripts/.system-signing.secret`) and stages them under
      `internal/server/sysplugins/embedded/system-plugins/<id>/<version>/`.
      [SIGNING.md](SIGNING.md) has the steps. Until then hosts go without a

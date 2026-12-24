@@ -87,6 +87,11 @@ message EnrollRequest {
   // Plugin-runtime support advertisement (#406); same value the agent
   // later returns on every SysInfo refresh. Absent = legacy agent.
   AgentSupport agent_support = 50;
+
+  // The machine id, only for a token that is restricted to one machine.
+  // Agents leave machine_id empty: a server marks a host that reports the
+  // one of another host as a conflict, and clones would wait for approval.
+  string token_machine_id = 51;
 }
 
 message EnrollResponse {

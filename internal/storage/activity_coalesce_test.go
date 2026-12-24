@@ -57,7 +57,7 @@ func TestCoalescibleActions_AllowList(t *testing.T) {
 func TestActivities_CoalesceWithinWindow(t *testing.T) {
 	db := newTestDB(t)
 	base := time.Date(2026, 3, 1, 10, 1, 0, 0, time.UTC)
-	for i := 0; i < 12; i++ {
+	for i := range 12 {
 		record(t, db, readEvent(base.Add(time.Duration(i)*20*time.Second)))
 	}
 	got := listAll(t, db)
@@ -169,7 +169,7 @@ func TestActivities_NonAllowListedNeverCoalesce(t *testing.T) {
 				t.Fatalf("%q is on the allow-list", action)
 			}
 			db := newTestDB(t)
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				e := readEvent(base.Add(time.Duration(i) * time.Second))
 				e.Action = action
 				record(t, db, e)
@@ -193,7 +193,7 @@ func TestActivities_FailedReadsNeverCoalesce(t *testing.T) {
 	for _, outcome := range []string{storage.OutcomeDenied, storage.OutcomeError} {
 		t.Run(outcome, func(t *testing.T) {
 			db := newTestDB(t)
-			for i := 0; i < 3; i++ {
+			for i := range 3 {
 				e := readEvent(base.Add(time.Duration(i) * time.Second))
 				e.Outcome = outcome
 				record(t, db, e)
@@ -208,7 +208,7 @@ func TestActivities_FailedReadsNeverCoalesce(t *testing.T) {
 func TestActivities_CoalesceDisabledWithZeroWindow(t *testing.T) {
 	db := newTestDB(t)
 	base := time.Date(2026, 3, 1, 10, 0, 0, 0, time.UTC)
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		coalesced, err := db.Activities().RecordWithin(context.Background(), readEvent(base), 0)
 		if err != nil || coalesced {
 			t.Fatalf("RecordWithin(0) = %v, %v; want false, nil", coalesced, err)
@@ -228,14 +228,12 @@ func TestActivities_CoalesceConcurrent(t *testing.T) {
 	const workers, perWorker = 8, 10
 	var wg sync.WaitGroup
 	errs := make(chan error, workers*perWorker)
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < perWorker; i++ {
+	for range workers {
+		wg.Go(func() {
+			for range perWorker {
 				errs <- db.Activities().Record(context.Background(), readEvent(base))
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)

@@ -77,7 +77,7 @@ func testRecordingIsComplete(t *testing.T, store objstore.Store, prefix string) 
 	})
 	tt.write(t, "0sudo id\r")
 	tt.waitShown(t, "Password: ")
-	for _, key := range strings.Split(hidden, "") {
+	for key := range strings.SplitSeq(hidden, "") {
 		tt.write(t, "0"+key)
 	}
 	tt.write(t, "0\r")
@@ -145,7 +145,7 @@ func TestTerminalV2_KeysTypedAgain(t *testing.T) {
 		{"\r", "\r\n# "},
 	})
 	tt.waitShown(t, "Password: ")
-	for _, key := range strings.Split(password, "") {
+	for key := range strings.SplitSeq(password, "") {
 		tt.write(t, "0"+key)
 	}
 	tt.waitShown(t, "again ")

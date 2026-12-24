@@ -127,7 +127,7 @@ func TestSecurityScans_RetentionPrunesPast30(t *testing.T) {
 	// Insert 32 scans with monotonically-increasing timestamps. The
 	// retention cap is 30 (SCAN_KEEP_PER_HOST), so the two oldest
 	// scans should be pruned by the time the 32nd arrives.
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		scan := newScan(proj.ID, host.ID, int64(1_000_000+i))
 		if err := db.SecurityScans().Save(ctx, scan, nil); err != nil {
 			t.Fatalf("save %d: %v", i, err)

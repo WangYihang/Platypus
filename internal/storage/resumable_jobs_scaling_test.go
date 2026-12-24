@@ -58,11 +58,11 @@ func TestListDue_ReadsOnlyDueRows(t *testing.T) {
 	const far = int64(1_000_000_000_000) // parked well in the future
 	const now = int64(10_000)
 	// 3000 waiting jobs parked in the future — none due.
-	for i := 0; i < 3000; i++ {
+	for i := range 3000 {
 		insertJob(t, repo, p.ID, fmt.Sprintf("park-%d", i), fmt.Sprintf("m%d", i), storage.ResumableStateWaiting, far, 0)
 	}
 	// 5 running jobs due now.
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		insertJob(t, repo, p.ID, fmt.Sprintf("due-%d", i), fmt.Sprintf("due-m%d", i), storage.ResumableStateRunning, now-1, 0)
 	}
 
@@ -80,7 +80,7 @@ func TestListDue_ReadsOnlyDueRows(t *testing.T) {
 	}
 
 	// The limit caps rows read even when more are due.
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		insertJob(t, repo, p.ID, fmt.Sprintf("due2-%d", i), fmt.Sprintf("due2-m%d", i), storage.ResumableStateRunning, now-1, 0)
 	}
 	capped, err := repo.ListDue(ctx, now, 8)

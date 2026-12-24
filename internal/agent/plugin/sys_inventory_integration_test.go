@@ -34,7 +34,7 @@ func installStagedInventoryPlugin(
 }
 
 // installSourceInventoryPlugin installs the collector built from
-// examples/plugins/system/<crate>, so that a change is tested before it is
+// plugins/system/<crate>, so that a change is tested before it is
 // staged. It skips when there is no build; `task test -- go` makes it. It
 // grants fs.read only, see installSourceInventoryPluginCaps.
 func installSourceInventoryPlugin(t *testing.T, crate, pluginID, entry string) *plugin.Registry {
@@ -59,7 +59,7 @@ func addSourceInventoryPlugin(
 	t *testing.T, reg *plugin.Registry, paths plugin.Paths, crate, pluginID, entry string, caps []pluginbundle.CapabilityID,
 ) {
 	t.Helper()
-	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", crate)
+	src := filepath.Join("..", "..", "..", "plugins", "system", crate)
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
 		targetDir = d
@@ -174,7 +174,7 @@ func TestSysEnvLinux_CollectsProcessEnvironment(t *testing.T) {
 
 	after := 0
 	foundSelf := false
-	for pages := 0; pages < 64; pages++ {
+	for range 64 {
 		var pg page
 		invokePluginJSON(t, reg, "com.platypus.sys-env-linux", "collect_env", map[string]any{
 			"after_pid": after, "max_items": 256, "max_bytes": 400000,
@@ -250,7 +250,7 @@ func TestSysCommandHistoryLinux_CollectsAndPaginates(t *testing.T) {
 
 	cursor := ""
 	total := 0
-	for pages := 0; pages < 5; pages++ {
+	for range 5 {
 		var pg page
 		invokePluginJSON(t, reg, "com.platypus.sys-command-history-linux", "collect_history",
 			map[string]any{"cursor": cursor, "max_entries": 25, "max_bytes": 400000}, &pg)
@@ -448,7 +448,7 @@ func TestSysCommandHistory_SourceInstallsAndCollects(t *testing.T) {
 	crate := strings.TrimPrefix(pluginID, "com.platypus.")
 	reg := installSourceInventoryPlugin(t, crate, pluginID, strings.ReplaceAll(crate, "-", "_")+".wasm")
 	cursor := ""
-	for pages := 0; pages < 200; pages++ {
+	for range 200 {
 		var pg struct {
 			NextCursor string   `json:"next_cursor"`
 			Done       bool     `json:"done"`

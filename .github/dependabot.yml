@@ -1,7 +1,7 @@
 version: 2
 
 # Manifests in this repo: two Go modules, three npm projects, a Python client, and one
-# Cargo.lock per wasm plugin crate under examples/plugins/. Before this
+# Cargo.lock per wasm plugin crate under plugins/ and examples/plugins/. Before this
 # file existed the update cadence was invisible — nothing described
 # which ecosystems were watched, how often, or how updates were
 # batched, so it could not be reviewed or changed in code.
@@ -157,8 +157,8 @@ updates:
   - package-ecosystem: cargo
     directories:
       - "/examples/plugins/*"
-      - "/examples/plugins/system/*"
-      - "/examples/plugins/shared/*"
+      - "/plugins/system/*"
+      - "/plugins/shared/*"
     schedule:
       interval: weekly
       day: monday

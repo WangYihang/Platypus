@@ -244,7 +244,7 @@ func (s *Service) MintEnrollmentToken(ctx context.Context, in MintEnrollmentToke
 		IssuedAt:         now,
 		ExpiresAt:        expiresAt,
 		MaxUses:          maxUses,
-		BindingMachineID: in.BindingMachineID,
+		BindingMachineID: strings.TrimSpace(in.BindingMachineID),
 		BindingHostAlias: in.BindingHostAlias,
 		Description:      in.Description,
 		AutoApprove:      in.AutoApprove,
@@ -331,7 +331,8 @@ type RedeemResult struct {
 // RedeemContext is the per-request metadata the enrollment code needs
 // to record audit events. ClientIP is the agent's apparent address.
 type RedeemContext struct {
-	ClientIP  string
+	ClientIP string
+	// MachineID is compared with the machine the token is restricted to.
 	MachineID string
 	Hostname  string
 

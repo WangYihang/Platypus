@@ -123,7 +123,9 @@ function AgentVersion({ host, info }: { host: Host; info: HostSysInfo | null }) 
     // Without a release server there is nothing to compare with.
     const platform = agentPlatform(host);
     const { latest, missing } = useLatestAgent(platform);
-    const version = info?.build_version || host.build_version;
+    // The stored one first: it is polled, info is asked for once and stays
+    // the answer of the agent before an upgrade.
+    const version = host.build_version || info?.build_version;
     return (
         <span className="flex flex-wrap items-center gap-3">
             <BuildVersionValue version={version} latest={latest} missingFor={missing ? platform : undefined} />
@@ -355,9 +357,9 @@ function AgentDetails({ host, sysInfo }: { host: Host; sysInfo: HostSysInfo | nu
                     items={[
                         { label: t("host:info.label.agentID"), value: mono(host.agent_id) },
                         { label: t("host:info.label.fingerprint"), value: mono(host.fingerprint) },
-                        { label: t("host:info.label.buildCommit"), value: mono(sysInfo?.build_commit || host.build_commit) },
-                        { label: t("host:info.label.buildDate"), value: mono(sysInfo?.build_date || host.build_date) },
-                        { label: t("host:info.label.protocolVersion"), value: sysInfo?.protocol_version ?? host.protocol_version },
+                        { label: t("host:info.label.buildCommit"), value: mono(host.build_commit || sysInfo?.build_commit) },
+                        { label: t("host:info.label.buildDate"), value: mono(host.build_date || sysInfo?.build_date) },
+                        { label: t("host:info.label.protocolVersion"), value: host.protocol_version ?? sysInfo?.protocol_version },
                         { label: t("host:info.label.approval"), value: word("common:approval", host.approval_status) },
                     ]}
                 />

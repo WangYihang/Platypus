@@ -184,7 +184,7 @@ A cell joins three sources, and only the third can say "tested":
 | Not supported | Not meant for it, or it needs something the system lacks |
 
 ```yaml
-# examples/plugins/system/sys-example-linux/platforms.yaml
+# plugins/system/sys-example-linux/platforms.yaml
 feature: packages            # a row of website/data/features.yaml, or a list of rows
 reads: dpkg, rpm or pacman   # what it asks on the host
 needs: [systemd]             # what the host must have

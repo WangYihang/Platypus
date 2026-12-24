@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/containers"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/hostaudit"
+	"github.com/WangYihang/Platypus/internal/hostfacts/containers"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -88,7 +88,7 @@ func collectContainers(
 	}
 	s := &containersState{
 		audit: &containers.Audit{
-			Coverage:     hostaudit.Coverage{CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{}},
+			CollectedAtUnix: time.Now().UTC().Unix(), Warnings: []hostaudit.Warning{},
 			RulesVersion: containers.RulesVersion, Runtimes: []containers.Runtime{}, States: map[string]int{},
 		},
 		limits: limits,

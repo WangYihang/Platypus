@@ -60,11 +60,11 @@ func TestInspectionPermissions(t *testing.T) {
 			return err
 		},
 		"results": func(c *Caller, p string) error {
-			_, err := f.svc.ListInspectionResults.Do(ctx, c, &InspectionResultsRequest{InspectionRunRequest: InspectionRunRequest{Project: p, ID: run.ID}})
+			_, err := f.svc.ListInspectionResults.Do(ctx, c, &InspectionResultsRequest{Project: p, ID: run.ID})
 			return err
 		},
 		"export": func(c *Caller, p string) error {
-			_, err := f.svc.ExportInspectionResults.Do(ctx, c, &InspectionResultsRequest{InspectionRunRequest: InspectionRunRequest{Project: p, ID: run.ID}})
+			_, err := f.svc.ExportInspectionResults.Do(ctx, c, &InspectionResultsRequest{Project: p, ID: run.ID})
 			return err
 		},
 		"start": func(c *Caller, p string) error {
@@ -72,7 +72,7 @@ func TestInspectionPermissions(t *testing.T) {
 			return err
 		},
 		"update": func(c *Caller, p string) error {
-			_, err := f.svc.UpdateInspection.Do(ctx, c, &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: p, ID: i.ID}, InspectionFields: InspectionFields{Name: &name}})
+			_, err := f.svc.UpdateInspection.Do(ctx, c, &UpdateInspectionRequest{Project: p, ID: i.ID, Name: &name})
 			return err
 		},
 		"create": func(c *Caller, p string) error {
@@ -129,7 +129,7 @@ func TestInspectionHiddenChecks(t *testing.T) {
 		if n := *got.Checks[0].Counts; n != (InspectionRunCounts{Unknown: got.Hosts}) || got.Hosts == 0 {
 			t.Errorf("%s: counts %+v of %d hosts", tc.name, n, got.Hosts)
 		}
-		req := &InspectionResultsRequest{InspectionRunRequest: InspectionRunRequest{Project: "A", ID: run.ID}, HostID: f.hostA.ID}
+		req := &InspectionResultsRequest{Project: "A", ID: run.ID, HostID: f.hostA.ID}
 		page, err := f.svc.ListInspectionResults.Do(ctx, tc.caller, req)
 		if err != nil || len(page.Results) != tc.results || page.HiddenChecks != 2-tc.checks {
 			t.Errorf("%s: results %+v, %v", tc.name, page, err)
@@ -147,7 +147,7 @@ func TestInspectionHiddenChecks(t *testing.T) {
 			t.Errorf("%s: exports %d rows, %v", tc.name, len(rows), err)
 		}
 	}
-	update := &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: InspectionFields{Checks: &[]storage.InspectionCheck{{Check: inspections.AllowedPorts}}}}
+	update := &UpdateInspectionRequest{Project: "A", ID: i.ID, Checks: &[]storage.InspectionCheck{{Check: inspections.AllowedPorts}}}
 	if _, err := f.svc.UpdateInspection.Do(ctx, &limited, update); KindOf(err) != apierror.CodeForbidden {
 		t.Errorf("adds a check on data it may not read: %v", err)
 	}
@@ -161,14 +161,14 @@ func TestInspectionValues(t *testing.T) {
 		"nothing": {}, "name": {Name: &blank}, "checks": {Checks: &[]storage.InspectionCheck{}}, "scope": {Scope: &scope},
 		"schedule": {Schedule: &storage.InspectionSchedule{Every: storage.EveryDay}},
 	} {
-		if _, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: fields}); KindOf(err) != apierror.CodeInvalidArgument {
+		if _, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{Project: "A", ID: i.ID, InspectionFields: fields}); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
 	if _, err := f.svc.CreateInspection.Do(ctx, admin, &CreateInspectionRequest{Project: "A"}); KindOf(err) != apierror.CodeInvalidArgument {
 		t.Errorf("neither name nor checks: %v", err)
 	}
-	for _, req := range []InspectionResultsRequest{{Result: "bad"}, {Check: "bad"}, {Change: "bad"}, {ListPage: ListPage{Cursor: "bad"}}, {ListPage: ListPage{Limit: "bad"}}} {
+	for _, req := range []InspectionResultsRequest{{Result: "bad"}, {Check: "bad"}, {Change: "bad"}, {Cursor: "bad"}, {Limit: "bad"}} {
 		req.InspectionRunRequest = InspectionRunRequest{Project: "A", ID: run.ID}
 		if _, err := f.svc.ListInspectionResults.Do(ctx, admin, &req); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%+v: %v", req, err)
@@ -182,7 +182,7 @@ func TestInspectionValues(t *testing.T) {
 	if _, err := f.svc.CreateInspection.Do(ctx, admin, &CreateInspectionRequest{Project: "A", InspectionFields: inspectionFields("x", storage.InspectionCheck{Check: inspections.Disk})}); KindOf(err) != apierror.CodeConflict {
 		t.Errorf("one too many: %v", err)
 	}
-	page, err := f.svc.ListInspections.Do(ctx, admin, &ListInspectionsRequest{Project: "A", ListPage: ListPage{Limit: "3"}})
+	page, err := f.svc.ListInspections.Do(ctx, admin, &ListInspectionsRequest{Project: "A", Limit: "3"})
 	if err != nil || len(page.Inspections) != 3 || page.NextCursor == "" || page.Inspections[0].LastRun == nil || page.Inspections[1].LastRun != nil {
 		t.Errorf("listed %+v, %v", page, err)
 	}
@@ -190,7 +190,7 @@ func TestInspectionValues(t *testing.T) {
 	// The checks changed since: the detail of the next run names the one
 	// that is gone.
 	if _, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{
-		InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: InspectionFields{Checks: &[]storage.InspectionCheck{{Check: inspections.Sudo}}},
+		Project: "A", ID: i.ID, Checks: &[]storage.InspectionCheck{{Check: inspections.Sudo}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestInspectionSchedule(t *testing.T) {
 	ctx, admin := context.Background(), f.callers["admin"]
 	update := func(fields InspectionFields) *InspectionView {
 		t.Helper()
-		v, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{InspectionRequest: InspectionRequest{Project: "A", ID: i.ID}, InspectionFields: fields})
+		v, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{Project: "A", ID: i.ID, InspectionFields: fields})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -222,11 +222,11 @@ func TestInspectionSchedule(t *testing.T) {
 		t.Errorf("by hand: %+v", i)
 	}
 	nightly := storage.InspectionSchedule{Every: storage.EveryWeek, Weekday: "sunday", At: "03:00"}
-	set := update(InspectionFields{Schedule: &nightly, OnlyNewFailures: ptr(true)})
+	set := update(InspectionFields{Schedule: &nightly, OnlyNewFailures: new(true)})
 	if set.Schedule == nil || set.Schedule.TimeZone != "UTC" || !set.OnlyNewFailures || set.NextRunAtMs <= f.svc.now().UnixMilli() {
 		t.Fatalf("every week: %+v", set)
 	}
-	if v := update(InspectionFields{Name: ptr("Sundays")}); v.Schedule == nil || v.NextRunAtMs != set.NextRunAtMs || !v.OnlyNewFailures {
+	if v := update(InspectionFields{Name: new("Sundays")}); v.Schedule == nil || v.NextRunAtMs != set.NextRunAtMs || !v.OnlyNewFailures {
 		t.Errorf("renaming changed the schedule: %+v", v)
 	}
 	if v := update(InspectionFields{Schedule: &storage.InspectionSchedule{}}); v.Schedule != nil || v.NextRunAtMs != 0 {
