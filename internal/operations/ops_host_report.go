@@ -2,7 +2,6 @@ package operations
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -11,6 +10,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -80,6 +80,9 @@ type ReportSection struct {
 	Secrets bool `json:"secrets,omitempty"`
 	// Notes say what is missing and why.
 	Notes []string `json:"notes,omitempty"`
+	// NoteTexts are the notes by code, for other languages: as many, or
+	// none in reports of older servers. Null is a note of the collector.
+	NoteTexts []sentence.Text `json:"note_texts,omitempty"`
 }
 
 // HostReportContents is what a report on a host would have now.
@@ -166,7 +169,8 @@ func (s *Service) makeHostReport(ctx context.Context, c *Call, req *CreateHostRe
 				return nil, nil, err
 			}
 			log.L.Warn("host_report: section failed", "host_id", c.Host.ID, "section", kind.name, "error", err.Error())
-			sec.State, sec.Notes = ReportFailed, []string{"The server could not read it."}
+			sec.State, sec.Notes, sec.NoteTexts = ReportFailed, nil, nil
+			sec.note(sentence.Of("report_unreadable", "The server could not read it."))
 			continue
 		}
 		sec.Secrets = b.hasSecrets(kind)
@@ -343,9 +347,10 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 		// The inventory has findings of its own.
 		sec.CollectedAtUnix = max(times[storage.InventoryKindSSHAudit], times[storage.InventoryKindAutostart])
 		sec.Incomplete = sec.CollectedAtUnix != 0
-		sec.Notes = []string{"The host was never scanned."}
 		if sec.Incomplete {
-			sec.Notes = []string{"The host was never scanned: these are the findings of the inventory only."}
+			sec.note(sentence.Of("report_inventory_only", "The host was never scanned: these are the findings of the inventory only."))
+		} else {
+			sec.note(sentence.Of("report_never_scanned", "The host was never scanned."))
 		}
 	case "alerts":
 		sec.CollectedAtUnix = now.Unix()
@@ -355,14 +360,14 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 			return &Error{Kind: apierror.CodeInternal, Msg: "load config audits", Err: err}
 		}
 		if len(audits) == 0 {
-			sec.Notes = []string{"The configuration files were never checked."}
+			sec.note(sentence.Of("report_never_audited", "The configuration files were never checked."))
 			return nil
 		}
 		sec.CollectedAtUnix = audits[0].StartedAtUnix
 	default:
 		sec.CollectedAtUnix = times[kind.kind]
 		if sec.CollectedAtUnix == 0 && kind.needs == authz.RPCInvoke {
-			sec.Notes = []string{"The list was never read from the host."}
+			sec.note(sentence.Of("report_never_read", "The list was never read from the host."))
 		}
 	}
 	return nil
@@ -371,22 +376,21 @@ func (s *Service) reportSource(ctx context.Context, c *Call, kind reportSection,
 // describeCollection adds what the collection status says.
 func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 	sec.CollectedAtUnix = max(sec.CollectedAtUnix, st.LastSuccessUnix)
-	add := func(format string, args ...any) { sec.Notes = append(sec.Notes, fmt.Sprintf(format, args...)) }
 	switch {
 	case st.HeldBack != nil:
-		add("The collector is not installed: %s.", st.HeldBack.Reason)
+		sec.note(sentence.Of("report_held_back", "The collector is not installed: %s.", "reason", st.HeldBack.Reason))
 	case st.CollectorMissing:
-		add("The collector is missing or disabled on the host.")
+		sec.note(sentence.Of("report_no_collector", "The collector is missing or disabled on the host."))
 	case st.LastError != "":
-		add("The last collection failed: %s", st.LastError)
+		sec.note(sentence.Of("report_collection_failed", "The last collection failed: %s", "error", st.LastError))
 	case sec.CollectedAtUnix == 0:
-		add("It was never collected.")
+		sec.note(sentence.Of("report_never_collected", "It was never collected."))
 	}
 	if !st.AutoCollect {
-		add("Automatic collection is off.")
+		sec.note(sentence.Of("report_collection_off", "Automatic collection is off."))
 	}
 	if len(st.MissingPermissions) > 0 {
-		sec.incomplete("The collector lacks permissions on the host: " + strings.Join(st.MissingPermissions, ", ") + ".")
+		sec.partial(sentence.Of("report_lacks_permissions", "The collector lacks permissions on the host: %s.", "permissions", strings.Join(st.MissingPermissions, ", ")))
 	}
 	if len(st.Warnings) > 0 {
 		sec.incomplete(st.Warnings...)
@@ -396,17 +400,35 @@ func (sec *ReportSection) describeCollection(st *InventoryKindStatus) {
 // maxReportNotes bounds a section's notes.
 const maxReportNotes = 20
 
-// incomplete marks the section and says what is missing.
+// note says something about the section's data.
+func (sec *ReportSection) note(t sentence.Text) { sec.addNote(t.String(), t) }
+
+func (sec *ReportSection) addNote(english string, t sentence.Text) {
+	if slices.Contains(sec.Notes, english) {
+		return
+	}
+	// A report of an older server has notes without texts.
+	for len(sec.NoteTexts) < len(sec.Notes) {
+		sec.NoteTexts = append(sec.NoteTexts, nil)
+	}
+	if len(sec.Notes) >= maxReportNotes {
+		t = sentence.Of("report_more_notes", "And more.")
+		sec.Notes[maxReportNotes-1], sec.NoteTexts[maxReportNotes-1] = t.String(), t
+		return
+	}
+	sec.Notes, sec.NoteTexts = append(sec.Notes, english), append(sec.NoteTexts, t)
+}
+
+// partial marks the section as incomplete and says what is missing.
+func (sec *ReportSection) partial(why sentence.Text) {
+	sec.Incomplete = true
+	sec.note(why)
+}
+
+// incomplete is partial in the words of the collector.
 func (sec *ReportSection) incomplete(why ...string) {
 	sec.Incomplete = true
 	for _, note := range why {
-		if slices.Contains(sec.Notes, note) {
-			continue
-		}
-		if len(sec.Notes) >= maxReportNotes {
-			sec.Notes[maxReportNotes-1] = "And more."
-			return
-		}
-		sec.Notes = append(sec.Notes, note)
+		sec.addNote(note, nil)
 	}
 }

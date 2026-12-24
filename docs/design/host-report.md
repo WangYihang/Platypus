@@ -108,18 +108,54 @@ itself.
 
 - **JSON** is the data. Its shape is in the OpenAPI spec.
 - **HTML** is made from it: one file, no external resources, no script, dark
-  text on white, with table headers repeated on every printed page. **PDF**
-  is the browser's print dialog.
+  text on white, with table headers repeated on every printed page.
+- **PDF** (#641) is what people get first. It has the same content as the
+  HTML: both draw the blocks of `hostreport.newDocument`, so neither can show
+  more than the other. [Below](#pdf) is how it is made.
 - **No Markdown.** Its use would be pasting into a ticket. There every
   tracker has its own rules for mentions, links, images and HTML, so host
   text cannot be escaped for all of them, and wide tables do not survive.
+
+## PDF
+
+Compared with a real report near its limits (500 findings, autostart entries,
+variables and processes each, 5 000 packages; about 320 pages):
+
+| | Made on the server, `go-pdf/fpdf` | Made on the server, `gopdf` | Made in the browser, `pdfmake` |
+|---|---|---|---|
+| Adds | 2.6 MB to the server program (89.6 to 92.2 MB), of it 1.8 MB fonts | not measured; two more dependencies | 330 KB of script and a font of some MB to the page |
+| Time, memory | 0.4 s, 50 MB | 0.3 s | 2.7 s, 114 MB in the tab |
+| File | 0.8 MB | 0.7 MB | 1.5 MB |
+| API and MCP | the same file | the same file | none |
+
+*Chosen: fpdf.* It has no dependencies and is MIT. A browser on the server
+would add hundreds of MB to the image and run host text through one.
+
+- **Font:** WenQuanYi Micro Hei (Apache-2.0), with Chinese, Japanese and
+  Korean; each file embeds only the characters it uses. A character that the
+  font lacks is written as its code: an empty box would hide that there is one.
+- **Links** lead only to sections, never to what a host sent.
+- **One at a time** per server; others wait. A usual one takes well under a
+  second. The worst, with every list and text at its limit, took 5 s and
+  280 MB for 2 250 pages.
+- **At most 200 characters in a row** of the Unicode table; more are written as
+  codes. The library takes cubic time for them, which a hostile host could use
+  to stop the server. No real text has so many.
+- The same report, reader and language give the same bytes.
+
+**Language.** The stored report is English with codes beside it: ids of
+sections and findings, and the code and values of each note (`note_texts`).
+Whoever asks says the language. Reports from before v2.1.0 have no such codes
+for notes and findings of a scan, which stay English in them.
 
 ## Stored, and never changed
 
 `host_reports` has one row per report: host, project, time, author (id and
 name), options, the sections with data, format version, size, and the JSON,
-gzipped and in base64 as the environment snapshots are. HTML is made from
-the JSON when someone looks at it, so a better page also helps old reports.
+gzipped and in base64 as the environment snapshots are. HTML and PDF are made
+from the JSON when someone asks for them, as that person may see it now. A
+stored PDF would keep what its first reader could see. A better page or PDF
+also helps old reports.
 
 **Format.** `schema_version` 1. Adding a field keeps it; renaming, removing or
 changing one needs version 2 and code that still reads 1.
@@ -178,15 +214,19 @@ Making a report needs `hosts:read`. Each section needs what its view needs;
 one that the caller may not see is named as such.
 
 Under `/api/v1/projects/{pid}/hosts/{hid}`: `POST reports` makes one, `GET
-reports` lists them, `GET reports/{rid}` reads one as HTML or JSON, `DELETE
+reports` lists them, `GET reports/{rid}` reads one as PDF, HTML or JSON, `DELETE
 reports/{rid}` deletes it: for its author and `hosts:manage`. Making,
 looking, downloading and deleting are each in the activity log.
 
 `GET report/contents` has the sections with their state and age for the
 dialog. It comes from the same code as the report, so the two agree.
 
-**MCP: no tool.** An agent already has a bounded tool for the parts, and a
-whole report would fill its context.
+**MCP:** `list_host_reports`, and `get_host_report` with the PDF as a file for a
+person and only the list of sections as data: a whole report would fill the
+model's context, and there is a bounded tool for each part. What those tools
+mask for a model, a report must not tell it: unless the server runs with
+`--mcp-allow-secret-values`, a section with commands or values is *not
+permitted*. Making and deleting reports is for people.
 
 ## UI
 
@@ -197,9 +237,10 @@ have is greyed out with the reason. A stale or missing section has the
 refresh action its view has, for those who may use it. **Create report**
 stores it and opens it: two clicks with nothing changed.
 
-**Reports**, a view of the host, is the list. A report opens in its place, in a
+**Reports**, a view of the host, is the list. A report opens in its place, as HTML in a
 frame without scripts and without access to the page around it
-(`sandbox=""`), and has a URL of its own. An archived host has its page too,
+(`sandbox=""`), and has a URL of its own. HTML fits a phone and works with a
+screen reader; *Download PDF* is the first button above it and in the list. An archived host has its page too,
 reachable from *Hosts → Archived*.
 
 ## Not in it
@@ -238,7 +279,7 @@ matching commands against patterns.
    - **A (recommended): no**, made on request in under a second.
    - B: stored per host, as the issue suggests. Needs a table, retention and
      a way to delete, and keeps a second copy of sensitive data.
-5. **Markdown and MCP?**
+5. **Markdown and MCP?** *Since v2.1.0 there is an MCP tool that gives the PDF.*
    - **A (recommended): neither**, for the reasons above. Both can be added
      later without changing the rest.
    - B: Markdown for tickets, with everything from the host in code blocks.

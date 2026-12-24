@@ -402,9 +402,11 @@ hosts:read
 	get_alert
 	get_host
 	get_host_annotations
+	get_host_report
 	host_metrics
 	list_alert_rules
 	list_alerts
+	list_host_reports
 	list_host_timeline
 	list_hosts
 	list_inspection_results

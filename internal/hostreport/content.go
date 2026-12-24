@@ -1,0 +1,186 @@
+package hostreport
+
+import (
+	"cmp"
+	"strings"
+	"time"
+
+	"github.com/WangYihang/Platypus/internal/operations"
+)
+
+// writer turns a report into blocks in a language.
+type writer struct {
+	Language
+	r *operations.HostReport
+}
+
+func newDocument(r *operations.HostReport, l Language) *document {
+	w := writer{l, r}
+	d := &document{
+		Language: l, Kind: l.t("Host report"), Title: cmp.Or(r.Host.Hostname, r.Host.ID),
+		Head: w.head(), ContentsTitle: l.t("Contents"), Contents: w.contents(), Made: time.Unix(r.GeneratedAtUnix, 0),
+	}
+	d.Footer = l.t("%s: %s, %s UTC", d.Kind, d.Title, formatTime(r.GeneratedAtUnix))
+	for i := range r.Sections {
+		if sec := &r.Sections[i]; sec.State == operations.ReportIncluded {
+			d.Sections = append(d.Sections, section{ID: sec.Section, Title: l.sectionTitle(sec), Blocks: w.section(sec)})
+		}
+	}
+	return d
+}
+
+func (w writer) head() []block {
+	h := &w.r.Host
+	out := []block{para(w.presence()), para(w.origin())}
+	if len(h.Tags) > 0 {
+		tags := line{}
+		for _, t := range h.Tags {
+			name := t.Key
+			if t.Value != "" {
+				name += "=" + t.Value
+			}
+			tags = append(tags, span{name, tag}, span{Text: " "})
+		}
+		out = append(out, para(tags))
+	}
+	if h.Note != "" {
+		out = append(out, block{Kind: note, Line: text(h.Note)})
+	}
+	list := block{Kind: facts}
+	add := func(name, value string, st style) {
+		if value != "" {
+			list.Rows = append(list.Rows, []cell{txt(name), one(span{value, st})})
+		}
+	}
+	for _, f := range h.Facts {
+		add(w.t(f.Name), f.Value, plain)
+	}
+	add(w.t("Started"), formatTime(h.BootTimeUnix), plain)
+	add(w.t("First seen"), formatTime(h.FirstSeenAtUnix), plain)
+	add(w.t("Host ID"), h.ID, code)
+	add(w.t("Machine ID"), h.MachineID, code)
+	return append(out, list)
+}
+
+// presence says whether the host is there.
+func (w writer) presence() line {
+	h := &w.r.Host
+	seen := ""
+	if h.LastSeenAtUnix != 0 {
+		seen = w.t(", last seen %s", formatTime(h.LastSeenAtUnix))
+	}
+	project := span{Text: w.t(". Project %s.", h.Project)}
+	switch {
+	case h.ArchivedAtUnix != 0 && h.ArchivedBy != "":
+		return line{{w.t("Archived"), strong}, {Text: w.t(" on %s by %s", formatTime(h.ArchivedAtUnix), h.ArchivedBy) + seen}, project}
+	case h.ArchivedAtUnix != 0:
+		return line{{w.t("Archived"), strong}, {Text: w.t(" on %s", formatTime(h.ArchivedAtUnix)) + seen}, project}
+	case h.Online:
+		return line{{Text: w.t("Online")}, project}
+	}
+	return line{{w.t("Offline"), strong}, {Text: seen}, project}
+}
+
+// origin says who made the report, when and with which options.
+func (w writer) origin() line {
+	r := w.r
+	made := w.t("Made %s from what the server had stored.", formatTime(r.GeneratedAtUnix))
+	if r.GeneratedBy != "" {
+		made = w.t("Made %s by %s from what the server had stored.", formatTime(r.GeneratedAtUnix), r.GeneratedBy)
+	}
+	gap := w.t(" ") // between two sentences
+	out := styled(made+gap, soft)
+	option := func(on bool, with, without string) {
+		if on {
+			out = append(out, span{w.t(with), strong}, span{Text: gap})
+		} else {
+			out = append(out, span{w.t(without) + gap, soft})
+		}
+	}
+	option(r.Commands, "Commands are in this report.", "Commands were left out.")
+	option(r.Values, "Values of environment variables are in this report.", "Values of environment variables were left out.")
+	if r.Commands || r.Values {
+		out = append(out, span{w.count(r.MaskedValues, "%s secret was masked, by patterns, which can miss some.", "%s secrets were masked, by patterns, which can miss some.") + gap, soft})
+	}
+	return append(out, span{w.t("All times are UTC."), soft})
+}
+
+func (w writer) contents() block {
+	out := block{Kind: table, Columns: []column{
+		{Name: w.t("Section"), Share: 2}, {Name: w.t("Data from"), Share: 1.4}, {Name: w.t("Shown"), Number: true, Share: 1.3}, {Name: w.t("State"), Share: 4},
+	}}
+	for i := range w.r.Sections {
+		sec := &w.r.Sections[i]
+		name, state, shown := txt(w.sectionTitle(sec)), w.state(sec), ""
+		if sec.State == operations.ReportIncluded {
+			name.Link, shown = sec.Section, w.shown(sec.Section)
+		} else {
+			state = strings.Join(append([]string{state}, w.notes(sec)...), w.t(" "))
+		}
+		out.Rows = append(out.Rows, []cell{name, txt(formatTime(sec.CollectedAtUnix)), txt(shown), txt(state)})
+	}
+	return out
+}
+
+// shown is how many rows a section in the report has, of how many when it
+// is cut. Logins have no one list.
+func (w writer) shown(section string) string {
+	r := w.r
+	switch section {
+	case "findings":
+		return rowCount(w, r.Findings.ReportList)
+	case "alerts":
+		return rowCount(w, *r.Alerts)
+	case "config":
+		return rowCount(w, *r.Config)
+	case "ssh":
+		return w.t("%s keys", rowCount(w, r.SSH.Keys))
+	case "autostart":
+		return rowCount(w, *r.Autostart)
+	case "containers":
+		return rowCount(w, r.Containers.ReportList)
+	case "environment":
+		return rowCount(w, *r.Environment)
+	case "history":
+		return w.t("%s users", rowCount(w, r.History.Users))
+	case "processes":
+		return rowCount(w, *r.Processes)
+	case "listeners":
+		return rowCount(w, r.Listeners.ReportList)
+	case "services":
+		return rowCount(w, r.Services.ReportList)
+	case "packages":
+		return rowCount(w, r.Packages.ReportList)
+	}
+	return ""
+}
+
+func rowCount[T any](w writer, l operations.ReportList[T]) string {
+	if l.Cut() {
+		return w.t("%s of %s", number(len(l.Items)), number(l.Total))
+	}
+	return number(len(l.Items))
+}
+
+// section is the head of a section and what it has.
+func (w writer) section(sec *operations.ReportSection) []block {
+	when := w.t("Data from %s, %s before this report.", formatTime(sec.CollectedAtUnix), w.age(sec.CollectedAtUnix, w.r.GeneratedAtUnix))
+	if sec.Section == "alerts" {
+		when = w.t("Open and acknowledged alerts when this report was made.")
+	}
+	out := []block{softPara(when)}
+	if sec.Old || sec.Incomplete || len(sec.Notes) > 0 {
+		warn := block{Kind: warning}
+		if sec.Old {
+			warn.Line = append(warn.Line, span{w.t("Old data.") + w.t(" "), strong})
+		}
+		if sec.Incomplete {
+			warn.Line = append(warn.Line, span{w.t("Incomplete."), strong})
+		}
+		for _, n := range w.notes(sec) {
+			warn.Items = append(warn.Items, text(n))
+		}
+		out = append(out, warn)
+	}
+	return append(out, w.data(sec.Section)...)
+}

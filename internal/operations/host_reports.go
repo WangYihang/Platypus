@@ -12,6 +12,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -48,6 +49,8 @@ type HostReportRow struct {
 	Values   bool `json:"values"`
 	// Sections are the titles of those with data.
 	Sections []string `json:"sections"`
+	// SectionIDs are their identifiers, for other languages.
+	SectionIDs []string `json:"section_ids"`
 	// SizeBytes is what it takes in the database.
 	SizeBytes int64 `json:"size_bytes"`
 	// CanDelete: the caller made it or may manage hosts.
@@ -66,10 +69,12 @@ type HostReportsPage struct {
 // StoredHostReportRequest names a stored report.
 type StoredHostReportRequest struct {
 	HostTarget
-	ID string
+	ID string `json:"report_id" jsonschema:"Id of the report, from list_host_reports."`
+	// Language is for who draws the report; it is stored in English.
+	Language string `json:"lang,omitempty" jsonschema:"Language of the PDF: en-US (default) or zh-CN."`
 	// Download and Format are for the activity log.
-	Download bool
-	Format   string
+	Download bool   `json:"-"`
+	Format   string `json:"-"`
 }
 
 func (r *StoredHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -78,11 +83,13 @@ func (s *Service) registerHostReport() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAgent, Action: action, Target: TargetHost}
 	}
+	listed := audit("host.report.list")
+	listed.Reads = true
 	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead}, s.hostReportContents)
 	s.CreateHostReport = define(s, Spec{
 		Name: "create_host_report", Action: authz.HostsRead, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
 	}, s.createHostReport)
-	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead}, s.listHostReports)
+	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead, Audit: listed}, s.listHostReports)
 	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Audit: audit("host.report.view")}, s.getHostReport)
 	s.DeleteHostReport = define(s, Spec{
 		Name: "delete_host_report", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("host.report.delete"),
@@ -138,15 +145,15 @@ func encodeHostReport(r *HostReport, limit int) ([]byte, error) {
 }
 
 func hostReportRow(c *Call, r *storage.HostReport, manages bool) HostReportRow {
-	titles := []string{}
+	titles, ids := []string{}, []string{}
 	for _, kind := range reportSections {
 		if slices.Contains(r.Sections, kind.name) {
-			titles = append(titles, kind.title)
+			titles, ids = append(titles, kind.title), append(ids, kind.name)
 		}
 	}
 	return HostReportRow{
 		ID: r.ID, HostID: r.HostID, CreatedAtMs: r.CreatedAtMs, CreatedBy: r.CreatedBy, CreatedByName: r.CreatedByName,
-		Commands: r.Commands, Values: r.Values, Sections: titles, SizeBytes: r.SizeBytes, CanDelete: manages || madeBy(r, c.Caller),
+		Commands: r.Commands, Values: r.Values, Sections: titles, SectionIDs: ids, SizeBytes: r.SizeBytes, CanDelete: manages || madeBy(r, c.Caller),
 	}
 }
 
@@ -284,6 +291,10 @@ func (s *Service) reportSectionNeeds(ctx context.Context, c *Call, sec *ReportSe
 			return action, err
 		}
 	}
+	// What the tools mask for a model, it does not get in a report either.
+	if sec.Secrets && c.Caller.MaskInventoryValues {
+		return authz.InventorySecrets, nil
+	}
 	return "", nil
 }
 
@@ -319,7 +330,7 @@ func (r *HostReport) hideAlerts(kinds []string) {
 		if sec := &r.Sections[i]; sec.Section == "alerts" {
 			sec.hiddenAlertKinds(kinds)
 			if wasCut {
-				sec.incomplete("There were more alerts than the report has.")
+				sec.partial(sentence.Of("report_more_alerts", "There were more alerts than the report has."))
 			}
 		}
 	}

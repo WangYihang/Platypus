@@ -48,7 +48,7 @@ func (s *accessServer) tools(t *testing.T) map[string]mcpTool {
 // toolObjects are the objects that tools name by id.
 var toolObjects = map[string]string{
 	"get_alert": "alerts/:id", "list_inspection_runs": "inspections/:id", "list_inspection_results": "inspection_runs/:id",
-	"list_host_backups": "backups/:cid", "list_backup_check_hosts": "backup-checks/:cid",
+	"list_host_backups": "backups/:cid", "get_host_report": "reports/:rid", "list_backup_check_hosts": "backup-checks/:cid",
 }
 
 // callTool calls a tool on host in project, or on what it names of objects,
@@ -57,7 +57,7 @@ func (s *accessServer) callTool(t *testing.T, tl mcpTool, project, host string, 
 	t.Helper()
 	object := cmp.Or(objects[toolObjects[tl.Name]], "ghost")
 	known := map[string]any{
-		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object, "check_id": object,
+		"project": project, "host": host, "host_ids": []string{host, s.here.host.ID}, "id": object, "inspection_id": object, "check_id": object, "report_id": object,
 		"path": "/", "command": "id", "section": "environment",
 	}
 	if tl.Name == "read_host_lists" {
@@ -159,5 +159,29 @@ func TestToolsStopAtTheProject(t *testing.T) {
 				t.Errorf("%s shows the other project: %s", name, c.Text)
 			}
 		}
+	}
+}
+
+// A report comes as a file, not as text that fills the model's context.
+func TestReportToolGivesAPDF(t *testing.T) {
+	s := newAccessServer(t)
+	var out struct {
+		Content []struct {
+			Type     string
+			Resource struct {
+				MIMEType string
+				Blob     []byte
+			}
+		}
+		StructuredContent struct{ Sections []struct{ State string } }
+	}
+	s.rpc(t, s.session(t, "reader", "viewer", s.here.id, "admin"), "tools/call", map[string]any{
+		"name": "get_host_report", "arguments": map[string]any{"host": s.here.host.ID, "report_id": s.here.objects["reports/:rid"], "lang": "zh-CN"},
+	}, &out)
+	if len(out.Content) != 3 || len(out.StructuredContent.Sections) != 13 {
+		t.Fatalf("answer: %+v", out)
+	}
+	if f := out.Content[2]; f.Type != "resource" || f.Resource.MIMEType != "application/pdf" || !strings.HasPrefix(string(f.Resource.Blob), "%PDF-") {
+		t.Errorf("file: %s %s, %d bytes", f.Type, f.Resource.MIMEType, len(f.Resource.Blob))
 	}
 }

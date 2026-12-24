@@ -403,8 +403,7 @@
         "all": "All reports",
         "download": "Download {{format}}",
         "report": "Report",
-        "this": "the report",
-        "pdf": "For a PDF, download the HTML file, open it and print it."
+        "this": "the report"
     },
     "timeline": {
         "fact": {

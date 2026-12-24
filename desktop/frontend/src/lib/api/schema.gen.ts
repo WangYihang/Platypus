@@ -3113,6 +3113,8 @@ export interface HostReportRow {
     created_by_name: string;
     host_id: string;
     id: string;
+    /** SectionIDs are their identifiers, for other languages. */
+    section_ids: string[];
     /** Sections are the titles of those with data. */
     sections: string[];
     /** SizeBytes is what it takes in the database. */
@@ -5214,6 +5216,8 @@ export interface ReportFinding {
     check_id: string;
     description: string;
     evidence: string;
+    /** FindingID names its texts; absent in reports of older servers. */
+    finding_id?: string;
     remediation: string;
     severity: "critical" | "high" | "medium" | "low" | "info";
     title: string;
@@ -5264,6 +5268,8 @@ export interface ReportItems {
 
 export interface ReportLeak {
     category: string;
+    /** LeakID names its texts; absent in reports of older servers. */
+    leak_id?: string;
     location: string;
     remediation: string;
     risk: "high" | "medium" | "low" | "info";
@@ -5393,6 +5399,11 @@ export interface ReportSection {
     incomplete?: boolean;
     /** Needs is the permission the caller lacks, when not_permitted. */
     needs?: string;
+    /**
+     * NoteTexts are the notes by code, for other languages: as many, or
+     * none in reports of older servers. Null is a note of the collector.
+     */
+    note_texts?: Sentence[][];
     /** Notes say what is missing and why. */
     notes?: string[];
     /** Old: that was more than 48 hours ago. */

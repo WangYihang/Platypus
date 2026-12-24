@@ -1,3 +1,5 @@
+import type { Language } from "@/i18n";
+
 import { authFetch, authJSON } from "../auth";
 
 import { type PageOf, pagePath } from "./paging";
@@ -14,7 +16,10 @@ export type HostReport = api.HostReportRow;
 
 export type HostReportsPage = PageOf<api.HostReportsPage, "reports">;
 
-export type ReportFormat = "html" | "json";
+/** The formats of a report's file, the usual one first. */
+export const REPORT_FORMATS = ["pdf", "html", "json"] as const;
+
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
 
 function base(pid: string, hid: string) {
     return `/api/v1/projects/${pid}/hosts/${hid}`;
@@ -41,13 +46,13 @@ export async function listHostReports(pid: string, hid: string, cursor?: string)
     return { ...page, items: reports };
 }
 
-function readReport(pid: string, hid: string, id: string, query: string): Promise<Response> {
-    return authFetch(`${base(pid, hid)}/reports/${id}?${query}`);
+function readReport(pid: string, hid: string, id: string, query: Record<string, string>): Promise<Response> {
+    return authFetch(`${base(pid, hid)}/reports/${id}?${new URLSearchParams(query).toString()}`);
 }
 
 /** The report as a page of its own, to look at. */
-export async function getHostReportPage(pid: string, hid: string, id: string): Promise<string> {
-    return (await readReport(pid, hid, id, "format=html")).text();
+export async function getHostReportPage(pid: string, hid: string, id: string, lang: Language): Promise<string> {
+    return (await readReport(pid, hid, id, { format: "html", lang })).text();
 }
 
 /** The report as a file. */
@@ -56,8 +61,9 @@ export async function downloadHostReport(
     hid: string,
     id: string,
     format: ReportFormat,
+    lang: Language,
 ): Promise<{ blob: Blob; filename: string }> {
-    const r = await readReport(pid, hid, id, `format=${format}&download=true`);
+    const r = await readReport(pid, hid, id, { format, lang, download: "true" });
     const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1];
     return { blob: await r.blob(), filename: name ?? `report.${format}` };
 }

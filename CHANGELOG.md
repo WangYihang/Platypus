@@ -3,6 +3,22 @@
 Notable, breaking, or operator-facing changes.  Grouped by sprint
 phase tag (e.g. M0, I3a) so commits are easy to locate.
 
+## v2.1.0
+
+### Added
+
+- (reports) **A host report is a PDF** (#641): *Download PDF* is the first
+  button of a report and is in the list too. It has contents, page numbers and
+  bookmarks, and its text can be searched. HTML and JSON stay. In the API it is
+  `format=pdf`; without `format` the answer is still HTML. The server program
+  grows by 2.6 MB, for the font.
+- (reports) **Reports are in the language of the reader**, English or Chinese:
+  the page, the PDF and the HTML, and the sections in the list. In the API it
+  is `lang=zh-CN`. Notes and most findings of older reports stay English.
+- (mcp) AI clients can list the reports on a host and get one as a PDF, with
+  `list_host_reports` and `get_host_report`. Sections with commands or values
+  are left out unless the server runs with `--mcp-allow-secret-values`.
+
 ## v2.0.0-rc.3 (2026-12-24)
 
 ### Added

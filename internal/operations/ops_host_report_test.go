@@ -334,7 +334,7 @@ func TestHostReportCutsLists(t *testing.T) {
 	if v := r.Packages.Items[0].Value; len(v) > MaxInventoryTextBytes+20 || !strings.HasSuffix(v, "[cut]") {
 		t.Errorf("a long value has %d bytes", len(v))
 	}
-	if !strings.Contains(asJSON(r.Sections), "1 kernel threads are not listed") || !strings.Contains(asJSON(r.Sections), "only 5005 of 9000 packages were read") {
+	if !strings.Contains(asJSON(r.Sections), "1 kernel threads are not listed") || !strings.Contains(asJSON(r.Sections), "Only 5005 of 9000 were read from the host.") {
 		t.Errorf("sections: %s", asJSON(r.Sections))
 	}
 }

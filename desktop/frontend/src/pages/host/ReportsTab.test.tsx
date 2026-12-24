@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -13,10 +13,12 @@ vi.mock("@/lib/api", async (importOriginal) => ({
 vi.mock("@/lib/saveBlob", () => ({ saveBlob: vi.fn() }));
 
 import { type HostReport, deleteHostReport, downloadHostReport, getHostReportPage, listHostReports } from "@/lib/api";
+import { setLanguage } from "@/i18n";
 import { nth } from "@/lib/list";
 import { saveBlob } from "@/lib/saveBlob";
 import ReportsTab from "./ReportsTab";
 
+const blob = new Blob(["x"]);
 const report = (id: string, more: Partial<HostReport> = {}): HostReport => ({
     id,
     host_id: "h1",
@@ -26,6 +28,7 @@ const report = (id: string, more: Partial<HostReport> = {}): HostReport => ({
     commands: false,
     values: false,
     sections: ["Alerts", "SSH"],
+    section_ids: ["alerts", "ssh"],
     size_bytes: 2048,
     can_delete: false,
     ...more,
@@ -41,8 +44,12 @@ function open(url = "/") {
     );
 }
 
+const names = () => screen.getAllByRole("button", { name: /^(Download|下载) / }).map((b) => b.getAttribute("aria-label") ?? b.textContent?.trim());
+
+afterEach(() => setLanguage("en-US"));
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(downloadHostReport).mockResolvedValue({ blob, filename: "report-web.pdf" });
     vi.mocked(listHostReports).mockResolvedValue({
         items: [report("r1", { commands: true, values: true, can_delete: true }), report("r2")],
         total: 2,
@@ -66,12 +73,30 @@ describe("ReportsTab", () => {
         const frame = await screen.findByTitle("Report");
         expect(frame.getAttribute("sandbox")).toBe("");
         expect(frame.getAttribute("srcdoc")).toBe("<p>the report</p>");
-        expect(getHostReportPage).toHaveBeenCalledWith("p1", "h1", "r2");
-        const blob = new Blob(["x"]);
-        vi.mocked(downloadHostReport).mockResolvedValue({ blob, filename: "report-web.json" });
+        expect(getHostReportPage).toHaveBeenCalledWith("p1", "h1", "r2", "en-US");
+        expect(names()).toEqual(["Download PDF", "Download HTML", "Download JSON"]);
         fireEvent.click(screen.getByRole("button", { name: "Download JSON" }));
-        await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(blob, "report-web.json"));
-        expect(downloadHostReport).toHaveBeenCalledWith("p1", "h1", "r2", "json");
+        await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(blob, "report-web.pdf"));
+        expect(downloadHostReport).toHaveBeenCalledWith("p1", "h1", "r2", "json", "en-US");
+    });
+
+    it("gives the PDF of a report from the list", async () => {
+        open();
+        await screen.findByText("author-r1");
+        fireEvent.click(nth(screen.getAllByRole("button", { name: "Download PDF" }), 1));
+        await waitFor(() => expect(saveBlob).toHaveBeenCalledWith(blob, "report-web.pdf"));
+        expect(downloadHostReport).toHaveBeenCalledWith("p1", "h1", "r2", "pdf", "en-US");
+    });
+
+    it("has the list, the report and its files in the user's language", async () => {
+        await setLanguage("zh-CN");
+        open();
+        await screen.findByText("告警，SSH；包含命令和环境变量的值");
+        fireEvent.click(nth(screen.getAllByRole("button", { name: "打开" }), 1));
+        await screen.findByTitle("报告");
+        expect(getHostReportPage).toHaveBeenCalledWith("p1", "h1", "r2", "zh-CN");
+        fireEvent.click(screen.getByRole("button", { name: "下载 PDF" }));
+        await waitFor(() => expect(downloadHostReport).toHaveBeenCalledWith("p1", "h1", "r2", "pdf", "zh-CN"));
     });
 
     it("deletes a report the user may delete, after asking", async () => {
