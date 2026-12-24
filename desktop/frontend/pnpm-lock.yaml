@@ -37,6 +37,12 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
+      '@devolutions/iron-remote-desktop':
+        specifier: 0.12.1
+        version: 0.12.1
+      '@devolutions/iron-remote-desktop-rdp':
+        specifier: 0.9.0
+        version: 0.9.0
       '@dnd-kit/core':
         specifier: ^6.3.1
         version: 6.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -49,6 +55,9 @@ importers:
       '@hookform/resolvers':
         specifier: ^7.0.24
         version: 7.0.24(@standard-schema/spec@1.1.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
+      '@novnc/novnc':
+        specifier: 1.7.0
+        version: 1.7.0
       '@radix-ui/react-slot':
         specifier: ^1.5.4
         version: 1.5.4(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -316,6 +325,12 @@ packages:
     resolution: {integrity: sha512-gdkFe/Z4KU1q8Y5S3GYScXGcOnO56dgWwIs5+97Ij1VIKISItOIUlCXUq4VLbdnRclF+SSQ49sLsn3KeV111AA==}
     engines: {node: '>=20.19.0'}
 
+  '@devolutions/iron-remote-desktop-rdp@0.9.0':
+    resolution: {integrity: sha512-m2yf+acRpUgat8JIkHpH9BRfKhdoxJPhti4JsT1S87JOUJBl0dLTbPpOgDgCy5zY5eBDLE+gZwAUAOvfbZwLbQ==}
+
+  '@devolutions/iron-remote-desktop@0.12.1':
+    resolution: {integrity: sha512-GH/OZDLjUiqC0PSCiv1j2iPQsa/vvkGwVMcyr1NI3KDydLS9j53Ssyvq85zc/FBxt69t3487UojOXR4fEurgPw==}
+
   '@dnd-kit/accessibility@3.1.1':
     resolution: {integrity: sha512-2P+YgaXF+gRsIihwwY1gCsQSYnu9Zyj2py8kY5fFvUM1qm2WA2u639R6YNVfU4GWr+ZM5mqEsfHZZLoRONbemw==}
     peerDependencies:
@@ -567,6 +582,9 @@ packages:
   '@napi-rs/canvas@1.2.1':
     resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
     engines: {node: '>= 10'}
+
+  '@novnc/novnc@1.7.0':
+    resolution: {integrity: sha512-ucEJOx4T2avIRCleodk7YobZj5O2Ga2AeLfQ69A/yjG9HHba2+PDgwSkN3FttrmG+70ZGx21sElNFouK13RzyA==}
 
   '@oxc-project/types@0.162.0':
     resolution: {integrity: sha512-SVukuGasuFVkkizEZzNKauDslMfxkN7zxH/62XF81EBwOutSbuiR+ZfhUNB5ub3qPou2Wdr0Pho2Q5fGal2hLQ==}
@@ -3590,6 +3608,10 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.3': {}
 
+  '@devolutions/iron-remote-desktop-rdp@0.9.0': {}
+
+  '@devolutions/iron-remote-desktop@0.12.1': {}
+
   '@dnd-kit/accessibility@3.1.1(react@19.3.1)':
     dependencies:
       react: 19.3.1
@@ -3768,6 +3790,8 @@ snapshots:
       '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
       '@napi-rs/canvas-win32-x64-msvc': 1.2.1
     optional: true
+
+  '@novnc/novnc@1.7.0': {}
 
   '@oxc-project/types@0.162.0': {}
 

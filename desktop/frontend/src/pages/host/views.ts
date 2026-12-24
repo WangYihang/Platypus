@@ -182,6 +182,7 @@ const TABLE = [
     },
     { key: "neighbours", group: "security", plugins: { linux: [] } },
     { key: "network", group: "security", plugins: onEachOS("net"), live: true },
+    { key: "desktop", group: "overview", plugins: [], live: true, needs: "hosts:exec" }, // PROTOTYPE (#645)
     { key: "reachability", group: "security", plugins: [], needs: "hosts:exec" },
     { key: "port-forwarding", group: "security", plugins: [], needs: "tunnels:open" },
     { key: "firewall", group: "security", plugins: onEachOS("firewall"), live: true },

@@ -193,6 +193,7 @@
         "neighbours": "Neighbours",
         "network": "Network",
         "reachability": "Reachability",
+        "desktop": "Remote desktop",
         "port-forwarding": "Port forwarding",
         "firewall": "Firewall",
         "file-caps": "File capabilities",

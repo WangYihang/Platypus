@@ -41,6 +41,7 @@ import { withTexts } from "@/i18n";
 // The only view with charts, whose library is as large as all the others.
 const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "pluginReport"));
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
+const DesktopTab = lazyPart(() => import("../DesktopTab")); // PROTOTYPE (#645)
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
 // A large view that few open: not part of every page of a host.
@@ -87,6 +88,7 @@ export const HOST_VIEW_COMPONENTS: Record<HostViewKey, ComponentType<PluginUIPro
     mounts: Mounts,
     reachability: ReachabilityView,
     "port-forwarding": PortForwardingTab,
+    desktop: DesktopTab,
     environment: EnvActivity,
     security: SecurityTab,
     ssh: SSHView,
