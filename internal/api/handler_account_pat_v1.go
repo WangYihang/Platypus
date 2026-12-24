@@ -103,7 +103,7 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 		TokenID:        p.TokenID,
 		Name:           p.Name,
 		Description:    p.Description,
-		Scopes:         p.Scopes,
+		Scopes:         orEmpty(p.Scopes), // an old token may have none
 		ScopesEnforced: p.ScopesEnforced,
 		AllProjects:    p.Projects.All,
 		Projects:       p.ProjectSlugs,

@@ -160,6 +160,18 @@ func TestBrokenDocuments(t *testing.T) {
 	}
 }
 
+// The page of the tokens reads the scopes as a list, also those of an old
+// token without any.
+func TestTokenWithoutScopesInTheList(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	s.token(t, s.root.ID, "hosts:read")
+	must(t, discard(s.db.ExecContext(t.Context(), `UPDATE auth_tokens SET scopes = '', scopes_enforced = 0 WHERE kind = 'pat'`)))
+	if w := s.do(http.MethodGet, "/api/v1/account/pat", root, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"scopes":[]`) {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
+
 // PATCH takes single fields; a document there would lose what it limits.
 func TestPatchTakesNoDocument(t *testing.T) {
 	s := newAccessServer(t)
