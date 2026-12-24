@@ -203,7 +203,7 @@ In `internal`, besides `agent`:
   `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
   `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
   packages have a known vulnerability
-- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),

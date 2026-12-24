@@ -28,6 +28,8 @@ type ListBulkTasksRequest struct {
 	// Active, a boolean as the query string gives it, lists unfinished
 	// tasks only.
 	Active string
+	// Script lists the runs of this script only.
+	Script string
 	ListPage
 }
 
@@ -38,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade"`
+	Kind      string `json:"kind" enums:"exec,connect_check,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -52,6 +54,12 @@ type BulkTaskView struct {
 	Codes          map[string]int `json:"codes,omitempty"`
 	Selector       string         `json:"selector,omitempty"`
 	MaxConcurrency int            `json:"max_concurrency"`
+	// StopAfter: once that many hosts failed or are unknown, the queued ones
+	// are cancelled with the code stopped. Absent: never.
+	StopAfter int `json:"stop_after,omitempty"`
+	// ScriptID is the script it runs, Scheduled whether its schedule began it.
+	ScriptID  string `json:"script_id,omitempty"`
+	Scheduled bool   `json:"scheduled,omitempty"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf       string `json:"retry_of,omitempty"`
 	CreatedBy     string `json:"created_by"`
@@ -61,13 +69,15 @@ type BulkTaskView struct {
 	CancelledBy   string `json:"cancelled_by,omitempty"`
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
-	// command: command, args, cwd, timeout_ms and env_names (the names
+	// command: command, args, cwd, timeout_ms, interpreter (of a script,
+	// whose text is the command) and env_names (the names
 	// of its environment variables; their values are not kept). For a
 	// connection check: address, port and tls. For an
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
-	// confirm_scope_change and scope_digest.
+	// confirm_scope_change and scope_digest. For package updates:
+	// security_only, and for an install check_id and restart.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -143,6 +153,9 @@ type BulkTaskHostView struct {
 	// (needs_approval) or what the agent lacks (incompatible). Absent
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitempty"`
+	// Packages is what a check for package updates found on the host, or an
+	// install did. The packages themselves and the log are on a single host only.
+	Packages *PackageUpdates `json:"packages,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -187,7 +200,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	if err != nil {
 		return nil, err
 	}
-	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, PageOpts: page}
+	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, ScriptID: req.Script, PageOpts: page}
 	if req.Active != "" {
 		if f.Active, err = strconv.ParseBool(req.Active); err != nil {
 			return nil, Errorf(apierror.CodeInvalidArgument, "active must be true or false")
@@ -241,7 +254,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	v := BulkTaskView{
 		ID: t.ID, ProjectID: t.ProjectID, Kind: t.Kind, Title: t.Title, State: bulkTaskRunning,
 		Hosts: t.Hosts(), Counts: map[string]int{}, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency,
-		RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
+		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	for _, state := range storage.BulkStates {
@@ -313,7 +326,11 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 	}
 	out := &BulkTaskHostsPage{Hosts: make([]BulkTaskHostView, len(hosts)), NextCursor: next}
 	for i, h := range hosts {
-		out.Hosts[i] = bulkTaskHostView(t.Kind, h)
+		v := bulkTaskHostView(t.Kind, h)
+		if v.Packages != nil {
+			v.Packages.Changes, v.Packages.Log = nil, ""
+		}
+		out.Hosts[i] = v
 	}
 	return out, nil
 }
@@ -353,6 +370,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Upgrade = upgradeOutcomeOf(h)
 	case bulkKindPluginInstall, bulkKindPluginUpgrade:
 		v.Plugin = pluginResultOf(h)
+	case bulkKindPackageCheck, bulkKindPackageInstall:
+		v.Packages = packageUpdatesOf(h)
 	}
 	return v
 }
@@ -441,22 +460,27 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 		return nil, err
 	}
 	c.setMeta("agents", len(agents))
-	var next *BulkTaskView
-	switch {
-	case plugin:
-		next, err = s.retryPluginTask(ctx, c.Caller, t, agents, req.ScopeApproval)
-	case t.Kind == bulkKindAgentUpgrade:
-		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
-	case t.Kind == bulkKindConnect:
-		next, err = s.retryBulkConnect(ctx, c.Caller, t, agents)
-	default:
-		next, err = s.retryBulkExec(ctx, c.Caller, t, agents)
-	}
+	next, err := s.retryOnAgents(ctx, c.Caller, t, agents, req.ScopeApproval)
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("task_id", next.ID)
 	return next, nil
+}
+
+func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string, approval ScopeApproval) (*BulkTaskView, error) {
+	switch t.Kind {
+	case bulkKindPluginInstall, bulkKindPluginUpgrade:
+		return s.retryPluginTask(ctx, caller, t, agents, approval)
+	case bulkKindPackageCheck, bulkKindPackageInstall:
+		return s.retryPackageTask(ctx, caller, t, agents)
+	case bulkKindAgentUpgrade:
+		return s.retryUpgradeBatch(ctx, caller, t, agents)
+	case bulkKindConnect:
+		return s.retryBulkConnect(ctx, caller, t, agents)
+	default:
+		return s.retryBulkExec(ctx, caller, t, agents)
+	}
 }
 
 // bulkAgents lists the agents of f's hosts of t that are still in its
@@ -496,7 +520,7 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
 		Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector,
 		Command: cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
-		Async: true, RetryOf: t.ID,
+		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID}, script: cmd.again(t),
 	})
 	if err != nil {
 		return nil, err

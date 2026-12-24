@@ -47,20 +47,7 @@
         "no_longer_known": "变为未知",
         "first": "首次检查"
     },
-    "weekday": {
-        "monday": "周一",
-        "tuesday": "周二",
-        "wednesday": "周三",
-        "thursday": "周四",
-        "friday": "周五",
-        "saturday": "周六",
-        "sunday": "周日",
-        "week": "周"
-    },
     "schedule": {
-        "byHand": "只手动运行",
-        "daily": "每天 {{at}}（{{zone}}）",
-        "weekly": "每{{weekday}} {{at}}（{{zone}}）",
         "itself": "定时计划"
     },
     "run": {
@@ -174,14 +161,6 @@
         "exceptHint": "用于不要求通过的主机。",
         "onlyNew": "只在有新增未通过时通知渠道",
         "onlyNewHint": "对在“告警 → 渠道”里打开了“巡检结束”的渠道有效。",
-        "byHand": "只手动运行",
-        "everyDay": "每天",
-        "everyWeek": "每周",
-        "runIt": "运行方式",
-        "scheduleLost": "原来的日期和时间不会保留，以后要定时运行需要重新设置。",
-        "on": "星期",
-        "at": "时间",
-        "zone": "时区",
         "checksHint": "低于所选严重程度的安全问题只算警告。主机的数据超过允许的时间时，结果是未知。",
         "severityOf": "{{check}}：未通过的最低严重程度",
         "percentOf": "{{check}}：百分比",

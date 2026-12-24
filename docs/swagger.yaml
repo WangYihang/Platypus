@@ -86,7 +86,8 @@ definitions:
       hosts:
         description: |-
           Hosts is how many hosts these are on, HostsInScope how many the rule
-          covers.
+          covers. Both are 0 for script_failed, which is about no host: Found
+          counts the scripts that are not well now.
         type: integer
       hosts_checked:
         type: integer
@@ -2868,6 +2869,7 @@ definitions:
         - item_new
         - file_changed
         - machine_changed
+        - script_failed
         type: string
       last_alert_at_ms:
         description: |-
@@ -2964,6 +2966,7 @@ definitions:
       detail:
         type: string
       host_id:
+        description: HostID is empty for an alert about no host (script_failed).
         type: string
       hostname:
         description: The host's name when the alert opened.
@@ -2987,6 +2990,7 @@ definitions:
         - item_new
         - file_changed
         - machine_changed
+        - script_failed
         type: string
       last_seen_at_ms:
         type: integer
@@ -3005,6 +3009,9 @@ definitions:
         type: string
       rule_name:
         description: RuleName and Hostname are the names when the alert opened.
+        type: string
+      script_id:
+        description: ScriptID is the script that an alert script_failed is about.
         type: string
       severity:
         enum:
@@ -4105,6 +4112,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -4179,6 +4192,8 @@ definitions:
         - agent_upgrade
         - plugin_install
         - plugin_upgrade
+        - package_check
+        - package_install
         type: string
       max_concurrency:
         type: integer
@@ -4187,16 +4202,24 @@ definitions:
       request:
         description: |-
           Request is what was asked for, on a single task only. For a
-          command: command, args, cwd, timeout_ms and env_names (the names
+          command: command, args, cwd, timeout_ms, interpreter (of a script,
+          whose text is the command) and env_names (the names
           of its environment variables; their values are not kept). For a
           connection check: address, port and tls. For an
           agent upgrade: target_version and channel. For a plugin install or
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
-          confirm_scope_change and scope_digest.
+          confirm_scope_change and scope_digest. For package updates:
+          security_only, and for an install check_id and restart.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
+        type: string
+      scheduled:
+        type: boolean
+      script_id:
+        description: ScriptID is the script it runs, Scheduled whether its schedule
+          began it.
         type: string
       selector:
         type: string
@@ -4206,6 +4229,11 @@ definitions:
         - running
         - finished
         type: string
+      stop_after:
+        description: |-
+          StopAfter: once that many hosts failed or are unknown, the queued ones
+          are cancelled with the code stopped. Absent: never.
+        type: integer
       title:
         description: Title says in one line what the task does.
         type: string
@@ -4640,6 +4668,13 @@ definitions:
     - deleted
     type: object
   github_com_WangYihang_Platypus_internal_operations.DeletedInspection:
+    properties:
+      deleted:
+        type: boolean
+    required:
+    - deleted
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.DeletedScript:
     properties:
       deleted:
         type: boolean
@@ -6763,7 +6798,7 @@ definitions:
         type: boolean
       schedule:
         allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: Schedule is {} to run it only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
@@ -7132,7 +7167,7 @@ definitions:
         type: string
       schedule:
         allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule'
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
         description: Schedule and NextRunAtMs are absent when it runs only by hand.
       scope:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
@@ -7735,6 +7770,17 @@ definitions:
     - at
     - count
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageChange:
+    properties:
+      from:
+        type: string
+      name:
+        type: string
+      to:
+        type: string
+    required:
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PackageFileCheck:
     properties:
       changed_total:
@@ -7750,6 +7796,75 @@ definitions:
     - checked_at_unix
     - manager
     - not_read
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageUpdates:
+    properties:
+      added:
+        type: integer
+      changes:
+        description: Changes are the packages, on a single host only.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange'
+        type: array
+      held:
+        description: Held are packages held back on the host, which are left as they
+          are.
+        items:
+          type: string
+        type: array
+      kept_files:
+        description: |-
+          KeptFiles are configuration files that were changed on the host and
+          stayed; the package's own version is beside each.
+        items:
+          type: string
+        type: array
+      lists_failed:
+        description: 'ListsFailed: a repository did not answer, so updates may be
+          missing.'
+        type: boolean
+      log:
+        description: Log is the end of what the package manager wrote, on a single
+          host only.
+        type: string
+      manager:
+        description: Manager is the package manager of the host.
+        enum:
+        - apt
+        - dnf
+        type: string
+      phase:
+        description: Phase is what the host does now; absent once it is done.
+        enum:
+        - starting
+        - refreshing
+        - waiting
+        - checking
+        - installing
+        - collecting
+        - restarting
+        type: string
+      removed:
+        type: integer
+      restart:
+        description: Restart says whether the host needs one after an install, or
+          had it.
+        enum:
+        - needed
+        - not_needed
+        - not_known
+        - done
+        type: string
+      run:
+        description: Run names the run on the host, for a retry to find it again.
+        type: string
+      updated:
+        description: Updated, Added and Removed count the packages in Changes.
+        type: integer
+    required:
+    - added
+    - removed
+    - updated
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -9188,6 +9303,134 @@ definitions:
     - to_key_id
     - to_version
     - widens
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptFields:
+    properties:
+      interpreter:
+        description: |-
+          Interpreter runs it: sh, bash and python3 on all but Windows,
+          powershell on Windows. Default: bash.
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      name:
+        type: string
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: Schedule is {} to run it only by hand.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      text:
+        description: Text is at most 64 KiB, for powershell 12000 characters.
+        type: string
+      timeout_sec:
+        description: 'TimeoutSec is for each host. Default: 300, at most 3600.'
+        type: integer
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptHosts:
+    properties:
+      hosts:
+        type: integer
+      left_out:
+        type: integer
+    required:
+    - hosts
+    - left_out
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptView:
+    properties:
+      created_at_ms:
+        type: integer
+      id:
+        type: string
+      interpreter:
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      last_run:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        description: LastRun is absent before the first.
+      name:
+        type: string
+      next_run_at_ms:
+        type: integer
+      project_id:
+        type: string
+      revision:
+        description: Revision goes up with every save; a change names the one it is
+          made on.
+        type: integer
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: |-
+          Schedule is absent when it runs only by hand. It runs with the right of
+          who saved the script last.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      skipped:
+        description: |-
+          Skipped is why the latest run, due at SkippedAtMs, was left out:
+          overlap (the one before had unfinished hosts), late (the server was
+          down), no_hosts or error. Absent when it was not.
+        enum:
+        - overlap
+        - late
+        - no_hosts
+        - error
+        type: string
+      skipped_at_ms:
+        type: integer
+      stopped_at_ms:
+        description: |-
+          StoppedAtMs is when the schedule turned itself off, because who saved
+          the script last may no longer run commands. Saving it starts it again.
+        type: integer
+      text:
+        description: Text is on a single script only.
+        type: string
+      timeout_sec:
+        type: integer
+      unreadable:
+        description: 'Unreadable: the server''s key has changed and cannot open the
+          text.'
+        type: boolean
+      updated_at_ms:
+        type: integer
+      updated_by:
+        type: string
+      updated_by_name:
+        type: string
+    required:
+    - created_at_ms
+    - id
+    - interpreter
+    - name
+    - project_id
+    - revision
+    - scope
+    - timeout_sec
+    - updated_at_ms
+    - updated_by
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ScriptsPage:
+    properties:
+      next_cursor:
+        type: string
+      scripts:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        type: array
+    required:
+    - scripts
     type: object
   github_com_WangYihang_Platypus_internal_operations.SecondFactorCount:
     properties:
@@ -10735,31 +10978,6 @@ definitions:
     - id
     - title
     type: object
-  github_com_WangYihang_Platypus_internal_storage.InspectionSchedule:
-    properties:
-      at:
-        description: At is a time of the day, such as 03:00, in TimeZone.
-        type: string
-      every:
-        enum:
-        - day
-        - week
-        type: string
-      time_zone:
-        description: TimeZone is a name of the IANA database, such as Europe/Berlin.
-        type: string
-      weekday:
-        description: Weekday is for every week.
-        enum:
-        - monday
-        - tuesday
-        - wednesday
-        - thursday
-        - friday
-        - saturday
-        - sunday
-        type: string
-    type: object
   github_com_WangYihang_Platypus_internal_storage.MachineAddress:
     properties:
       address:
@@ -10835,6 +11053,31 @@ definitions:
     required:
     - known
     - name
+    type: object
+  github_com_WangYihang_Platypus_internal_storage.Schedule:
+    properties:
+      at:
+        description: At is a time of the day, such as 03:00, in TimeZone.
+        type: string
+      every:
+        enum:
+        - day
+        - week
+        type: string
+      time_zone:
+        description: TimeZone is a name of the IANA database, such as Europe/Berlin.
+        type: string
+      weekday:
+        description: Weekday is for every week.
+        enum:
+        - monday
+        - tuesday
+        - wednesday
+        - thursday
+        - friday
+        - saturday
+        - sunday
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_storage.SessionEvent:
     properties:
@@ -11000,6 +11243,7 @@ definitions:
         - item_new
         - file_changed
         - machine_changed
+        - script_failed
         type: string
       name:
         type: string
@@ -11042,6 +11286,7 @@ definitions:
         - item_new
         - file_changed
         - machine_changed
+        - script_failed
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -11294,6 +11539,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -11412,6 +11663,42 @@ definitions:
     - every
     - method
     - plugin_id
+    type: object
+  internal_api.PackageCheck:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      security_only:
+        description: SecurityOnly leaves out every update that is not for security.
+        type: boolean
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+    required:
+    - agent_ids
+    type: object
+  internal_api.PackageInstall:
+    properties:
+      agent_ids:
+        description: |-
+          AgentIDs are the hosts of the check to install on. Default: all with
+          updates.
+        items:
+          type: string
+        type: array
+      check_id:
+        description: CheckID is the bulk task of the check, which ended less than
+          a day ago.
+        type: string
+      restart:
+        description: Restart restarts a host that needs it after the install.
+        type: boolean
+    required:
+    - check_id
     type: object
   internal_api.RestFileEntry:
     properties:
@@ -11561,6 +11848,53 @@ definitions:
     - plugin_id
     - project_id
     - request
+    type: object
+  internal_api.ScriptChange:
+    properties:
+      interpreter:
+        description: |-
+          Interpreter runs it: sh, bash and python3 on all but Windows,
+          powershell on Windows. Default: bash.
+        enum:
+        - sh
+        - bash
+        - python3
+        - powershell
+        type: string
+      name:
+        type: string
+      revision:
+        description: |-
+          Revision is that of the script the change was made on. When it is not
+          the present one, nothing is changed.
+        type: integer
+      schedule:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule'
+        description: Schedule is {} to run it only by hand.
+      scope:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope'
+      text:
+        description: Text is at most 64 KiB, for powershell 12000 characters.
+        type: string
+      timeout_sec:
+        description: 'TimeoutSec is for each host. Default: 300, at most 3600.'
+        type: integer
+    required:
+    - revision
+    type: object
+  internal_api.ScriptRun:
+    properties:
+      agent_ids:
+        description: |-
+          AgentIDs are the hosts to run it on, at most 500. Default: the hosts
+          of the script.
+        items:
+          type: string
+        type: array
+      revision:
+        description: Revision, when given, is the only one to run.
+        type: integer
     type: object
   internal_api.StartResumableJobRequest:
     properties:
@@ -21211,7 +21545,7 @@ paths:
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
           finding_new, login_failures, host_offline, host_indirect, usage_high, host_health,
           service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed,
-          machine_changed'
+          machine_changed, script_failed'
         in: query
         name: kind
         type: string
@@ -21379,8 +21713,8 @@ paths:
     get:
       description: |-
         Newest first. Lists only the kinds of task the caller may run
-        (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-        plugin_upgrade plugins:manage); others are left out.
+        (exec, package_check and package_install need hosts:exec, agent_upgrade
+        hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
       operationId: bulk_task_list
       parameters:
       - description: Project ID
@@ -21389,7 +21723,7 @@ paths:
         required: true
         type: string
       - description: 'only these kinds, separated by commas: exec, connect_check,
-          agent_upgrade, plugin_install, plugin_upgrade'
+          agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install'
         in: query
         name: kind
         type: string
@@ -21397,6 +21731,10 @@ paths:
         in: query
         name: active
         type: boolean
+      - description: only the runs of this script
+        in: query
+        name: script_id
+        type: string
       - description: page size (default 50, max 200)
         in: query
         name: limit
@@ -21433,7 +21771,7 @@ paths:
     get:
       description: |-
         With its counts per host state and code, and what was asked for: for a
-        command, the command, args, cwd, timeout_ms and the names of its
+        command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
         environment variables (never their values); for an agent upgrade, the
         target; for a plugin, its version, digest, grant and approval.
       operationId: bulk_task_get
@@ -29950,6 +30288,104 @@ paths:
       summary: Say that a machine is expected
       tags:
       - inventory
+  /api/v1/projects/{pid}/package_updates/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Refreshes the package lists of each host and says what an update would change;
+        it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
+        answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+      operationId: package_updates_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: hosts and which updates
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageCheck'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check for package updates
+      tags:
+      - package-updates
+  /api/v1/projects/{pid}/package_updates/install:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        On the hosts where the check found updates: 5 at a time, and none is begun after
+        one failed. Each host works out again what to install, by the rule of the check, and
+        its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+      operationId: package_updates_install
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: the check, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageInstall'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, or a host without updates in the check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the check still runs, is older than a day, or found nothing
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Install package updates
+      tags:
+      - package-updates
   /api/v1/projects/{pid}/pat-tokens:
     get:
       description: Newest first, without the tokens themselves. Needs hosts:enroll.
@@ -31044,6 +31480,325 @@ paths:
       summary: List the roles a member can have
       tags:
       - projects
+  /api/v1/projects/{pid}/script_hosts:
+    get:
+      description: |-
+        Those in scope now that have the interpreter's system, and the others, which a
+        run leaves out. Needs hosts:exec.
+      operationId: script_hosts
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: sh, bash, python3 or powershell
+        in: query
+        name: interpreter
+        required: true
+        type: string
+      - description: only hosts with this tag
+        in: query
+        name: tag
+        type: string
+      - description: only hosts without this tag
+        in: query
+        name: not_tag
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptHosts'
+        "400":
+          description: bad interpreter or tag
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Count the hosts of a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts:
+    get:
+      description: The oldest first, each with its latest run, without their text.
+        Needs hosts:exec.
+      operationId: script_list
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptsPage'
+        "400":
+          description: bad limit or cursor
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List scripts
+      tags:
+      - scripts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        With a schedule it also runs by itself, with the right of who saved it last.
+        Needs hosts:exec.
+      operationId: script_create
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: name and text are required
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptFields'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "400":
+          description: bad name, text, interpreter, timeout, scope or schedule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has as many as it may
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Create a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts/{id}:
+    delete:
+      description: Its runs stay, and those under way go on. Needs hosts:exec.
+      operationId: script_delete
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedScript'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Delete a script
+      tags:
+      - scripts
+    get:
+      description: With its text and its latest run. Needs hosts:exec.
+      operationId: script_get
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a script
+      tags:
+      - scripts
+    patch:
+      consumes:
+      - application/json
+      description: |-
+        Absent fields stay; scope and schedule are replaced as a whole. From then on the
+        schedule runs with the right of the caller, whatever was changed, and starts again
+        if it had turned itself off. Runs under way keep the text they have. Needs hosts:exec.
+      operationId: script_update
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: revision, and what to change
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.ScriptChange'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView'
+        "400":
+          description: bad name, text, interpreter, timeout, scope or schedule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: somebody saved it meanwhile
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change a script
+      tags:
+      - scripts
+  /api/v1/projects/{pid}/scripts/{id}/run:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        On its own hosts, or on those named. Hosts of another system than the
+        interpreter's are left out. The answer is the bulk task that runs it, as the caller.
+        Needs hosts:exec.
+      operationId: script_run
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Script ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: where to run it
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.ScriptRun'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, too many hosts, or one that is not in the project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such script
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: somebody saved it meanwhile, or there is no host to run it
+            on
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Run a script
+      tags:
+      - scripts
   /api/v1/projects/{pid}/secrets:
     get:
       description: |-

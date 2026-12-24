@@ -24,6 +24,7 @@ export function useLiveBulkTasks(projectID: string | undefined): void {
                 if (!projectID || p?.project_id !== projectID) return;
                 void qc.invalidateQueries({ queryKey: qk.bulkTasks(projectID) });
                 void qc.invalidateQueries({ queryKey: qk.bulkTask(projectID, p.task_id) });
+                void qc.invalidateQueries({ queryKey: qk.scripts(projectID) });
                 // What a task changes elsewhere; read when it is next shown.
                 for (const queryKey of [qk.agentUpgradeSummary(projectID), qk.pluginUpdates(projectID)]) {
                     void qc.invalidateQueries({ queryKey, refetchType: "none" });

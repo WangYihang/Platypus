@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 
 import DataList from "@/components/DataList";
 import { Button } from "@/components/ui/button";
-import { hostHref } from "@/layout/nav";
+import { hostHref, scriptHref } from "@/layout/nav";
 import type { Alert } from "@/lib/api";
 import { inventoryLabel } from "@/lib/inventoryKinds";
 import { written } from "@/lib/nouns";
@@ -78,7 +78,12 @@ export default function AlertDetail({ alert: a, slug }: { alert: Alert; slug: st
             />
             <AlertDeliveries alertID={a.id} />
             <div className="flex flex-wrap gap-2">
-                <AroundLink slug={slug} hostID={a.host_id} at={a.opened_at_ms / 1000} failed={view?.key === "logins"} />
+                {a.script_id && (
+                    <Button asChild size="sm" variant="outline">
+                        <Link to={scriptHref(slug, a.script_id)}>{t("alerts:detail.openScript")}</Link>
+                    </Button>
+                )}
+                {a.host_id && <AroundLink slug={slug} hostID={a.host_id} at={a.opened_at_ms / 1000} failed={view?.key === "logins"} />}
                 {view && (
                     <Button asChild size="sm" variant="outline">
                         <Link to={hostHref(slug, a.host_id, view.key)}>{t("alerts:detail.openHost", { view: view.title })}</Link>

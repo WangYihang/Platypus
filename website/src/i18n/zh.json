@@ -136,15 +136,15 @@
     "date": "2026-12-24"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "1b848e920b3aaae0",
+    "hash": "4d4e90221da3b709",
     "date": "2026-12-24"
   },
   "docs/zh/alerts.md": {
-    "hash": "0d7164b978cc9507",
+    "hash": "af6bc51677a02047",
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "e87286cfd915dd76",
+    "hash": "78b7c716998ee1c7",
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
@@ -192,7 +192,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "22d6e60309ea739e",
+    "hash": "f983edc3d2b2abfd",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -220,7 +220,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "7e84df65e4e4fb22",
+    "hash": "296a228dd186ab05",
     "date": "2026-12-24"
   },
   "docs/zh/mcp.md": {
@@ -244,7 +244,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "1a97847456e8a808",
+    "hash": "7bb22ea980a19461",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -265,6 +265,10 @@
   },
   "docs/zh/port-forwarding.md": {
     "hash": "a4943ca604107a42",
+    "date": "2026-12-24"
+  },
+  "docs/zh/scripts.md": {
+    "hash": "2c67a2b5acb2702e",
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {

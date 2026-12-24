@@ -193,6 +193,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	inspection := &storage.Inspection{ProjectID: p.id, Name: "own inspection", Checks: []storage.InspectionCheck{{Check: "sudo", MaxAgeHours: 48, Severity: "medium"}}}
 	must(t, s.db.Inspections().Create(ctx, inspection, 20, s.root.ID, now))
 	o["inspections/:id"] = inspection.ID
+	script := &storage.Script{ProjectID: p.id, Name: "own script", Text: "true", Interpreter: "sh", TimeoutSec: 60, UpdatedBy: s.root.ID}
+	must(t, s.db.Scripts().Create(ctx, script, 100, now))
+	o["scripts/:id"] = script.ID
 	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID

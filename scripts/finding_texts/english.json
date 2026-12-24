@@ -1474,6 +1474,30 @@
         "rule_off": {
             "text": "The rule was turned off."
         },
+        "script_failed": {
+            "text": "{{name}} failed on {{failed}} of {{hosts}} hosts"
+        },
+        "script_failed_on": {
+            "text": "{{hosts}}"
+        },
+        "script_failed_on_more": {
+            "text": "{{hosts}} and {{count}} more"
+        },
+        "script_fine": {
+            "text": "The last run had no failures."
+        },
+        "script_runs_again": {
+            "text": "The schedule was started again."
+        },
+        "script_stopped": {
+            "text": "The schedule of {{name}} has stopped"
+        },
+        "script_stopped_why": {
+            "text": "Who saved the script last may no longer run commands. Save it to start the schedule again."
+        },
+        "script_unscheduled": {
+            "text": "The script no longer runs by itself."
+        },
         "severity": {
             "text": "{{severity}}"
         },

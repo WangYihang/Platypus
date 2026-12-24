@@ -47,20 +47,7 @@
         "no_longer_known": "No longer known",
         "first": "Not checked before"
     },
-    "weekday": {
-        "monday": "Monday",
-        "tuesday": "Tuesday",
-        "wednesday": "Wednesday",
-        "thursday": "Thursday",
-        "friday": "Friday",
-        "saturday": "Saturday",
-        "sunday": "Sunday",
-        "week": "Week"
-    },
     "schedule": {
-        "byHand": "By hand only",
-        "daily": "Every day at {{at}} ({{zone}})",
-        "weekly": "Every {{weekday}} at {{at}} ({{zone}})",
         "itself": "its schedule"
     },
     "run": {
@@ -179,14 +166,6 @@
         "exceptHint": "For hosts that need not pass.",
         "onlyNew": "Tell channels only when something newly fails",
         "onlyNewHint": "For channels that have “An inspection ends” turned on, under Alerts → Channels.",
-        "byHand": "Only by hand",
-        "everyDay": "Every day",
-        "everyWeek": "Every week",
-        "runIt": "Run it",
-        "scheduleLost": "Its day and time are not kept: to turn it on again, set them again.",
-        "on": "On",
-        "at": "At",
-        "zone": "Time zone",
         "checksHint": "Findings below the severity are only a warning. When the data about a host is older than you allow, its result is unknown.",
         "severityOf": "{{check}}: fails from severity",
         "percentOf": "{{check}}: percent",

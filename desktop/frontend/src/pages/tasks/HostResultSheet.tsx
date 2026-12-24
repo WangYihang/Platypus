@@ -15,6 +15,7 @@ import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
 import ConnectionResult from "./ConnectionResult";
+import PackageChanges from "./PackageChanges";
 import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
@@ -63,6 +64,7 @@ export default function HostResultSheet({
                             <DataList items={facts(kind, host)} />
                             {host.connection && <ConnectionResult check={host.connection} />}
                             {host.result && <Output result={host.result} errorsFirst={host.state === "failed"} />}
+                            {host.packages && <PackageChanges updates={host.packages} />}
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">

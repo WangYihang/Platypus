@@ -22,6 +22,8 @@ export type BulkTaskRequest = {
     command?: string;
     args?: string[];
     shell?: boolean;
+    /** Of a script, whose text is the command. */
+    interpreter?: string;
     cwd?: string;
     timeout_ms?: number;
     /** The environment variables; their values are not kept. */
@@ -36,6 +38,10 @@ export type BulkTaskRequest = {
     address?: string;
     port?: number;
     tls?: boolean;
+    /** Of package updates. */
+    security_only?: boolean;
+    restart?: boolean;
+    check_id?: string;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */
@@ -79,6 +85,8 @@ export interface BulkTaskQuery {
     kinds?: readonly string[];
     /** Unfinished tasks only. */
     active?: boolean;
+    /** Only the runs of this script. */
+    script?: string;
 }
 
 /** One page of a project's tasks, newest first. The server leaves out the
@@ -87,6 +95,7 @@ export async function listBulkTasks(pid: string, query: BulkTaskQuery = {}, curs
     const p = new URLSearchParams();
     if (query.kinds?.length) p.set("kind", query.kinds.join(","));
     if (query.active) p.set("active", "true");
+    if (query.script) p.set("script_id", query.script);
     const r = await authJSON<{ tasks: BulkTask[]; next_cursor?: string }>(
         pagePath(`${base(pid)}/bulk_tasks?${p}`, { cursor }),
     );

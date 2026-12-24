@@ -85,7 +85,7 @@ export default function AlertRuleDialog({
                     <OptionSelect
                         aria-label={t("alerts:rule.watchFor")}
                         value={kind}
-                        onChange={(k) => setDraft({ ...newDraft(k as AlertKind), scope, channels })}
+                        onChange={(k) => setDraft({ ...newDraft(k as AlertKind), scope: kindOf(k)?.noHost ? {} : scope, channels })}
                         options={alertKindOptions()}
                     />
                 </Field>
@@ -98,12 +98,14 @@ export default function AlertRuleDialog({
             {ownSeverity && (
                 <SeverityField label={t("alerts:rule.severity")} value={severity} onChange={(s) => set({ severity: s })} />
             )}
-            <ScopeFields
-                projectID={projectID}
-                scope={scope}
-                except={{ example: "alerts=off", hint: t("alerts:rule.exceptHint") }}
-                onChange={(s) => set({ scope: { ...scope, ...s } })}
-            />
+            {!kindOf(kind)?.noHost && (
+                <ScopeFields
+                    projectID={projectID}
+                    scope={scope}
+                    except={{ example: "alerts=off", hint: t("alerts:rule.exceptHint") }}
+                    onChange={(s) => set({ scope: { ...scope, ...s } })}
+                />
+            )}
             <ChannelFields projectID={projectID} chosen={channels} onChange={(w) => set({ channels: w })} />
             <Preview projectID={projectID} draft={draft} disabled={incomplete} />
         </FormDialog>

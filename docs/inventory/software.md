@@ -159,7 +159,7 @@ installed automatically, whether a restart is needed, and which repositories
 and keys the package manager trusts. It works with apt, dnf, yum, zypper,
 pacman and apk; for Windows see [below](#updates-of-windows).
 
-**Nothing is refreshed or installed, and nothing is contacted.** The numbers
+**The view refreshes and installs nothing, and contacts nothing**; to install, see [below](#installing-updates). The numbers
 are as old as the package lists of the host; the view says how old.
 
 What is not known shows as *Not known*, with the reason, never as zero:
@@ -188,6 +188,42 @@ without a severity.
 vulnerabilities](#known-vulnerabilities) by version; services that still use an old library; Snap, Flatpak,
 pip, npm and container images; whether the release still gets updates; revoked
 or expired keys.
+
+### Installing updates
+
+For Linux hosts with apt or dnf whose agent runs as root. It takes `hosts:exec`.
+
+1. Choose **Install updates…** on *Updates & trust* of a host, or for the hosts ticked in the list of
+   [hosts](../hosts.md#bulk-actions). Take security updates or all, and press **Check**.
+2. The check refreshes the package lists of each host and works out what would change. **It installs nothing.** Its
+   page shows how many packages change on each host; open a host for the names and versions.
+3. **Install…** installs on the hosts where the check found something, up to a day later. Each host works
+   the list out again, so an update that came out since is included. The result has what really changed.
+
+**5 hosts at a time are updated, and after one failure no further one is started.** Those already at work finish.
+
+| | |
+|---|---|
+| Restart | Only with **Restart a host if it needs that** ticked, and only a host that needs it. One that is not back within 10 minutes counts as failed. Without it, the result says that a restart is needed. Whether it is needed is not known in a container or where the inventory is switched off; such a host never restarts |
+| Configuration files | One that was changed on the host stays. The new version is beside it as `.dpkg-dist` or `.rpmnew`, and the result names the file |
+| Packages held back (`apt-mark hold`) | Stay as they are, and are named |
+| Another program installs packages, such as `unattended-upgrades` | apt waits 5 minutes for it, then the host fails as busy; dnf waits by itself |
+| Removing packages | Never with apt. With dnf, *All updates* may remove what an update replaces; the check shows it |
+| Services | Restart when their own package does that. Others may go on with an old library until they restart |
+
+**A lost connection does no harm.** The update runs on the host by itself, also while the agent restarts or is upgraded; the
+server asks for the result when the agent is back. If the server stops meanwhile, the host becomes *Unknown*:
+**Retry…** finds the same run again and starts no second one. If the host itself went down halfway, the host fails, and a retry
+repairs the packages first.
+
+Where the repositories do not say which updates are for security, only *All updates* works. The last run of a host is in
+`/var/lib/platypus-update`, with its whole log. The page shows the last 16 KiB.
+
+Installing was tried in containers, with and without systemd. The restart of a real or virtual machine was not: try it on one
+host first.
+
+**Not possible**: choosing single packages, a schedule (use `unattended-upgrades` or
+`dnf-automatic`), going back to the old version, and yum, zypper, pacman, apk and Windows.
 
 ### Updates of Windows
 

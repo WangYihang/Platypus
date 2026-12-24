@@ -297,7 +297,8 @@ A webhook sends each message as a `POST`:
 
 An alert may also have `detail`, and `resolved_at` and `resolved_reason`
 when it is over. A test has `"event": "test"` and no alerts. `total` can be
-larger than the list. The links use `--web-url`.
+larger than the list. The links use `--web-url`. An alert about a
+[script](scripts.md) (`script_failed`) is about no single host: `id` and `name` of its `host` are empty.
 
 ### Hosts
 

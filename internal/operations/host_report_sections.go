@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
@@ -237,7 +238,8 @@ func (b *reportBuild) alerts(sec *ReportSection) error {
 // hiddenAlertKinds says which kinds of alerts are missing when only kinds
 // may be seen.
 func (sec *ReportSection) hiddenAlertKinds(kinds []string) {
-	hidden := slices.DeleteFunc(alertKindNames(), func(k string) bool { return slices.Contains(kinds, k) })
+	// Those about no host are in no host's report.
+	hidden := slices.DeleteFunc(alertKindNames(), func(k string) bool { return slices.Contains(kinds, k) || alerts.KindOf(k).NoHost })
 	if len(hidden) > 0 {
 		sec.partial(sentence.Of("report_alerts_hidden", "Not permitted: alerts of the kinds %s.", "kinds", strings.Join(hidden, ", ")))
 	}

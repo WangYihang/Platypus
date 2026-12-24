@@ -38,14 +38,20 @@
         "connect_check": "Connection check",
         "agent_upgrade": "Agent upgrade",
         "plugin_install": "Plugin install",
-        "plugin_upgrade": "Plugin upgrade"
+        "plugin_upgrade": "Plugin upgrade",
+        "package_check": "Check for updates",
+        "package_install": "Install updates"
     },
     "title": {
         "unreadable": "A command this server cannot read",
         "connectCheck": "Reach {{target}}",
         "agentUpgrade": "Upgrade agents to {{version}}",
         "pluginInstall": "Install {{plugin}}",
-        "pluginUpgrade": "Upgrade to {{plugin}}"
+        "pluginUpgrade": "Upgrade to {{plugin}}",
+        "checkSecurity": "Security updates that would be installed",
+        "checkAll": "Updates that would be installed",
+        "installSecurity": "Install security updates",
+        "installAll": "Install all updates"
     },
     "unknown": {
         "command": "The command may have run.",
@@ -69,6 +75,7 @@
         "host_archived": "Not started: the host was archived.",
         "host_rejected": "Not started: the host was rejected.",
         "plugin_not_installed": "The plugin is not installed on this host.",
+        "stopped": "Not started, because other hosts failed.",
         "needs_agent_upgrade": "The agent of this host is too old for this. Upgrade it first."
     },
     "offline": "The agent was not connected. Nothing was sent.",
@@ -158,7 +165,12 @@
         "selector": "Hosts chosen by",
         "concurrency": "At the same time",
         "upTo_one": "Up to {{count}} host",
-        "upTo_other": "Up to {{count}} hosts"
+        "upTo_other": "Up to {{count}} hosts",
+        "updates": "Updates",
+        "securityOnly": "Security updates only",
+        "allUpdates": "All updates",
+        "restart": "Restart",
+        "restartIfNeeded": "If a host needs it"
     },
     "column": {
         "output": "Output",
@@ -181,6 +193,79 @@
         "plugin": "install a plugin",
         "title": "No tasks yet",
         "description": "Select hosts under Hosts to {{ways}}. What becomes of it on each host is kept here."
+    },
+    "script": "Script",
+    "scheduled": "Started by its schedule",
+    "stopped": {
+        "title_one": "{{count}} host was not started",
+        "title_other": "{{count}} hosts were not started",
+        "why": "Other hosts failed, so the task stopped. Nothing changed on the hosts that were not started."
+    },
+    "updates": {
+        "found_one": "{{count}} update",
+        "found_other": "{{count}} updates",
+        "none": "No updates",
+        "done_one": "{{count}} package updated",
+        "done_other": "{{count}} packages updated",
+        "nothing": "Nothing was left to update",
+        "added_one": "{{count}} new package",
+        "added_other": "{{count}} new packages",
+        "removed_one": "{{count}} package removed",
+        "removed_other": "{{count}} packages removed",
+        "willRemove_one": "{{count}} package would be removed",
+        "willRemove_other": "{{count}} packages would be removed",
+        "held": "Held back: {{names}}",
+        "heldLabel": "Held back",
+        "kept_one": "{{count}} changed configuration file kept",
+        "kept_other": "{{count}} changed configuration files kept",
+        "keptLabel": "Kept configuration files",
+        "keptHint": "Somebody changed these files on the host, so they stayed. The new version is beside each, as .dpkg-dist or .rpmnew.",
+        "listsFailed": "A repository did not answer, so updates may be missing",
+        "restart": {
+            "needed": "The host needs a restart",
+            "done": "The host was restarted",
+            "not_needed": "No restart needed",
+            "not_known": "Whether it needs a restart is not known"
+        },
+        "phase": {
+            "starting": "Starting",
+            "refreshing": "Refreshing the package lists",
+            "waiting": "Waiting for another program that installs packages",
+            "checking": "Working out what would change",
+            "installing": "Installing",
+            "collecting": "Reading the packages again",
+            "restarting": "Restarting the host"
+        },
+        "code": {
+            "unsupported": "Only Linux hosts with apt or dnf can be updated here.",
+            "busy": "Another program is installing packages on the host. Try again later.",
+            "not_root": "The agent does not run as root, so it cannot install packages.",
+            "no_security_list": "The repositories of this host do not say which updates are for security. Choose all updates for it.",
+            "interrupted": "It ended halfway, as when the host restarts. A retry repairs that first.",
+            "not_back": "The updates are installed, but the host was not back 10 minutes after its restart."
+        },
+        "unknown": "The host goes on without the server. A retry finds the same run again and starts no second one.",
+        "packages": "Packages",
+        "package": "Package",
+        "from": "From",
+        "to": "To",
+        "newPackage": "New",
+        "removedPackage": "Removed",
+        "log": "Log",
+        "logHint": "The end of what the package manager wrote.",
+        "install": {
+            "open": "Install…",
+            "title_one": "Install updates on {{count}} host",
+            "title_other": "Install updates on {{count}} hosts",
+            "submit_one": "Install on {{count}} host",
+            "submit_other": "Install on {{count}} hosts",
+            "how": "5 hosts at a time. After one failure no further host is started. Configuration files that were changed on a host stay.",
+            "restart": "Restart a host if it needs that",
+            "restartHint": "Without this no host restarts.",
+            "old": "This check is older than a day. Check again before you install.",
+            "noneFound": "The check found no updates to install.",
+            "loading": "the hosts with updates"
+        }
     },
     "connection": {
         "open": "A connection to {{address}} works. It took {{time}}.",

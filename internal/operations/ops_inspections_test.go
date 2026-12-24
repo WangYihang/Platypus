@@ -159,7 +159,7 @@ func TestInspectionValues(t *testing.T) {
 	blank, scope := " ", storage.AlertScope{Tag: "a=b", NotTag: "a=b"}
 	for name, fields := range map[string]InspectionFields{
 		"nothing": {}, "name": {Name: &blank}, "checks": {Checks: &[]storage.InspectionCheck{}}, "scope": {Scope: &scope},
-		"schedule": {Schedule: &storage.InspectionSchedule{Every: storage.EveryDay}},
+		"schedule": {Schedule: &storage.Schedule{Every: storage.EveryDay}},
 	} {
 		if _, err := f.svc.UpdateInspection.Do(ctx, admin, &UpdateInspectionRequest{Project: "A", ID: i.ID, InspectionFields: fields}); KindOf(err) != apierror.CodeInvalidArgument {
 			t.Errorf("%s: %v", name, err)
@@ -221,7 +221,7 @@ func TestInspectionSchedule(t *testing.T) {
 	if i.Schedule != nil || i.NextRunAtMs != 0 || i.OnlyNewFailures || run.StartedBy == "" {
 		t.Errorf("by hand: %+v", i)
 	}
-	nightly := storage.InspectionSchedule{Every: storage.EveryWeek, Weekday: "sunday", At: "03:00"}
+	nightly := storage.Schedule{Every: storage.EveryWeek, Weekday: "sunday", At: "03:00"}
 	set := update(InspectionFields{Schedule: &nightly, OnlyNewFailures: new(true)})
 	if set.Schedule == nil || set.Schedule.TimeZone != "UTC" || !set.OnlyNewFailures || set.NextRunAtMs <= f.svc.now().UnixMilli() {
 		t.Fatalf("every week: %+v", set)
@@ -229,7 +229,7 @@ func TestInspectionSchedule(t *testing.T) {
 	if v := update(InspectionFields{Name: new("Sundays")}); v.Schedule == nil || v.NextRunAtMs != set.NextRunAtMs || !v.OnlyNewFailures {
 		t.Errorf("renaming changed the schedule: %+v", v)
 	}
-	if v := update(InspectionFields{Schedule: &storage.InspectionSchedule{}}); v.Schedule != nil || v.NextRunAtMs != 0 {
+	if v := update(InspectionFields{Schedule: &storage.Schedule{}}); v.Schedule != nil || v.NextRunAtMs != 0 {
 		t.Errorf("by hand again: %+v", v)
 	}
 }

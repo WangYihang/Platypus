@@ -47,7 +47,7 @@ role lost [reading files](#reading-files).
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -156,8 +156,8 @@ shortened, too. A token needs the scope as well.
 - In the API, `full_command` has the complete command if `meta` has it
   shortened. `full_command_hidden` says that there is one you may not see.
 - Events from before v2.0.0 have only the short form.
-- The page of a [bulk command](hosts.md#bulk-tasks) shows all of it to
-  everyone with `hosts:exec`.
+- The page of a [bulk command](hosts.md#bulk-tasks) and of a
+  [script](scripts.md) shows all of it to everyone with `hosts:exec`.
 
 ## Give someone one project
 

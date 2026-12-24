@@ -126,7 +126,7 @@ func (r *InspectionsRepo) PreviousRun(ctx context.Context, run *InspectionRun) (
 // Runs returns one page of an inspection's runs, the latest first.
 func (r *InspectionsRepo) Runs(ctx context.Context, inspectionID string, page PageOpts) ([]*InspectionRun, string, error) {
 	by := listOrder{name: "started", expr: "started_at", parse: anyKey(keyInt), desc: true}
-	return inspectionPage(ctx, r.db, `SELECT `+inspectionRunCols+` FROM inspection_runs WHERE inspection_id = ?`, inspectionID, by, page, scanInspectionRun,
+	return childPage(ctx, r.db, `SELECT `+inspectionRunCols+` FROM inspection_runs WHERE inspection_id = ?`, inspectionID, by, page, scanInspectionRun,
 		func(run *InspectionRun) []string { return by.cursor(intKey(run.StartedAt), run.ID) })
 }
 

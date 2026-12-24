@@ -28,7 +28,8 @@ type Preview struct {
 	// two are the baseline: only later ones open alerts.
 	Found int `json:"found"`
 	// Hosts is how many hosts these are on, HostsInScope how many the rule
-	// covers.
+	// covers. Both are 0 for script_failed, which is about no host: Found
+	// counts the scripts that are not well now.
 	Hosts        int `json:"hosts"`
 	HostsInScope int `json:"hosts_in_scope"`
 	// Examples are up to 20 of them; none for SSH keys.
@@ -83,6 +84,10 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		return nil, err
 	}
 	out.HostsChecked = out.HostsInScope
+	return out, previewKind(ctx, db, r, now, usageEvery, out)
+}
+
+func previewKind(ctx context.Context, db *storage.DB, r rule, now time.Time, usageEvery time.Duration, out *Preview) (err error) {
 	switch r.Kind {
 	case storage.AlertSSHKeyAdded:
 		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
@@ -108,10 +113,12 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		err = previewOom(ctx, db, r, now, out)
 	case storage.AlertFileChanged:
 		err = previewFiles(ctx, db, r, out)
+	case storage.AlertScriptFailed:
+		err = previewScripts(ctx, db, r, out)
 	default:
 		err = previewLogins(ctx, db, r, now, out)
 	}
-	return out, err
+	return err
 }
 
 // severities are those that a rule with a MinSeverity wants.

@@ -31,9 +31,12 @@ const (
 	AlertMachineChanged     = "machine_changed"
 	AlertFileChanged        = "file_changed"
 	AlertServiceFailed      = "service_failed"
-	AlertBackupProblem      = "backup_problem"
-	AlertHostIndirect       = "host_indirect"
-	AlertVulnerabilityNew   = "vulnerability_new"
+	// AlertScriptFailed: a scheduled run of a script failed. It is about a
+	// script, which is the subject, and no host.
+	AlertScriptFailed     = "script_failed"
+	AlertBackupProblem    = "backup_problem"
+	AlertHostIndirect     = "host_indirect"
+	AlertVulnerabilityNew = "vulnerability_new"
 )
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
@@ -132,13 +135,15 @@ func (s AlertScope) sql() (string, []any) {
 
 // Alert is a row of alerts. Times are Unix milliseconds, 0 when unset.
 type Alert struct {
-	ID             string
-	ProjectID      string
-	RuleID         string
-	RuleName       string
-	Kind           string
-	HostID         string
-	Hostname       string
+	ID        string
+	ProjectID string
+	RuleID    string
+	RuleName  string
+	Kind      string
+	HostID    string
+	Hostname  string
+	// Subject is what it is about, unique within the rule.
+	Subject        string
 	State          string
 	Severity       string
 	Title          string
@@ -446,7 +451,7 @@ func resolveRule(ctx context.Context, tx *sql.Tx, id string, reason sentence.Tex
 
 // ---------- alerts ----------
 
-const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, state, severity, title, detail, count,
+const alertCols = `id, project_id, rule_id, rule_name, kind, host_id, hostname, subject, state, severity, title, detail, count,
 	opened_at, last_seen_at, COALESCE(acknowledged_at, 0), acknowledged_by, COALESCE(finished_at, 0), resolved_reason, texts, resolved_text`
 
 func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
@@ -454,7 +459,7 @@ func scanAlertRow(s rowScanner) (*Alert, error) { return scanAlert(s) }
 func scanAlert(s rowScanner, extra ...any) (*Alert, error) {
 	a := &Alert{}
 	var texts, resolved string
-	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.State, &a.Severity,
+	err := s.Scan(append([]any{&a.ID, &a.ProjectID, &a.RuleID, &a.RuleName, &a.Kind, &a.HostID, &a.Hostname, &a.Subject, &a.State, &a.Severity,
 		&a.Title, &a.Detail, &a.Count, &a.OpenedAt, &a.LastSeenAt, &a.AcknowledgedAt, &a.AcknowledgedBy, &a.FinishedAt, &a.ResolvedReason, &texts, &resolved}, extra...)...)
 	return a, errors.Join(err, sentence.Load(texts, &a.Texts), sentence.Load(resolved, &a.Texts.ResolvedReason))
 }
@@ -623,6 +628,25 @@ func (r *AlertsRepo) Acknowledge(ctx context.Context, projectID string, kinds, i
 		return err
 	})
 	return n, err
+}
+
+// LastOfSubjects returns the latest alert of a rule by subject.
+func (r *AlertsRepo) LastOfSubjects(ctx context.Context, ruleID string) (map[string]*Alert, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT `+alertCols+` FROM alerts a WHERE rule_id = ? AND id = (
+		SELECT id FROM alerts WHERE rule_id = a.rule_id AND subject = a.subject ORDER BY opened_at DESC, id DESC LIMIT 1)`, ruleID)
+	if err != nil {
+		return nil, fmt.Errorf("alerts: last of subjects: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	out := map[string]*Alert{}
+	for rows.Next() {
+		a, err := scanAlert(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[a.Subject] = a
+	}
+	return out, rows.Err()
 }
 
 // DeleteFinishedOlderThan deletes the alerts that finished before cutoff.
@@ -983,7 +1007,7 @@ func (r *AlertsRepo) LatestOpen(ctx context.Context, kind string, since time.Tim
 // ResolveGone resolves the active alerts of hosts that were archived or
 // deleted, and returns the projects that had some.
 func (r *AlertsRepo) ResolveGone(ctx context.Context, now time.Time) ([]string, error) {
-	const gone = `active_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
+	const gone = `active_key IS NOT NULL AND host_id <> '' AND NOT EXISTS (SELECT 1 FROM hosts h WHERE h.id = alerts.host_id AND h.archived_at IS NULL)`
 	// Looking first spares the write lock.
 	rows, err := r.db.QueryContext(ctx, `SELECT DISTINCT project_id FROM alerts WHERE `+gone)
 	if err != nil {

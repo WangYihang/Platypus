@@ -232,7 +232,7 @@ func (c *Client) BulkTaskCancel(ctx context.Context, pid string, id string) (*Bu
 
 // BulkTaskGet: Get a bulk task
 // With its counts per host state and code, and what was asked for: for a
-// command, the command, args, cwd, timeout_ms and the names of its
+// command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
 // environment variables (never their values); for an agent upgrade, the
 // target; for a plugin, its version, digest, grant and approval.
 func (c *Client) BulkTaskGet(ctx context.Context, pid string, id string) (*BulkTaskView, error) {
@@ -273,10 +273,12 @@ func (c *Client) BulkTaskHosts(ctx context.Context, pid string, id string, q *Bu
 
 // BulkTaskListQuery is what BulkTaskList can be asked for.
 type BulkTaskListQuery struct {
-	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade
+	// only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
 	Kind string `url:"kind"`
 	// unfinished tasks only
 	Active *bool `url:"active"`
+	// only the runs of this script
+	ScriptID string `url:"script_id"`
 	// page size (default 50, max 200)
 	Limit int64 `url:"limit"`
 	// next_cursor of the previous page
@@ -285,8 +287,8 @@ type BulkTaskListQuery struct {
 
 // BulkTaskList: List bulk tasks
 // Newest first. Lists only the kinds of task the caller may run
-// (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-// plugin_upgrade plugins:manage); others are left out.
+// (exec, package_check and package_install need hosts:exec, agent_upgrade
+// hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 func (c *Client) BulkTaskList(ctx context.Context, pid string, q *BulkTaskListQuery) (*BulkTasksResponse, error) {
 	return call[BulkTasksResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/bulk_tasks", query: query(q)})
 }
@@ -1845,7 +1847,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -3384,6 +3386,22 @@ func (c *Client) OpenTunnel(ctx context.Context, pid string, body *OpenTunnelReq
 	return call[OpenTunnelResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnels", body: body})
 }
 
+// PackageUpdatesCheck: Check for package updates
+// Refreshes the package lists of each host and says what an update would change;
+// it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
+// answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+func (c *Client) PackageUpdatesCheck(ctx context.Context, pid string, body *PackageCheck) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/package_updates/check", body: body})
+}
+
+// PackageUpdatesInstall: Install package updates
+// On the hosts where the check found updates: 5 at a time, and none is begun after
+// one failed. Each host works out again what to install, by the rule of the check, and
+// its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+func (c *Client) PackageUpdatesInstall(ctx context.Context, pid string, body *PackageInstall) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/package_updates/install", body: body})
+}
+
 // PluginCompat: Plugin compatibility of an agent
 // What the agent advertised it can run (host functions, feature flags) and
 // the plugin versions the server holds back from it, with the reason.
@@ -3774,6 +3792,71 @@ func (c *Client) RotateControlProof(ctx context.Context, pid string, hid string)
 // Needs hosts:scan.
 func (c *Client) RunInspection(ctx context.Context, pid string, id string) (*InspectionRunView, error) {
 	return call[InspectionRunView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections/" + url.PathEscape(id) + "/run"})
+}
+
+// ScriptCreate: Create a script
+// With a schedule it also runs by itself, with the right of who saved it last.
+// Needs hosts:exec.
+func (c *Client) ScriptCreate(ctx context.Context, pid string, body *ScriptFields) (*ScriptView, error) {
+	return call[ScriptView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts", body: body})
+}
+
+// ScriptDelete: Delete a script
+// Its runs stay, and those under way go on. Needs hosts:exec.
+func (c *Client) ScriptDelete(ctx context.Context, pid string, id string) (*DeletedScript, error) {
+	return call[DeletedScript](ctx, c, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts/" + url.PathEscape(id)})
+}
+
+// ScriptGet: Get a script
+// With its text and its latest run. Needs hosts:exec.
+func (c *Client) ScriptGet(ctx context.Context, pid string, id string) (*ScriptView, error) {
+	return call[ScriptView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts/" + url.PathEscape(id)})
+}
+
+// ScriptHostsQuery is what ScriptHosts can be asked for.
+type ScriptHostsQuery struct {
+	// only hosts with this tag
+	Tag string `url:"tag"`
+	// only hosts without this tag
+	NotTag string `url:"not_tag"`
+}
+
+// ScriptHosts: Count the hosts of a script
+// Those in scope now that have the interpreter's system, and the others, which a
+// run leaves out. Needs hosts:exec.
+// interpreter: sh, bash, python3 or powershell
+func (c *Client) ScriptHosts(ctx context.Context, pid string, interpreter string, q *ScriptHostsQuery) (*ScriptHosts, error) {
+	return call[ScriptHosts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/script_hosts", query: query(q, "interpreter", interpreter)})
+}
+
+// ScriptListQuery is what ScriptList can be asked for.
+type ScriptListQuery struct {
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ScriptList: List scripts
+// The oldest first, each with its latest run, without their text. Needs hosts:exec.
+func (c *Client) ScriptList(ctx context.Context, pid string, q *ScriptListQuery) (*ScriptsPage, error) {
+	return call[ScriptsPage](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts", query: query(q)})
+}
+
+// ScriptRun: Run a script
+// On its own hosts, or on those named. Hosts of another system than the
+// interpreter's are left out. The answer is the bulk task that runs it, as the caller.
+// Needs hosts:exec.
+func (c *Client) ScriptRun(ctx context.Context, pid string, id string, body *ScriptRun) (*BulkTaskView, error) {
+	return call[BulkTaskView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts/" + url.PathEscape(id) + "/run", body: body})
+}
+
+// ScriptUpdate: Change a script
+// Absent fields stay; scope and schedule are replaced as a whole. From then on the
+// schedule runs with the right of the caller, whatever was changed, and starts again
+// if it had turned itself off. Runs under way keep the text they have. Needs hosts:exec.
+func (c *Client) ScriptUpdate(ctx context.Context, pid string, id string, body *ScriptChange) (*ScriptView, error) {
+	return call[ScriptView](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts/" + url.PathEscape(id), body: body})
 }
 
 // SearchAuthEventsQuery is what SearchAuthEvents can be asked for.

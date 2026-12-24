@@ -54,7 +54,8 @@
         "accessControl": "访问控制",
         "serverSettings": "服务端设置",
         "pluginPublishers": "插件发布者",
-        "serverStatus": "服务端状态"
+        "serverStatus": "服务端状态",
+        "scripts": "脚本"
     },
     "pendingHosts_other": "{{count}} 台主机待批准",
     "openAlerts_other": "{{count}} 条未处理的告警",

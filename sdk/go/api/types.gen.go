@@ -425,7 +425,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -455,7 +455,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -475,7 +475,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -531,11 +531,12 @@ type AlertView struct {
 	// Of these, deliveries has the last 50.
 	DeliveriesTotal int64  `json:"deliveries_total,omitzero"`
 	Detail          string `json:"detail,omitzero"`
-	HostID          string `json:"host_id"`
+	// HostID is empty for an alert about no host (script_failed).
+	HostID string `json:"host_id"`
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed
 	Kind         string `json:"kind"`
 	LastSeenAtMs int64  `json:"last_seen_at_ms"`
 	// MutedUntilMs is set while messages about the alert are held back.
@@ -547,6 +548,8 @@ type AlertView struct {
 	RuleID         string `json:"rule_id"`
 	// RuleName and Hostname are the names when the alert opened.
 	RuleName string `json:"rule_name"`
+	// ScriptID is the script that an alert script_failed is about.
+	ScriptID string `json:"script_id,omitzero"`
 	// One of: critical, high, medium, low, info
 	Severity string `json:"severity"`
 	// State is open until someone acknowledges the alert or what it is
@@ -1456,6 +1459,9 @@ type BulkTaskHostResponse struct {
 	HostID       string `json:"host_id"`
 	Hostname     string `json:"hostname"`
 	Output       string `json:"output,omitzero"`
+	// Packages is what a check for package updates found on the host, or an
+	// install did. The packages themselves and the log are on a single host only.
+	Packages *PackageUpdates `json:"packages,omitzero"`
 	// Plugin is what a plugin install or upgrade came to on the host:
 	// the row of the bulk plugin routes, with the scope change to approve
 	// (needs_approval) or what the agent lacks (incompatible). Absent
@@ -1494,6 +1500,9 @@ type BulkTaskHostView struct {
 	HostID       string `json:"host_id"`
 	Hostname     string `json:"hostname"`
 	Output       string `json:"output,omitzero"`
+	// Packages is what a check for package updates found on the host, or an
+	// install did. The packages themselves and the log are on a single host only.
+	Packages *PackageUpdates `json:"packages,omitzero"`
 	// Plugin is what a plugin install or upgrade came to on the host:
 	// the row of the bulk plugin routes, with the scope change to approve
 	// (needs_approval) or what the agent lacks (incompatible). Absent
@@ -1547,25 +1556,33 @@ type BulkTaskView struct {
 	// Hosts is the number of hosts, Counts how many are in each state.
 	Hosts int64  `json:"hosts"`
 	ID    string `json:"id"`
-	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade
+	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
 	ProjectID      string `json:"project_id"`
 	// Request is what was asked for, on a single task only. For a
-	// command: command, args, cwd, timeout_ms and env_names (the names
+	// command: command, args, cwd, timeout_ms, interpreter (of a script,
+	// whose text is the command) and env_names (the names
 	// of its environment variables; their values are not kept). For a
 	// connection check: address, port and tls. For an
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
-	// confirm_scope_change and scope_digest.
+	// confirm_scope_change and scope_digest. For package updates:
+	// security_only, and for an install check_id and restart.
 	Request map[string]any `json:"request,omitzero"`
 	// RetryOf is the task this one repeats for some of its hosts.
-	RetryOf  string `json:"retry_of,omitzero"`
+	RetryOf   string `json:"retry_of,omitzero"`
+	Scheduled bool   `json:"scheduled,omitzero"`
+	// ScriptID is the script it runs, Scheduled whether its schedule began it.
+	ScriptID string `json:"script_id,omitzero"`
 	Selector string `json:"selector,omitzero"`
 	// State is running until every host has an outcome, then finished.
 	// One of: running, finished
 	State string `json:"state"`
+	// StopAfter: once that many hosts failed or are unknown, the queued ones
+	// are cancelled with the code stopped. Absent: never.
+	StopAfter int64 `json:"stop_after,omitzero"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 }
@@ -2136,6 +2153,10 @@ type DeletedAlertRule struct {
 }
 
 type DeletedInspection struct {
+	Deleted bool `json:"deleted"`
+}
+
+type DeletedScript struct {
 	Deleted bool `json:"deleted"`
 }
 
@@ -3662,8 +3683,8 @@ type InspectionFields struct {
 	Name            *string           `json:"name,omitzero"`
 	OnlyNewFailures *bool             `json:"only_new_failures,omitzero"`
 	// Schedule is {} to run it only by hand.
-	Schedule *InspectionSchedule `json:"schedule,omitzero"`
-	Scope    *AlertScope         `json:"scope,omitzero"`
+	Schedule *Schedule   `json:"schedule,omitzero"`
+	Scope    *AlertScope `json:"scope,omitzero"`
 }
 
 type InspectionFinding struct {
@@ -3810,18 +3831,6 @@ type InspectionRunsPage struct {
 
 func (p *InspectionRunsPage) nextCursor() string { return p.NextCursor }
 
-type InspectionSchedule struct {
-	// At is a time of the day, such as 03:00, in TimeZone.
-	At *string `json:"at,omitzero"`
-	// One of: day, week
-	Every *string `json:"every,omitzero"`
-	// TimeZone is a name of the IANA database, such as Europe/Berlin.
-	TimeZone *string `json:"time_zone,omitzero"`
-	// Weekday is for every week.
-	// One of: monday, tuesday, wednesday, thursday, friday, saturday, sunday
-	Weekday *string `json:"weekday,omitzero"`
-}
-
 type InspectionView struct {
 	Checks      []InspectionCheck `json:"checks"`
 	CreatedAtMs int64             `json:"created_at_ms"`
@@ -3835,11 +3844,11 @@ type InspectionView struct {
 	OnlyNewFailures bool   `json:"only_new_failures"`
 	ProjectID       string `json:"project_id"`
 	// Schedule and NextRunAtMs are absent when it runs only by hand.
-	Schedule      *InspectionSchedule `json:"schedule,omitzero"`
-	Scope         AlertScope          `json:"scope"`
-	UpdatedAtMs   int64               `json:"updated_at_ms"`
-	UpdatedBy     string              `json:"updated_by,omitzero"`
-	UpdatedByName string              `json:"updated_by_name,omitzero"`
+	Schedule      *Schedule  `json:"schedule,omitzero"`
+	Scope         AlertScope `json:"scope"`
+	UpdatedAtMs   int64      `json:"updated_at_ms"`
+	UpdatedBy     string     `json:"updated_by,omitzero"`
+	UpdatedByName string     `json:"updated_by_name,omitzero"`
 }
 
 type InspectionsPage struct {
@@ -4772,11 +4781,65 @@ type PCI struct {
 	VendorID    string `json:"vendor_id,omitzero"`
 }
 
+type PackageChange struct {
+	From string `json:"from,omitzero"`
+	Name string `json:"name"`
+	To   string `json:"to,omitzero"`
+}
+
+type PackageCheck struct {
+	AgentIDs []string `json:"agent_ids"`
+	// SecurityOnly leaves out every update that is not for security.
+	SecurityOnly *bool `json:"security_only,omitzero"`
+	// Selector is how the hosts were chosen, such as "tag:env=prod". It is
+	// recorded only.
+	Selector *string `json:"selector,omitzero"`
+}
+
 type PackageFileCheck struct {
 	ChangedTotal  int64  `json:"changed_total"`
 	CheckedAtUnix int64  `json:"checked_at_unix"`
 	Manager       string `json:"manager"`
 	NotRead       int64  `json:"not_read"`
+}
+
+type PackageInstall struct {
+	// AgentIDs are the hosts of the check to install on. Default: all with
+	// updates.
+	AgentIDs []string `json:"agent_ids,omitzero"`
+	// CheckID is the bulk task of the check, which ended less than a day ago.
+	CheckID string `json:"check_id"`
+	// Restart restarts a host that needs it after the install.
+	Restart *bool `json:"restart,omitzero"`
+}
+
+type PackageUpdates struct {
+	Added int64 `json:"added"`
+	// Changes are the packages, on a single host only.
+	Changes []PackageChange `json:"changes,omitzero"`
+	// Held are packages held back on the host, which are left as they are.
+	Held []string `json:"held,omitzero"`
+	// KeptFiles are configuration files that were changed on the host and
+	// stayed; the package's own version is beside each.
+	KeptFiles []string `json:"kept_files,omitzero"`
+	// ListsFailed: a repository did not answer, so updates may be missing.
+	ListsFailed bool `json:"lists_failed,omitzero"`
+	// Log is the end of what the package manager wrote, on a single host only.
+	Log string `json:"log,omitzero"`
+	// Manager is the package manager of the host.
+	// One of: apt, dnf
+	Manager string `json:"manager,omitzero"`
+	// Phase is what the host does now; absent once it is done.
+	// One of: starting, refreshing, waiting, checking, installing, collecting, restarting
+	Phase   string `json:"phase,omitzero"`
+	Removed int64  `json:"removed"`
+	// Restart says whether the host needs one after an install, or had it.
+	// One of: needed, not_needed, not_known, done
+	Restart string `json:"restart,omitzero"`
+	// Run names the run on the host, for a retry to find it again.
+	Run string `json:"run,omitzero"`
+	// Updated, Added and Removed count the packages in Changes.
+	Updated int64 `json:"updated"`
 }
 
 type PackageauditFile struct {
@@ -5142,7 +5205,8 @@ type Preview struct {
 	// FromMs is set for the login kinds and oom_kill.
 	FromMs int64 `json:"from_ms,omitzero"`
 	// Hosts is how many hosts these are on, HostsInScope how many the rule
-	// covers.
+	// covers. Both are 0 for script_failed, which is about no host: Found
+	// counts the scripts that are not well now.
 	Hosts        int64 `json:"hosts"`
 	HostsChecked int64 `json:"hosts_checked"`
 	HostsInScope int64 `json:"hosts_in_scope"`
@@ -5991,6 +6055,18 @@ type ScanSummaryResponse struct {
 	StartedAtUnix  int64          `json:"started_at_unix"`
 }
 
+type Schedule struct {
+	// At is a time of the day, such as 03:00, in TimeZone.
+	At *string `json:"at,omitzero"`
+	// One of: day, week
+	Every *string `json:"every,omitzero"`
+	// TimeZone is a name of the IANA database, such as Europe/Berlin.
+	TimeZone *string `json:"time_zone,omitzero"`
+	// Weekday is for every week.
+	// One of: monday, tuesday, wednesday, thursday, friday, saturday, sunday
+	Weekday *string `json:"weekday,omitzero"`
+}
+
 type ScopeChange struct {
 	// AddedFamilies are capability families granted after the change
 	// that were not granted before.
@@ -6041,6 +6117,94 @@ type ScopeChangeJSON struct {
 	ScopeChange ScopeChange `json:"scope_change"`
 	Version     string      `json:"version"`
 }
+
+type ScriptChange struct {
+	// Interpreter runs it: sh, bash and python3 on all but Windows,
+	// powershell on Windows. Default: bash.
+	// One of: sh, bash, python3, powershell
+	Interpreter *string `json:"interpreter,omitzero"`
+	Name        *string `json:"name,omitzero"`
+	// Revision is that of the script the change was made on. When it is not
+	// the present one, nothing is changed.
+	Revision int64 `json:"revision"`
+	// Schedule is {} to run it only by hand.
+	Schedule *Schedule   `json:"schedule,omitzero"`
+	Scope    *AlertScope `json:"scope,omitzero"`
+	// Text is at most 64 KiB, for powershell 12000 characters.
+	Text *string `json:"text,omitzero"`
+	// TimeoutSec is for each host. Default: 300, at most 3600.
+	TimeoutSec *int64 `json:"timeout_sec,omitzero"`
+}
+
+type ScriptFields struct {
+	// Interpreter runs it: sh, bash and python3 on all but Windows,
+	// powershell on Windows. Default: bash.
+	// One of: sh, bash, python3, powershell
+	Interpreter *string `json:"interpreter,omitzero"`
+	Name        *string `json:"name,omitzero"`
+	// Schedule is {} to run it only by hand.
+	Schedule *Schedule   `json:"schedule,omitzero"`
+	Scope    *AlertScope `json:"scope,omitzero"`
+	// Text is at most 64 KiB, for powershell 12000 characters.
+	Text *string `json:"text,omitzero"`
+	// TimeoutSec is for each host. Default: 300, at most 3600.
+	TimeoutSec *int64 `json:"timeout_sec,omitzero"`
+}
+
+type ScriptHosts struct {
+	Hosts   int64 `json:"hosts"`
+	LeftOut int64 `json:"left_out"`
+}
+
+type ScriptRun struct {
+	// AgentIDs are the hosts to run it on, at most 500. Default: the hosts
+	// of the script.
+	AgentIDs []string `json:"agent_ids,omitzero"`
+	// Revision, when given, is the only one to run.
+	Revision *int64 `json:"revision,omitzero"`
+}
+
+type ScriptView struct {
+	CreatedAtMs int64  `json:"created_at_ms"`
+	ID          string `json:"id"`
+	// One of: sh, bash, python3, powershell
+	Interpreter string `json:"interpreter"`
+	// LastRun is absent before the first.
+	LastRun     *BulkTaskView `json:"last_run,omitzero"`
+	Name        string        `json:"name"`
+	NextRunAtMs int64         `json:"next_run_at_ms,omitzero"`
+	ProjectID   string        `json:"project_id"`
+	// Revision goes up with every save; a change names the one it is made on.
+	Revision int64 `json:"revision"`
+	// Schedule is absent when it runs only by hand. It runs with the right of
+	// who saved the script last.
+	Schedule *Schedule  `json:"schedule,omitzero"`
+	Scope    AlertScope `json:"scope"`
+	// Skipped is why the latest run, due at SkippedAtMs, was left out:
+	// overlap (the one before had unfinished hosts), late (the server was
+	// down), no_hosts or error. Absent when it was not.
+	// One of: overlap, late, no_hosts, error
+	Skipped     string `json:"skipped,omitzero"`
+	SkippedAtMs int64  `json:"skipped_at_ms,omitzero"`
+	// StoppedAtMs is when the schedule turned itself off, because who saved
+	// the script last may no longer run commands. Saving it starts it again.
+	StoppedAtMs int64 `json:"stopped_at_ms,omitzero"`
+	// Text is on a single script only.
+	Text       string `json:"text,omitzero"`
+	TimeoutSec int64  `json:"timeout_sec"`
+	// Unreadable: the server's key has changed and cannot open the text.
+	Unreadable    bool   `json:"unreadable,omitzero"`
+	UpdatedAtMs   int64  `json:"updated_at_ms"`
+	UpdatedBy     string `json:"updated_by"`
+	UpdatedByName string `json:"updated_by_name,omitzero"`
+}
+
+type ScriptsPage struct {
+	NextCursor string       `json:"next_cursor,omitzero"`
+	Scripts    []ScriptView `json:"scripts"`
+}
+
+func (p *ScriptsPage) nextCursor() string { return p.NextCursor }
 
 type SecondFactorCodeRequest struct {
 	// Code of the app, or a recovery code.

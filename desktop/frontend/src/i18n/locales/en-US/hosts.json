@@ -205,7 +205,11 @@
             "command": "Command",
             "shell": "Run through <code>sh -c</code>, on Windows hosts <code>cmd /c</code>. Untick to run the program directly, arguments split on spaces.",
             "timeout": "Timeout",
-            "timeoutHint": "seconds per host (1 to {{max}}). Output is kept up to 16 KiB per stream."
+            "timeoutHint": "seconds per host (1 to {{max}}). Output is kept up to 16 KiB per stream.",
+            "what": "What to run",
+            "typed": "A command",
+            "saved": "Script: {{name}}",
+            "savedNote": "{{interpreter}}, up to {{time}} per host. Hosts with another system are left out."
         },
         "connect": {
             "menu": "Check a connection…",
@@ -290,6 +294,19 @@
             "include": "Include {{host}}",
             "noAgent": "no agent: cannot be targeted",
             "offline": "offline: will be reported, not retried"
+        },
+        "updates": {
+            "menu": "Install updates…",
+            "title_one": "Check {{count}} host for updates",
+            "title_other": "Check {{count}} hosts for updates",
+            "submit_one": "Check {{count}} host",
+            "submit_other": "Check {{count}} hosts",
+            "description": "This installs nothing. It shows what would change, and you decide then. For Linux hosts with apt or dnf.",
+            "which": "Which updates",
+            "security": "Security updates",
+            "securityHint": "Only what the repositories mark as a security fix.",
+            "all": "All updates",
+            "allHint": "Everything that has a newer version."
         }
     },
     "machines": {
