@@ -36,8 +36,8 @@ var needsMore = map[string]string{
 	"install_plugin":         "manifest_b64",
 	"issue_install_artifact": "is not a hostname this server answers agents on",
 	"replace_role":           "a role keeps its slug",
-	"restore_ssh_keys":       "the task did not change SSH keys",
 	"set_second_factor":      "the secret is not one that this server made",
+	"ssh_keys_restore":       "the task did not change SSH keys",
 	"trust_plugin_publisher": "pubkey has key id 1fe8b442180f62e7, not ghost",
 }
 

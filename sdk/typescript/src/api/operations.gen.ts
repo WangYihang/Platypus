@@ -54,16 +54,6 @@ export class Operations {
     }
 
     /**
-     * Add SSH keys on hosts
-     * Adds public keys to the first authorized keys file of one user on each host. A key that
-     * is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
-     * bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
-     */
-    addSshKeys(pid: string, body: t.SSHKeysAdd): Promise<t.BulkTaskView> {
-        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/add`, { body });
-    }
-
-    /**
      * Read system information of an agent
      * What the agent reports about its host now: hardware, system, load and
      * addresses. Needs hosts:read.
@@ -2694,18 +2684,6 @@ export class Operations {
     }
 
     /**
-     * Remove SSH keys from hosts
-     * Removes every copy of the keys from the authorized keys files that sshd reads, for all
-     * accounts of each host. The old file stays beside the new one. A host where nobody could
-     * sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
-     * removes them there too. Open sessions are not ended. The answer is a bulk task of kind
-     * ssh_key_remove. Needs hosts:exec.
-     */
-    removeSshKeys(pid: string, body: t.SSHKeysRemove): Promise<t.BulkTaskView> {
-        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/remove`, { body });
-    }
-
-    /**
      * Let a new host take over an old one
      * For a host that is marked as conflicting with replace_host_id: its agent
      * takes over the id, name, tags and history of that host, the certificates
@@ -2753,16 +2731,6 @@ export class Operations {
      */
     restoreHost(pid: string, hid: string, body?: t.ApprovalDecisionRequest): Promise<{ status?: string }> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/restore`, { body });
-    }
-
-    /**
-     * Restore SSH keys
-     * Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
-     * changed since stays as it is, with the code changed_since. The answer is a bulk task of
-     * kind ssh_key_restore. Needs hosts:exec.
-     */
-    restoreSshKeys(pid: string, id: string): Promise<t.BulkTaskView> {
-        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
     }
 
     /**
@@ -3069,6 +3037,38 @@ export class Operations {
      */
     setTunnelPolicy(pid: string, body: t.TunnelPolicyRequest): Promise<t.TunnelPolicyResponse> {
         return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/tunnel_policy`, { body });
+    }
+
+    /**
+     * Add SSH keys on hosts
+     * Adds public keys to the first authorized keys file of one user on each host. A key that
+     * is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
+     * bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
+     */
+    sshKeysAdd(pid: string, body: t.SSHKeysAdd): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/add`, { body });
+    }
+
+    /**
+     * Remove SSH keys from hosts
+     * Removes every copy of the keys from the authorized keys files that sshd reads, for all
+     * accounts of each host. The old file stays beside the new one. A host where nobody could
+     * sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
+     * removes them there too. Open sessions are not ended. The answer is a bulk task of kind
+     * ssh_key_remove. Needs hosts:exec.
+     */
+    sshKeysRemove(pid: string, body: t.SSHKeysRemove): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/ssh_keys/remove`, { body });
+    }
+
+    /**
+     * Restore SSH keys
+     * Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
+     * changed since stays as it is, with the code changed_since. The answer is a bulk task of
+     * kind ssh_key_restore. Needs hosts:exec.
+     */
+    sshKeysRestore(pid: string, id: string): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks/${encodeURIComponent(id)}/restore`);
     }
 
     /**

@@ -45,7 +45,7 @@ func registerV1SSHKeyRoutes(engine *gin.Engine, ops *operations.Service, rbac *R
 // @Description Adds public keys to the first authorized keys file of one user on each host. A key that
 // @Description is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
 // @Description bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
-// @ID          add_ssh_keys
+// @ID          ssh_keys_add
 // @Tags        ssh-keys
 // @Accept      json
 // @Produce     json
@@ -79,7 +79,7 @@ func addSSHKeys(ops *operations.Service) gin.HandlerFunc {
 // @Description sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
 // @Description removes them there too. Open sessions are not ended. The answer is a bulk task of kind
 // @Description ssh_key_remove. Needs hosts:exec.
-// @ID          remove_ssh_keys
+// @ID          ssh_keys_remove
 // @Tags        ssh-keys
 // @Accept      json
 // @Produce     json
@@ -111,7 +111,7 @@ func removeSSHKeys(ops *operations.Service) gin.HandlerFunc {
 // @Description Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
 // @Description changed since stays as it is, with the code changed_since. The answer is a bulk task of
 // @Description kind ssh_key_restore. Needs hosts:exec.
-// @ID          restore_ssh_keys
+// @ID          ssh_keys_restore
 // @Tags        ssh-keys
 // @Produce     json
 // @Param       pid path string true "Project ID"

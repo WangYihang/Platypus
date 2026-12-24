@@ -9819,7 +9819,7 @@
                     "ssh-keys"
                 ],
                 "summary": "Restore SSH keys",
-                "operationId": "restore_ssh_keys",
+                "operationId": "ssh_keys_restore",
                 "parameters": [
                     {
                         "type": "string",
@@ -26344,7 +26344,7 @@
                     "ssh-keys"
                 ],
                 "summary": "Add SSH keys on hosts",
-                "operationId": "add_ssh_keys",
+                "operationId": "ssh_keys_add",
                 "parameters": [
                     {
                         "type": "string",
@@ -26422,7 +26422,7 @@
                     "ssh-keys"
                 ],
                 "summary": "Remove SSH keys from hosts",
-                "operationId": "remove_ssh_keys",
+                "operationId": "ssh_keys_remove",
                 "parameters": [
                     {
                         "type": "string",

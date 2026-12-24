@@ -23612,7 +23612,7 @@ paths:
         Puts the old files of a task of kind ssh_key_add or ssh_key_remove back. A file that was
         changed since stays as it is, with the code changed_since. The answer is a bulk task of
         kind ssh_key_restore. Needs hosts:exec.
-      operationId: restore_ssh_keys
+      operationId: ssh_keys_restore
       parameters:
       - description: Project ID
         in: path
@@ -35164,7 +35164,7 @@ paths:
         Adds public keys to the first authorized keys file of one user on each host. A key that
         is there already stays as it is. Linux hosts whose agent runs as root. The answer is a
         bulk task of kind ssh_key_add: its hosts say which file was changed. Needs hosts:exec.
-      operationId: add_ssh_keys
+      operationId: ssh_keys_add
       parameters:
       - description: Project ID
         in: path
@@ -35222,7 +35222,7 @@ paths:
         sign in by SSH afterwards stays as it is, with the code needs_approval; last_way_in
         removes them there too. Open sessions are not ended. The answer is a bulk task of kind
         ssh_key_remove. Needs hosts:exec.
-      operationId: remove_ssh_keys
+      operationId: ssh_keys_remove
       parameters:
       - description: Project ID
         in: path
