@@ -2,10 +2,10 @@ import { useState } from "react";
 
 import CopyButton from "@/components/CopyButton";
 import Disclosure from "@/components/Disclosure";
+import GuideLink from "@/components/GuideLink";
 import Mono from "@/components/Mono";
 import OptionSelect from "@/components/OptionSelect";
 import type { ChannelEvent } from "@/lib/api";
-import HelpLink from "@/components/HelpLink";
 
 import { eventLabel } from "./kinds";
 // Written by a test in internal/alerts from what the server sends.
@@ -39,7 +39,7 @@ export default function MessageExample({ hostEvents, events, details }: { hostEv
             <p>
                 <Trans
                     k="alerts:example.more"
-                    parts={{ code: <Mono />, guide: <HelpLink className="underline" to="alert-webhook.md" /> }}
+                    parts={{ code: <Mono />, guide: <GuideLink guide="webhook" /> }}
                 />
             </p>
         </Disclosure>

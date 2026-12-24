@@ -1,12 +1,12 @@
 import type { Language } from "@/i18n";
-import { websiteURL } from "./docsLinks";
-import { slugOf } from "./guideText";
+import { GUIDES, type Guide, docsPath } from "./docsLinks";
+import { websiteURL } from "./siteLinks";
 
-/** A guide under Help, given as its file and heading: "plugins/USERS.md#setting-up-a-marketplace". */
-export const helpHref = (to: string) => {
-    const [file = "", id] = to.split("#");
-    return `/help/${slugOf(file)}${id ? `#${id}` : ""}`;
-};
+/** A guide on the website, for a version. */
+export const guideURL = (guide: Guide, lang: Language, version: string | undefined) => `${websiteURL(lang)}${docsPath(version)}/${GUIDES[guide]}`;
 
 /** The newest text of a guide, by its address below /help/. */
-export const websiteGuideURL = (lang: Language, slug: string) => `${websiteURL(lang)}docs/${slug}/`;
+export const newestGuideURL = (lang: Language, slug: string) => `${websiteURL(lang)}${docsPath(undefined)}/${slug}/`;
+
+/** A guide under Help, which is that of the version that runs. */
+export const helpPath = (guide: Guide) => `/help/${GUIDES[guide].replace(/\/(?=#|$)/, "")}`;

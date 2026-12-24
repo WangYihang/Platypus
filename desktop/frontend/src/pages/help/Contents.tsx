@@ -56,7 +56,7 @@ export function Results({ groups, query }: { groups: readonly GuideGroup[]; quer
                     <Link to={hit.to} className="block rounded-md px-2 py-1.5 hover:bg-surface">
                         <span className="block text-sm font-medium">{hit.heading ?? hit.guide}</span>
                         {hit.heading && <span className="block text-xs text-text-muted">{hit.guide}</span>}
-                        <span className="mt-0.5 line-clamp-2 block text-xs break-words text-text-secondary">{hit.excerpt}</span>
+                        <span className="mt-0.5 line-clamp-3 text-xs break-words text-text-secondary">{hit.excerpt}</span>
                     </Link>
                 </li>
             ))}

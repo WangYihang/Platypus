@@ -130,7 +130,7 @@ export const readDocs = () => readYaml(z.object({ versions: z.array(Version), co
 export const RECORD = "website/src/i18n/zh.json";
 const Translated = z.object({ hash: z.string(), date: z.string() });
 const Remembered = z.record(z.string(), z.union([z.string(), Translated]));
-export const readRecord = () => readJson(Remembered, RECORD);
+export const readRecord = (root = REPO) => readJson(Remembered, path.join(root, RECORD));
 
 export const PARTS = ["new", "upgrade", "breaking"] as const;
 export type Part = (typeof PARTS)[number];

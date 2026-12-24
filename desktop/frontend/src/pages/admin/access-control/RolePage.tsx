@@ -34,7 +34,7 @@ function useCommon(data: AccessData, saved: string) {
             kind: "role" as const,
             data,
             back: { to: ROLES_PATH, label: t("layout:nav.accessControl") },
-            guide: "permissions.md#roles-as-json",
+            guide: "roleJSON" as const,
         },
         done: () => {
             toast.success(saved);

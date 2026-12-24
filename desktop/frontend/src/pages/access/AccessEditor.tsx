@@ -5,6 +5,7 @@ import PageShell from "@/components/PageShell";
 import ViewTabs from "@/components/ViewTabs";
 import { useT } from "@/i18n";
 import type { AccessProblem, AccessSeen, AccessTargetQuery } from "@/lib/api";
+import type { Guide } from "@/lib/docsLinks";
 
 import { type AccessDocument, readDocument, writeDocument } from "./document";
 import LeaveGuard from "./LeaveGuard";
@@ -29,8 +30,7 @@ interface Props extends SaveProps {
     subtitle: ReactNode;
     /** About the document as a whole, above both views. */
     notice?: ReactNode;
-    /** What the JSON is described in. */
-    guide: string;
+    guide: Guide;
     /** The fields that only this kind has. seen is the user's own address, as
      *  the server sees it. */
     fields: (doc: AccessDocument, change: Change, seen: AccessSeen | undefined) => ReactNode;

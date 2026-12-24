@@ -9,7 +9,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { prepareGuides } from "./prepare";
 import type { Guide } from "./types";
-import { helpHref } from "@/lib/guideLinks";
+import { GUIDES } from "@/lib/docsLinks";
+import { helpPath } from "@/lib/guideLinks";
 import GuideText from "@/pages/help/GuideText";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -57,14 +58,8 @@ describe.each(["en", "zh"] as const)("the guides in %s", (lang) => {
 });
 
 it("links of the web UI lead to a guide and a heading", () => {
-    const sources: Record<string, string> = import.meta.glob(["../../src/**/*.{ts,tsx}", "!../../src/**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true });
-    const code = Object.values(sources).join("\n").replace(/^\s*(\/\/|\/?\*).*$/gm, "");
-    const links = [
-        ...[...code.matchAll(/"([\w/-]+\.md(?:#[^"]*)?)"/g)].map((m) => helpHref(m[1]!)),
-        ...[...code.matchAll(/websiteGuideURL\(.*, "([^"]+)"\)/g)].map((m) => `/help/${m[1]}`),
-    ];
+    const links = (Object.keys(GUIDES) as (keyof typeof GUIDES)[]).map(helpPath);
     expect(links).toContain("/help/plugins/users#setting-up-a-marketplace");
-    expect(links).toContain("/help/upgrading");
     expect(links.filter((link) => !shown.en.known.has(link) || !shown.zh.known.has(link))).toEqual([]);
 });
 

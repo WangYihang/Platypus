@@ -6,7 +6,7 @@ import { corrections, related } from "../lib/guides.ts";
 import { guideLinks } from "../lib/related.ts";
 import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
 import { outdatedSince } from "../lib/guides.ts";
-import { ZH, inLang, ui } from "../lib/i18n.ts";
+import { ZH, inLang, isTranslated, ui } from "../lib/i18n.ts";
 import type { docPaths } from "../lib/paths.ts";
 import type { Version } from "../lib/data.ts";
 import { must } from "../lib/util.ts";
@@ -24,12 +24,13 @@ const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
 const more = await guideLinks(related[file] ?? [], lang, v);
-// Mistakes in this page of a release, which has no Chinese version: in both languages.
+// Mistakes in this page of a release: in both languages, if there is no Chinese page.
+const inBoth = en && !isTranslated(urlOf(v, file));
 const notices = await Promise.all(corrections.filter((c) => c.version === v.id && c.pages.includes(file)).map(async (c) =>
-  Promise.all((["en", ZH] as const).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l)).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
+  Promise.all((inBoth ? (["en", ZH] as const) : [lang]).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l)).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
 // The pages in this language, when it is not English.
-const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
-const outdated = !en && outdatedSince(file);
+const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang && e.data.version === v.id)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
+const outdated = !en && outdatedSince(file, v);
 // Another version of this page, or that version's first page.
 const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.flatMap((s) => s.pages).find((f) => has(x, f)), `a page of ${x.id}`));
 ---
@@ -38,6 +39,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
     <details class="menu" open>
       <summary>{t.menu}</summary>
       <nav aria-label={t.docs}>
+        <p class="versions">{versions.map((x) => <a href={inLang(lang, inVersion(x))} hreflang={isTranslated(inVersion(x)) ? lang : "en"} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>
         {!en && sidebar.map((s) => ({ name: s.zh, pages: own.filter((d) => s.pages.includes(d.file)) })).filter(({ pages }) => pages.length).map(({ name, pages }) => (
           <>
             <h2>{name}</h2>
@@ -46,7 +48,6 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
         ))}
         {!en && <p class="small soft others">{t.others}</p>}
         <div lang={en ? undefined : "en"}>
-        {en && <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>}
         {sidebar.filter((s) => s.pages.some((f) => has(v, f) && !own.some((d) => d.file === f))).map((s) => (
           <>
             <h2>{s.title}</h2>
@@ -128,8 +129,8 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   .docs .toc .d3 a { padding-left: 22px; }
   .docs .toc h2 { margin-top: 0; }
   .docs .others { margin: 24px 0 0; padding-left: 10px; }
-  .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
-  .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .versions { display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
+  .versions a { white-space: nowrap; padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
   .correction { display: grid; gap: 12px; border-left-color: var(--color-warning); background: var(--color-warning-soft); color: var(--color-text-primary); }
   .correction strong { display: block; margin-bottom: 4px; }

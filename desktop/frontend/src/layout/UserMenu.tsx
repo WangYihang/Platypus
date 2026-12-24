@@ -3,7 +3,7 @@ import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, Server, Sh
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
-import { GITHUB_URL, NEW_ISSUE_URL, websiteURL } from "../lib/docsLinks";
+import { GITHUB_URL, NEW_ISSUE_URL, websiteURL } from "../lib/siteLinks";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

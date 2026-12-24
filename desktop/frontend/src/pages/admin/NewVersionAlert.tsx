@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import WebsiteGuideLink from "@/components/WebsiteGuideLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { useLanguage, useT } from "@/i18n";
+import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { getNewVersion, hideNewVersion } from "@/lib/api";
-import { websiteGuideURL } from "@/lib/guideLinks";
+import { GITHUB_URL } from "@/lib/siteLinks";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
@@ -14,7 +15,6 @@ import { qk } from "@/lib/queryKeys";
 // is not known it says nothing.
 export default function NewVersionAlert() {
     const t = useT();
-    const lang = useLanguage();
     const qc = useQueryClient();
     const { data } = useQuery({ queryKey: qk.newVersion(), queryFn: getNewVersion, retry: false });
     const hide = useMutation({
@@ -23,7 +23,6 @@ export default function NewVersionAlert() {
         onError: (e) => toast.error(t("admin:newVersion.hideFailed", { error: humanizeError(e) })),
     });
     if (!data?.version) return null;
-    const link = (href: string) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />;
     return (
         <Alert
             tone={data.security ? "danger" : "info"}
@@ -38,9 +37,8 @@ export default function NewVersionAlert() {
             <Trans
                 k="admin:newVersion.links"
                 parts={{
-                    news: link(`https://github.com/WangYihang/Platypus/releases/tag/${data.version}`),
-                    // Of the new version, which Help does not have.
-                    guide: link(websiteGuideURL(lang, "upgrading")),
+                    news: <a href={`${GITHUB_URL}/releases/tag/${data.version}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />,
+                    guide: <WebsiteGuideLink guide="upgrade" version={data.version} />,
                 }}
             />
         </Alert>

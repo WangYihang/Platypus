@@ -8,15 +8,13 @@ import type { Loader } from "astro/loaders";
 import { z } from "astro/zod";
 import { joined, mapLinks, slugOf } from "../../../desktop/frontend/src/lib/guideText.ts";
 import { REPOSITORY } from "../../site.config.ts";
-import { REPO, type Version, WEB } from "./data.ts";
+import { REPO, type Version } from "./data.ts";
 import { must } from "./util.ts";
-import { main, published, sidebar, translated, versions } from "./guides.ts";
+import { has, main, published, rootOf, sidebar, translatedIn, versions } from "./guides.ts";
 import { type Lang, ZH, inLang } from "./i18n.ts";
 
-export { sidebar, versions };
+export { has, sidebar, versions };
 
-const rootOf = (v: Version) => (v.tag ? path.join(WEB, ".versions", v.tag) : REPO);
-export const has = (v: Version, file: string) => published.has(file) && existsSync(path.join(rootOf(v), "docs", file));
 export const urlOf = (v: Version, file: string) => `/${v.path}/${slugOf(file)}/`;
 
 function rewrite(target: string, file: string, v: Version): string {
@@ -88,8 +86,8 @@ export const docsLoader = {
     name: "platypus-docs",
     schema: Page,
     async load({ store, parseData, renderMarkdown, watcher }) {
-        const english = new Map<string, MarkdownHeading[]>(); // the headings of the English pages of main
-        // A translation is docs/zh/<file>, of the main branch only.
+        const english = new Map<string, MarkdownHeading[]>(); // the headings of the English pages, by their address
+        // A translation is docs/zh/<file>.
         const add = async (v: Version, file: string, lang: Lang = "en") => {
             const source = lang === ZH ? `zh/${file}` : file;
             const raw = readFileSync(path.join(rootOf(v), "docs", source), "utf8");
@@ -98,8 +96,8 @@ export const docsLoader = {
             const intro = text.slice(text.indexOf("\n", text.indexOf("# "))).trim().split("\n\n")[0] ?? "";
             const rendered = await renderMarkdown(links(text, source, v));
             const headings = rendered.metadata?.headings ?? [];
-            if (lang === ZH) rendered.html = sameIds(rendered.html, headings, english.get(file) ?? [], urlOf(v, file));
-            else if (!v.tag) english.set(file, headings);
+            if (lang === ZH) rendered.html = sameIds(rendered.html, headings, english.get(urlOf(v, file)) ?? [], urlOf(v, file));
+            else english.set(urlOf(v, file), headings);
             // A box of a task list has no name of its own.
             rendered.html = rendered.html.replace(/<input type="checkbox"( checked)?/g, (box: string, done: string | undefined) => `${box} aria-label="${done ? "Done" : "Not done"}"`)
                 // A corner of a table heads nothing.
@@ -116,7 +114,7 @@ export const docsLoader = {
         store.clear();
         for (const v of versions) for (const file of published) if (has(v, file)) await add(v, file);
         // Twice: the first round learns the ids of all pages, for links between them.
-        for (let round = 0; round < 2; round++) for (const file of translated) if (has(main, file)) await add(main, file, ZH);
+        for (let round = 0; round < 2; round++) for (const v of versions) for (const file of translatedIn(v)) if (has(v, file)) await add(v, file, ZH);
         watcher?.add(path.join(REPO, "docs"));
         watcher?.on("change", (abs) => {
             const file = path.relative(path.join(REPO, "docs"), abs);

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import WebsiteGuideLink from "@/components/WebsiteGuideLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -10,7 +11,7 @@ import { qk } from "@/lib/queryKeys";
 
 import { StepHeading } from "../onboarding/common";
 import RestoreForm from "./RestoreForm";
-import { Failed, Ready, Restoring, Uploading, Working, GuideLink } from "./RestoreProgress";
+import { Failed, Ready, Restoring, Uploading, Working } from "./RestoreProgress";
 import { useRestore } from "./useRestore";
 
 interface Props {
@@ -37,7 +38,7 @@ export default function RestoreBackup({ url, secret, onBack, onSignIn }: Props) 
             {view.step === "checking" && <Working>{t("onboarding:restore.checking")}</Working>}
             {view.step === "ready" && <Ready restore={view.restore} onConfirm={confirm} onCancel={reset} />}
             {view.step === "restoring" && <Restoring slow={view.slow} />}
-            {view.step === "failed" && <Failed view={view} onAgain={reset} />}
+            {view.step === "failed" && <Failed view={view} server={url} onAgain={reset} />}
             {view.step === "done" && (
                 <>
                     <Alert tone="success" title={t("onboarding:restore.doneTitle")}>{t("onboarding:restore.done")}</Alert>
@@ -56,7 +57,7 @@ function WhereItCan({ url, onBack, children }: { url: string; onBack: () => void
     return (
         <>
             <Alert tone="warning">
-                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: <GuideLink /> }} />
+                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: <WebsiteGuideLink guide="backup" server={url} /> }} />
             </Alert>
             <Button variant="outline" className="self-start" onClick={onBack}>{t("common:actions.back")}</Button>
         </>

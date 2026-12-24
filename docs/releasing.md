@@ -132,7 +132,8 @@ nothing names them yet.
 
 The version is named in many files: Compose files, chart, kustomize base,
 install commands, website. `scripts/set-release.sh VERSION` changes all of
-them, and gives "Unreleased" in the changelog its version. The website's
+them, gives "Unreleased" in the changelog its version, and has the website
+publish the docs of the release, to which its web UI links. The website's
 `pnpm check` fails when they differ.
 
 ### The Python client

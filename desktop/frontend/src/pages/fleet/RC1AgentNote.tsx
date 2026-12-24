@@ -1,5 +1,5 @@
 import CopyBlock from "@/components/CopyBlock";
-import HelpLink from "@/components/HelpLink";
+import GuideLink from "@/components/GuideLink";
 import { useT } from "@/i18n";
 
 // RC1AgentNote says, before an upgrade is started, that it fails for most
@@ -13,9 +13,7 @@ export default function RC1AgentNote({ builds }: { builds: (string | undefined)[
             {t("hosts:rc1.note")}
             {/* i18n-ignore: a shell command */}
             <CopyBlock text="pkill platypus-agent; sh ~/.platypus/agent/reboot-command" />
-            <HelpLink className="underline" to="upgrading.md#agents-of-v200-rc1">
-                {t("hosts:rc1.docs")}
-            </HelpLink>
+            <GuideLink guide="rc1Agents">{t("hosts:rc1.docs")}</GuideLink>
         </div>
     );
 }

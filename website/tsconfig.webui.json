@@ -21,6 +21,7 @@
     "../desktop/frontend/src/lib/capabilityData.ts",
     "../desktop/frontend/src/lib/cssValue.ts",
     "../desktop/frontend/src/lib/guideText.ts",
+    "../desktop/frontend/src/lib/docsLinks.ts",
     "../desktop/frontend/src/lib/list.ts",
     "../desktop/frontend/src/layout/theme.ts",
     "../desktop/frontend/src/components/hostmap/draw.ts",

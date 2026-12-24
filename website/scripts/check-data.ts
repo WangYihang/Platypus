@@ -8,8 +8,8 @@ import { localTags, since } from "./since.ts";
 import { RELEASE } from "../site.config.ts";
 import { built } from "../src/lib/compatibility.ts";
 import { type Limit, REPO, read, readFeatures, readPlatforms, readResults, readSince, readSummaries } from "../src/lib/data.ts";
-import { has } from "../src/lib/docs.ts";
-import { corrections, wrongCorrections } from "../src/lib/guides.ts";
+import { docsPath } from "../../desktop/frontend/src/lib/docsLinks.ts";
+import { corrections, has, versions as releases, wrongCorrections } from "../src/lib/guides.ts";
 import { at, listOf, must, reason } from "../src/lib/util.ts";
 import { EMBEDDED, short, systemPlugins, verify } from "./plugins.ts";
 
@@ -88,6 +88,11 @@ for (const h of headings.filter((x) => x.startsWith("v2."))) for (const lang of 
 for (const s of summaries) if (!headings.includes(s.heading)) wrong.push(`data/changelog.yaml: CHANGELOG.md has no version ${s.heading}`);
 
 wrong.push(...wrongCorrections(corrections, has));
+
+// The web UI of a release links to its docs, so the site has to have them. That
+// of v2.0 links to GitHub.
+const docs = releases.find((v) => v.tag === RELEASE);
+if (!docs || (!RELEASE.startsWith("v2.0.") && docs.path !== docsPath(RELEASE))) wrong.push(`data/docs.yaml: "versions" needs ${RELEASE} at ${docsPath(RELEASE)}: scripts/set-release.sh writes it`);
 
 // since.json follows the tags. A clone without them can only look at the release.
 const known = readSince(), tags = localTags();

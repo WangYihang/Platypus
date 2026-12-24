@@ -6,7 +6,7 @@ import type { Guide, Pictures } from "../../../vite/guides/types";
 import GuideText from "./GuideText";
 import { Alert } from "@/components/ui/alert";
 import { getServerInfo } from "@/lib/api";
-import { websiteGuideURL } from "@/lib/guideLinks";
+import { newestGuideURL } from "@/lib/guideLinks";
 import { usePageTitle } from "@/lib/pageTitle";
 import { qk } from "@/lib/queryKeys";
 import { useLanguage, useT } from "@/i18n";
@@ -29,7 +29,7 @@ export default function GuideView({ guide, pictures }: { guide: Guide; pictures:
     }, [guide, hash, key]);
     // Its content comes from the text.
     // oxlint-disable-next-line jsx-a11y/anchor-has-content
-    const newest = <a href={websiteGuideURL(lang, guide.slug)} target="_blank" rel="noreferrer" className="underline underline-offset-2" />;
+    const newest = <a href={newestGuideURL(lang, guide.slug)} target="_blank" rel="noreferrer" className="underline underline-offset-2" />;
     return (
         <article ref={top} className="max-w-180">
             <h1 ref={heading} lang={guide.lang} className="text-xl font-semibold tracking-tight">{guide.title}</h1>

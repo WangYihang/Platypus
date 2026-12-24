@@ -7,7 +7,7 @@ import path from "node:path";
 import { BLOG, readPosts } from "../src/lib/blog.ts";
 import { REPO, WEB } from "../src/lib/data.ts";
 import { slugOf } from "../../desktop/frontend/src/lib/guideText.ts";
-import { guides, outdatedSince, versions } from "../src/lib/guides.ts";
+import { outdatedSince, translatedIn, versions } from "../src/lib/guides.ts";
 import { BASE, REPOSITORY, SITE } from "../site.config.ts";
 
 const DIST = path.join(WEB, "dist");
@@ -24,7 +24,7 @@ const idsOf = (f: string) => {
 const wrong = new Set<string>();
 // Headings move in the English while a translated guide stays behind, so a link
 // to a heading from or to such a guide is no reason to stop.
-const old = new Set(guides.filter(outdatedSince).map((f) => `zh/docs/${slugOf(f)}/index.html`)), notes = new Set<string>();
+const old = new Set(versions.flatMap((v) => translatedIn(v).filter((f) => outdatedSince(f, v)).map((f) => `zh/${v.path}/${slugOf(f)}/index.html`))), notes = new Set<string>();
 let links = 0;
 
 // Old addresses lead to a file on GitHub. The files of a release are where

@@ -17,6 +17,7 @@ on:
       - "desktop/frontend/src/components/hostmap/**"
       - "desktop/frontend/src/lib/capabilityData.ts"
       - "desktop/frontend/src/lib/guideText.ts"
+      - "desktop/frontend/src/lib/docsLinks.ts"
       - "desktop/frontend/src/i18n/locales/en-US/plugins.json"
       - "desktop/frontend/src/style.css"
       - ".goreleaser.yaml"

@@ -8,7 +8,7 @@ import { type Guide, type Pictures, REPOSITORY } from "../../../vite/guides/type
 import { guideNodes } from "./markdownNodes";
 import CopyButton from "@/components/CopyButton";
 import { Table } from "@/components/ui/table";
-import { GITHUB_URL } from "@/lib/docsLinks";
+import { GITHUB_URL } from "@/lib/siteLinks";
 import { useT } from "@/i18n";
 
 type Props<Tag extends keyof React.JSX.IntrinsicElements> = ComponentProps<Tag> & ExtraProps;

@@ -42,7 +42,7 @@ function useCommon(data: AccessData) {
         kind: "token" as const,
         data,
         back: { to: TOKENS_PATH, label: t("account:tokens.title") },
-        guide: "api.md#tokens-for-chosen-projects",
+        guide: "accessJSON" as const,
         fields: (doc: AccessDocument, change: Change, seen: AccessSeen | undefined) => (
             <TokenFields doc={doc} change={change} data={data} seen={seen} />
         ),
