@@ -106,3 +106,57 @@ func TestTokensFromBeforeProjects(t *testing.T) {
 		t.Errorf("%+v, %s, %v", v, reason, err)
 	}
 }
+
+// A token that is moved to another project while it is used never has its
+// old permissions there.
+func TestTokenMovedWhileUsed(t *testing.T) {
+	t.Parallel()
+	ctx, db := context.Background(), newTestDBFile(t)
+	makeUser(t, db, "alice")
+	perms := map[string]string{"p1": "hosts:exec", "p2": "hosts:read"}
+	for id := range perms {
+		if err := db.Projects().Create(ctx, &storage.Project{ID: id, Slug: id, Name: id, CreatedBy: "alice", CreatedAt: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id, secret, hash, _, err := optoken.Generate(optoken.PATPrefix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := samplePAT(id, "alice")
+	p.SecretHash, p.Scopes, p.Projects = hash, []string{perms["p1"]}, storage.TokenProjects{IDs: []string{"p1"}}
+	if err := db.AuthTokens().CreatePAT(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	moved := make(chan error, 1)
+	go func() {
+		for i := range 300 {
+			to := []string{"p2", "p1"}[i%2]
+			if err := db.AuthTokens().UpdatePAT(ctx, id, func(p *storage.PAT) error {
+				p.Scopes, p.Projects.IDs = []string{perms[to]}, []string{to}
+				return nil
+			}); err != nil {
+				moved <- err
+				return
+			}
+		}
+		moved <- nil
+	}()
+	for {
+		select {
+		case err := <-moved:
+			if err != nil {
+				t.Error(err)
+			}
+			return
+		default:
+		}
+		v, reason, err := db.AuthTokens().Verify(ctx, id, secret, optoken.KindPAT, time.Now())
+		if err != nil || v == nil || len(v.ProjectIDs) != 1 {
+			t.Fatalf("%+v, %s, %v", v, reason, err)
+		}
+		if got := v.ProjectIDs[0]; !slices.Equal(v.Scopes, []string{perms[got]}) {
+			t.Fatalf("%v in %s", v.Scopes, got)
+		}
+	}
+}

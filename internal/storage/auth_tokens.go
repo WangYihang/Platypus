@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -151,9 +152,7 @@ func (r *AuthTokenRepo) GetPAT(ctx context.Context, tokenID string) (*PAT, error
 	if err != nil {
 		return nil, err
 	}
-	p := rowToPAT(rec)
-	p.Projects, err = r.tokenProjects(ctx, tokenID, rec.allProjects)
-	return p, err
+	return rowToPAT(rec), nil
 }
 
 // ListPATsForUser returns the PATs a user owns, newest first. When
@@ -178,17 +177,7 @@ func (r *AuthTokenRepo) ListPATsForUser(ctx context.Context, userID string, incl
 		}
 		out = append(out, rowToPAT(rec))
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	ids, err := r.projectsOf(ctx, `WHERE token_id IN (SELECT token_id FROM auth_tokens WHERE user_id = ?)`, userID)
-	if err != nil {
-		return nil, err
-	}
-	for _, p := range out {
-		p.Projects.IDs = ids[p.TokenID]
-	}
-	return out, nil
+	return out, rows.Err()
 }
 
 // CreateSession inserts an auth_tokens row with kind='user_session'.
@@ -354,13 +343,6 @@ func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byt
 			return nil, "idle_expired", nil
 		}
 	}
-	if verified.Limited() {
-		projects, err := r.tokenProjects(ctx, tokenID, false)
-		if err != nil {
-			return nil, "", err
-		}
-		verified.ProjectIDs = projects.IDs
-	}
 	return verified, "success", nil
 }
 
@@ -440,6 +422,8 @@ func (r *AuthTokenRepo) SetMCPClient(ctx context.Context, tokenID, client string
 // baseSelect is shared by Get / Verify / List paths so column order
 // stays in lockstep across queries — scanAuthTokenRow assumes this
 // exact ordering.
+// The projects of a token come with its row: read after it, a token that is
+// changed in between would have its old permissions in its new projects.
 const baseSelect = `
 	SELECT token_id, kind, secret_hash, user_id,
 	       name, description,
@@ -447,7 +431,8 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at, scopes_enforced, mcp_client, all_projects
+	       idle_expires_at, scopes_enforced, mcp_client, all_projects,
+	       (SELECT string_agg(project_id, ' ') FROM token_projects WHERE token_projects.token_id = auth_tokens.token_id)
 	  FROM auth_tokens`
 
 // authTokenRow is the unified internal row. Typed views (UserSession
@@ -473,6 +458,7 @@ type authTokenRow struct {
 	scopesEnforced                int64
 	mcpClient                     sql.NullString
 	allProjects                   bool
+	projects                      sql.NullString
 }
 
 func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
@@ -484,12 +470,19 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects,
+		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects, &r.projects,
 	)
 	if err != nil {
 		return nil, err
 	}
 	return &r, nil
+}
+
+// projectIDs are the projects of a limited token, in order.
+func (r *authTokenRow) projectIDs() []string {
+	ids := optoken.ParseList(r.projects.String)
+	slices.Sort(ids)
+	return ids
 }
 
 func rowToPAT(r *authTokenRow) *PAT {
@@ -501,7 +494,7 @@ func rowToPAT(r *authTokenRow) *PAT {
 		Description:    r.description.String,
 		Scopes:         optoken.ParseList(r.scopesStr.String),
 		ScopesEnforced: r.scopesEnforced != 0,
-		Projects:       TokenProjects{All: r.allProjects},
+		Projects:       TokenProjects{All: r.allProjects, IDs: r.projectIDs()},
 		CreatedAt:      r.createdAt,
 		ExpiresAt:      r.expiresAt,
 		LastUsedIP:     r.lastUsedIP.String,
@@ -566,6 +559,7 @@ func rowToVerified(r *authTokenRow) *optoken.Verified {
 		ExpiresAt:      r.expiresAt,
 		ScopesEnforced: r.scopesEnforced != 0,
 		AllProjects:    r.allProjects,
+		ProjectIDs:     r.projectIDs(),
 	}
 	if r.idleExpiresAt.Valid {
 		v.IdleExpiresAt = r.idleExpiresAt.Time
