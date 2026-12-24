@@ -1,18 +1,14 @@
 import { Link } from "react-router-dom";
 
+import CodeTabs from "../CodeTabs";
 import ApiFields, { Values } from "./ApiFields";
 import CopyButton from "@/components/CopyButton";
-import ViewTabs from "@/components/ViewTabs";
-import type { Answer, Operation } from "@/lib/apiReference";
+import type { Answer, Operation, Sample } from "@/lib/apiReference";
 import { useT } from "@/i18n";
 
-// i18n-ignore: names of languages and programs
-const LANGUAGES: Record<string, string> = { curl: "curl", python: "Python", go: "Go", ts: "TypeScript", "platypus-cli": "platypus-cli" };
-
-/** One route. `lang` is the language chosen for the examples of the page. */
-export default function ApiOperation({ op, lang, onLang }: { op: Operation; lang: string; onLang: (lang: string) => void }) {
+/** One route. */
+export default function ApiOperation({ op }: { op: Operation }) {
     const t = useT();
-    const sample = op.samples.find((s) => s.lang === lang) ?? op.samples[0]!;
     return (
         <section aria-labelledby={op.id}>
             <h2 id={op.id} lang="en">{op.title}</h2>
@@ -43,13 +39,11 @@ export default function ApiOperation({ op, lang, onLang }: { op: Operation; lang
                 </>
             )}
             <h3>{t("help:api.example")}</h3>
-            {op.samples.length > 1 && (
-                <ViewTabs value={sample.lang} onChange={onLang} options={op.samples.map((s) => ({ value: s.lang, label: LANGUAGES[s.lang] ?? s.lang }))} />
+            {op.samples.length > 1 ? (
+                <CodeTabs languages={op.samples.map((s) => s.lang)}>{op.samples.map((s) => <Code key={s.lang} sample={s} />)}</CodeTabs>
+            ) : (
+                op.samples.map((s) => <Code key={s.lang} sample={s} />)
             )}
-            <div className="relative">
-                <pre tabIndex={0}><code>{sample.source}</code></pre>
-                <div className="absolute top-2 right-2 rounded-md bg-rail"><CopyButton iconOnly label={t("help:copyCode")} text={sample.source} /></div>
-            </div>
             <h3>{t("help:api.answers")}</h3>
             {op.answers.map((a) =>
                 a.fields.length ? (
@@ -75,6 +69,16 @@ export default function ApiOperation({ op, lang, onLang }: { op: Operation; lang
                 </>
             )}
         </section>
+    );
+}
+
+function Code({ sample }: { sample: Sample }) {
+    const t = useT();
+    return (
+        <div className="relative">
+            <pre tabIndex={0}><code>{sample.source}</code></pre>
+            <div className="absolute top-2 right-2 rounded-md bg-rail"><CopyButton iconOnly label={t("help:copyCode")} text={sample.source} /></div>
+        </div>
     );
 }
 

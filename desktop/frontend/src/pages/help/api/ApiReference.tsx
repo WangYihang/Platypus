@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import ApiOperation from "./ApiOperation";
@@ -16,7 +16,6 @@ export default function ApiReference({ group: id }: { group: string }) {
     const { data: groups, version, error, refetch } = useApiReference();
     const heading = usePageTitle();
     const top = useRef<HTMLElement>(null);
-    const [lang, setLang] = useState("curl");
     const { hash, key } = useLocation();
     // key: a click on the link of the route that is open already.
     useLayoutEffect(() => {
@@ -42,7 +41,7 @@ export default function ApiReference({ group: id }: { group: string }) {
             {group ? (
                 <>
                     <p lang="en">{group.description}</p>
-                    {group.operations.map((op) => <ApiOperation key={op.id} op={op} lang={lang} onLang={setLang} />)}
+                    {group.operations.map((op) => <ApiOperation key={op.id} op={op} />)}
                 </>
             ) : (
                 <>
