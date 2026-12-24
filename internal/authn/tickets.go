@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -152,6 +153,10 @@ func ticketHash(t string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// limitedMark goes before the principal of a token for chosen projects: a
+// server from before the limits cannot read that, instead of ignoring them.
+const limitedMark = "L"
+
 func (s *dbTickets) Issue() string { return s.IssueFor(nil) }
 
 func (s *dbTickets) IssueFor(p *Principal) string {
@@ -161,6 +166,9 @@ func (s *dbTickets) IssueFor(p *Principal) string {
 		tokenID, userID = p.TokenID, p.UserID
 		if b, err := json.Marshal(p); err == nil {
 			principal = string(b)
+			if p.Kind == PrincipalPATKind && !p.Projects.All {
+				principal = limitedMark + principal
+			}
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -191,7 +199,7 @@ func (s *dbTickets) ConsumePrincipal(t string) (*Principal, bool) {
 		return nil, true
 	}
 	var p Principal
-	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(raw, limitedMark)), &p); err != nil {
 		return nil, false
 	}
 	return &p, true
