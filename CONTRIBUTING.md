@@ -185,13 +185,30 @@ to revert.
 
 ## Tests
 
-While you work, `task test:quick` runs the tests for what changed since
-`main`, committed or not; `-- <commit>` compares with another commit. Go
-keeps the results of packages the change does not reach, so do not add
-`-count=1`. It takes one to two minutes for most changes, longer for the
-storage, the agent and the plugins. At the end it says what it did not run,
-such as the race detector, PostgreSQL and the browser: `task check` and
-`task e2e:run` do that before you push.
+### Which tests run when
+
+This table is the one place that says it. Each tier is one command, so any
+machine can run it. The workflows run at least the same: tier 2 for a pull
+request, `nightly.yaml` for tier 3.
+
+| Tier | Command | What it runs |
+| --- | --- | --- |
+| 1. While you work: under 2 minutes for most changes | `task test:quick` | what changed since `main`, committed or not (`-- <commit>`: since that one): Go packages the change reaches, on SQLite and without the race detector; the web tests it reaches; the plugins, if one changed |
+| 2. Before a merge: under 10 minutes on each of two machines with 4 cores | `task test:merge -- server` | linters and complexity of Go and Rust, one build for each kind of system, the plugins' own tests, the Python client, the website with the guides and its links, all Go tests of the server, the agent and the desktop app with the race detector, on SQLite, PostgreSQL and S3 |
+| | `task test:merge -- web` | types and linter of the web UI, all Vitest tests, all of `e2e` in a real browser |
+| 3. Every night and before a release: about half an hour, longer with empty caches | `task test:nightly` | folders of 100,000 files, two tests that collect all there is on this machine, the language choice of the website, system plugins on real Linux systems, every platform of a release, fuzzing, known vulnerabilities |
+
+A test belongs in tier 2, unless it is slow because of the amount of data or
+depends on the machine or the network. The Go tests that wait for the night are
+named in `_go:merge` in `Taskfile.yml`. If your change is about one of them, or
+about something else in tier 3, run that before the merge. Someone has to read
+the result of the night: a failure there blocks the next release.
+
+Go keeps the results of packages that a change does not reach, so do not add
+`-count=1` to tier 1. It says at the end what it did not run. Speed (`task perf`,
+`task perf:web`, `task bench:inventory`), the installation with Docker Compose
+and Kubernetes (`task compose:smoke`, `task k8s:smoke`) and the packaging of the
+desktop app are in no tier: run them when you change them, and before a release.
 
 New behaviour needs a test. Bug fixes need one that fails without the
 fix; if you can't write one, say so in the PR and explain why.

@@ -18,24 +18,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Four tests that move a lot of data run without the race detector, as in
-  # `task test -- go`; Taskfile.yml says why. What one part skips, the other
-  # runs.
+  # The Go part of `task test:merge -- server`; the other jobs and workflows
+  # are the rest of it.
   test:
-    name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: most
-            select: -skip
-            packages: ./...
-            race: -race -gcflags=modernc.org/sqlite/lib=-race=false -gcflags=modernc.org/libc=-race=false
-          - { part: large, select: -run, packages: ./internal/agent/plugin }
-    env:
-      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestFiles(Read|Write)_LargerThanPluginMemory)$
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -52,19 +39,19 @@ jobs:
       - name: Install lrzsz
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lrzsz
 
+      # Some tests load the plugins built from source.
+      - name: Rust wasm32 target
+        run: rustup target add wasm32-unknown-unknown
+
       - name: Test
-        # The flags of RACE in Taskfile.yml, which says why. The timeout is
-        # per package.
-        run: >-
-          go test ${{ matrix.race }}
-          -count=1 -timeout=1800s -coverprofile=coverage.out
-          ${{ matrix.select }} "$LARGE" ${{ matrix.packages }}
+        env:
+          GO_COVER: -coverprofile=coverage.out
+        run: scripts/task test -- go-merge
 
       # Surfaced in the job log rather than shipped to a coverage
       # service — the trend is the useful part and this keeps the
       # pipeline dependency-free.
       - name: Coverage summary
-        if: matrix.part == 'most'
         run: |
           go tool cover -func=coverage.out | tail -1
           go tool cover -func=coverage.out | sort -k3 -nr | head -20
