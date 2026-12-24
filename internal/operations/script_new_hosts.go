@@ -79,9 +79,11 @@ type NewHostRunView struct {
 	State  string `json:"state" enums:"queued,running,succeeded,failed,offline,cancelled,unknown"`
 	Code   string `json:"code,omitempty"`
 	// Waiting: nothing was sent to the host, and it is tried again.
-	Waiting      bool  `json:"waiting,omitempty"`
-	StartedAtMs  int64 `json:"started_at_ms"`
-	FinishedAtMs int64 `json:"finished_at_ms,omitempty"`
+	Waiting bool `json:"waiting,omitempty"`
+	// SucceededLater: a later run of the script did succeed there.
+	SucceededLater bool  `json:"succeeded_later,omitempty"`
+	StartedAtMs    int64 `json:"started_at_ms"`
+	FinishedAtMs   int64 `json:"finished_at_ms,omitempty"`
 }
 
 // NewHostRuns are the runs on a host because it was new, the first one first.
@@ -102,7 +104,7 @@ func (s *Service) newHostRuns(ctx context.Context, c *Call, _ *NewHostRunsReques
 	for i, r := range runs {
 		out.Runs[i] = NewHostRunView{
 			ScriptID: r.ScriptID, ScriptName: r.ScriptName, TaskID: r.TaskID, Seq: r.Seq, State: r.State, Code: r.Code,
-			Waiting: r.Waiting, StartedAtMs: r.StartedAt, FinishedAtMs: r.FinishedAt,
+			Waiting: r.Waiting, SucceededLater: r.SucceededLater, StartedAtMs: r.StartedAt, FinishedAtMs: r.FinishedAt,
 		}
 	}
 	return out, nil

@@ -35692,6 +35692,10 @@
                         "unknown"
                     ]
                 },
+                "succeeded_later": {
+                    "description": "SucceededLater: a later run of the script did succeed there.",
+                    "type": "boolean"
+                },
                 "task_id": {
                     "description": "TaskID and Seq name its result: the host Seq of that bulk task.",
                     "type": "string"

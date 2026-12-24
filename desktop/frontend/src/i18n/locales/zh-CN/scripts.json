@@ -62,7 +62,8 @@
         "title": "新主机脚本",
         "only": "每台新主机运行一次",
         "also": "{{schedule}}，每台新主机也运行一次",
-        "waiting": "还没有发送到主机，会再试。"
+        "waiting": "还没有发送到主机，会再试。",
+        "succeededLater": "之后的运行已成功。"
     },
     "changed": {
         "title": "最后修改",

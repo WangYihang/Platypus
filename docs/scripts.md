@@ -91,7 +91,8 @@ matches its tag, for example to install the usual tools. Such a script can have 
 - It runs with **the present right of who saved the script last**, as a schedule does, and stops in the same
   way. Whoever saves it again starts it, also on the hosts that came meanwhile.
 
-How it ended is on the page of the host, under **Scripts for new hosts**, with a link to the output. A failure opens
+How it ended is on the page of the host, under **Scripts for new hosts**, with a link to the output: for a week,
+and longer while a script waits, runs, failed or nobody knows. After that it is among the runs on the page of the script. A failure opens
 [an alert](alerts.md#rules) of its own, one for each script. It ends once the script has succeeded on each of these hosts, by
 hand or with *Retry*, or the host is gone.
 

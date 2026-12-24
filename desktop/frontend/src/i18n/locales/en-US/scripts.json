@@ -62,7 +62,8 @@
         "title": "Scripts for new hosts",
         "only": "Once on each new host",
         "also": "{{schedule}}, and once on each new host",
-        "waiting": "Nothing was sent to the host. It is tried again."
+        "waiting": "Nothing was sent to the host. It is tried again.",
+        "succeededLater": "A later run succeeded."
     },
     "changed": {
         "title": "Last changed",

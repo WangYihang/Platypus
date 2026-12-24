@@ -4742,6 +4742,8 @@ type NewHostRunView struct {
 	StartedAtMs  int64  `json:"started_at_ms"`
 	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
 	State string `json:"state"`
+	// SucceededLater: a later run of the script did succeed there.
+	SucceededLater bool `json:"succeeded_later,omitzero"`
 	// TaskID and Seq name its result: the host Seq of that bulk task.
 	TaskID string `json:"task_id"`
 	// Waiting: nothing was sent to the host, and it is tried again.

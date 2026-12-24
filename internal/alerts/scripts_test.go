@@ -99,6 +99,9 @@ func TestScriptFailedOnNewHosts(t *testing.T) {
 	}
 	run(hosts[1], false, storage.BulkSucceeded)
 	w.want(w.titles(open...), "Tools failed on new hosts")
+	if runs, err := w.db.Scripts().RunsOnNewHost(w.Context(), hosts[1].ID); err != nil || len(runs) != 1 || !runs[0].SucceededLater {
+		t.Errorf("runs %+v, %v", runs, err)
+	}
 	w.exec(`DELETE FROM hosts WHERE id = ?`, hosts[2].ID)
 	w.timer(time.Minute)
 	w.want(w.titles(open...))

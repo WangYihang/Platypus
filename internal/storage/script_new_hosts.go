@@ -107,15 +107,20 @@ type NewHostRun struct {
 	FinishedAt  int64
 	// Waiting: nothing was sent, and it is tried again.
 	Waiting bool
+	// SucceededLater: a later run of the script did succeed there.
+	SucceededLater bool
 }
 
-const newHostRuns = `SELECT s.id, s.name, h.task_id, h.seq, h.hostname, h.state, h.code, t.created_at, COALESCE(h.finished_at, 0), n.retry_at > 0
+const succeededLater = `EXISTS (SELECT 1 FROM bulk_task_hosts later JOIN bulk_tasks lt ON lt.id = later.task_id
+	WHERE later.host_id = n.host_id AND later.state = '` + BulkSucceeded + `' AND lt.script_id = n.script_id AND lt.created_at > t.created_at)`
+
+const newHostRuns = `SELECT s.id, s.name, h.task_id, h.seq, h.hostname, h.state, h.code, t.created_at, COALESCE(h.finished_at, 0), n.retry_at > 0, ` + succeededLater + `
 	FROM script_new_hosts n JOIN scripts s ON s.id = n.script_id JOIN bulk_tasks t ON t.id = n.task_id
 	JOIN bulk_task_hosts h ON h.task_id = n.task_id AND h.host_id = n.host_id WHERE `
 
 func (r *ScriptsRepo) newHostRuns(ctx context.Context, where, id string) ([]NewHostRun, error) {
 	runs, err := queryRows(ctx, r.db, newHostRuns+where+` ORDER BY t.created_at, s.id, h.seq`, []any{id}, 0, func(s rowScanner) (v NewHostRun, err error) {
-		err = s.Scan(&v.ScriptID, &v.ScriptName, &v.TaskID, &v.Seq, &v.Hostname, &v.State, &v.Code, &v.StartedAt, &v.FinishedAt, &v.Waiting)
+		err = s.Scan(&v.ScriptID, &v.ScriptName, &v.TaskID, &v.Seq, &v.Hostname, &v.State, &v.Code, &v.StartedAt, &v.FinishedAt, &v.Waiting, &v.SucceededLater)
 		return
 	})
 	if err != nil {
@@ -134,6 +139,5 @@ func (r *ScriptsRepo) RunsOnNewHost(ctx context.Context, hostID string) ([]NewHo
 func (r *ScriptsRepo) FailedOnNewHosts(ctx context.Context, scriptID string) ([]NewHostRun, error) {
 	return r.newHostRuns(ctx, `n.script_id = ? AND n.retry_at = 0 AND h.state IN ('`+BulkFailed+`', '`+BulkUnknown+`')
 		AND EXISTS (SELECT 1 FROM hosts WHERE id = n.host_id AND archived_at IS NULL)
-		AND NOT EXISTS (SELECT 1 FROM bulk_task_hosts later JOIN bulk_tasks lt ON lt.id = later.task_id
-			WHERE later.host_id = n.host_id AND later.state = '`+BulkSucceeded+`' AND lt.script_id = n.script_id AND lt.created_at > t.created_at)`, scriptID)
+		AND NOT `+succeededLater, scriptID)
 }

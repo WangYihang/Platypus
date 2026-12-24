@@ -4992,6 +4992,8 @@ export interface NewHostRunView {
     seq: number;
     started_at_ms: number;
     state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
+    /** SucceededLater: a later run of the script did succeed there. */
+    succeeded_later?: boolean;
     /** TaskID and Seq name its result: the host Seq of that bulk task. */
     task_id: string;
     /** Waiting: nothing was sent to the host, and it is tried again. */
