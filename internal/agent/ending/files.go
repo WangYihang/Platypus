@@ -205,33 +205,38 @@ func (e *Ender) sweepDir(left *leftovers, root *os.Root, dir string, last bool) 
 	}
 	empty = true
 	for _, entry := range entries {
-		name := path.Join(dir, entry.Name())
-		full := filepath.Join(e.Data, filepath.FromSlash(name))
-		switch {
-		case entry.IsDir() && (leadsTo(made, name) || leadsTo(inUse, name)):
-			if !e.sweepDir(left, root, name, last) {
-				empty = false
-				continue
-			}
-		case entry.Type().IsRegular() && matches(inUse, name):
-			if !last {
-				empty = false
-				continue
-			}
-		case entry.Type().IsRegular() && matches(made, name):
-		default:
-			left.add(full, "not_ours", "")
+		if !e.sweepEntry(left, root, path.Join(dir, entry.Name()), entry, last) {
 			empty = false
-			continue
-		}
-		if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			empty = false
-			if !sameFile(full, e.Program) {
-				left.failed(full, err)
-			}
 		}
 	}
 	return empty
+}
+
+// sweepEntry reports whether name is gone.
+func (e *Ender) sweepEntry(left *leftovers, root *os.Root, name string, entry fs.DirEntry, last bool) bool {
+	full := filepath.Join(e.Data, filepath.FromSlash(name))
+	switch {
+	case entry.IsDir() && (leadsTo(made, name) || leadsTo(inUse, name)):
+		if !e.sweepDir(left, root, name, last) {
+			return false
+		}
+	case entry.Type().IsRegular() && matches(inUse, name):
+		if !last {
+			return false
+		}
+	case entry.Type().IsRegular() && matches(made, name):
+	default:
+		left.add(full, "not_ours", "")
+		return false
+	}
+	err := root.Remove(name)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	if !sameFile(full, e.Program) {
+		left.failed(full, err)
+	}
+	return false
 }
 
 // removeProgram deletes the agent's binary, or says why it is still there.
