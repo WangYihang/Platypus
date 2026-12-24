@@ -55,7 +55,10 @@ systemd units, and hooks of package managers, network managers and git.
 
 ## Containers
 
-*Containers* lists containers and images as of the last collection.
+*Containers* lists containers and images as of the last collection. Opening the page
+collects them again if that was over a minute ago and you have `inventory:refresh`.
+Containers of Docker and Podman also have their [log](#container-logs) and
+[buttons to start and stop them](#container-actions).
 
 | Runtime | Asked with | Tested with |
 |---|---|---|
@@ -99,6 +102,40 @@ asked only while it runs, because a question to its socket would start it and
 all containers that restart always. **A Docker with a `--pidfile` of its own
 shows as `stopped`**, and its containers are not listed. Where `podman` was
 never used, asking it creates its storage directory.
+
+<a id="container-logs"></a>
+### The log of a container
+
+**Logs** shows the last 200, 1000 or 5000 lines, read from the host now and stored
+nowhere. It needs `files:read` and the plugin `sys-process`. **Live** asks for new lines
+every 2 seconds. A mark at the side: the program wrote the line to standard error, which
+many programs use for everything.
+
+**A log can hold passwords and keys**, and everyone with `files:read` sees them. With a
+[policy](../host-inventory.md#policy) that masks values, what looks like a secret in a line
+is masked, such as `password=…`. Others stay: a secret without a name before it, one that goes
+over several lines, or one the policy does not know. Masking is no reason to log secrets.
+
+A line is cut at 8 KiB, and all together have 2 MiB at most; older ones are then left
+out, and the page says so. It says so too when a busy container writes over 1000 lines
+between two questions. Colours and control characters are removed. A container whose log
+goes elsewhere (such as `--log-driver none`) has none to read; the page shows what Docker or Podman says.
+
+<a id="container-actions"></a>
+### Start, stop and restart
+
+They need `hosts:exec` and `sys-process`. Stop and restart ask first.
+
+- **A container made with `--rm` is deleted when it stops.** The page asks a second time then.
+- One container is meant, not what depends on it, nor the whole Compose project.
+- systemd may start a container again that it runs (Quadlet). Stop it under *Services*.
+- Docker and Podman kill a container that does not stop by itself, usually after 10 seconds. After 2
+  minutes the page says that it is still not done.
+- Containers of Kubernetes have no buttons: use `kubectl`.
+- An agent without root reaches only the containers that it lists: with Podman its own user's.
+
+The [activity log](../permissions.md) has each start, stop and restart, and who read a log: one
+entry in 5 minutes per person and container, without the lines.
 
 ### What the collector may run
 

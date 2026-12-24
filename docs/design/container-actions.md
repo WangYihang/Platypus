@@ -1,6 +1,7 @@
 # Logs, start, stop and restart of a container (#617)
 
-**Status: proposed.** Nothing is built yet.
+**Status: built** for #617, not merged. For users:
+[containers](../inventory/software.md#container-logs).
 
 **Example.** The shop is down. *web-1 → Containers* says `shop-web`, *exited 5
 minutes ago*. **Logs** shows its last lines, `cannot read /etc/shop/tls.key`,
@@ -17,7 +18,7 @@ which stays read-only.
 
 ## What runs the command
 
-| | New method in a system plugin | **Command from the server**, proposed |
+| | New method in a system plugin | **Command from the server**, chosen |
 |---|---|---|
 | Who fixes the arguments | the plugin | the server; the caller gives an ID, an action and a number of lines |
 | Right on the host | may run `docker`, which it has already, but now to change things | none new: `sys-process` runs any command for `hosts:exec` today |
@@ -81,7 +82,8 @@ runtime, never one that `DOCKER_HOST` or `CONTAINER_HOST` of the agent names:
   mark at the side, no colour: many programs write everything there.
 - **Text**: the server removes escape sequences and control characters, also those that turn the
   direction of text, and keeps what follows the last `\r`. The browser shows plain text, never HTML.
-- A `masked` inventory policy masks secrets in the lines, as in the system log. Nothing is stored.
+- A `masked` inventory policy masks what it recognizes in a line. That is not all: a secret without a
+  name, or over several lines, stays. The page and the guide say that logs can hold secrets. Nothing is stored.
 
 ## Activity log
 
@@ -93,7 +95,8 @@ runtime, never one that `DOCKER_HOST` or `CONTAINER_HOST` of the agent names:
 
 Containers are collected on connect and every 24 hours, so the list may say *running* for a shop
 that is down. Opening the page collects them again if the last time is over a minute ago and
-the person may (`inventory:refresh`). The state says since when.
+the person may (`inventory:refresh`). It is the page that asks, with `?opened=true`, so the activity log
+has no row for it; a refusal still has one. The state says since when.
 
 ## Many containers
 
@@ -104,3 +107,21 @@ The list is paged, filtered and searched by the server, as today. Only the open 
 Creating, deleting and pausing containers, images, a shell in a container, whole Compose projects,
 several at once. No MCP tools: a client that may act has `exec`. No migration, no new plugin, no
 new permission.
+
+## Tried for real
+
+A server and an agent as root with Docker 29.10 and Podman 4.9, and an agent of an ordinary user with
+rootless Podman 4.9 (Docker is `denied` there): logs, live, start, stop, restart, `--rm`, a port that
+is taken, a program that does not exist, a container that is gone. The last 5000 of 670,000 lines
+came in 0.1 s. Not tried: Quadlet, log drivers other than the default, Podman 5.
+
+## Before the merge
+
+- No migration, no new plugin, no new permission. An agent needs `sys-process`, which it has by default.
+- New code `would_delete` in the API, and `WouldDelete` in the Python client.
+- `docs/swagger.*` and `schema.gen.ts` are generated: after a conflict run `scripts/task gen -- swagger`.
+- `internal/apierror/apierror.go` and `internal/server/access/fixture_test.go` conflict with the base: both
+  sides added lines, keep both.
+- The view is loaded by itself, as the page of a host had reached its size limit. It has a limit of its
+  own in `vite/sizeLimits.json`.
+- `ops_disk_space.go`: `diskSpaceCut` is now `streamCut`, as both use it.

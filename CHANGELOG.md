@@ -13,8 +13,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   shows how many hosts it has and how many are online. The list of projects of the API has
   them as `host_count` and `online_count`, where you have `hosts:read`.
 
+- (ui, server) **Logs, start, stop and restart of containers** (#617), for Docker and
+  Podman, in the list *Containers* of a host. Logs need `files:read` and show the last lines, or new
+  ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
+  that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
+  See [containers](docs/inventory/software.md#container-logs).
+
 ### Changed
 
+- (ui) Opening *Containers* of a host collects them again when the last time is over
+  a minute ago, for those with `inventory:refresh`. The state says since when.
 - (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
   *Manage all…* in the server switcher, on a phone from the menu behind your initials.
   A click on a server there opens its projects.

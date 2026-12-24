@@ -104,7 +104,9 @@ func (s *Service) runContainer(ctx context.Context, c *Call, ct *storage.Contain
 	if e.GetError() != "" {
 		return "", AgentError(e.GetError())
 	}
-	c.setMeta("exit_code", e.GetExitCode())
+	if what[0] != "inspect" { // The row is about the action.
+		c.setMeta("exit_code", e.GetExitCode())
+	}
 	switch {
 	case e.GetExitCode() == 0:
 		return string(e.GetStdout()), nil

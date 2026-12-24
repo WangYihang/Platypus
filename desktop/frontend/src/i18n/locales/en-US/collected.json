@@ -168,7 +168,7 @@
             "cut": "[cut]",
             "stderr": "Written to standard error",
             "about": "Read from the host, not stored. A mark at the side: written to standard error.",
-            "secrets": "A log can hold passwords and keys. They are masked only if this project masks values, and only where they are recognized."
+            "secrets": "A log can hold passwords and keys. They are masked only if the inventory policy masks values, and only where they are recognized."
         }
     },
     "credentials": {

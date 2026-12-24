@@ -7,6 +7,8 @@ import type { Tone } from "@/layout/theme";
 import type { Container, ContainerImage, ContainerRuntime } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { counted } from "@/lib/nouns";
+import { ago, fromNow } from "@/lib/time";
+import { useTick } from "@/lib/useTick";
 
 import { filterOptions, flagsColumn } from "../shared/flags";
 import { locale, type T, translated, useT } from "@/i18n";
@@ -47,13 +49,19 @@ const runtimeColumn = (t: T) => ({
 
 /** The state in a word, and since when. */
 export function ContainerState({ container: c }: { container: Container }) {
-    const since = c.state === "running" ? c.started : c.finished;
+    useTick();
+    const running = c.state === "running";
+    const since = running ? c.started : c.finished;
     return (
         <span className="inline-flex flex-wrap items-baseline gap-x-2">
             <Badge dot tone={STATE_TONE[c.state] ?? "neutral"}>
                 {stateWord(c.state || "unknown")}
             </Badge>
-            {since && <span className="text-xs text-text-secondary">{when(since)}</span>}
+            {since && (
+                <span className="text-xs text-text-secondary" title={new Date(since).toLocaleString(locale())}>
+                    {running ? ago(since) : fromNow(since)}
+                </span>
+            )}
         </span>
     );
 }

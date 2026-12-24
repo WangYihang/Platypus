@@ -145,7 +145,7 @@ func TestContainerActions(t *testing.T) {
 		if ran := d.ranCommands(); !slices.Equal(ran, tc.want) {
 			t.Errorf("%s ran %v", tc.name, ran)
 		}
-		if rows := d.rows(t, tc.name); len(rows) != 2 || !strings.Contains(string(rows[0].Meta), `"container":"web`) {
+		if rows := d.rows(t, tc.name); len(rows) != 2 || !strings.Contains(rows[0].Meta, `"container":"web`) {
 			t.Errorf("%s: rows %+v", tc.name, rows)
 		}
 	}

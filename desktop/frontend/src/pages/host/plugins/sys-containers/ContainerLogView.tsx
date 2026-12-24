@@ -79,9 +79,10 @@ export default function ContainerLogView({ projectID, hostID, container }: { pro
             ) : (
                 <Lines lines={lines} />
             )}
-            <p className="text-xs text-text-secondary">
-                {t("collected:containers.logs.about")} {t("collected:containers.logs.secrets")}
-            </p>
+            <div className="text-xs text-text-secondary">
+                <p>{t("collected:containers.logs.about")}</p>
+                <p>{t("collected:containers.logs.secrets")}</p>
+            </div>
         </>
     );
 }

@@ -796,6 +796,16 @@ function containerList(params: URLSearchParams, hidden: boolean) {
     return { host_id: "host-web", redaction: hidden ? "all" : "none", masked_values: 0, commands_searched: !hidden, total: list.length, containers: list };
 }
 
+// containerLogs are two lines, and one more for each question about newer ones.
+function containerLogs(params: URLSearchParams) {
+    const at = (n: number) => new Date(Date.UTC(2026, 0, 2, 3, 4, n)).toISOString();
+    const since = params.get("since");
+    const lines = since
+        ? [{ time: at(new Date(since).getUTCSeconds() + 1), text: "GET /cart 200" }]
+        : [{ time: at(1), text: "ready" }, { time: at(2), text: "cannot read tls.key", stderr: true }];
+    return { lines, masked_values: 0, too_large: false, incomplete: false };
+}
+
 function containerImages(params: URLSearchParams) {
     const image = { runtime: "docker", digests: null, created: new Date((now() - 20 * DAY) * 1000).toISOString() };
     const all = [
@@ -1057,6 +1067,14 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                 return reply(route, containerList(url.searchParams, hidden));
             case "/containers/images":
                 return reply(route, containerImages(url.searchParams));
+            case `/containers/${"d".repeat(64)}/logs`:
+                return reply(route, containerLogs(url.searchParams));
+            case `/containers/${"d".repeat(64)}/start`:
+                return reply(route, { state: "running" });
+            case `/containers/${"b".repeat(64)}/stop`:
+                return url.searchParams.has("delete")
+                    ? reply(route, { state: "" })
+                    : route.fulfill({ status: 409, json: { code: "would_delete", error: "stopping it deletes it" } });
             case "/containers/refresh":
                 return reply(route, { containers: 4, images: 3, findings: { critical: 1, high: 1, medium: 1, low: 0, info: 0 } });
             case "/credential-files":
