@@ -219,6 +219,7 @@
             "uploads": "上传",
             "metrics": "用量",
             "tunnels": "端口转发",
+            "vulnerabilities": "已知漏洞",
             "relay": "经由其他主机连接",
             "backup": "备份",
             "updates": "新版本"
@@ -279,6 +280,8 @@
             "tunnels.connection_idle_minutes": "空闲连接的断开时间（分钟）",
             "tunnels.idle_minutes": "空闲隧道的结束时间（分钟）",
             "tunnels.max_hours": "隧道的最长时间（小时）",
+            "vulnerabilities.enabled": "已知漏洞",
+            "vulnerabilities.download": "下载漏洞数据",
             "updates.notice": "有新版本时提醒管理员"
         },
         "description": {
@@ -326,6 +329,8 @@
             "tunnels.connection_idle_minutes": "转发的连接在两个方向上这么久都没有数据，就断开。0 = 从不。",
             "tunnels.idle_minutes": "隧道这么久没有连接，就结束。0 = 从不。",
             "tunnels.max_hours": "隧道到了这个时间就结束，正在使用也一样。0 = 不限。",
+            "vulnerabilities.enabled": "把主机上已安装的软件包和发行版公布的漏洞信息比对。比对在这台服务端上进行，软件包列表不会离开服务端。关闭后会删除比对结果和已下载的文件，但保留“预期内”标记。",
+            "vulnerabilities.download": "开启“已知漏洞”后，每天从 osv-vulnerabilities.storage.googleapis.com 和 security-metadata.canonical.com 下载一次主机所用发行版的数据文件。这两个网站会看到这台服务端的地址。关闭后，只读取有人放到数据目录下 vulnerabilities 目录中的文件。",
             "updates.notice": "服务端每天向 GitHub 查询一次 Platypus 有哪些版本。请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。"
         }
     }

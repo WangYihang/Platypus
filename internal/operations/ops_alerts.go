@@ -29,7 +29,7 @@ type ListAlertsRequest struct {
 	Project  string `json:"project" jsonschema:"Project id."`
 	State    string `json:"state,omitempty" jsonschema:"Only these states, separated by commas: open, acknowledged, resolved. Default: all."`
 	Severity string `json:"severity,omitempty" jsonschema:"Only these severities, separated by commas: critical, high, medium, low, info."`
-	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed."`
+	Kind     string `json:"kind,omitempty" jsonschema:"Only alerts of these kinds of rules, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed."`
 	HostID   string `json:"host_id,omitempty" jsonschema:"Only alerts about this host."`
 	RuleID   string `json:"rule_id,omitempty" jsonschema:"Only alerts of this rule."`
 	// SeenFromMs and SeenBeforeMs bound when an alert was last seen.
@@ -50,7 +50,7 @@ type AlertView struct {
 	RuleName string `json:"rule_name"`
 	// DefaultName: the rule had the name that its kind gives it.
 	DefaultName bool   `json:"default_name,omitempty"`
-	Kind        string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed,machine_changed"`
+	Kind        string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed"`
 	HostID      string `json:"host_id"`
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
@@ -86,7 +86,7 @@ type AlertView struct {
 // alert login_after_failures, while the host is online.
 type AlertCollecting struct {
 	// Kinds are inventory kinds, without those the policy turns off.
-	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups"`
+	Kinds   []string `json:"kinds" enums:"environment,command_history,ssh_audit,auth_events,autostart,containers,credential_files,network_security,package_audit,hardware,developer_tools,git_repositories,file_integrity,neighbours,services,backups,vulnerabilities"`
 	UntilMs int64    `json:"until_ms"`
 }
 
@@ -145,7 +145,7 @@ func (r *ListAlertRulesRequest) scope() Scope { return Scope{Project: r.Project}
 type AlertRuleView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,oom_kill,item_new,file_changed,machine_changed"`
+	Kind      string `json:"kind" enums:"ssh_key_added,login_after_failures,finding_new,login_failures,host_offline,host_indirect,usage_high,host_health,service_failed,backup_problem,vulnerability_new,oom_kill,item_new,file_changed,machine_changed"`
 	// Builtin rules cannot be deleted.
 	Builtin bool `json:"builtin"`
 	// DefaultName: Name is the one that the kind gives a rule.

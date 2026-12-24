@@ -55,6 +55,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.1.0)
 
+- (inventory) **Known vulnerabilities of installed packages** (#603):
+  *Inventory → Vulnerabilities* and *Vulnerabilities* on a host's page show which
+  packages have one according to the distribution, how serious it is and which
+  version repairs it, for Debian, Ubuntu, Alpine, Rocky Linux, AlmaLinux and Red
+  Hat. The server compares; the lists of packages never leave it. Off by default:
+  *Admin → Settings → Known vulnerabilities*. It downloads up to 230 MB from
+  osv.dev and Canonical, or takes copied files; turning it off deletes the results
+  and the downloads. New alert rule `vulnerability_new`,
+  MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
+  `refresh_host_vulnerabilities`. Migration 000123.
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its

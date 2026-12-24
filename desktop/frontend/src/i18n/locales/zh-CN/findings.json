@@ -1438,6 +1438,24 @@
         "usage_since": {
             "text": "连续 {{minutes}} 分钟不低于 {{limit}}%，截至 {{time}}。"
         },
+        "vulnerabilities_in": {
+            "text": "{{package}} 有漏洞"
+        },
+        "vulnerabilities_new": {
+            "text": "{{count}} 个软件包有新的漏洞"
+        },
+        "vulnerabilities_off": {
+            "text": "不再把这台主机的软件包和已知漏洞比对。"
+        },
+        "vulnerability_gone": {
+            "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+        },
+        "vulnerability_new": {
+            "text": "{{package}} 有新的漏洞"
+        },
+        "vulnerability_repair": {
+            "text": "更新这个软件包即可修复。"
+        },
         "was_severity": {
             "text": "之前的严重程度是{{severity}}。"
         }

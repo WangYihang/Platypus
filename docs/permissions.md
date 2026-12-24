@@ -46,7 +46,7 @@ role lost [reading files](#reading-files).
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
-| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
+| `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**, check a connection; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
@@ -56,7 +56,7 @@ role lost [reading files](#reading-files).
 | `inventory:secrets` | See environment values; commands in the SSH audit, in autostart entries and of containers, and the values of SSH key options; serial numbers and UUIDs, kernel module parameters and the kernel command line in the hardware inventory; commands, key options, serial numbers and the kernel command line in the [changes](inventory/changes.md#changes) of a host; names in failed logins that may be passwords | | ✓ | ✓ |
 | `inventory:history` | Read and search command history and the login timeline; when an SSH key was last used; [complete commands](#commands-in-the-activity-log) in the activity log | | ✓ | ✓ |
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
-| `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) as expected | | ✓ | ✓ |
+| `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |

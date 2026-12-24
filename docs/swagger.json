@@ -7671,7 +7671,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -16605,6 +16605,72 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/vulnerabilities/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads the list of installed packages from the host. The server compares it with the known\nvulnerabilities within a minute; the answer is how the last comparison went. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Read the host's packages now",
+                "operationId": "refresh_host_vulnerabilities",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:refresh",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "turned off by the policy or in the settings of the server",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/inspection_runs/{id}": {
             "get": {
                 "security": [
@@ -22377,6 +22443,220 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/vulnerabilities": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the vulnerabilities that the installed packages have according to their\ndistribution, one for each CVE and package, the worst first. Repairs that a distribution\ntook over into an older version count. states says of how many hosts nothing is known.\nPackages that are not of the distribution are never compared. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Known vulnerabilities of a project's hosts",
+                "operationId": "list_vulnerabilities",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only those of this host",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only in this package",
+                        "name": "package",
+                        "in": "query"
+                    },
+                    {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "collectionFormat": "multi",
+                        "description": "critical | high | medium | low; may be repeated",
+                        "name": "severity",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Only those that a version repairs",
+                        "name": "repaired",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Without the Linux kernel",
+                        "name": "no_kernel",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only hosts with this tag: a key, or key=value",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Part of the CVE or the package",
+                        "name": "q",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Also those that are marked as expected on every host",
+                        "name": "expected",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "severity (default) | hosts | since",
+                        "name": "sort",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Largest first, with sort",
+                        "name": "desc",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerabilities"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid severity, sort, limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/vulnerabilities/hosts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One page of the hosts that have a vulnerability in a package, with the installed version\nand the one that repairs it. Needs inventory:read.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Hosts with a vulnerability",
+                "operationId": "list_vulnerability_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Id of the vulnerability",
+                        "name": "vulnerability",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Package",
+                        "name": "package",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only hosts with this tag: a key, or key=value",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "Per page (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHosts"
+                        }
+                    },
+                    "400": {
+                        "description": "no vulnerability or package, or invalid limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing inventory:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/system-plugins": {
             "get": {
                 "security": [
@@ -26592,7 +26872,8 @@
                             "file_integrity",
                             "neighbours",
                             "services",
-                            "backups"
+                            "backups",
+                            "vulnerabilities"
                         ]
                     }
                 },
@@ -26767,6 +27048,7 @@
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
@@ -26913,6 +27195,7 @@
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
@@ -29476,7 +29759,8 @@
                     "enum": [
                         "hardware",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "note": {
@@ -31749,6 +32033,41 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck": {
+            "type": "object",
+            "required": [
+                "packages",
+                "state",
+                "unknown"
+            ],
+            "properties": {
+                "compared_unix": {
+                    "type": "integer"
+                },
+                "list_unix": {
+                    "description": "ListUnix is when the packages were last read from the host.",
+                    "type": "integer"
+                },
+                "packages": {
+                    "description": "Packages are installed, of which Unknown could not be compared.",
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "compared",
+                        "old_plugin",
+                        "no_data",
+                        "not_loaded",
+                        "off",
+                        "never"
+                    ]
+                },
+                "unknown": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.HostsByTagResult": {
             "type": "object",
             "required": [
@@ -32654,7 +32973,8 @@
                         "file_integrity",
                         "neighbours",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "last_attempt_unix": {
@@ -32683,7 +33003,7 @@
                     }
                 },
                 "next_run_unix": {
-                    "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies).",
+                    "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies, comparison with known\nvulnerabilities turned off).",
                     "type": "integer"
                 },
                 "plugin_id": {
@@ -33364,7 +33684,8 @@
                     "enum": [
                         "hardware",
                         "services",
-                        "backups"
+                        "backups",
+                        "vulnerabilities"
                     ]
                 },
                 "name": {
@@ -35080,7 +35401,7 @@
             "type": "object",
             "properties": {
                 "collect": {
-                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\", \"services\", \"backups\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
+                    "description": "Collect switches automatic (connect-time and scheduled)\ncollection per inventory kind (\"environment\", \"command_history\",\n\"ssh_audit\", \"auth_events\", \"autostart\", \"containers\",\n\"credential_files\", \"network_security\", \"package_audit\", \"hardware\", \"developer_tools\",\n\"git_repositories\", \"neighbours\", \"services\", \"backups\", \"vulnerabilities\") and of resource usage\n(\"metrics\", #553). An omitted kind is on for the first two (#461)\nand left as it is for the others, which older\nclients do not know.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "boolean"
@@ -35624,6 +35945,255 @@
                     "type": "string"
                 },
                 "size": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Vulnerabilities": {
+            "type": "object",
+            "required": [
+                "can_mark",
+                "counts",
+                "enabled",
+                "expected",
+                "packages",
+                "sources",
+                "states",
+                "total",
+                "vulnerabilities"
+            ],
+            "properties": {
+                "can_mark": {
+                    "type": "boolean"
+                },
+                "counts": {
+                    "description": "Counts, Total and Packages are over all pages and without what is expected.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                        }
+                    ]
+                },
+                "enabled": {
+                    "description": "Enabled: an admin turned the comparison on. Else the rest is empty.",
+                    "type": "boolean"
+                },
+                "expected": {
+                    "type": "integer"
+                },
+                "host": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostVulnerabilityCheck"
+                },
+                "next_cursor": {
+                    "type": "string"
+                },
+                "packages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerablePackage"
+                    }
+                },
+                "sources": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource"
+                    }
+                },
+                "states": {
+                    "description": "States counts all hosts of the project.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "vulnerabilities": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.Vulnerability"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.Vulnerability": {
+            "type": "object",
+            "required": [
+                "expected_hosts",
+                "fixes",
+                "hosts",
+                "id",
+                "installed",
+                "package",
+                "unfixed",
+                "versions"
+            ],
+            "properties": {
+                "expected": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
+                },
+                "expected_hosts": {
+                    "description": "ExpectedHosts have it marked as expected; Expected is the mark for all, or\nfor the host that was asked for.",
+                    "type": "integer"
+                },
+                "fixed": {
+                    "type": "string"
+                },
+                "fixes": {
+                    "type": "integer"
+                },
+                "hosts": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "installed": {
+                    "description": "Installed is one of Versions, Fixed one of Fixes.",
+                    "type": "string"
+                },
+                "only_pro": {
+                    "type": "integer"
+                },
+                "package": {
+                    "type": "string"
+                },
+                "pro": {
+                    "description": "Pro is a repair that only customers of Ubuntu Pro get.",
+                    "type": "string"
+                },
+                "severity": {
+                    "description": "Severity is that of the distribution, the worst when its releases differ.",
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                    ]
+                },
+                "since_unix": {
+                    "description": "SinceUnix is when the server learned of it, or of its repair.",
+                    "type": "integer"
+                },
+                "unfixed": {
+                    "type": "integer"
+                },
+                "versions": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerabilitySource": {
+            "type": "object",
+            "required": [
+                "failed",
+                "id",
+                "name",
+                "releases"
+            ],
+            "properties": {
+                "checked_unix": {
+                    "type": "integer"
+                },
+                "error": {
+                    "description": "Error is for those who can change the settings of the server.",
+                    "type": "string"
+                },
+                "failed": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "read_unix": {
+                    "description": "ReadUnix is when a new file was last read, CheckedUnix when the server last\nasked for one.",
+                    "type": "integer"
+                },
+                "releases": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerableHost": {
+            "type": "object",
+            "required": [
+                "host_id",
+                "hostname",
+                "installed"
+            ],
+            "properties": {
+                "expected": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ProblemExpected"
+                },
+                "fixed": {
+                    "type": "string"
+                },
+                "host_id": {
+                    "type": "string"
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "installed": {
+                    "type": "string"
+                },
+                "pro": {
+                    "type": "string"
+                },
+                "severity": {
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "medium",
+                        "low"
+                    ]
+                },
+                "since_unix": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerableHosts": {
+            "type": "object",
+            "required": [
+                "hosts"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.VulnerableHost"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.VulnerablePackage": {
+            "type": "object",
+            "required": [
+                "counts",
+                "package",
+                "total"
+            ],
+            "properties": {
+                "counts": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.SeverityCounts"
+                },
+                "package": {
+                    "type": "string"
+                },
+                "total": {
                     "type": "integer"
                 }
             }
@@ -37024,6 +37594,7 @@
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",
@@ -37076,6 +37647,7 @@
                         "host_health",
                         "service_failed",
                         "backup_problem",
+                        "vulnerability_new",
                         "oom_kill",
                         "item_new",
                         "file_changed",

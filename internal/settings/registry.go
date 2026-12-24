@@ -303,6 +303,18 @@ func (r *Registry) PluginsOfficialIndex() bool {
 	return r.getBool(KeyPluginsOfficialIndex, func() bool { return boolDefaults[KeyPluginsOfficialIndex] })
 }
 
+// VulnerabilitiesEnabled reports whether the packages of the hosts are compared
+// with known vulnerabilities.
+func (r *Registry) VulnerabilitiesEnabled() bool {
+	return r.getBool(KeyVulnerabilitiesEnabled, func() bool { return boolDefaults[KeyVulnerabilitiesEnabled] })
+}
+
+// VulnerabilitiesDownload reports whether the server downloads what the
+// distributions publish about them.
+func (r *Registry) VulnerabilitiesDownload() bool {
+	return r.getBool(KeyVulnerabilitiesDownload, func() bool { return boolDefaults[KeyVulnerabilitiesDownload] })
+}
+
 // RecordingEnabled reports whether new terminal sessions are recorded.
 // Existing recordings stay readable either way.
 func (r *Registry) RecordingEnabled() bool {

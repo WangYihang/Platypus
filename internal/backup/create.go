@@ -267,7 +267,8 @@ func (p *packer) dataDir(l layout, root string, leftOut []string) error {
 		if relErr != nil || rel == "." {
 			return errors.Join(err, relErr)
 		}
-		if top := !strings.ContainsRune(rel, filepath.Separator); top && (l.own(rel) || slices.Contains(leftOut, rel) || slices.Contains(keyFiles, rel)) {
+		top := !strings.ContainsRune(rel, filepath.Separator)
+		if slices.Contains(leftOut, filepath.ToSlash(rel)) || top && (l.own(rel) || slices.Contains(keyFiles, rel)) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}

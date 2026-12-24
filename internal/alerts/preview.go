@@ -90,6 +90,8 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		err = previewFindings(ctx, db, r, out)
 	case storage.AlertHostHealth, storage.AlertServiceFailed, storage.AlertBackupProblem:
 		err = previewProblems(ctx, db, r, out)
+	case storage.AlertVulnerabilityNew:
+		err = previewVulnerabilities(ctx, db, r, out)
 	case storage.AlertHostOffline:
 		err = previewOffline(ctx, db, r, now, out)
 	case storage.AlertHostIndirect:

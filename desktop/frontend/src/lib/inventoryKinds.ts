@@ -31,6 +31,7 @@ export const INVENTORY_KINDS = [
     named("neighbours"),
     named("services"),
     named("backups"),
+    named("vulnerabilities"),
 ] as const;
 
 // POLICY_KINDS are what the inventory policy has a switch for: the kinds,

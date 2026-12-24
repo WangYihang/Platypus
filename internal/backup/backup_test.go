@@ -128,6 +128,7 @@ func TestRestoreOnAnEmptyServer(t *testing.T) {
 		"cert.pem": "cert", "key.pem": "key", "ca.kek": "an old one",
 		"plugin-artifacts/p/plugin.wasm": "wasm", "later/new": "a folder this version does not know",
 		"recordings/a.cast": "cast", "release-cache/x": "x", "bootstrap.secret": "x", ".backup-1/platypus.db": "x",
+		"vulnerabilities/alpine.zip": "copied", "vulnerabilities/downloaded/alpine.zip": "x",
 	})
 	data := create(t, src, backup.CreateOptions{Password: password})
 	if bytes.Contains(data, []byte("backup.json")) {
@@ -141,6 +142,7 @@ func TestRestoreOnAnEmptyServer(t *testing.T) {
 	equal(t, files(t, dst.DataDir), map[string]string{
 		"cert.pem": "cert", "key.pem": "key",
 		"plugin-artifacts/p/plugin.wasm": "wasm", "later/new": "a folder this version does not know",
+		"vulnerabilities/alpine.zip": "copied",
 	})
 	if got := state(t, dst); got != "from a" {
 		t.Errorf("the database is %q", got)

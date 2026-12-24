@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go/token"
 	"maps"
 	"slices"
 	"strings"
@@ -172,7 +173,7 @@ func (w *goWriter) severalAnswers(o *operation, name, request string, byType map
 func argName(s string) string {
 	first, rest, _ := strings.Cut(strings.ToLower(notInName.ReplaceAllString(s, "_")), "_")
 	name := first + goName(rest)
-	if slices.Contains([]string{"body", "c", "ctx", "q", "query", "request", "answer", "url", "type", "range", "func"}, name) {
+	if token.IsKeyword(name) || slices.Contains([]string{"body", "c", "ctx", "q", "query", "request", "answer", "url"}, name) {
 		name += "_"
 	}
 	return name

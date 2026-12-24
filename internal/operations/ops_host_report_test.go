@@ -107,7 +107,7 @@ func TestHostReportHasEverySection(t *testing.T) {
 			t.Errorf("no data of %s", name)
 		}
 	}
-	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 14 || r.Alerts.Total != 14 ||
+	if len(r.Findings.Items) == 0 || r.Findings.Counts.High == 0 || len(r.Alerts.Items) != 15 || r.Alerts.Total != 15 ||
 		len(r.Config.Items) != 1 || len(r.SSH.Keys.Items) != 3 || len(r.Autostart.Items) != 3 || len(r.Containers.Items) != 3 || r.Containers.Images != 3 ||
 		len(r.Packages.Items) != 2 || r.Packages.Source != "dpkg" || r.History.Users.Items[0].Commands != 120 || len(r.Logins.LastLogins) == 0 {
 		t.Errorf("report: %s", asJSON(r))
@@ -238,7 +238,7 @@ func TestHostReportPermissions(t *testing.T) {
 	if r.Logins != nil || r.History != nil || r.Packages != nil || r.Autostart != nil || r.Findings != nil {
 		t.Errorf("viewer's report: %s", asJSON(r))
 	}
-	if raw := asJSON(r); len(r.Alerts.Items) != 12 || r.Alerts.Total != 12 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
+	if raw := asJSON(r); len(r.Alerts.Items) != 13 || r.Alerts.Total != 13 || !strings.Contains(raw, "Not permitted: alerts of the kinds login_after_failures, login_failures.") ||
 		strings.Contains(raw, `"last_login"`) {
 		t.Errorf("viewer sees too much: %s", raw)
 	}
