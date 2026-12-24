@@ -72,25 +72,27 @@ capabilities:
       timeout_seconds: 8
       max_output_kb: 1024
 
-    # --no-defaults comes first: no file with a password is read.
+    # --no-defaults comes first: no file with a password is read. Without
+    # --skip-local-infile whoever answers on the socket can read files of root
+    # through the client of MySQL 5.7.
     - name: mysql
       user: root
       program: [/usr/bin/mariadb, /usr/bin/mysql]
-      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, --skip-column-names, -e,
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, --skip-column-names, -e,
         "SELECT @@version, @@max_connections, @@socket; SHOW GLOBAL STATUS LIKE 'Threads_connected'"]
       timeout_seconds: 8
       max_output_kb: 16
     - name: mysql-replication
       user: root
       program: [/usr/bin/mariadb, /usr/bin/mysql]
-      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW REPLICA STATUS\G']
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW REPLICA STATUS\G']
       timeout_seconds: 8
       max_output_kb: 256
     # For versions that do not know the one above.
     - name: mysql-replication-old
       user: root
       program: [/usr/bin/mariadb, /usr/bin/mysql]
-      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW SLAVE STATUS\G']
+      args: [--no-defaults, --skip-local-infile, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW SLAVE STATUS\G']
       timeout_seconds: 8
       max_output_kb: 256
     # Only MariaDB runs the first comment, only MySQL 8 the second. Without
@@ -100,6 +102,7 @@ capabilities:
       program: [/usr/bin/mariadb, /usr/bin/mysql]
       args:
         - --no-defaults
+        - --skip-local-infile
         - --protocol=socket
         - --user=root
         - --skip-password

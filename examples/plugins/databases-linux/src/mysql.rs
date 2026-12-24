@@ -161,6 +161,20 @@ mod tests {
         assert!(out.notes.is_empty() && !format!("{out:?}").contains("hunter2"));
     }
 
+    /// Else a server in its place can read files of root through an old client.
+    #[test]
+    fn no_command_gives_the_server_a_file() {
+        let manifest = include_str!("../plugin.yaml");
+        let commands: Vec<&str> = manifest
+            .split("- name: ")
+            .filter(|c| c.starts_with("mysql"))
+            .collect();
+        assert_eq!(commands.len(), 4);
+        for c in commands {
+            assert!(c.contains("--skip-local-infile"), "{c}");
+        }
+    }
+
     #[test]
     fn a_replica_that_stopped() {
         let row = |io: &'static str, sql: &'static str| {
