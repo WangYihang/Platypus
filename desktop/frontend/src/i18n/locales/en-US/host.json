@@ -70,7 +70,7 @@
         "leftMore_one": "and {{count}} more",
         "leftMore_other": "and {{count}} more",
         "left": {
-            "not_ours": "Not made by the agent",
+            "not_ours": "Not made by this agent, or changed since",
             "program": "The agent’s program, put there by somebody else, a package or an image",
             "restart": "Windows deletes it at its next restart",
             "failed": "Could not be deleted"
@@ -90,9 +90,9 @@
             "launchd": "The launchd job {{name}} would start it again. Unload the job on the host with launchctl bootout."
         },
         "removeBy": {
-            "container": "The agent ran in a container. Delete the container or its deployment too: it starts again, and with a token that can still be used it enrolls as a new host.",
-            "systemd": "The service {{name}} still starts the program. Turn it off on the host:",
-            "systemd_user": "The user service {{name}} still starts the program. Turn it off on the host, as its user:",
+            "container": "The agent ran in a container. Delete the container or its deployment too, because it starts again. If its install token can still be used, it enrolls as a new host, which waits for approval unless the token approves by itself: revoke the token as well.",
+            "systemd": "The service {{name}} still starts the program. If it has an install token that can still be used, the host enrolls as a new one, which waits for approval unless the token approves by itself. Turn the service off on the host:",
+            "systemd_user": "The user service {{name}} still starts the program. If it has an install token that can still be used, the host enrolls as a new one, which waits for approval unless the token approves by itself. Turn the service off on the host, as its user:",
             "launchd": "The launchd job {{name}} still starts the program. Unload it on the host with launchctl bootout, and delete its plist."
         }
     },

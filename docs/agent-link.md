@@ -219,8 +219,10 @@ directory and starts the agent, for a service it is
 
 **What the agent deletes**: its program, identity, settings, plugins and logs in
 its data directory; its job in `/etc/cron.d`; `~/.platypus/proof.json`; and its
-service on Windows, or its systemd unit if that is
-`/etc/systemd/system/platypus-agent.service` and starts this agent. It goes by a
+service on Windows, or the [systemd unit above](#as-a-systemd-service). If
+somebody changed the unit, it is turned off and stays. A changed job stays as it
+is, so delete its line yourself. What belongs to another agent on the host
+stays too. It goes by a
 list in its own code, follows no links, and deletes a directory only when
 nothing else is in it. The web UI names everything it left:
 
@@ -233,7 +235,8 @@ nothing else is in it. The web UI names everything it left:
 **In a container**, or as the service of a normal user that may not change it,
 something else would start the agent again. Then *Stop* is refused and says
 what to stop instead, and *Remove* says what else to delete. A container that
-starts again with a token that can still be used enrolls as a new host.
+starts again with a token that can still be used enrolls as a new host, which
+waits for approval unless the token approves by itself: revoke the token.
 
 **When the agent did not delete its files**, because the host was offline or its
 agent is older than this function, the server refuses the agent from then on,
