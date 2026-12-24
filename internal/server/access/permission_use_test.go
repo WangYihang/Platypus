@@ -38,7 +38,7 @@ func small(used []string) []string {
 	return used
 }
 
-var canFlag = regexp.MustCompile(`"(can_(delete|edit|mark)|assignable)":(true|false)`)
+var canFlag = regexp.MustCompile(`"(can_(delete|edit|mark)|assignable)":(true|false)|_unix":\d+`)
 
 // The page of a token advises to take off what it never used. So whatever a
 // token does, it can do the same with only the permissions noted for it.
@@ -63,7 +63,7 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 		}
 		// can_edit and its like only tell a page what to offer. These two are about the
 		// token itself, the activities soon have these calls too, and some answers
-		// differ each time.
+		// differ each time. The second may change between two calls, too.
 		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || strings.Contains(name, "/activities") {
 			continue
 		}
