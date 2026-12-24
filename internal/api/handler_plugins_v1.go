@@ -123,4 +123,5 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 	// Reading a manifest the caller uploads touches no project or
 	// agent, so it needs authentication only.
 	engine.POST("/api/v1/plugins/inspect", rbac.RequireAuth(), h.Inspect)
+	engine.GET("/api/v1/marketplace/plugins/:id/versions/:version", rbac.RequireAuth(), h.InspectMarketplace)
 }

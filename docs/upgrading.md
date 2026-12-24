@@ -280,8 +280,6 @@ agent twice.
 
 ### Agents of v2.0.0-rc.1
 
-<!-- Read from the code of v2.0.0-rc.1; to be rehearsed with it before the release. -->
-
 **These need another way, and within 30 days of their enrolment.** Their
 certificates last 30 days and they cannot renew them, and one that the
 install command started cannot upgrade itself: it deleted its own file, so

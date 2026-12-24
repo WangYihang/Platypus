@@ -76,7 +76,7 @@ func TestRenderInstallScript_ServerCA(t *testing.T) {
 	if strings.Contains(got, "curl -fsSLk ") || strings.Contains(got, "TLS_MODE=insecure") {
 		t.Errorf("script skips TLS verification\n%s", got)
 	}
-	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", "--cacert $CA_FILE", "base64 -d", "openssl base64 -d -A", "TLS_MODE=ca", "TLS_MODE=system"} {
+	for _, want := range []string{"PLATYPUS_TLS_CA=", "export PLATYPUS_TLS_CA", `--cacert "$CA_FILE"`, "base64 -d", "openssl base64 -d -A", "TLS_MODE=ca", "TLS_MODE=system"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("script missing %q\n%s", want, got)
 		}
@@ -174,11 +174,11 @@ func TestRenderInstallScript_DownloadCascade(t *testing.T) {
 	// Every branch must honour TLS_MODE so the CA-pin survives the
 	// fallback. Spot-check the per-tool flag mapping.
 	for _, want := range []string{
-		`--cacert $CA_FILE`,
+		`--cacert "$CA_FILE"`,
 		`--ca-certificate=$CA_FILE`,
 		`ssl.create_default_context(cafile=`,
 		`--ca-cert=$CA_FILE`,
-		`-S cafile=$CA_FILE`,
+		`-S "cafile=$CA_FILE"`,
 		`SSL_CERT_FILE=$CA_FILE`,
 	} {
 		if !strings.Contains(got, want) {

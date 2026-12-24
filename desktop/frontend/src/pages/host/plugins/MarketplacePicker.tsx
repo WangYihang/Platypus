@@ -6,7 +6,6 @@ import { useMemo, useState } from "react";
 
 import { useQuery } from "@tanstack/react-query";
 
-import type { DeclaredCapability } from "@/components/CapabilityConfirmDialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { space } from "@/layout/theme";
@@ -77,16 +76,6 @@ export function MarketplacePicker({ open, onPick }: { open: boolean; onPick: (p:
             onPick={onPick}
         />
     );
-}
-
-export function pickedDeclared(p: MarketplacePlugin | null): DeclaredCapability[] {
-    if (!p) return [];
-    // The catalog row only carries flat family names — the structured
-    // upper bound (paths/commands/hosts) lives in the manifest, which
-    // the catalog doesn't currently store. The dialog renders fine
-    // with just the family list; a future iteration can fetch the
-    // manifest at pick-time to populate scope info.
-    return (p.capabilities ?? []).map((family) => ({ family }));
 }
 
 function PickerBody({

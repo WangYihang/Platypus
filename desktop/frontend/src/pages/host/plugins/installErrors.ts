@@ -28,11 +28,17 @@ export function scopeChangeOf(err: unknown): ScopeChange | null {
     return err.body.scope_change ?? null;
 }
 
+/** The marketplace now gives other files than those that were reviewed. */
+export function isBuildChanged(err: unknown): boolean {
+    return err instanceof ApiError && err.code === "build_changed";
+}
+
 /** Why the server refused the install, in words an operator can act
  *  on. Falls back to humanizeError. */
 export function explainInstallError(err: unknown): string {
     if (err instanceof ApiError) {
         const { code = "", error, key_id, missing, scope_change } = err.body;
+        if (code === "build_changed") return t("plugins:refused.buildChanged");
         if (code === "manifest_not_signed") return t("plugins:agentError.manifest_not_signed");
         if (code === "scope_change_needs_approval") return explainScopeChange(scope_change);
         const why = explainPublisher(code, key_id) ?? explainIncompatible(code, missing);

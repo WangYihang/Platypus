@@ -338,8 +338,8 @@ func EndStream(stream io.Closer) {
 }
 
 // Accept waits for the next stream and reads its StreamHeader. The caller
-// handles or rejects it. It returns io.EOF when the peer has closed the
-// session.
+// handles or rejects it. An error means that the session is over, io.EOF that
+// the peer has closed it.
 func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
 	for {
 		raw, err := s.AcceptRaw()
@@ -348,8 +348,10 @@ func (s *Session) Accept() (*v2pb.StreamHeader, io.ReadWriteCloser, error) {
 		}
 		hdr, stream, err := s.Begin(raw)
 		if err != nil {
+			// Such as a call cancelled while its header was sent. The other
+			// streams carry on; if the session is over, AcceptRaw says so.
 			_ = raw.Close()
-			return nil, nil, err
+			continue
 		}
 		if IsArrivals(hdr) {
 			go ServeArrivals(raw)

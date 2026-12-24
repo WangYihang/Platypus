@@ -11,7 +11,7 @@ look: Just have a look
 version: "Current version: {version}"
 test: "Current version: {version}, a test version"
 # Beside the commands of the quick start and of the download page.
-warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet. The next release brings security improvements."
+warning: "<strong>This installs {release}, a test version.</strong> Try it on a private network and keep it off the open internet."
 stage:
   alt: "An illustration of Platypus: a globe with hosts on it. One host is picked, and its terminal opens below and runs a few commands: web-01 in Frankfurt has no failed services, an old backup fills the disk of files-01 in Singapore, and pi-home in São Paulo is reached behind its router. Then the next host is picked."
   caption: Example hosts and output.

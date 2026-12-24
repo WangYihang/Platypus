@@ -86,6 +86,7 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 | `publisher_not_trusted` | 409 | 服务端不信任这个插件的发布者：`key_id`。 | 信任这个密钥后 |
 | `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |
 | `scope_change_needs_approval` | 409 | 插件要求的权限比以前多：`scope_change`。 | 带上批准 |
+| `build_changed` | 409 | 插件市场现在给出的文件与批准时的不同（`build_sha256`）。 | 重新审核插件后 |
 | `upload_position` | 409 | 上传的位置不对：`upload`。 | 从响应里给出的位置继续 |
 | `gone` | 410 | 曾经存在，已经永久删除。 | 否 |
 | `too_large` | 413 | 请求超过服务端允许的大小。 | 否 |

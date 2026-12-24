@@ -16,6 +16,9 @@ steps for each deployment.
   are fixed, some of them serious; the [changelog](../CHANGELOG.md) marks them
   with "(security)".
 - **Back up first.** Migrations only go forward: to go back you need the backup.
+- **The first start can take minutes**, with many hosts and logins. Do not stop
+  it. If you copied an older Compose file, raise its `start_period`. See
+  [migrations that take long](upgrading.md#migrations-that-take-long).
 - **Upgrade the agents soon after the server.** Agents enrolled with rc.1
   have certificates of 30 days that they cannot renew, and most cannot
   upgrade themselves: **Upgrade…** fails for them. Newer agents get 90
@@ -24,6 +27,15 @@ steps for each deployment.
 - **Viewers no longer read files.** Listing, previewing and downloading files
   now needs the role operator. See
   [reading files](permissions.md#reading-files).
+- **More is collected**, by collectors that every Linux host now gets: SSH keys
+  and settings, logins, the permissions of credential files, containers,
+  network security, services and more. Commands and settings are stored as they
+  are, with the passwords in them. Every role that sees hosts, custom ones
+  too, can read this with the passwords masked. The [policy](host-inventory.md#policy) of a project
+  switches kinds off. See [data and privacy](host-inventory.md#data-and-privacy).
+- **Custom roles and tokens with `rpc:invoke`** need the matching permission as
+  well, such as `hosts:exec` or `hosts:scan`, to call a system plugin by its id. See
+  [permissions](permissions.md#calling-a-plugin-by-id-and-method).
 - **Behind a reverse proxy, name it.** The server trusts no proxy unless
   `--trusted-proxy` lists it, and otherwise takes the proxy's address for the
   client's. The Helm chart does it when an Ingress is enabled. See
@@ -49,10 +61,14 @@ steps for each deployment.
 - **Plugins of your own:** a signature now covers `plugin.yaml` too, and
   `platypus-cli plugin sign` needs `--manifest`. Plugins signed the old way
   keep running where they are, but no longer install: sign them again before
-  you upgrade, also those in `<data-dir>/system-plugins/`. See
+  you upgrade, also those in `<data-dir>/system-plugins/`. If these are signed
+  with a key of your own, the server starts only with
+  `--system-plugins-custom-key`. Ids that start with `com.platypus.` are
+  reserved, and `platypus-cli plugin install --server` needs `https`. See
   [signatures](plugins/SECURITY.md).
 - **A plugin index of your own:** add `wasm_sha256_hex` to every version that
-  has none. Without it a version is listed, but no longer installs. See
+  has none. Without it a version is listed, but no longer installs. Builds on
+  another internal host than the index need `--allow-internal-address`. See
   [setting up a marketplace](plugins/USERS.md#setting-up-a-marketplace).
 - **Stored results of the configuration audit:** the upgrade masks the
   passwords in command lines in them, which cannot be undone. Backups made
@@ -64,8 +80,12 @@ steps for each deployment.
   [configuration](configuration.md).
 - **Several servers:** `PLATYPUS_REPLICA_SECRET` needs at least 32 bytes; with a
   shorter one the server does not start.
-- **The mesh** is gone, with its settings. No host used it, so there is nothing
-  to do.
+- **The mesh** is gone. No host used it. If you set `--mesh-project`, it is now
+  `--server-cert-project`; the old name works for one more release.
+- **Helm:** Grafana dashboards from other namespaces need
+  `grafana.rbac.create: true`.
+- **No desktop app to download yet.** Use the web UI, or
+  [build the app](../README.md#build-the-desktop-app) from the source.
 - **Your own TLS certificate:** rc.1 replaced a `cert.pem` in the data
   directory that did not also name `localhost`. Check that the server uses
   yours.
@@ -86,6 +106,10 @@ steps for each deployment.
   than before, and the hardware below. What you know of can be marked as expected.
 - [Disk space](hosts.md#disk-space) (updated agent): what uses the space of a
   file system, when you ask for it.
+- [Inspections](inspections.md): a set of checks for some hosts, run by hand or
+  on a schedule, with what is new or fixed since the run before.
+- The [timeline](host-timeline.md) of a host: logins, commands, changes and alerts
+  in one list, to see what happened around one moment.
 - [Channels](alerts.md#channels) send them to Slack, Feishu / Lark, Telegram,
   WeCom, DingTalk, Discord, email, phones (ntfy, Gotify, Bark) or a webhook. A
   channel can also be told [when a host goes online or
@@ -101,7 +125,7 @@ steps for each deployment.
 
 ## Know what is on them
 
-All of these are for Linux hosts.
+These are for Linux hosts; Windows has its own part below.
 
 - [SSH](inventory/access.md#ssh-audit): keys, settings and what is wrong with
   them. [Logins](inventory/access.md#login-timeline): who logged in, who failed
@@ -123,6 +147,9 @@ All of these are for Linux hosts.
   and checks for a failing disk, a RAID without a disk, failing memory or a
   pending reboot. The health of disks needs `smartctl` and an agent that runs as
   root, and was not verified on a physical disk.
+- [Updates & trust](inventory/software.md#updates-and-package-trust): missing
+  updates, whether they are installed by themselves, which repositories are
+  trusted, and programs that differ from their package.
 - [Developer tools](inventory/software.md#developer-tools): every
   version of Python, Node.js, Go, Java and others, and which one is used.
   [Repositories](inventory/software.md#git-repositories): where
@@ -145,6 +172,13 @@ And for every host:
   commands, SSH keys and logins on all of them.
 - A [report](host-report.md) puts what is known about a host in one file, to
   print or hand over.
+
+## Windows
+
+- The agent runs as a [service](agent-link.md#as-a-windows-service) when an
+  administrator installs it, and starts with the host.
+- [Security checks](hosts.md#security-checks-on-windows) of Windows' own settings,
+  and the [updates](inventory/software.md#updates-of-windows) that are missing.
 
 ## Work on many at once
 
@@ -189,6 +223,10 @@ And for every host:
 
 ## Run the server
 
+- The web UI is in Chinese as well as English.
+- The marketplace shows every command, path and address that a
+  [plugin](plugins/USERS.md) may use before you install it.
+- A [Python client](../sdk/python/README.md) for the REST API, from the source.
 - [Hardening](hardening.md): what to do before the server faces an untrusted
   network.
 - [Give someone one project](permissions.md#give-someone-one-project), with a

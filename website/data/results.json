@@ -31,7 +31,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -124,7 +124,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -134,7 +134,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "5 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -157,13 +157,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "13 % memory"
+          "detail": "7 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "alpine": {
@@ -197,7 +197,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -290,7 +290,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "86 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -300,7 +300,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "4 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -323,13 +323,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "20 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "rhel": {
@@ -363,7 +363,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -392,7 +392,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "1 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -450,13 +450,13 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "75 items",
+          "detail": "43 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "180 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -466,7 +466,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "4 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -489,13 +489,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "20 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "fedora": {
@@ -529,7 +529,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -558,7 +558,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "2 processes",
+          "detail": "1 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -616,13 +616,13 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "34 items",
+          "detail": "16 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "178 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -632,7 +632,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "4 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -655,13 +655,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "19 % memory"
+          "detail": "8 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "suse": {
@@ -695,7 +695,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -788,17 +788,17 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "172 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
-          "detail": "46 processes",
+          "detail": "24 processes",
           "version": "2.1.3"
         },
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "6 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -821,13 +821,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "14 % memory"
+          "detail": "7 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "ubuntu": {
@@ -861,7 +861,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -954,7 +954,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "147 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -964,7 +964,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "5 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -987,13 +987,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "13 % memory"
+          "detail": "9 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "arch": {
@@ -1027,7 +1027,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.1"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "skip",
@@ -1114,13 +1114,13 @@
         },
         "com.platypus.sys-pkg-audit-linux": {
           "result": "pass",
-          "detail": "21 items",
+          "detail": "22 items",
           "version": "1.0.0"
         },
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "164 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1130,7 +1130,7 @@
         "com.platypus.sys-security": {
           "result": "pass",
           "detail": "4 findings",
-          "version": "3.1.2"
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
@@ -1153,13 +1153,13 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "21 % memory"
+          "detail": "10 % memory"
         }
       },
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "1f03e3817b36",
+      "commit": "a0597125d58d",
       "by": "website/scripts/test-platforms.ts"
     },
     "windows": {
@@ -1167,7 +1167,7 @@
       "results": {
         "core.link": {
           "result": "pass",
-          "detail": "linked, 17 plugins installed"
+          "detail": "linked, 19 plugins installed"
         },
         "core.exec": {
           "result": "pass"
@@ -1184,18 +1184,18 @@
         },
         "com.platypus.sys-command-history-windows": {
           "result": "pass",
-          "detail": "11 commands",
+          "detail": "3 commands",
           "version": "1.1.0"
         },
         "com.platypus.sys-disk-windows": {
           "result": "pass",
           "detail": "1 file system, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-env-windows": {
           "result": "pass",
           "detail": "1 process, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-files-read": {
           "result": "pass",
@@ -1207,6 +1207,11 @@
           "detail": "written, renamed and deleted",
           "version": "1.0.2"
         },
+        "com.platypus.sys-firewall-windows": {
+          "result": "pass",
+          "detail": "55 rules, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.3"
+        },
         "com.platypus.sys-info": {
           "result": "pass",
           "detail": "windows, amd64",
@@ -1215,39 +1220,59 @@
         "com.platypus.sys-log-windows": {
           "result": "pass",
           "detail": "20 entries, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-windows": {
           "result": "pass",
           "detail": "1 mount, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-net-windows": {
           "result": "pass",
           "detail": "16 listeners, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-pkg-audit-windows": {
+          "result": "pass",
+          "detail": "3 items, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-windows": {
+          "result": "pass",
+          "detail": "1 package, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
         },
         "com.platypus.sys-procs-windows": {
           "result": "pass",
-          "detail": "53 processes, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "detail": "68 processes, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-security-windows": {
+          "result": "pass",
+          "detail": "1 finding, 8 of 9 checks answered, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.0"
         },
         "com.platypus.sys-services-windows": {
           "result": "pass",
-          "detail": "115 services, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "detail": "122 services, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-tasks-windows": {
+          "result": "pass",
+          "detail": "62 tasks, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.4"
         },
         "com.platypus.sys-users-windows": {
           "result": "pass",
           "detail": "1 user, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         }
       },
       "environment": "vm",
       "emulated": true,
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "1e3444fda803",
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
       "by": "by hand, with scripts/windows-vm.sh"
     }
   },
@@ -1296,9 +1321,9 @@
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
       "collection": {
-        "seconds": 13.3,
-        "peak_mb": 178,
-        "held_mb": 111
+        "seconds": 12.6,
+        "peak_mb": 172,
+        "held_mb": 115
       },
       "results": {
         "core.link": {
@@ -1328,7 +1353,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -1378,7 +1403,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -1386,7 +1411,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -1396,7 +1421,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1421,7 +1446,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1430,18 +1455,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -1471,17 +1496,17 @@
       "environment": "container",
       "arch": "386",
       "date": "2026-12-23",
-      "commit": "7a49e13fcb1b",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/amd64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": false,
       "collection": {
-        "seconds": 8.8,
-        "peak_mb": 117,
-        "held_mb": 61
+        "seconds": 6.2,
+        "peak_mb": 121,
+        "held_mb": 62
       },
       "results": {
         "core.link": {
@@ -1511,7 +1536,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -1561,7 +1586,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -1569,7 +1594,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -1579,7 +1604,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1604,7 +1629,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1613,18 +1638,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -1654,17 +1679,17 @@
       "environment": "container",
       "arch": "amd64",
       "date": "2026-12-23",
-      "commit": "bd4c9782dba8",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/arm": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 126.5,
-        "peak_mb": 211,
-        "held_mb": 153
+        "seconds": 76.2,
+        "peak_mb": 212,
+        "held_mb": 147
       },
       "results": {
         "core.link": {
@@ -1694,7 +1719,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -1744,7 +1769,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -1752,7 +1777,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -1762,7 +1787,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1787,7 +1812,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1796,18 +1821,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -1820,7 +1845,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "6 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -1837,17 +1862,17 @@
       "environment": "container",
       "arch": "arm",
       "date": "2026-12-23",
-      "commit": "fb0cfe84af0e",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/arm64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 85.7,
-        "peak_mb": 264,
-        "held_mb": 199
+        "seconds": 73.4,
+        "peak_mb": 267,
+        "held_mb": 204
       },
       "results": {
         "core.link": {
@@ -1877,7 +1902,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -1927,7 +1952,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -1935,7 +1960,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -1945,7 +1970,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -1954,7 +1979,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "3 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -1970,7 +1995,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -1979,18 +2004,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -2003,7 +2028,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "6 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2020,16 +2045,17 @@
       "environment": "container",
       "arch": "arm64",
       "date": "2026-12-23",
-      "commit": "7a49e13fcb1b",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/loong64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "ghcr.io/loong64/debian@sha256:fc17ec4d333b90a55ee1ce453fedbbb0b7c026be600b610efa18201005b1a5cc",
       "emulated": true,
       "collection": {
-        "seconds": 108.2,
-        "peak_mb": 245
+        "seconds": 83.4,
+        "peak_mb": 242,
+        "held_mb": 165
       },
       "results": {
         "core.link": {
@@ -2059,7 +2085,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -2088,7 +2114,7 @@
         },
         "com.platypus.sys-env-linux": {
           "result": "pass",
-          "detail": "1 processes",
+          "detail": "2 processes",
           "version": "1.1.0"
         },
         "com.platypus.sys-file-caps-linux": {
@@ -2109,7 +2135,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -2117,7 +2143,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -2127,7 +2153,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2152,7 +2178,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "157 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -2161,18 +2187,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -2185,7 +2211,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "14 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2201,18 +2227,18 @@
       },
       "environment": "container",
       "arch": "loong64",
-      "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
-      "by": "website/scripts/test-platforms.mjs"
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/ppc64le": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 78.3,
-        "peak_mb": 259,
-        "held_mb": 176
+        "seconds": 53.6,
+        "peak_mb": 254,
+        "held_mb": 182
       },
       "results": {
         "core.link": {
@@ -2242,7 +2268,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -2292,7 +2318,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -2300,7 +2326,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -2310,7 +2336,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2319,7 +2345,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "3 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2335,7 +2361,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -2344,18 +2370,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -2385,16 +2411,17 @@
       "environment": "container",
       "arch": "ppc64le",
       "date": "2026-12-23",
-      "commit": "7a49e13fcb1b",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/riscv64": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 78.3,
-        "peak_mb": 284
+        "seconds": 59.2,
+        "peak_mb": 285,
+        "held_mb": 215
       },
       "results": {
         "core.link": {
@@ -2424,7 +2451,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "skip",
@@ -2474,7 +2501,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -2482,7 +2509,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -2492,7 +2519,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2501,7 +2528,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "3 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2517,7 +2544,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -2526,18 +2553,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -2550,7 +2577,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "9 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2567,16 +2594,17 @@
       "environment": "container",
       "arch": "riscv64",
       "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
-      "by": "website/scripts/test-platforms.mjs"
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "linux/s390x": {
       "release": "Debian GNU/Linux 13 (trixie)",
       "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
       "emulated": true,
       "collection": {
-        "seconds": 89,
-        "peak_mb": 250
+        "seconds": 60.2,
+        "peak_mb": 251,
+        "held_mb": 179
       },
       "results": {
         "core.link": {
@@ -2606,7 +2634,7 @@
         "com.platypus.sys-config-audit": {
           "result": "pass",
           "detail": "3 leaks",
-          "version": "3.2.0"
+          "version": "3.2.2"
         },
         "com.platypus.sys-containers-linux": {
           "result": "pass",
@@ -2656,7 +2684,7 @@
         "com.platypus.sys-hardware-linux": {
           "result": "pass",
           "detail": "25 items",
-          "version": "1.0.0"
+          "version": "1.1.0"
         },
         "com.platypus.sys-home-proof": {
           "result": "pass",
@@ -2664,7 +2692,7 @@
         },
         "com.platypus.sys-info": {
           "result": "pass",
-          "version": "2.0.4"
+          "version": "2.0.5"
         },
         "com.platypus.sys-journald-linux": {
           "result": "skip",
@@ -2674,7 +2702,7 @@
         "com.platypus.sys-logins-linux": {
           "result": "pass",
           "detail": "1 events",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-linux": {
           "result": "pass",
@@ -2683,7 +2711,7 @@
         },
         "com.platypus.sys-net-linux": {
           "result": "pass",
-          "detail": "2 connections, 1 listeners",
+          "detail": "4 connections, 1 listeners",
           "version": "1.1.1"
         },
         "com.platypus.sys-net-security-linux": {
@@ -2699,7 +2727,7 @@
         "com.platypus.sys-pkg-linux": {
           "result": "pass",
           "detail": "153 packages",
-          "version": "1.3.0"
+          "version": "1.4.0"
         },
         "com.platypus.sys-procs-linux": {
           "result": "pass",
@@ -2708,18 +2736,18 @@
         },
         "com.platypus.sys-security": {
           "result": "pass",
-          "detail": "7 findings",
-          "version": "3.1.1"
+          "detail": "5 findings",
+          "version": "3.1.3"
         },
         "com.platypus.sys-ssh-audit-linux": {
           "result": "pass",
           "detail": "4 keys",
-          "version": "1.0.2"
+          "version": "1.0.3"
         },
         "com.platypus.sys-systemd-linux": {
           "result": "skip",
           "detail": "a container runs no systemd",
-          "version": "1.0.1"
+          "version": "1.1.0"
         },
         "com.platypus.sys-users-linux": {
           "result": "pass",
@@ -2732,7 +2760,7 @@
         },
         "core.usage": {
           "result": "pass",
-          "detail": "8 % memory"
+          "detail": "7 % memory"
         },
         "core.transfer": {
           "result": "pass",
@@ -2748,9 +2776,9 @@
       },
       "environment": "container",
       "arch": "s390x",
-      "date": "2026-12-23",
-      "commit": "e60f92a73f2c",
-      "by": "website/scripts/test-platforms.mjs"
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
+      "by": "website/scripts/test-platforms.ts"
     },
     "netbsd/amd64": {
       "release": "NetBSD 10.2",
@@ -2827,6 +2855,42 @@
         },
         "core.stop": {
           "result": "pass"
+        }
+      }
+    },
+    "windows/amd64": {
+      "release": "Windows Server 2022 Standard Evaluation (Core, 10.0.20348)",
+      "emulated": true,
+      "environment": "vm",
+      "arch": "amd64",
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
+      "by": "by hand, with scripts/windows-vm.sh",
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 19 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started powershell.exe and cmd.exe"
+        },
+        "core.usage": {
+          "result": "pass"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "5 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
         }
       }
     }

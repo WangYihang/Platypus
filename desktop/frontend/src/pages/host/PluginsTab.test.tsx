@@ -620,6 +620,7 @@ describe("<PluginsTab> upgrade", () => {
             publisher: { key_id: "abcd", status: "marketplace", allowed: true },
             compatible: true,
             needs_approval: true,
+            build_sha256: "f1",
             scope_change,
         });
         mocked.upgradePlugin.mockResolvedValue({
@@ -643,7 +644,7 @@ describe("<PluginsTab> upgrade", () => {
         expect(go).toBeEnabled();
         await userEvent.click(go);
         await waitFor(() =>
-            expect(mocked.upgradePlugin).toHaveBeenCalledWith("proj1", "agent-a1", "com.acme.disk", "1.1.0", {
+            expect(mocked.upgradePlugin).toHaveBeenCalledWith("proj1", "agent-a1", "com.acme.disk", "1.1.0", "f1", {
                 digest: "d1g3st",
             }),
         );

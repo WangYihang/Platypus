@@ -119,6 +119,8 @@ export type InstallResult = api.InstallResponse;
 export interface InstallFromMarketplaceArgs {
     pluginID: string;
     version: string;
+    /** The files that were shown: the server installs no others. */
+    buildSHA256: string;
     grantedCapabilities: string[];
     /** Approves the scope change of an install over the installed
      *  plugin (#475): the digest of the change reviewed. */
@@ -150,6 +152,7 @@ export async function installFromMarketplace(
             body: JSON.stringify({
                 plugin_id: args.pluginID,
                 version: args.version,
+                build_sha256: args.buildSHA256,
                 granted_capabilities: args.grantedCapabilities,
                 ...approvalBody(args.approve),
             }),
@@ -167,7 +170,7 @@ export async function installFromMarketplace(
 export async function installFromSystem(
     pid: string,
     agentID: string,
-    args: InstallFromMarketplaceArgs,
+    args: Omit<InstallFromMarketplaceArgs, "buildSHA256">,
 ): Promise<InstallResult> {
     return authJSON<InstallResult>(
         `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentID)}/plugins/install_system`,
@@ -259,7 +262,7 @@ export async function installFromFiles(
  *  built and signed, or a marketplace version. */
 export type BulkInstallSource =
     | { kind: "files"; build: InstallFromFilesArgs }
-    | { kind: "marketplace"; pluginID: string; version: string; grantedCapabilities: string[] };
+    | { kind: "marketplace"; pluginID: string; version: string; buildSHA256: string; grantedCapabilities: string[] };
 
 /** One agent's outcome of a bulk install or upgrade. Mirrors
  *  operations.BulkInstallReply. */
@@ -296,6 +299,7 @@ export async function startBulkInstall(
                   source: "marketplace",
                   plugin_id: source.pluginID,
                   version: source.version,
+                  build_sha256: source.buildSHA256,
                   granted_capabilities: source.grantedCapabilities,
               };
     return postJSON(`/api/v1/projects/${encodeURIComponent(pid)}/agents/bulk/install_plugin`, {
@@ -350,12 +354,14 @@ export async function upgradePlugin(
     agentID: string,
     pluginID: string,
     version: string,
+    /** The files previewed: the server installs no others. */
+    buildSHA256: string,
     approve?: ScopeApproval,
 ): Promise<UpgradeResult> {
     return authJSON<UpgradeResult>(agentPluginPath(pid, agentID, pluginID, "upgrade"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, ...approvalBody(approve) }),
+        body: JSON.stringify({ version, build_sha256: buildSHA256, ...approvalBody(approve) }),
     });
 }
 

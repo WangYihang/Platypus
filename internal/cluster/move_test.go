@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net"
 	"reflect"
 	"sort"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -119,6 +121,71 @@ func TestStreamsFollowAMovingAgent(t *testing.T) {
 	if b.links.Moving("agent-1") {
 		t.Fatal("agent-1 still moving after it landed")
 	}
+}
+
+// onWarn is called at each warning of a replica.
+type onWarn func()
+
+func (onWarn) Enabled(_ context.Context, l slog.Level) bool { return l >= slog.LevelWarn }
+func (h onWarn) Handle(context.Context, slog.Record) error  { h(); return nil }
+func (h onWarn) WithAttrs([]slog.Attr) slog.Handler         { return h }
+func (h onWarn) WithGroup(string) slog.Handler              { return h }
+
+// An agent that lands while a request looks for it is found.
+func TestLookupWhileTheAgentLands(t *testing.T) {
+	var n *Node
+	// The look at the database fails and says so: that is when it lands.
+	logger := slog.New(onWarn(func() { n.landed("agent-1") }))
+	db := openDB(t)
+	n, err := New(db, core.NewAgentLinkService(), nil, Config{
+		ReplicaID: "b", Advertise: "127.0.0.1:0", Secret: []byte("0123456789abcdef0123456789abcdef-secret"), Logger: logger,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n.noteMoving(agentsMoving{ReplicaID: "a", AgentIDs: []string{"agent-1"}, Until: time.Now().Add(time.Minute)})
+	_ = db.Close()
+	if _, _, ok := n.Lookup("agent-1"); !ok {
+		t.Fatal("the agent is reported offline")
+	}
+	if n.MovingAgent("agent-1") {
+		t.Fatal("the agent did not land")
+	}
+}
+
+// The replica that an agent leaves is gone when asked for a stream, and the
+// agent lands meanwhile.
+func TestOpenWhileTheAgentLands(t *testing.T) {
+	b := startReplica(t, openDB(t), "b", nil)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+	go func() {
+		if conn, err := ln.Accept(); err == nil {
+			fakeAgent(t, b.links, "agent-1")
+			_ = conn.Close()
+		}
+	}()
+	st, err := b.node.agentOpener("agent-1", storage.AgentPresence{ReplicaID: "a", ReplicaAddr: ln.Addr().String()})(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
+}
+
+// The limit is for the agent to land, not for opening the stream then.
+func TestAwaitAgentThatHasLanded(t *testing.T) {
+	db := openDB(t)
+	a := startReplica(t, db, "a", nil)
+	b := startReplica(t, db, "b", nil)
+	fakeAgent(t, a.links, "agent-1")
+	st, err := b.node.awaitAgent(t.Context(), "agent-1", "c", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.Close()
 }
 
 func expect(t *testing.T, r io.Reader, want string) {

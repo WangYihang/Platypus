@@ -11,8 +11,7 @@ with the [demo in containers](#just-have-a-look), which you can remove with one 
 | [Helm](#helm) | You have a Kubernetes cluster |
 
 All of them install 2.0.0-rc.1, which is a test version: try it on a private
-network and keep it off the open internet. The next release brings security
-improvements.
+network and keep it off the open internet.
 
 Put the name or address of your server in place of `platypus.example.com`:
 browsers and hosts must reach it there on port 9443, and it goes into every

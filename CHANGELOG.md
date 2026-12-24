@@ -719,6 +719,10 @@ What to do before you upgrade, and what is new, in short:
 
 ### Changed
 
+- (server, web) **Installing a plugin shows every command, path and address it
+  asks for**, from the marketplace or from files, on one host and on many. Only
+  the files that were shown are installed: if the marketplace gives others by
+  then, the server refuses with `build_changed`.
 - (web) The form for a plugin's settings in the enrollment wizard no longer
   offers project secrets, because a plugin never received their value; the API
   for project secrets stays as it is.
@@ -813,6 +817,16 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (agents) The install command for Linux, macOS and BSD works when `TMPDIR`
+  contains spaces, backslashes or line breaks. The download failed, or the
+  script said that the checksum of the agent was wrong.
+- (agent) **Cancelling one request no longer disconnects the host.** If a
+  request was cancelled at the moment it was sent, for example by closing the
+  page, the agent dropped its whole connection: open terminals and transfers of
+  that host ended, and other requests failed until it was back. It happened
+  mostly with several servers. Upgrade the agents for this.
+- (server) During an upgrade with several servers, a request for a host that was
+  just connecting to its new server could fail with "agent not connected".
 - (server) **A project that ever had a connected host can be deleted** (it
   answered 500). Its hosts and recordings go, with their files, and its agents
   are disconnected; the activity log stays. The project whose CA signs the

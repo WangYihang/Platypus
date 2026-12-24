@@ -419,9 +419,11 @@ func (n *Node) snapshot() map[string]storage.AgentPresence {
 
 // Lookup implements core.RemoteLinks.
 func (n *Node) Lookup(agentID string) (*link.Session, string, bool) {
+	// Before the snapshot: an agent that lands in between is in neither.
+	e, moving := n.movingFrom(agentID)
 	p, ok := n.snapshot()[agentID]
 	if !ok {
-		if e, moving := n.movingFrom(agentID); moving {
+		if moving {
 			return n.movingSession(agentID, e), "", true
 		}
 		return nil, "", false
@@ -448,13 +450,12 @@ func (n *Node) agentOpener(agentID string, p storage.AgentPresence) link.StreamO
 	return func(ctx context.Context) (io.ReadWriteCloser, error) {
 		start := time.Now()
 		st, err := n.openAgentStream(ctx, p.ReplicaAddr, agentID)
-		e, moving := n.movingFrom(agentID)
-		if errors.Is(err, ErrNotHere) || (err != nil && moving) {
-			// Not there (any more), or its replica already left while
-			// handing it over: wait for the agent to land.
+		if err != nil {
+			// Not there (any more), or its replica already left: wait for
+			// the agent to land. It may just have, so look in any case.
 			metrics.ClusterForward("out", "agent_stream", codeNotHere)
 			until := time.Now().Add(movePoll) // one more look, as before
-			if moving {
+			if e, moving := n.movingFrom(agentID); moving {
 				until = e.until
 			}
 			st, err = n.awaitAgent(ctx, agentID, p.ReplicaID, until)

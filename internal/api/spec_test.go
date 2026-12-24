@@ -72,6 +72,7 @@ var ownNames = map[string]string{
 	"list_install_platforms":     "no operation",
 	"issue_ws_ticket":            "no operation",
 	"inspect_plugin":             "no operation",
+	"inspect_marketplace_plugin": "no operation: like inspect_plugin",
 	"install_marketplace_plugin": "install_plugin with a build of the marketplace",
 	"install_system_plugin":      "install_plugin with a build of the server",
 	"update_project":             "no operation of its own: each setting has one",

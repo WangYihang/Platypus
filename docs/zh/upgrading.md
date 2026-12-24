@@ -189,8 +189,6 @@ agent 从服务端下载新版本来升级自己。可以在主机页面升级�
 
 ### v2.0.0-rc.1 的 agent
 
-<!-- Read from the code of v2.0.0-rc.1; to be rehearsed with it before the release. -->
-
 **这些 agent 要用另一种方法，而且必须在注册后 30 天内完成。** 它们的证书有效期是 30 天，不能续期。由安装命令启动的
 agent 也不能升级自己，因为它删除了自己的程序文件，所以点击**升级…** 会失败，并显示 `install_failed`。
 在 Linux 和 macOS 上，rc.1 在每台主机上留下了一个文件，它会从服务端下载 agent 并启动。请在主机上，

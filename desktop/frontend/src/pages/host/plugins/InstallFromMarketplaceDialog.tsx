@@ -12,7 +12,6 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 
-import CapabilityConfirmDialog from "../../../components/CapabilityConfirmDialog";
 import {
     InstallResult,
     type ScopeApproval,
@@ -23,14 +22,14 @@ import ApproveScopeChange from "./ApproveScopeChange";
 import { InstallingView, InstallResultView } from "./InstallProgressView";
 import { explainInstallError, scopeChangeOf } from "@/pages/host/plugins/installErrors";
 import type { MarketplacePlugin } from "../../../lib/api/marketplace";
-import { MarketplacePicker, pickedDeclared } from "./MarketplacePicker";
+import ConfirmMarketplacePlugin, { type MarketplaceApproval } from "./ConfirmMarketplacePlugin";
+import { MarketplacePicker } from "./MarketplacePicker";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 
-interface InstallVars {
+interface InstallVars extends MarketplaceApproval {
     pluginID: string;
     version: string;
-    granted: string[];
     approve?: ScopeApproval;
 }
 
@@ -67,6 +66,7 @@ export default function InstallFromMarketplaceDialog({
             installFromMarketplace(projectID, agentID, {
                 pluginID: vars.pluginID,
                 version: vars.version,
+                buildSHA256: vars.buildSHA256,
                 grantedCapabilities: vars.granted,
                 approve: vars.approve,
             }),
@@ -146,24 +146,15 @@ export default function InstallFromMarketplaceDialog({
                 </DialogContent>
             </Dialog>
 
-            <CapabilityConfirmDialog
-                open={picked !== null}
-                onOpenChange={(next) => {
-                    if (!next) setPicked(null);
-                }}
-                pluginID={picked?.plugin_id ?? ""}
-                pluginVersion={picked?.version ?? ""}
-                pluginName={picked?.name ?? ""}
-                declared={pickedDeclared(picked)}
-                onApprove={(granted) => {
-                    if (!picked) return;
-                    install.mutate({
-                        pluginID: picked.plugin_id,
-                        version: picked.version,
-                        granted,
-                    });
-                }}
-            />
+            {picked && (
+                <ConfirmMarketplacePlugin
+                    picked={picked}
+                    onCancel={() => setPicked(null)}
+                    onApprove={(approval) =>
+                        install.mutate({ pluginID: picked.plugin_id, version: picked.version, ...approval })
+                    }
+                />
+            )}
         </>
     );
 }

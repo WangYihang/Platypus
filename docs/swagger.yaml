@@ -140,6 +140,7 @@ definitions:
     - publisher_not_trusted
     - publisher_key_conflict
     - scope_change_needs_approval
+    - build_changed
     - manifest_not_signed
     - plugin_not_installed
     - upload_position
@@ -148,6 +149,8 @@ definitions:
     x-enum-comments:
       CodeAlreadyExists: The name is taken.
       CodeAlreadyRunning: Such a job is running already (active_job_id).
+      CodeBuildChanged: The marketplace now gives other files than those approved
+        (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
@@ -201,6 +204,7 @@ definitions:
     - The server does not trust the plugin's publisher (key_id).
     - The server knows this key id with another key (key_id).
     - The plugin asks for more than before (scope_change).
+    - The marketplace now gives other files than those approved (build_sha256).
     - The plugin's signature does not cover plugin.yaml.
     - The host lacks the plugin that does this (plugin_id).
     - The upload is at another place (upload).
@@ -231,6 +235,7 @@ definitions:
     - CodePublisherNotTrusted
     - CodePublisherKeyConflict
     - CodeScopeChangeNeedsApproval
+    - CodeBuildChanged
     - CodeManifestNotSigned
     - CodePluginNotInstalled
     - CodeUploadPosition
@@ -6784,6 +6789,11 @@ definitions:
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpgradePreview:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 names the files previewed; an upgrade that sends it back
+          installs no others.
+        type: string
       compatible:
         description: |-
           Compatible is false when the agent cannot run the target
@@ -6816,6 +6826,7 @@ definitions:
       to_version:
         type: string
     required:
+    - build_sha256
     - compatible
     - direction
     - from_version
@@ -11382,6 +11393,11 @@ definitions:
           Async answers 202 with the stored bulk task at once instead of
           waiting for the agents.
         type: boolean
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -11451,6 +11467,11 @@ definitions:
           Async answers 202 with the stored bulk task at once instead of
           waiting for the agents.
         type: boolean
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -12294,6 +12315,11 @@ definitions:
     type: object
   internal_api.installMarketplaceRequest:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -12809,6 +12835,51 @@ definitions:
     - session_token
     - token_id
     type: object
+  internal_api.marketplaceBuildInfo:
+    properties:
+      author:
+        type: string
+      build_sha256:
+        description: |-
+          BuildSHA256 names the files read; an install that sends it back
+          installs no others.
+        type: string
+      capabilities:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope'
+        type: array
+      description:
+        type: string
+      entry:
+        type: string
+      manifest_key_id:
+        type: string
+      name:
+        type: string
+      plugin_id:
+        type: string
+      publisher_key_id:
+        type: string
+      requires_features:
+        items:
+          type: string
+        type: array
+      sig_file:
+        type: string
+      version:
+        type: string
+    required:
+    - author
+    - build_sha256
+    - capabilities
+    - description
+    - entry
+    - manifest_key_id
+    - name
+    - plugin_id
+    - sig_file
+    - version
+    type: object
   internal_api.mcpInfoResponse:
     properties:
       ca_pem:
@@ -13041,6 +13112,11 @@ definitions:
     type: object
   internal_api.pluginUpgradeRequest:
     properties:
+      build_sha256:
+        description: |-
+          BuildSHA256 is the build_sha256 of the version as it was shown. If the
+          marketplace now gives other files, the answer is 409 build_changed.
+        type: string
       confirm_scope_change:
         description: ConfirmScopeChange approves the change.
         type: boolean
@@ -15219,6 +15295,52 @@ paths:
       security:
       - BearerAuth: []
       summary: List the versions of a marketplace plugin
+      tags:
+      - plugins
+  /api/v1/marketplace/plugins/{id}/versions/{version}:
+    get:
+      description: |-
+        Fetches the version, checks its signature and returns its manifest: the
+        capabilities with every command, path and host. Send build_sha256 back with
+        the install, so that only the files read here are installed.
+      operationId: inspect_marketplace_plugin
+      parameters:
+      - description: Plugin ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Version
+        in: path
+        name: version
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.marketplaceBuildInfo'
+        "400":
+          description: the signature or the manifest is not valid
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: no such version
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: no marketplace
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read what a marketplace version asks for
       tags:
       - plugins
   /api/v1/marketplace/refresh:
@@ -17448,8 +17570,9 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the scope change needs approval (code scope_change_needs_approval),
-            the publisher key is refused (publisherRefusedJSON), or the agent cannot
-            run the version (incompatibleJSON)
+            the publisher key is refused (publisherRefusedJSON), the agent cannot
+            run the version (incompatibleJSON), or the files are not those of build_sha256
+            (code build_changed)
           schema:
             $ref: '#/definitions/internal_api.scopeChangeJSON'
         "502":
@@ -17869,7 +17992,8 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the publisher key is refused (code publisher_not_trusted or
-            publisher_key_conflict); nothing was sent to any agent
+            publisher_key_conflict), or the files are not those of build_sha256 (code
+            build_changed); nothing was sent to any agent
           schema:
             $ref: '#/definitions/internal_api.publisherRefusedJSON'
         "502":

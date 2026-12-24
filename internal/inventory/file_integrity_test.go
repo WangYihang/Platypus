@@ -21,9 +21,12 @@ import (
 
 // fileHost answers as the plugins do for a few files.
 type fileHost struct {
-	t        *testing.T
-	files    map[string]string
-	mode     map[string]uint32
+	t     *testing.T
+	files map[string]string
+	mode  map[string]uint32
+	// noOwner is how the agent of v2.0.0-rc.1 answers.
+	noOwner  bool
+	uid      map[string]uint32
 	unread   []string
 	stopped  string
 	packages []item
@@ -42,6 +45,13 @@ func (h *fileHost) seen(path string, content bool) item {
 	it := item{"path": path, "type": "file", "sha256": hex.EncodeToString(sum[:]), "size": len(text), "mode": 0o644, "uid": 0, "gid": 0, "mtime_unix": 7}
 	if m := h.mode[path]; m != 0 {
 		it["mode"] = m
+	}
+	if u := h.uid[path]; u != 0 {
+		it["uid"] = u
+	}
+	if h.noOwner {
+		delete(it, "uid")
+		delete(it, "gid")
 	}
 	if strings.HasPrefix(path, "/etc/shadow") {
 		it["private"] = "password file"
@@ -322,6 +332,33 @@ func TestFileIntegrity_AnotherServerKeyIsNoChange(t *testing.T) {
 	w.files["/etc/hosts"] = "b\n"
 	w.scan()
 	w.want("/etc/hosts changed open")
+}
+
+// The agent of v2.0.0-rc.1 does not say who owns a file. That a newer one does,
+// or that the old one comes back, is no change; all else in the same scan is.
+func TestFileIntegrity_AnUnknownOwnerIsNoChange(t *testing.T) {
+	w := newFileWorld(t, map[string]string{"/etc/hosts": "a\n", "/etc/passwd": "x\n", "/etc/group": "x\n", "/etc/shadow": "x\n"})
+	scan := func(noOwner bool, more int, last string) {
+		t.Helper()
+		before := len(w.changes())
+		w.noOwner = noOwner
+		w.scan()
+		if got := w.changes(); len(got) != before+more || last != "" && got[0] != last {
+			t.Fatalf("without owners %v: %q; want %d more, the last %q", noOwner, got, more, last)
+		}
+	}
+	scan(true, 0, "")
+	w.files["/etc/hosts"] = "b\n"
+	w.mode["/etc/passwd"] = 0o666
+	scan(false, 2, "")
+	for range 2 {
+		scan(true, 0, "")
+		scan(false, 0, "")
+	}
+	// The owner changes while the old agent is there, and is noticed after it.
+	w.uid = map[string]uint32{"/etc/group": 1000}
+	scan(true, 0, "")
+	scan(false, 1, "/etc/group changed open")
 }
 
 // A file that changes every hour keeps about one content a day.

@@ -10,7 +10,7 @@
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
-目前装到的是 2.0.0-rc.1，还是测试版：请先在内网试用，不要放到公网上。下一个版本会带来安全方面的改进。
+目前装到的是 2.0.0-rc.1，还是测试版：请先在内网试用，不要放到公网上。
 
 脚本会从最新的 v2 版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
 macOS，amd64 或 arm64），用该版本的 `checksums.txt` 核对 sha256；如果装有

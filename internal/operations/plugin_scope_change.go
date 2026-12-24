@@ -175,7 +175,8 @@ func (ch *ScopeChange) digest() string {
 		Added      []string
 		Widened    map[string][]string
 		Granted    []string
-	}{ch.PluginID, ch.FromVersion, ch.ToVersion, ch.FromKeyID + ">" + ch.ToKeyID, ch.Known, ch.AddedFamilies, ch.Widened, ch.Granted})
+		Scopes     []pluginbundle.CapabilityScope
+	}{ch.PluginID, ch.FromVersion, ch.ToVersion, ch.FromKeyID + ">" + ch.ToKeyID, ch.Known, ch.AddedFamilies, ch.Widened, ch.Granted, ch.Scopes})
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:16])
 }

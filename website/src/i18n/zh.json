@@ -1,5 +1,5 @@
 {
-  "website/src/i18n/landing.zh.yaml": "b8f683912b979f31",
+  "website/src/i18n/landing.zh.yaml": "cc39e933744cc4a8",
   "website/src/i18n/features.zh.yaml": "6f155d462bcbb311",
   "website/src/i18n/download.zh.yaml": "5ffe0e8ba6d3bfff",
   "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
@@ -8,8 +8,8 @@
   "website/src/i18n/plugins.zh.yaml": "0ba1810ef92d0096",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
-  "docs/zh/install.md": "ea81afb28cb71568",
-  "docs/zh/quickstart.md": "0d03d37979b711c2",
+  "docs/zh/install.md": "4118b440cf9d3246",
+  "docs/zh/quickstart.md": "fcb5599282208cd4",
   "website/data/changelog.yaml#zh": "479768f282fa585a",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
@@ -72,11 +72,11 @@
   "website/src/i18n/directory.zh.yaml#limits/sys-security": "576a95a8b87b9d05",
   "website/src/i18n/directory.zh.yaml#limits/sys-services-darwin": "3b0dd5e0b40f75ee",
   "website/src/i18n/directory.zh.yaml#limits/terminal": "6966a8506ae8aac4",
-  "website/src/i18n/directory.zh.yaml#limits/upgrade": "bdfb4787128d760d",
+  "website/src/i18n/directory.zh.yaml#limits/upgrade": "353e38fb2e5d7832",
   "website/src/i18n/directory.zh.yaml#limits/usage": "bbd1fa07d072e478",
   "website/src/i18n/directory.zh.yaml#limits/file-caps": "2910448419fbe201",
   "website/src/i18n/directory.zh.yaml#needs": "08aa9aee7861c0e2",
-  "website/src/i18n/directory.zh.yaml#records": "2b0055716865be44",
+  "website/src/i18n/directory.zh.yaml#records": "a40c1f84d2e50d4c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-autostart-linux": "912193012d06adc2",
   "website/src/i18n/directory.zh.yaml#plugins/sys-command-history-linux": "b162ac2744f9185e",
   "website/src/i18n/directory.zh.yaml#plugins/sys-command-history-darwin": "b162ac2744f9185e",
@@ -144,7 +144,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/api.md": {
-    "hash": "7a573b243cdce26b",
+    "hash": "7c5e4606f2b86642",
     "date": "2026-12-23"
   },
   "docs/zh/configuration.md": {
@@ -240,7 +240,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "e62a5a3d29377738",
+    "hash": "0a00a0bc2bf3454b",
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {
@@ -248,19 +248,19 @@
     "date": "2026-12-23"
   },
   "docs/zh/terminal.md": {
-    "hash": "33f3e7656c1b8b52",
-    "date": "2026-12-23"
+    "hash": "67eaad34456e7480",
+    "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {
     "hash": "a5447ac6e1f410a9",
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {
-    "hash": "8119e4cdb727adeb",
-    "date": "2026-12-23"
+    "hash": "5f9e716f348f5fa3",
+    "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "f9a69546ccc13000",
+    "hash": "17c7c02ca8dd6f08",
     "date": "2026-12-24"
   }
 }

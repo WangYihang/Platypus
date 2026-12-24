@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -78,6 +80,7 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 		},
 	)
 
+	files := stubFetcher{catalogRow.ManifestURL: manifest, catalogRow.WasmURL: wasm, catalogRow.SignatureURL: sig}
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	h := NewAgentPluginsHandler(a.svc).WithMarketplace(
@@ -87,18 +90,37 @@ func TestInstallFromMarketplace_HappyPath(t *testing.T) {
 			}
 			return MarketplaceRow{}, false, nil
 		}),
-		stubFetcher{
-			catalogRow.ManifestURL:  manifest,
-			catalogRow.WasmURL:      wasm,
-			catalogRow.SignatureURL: sig,
-		},
+		files,
 	)
 	RegisterV1AgentPluginRoutes(r, h, a.fixture.RBAC)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	body := `{"plugin_id":"com.example.x","version":"1.0.0","granted_capabilities":["log"]}`
-	resp := a.authed(t, http.MethodPost, srv.URL, "/plugins/install_marketplace", body)
+	// What the dialog shows names the files, and only those are installed.
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/marketplace/plugins/com.example.x/versions/1.0.0", nil)
+	req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
+	view, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer view.Body.Close()
+	var shown marketplaceBuildInfo
+	if err := json.NewDecoder(view.Body).Decode(&shown); err != nil || shown.BundleInfo == nil || len(shown.Capabilities) == 0 {
+		t.Fatalf("shown = %+v, %v", shown, err)
+	}
+	install := func(sha256 string) *http.Response {
+		return a.authed(t, http.MethodPost, srv.URL, "/plugins/install_marketplace",
+			`{"plugin_id":"com.example.x","version":"1.0.0","granted_capabilities":["log"],"build_sha256":"`+sha256+`"}`)
+	}
+	files[catalogRow.ManifestURL] = append(slices.Clone(manifest), '\n')
+	files[catalogRow.SignatureURL] = pub.sign(t, files[catalogRow.ManifestURL], wasm)
+	refused := install(shown.BuildSHA256)
+	defer refused.Body.Close()
+	if b, _ := io.ReadAll(refused.Body); refused.StatusCode != http.StatusConflict || !strings.Contains(string(b), `"build_changed"`) {
+		t.Fatalf("other files: %d %s", refused.StatusCode, b)
+	}
+	files[catalogRow.ManifestURL], files[catalogRow.SignatureURL] = manifest, sig
+	resp := install(shown.BuildSHA256)
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(resp.Body)
