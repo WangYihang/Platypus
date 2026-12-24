@@ -118,7 +118,7 @@ test("the real server previews, adds and deletes a rule", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "Quiet hosts" })).toBeChecked();
     await page.getByRole("button", { name: "Delete Quiet hosts" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
-    await expect(page.getByRole("switch")).toHaveCount(15);
+    await expect(page.getByRole("switch")).toHaveCount(16);
 });
 
 test("channels: a failed message is seen and sent again; one is added, tested and turned off", async ({ page }) => {
