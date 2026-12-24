@@ -166,6 +166,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `publisher_key_conflict` | 409 | 服务端已经有这个 key id，但对应的是另一个密钥：`key_id`。 | 否 |
 | `scope_change_needs_approval` | 409 | 插件要求的权限比以前多：`scope_change`。 | 带上批准 |
 | `build_changed` | 409 | 插件市场现在给出的文件与批准时的不同（`build_sha256`）。 | 重新审核插件后 |
+| `would_delete` | 409 | 容器创建时使用了 `--rm`：停止后就会被删除。 | 如果可以删除，带上 `delete` |
 | `upload_position` | 409 | 上传的位置不对：`upload`。 | 从响应里给出的位置继续 |
 | `gone` | 410 | 曾经存在，已经永久删除。 | 否 |
 | `too_large` | 413 | 请求超过服务端允许的大小。 | 否 |

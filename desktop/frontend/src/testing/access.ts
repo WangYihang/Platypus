@@ -7,6 +7,7 @@ const OPERATOR: Permission[] = [
     ...VIEWER,
     "alerts:ack",
     "files:delete",
+    "files:read",
     "files:write",
     "hosts:exec",
     "hosts:scan",

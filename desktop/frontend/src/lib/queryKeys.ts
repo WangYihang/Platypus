@@ -70,6 +70,9 @@ export const qk = {
         ["hostAutostart", projectId, hostId] as const,
     hostContainers: (projectId: string, hostId: string) =>
         ["hostContainers", projectId, hostId] as const,
+    // Not below hostContainers: collecting does not read a log again.
+    containerLogs: (projectId: string, hostId: string, id: string, lines: number) =>
+        ["containerLogs", projectId, hostId, id, lines] as const,
     hostCredentialFiles: (projectId: string, hostId: string) =>
         ["hostCredentialFiles", projectId, hostId] as const,
     hostNetworkSecurity: (projectId: string, hostId: string) =>

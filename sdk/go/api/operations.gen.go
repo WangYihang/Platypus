@@ -421,6 +421,25 @@ func (c *Client) ConfigAudit(ctx context.Context, pid string, hid string, body *
 	return call[AuditResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/config-audit", body: body})
 }
 
+// ContainerLogsQuery is what ContainerLogs can be asked for.
+type ContainerLogsQuery struct {
+	// How many lines at most (default 200, max 5000)
+	Lines int64 `url:"lines"`
+	// Only lines from this time on, RFC 3339
+	Since string `url:"since"`
+}
+
+// ContainerLogs: Last lines of a container's log
+// Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing
+// is stored. To follow the log, ask again with the time of the last line as since and
+// replace the lines from that time on. A line is cut at 8 KiB, and all together have
+// at most 2 MiB. Escape sequences and control characters are removed. A masked
+// inventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate
+// limited.
+func (c *Client) ContainerLogs(ctx context.Context, pid string, hid string, cid string, q *ContainerLogsQuery) (*ContainerLogs, error) {
+	return call[ContainerLogs](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/logs", query: query(q)})
+}
+
 // CreateAlertChannel: Create an alert channel
 // Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
 // settings of the kind are required; it starts on. The settings are stored encrypted and never
@@ -3423,12 +3442,18 @@ func (c *Client) RefreshHostBackups(ctx context.Context, pid string, hid string)
 	return call[HostBackups](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/backups/refresh"})
 }
 
+// RefreshHostContainersQuery is what RefreshHostContainers can be asked for.
+type RefreshHostContainersQuery struct {
+	// A page that was opened asks: no row in the activity log
+	Opened *bool `url:"opened"`
+}
+
 // RefreshHostContainers: Collect the host's containers now
 // Asks the container runtimes on the host, stores the result and answers with
 // the number of containers and images, the number of findings by severity and
 // what could not be read. Rate limited.
-func (c *Client) RefreshHostContainers(ctx context.Context, pid string, hid string) (*ContainersRefreshed, error) {
-	return call[ContainersRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/refresh"})
+func (c *Client) RefreshHostContainers(ctx context.Context, pid string, hid string, q *RefreshHostContainersQuery) (*ContainersRefreshed, error) {
+	return call[ContainersRefreshed](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/refresh", query: query(q)})
 }
 
 // RefreshHostCredentialFiles: Look for the host's credential files now
@@ -3611,6 +3636,13 @@ func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQue
 // admin:settings, and for auth.require_second_factor a signed-in session.
 func (c *Client) ResetSetting(ctx context.Context, key string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/admin/settings/" + url.PathEscape(key)})
+}
+
+// RestartContainer: Restart a container
+// Restarts a container of Docker or Podman and collects the host's containers again.
+// What depends on it is not restarted. Needs hosts:exec. Rate limited.
+func (c *Client) RestartContainer(ctx context.Context, pid string, hid string, cid string) (*ContainerActionResult, error) {
+	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/restart"})
 }
 
 // RestoreHostAnswer is the answer of RestoreHost.
@@ -3924,6 +3956,13 @@ func (c *Client) SetTunnelPolicy(ctx context.Context, pid string, body *TunnelPo
 	return call[TunnelPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnel_policy", body: body})
 }
 
+// StartContainer: Start a container
+// Starts a container of Docker or Podman and collects the host's containers again. Needs
+// hosts:exec. Rate limited.
+func (c *Client) StartContainer(ctx context.Context, pid string, hid string, cid string) (*ContainerActionResult, error) {
+	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/start"})
+}
+
 // StartResumableJob: Start a resumable plugin job
 // Starts a server-driven, segmented plugin job on one agent. The server
 // invokes the plugin repeatedly, passing the continuation token the
@@ -3954,6 +3993,20 @@ func (c *Client) StartUpgradeBatch(ctx context.Context, pid string, body *StartU
 // such as a container, is not stopped (409, with supervisor). Needs hosts:manage.
 func (c *Client) StopAgent(ctx context.Context, pid string, hid string, body *ApprovalDecisionRequest) (*StoppedAgent, error) {
 	return call[StoppedAgent](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/stop", body: body})
+}
+
+// StopContainerQuery is what StopContainer can be asked for.
+type StopContainerQuery struct {
+	// Stop it even if that deletes it
+	Delete *bool `url:"delete"`
+}
+
+// StopContainer: Stop a container
+// Stops a container of Docker or Podman and collects the host's containers again. One
+// made with --rm is deleted when it stops: then nothing is done and the answer is
+// would_delete, unless delete is true. Needs hosts:exec. Rate limited.
+func (c *Client) StopContainer(ctx context.Context, pid string, hid string, cid string, q *StopContainerQuery) (*ContainerActionResult, error) {
+	return call[ContainerActionResult](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/containers/" + url.PathEscape(cid) + "/stop", query: query(q)})
 }
 
 // TestAlertChannel: Test an alert channel

@@ -351,6 +351,19 @@ export class Operations {
     }
 
     /**
+     * Last lines of a container's log
+     * Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing
+     * is stored. To follow the log, ask again with the time of the last line as since and
+     * replace the lines from that time on. A line is cut at 8 KiB, and all together have
+     * at most 2 MiB. Escape sequences and control characters are removed. A masked
+     * inventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate
+     * limited.
+     */
+    containerLogs(pid: string, hid: string, cid: string, query?: ContainerLogsQuery): Promise<t.ContainerLogs> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/logs`, { query });
+    }
+
+    /**
      * Create an alert channel
      * Needs alerts:manage. Rules send to it once they name it (channel_ids). kind, name and the
      * settings of the kind are required; it starts on. The settings are stored encrypted and never
@@ -2351,8 +2364,8 @@ export class Operations {
      * the number of containers and images, the number of findings by severity and
      * what could not be read. Rate limited.
      */
-    refreshHostContainers(pid: string, hid: string): Promise<t.ContainersRefreshed> {
-        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/refresh`);
+    refreshHostContainers(pid: string, hid: string, query?: RefreshHostContainersQuery): Promise<t.ContainersRefreshed> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/refresh`, { query });
     }
 
     /**
@@ -2549,6 +2562,15 @@ export class Operations {
      */
     resetSetting(key: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/admin/settings/${encodeURIComponent(key)}`);
+    }
+
+    /**
+     * Restart a container
+     * Restarts a container of Docker or Podman and collects the host's containers again.
+     * What depends on it is not restarted. Needs hosts:exec. Rate limited.
+     */
+    restartContainer(pid: string, hid: string, cid: string): Promise<t.ContainerActionResult> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/restart`);
     }
 
     /**
@@ -2792,6 +2814,15 @@ export class Operations {
     }
 
     /**
+     * Start a container
+     * Starts a container of Docker or Podman and collects the host's containers again. Needs
+     * hosts:exec. Rate limited.
+     */
+    startContainer(pid: string, hid: string, cid: string): Promise<t.ContainerActionResult> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/start`);
+    }
+
+    /**
      * Start a resumable plugin job
      * Starts a server-driven, segmented plugin job on one agent. The server
      * invokes the plugin repeatedly, passing the continuation token the
@@ -2827,6 +2858,16 @@ export class Operations {
      */
     stopAgent(pid: string, hid: string, body?: t.ApprovalDecisionRequest): Promise<t.StoppedAgent> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/stop`, { body });
+    }
+
+    /**
+     * Stop a container
+     * Stops a container of Docker or Podman and collects the host's containers again. One
+     * made with --rm is deleted when it stops: then nothing is done and the answer is
+     * would_delete, unless delete is true. Needs hosts:exec. Rate limited.
+     */
+    stopContainer(pid: string, hid: string, cid: string, query?: StopContainerQuery): Promise<t.ContainerActionResult> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/containers/${encodeURIComponent(cid)}/stop`, { query });
     }
 
     /**
@@ -3064,6 +3105,14 @@ export interface CompareHostsQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What containerLogs can be asked for. */
+export interface ContainerLogsQuery {
+    /** How many lines at most (default 200, max 5000) */
+    lines?: number;
+    /** Only lines from this time on, RFC 3339 */
+    since?: string;
 }
 
 /** What diffFileChange can be asked for. */
@@ -4252,6 +4301,12 @@ export interface PluginUpdatesQuery {
     cursor?: string;
 }
 
+/** What refreshHostContainers can be asked for. */
+export interface RefreshHostContainersQuery {
+    /** A page that was opened asks: no row in the activity log */
+    opened?: boolean;
+}
+
 /** What replaceRole can be asked for. */
 export interface ReplaceRoleQuery {
     /** ETag of the role the change was made from */
@@ -4364,6 +4419,12 @@ export interface SearchSshKeysQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What stopContainer can be asked for. */
+export interface StopContainerQuery {
+    /** Stop it even if that deletes it */
+    delete?: boolean;
 }
 
 /** What unexpectProblem can be asked for. */

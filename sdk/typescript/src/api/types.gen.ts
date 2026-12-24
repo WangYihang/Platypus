@@ -1866,7 +1866,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2032,6 +2032,14 @@ export interface Container {
     user: string;
 }
 
+export interface ContainerActionResult {
+    /**
+     * State is the container's, collected after the action. Empty when it is
+     * gone, or could not be collected.
+     */
+    state: string;
+}
+
 export interface ContainerImage {
     /** Containers is how many of the host's containers use it. */
     containers: number;
@@ -2049,6 +2057,35 @@ export interface ContainerImage {
 export interface ContainerLabel {
     name: string;
     value?: string;
+}
+
+export interface ContainerLogLine {
+    /** Cut: it was longer. */
+    cut?: boolean;
+    /**
+     * Stderr: it was written to standard error, which says nothing about how
+     * bad it is.
+     */
+    stderr?: boolean;
+    text: string;
+    /** Time is when the runtime got it, RFC 3339. */
+    time: string;
+}
+
+export interface ContainerLogs {
+    /**
+     * Incomplete: the host was still sending after 30 seconds, so newer lines
+     * are missing.
+     */
+    incomplete: boolean;
+    lines: ContainerLogLine[];
+    /** MaskedValues is how many secrets the inventory policy masked. */
+    masked_values: number;
+    /**
+     * TooLarge: older lines that were asked for are left out, as together
+     * they are too large.
+     */
+    too_large: boolean;
 }
 
 export interface ContainerMount {

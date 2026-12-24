@@ -42,7 +42,8 @@ log (`list_activities`, `list_all_activities`, `export_activities`,
 collection status, the fleet search and export, and the host
 comparison `compare_hosts`, `export_host_comparison` and
 `read_host_lists`, see
-docs/host-inventory.md), project administration (`create_project`,
+docs/host-inventory.md), containers (`container_logs`, `start_container`,
+`stop_container`, `restart_container`), project administration (`create_project`,
 `get_project`, `delete_project`, `set_project_ai_summaries`,
 `set_project_log_forward_level`, `list_project_members`,
 `add_project_member`, `remove_project_member`), project secrets

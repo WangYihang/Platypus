@@ -1761,6 +1761,7 @@ const (
 	CodeBuildChanged              Code = "build_changed"                // The marketplace now gives other files than those approved (build_sha256).
 	CodeManifestNotSigned         Code = "manifest_not_signed"          // The plugin's signature does not cover plugin.yaml.
 	CodePluginNotInstalled        Code = "plugin_not_installed"         // The host lacks the plugin that does this (plugin_id).
+	CodeWouldDelete               Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
 	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
@@ -1939,6 +1940,12 @@ type Container struct {
 	User string `json:"user"`
 }
 
+type ContainerActionResult struct {
+	// State is the container's, collected after the action. Empty when it is
+	// gone, or could not be collected.
+	State string `json:"state"`
+}
+
 type ContainerImage struct {
 	// Containers is how many of the host's containers use it.
 	Containers int64    `json:"containers"`
@@ -1957,6 +1964,29 @@ type ContainerImage struct {
 type ContainerLabel struct {
 	Name  string `json:"name"`
 	Value string `json:"value,omitzero"`
+}
+
+type ContainerLogLine struct {
+	// Cut: it was longer.
+	Cut bool `json:"cut,omitzero"`
+	// Stderr: it was written to standard error, which says nothing about how
+	// bad it is.
+	Stderr bool   `json:"stderr,omitzero"`
+	Text   string `json:"text"`
+	// Time is when the runtime got it, RFC 3339.
+	Time string `json:"time"`
+}
+
+type ContainerLogs struct {
+	// Incomplete: the host was still sending after 30 seconds, so newer lines
+	// are missing.
+	Incomplete bool               `json:"incomplete"`
+	Lines      []ContainerLogLine `json:"lines"`
+	// MaskedValues is how many secrets the inventory policy masked.
+	MaskedValues int64 `json:"masked_values"`
+	// TooLarge: older lines that were asked for are left out, as together
+	// they are too large.
+	TooLarge bool `json:"too_large"`
 }
 
 type ContainerMount struct {
