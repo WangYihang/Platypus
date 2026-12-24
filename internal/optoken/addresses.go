@@ -32,6 +32,15 @@ func ClientAddress(client string) (netip.Addr, bool) {
 	return a.Unmap().WithZone(""), err == nil
 }
 
+// OfferedRange is what to allow for the client at a: itself, or the network of
+// an IPv6 address, as many systems choose a new one in it each day.
+func OfferedRange(a netip.Addr) string {
+	if a.Is6() && a.IsGlobalUnicast() {
+		return netip.PrefixFrom(a, 64).Masked().String()
+	}
+	return a.String()
+}
+
 // AllowsFrom says whether a token with these addresses may be used from
 // client: without any from anywhere, otherwise only from one of them, so not
 // from a client whose address is not known.

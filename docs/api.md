@@ -99,8 +99,11 @@ send a document in place of the fields above; the page has the same under *JSON*
   claim to be at any other, so name only your proxies there: the Helm chart trusts
   all private addresses unless you
   [narrow it](deploy-kubernetes.md#client-addresses).
-* New addresses do not end what is open or has started: a terminal, a tunnel, live
-  events, a bulk task. If the token was stolen, revoke it.
+* New addresses end what the token has open from elsewhere, such as a terminal, a
+  tunnel or live events, within half a minute. A bulk task that runs goes on. If the token
+  was stolen, revoke it.
+* A try from elsewhere with the right token is in the activity log as
+  `pat.wrong_address`, once an hour for each address. It may be the sign of a stolen token.
 * Ending a token does not end what it scheduled. A
   [schedule or job](plugins/RESUMABLE_JOBS.md#schedules) belongs to you, and each time a
   schedule starts its jobs, your own permissions count. The list of schedules shows

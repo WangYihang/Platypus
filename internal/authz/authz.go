@@ -792,7 +792,7 @@ func (a *Authorizer) HeldIn(ctx context.Context, p *Principal, projectID string,
 // into a project's log: all of them when the global activity log is
 // open to p (a global admin), otherwise only p's own.
 func (a *Authorizer) SeesAllGlobalActivity(ctx context.Context, p *Principal) (bool, error) {
-	return a.Can(ctx, p, ActivityRead, Resource{Global: true})
+	return a.Uses(ctx, p, ActivityRead, Resource{Global: true})
 }
 
 // PermissionOf returns the permission a denial names, or "".

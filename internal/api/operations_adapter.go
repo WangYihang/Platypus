@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	corepkg "github.com/WangYihang/Platypus/internal/core/plugin"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -102,11 +103,11 @@ func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operati
 }
 
 // refreshPrincipal is operations.Deps.Refresh over v.
-func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) (*authz.Principal, error) {
+func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal, string) (*authz.Principal, error) {
 	if v == nil {
 		return nil
 	}
-	return func(ctx context.Context, p *authz.Principal) (*authz.Principal, error) {
+	return func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error) {
 		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID}
 		if p.Token {
 			was.Kind = PrincipalPATKind
@@ -117,6 +118,9 @@ func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal) 
 		}
 		if err != nil {
 			return nil, err
+		}
+		if !optoken.AllowsFrom(now.Addresses, ip) {
+			return nil, &authz.Denied{Kind: authz.ErrForbidden, Msg: "the token may no longer be used from " + ip}
 		}
 		cur := authzPrincipal(now)
 		return &cur, nil

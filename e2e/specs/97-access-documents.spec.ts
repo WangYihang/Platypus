@@ -120,7 +120,7 @@ test("a token for some addresses works only from there", async ({ page, request 
     expect(((await refused.json()) as { error: string }).error).toContain("127.0.0.1");
 
     await page.getByRole("link", { name: "Edit office" }).click();
-    await page.getByRole("button", { name: "Add it" }).click();
+    await page.getByRole("button", { name: "Add 127.0.0.1" }).click();
     await expect(page.getByText("From 127.0.0.1")).toBeVisible();
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("row", { name: /office/ })).toContainText("only from 127.0.0.1, 203.0.113.0/24");

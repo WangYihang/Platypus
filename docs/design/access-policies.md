@@ -152,8 +152,11 @@ A token can only end itself.
 they are checked in `TokenVerifier.Verify`, which gets the client address as a
 new argument; the compiler then finds every caller. The WebSocket ticket and
 the code of a tunnel stand for a token and need the same check. The answer is
-403 and names the address the server saw, but only for the right secret. Work
-that has started goes on. A refused try counts as no use of the token.
+403 and names the address the server saw, but only for the right secret. A
+refused try counts as no use of the token. With the right secret it is noted in
+the activity log (`pat.wrong_address`), one row per address and hour: the token
+may be stolen. New addresses end what the token has open from elsewhere: a
+terminal, a tunnel, a transfer, `/notify`. A bulk task that runs goes on.
 
 ### Nobody gives more than they hold
 
@@ -267,7 +270,8 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
    filled in: it may be a limit that this server does not know.
 3. **Addresses (S to M).** Behind a proxy that is not in `--trusted-proxy`, every
    client has the proxy's address, so the form shows the address that the
-   server sees now. The verifier gets the address and stores it as
+   server sees now, and offers it, or for IPv6 its /64, as an address changes
+   within it. The verifier gets the address and stores it as
    `last_used_ip`, too.
 4. **Used and refused (M).** One row for each token and permission with the last
    use, the last refusal and a count, collected in memory and written once a

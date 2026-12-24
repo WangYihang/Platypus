@@ -42,7 +42,7 @@ beforeEach(() => {
         { slug: "admin:users", description: "Manage users.", held: true },
         { slug: "hosts:read", description: "See hosts.", held: false },
     ]);
-    api.checkAccess.mockResolvedValue({ problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [], addresses_added: [], addresses_removed: [], seen_address: "198.51.100.7" });
+    api.checkAccess.mockResolvedValue({ problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [], addresses_added: [], addresses_removed: [], seen_address: "198.51.100.7", seen_range: "198.51.100.7" });
     api.getRoleDocument.mockImplementation((slug: string) =>
         Promise.resolve(slug === "lead" ? role("lead", false, ["admin:roles", "hosts:read"]) : role(slug, slug === "operator", ["files:read"])),
     );

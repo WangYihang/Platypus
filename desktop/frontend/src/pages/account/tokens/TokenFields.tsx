@@ -2,6 +2,7 @@ import Field from "@/components/Field";
 import NumberInput from "@/components/NumberInput";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
+import type { AccessSeen } from "@/lib/api";
 import type { Change } from "@/pages/access/AccessEditor";
 import type { AccessDocument } from "@/pages/access/document";
 import { dayIn } from "@/pages/access/Summary";
@@ -15,7 +16,7 @@ interface Props {
     change: Change;
     data: AccessData;
     /** The user's own address, as the server sees it. */
-    seen: string | undefined;
+    seen: AccessSeen | undefined;
 }
 
 // TokenFields are what only a token has, and its name.

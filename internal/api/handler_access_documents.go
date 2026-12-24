@@ -126,15 +126,18 @@ type accessCheckJSON struct {
 	// SeenAddress is where this request came from, as the server sees it:
 	// behind a proxy that it does not trust, the address of the proxy.
 	SeenAddress string `json:"seen_address"`
+	// SeenRange is what to allow for it: an IPv6 address changes within its
+	// network.
+	SeenRange string `json:"seen_range"`
 }
 
 // seenAddress is where the request came from, in the spelling that a document
-// can have.
-func seenAddress(c *gin.Context) string {
+// can have, and the range to allow for it.
+func seenAddress(c *gin.Context) (address, allow string) {
 	if a, ok := optoken.ClientAddress(c.ClientIP()); ok {
-		return a.String()
+		return a.String(), optoken.OfferedRange(a)
 	}
-	return c.ClientIP()
+	return c.ClientIP(), c.ClientIP()
 }
 
 // orEmpty is list, but never null in JSON.
@@ -184,11 +187,12 @@ func (h *AccessDocumentsHandler) Check(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
+	seen, seenRange := seenAddress(c)
 	c.JSON(http.StatusOK, accessCheckJSON{
 		Document: res.Document, Problems: orEmpty(res.Problems), Warnings: orEmpty(res.Warnings),
 		Added: orEmpty(res.Added), Removed: orEmpty(res.Removed),
 		ProjectsAdded: orEmpty(res.ProjectsAdded), ProjectsRemoved: orEmpty(res.ProjectsRemoved),
-		AddressesAdded: orEmpty(res.AddressesAdded), AddressesRemoved: orEmpty(res.AddressesRemoved), SeenAddress: seenAddress(c),
+		AddressesAdded: orEmpty(res.AddressesAdded), AddressesRemoved: orEmpty(res.AddressesRemoved), SeenAddress: seen, SeenRange: seenRange,
 	})
 }
 

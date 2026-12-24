@@ -27,7 +27,7 @@ vi.mock("@uiw/react-codemirror", () => ({
 
 import TokenPage from "./TokenPage";
 
-const NOTHING = { problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [], addresses_added: ["anywhere"], addresses_removed: [], seen_address: "198.51.100.7" };
+const NOTHING = { problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [], addresses_added: ["anywhere"], addresses_removed: [], seen_address: "198.51.100.7", seen_range: "198.51.100.7" };
 const held = ["hosts:read", "hosts:annotate", "hosts:exec", "files:read"];
 
 beforeEach(() => {
@@ -130,6 +130,16 @@ describe("a new token", () => {
 });
 
 describe("addresses", () => {
+    it("offers the network of an address that changes in it", async () => {
+        api.checkAccess.mockResolvedValue({ ...NOTHING, seen_address: "2001:db8::7", seen_range: "2001:db8::/64" });
+        const user = open("/account/tokens/new");
+        await user.click(await screen.findByRole("radio", { name: "Only from these addresses" }));
+        expect(await screen.findByText(/sees you at 2001:db8::7\./)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Add 2001:db8::/64" }));
+        expect(screen.getByLabelText("Addresses and ranges, one per line")).toHaveValue("2001:db8::/64");
+        expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+    });
+
     it("are typed one per line, with the user's own at hand", async () => {
         const user = open("/account/tokens/new");
         await screen.findByLabelText("Name");
@@ -144,9 +154,9 @@ describe("addresses", () => {
         expect(list).toHaveValue("203.0.113.0/24\n");
         await screen.findByText("Works from any address");
         api.checkAccess.mockResolvedValue({ ...NOTHING, addresses_added: ["198.51.100.7", "203.0.113.0/24"] });
-        await user.click(await screen.findByRole("button", { name: "Add it" }));
+        await user.click(await screen.findByRole("button", { name: "Add 198.51.100.7" }));
         expect(list).toHaveValue("203.0.113.0/24\n198.51.100.7");
-        expect(screen.queryByRole("button", { name: "Add it" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Add 198.51.100.7" })).toBeNull();
         // As the server read them.
         expect(await screen.findByText("Works only from 198.51.100.7 and 203.0.113.0/24")).toBeInTheDocument();
         await waitFor(() => expect(sent()).toEqual(["203.0.113.0/24", "198.51.100.7"]));
@@ -332,7 +342,7 @@ describe("changing a token", () => {
                 { permission: "hosts:read", used_at: ago(0), refused_at: ago(2), refused: 9 },
             ],
         };
-        const answer = (since: string) => ({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions }, permission_use: { ...permission_use, since } }, etag: '"1"' });
+        const answer = (since: string) => ({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions }, scopes_enforced: true, permission_use: { ...permission_use, since } }, etag: '"1"' });
         api.getTokenDocument.mockResolvedValue(answer(ago(40)));
         const user = open("/account/tokens/pat_a");
         const lines = within(await screen.findByRole("list", { name: "What it uses" })).getAllByRole("listitem");
@@ -354,7 +364,7 @@ describe("changing a token", () => {
     it("advises nothing before it has watched long enough", async () => {
         const permission_use = { since: new Date().toISOString(), permissions: [{ permission: "hosts:read", used_at: new Date().toISOString(), refused: 0 }] };
         api.getTokenDocument.mockResolvedValue({
-            value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions: ["files:read", "hosts:read"] }, permission_use },
+            value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document: { ...document, permissions: ["files:read", "hosts:read"] }, scopes_enforced: true, permission_use },
             etag: '"1"',
         });
         open("/account/tokens/pat_a");

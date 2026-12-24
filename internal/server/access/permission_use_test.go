@@ -62,8 +62,9 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 			t.Errorf("%s: only %v noted, but with these: %s", name, used, few)
 		}
 		// can_edit only tells a page what to offer. These two are about the
-		// token itself, and some answers differ each time.
-		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" {
+		// token itself, the activities soon have these calls too, and some answers
+		// differ each time.
+		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || strings.Contains(name, "/activities") {
 			continue
 		}
 		body, again, few = canFlag.ReplaceAllString(body, ""), canFlag.ReplaceAllString(again, ""), canFlag.ReplaceAllString(few, "")
@@ -132,5 +133,23 @@ func TestRefusedPermissionsAreNoted(t *testing.T) {
 	}
 	if since := time.Since(out.Use.Since); since < 0 || since > time.Hour {
 		t.Errorf("since %s", out.Use.Since)
+	}
+}
+
+// Rows of the whole server come into an export only with activity:read.
+func TestGlobalRowsOfAnExportAreAUse(t *testing.T) {
+	s := newAccessServer(t)
+	token := s.token(t, s.root.ID, "activity:export", "activity:read")
+	path := "/api/v1/projects/" + s.here.id + "/activities/export"
+	for _, c := range []struct {
+		query string
+		want  bool
+	}{{"", false}, {"?include_global=true", true}} {
+		if w := s.do(http.MethodGet, path+c.query, token, ""); w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+		if used, _ := s.uses(t, token); slices.Contains(used, "activity:read") != c.want {
+			t.Errorf("%q: %v", c.query, used)
+		}
 	}
 }

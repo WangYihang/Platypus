@@ -26,7 +26,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   else it is refused with 403. Behind a proxy, set `--trusted-proxy` first, or the
   server sees only the address of the proxy. The list of tokens now shows
   the address of the last use. During a rolling update, a server of the version
-  before refuses tokens with addresses.
+  before refuses tokens with addresses. New addresses end what the token has open
+  from elsewhere, and a try from elsewhere is in the activity log as
+  `pat.wrong_address`.
 - (tokens) **The page of a token says when it last used each permission** and
   which ones it lacked, and takes off those it never used. In the API it is
   `permission_use` in `GET /api/v1/account/pat/{id}` (#626).

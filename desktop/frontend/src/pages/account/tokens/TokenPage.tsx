@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import StateView from "@/components/StateView";
 import { t, useT } from "@/i18n";
-import { changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
+import { type AccessSeen, changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { ACCESS_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
@@ -39,7 +39,7 @@ function useCommon(data: AccessData) {
         data,
         back: { to: TOKENS_PATH, label: t("account:tokens.title") },
         docsURL: ACCESS_JSON_DOCS_URL,
-        fields: (doc: AccessDocument, change: Change, seen: string | undefined) => (
+        fields: (doc: AccessDocument, change: Change, seen: AccessSeen | undefined) => (
             <TokenFields doc={doc} change={change} data={data} seen={seen} />
         ),
     };
@@ -103,6 +103,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
             key={etag}
             target={{ token: id }}
             before={(doc, change) =>
+                value.scopes_enforced &&
                 value.permission_use && (
                     <UseCard
                         use={value.permission_use}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -66,7 +67,11 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 	// A cache hit short-circuits the DB.
 	if p := v.cached(id, secret, kind, now); p != nil {
 		if !optoken.AllowsFrom(p.Addresses, client) {
+			v.NoteWrongAddress(ctx, id, p.UserID, client)
 			return nil, WrongAddress, nil
+		}
+		if v.cache.FirstFrom(id, client) {
+			go v.touch(ctx, id, client, nil, now)
 		}
 		return p, "success", nil
 	}
@@ -82,6 +87,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 
 	// Before anything notes a use of the token: this is none.
 	if !optoken.AllowsFrom(verified.Addresses, client) {
+		v.NoteWrongAddress(ctx, id, verified.UserID, client)
 		return nil, WrongAddress, nil
 	}
 
@@ -93,6 +99,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 	}
 
 	v.cache.PutSince(gen, id, verified)
+	v.cache.FirstFrom(id, client)
 
 	// last_used_* update runs detached so it never blocks the
 	// request hot path. Sessions also need their idle window
@@ -103,16 +110,33 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 		bumped := now.Add(SessionIdleWindow)
 		newIdle = &bumped
 	}
-	go func(id string, idle *time.Time, t time.Time) {
-		bg := context.WithoutCancel(ctx)
-		ctx2, cancel := context.WithTimeout(bg, 2*time.Second)
-		defer cancel()
-		// Errors are best-effort; a missed touch is a stale
-		// last_used, not a security issue.
-		_ = v.db.AuthTokens().TouchLastUsed(ctx2, id, client, "", idle, t)
-	}(id, newIdle, now)
+	go v.touch(ctx, id, client, newIdle, now)
 
 	return PrincipalFromVerified(verified), "success", nil
+}
+
+// touch notes a use of the token. A missed one is a stale last_used, not a
+// security issue, so an error is ignored.
+func (v *TokenVerifier) touch(ctx context.Context, id, client string, idle *time.Time, at time.Time) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	_ = v.db.AuthTokens().TouchLastUsed(ctx, id, client, "", idle, at)
+}
+
+// NoteWrongAddress puts into the activity log that somebody who has the token
+// tried it from where it may not be used: it may be stolen. Its tries from one
+// address share a row for an hour.
+func (v *TokenVerifier) NoteWrongAddress(ctx context.Context, id, userID, client string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	_, err := v.db.Activities().RecordWithin(ctx, &storage.Activity{
+		At: v.clock().UTC(), ActorType: storage.ActorTypeAPIToken, ActorUser: userID, ActorTokenID: id, ActorIP: client,
+		Category: storage.CategoryAuth, Action: storage.ActionWrongAddress, TargetType: "pat", TargetID: id,
+		Outcome: storage.OutcomeDenied, Error: "the token may not be used from this address",
+	}, time.Hour)
+	if err != nil {
+		log.L.Warn("token.wrong_address_not_recorded", "error", err.Error())
+	}
 }
 
 // cached returns the principal of a cached token if the secret, the kind and

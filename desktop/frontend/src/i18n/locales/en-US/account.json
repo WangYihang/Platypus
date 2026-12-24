@@ -84,7 +84,7 @@
             "some": "Only from these addresses",
             "list": "Addresses and ranges, one per line",
             "seen": "The server sees you at {{address}}. If that is a proxy, everyone behind it has the same address.",
-            "add": "Add it",
+            "add": "Add {{range}}",
             "only": "only from {{addresses}}"
         },
         "olderAll": "Older token: it can do all that you can.",

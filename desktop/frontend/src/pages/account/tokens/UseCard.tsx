@@ -51,7 +51,7 @@ export default function UseCard({ use, permissions, describe, onChange }: Props)
                 )}
                 <ul className="divide-y" aria-label={t("account:tokens.use.title")}>
                     {(all ? rows : rows.slice(0, FEW)).map((row) => (
-                        <li key={row.permission} className="flex flex-wrap justify-between gap-x-4 py-2 text-sm">
+                        <li key={row.permission} className="grid py-2 text-sm sm:flex sm:justify-between sm:gap-4">
                             <span className="min-w-0">
                                 {describe(row.permission)}{" "}
                                 <span className="font-mono text-xs break-all text-text-muted">{row.permission}</span>
@@ -73,7 +73,7 @@ export default function UseCard({ use, permissions, describe, onChange }: Props)
 function State({ row: { has, usedAt, refused } }: { row: UseRow }) {
     const t = useT();
     return (
-        <span className="grid text-xs text-text-secondary sm:justify-items-end">
+        <span className="grid content-start text-xs text-text-secondary sm:shrink-0 sm:justify-items-end">
             {refused && (
                 <span className="text-danger">
                     <Trans k="account:tokens.use.refused" values={{ count: refused.count }} parts={{ time: <RelativeTime value={refused.at} /> }} />

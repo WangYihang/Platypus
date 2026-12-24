@@ -65,6 +65,7 @@ type cacheEntry struct {
 	id        string
 	val       *Verified
 	expiresAt time.Time
+	from      map[string]struct{} // see FirstFrom
 }
 
 // NewCache returns a cache with the given capacity and per-entry TTL.
@@ -131,6 +132,7 @@ func (c *Cache) put(id string, v *Verified) {
 		ent := el.Value.(*cacheEntry)
 		ent.val = v
 		ent.expiresAt = exp
+		ent.from = nil
 		c.order.MoveToFront(el)
 		return
 	}
@@ -140,6 +142,26 @@ func (c *Cache) put(id string, v *Verified) {
 	if c.order.Len() > c.cap {
 		c.removeElement(c.order.Back())
 	}
+}
+
+// FirstFrom says whether the entry of id has not been used from client yet, and
+// notes that it is now.
+func (c *Cache) FirstFrom(id, client string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	el, ok := c.items[id]
+	if !ok {
+		return false
+	}
+	ent := el.Value.(*cacheEntry)
+	if _, seen := ent.from[client]; seen {
+		return false
+	}
+	if ent.from == nil {
+		ent.from = map[string]struct{}{}
+	}
+	ent.from[client] = struct{}{}
+	return true
 }
 
 // Generation is for PutSince: take it before reading the database.

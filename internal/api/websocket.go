@@ -52,6 +52,7 @@ func (a *Auth) socketPrincipal(c *gin.Context) (p *Principal, reason string) {
 	case !ok:
 		return nil, "unknown"
 	case p != nil && !optoken.AllowsFrom(p.Addresses, c.ClientIP()):
+		a.opaqueVerifier.NoteWrongAddress(c.Request.Context(), p.TokenID, p.UserID, c.ClientIP())
 		return nil, authn.WrongAddress
 	}
 	return p, "success"

@@ -5,13 +5,14 @@ import RadioLine from "@/components/RadioLine";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
+import type { AccessSeen } from "@/lib/api";
 
 interface Props {
     /** Undefined for anywhere. */
     value: string[] | undefined;
     onChange: (value: string[] | undefined) => void;
     /** The user's own address as the server sees it, once that is known. */
-    seen: string | undefined;
+    seen: AccessSeen | undefined;
 }
 
 const entries = (text: string) => text.split(/[\s,;]+/).filter(Boolean);
@@ -51,10 +52,10 @@ export default function AddressesField({ value, onChange, seen }: Props) {
                     />
                     {seen && (
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
-                            <span>{t("account:tokens.from.seen", { address: seen })}</span>
-                            {!value.includes(seen) && (
-                                <Button type="button" size="xs" variant="outline" onClick={() => write([...entries(text), seen].join("\n"))}>
-                                    {t("account:tokens.from.add")}
+                            <span>{t("account:tokens.from.seen", { address: seen.seen_address })}</span>
+                            {!value.includes(seen.seen_range) && (
+                                <Button type="button" size="xs" variant="outline" onClick={() => write([...entries(text), seen.seen_range].join("\n"))}>
+                                    {t("account:tokens.from.add", { range: seen.seen_range })}
                                 </Button>
                             )}
                         </div>

@@ -36362,6 +36362,7 @@
                 "projects_removed",
                 "removed",
                 "seen_address",
+                "seen_range",
                 "warnings"
             ],
             "properties": {
@@ -36416,6 +36417,10 @@
                 },
                 "seen_address": {
                     "description": "SeenAddress is where this request came from, as the server sees it:\nbehind a proxy that it does not trust, the address of the proxy.",
+                    "type": "string"
+                },
+                "seen_range": {
+                    "description": "SeenRange is what to allow for it: an IPv6 address changes within its\nnetwork.",
                     "type": "string"
                 },
                 "warnings": {

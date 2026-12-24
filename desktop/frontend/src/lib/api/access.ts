@@ -6,6 +6,8 @@ import type * as api from "./schema.gen";
 // mistake.
 
 export type AccessCheck = Omit<api.AccessCheckJSON, "document">;
+/** Where the user is, as the server sees it, and what to allow for that. */
+export type AccessSeen = Pick<AccessCheck, "seen_address" | "seen_range">;
 export type AccessProblem = api.DocProblem;
 /** When a token used which permission, and which it lacked. */
 export type PermissionUse = api.PermissionUseJSON;

@@ -39,6 +39,11 @@ export interface AccessCheckJSON {
      * behind a proxy that it does not trust, the address of the proxy.
      */
     seen_address: string;
+    /**
+     * SeenRange is what to allow for it: an IPv6 address changes within its
+     * network.
+     */
+    seen_range: string;
     warnings: DocProblem[];
 }
 

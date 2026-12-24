@@ -10905,6 +10905,11 @@ definitions:
           SeenAddress is where this request came from, as the server sees it:
           behind a proxy that it does not trust, the address of the proxy.
         type: string
+      seen_range:
+        description: |-
+          SeenRange is what to allow for it: an IPv6 address changes within its
+          network.
+        type: string
       warnings:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
@@ -10918,6 +10923,7 @@ definitions:
     - projects_removed
     - removed
     - seen_address
+    - seen_range
     - warnings
     type: object
   internal_api.accessLevel:

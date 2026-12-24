@@ -3,6 +3,7 @@ package access
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -153,13 +154,17 @@ func TestTokenAddressBehindProxy(t *testing.T) {
 // The form offers the address that the server sees: a document can have it.
 func TestSeenAddressCanBeUsed(t *testing.T) {
 	s := newAccessServerOn(t, storagetest.OpenDB(t), t.TempDir(), &config.Options{TrustedProxies: []string{"10.1.1.1"}})
-	for forwarded, want := range map[string]string{"::ffff:203.0.113.9": "203.0.113.9", "2001:DB8:0::7": "2001:db8::7"} {
+	for forwarded, want := range map[string]string{
+		"::ffff:203.0.113.9": `"203.0.113.9","seen_range":"203.0.113.9"`,
+		"2001:DB8:0::7":      `"2001:db8::7","seen_range":"2001:db8::/64"`,
+		"::1":                `"::1","seen_range":"::1"`,
+	} {
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/access/check", strings.NewReader(`{}`))
 		r.RemoteAddr = "10.1.1.1:4000"
 		r.Header.Set("Authorization", "Bearer "+s.sessionOf(t, s.root.ID))
 		r.Header.Set("X-Forwarded-For", forwarded)
 		w := httptest.NewRecorder()
-		if s.engine.ServeHTTP(w, r); !strings.Contains(w.Body.String(), `"seen_address":"`+want+`"`) {
+		if s.engine.ServeHTTP(w, r); !strings.Contains(w.Body.String(), `"seen_address":`+want) {
 			t.Errorf("%s: %d %s", forwarded, w.Code, w.Body)
 		}
 	}
@@ -218,8 +223,7 @@ func TestCheckTokenAddresses(t *testing.T) {
 	}
 }
 
-// The code of a tunnel stands for the token it was opened with. A tunnel
-// that is open stays open.
+// The code of a tunnel stands for the token it was opened with.
 func TestTunnelFromSomeAddresses(t *testing.T) {
 	a := newAgentServer(t)
 	s := &tunnelScene{agentAt: a, tunnelAt: a, changeAt: a}
@@ -235,9 +239,43 @@ func TestTunnelFromSomeAddresses(t *testing.T) {
 	if w := a.from(elsewhere, http.MethodGet, "/api/v1/tunnels/"+second.ID+"/ws", second.Code, ""); w.Code != http.StatusForbidden {
 		t.Errorf("%d %s", w.Code, w.Body)
 	}
-	select {
-	case <-s.closed:
-		t.Error("the open tunnel was closed")
-	case <-time.After(2 * time.Second):
+
+}
+
+// Whoever has a token and tries it from elsewhere may have stolen it: its owner
+// finds one row for each address and hour.
+func TestWrongAddressIsRecorded(t *testing.T) {
+	const other = "198.51.100.77:4000"
+	s := newAccessServer(t)
+	token := s.token(t, s.root.ID, "hosts:read")
+	id := tokenIDOf(t, token)
+	s.allowFrom(t, token, "203.0.113.0/24")
+	try := func(from, secret string) { s.from(from, http.MethodGet, "/api/v1/projects", secret, "") }
+	try(elsewhere, id+".aaaaaaaaaaaaaaaaaaaa") // not its secret
+	try(elsewhere, token)
+	try(office, token) // now it is in the cache
+	try(elsewhere, token)
+	try(other, token)
+	rows, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{storage.ActionWrongAddress}})
+	must(t, err)
+	got := map[string]int64{}
+	for _, r := range rows {
+		if r.ActorTokenID != id || r.ActorUser != s.root.ID || r.Outcome != storage.OutcomeDenied {
+			t.Errorf("%+v", r)
+		}
+		got[r.ActorIP] = r.Count
+	}
+	if want := map[string]int64{"198.51.100.1": 2, "198.51.100.77": 1}; len(rows) != 2 || !maps.Equal(got, want) {
+		t.Errorf("%d rows, %v, want %v", len(rows), got, want)
+	}
+}
+
+// Another address shows at once, not only when the cache forgot the token.
+func TestLastUsedFromAnotherAddress(t *testing.T) {
+	s := newAccessServer(t)
+	token := s.token(t, s.root.ID, "hosts:read")
+	for _, from := range []string{office, elsewhere} {
+		s.from(from, http.MethodGet, "/api/v1/projects", token, "")
+		s.waitForUse(t, tokenIDOf(t, token), strings.TrimSuffix(from, from[strings.LastIndex(from, ":"):]))
 	}
 }
