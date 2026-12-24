@@ -133,6 +133,10 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(-2*window), nil); err != nil {
 		t.Fatal(err)
 	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("told too soon after the last: %+v", got)
+	}
+	now = now.Add(presenceSpacing)
 	got = poll()
 	if len(got) != 1 || got[0].Event != EventHostOffline || !strings.Contains(got[0].Title, "主机下线") {
 		t.Fatalf("offline transition = %+v", got)

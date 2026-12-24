@@ -41,8 +41,8 @@ end as always and are in the list at once.
 
 - Hosts going online and offline are held back only by a mute of all rules. The same
   goes for the bot of the whole server, or it would wake people about web-01.
-- There are no repeats and no escalation today, so nothing to settle. Grouping stays as it
-  is: a channel gets one message with everything that is due.
+- There are no repeats and no escalation today, so nothing to settle. A channel gets
+  one message with everything that is due, with [the same in one line](#the-same-in-one-line).
 - When nothing is left at the end, nothing is sent, also not "the mute is over".
 
 ## Who, and what is recorded
@@ -68,6 +68,28 @@ end as always and are in the list at once.
 - **API:** `GET` and `POST …/alert_mutes`, `PATCH …/alert_mutes/{id}` for another end, `DELETE` to
   end it now. An alert has `muted_until_ms` while it is muted.
 - **MCP:** no tool.
+
+## The same in one line
+
+The network of a room fails and 12 hosts go offline. A channel had one message with 12 lines; now it is one line, and
+one again when they are back. The time between messages stays: 30 seconds, 5 minutes for mail.
+
+```
+[medium] 12 hosts offline: web-01, web-02, web-03 and 9 more
+[high] 5 hosts (db-01, db-02, db-03 and 2 more): New SSH key for root
+[medium] 3 hosts (web-01, web-02, web-03): High usage, such as: Disk / is 97% full
+```
+
+- **The same** is the event, rule, severity and title, without a percentage or a count in it. So a disk or a service is
+  a subject of its own, and logins from two addresses stay two lines.
+- From **three different hosts** on, with **three names**. The line stands where the first of its alerts would, so
+  the most severe comes first. Details are left out; the link leads to the list.
+- All text channels use it (`message.lines`), also at the end of a mute. JSON lists each alert and host, up to 50, as before.
+- Up to 5,000 alerts and hosts of a message are read for it. More are counted at the end: *and 200 more, 5200 in all*.
+- Channels write English only, as they did: a channel has no language.
+- The bot of the whole server sent a message for each host. It now sends one for three or more hosts of a project, in Chinese
+  like its built-in text, and at most every 30 seconds. With an operator's own template each host keeps its
+  message, because a template is for one host.
 
 ## Pictures
 

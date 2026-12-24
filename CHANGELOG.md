@@ -21,6 +21,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed
 
+- (server) **The same alert on three or more hosts is one line** in the messages of channels, such as
+  "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
+  whole server sends one message instead of one per host, and at most every 30 seconds; with a
+  template of your own it is still one per host.
 - (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
   *Manage all…* in the server switcher, on a phone from the menu behind your initials.
   A click on a server there opens its projects.
