@@ -75,8 +75,10 @@ func (AgentEndRequest_Action) EnumDescriptor() ([]byte, []int) {
 // AgentEndRequest is the StreamHeader.metadata of STREAM_TYPE_AGENT_END
 // (#608). It names no path: what is deleted is a list in the agent.
 type AgentEndRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Action        AgentEndRequest_Action `protobuf:"varint,1,opt,name=action,proto3,enum=platypus.v2.AgentEndRequest_Action" json:"action,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Action AgentEndRequest_Action `protobuf:"varint,1,opt,name=action,proto3,enum=platypus.v2.AgentEndRequest_Action" json:"action,omitempty"`
+	// The host's id: the control proof of another agent of the same user stays.
+	HostId        string `protobuf:"bytes,2,opt,name=host_id,json=hostId,proto3" json:"host_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -116,6 +118,13 @@ func (x *AgentEndRequest) GetAction() AgentEndRequest_Action {
 		return x.Action
 	}
 	return AgentEndRequest_ACTION_UNSPECIFIED
+}
+
+func (x *AgentEndRequest) GetHostId() string {
+	if x != nil {
+		return x.HostId
+	}
+	return ""
 }
 
 // AgentEndReply is the one answer, sent when the work is done. The agent ends
@@ -341,9 +350,10 @@ var File_agent_end_proto protoreflect.FileDescriptor
 
 const file_agent_end_proto_rawDesc = "" +
 	"\n" +
-	"\x0fagent_end.proto\x12\vplatypus.v2\"\x94\x01\n" +
+	"\x0fagent_end.proto\x12\vplatypus.v2\"\xad\x01\n" +
 	"\x0fAgentEndRequest\x12;\n" +
-	"\x06action\x18\x01 \x01(\x0e2#.platypus.v2.AgentEndRequest.ActionR\x06action\"D\n" +
+	"\x06action\x18\x01 \x01(\x0e2#.platypus.v2.AgentEndRequest.ActionR\x06action\x12\x17\n" +
+	"\ahost_id\x18\x02 \x01(\tR\x06hostId\"D\n" +
 	"\x06Action\x12\x16\n" +
 	"\x12ACTION_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vACTION_STOP\x10\x01\x12\x11\n" +

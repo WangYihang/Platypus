@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -91,7 +92,7 @@ func (e *Ender) clean(left *leftovers, last bool) {
 	}
 	own := filepath.Join(e.host.home, ".platypus")
 	for _, name := range []string{"proof.json", ".proof.json.tmp"} {
-		e.removeOurs(left, own, name, isProof)
+		e.removeOurs(left, own, name, e.ourProof)
 	}
 	e.sweep(left, last)
 	e.removeProgram(left)
@@ -159,31 +160,45 @@ func (e *Ender) removeOurs(left *leftovers, dir, name string, ours func(content 
 	left.failed(file, root.Remove(name))
 }
 
-// ourJob reports whether a file of /etc/cron.d starts this agent, and not one
-// with another data directory. sys-cron-reboot-linux writes it.
+// ourJob reports whether content is what sys-cron-reboot-linux writes for this
+// agent, to the letter: a file that somebody extended is theirs.
 func (e *Ender) ourJob(content string) bool {
-	return e.reboot != "" && strings.HasSuffix(strings.TrimSpace(content), "\n@reboot root "+e.reboot)
+	return e.reboot != "" && content == "# Managed by Platypus — @reboot re-downloads the agent and starts it detached.\n"+
+		"SHELL=/bin/sh\n"+
+		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"+
+		"@reboot root "+e.reboot+"\n"
 }
 
-// ourUnit reports whether a unit starts this agent.
+// unit is that of docs/agent-link.md, for a normal user with a line User=.
+var unit = regexp.MustCompile(`^\[Unit\]
+Description=Platypus agent
+Wants=network-online\.target
+After=network-online\.target
+
+\[Service\]
+(?:User=\S+
+)?Environment=HOME=\S+
+(?:User=\S+
+)?ExecStart=(\S+)
+Restart=always
+RestartSec=5
+
+\[Install\]
+WantedBy=multi-user\.target$`)
+
+// ourUnit reports whether content is the unit of the documentation, for this
+// agent.
 func (e *Ender) ourUnit(content string) bool {
-	for line := range strings.Lines(content) {
-		if start, ok := strings.CutPrefix(strings.TrimSpace(line), "ExecStart="); ok {
-			program, _, _ := strings.Cut(strings.TrimLeft(start, "-@:+!"), " ")
-			return strings.Trim(program, `"'`) == e.Program
-		}
-	}
-	return false
+	m := unit.FindStringSubmatch(strings.TrimSpace(content))
+	return m != nil && m[1] == e.Program
 }
 
-// isProof reports whether content is what sys-home-proof writes.
-func isProof(content string) bool {
+// ourProof reports whether content is what sys-home-proof wrote for this host.
+func (e *Ender) ourProof(content string) bool {
 	var proof struct {
-		Schema int    `json:"schema"`
-		Token  string `json:"token"`
 		HostID string `json:"host_id"`
 	}
-	return json.Unmarshal([]byte(content), &proof) == nil && proof.Schema != 0 && proof.Token != "" && proof.HostID != ""
+	return e.hostID != "" && json.Unmarshal([]byte(content), &proof) == nil && proof.HostID == e.hostID
 }
 
 // sweep deletes the agent's files in the data directory.
@@ -245,11 +260,15 @@ func (e *Ender) removeProgram(left *leftovers) {
 	inside = filepath.ToSlash(inside)
 	ours := e.OwnProgram || err == nil && filepath.IsLocal(inside) && matches(made, inside)
 	if !ours || e.OwnProgram {
-		// An upgrade left these, wherever the program is.
+		// An upgrade left these, maybe one of another agent with this program.
 		beside, _ := filepath.Glob(quoteGlob(e.Program) + ".[0-9]*.new")
 		for _, file := range append(beside, e.Program+".bak", e.Program+".new") {
 			if fi, err := os.Lstat(file); err == nil && fi.Mode().IsRegular() {
-				left.failed(file, os.Remove(file))
+				if ours {
+					left.failed(file, os.Remove(file))
+				} else {
+					left.add(file, "program", "")
+				}
 			}
 		}
 	}

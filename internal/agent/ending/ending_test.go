@@ -95,9 +95,18 @@ func newTestHost(t *testing.T, sup supervisor) *testHost {
 		data+"plugins/installed/a.b/1.0.0/a.wasm.minisig", data+"plugins/installed/a.b/state/kv/key",
 		data+"plugins/quarantine/a.b/a.wasm")
 	h.write(t, "exec agent --detach", data+"reboot-command")
-	h.write(t, "SHELL=/bin/sh\n@reboot root exec agent --detach\n", "etc/cron.d/platypus-agent")
+	h.write(t, job("exec agent --detach"), "etc/cron.d/platypus-agent")
 	h.write(t, `{"schema":1,"token":"t","host_id":"h"}`, "root/.platypus/proof.json")
 	return h
+}
+
+func job(command string) string {
+	return "# Managed by Platypus — @reboot re-downloads the agent and starts it detached.\nSHELL=/bin/sh\n" +
+		"PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n@reboot root " + command + "\n"
+}
+
+func ask(action v2pb.AgentEndRequest_Action) *v2pb.AgentEndRequest {
+	return &v2pb.AgentEndRequest{Action: action, HostId: "h"}
 }
 
 func left(r *v2pb.AgentEndReply, h *testHost) (out []string) {
@@ -111,7 +120,7 @@ func left(r *v2pb.AgentEndReply, h *testHost) (out []string) {
 
 func TestRemoveDeletesAllThatTheAgentMade(t *testing.T) {
 	h := newTestHost(t, supervisor{})
-	r := h.do(v2pb.AgentEndRequest_ACTION_REMOVE)
+	r := h.do(ask(v2pb.AgentEndRequest_ACTION_REMOVE))
 	if r.GetError() != "" || len(r.GetLeft()) != 0 {
 		t.Fatalf("answer %v", r)
 	}
@@ -130,7 +139,7 @@ func TestRemoveLeavesWhatIsNotTheAgents(t *testing.T) {
 	h := newTestHost(t, supervisor{})
 	data := "root/.platypus/agent/"
 	h.write(t, "mine", data+"notes.txt", data+"plugins/uploads/notes", "home/secret/client.key", "usr/local/bin/platypus-agent")
-	h.write(t, "@reboot root exec other --detach\n", "etc/cron.d/platypus-agent")
+	h.write(t, job("exec agent --detach")+"@daily root backup\n", "etc/cron.d/platypus-agent")
 	h.write(t, "mine", "root/.platypus/proof.json")
 	h.Program = h.path("usr/local/bin/platypus-agent")
 	want := []string{
@@ -153,7 +162,7 @@ func TestRemoveLeavesWhatIsNotTheAgents(t *testing.T) {
 	}
 	slices.Sort(want)
 	slices.Sort(stay)
-	r := h.do(v2pb.AgentEndRequest_ACTION_REMOVE)
+	r := h.do(ask(v2pb.AgentEndRequest_ACTION_REMOVE))
 	h.Finish()
 	if got := left(r, h); !slices.Equal(got, want) {
 		t.Errorf("named %q\nwant  %q", got, want)
@@ -165,10 +174,59 @@ func TestRemoveLeavesWhatIsNotTheAgents(t *testing.T) {
 	}
 }
 
+// documentedUnit is the one that docs/agent-link.md tells to write.
+func documentedUnit(t *testing.T, program string) string {
+	t.Helper()
+	doc, err := os.ReadFile("../../../docs/agent-link.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, unit, _ := strings.Cut(string(doc), "```ini\n")
+	unit, _, _ = strings.Cut(unit, "```")
+	return strings.Replace(unit, "/root/.platypus/agent/bin/platypus-agent", program, 1)
+}
+
+func TestOurUnit(t *testing.T) {
+	h := newTestHost(t, supervisor{})
+	unit := documentedUnit(t, h.Program)
+	for content, want := range map[string]bool{
+		unit: true,
+		strings.Replace(unit, "Environment=", "User=alice\nEnvironment=", 1):      true,
+		strings.Replace(unit, "Restart=", "ExecStartPost=/bin/mine\nRestart=", 1): false,
+		documentedUnit(t, "/other/platypus-agent"):                                false,
+	} {
+		if got := h.ourUnit(content); got != want {
+			t.Errorf("ours %v, want %v:\n%s", got, want, content)
+		}
+	}
+}
+
+// Two agents of root, the other with a data directory of its own, which wrote
+// the job and the proof last.
+func TestRemoveKeepsAnotherAgent(t *testing.T) {
+	h := newTestHost(t, supervisor{})
+	h.write(t, "other", "srv/agent/active", "srv/agent/agent.lock", "srv/agent/"+id+"/client.key", "srv/agent/bin/platypus-agent")
+	h.write(t, "exec agent --data-dir /srv/agent --detach", "srv/agent/reboot-command")
+	h.write(t, job("exec agent --data-dir /srv/agent --detach"), "etc/cron.d/platypus-agent")
+	h.write(t, `{"schema":1,"token":"t","host_id":"other"}`, "root/.platypus/proof.json")
+	r := h.do(ask(v2pb.AgentEndRequest_ACTION_REMOVE))
+	h.Finish()
+	if got, want := left(r, h), []string{"not_ours etc/cron.d/platypus-agent", "not_ours root/.platypus/proof.json"}; !slices.Equal(got, want) {
+		t.Errorf("named %q, want %q", got, want)
+	}
+	want := []string{
+		"etc/cron.d/platypus-agent", "root/.platypus/proof.json", "srv/agent/" + id + "/client.key",
+		"srv/agent/active", "srv/agent/agent.lock", "srv/agent/bin/platypus-agent", "srv/agent/reboot-command",
+	}
+	if got := h.files(t); !slices.Equal(got, want) {
+		t.Errorf("still there: %q\nwant         %q", got, want)
+	}
+}
+
 func TestRemoveOfAUnit(t *testing.T) {
 	h := newTestHost(t, supervisor{kind: kindSystemd, name: "platypus-agent.service", ours: true})
-	h.write(t, "[Service]\nExecStart="+h.Program+" --log-format json\n", "etc/systemd/system/platypus-agent.service")
-	r := h.do(v2pb.AgentEndRequest_ACTION_REMOVE)
+	h.write(t, documentedUnit(t, h.Program), "etc/systemd/system/platypus-agent.service")
+	r := h.do(ask(v2pb.AgentEndRequest_ACTION_REMOVE))
 	h.Finish()
 	if len(r.GetLeft()) != 0 || r.GetSupervisor() != nil {
 		t.Errorf("answer %v", r)
@@ -201,7 +259,7 @@ func TestStop(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newTestHost(t, tc.sup)
 			before := h.files(t)
-			r := h.do(v2pb.AgentEndRequest_ACTION_STOP)
+			r := h.do(ask(v2pb.AgentEndRequest_ACTION_STOP))
 			h2 := h.files(t)
 			if r.GetError() != tc.err || (Stopped(h.Data) != "") != tc.stopped || !strings.HasSuffix(r.GetStartCommand(), tc.start) {
 				t.Fatalf("answer %v, stopped %q", r, Stopped(h.Data))

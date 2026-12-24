@@ -86,6 +86,7 @@ type Ender struct {
 	remove         bool
 	// reboot is the reboot command, to know the job of cron by.
 	reboot string
+	hostID string
 	sup    supervisor
 	finish sync.Once
 }
@@ -119,7 +120,7 @@ func (e *Ender) Begun() bool { return e.begun.Load() }
 // closed the stream.
 func (e *Ender) Handle(_ context.Context, stream io.ReadWriteCloser, req *v2pb.AgentEndRequest) error {
 	defer func() { _ = stream.Close() }()
-	reply := e.do(req.GetAction())
+	reply := e.do(req)
 	if reply.GetError() != "" {
 		return link.WriteFrame(stream, reply)
 	}
@@ -147,7 +148,7 @@ func refuse(code, message string) *v2pb.AgentEndReply {
 	return &v2pb.AgentEndReply{Error: code, Message: message}
 }
 
-func (e *Ender) do(action v2pb.AgentEndRequest_Action) *v2pb.AgentEndReply {
+func (e *Ender) do(req *v2pb.AgentEndRequest) *v2pb.AgentEndReply {
 	release, ok := e.HoldUpgrades()
 	if !ok {
 		return refuse("busy", "an upgrade of the agent is running")
@@ -156,15 +157,15 @@ func (e *Ender) do(action v2pb.AgentEndRequest_Action) *v2pb.AgentEndReply {
 		release()
 		return refuse("busy", "the agent is ending already")
 	}
-	e.sup = e.host.supervisor(e.Detached)
+	e.sup, e.hostID = e.host.supervisor(e.Detached), req.GetHostId()
 	var reply *v2pb.AgentEndReply
-	switch action {
+	switch req.GetAction() {
 	case v2pb.AgentEndRequest_ACTION_STOP:
 		reply = e.stop()
 	case v2pb.AgentEndRequest_ACTION_REMOVE:
 		reply = e.removeAgent()
 	default:
-		reply = refuse("malformed_metadata", "unknown action "+action.String())
+		reply = refuse("malformed_metadata", "unknown action "+req.GetAction().String())
 	}
 	if reply.GetError() != "" {
 		e.working.Store(false)

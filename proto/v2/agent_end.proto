@@ -13,6 +13,8 @@ message AgentEndRequest {
     ACTION_REMOVE      = 2;
   }
   Action action = 1;
+  // The host's id: the control proof of another agent of the same user stays.
+  string host_id = 2;
 }
 
 // AgentEndReply is the one answer, sent when the work is done. The agent ends

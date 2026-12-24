@@ -157,7 +157,7 @@ func (s *Service) endAgent(ctx context.Context, h *storage.Host, action v2pb.Age
 	if !plugincompat.Resolve(h.AgentSupport).HasFeature(plugincompat.FeatureAgentEnd) {
 		return nil, done, agentEndNeedsUpgrade()
 	}
-	meta, err := proto.Marshal(&v2pb.AgentEndRequest{Action: action})
+	meta, err := proto.Marshal(&v2pb.AgentEndRequest{Action: action, HostId: h.ID})
 	if err != nil {
 		return nil, done, err
 	}

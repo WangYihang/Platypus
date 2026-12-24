@@ -167,7 +167,7 @@ enum StreamType {
   // Agents that have it advertise the "agent_end" feature; an older one
   // answers StreamReject, which decodes as an AgentEndReply carrying error
   // "unsupported_type".
-  STREAM_TYPE_AGENT_END = 19;
+  STREAM_TYPE_AGENT_END = 20;
 }
 
 // LinkDrain is the StreamHeader.metadata of STREAM_TYPE_LINK_DRAIN.

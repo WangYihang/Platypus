@@ -169,7 +169,7 @@ const (
 	// Agents that have it advertise the "agent_end" feature; an older one
 	// answers StreamReject, which decodes as an AgentEndReply carrying error
 	// "unsupported_type".
-	StreamType_STREAM_TYPE_AGENT_END StreamType = 19
+	StreamType_STREAM_TYPE_AGENT_END StreamType = 20
 )
 
 // Enum value maps for StreamType.
@@ -194,7 +194,7 @@ var (
 		16: "STREAM_TYPE_TCP_CONNECT",
 		17: "STREAM_TYPE_LINK_ARRIVALS",
 		18: "STREAM_TYPE_DISK_SPACE",
-		19: "STREAM_TYPE_AGENT_END",
+		20: "STREAM_TYPE_AGENT_END",
 	}
 	StreamType_value = map[string]int32{
 		"STREAM_TYPE_UNSPECIFIED":   0,
@@ -216,7 +216,7 @@ var (
 		"STREAM_TYPE_TCP_CONNECT":   16,
 		"STREAM_TYPE_LINK_ARRIVALS": 17,
 		"STREAM_TYPE_DISK_SPACE":    18,
-		"STREAM_TYPE_AGENT_END":     19,
+		"STREAM_TYPE_AGENT_END":     20,
 	}
 )
 
@@ -540,7 +540,7 @@ const file_common_proto_rawDesc = "" +
 	"\x17STREAM_TYPE_TCP_CONNECT\x10\x10\x12\x1d\n" +
 	"\x19STREAM_TYPE_LINK_ARRIVALS\x10\x11\x12\x1a\n" +
 	"\x16STREAM_TYPE_DISK_SPACE\x10\x12\x12\x19\n" +
-	"\x15STREAM_TYPE_AGENT_END\x10\x13B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
+	"\x15STREAM_TYPE_AGENT_END\x10\x14B2Z0github.com/WangYihang/Platypus/pkg/proto/v2;v2pbb\x06proto3"
 
 var (
 	file_common_proto_rawDescOnce sync.Once
