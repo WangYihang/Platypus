@@ -22,4 +22,14 @@ func TestProgress(t *testing.T) {
 	if _, err := io.Copy(io.Discard, p.reader(iotest.OneByteReader(strings.NewReader("abc")))); err != nil || !strings.Contains(out.String(), "big.iso  1 B") {
 		t.Errorf("a directory: %q, %v", out.String(), err)
 	}
+
+	out.Reset()
+	p = &progress{out: &out, name: "a"}
+	p.write("long line")
+	p.write("short")
+	p.end()
+	p.end()
+	if want := "\rlong line\rshort    \r     \r"; out.String() != want {
+		t.Errorf("one over the other: %q, want %q", out.String(), want)
+	}
 }

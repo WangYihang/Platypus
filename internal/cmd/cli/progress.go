@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/mattn/go-runewidth"
 )
 
 const progressEvery = 200 * time.Millisecond
@@ -14,6 +16,7 @@ type progress struct {
 	name  string
 	off   bool
 	shown time.Time
+	width int // of the line that is there
 }
 
 func (p *progress) show(done, total int64) {
@@ -25,13 +28,21 @@ func (p *progress) show(done, total int64) {
 	if total > 0 {
 		how = fmt.Sprintf("%s of %s (%d%%)", bytesText(done), bytesText(total), done*100/total)
 	}
-	_, _ = fmt.Fprintf(p.out, "\r\x1b[K%s  %s", printable(p.name), how)
+	p.write(printable(p.name) + "  " + how)
 }
 
 func (p *progress) end() {
-	if !p.shown.IsZero() {
-		_, _ = fmt.Fprint(p.out, "\r\x1b[K")
+	if p.width > 0 {
+		p.write("")
+		_, _ = fmt.Fprint(p.out, "\r")
 	}
+}
+
+// write puts line in the place of the one before, with blanks: the console of
+// Windows shows a control sequence as text.
+func (p *progress) write(line string) {
+	_, _ = fmt.Fprint(p.out, "\r"+runewidth.FillRight(line, p.width))
+	p.width = runewidth.StringWidth(line)
 }
 
 // reader shows how much was read of r.
