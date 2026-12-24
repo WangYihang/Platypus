@@ -29,7 +29,8 @@ type documentCase struct {
 	name, token, text string
 	target            string // the ID or slug to change; "" makes a new one
 	problems          string
-	code              int // of saving
+	code              int  // of saving
+	proof             bool // saving takes the password
 }
 
 func (s *accessServer) runDocument(t *testing.T, c documentCase) (checkAnswer, map[string]any) {
@@ -44,7 +45,11 @@ func (s *accessServer) runDocument(t *testing.T, c documentCase) (checkAnswer, m
 	}
 	var answer checkAnswer
 	w := s.do(http.MethodPost, check, c.token, c.text)
-	saved := s.do(method, path, c.token, c.text)
+	body := c.text
+	if c.proof {
+		body = `{"document":` + body + `,` + proof(accountPassword, "") + `}`
+	}
+	saved := s.do(method, path, c.token, body)
 	if saved.Code != c.code {
 		t.Errorf("%s: saved: %d %s", c.name, saved.Code, saved.Body)
 	}
@@ -272,7 +277,7 @@ func TestRoleDocuments(t *testing.T) {
 	if r, err := s.db.Roles().Get(t.Context(), "boss"); err != nil || len(r.Permissions) != 2 {
 		t.Errorf("a refused change: %+v, %v", r, err)
 	}
-	answer, _ := s.runDocument(t, documentCase{name: "one's own", token: keeper, target: "keeper", text: roleText("keeper", `["hosts:read"]`), code: 200})
+	answer, _ := s.runDocument(t, documentCase{name: "one's own", token: keeper, target: "keeper", text: roleText("keeper", `["hosts:read"]`), code: 200, proof: true})
 	if len(answer.Warnings) != 1 || answer.Warnings[0].Code != "own_admin_roles" {
 		t.Errorf("warnings: %+v", answer.Warnings)
 	}

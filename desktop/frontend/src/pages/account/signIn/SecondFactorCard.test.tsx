@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -48,7 +48,7 @@ describe("<SecondFactorCard>", () => {
     it("sets one up and shows the recovery codes until they are saved", async () => {
         const user = show();
         await fillSetup(user);
-        expect(api.setSecondFactor).toHaveBeenCalledWith({ secret: "JBSWY3DPEHPK3PXP", code: "492039", password: "secret-1" });
+        expect(api.setSecondFactor).toHaveBeenCalledWith({ secret: "JBSWY3DPEHPK3PXP", code: "492039", account_password: "secret-1" });
         expect(await screen.findByText(CODES[0]!)).toBeInTheDocument();
         await user.keyboard("{Escape}");
         expect(screen.getByText(CODES[0]!)).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("<SecondFactorCard>", () => {
     });
 
     it.each([
-        ["Enter your current password", new ApiError(403, `{"error":"current password is incorrect","code":"forbidden"}`), "Current password is wrong"],
+        ["Enter your current password", new ApiError(403, `{"error":"current password is incorrect","code":"confirmation_required"}`), "Current password is wrong"],
         ["Enter the 6 digits that the app shows", refused(400, "new_code_wrong"), /Is it from the entry you just added/],
     ])("reports an error at the field %s and keeps the key", async (label, error, text) => {
         api.setSecondFactor.mockRejectedValue(error);
@@ -80,28 +80,30 @@ describe("<SecondFactorCard>", () => {
         expect(api.newSecondFactor).toHaveBeenCalledTimes(1);
     });
 
-    it("asks for a code of the old phone to change it", async () => {
+    it("asks for the password and a code of the old phone to change it", async () => {
         api.getSecondFactor.mockResolvedValue({ enabled: true, created_at: "2026-12-24T00:00:00Z", recovery_codes_left: 9, required: true });
         const user = show();
         expect(await screen.findByText(/^9 are left/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Turn off" })).toBeDisabled();
         await user.click(screen.getByRole("button", { name: "Change phone" }));
-        await user.type(await screen.findByLabelText("Enter a code of the old phone"), "111111");
+        await user.type(await screen.findByLabelText("Enter your current password"), "secret-1");
+        await user.type(screen.getByLabelText("Enter a code of the old phone"), "111111");
         await user.type(screen.getByLabelText("Enter the 6 digits that the app shows"), "222222");
         await user.click(screen.getByRole("button", { name: "Change phone" }));
-        expect(api.setSecondFactor).toHaveBeenCalledWith({ secret: "JBSWY3DPEHPK3PXP", code: "222222", current_code: "111111" });
+        expect(api.setSecondFactor).toHaveBeenCalledWith({ secret: "JBSWY3DPEHPK3PXP", code: "222222", account_password: "secret-1", current_code: "111111" });
     });
 
-    it("turns it off for a code, and says when the code is wrong", async () => {
+    it.each([
+        ["Turn off", api.turnOffSecondFactor, undefined],
+        ["Make new codes", api.newRecoveryCodes, CODES],
+    ])("%s: asks first, and does it without a code of its own", async (name, call, answer) => {
         api.getSecondFactor.mockResolvedValue({ enabled: true, created_at: "2026-12-24T00:00:00Z", recovery_codes_left: 9, required: false });
-        api.turnOffSecondFactor.mockRejectedValueOnce(refused(403, "wrong")).mockResolvedValue(undefined);
+        call.mockResolvedValue(answer);
         const user = show();
-        await user.click(await screen.findByRole("button", { name: "Turn off" }));
-        await user.type(screen.getByLabelText("Code"), "000000{Enter}");
-        expect(await screen.findByText(/^Wrong code/)).toBeInTheDocument();
-        await user.clear(screen.getByLabelText("Code"));
-        await user.type(screen.getByLabelText("Code"), "492039{Enter}");
-        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-        expect(api.turnOffSecondFactor).toHaveBeenLastCalledWith("492039");
+        await user.click(await screen.findByRole("button", { name }));
+        expect(call).not.toHaveBeenCalled();
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
+        await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+        expect(call).toHaveBeenCalledWith();
     });
 });

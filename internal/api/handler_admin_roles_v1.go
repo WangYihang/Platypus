@@ -35,6 +35,14 @@ func (h *AdminRolesHandler) WithRoleChangeHook(fn func(slug string)) *AdminRoles
 	return h
 }
 
+// WithPasswords sets the throttle for the password of the caller, the one that
+// a change of it uses too.
+func (h *AdminRolesHandler) WithPasswords(t operations.LoginThrottle) *AdminRolesHandler {
+	h.deps.PasswordThrottle = t
+	h.ops = operations.New(h.deps)
+	return h
+}
+
 // --- Wire shapes ----------------------------------------------------------
 
 type permissionDTO struct {
@@ -101,6 +109,7 @@ type updateRoleRequest struct {
 	IsGlobal    *bool     `json:"is_global,omitempty"`
 	IsProject   *bool     `json:"is_project,omitempty"`
 	Permissions *[]string `json:"permissions,omitempty"`
+	proofBody
 }
 
 // --- Permissions ----------------------------------------------------------
@@ -247,7 +256,9 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 //
 // @Summary     Change a role
 // @Description permissions, if given, replaces all of them. A built-in role keeps its
-// @Description name and where it can be given. Needs admin:roles.
+// @Description name and where it can be given. To add an admin permission to a role that
+// @Description somebody has on the server, or take one out, it takes a signed-in session, with account_password
+// @Description (and code). Needs admin:roles.
 // @ID          update_role
 // @Tags        roles
 // @Accept      json
@@ -256,7 +267,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Param       body body updateRoleRequest true "What changes"
 // @Success     200 {object} roleDetail
 // @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
-// @Failure     403 {object} deniedJSON "missing admin:roles"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:roles"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "a project would be left without an admin"
 // @Security    BearerAuth
@@ -274,7 +285,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 	}
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), &operations.UpdateRoleRequest{
 		Slug: c.Param("slug"), Name: req.Name, Description: req.Description,
-		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions,
+		IsGlobal: req.IsGlobal, IsProject: req.IsProject, Permissions: req.Permissions, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -288,7 +299,8 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Summary     Replace a role
 // @Description The body is a document of kind role (/api/v1/access/schema.json) with the slug
 // @Description of this role. A built-in role keeps its name and where it can be given. Needs
-// @Description admin:roles.
+// @Description admin:roles. To add an admin permission to a role that somebody has on the
+// @Description server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
 // @ID          replace_role
 // @Tags        roles
 // @Accept      json
@@ -299,7 +311,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Success     200 {object} roleDetail
 // @Header      200 {string} ETag "for If-Match"
 // @Failure     400 {object} problemsJSON "problems in the document, or not allowed for a built-in role"
-// @Failure     403 {object} deniedJSON "missing admin:roles, or a permission the caller does not hold"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, missing admin:roles, or a permission the caller does not hold"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "changed_meanwhile, or a project would be left without an admin"
 // @Security    BearerAuth
@@ -314,13 +326,14 @@ func (h *AdminRolesHandler) ReplaceRole(c *gin.Context) {
 		writeUnparsed(c, check(), "invalid body")
 		return
 	}
+	body, proof := unwrapDocument(body)
 	doc := operations.ParseAccessDocument(body, accessdoc.KindRole)
 	req := operations.EditRoleFromDocument(slug, doc)
 	if doc.Err() != nil {
 		writeProblems(c, check(), doc)
 		return
 	}
-	req.IfMatch = ifMatch(c)
+	req.IfMatch, req.Proof = ifMatch(c), proof
 	res, err := h.ops.UpdateRole.Do(c.Request.Context(), restCaller(c), req)
 	if err != nil {
 		writeError(c, err)

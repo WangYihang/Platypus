@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -72,21 +71,5 @@ func TestBackupCommand(t *testing.T) {
 	}
 	if _, err := short.password(ctx, io.Discard, false); err != nil {
 		t.Errorf("a short password for a restore: %v", err)
-	}
-}
-
-// A backup that fails keeps the good one of before, and does not look like one.
-func TestWriteWhole(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "backup")
-	if err := os.WriteFile(path, []byte("before"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	broken := errors.New("broken")
-	err := writeWhole(path, func(w io.Writer) error { _, _ = w.Write([]byte("half")); return broken })
-	if got, _ := os.ReadFile(path); !errors.Is(err, broken) || string(got) != "before" {
-		t.Errorf("%q, %v", got, err)
-	}
-	if _, err := os.Stat(path + ".part"); err == nil {
-		t.Error("the half is still there")
 	}
 }

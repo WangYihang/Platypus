@@ -38,6 +38,7 @@ const (
 // Codes that say more than a general one, where a client acts on it.
 const (
 	CodeSessionRequired          Code = "session_required"             // An access token cannot do this. Sign in with a password.
+	CodeConfirmationRequired     Code = "confirmation_required"        // The password of the account, or a code of its second factor, is missing or wrong (reason).
 	CodeChangedMeanwhile         Code = "changed_meanwhile"            // Somebody saved it after it was read (If-Match).
 	CodeAlreadyExists            Code = "already_exists"               // The name is taken.
 	CodeAlreadyRunning           Code = "already_running"              // Such a job is running already (active_job_id).
@@ -72,6 +73,7 @@ var Codes = []Info{
 	{CodeSecondFactorRequired, http.StatusUnauthorized, "with a code; programs use an access token"},
 	{CodeForbidden, http.StatusForbidden, "no"},
 	{CodeSessionRequired, http.StatusForbidden, "after signing in"},
+	{CodeConfirmationRequired, http.StatusForbidden, "with account_password, and code if the answer has a reason"},
 	{CodeSecondFactorSetup, http.StatusForbidden, "after setting one up on the account page"},
 	{CodeNotFound, http.StatusNotFound, "no"},
 	{CodeOffline, http.StatusNotFound, "once the host is back"},

@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -78,6 +80,7 @@ type UpdateRoleRequest struct {
 	// IfMatch, when set, is the ETag of the document the change was made
 	// from.
 	IfMatch string `json:"-"`
+	Proof
 }
 
 func (r *UpdateRoleRequest) scope() Scope {
@@ -262,7 +265,11 @@ func renameRole(role *storage.Role, to *string) error {
 
 func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleRequest) (*RoleRow, error) {
 	c.setTarget("role", req.Slug, req.Slug)
-	before, role, err := s.editRole(ctx, req, false)
+	var before, role *storage.Role
+	err := s.withConfirmation(ctx, c, req.Proof, insteadOfEdit, func(confirmed bool) (err error) {
+		before, role, err = s.editRole(ctx, req, roleEdit{confirmed: confirmed})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -274,16 +281,28 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 	return &RoleRow{Role: role}, nil
 }
 
-// editRole changes a role and returns it as it was and as it is. A dry run
-// finds every refusal and keeps nothing.
-func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, dryRun bool) (before, after *storage.Role, err error) {
+// roleEdit is how editRole works. A dry run finds every refusal and keeps
+// nothing.
+type roleEdit struct{ dryRun, confirmed bool }
+
+// editRole changes a role and returns it as it was and as it is. Without
+// confirmed it is errUnconfirmed to add an admin permission to one in use, or to
+// take one out.
+func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how roleEdit) (before, after *storage.Role, err error) {
 	if req.Permissions != nil {
 		if err := s.validatePermissions(ctx, *req.Permissions); err != nil {
 			return nil, nil, err
 		}
 	}
 	err = s.db.Roles().Edit(ctx, storage.RoleEdit{
-		Slug: req.Slug, AdminPerm: string(authz.ProjectsSettings), DryRun: dryRun,
+		Slug: req.Slug, AdminPerm: string(authz.ProjectsSettings), DryRun: how.dryRun,
+		Held: func(before, after *storage.Role) error {
+			differs := slices.ContainsFunc(after.Permissions, adminPermissionNotIn(before)) || slices.ContainsFunc(before.Permissions, adminPermissionNotIn(after))
+			if !how.confirmed && differs {
+				return errUnconfirmed
+			}
+			return nil
+		},
 		Change: func(role *storage.Role) error {
 			was := *role
 			before, after = &was, role
@@ -302,6 +321,10 @@ func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, dryRun b
 	return before, after, roleEditError(err)
 }
 
+func adminPermissionNotIn(role *storage.Role) func(string) bool {
+	return func(p string) bool { return secondfactor.AdminPermission(p) && !slices.Contains(role.Permissions, p) }
+}
+
 func errChangedMeanwhile() *Error {
 	return Errorf(apierror.CodeChangedMeanwhile, "somebody saved a change in between: read it again")
 }
@@ -312,7 +335,7 @@ func roleEditError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &refused):
+	case errors.As(err, &refused), errors.Is(err, errUnconfirmed):
 		return err
 	case errors.Is(err, storage.ErrNotFound):
 		return Errorf(apierror.CodeNotFound, "role not found")

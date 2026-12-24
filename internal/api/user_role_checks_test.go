@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -131,7 +132,7 @@ func TestChangingUsersChecksProjectRoles(t *testing.T) {
 		)
 		e.check(t, cases)
 		for _, caller := range callers {
-			if h := e.passwordHash(t, "u-lead-"+caller); h != "x" {
+			if h := e.passwordHash(t, "u-lead-"+caller); h != storagetest.PasswordHash() {
 				t.Fatalf("%s: a refused change was written", caller)
 			}
 		}
@@ -177,8 +178,8 @@ func TestInvalidUserChangeWritesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if u.Role != user.RoleViewer || u.PasswordHash != "x" {
-			t.Fatalf("written: role %s, hash changed %v", u.Role, u.PasswordHash != "x")
+		if u.Role != user.RoleViewer || u.PasswordHash != storagetest.PasswordHash() {
+			t.Fatalf("written: role %s, hash changed %v", u.Role, u.PasswordHash != storagetest.PasswordHash())
 		}
 	})
 }

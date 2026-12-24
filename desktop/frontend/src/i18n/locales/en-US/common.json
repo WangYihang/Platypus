@@ -645,6 +645,14 @@
     },
     "notifications": "Notifications",
     "closeNotification": "Close toast",
+    "confirmIdentity": {
+        "title": "Confirm that it is you",
+        "description": "This needs the password of your account again, so that nobody can do it who only found your browser open.",
+        "password": "Password of your account",
+        "submit": "Confirm",
+        "canceled": "Canceled: you did not confirm that it is you.",
+        "wrong": "That is not the password of your account."
+    },
     "weekday": {
         "monday": "Monday",
         "tuesday": "Tuesday",

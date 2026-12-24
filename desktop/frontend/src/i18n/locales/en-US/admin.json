@@ -141,7 +141,44 @@
         "size": "Size",
         "old_one": "The last backup is more than a day old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
         "old_other": "The last backup is more than {{count}} days old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
-        "none": "This server has no backup yet. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>."
+        "none": "This server has no backup yet. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
+        "web": {
+            "make": "Back up now",
+            "makeNew": "Make a new one",
+            "replaces": "A new one replaces the backup of {{time}}.",
+            "intro": "Makes one encrypted file for you to download. It stays on this server for {{hours}} hours, so it does not replace <guide>a backup every night</guide> to another machine.",
+            "usePgDump": "This server keeps its data in PostgreSQL. Back it up with pg_dump: <guide>how to do it</guide>.",
+            "loadFailed": "Could not load the backup",
+            "copying": "Copying the database…",
+            "packing": "Packing the files…",
+            "by": "Started by {{user}}. It goes on when you leave this page.",
+            "stop": "Stop",
+            "stopTitle": "Stop the backup?",
+            "stopText": "What is written so far is deleted.",
+            "ready": "The backup is ready: {{size}}",
+            "readyMeta": "Made by {{user}}, <time/>. The server deletes it <expires/>.",
+            "withRecordings": "With terminal recordings.",
+            "download": "Download",
+            "delete": "Delete",
+            "deleteTitle": "Delete the backup?",
+            "deleteText": "The file is deleted from this server. Copies that you downloaded stay.",
+            "failedTitle": "The backup failed",
+            "noSpace": "The server's disk is full. Make room and try again.",
+            "interrupted": "The server stopped while it made the backup. Make it again.",
+            "form": {
+                "title": "Back up the server",
+                "description": "The database, the files and the keys in one encrypted file.",
+                "password": "Password for the backup",
+                "passwordHint": "At least {{count}} characters. Without it the backup is worthless, and nobody can recover it: keep it in a password manager.",
+                "repeat": "Repeat the password",
+                "mismatch": "The passwords do not match.",
+                "recordings": "Include terminal recordings",
+                "recordingsHint": "They can be large.",
+                "submit": "Back up"
+            },
+            "downloading": "The download has started.",
+            "keepSafe": "Keep the file in a safe place, and not beside its password: it has everything that belongs to this server."
+        }
     },
     "publishers": {
         "trust": {

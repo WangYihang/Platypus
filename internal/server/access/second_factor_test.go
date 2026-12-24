@@ -66,7 +66,7 @@ func TestMustSetUpClosesEveryRoute(t *testing.T) {
 func TestWhoMustSetUp(t *testing.T) {
 	s := newAccessServer(t)
 	s.role(t, "helpdesk", "admin:users")
-	s.giveSecondFactor(t, s.root.ID)
+	key := s.giveSecondFactor(t, s.root.ID)
 	root := s.sessionOf(t, s.root.ID)
 	sessions := map[string]string{
 		"helpdesk": s.session(t, "helpdesk", "helpdesk", "", ""), "admin": s.session(t, "admin2", "admin", "", ""),
@@ -90,7 +90,7 @@ func TestWhoMustSetUp(t *testing.T) {
 	check("by default")
 	set("administrators")
 	check("administrators", "helpdesk", "admin")
-	if w := s.do(http.MethodPatch, "/api/v1/users/u-viewer", root, `{"role":"admin"}`); w.Code != http.StatusOK {
+	if w := s.do(http.MethodPatch, "/api/v1/users/u-viewer", root, `{"role":"admin",`+proof(accountPassword, codeOf(t, key, 0))+`}`); w.Code != http.StatusOK {
 		t.Fatal(w.Code, w.Body)
 	}
 	check("with the new role", "helpdesk", "admin", "viewer")
@@ -140,7 +140,7 @@ func TestRemoveSecondFactorOfOthers(t *testing.T) {
 	s.giveSecondFactor(t, "u-lee")
 	s.giveSecondFactor(t, s.root.ID)
 	remove := func(of, by string) int {
-		return s.do(http.MethodDelete, "/api/v1/users/"+of+"/second-factor", by, "").Code
+		return s.do(http.MethodPost, "/api/v1/users/"+of+"/second-factor/remove", by, "{"+proof(accountPassword, "")+"}").Code
 	}
 	if got := remove(s.root.ID, desk); got != http.StatusForbidden {
 		t.Errorf("of somebody with more permissions: %d", got)
@@ -207,7 +207,7 @@ func TestTokensLeaveSecondFactors(t *testing.T) {
 	token := s.token(t, s.root.ID, s.permissions(t)...)
 	const setting = "/api/v1/admin/settings/auth.require_second_factor"
 	for _, c := range []struct{ method, path, body string }{
-		{http.MethodDelete, "/api/v1/users/u-lee/second-factor", ""},
+		{http.MethodPost, "/api/v1/users/u-lee/second-factor/remove", "{}"},
 		{http.MethodPut, setting, `{"value":"nobody"}`},
 		{http.MethodPut, setting, `{`},
 		{http.MethodDelete, setting, ""},
@@ -276,9 +276,7 @@ func (u *factorUser) login(code string) answer {
 
 // code is the one of the app, some steps from now.
 func (u *factorUser) code(steps int64) string {
-	key, err := secondfactor.ParseSecret(u.secret)
-	must(u.t, err)
-	return secondfactor.Code(key, secondfactor.Step(time.Now())+steps)
+	return codeOf(u.t, u.secret, steps)
 }
 
 // forget lets the current code be used again.
@@ -325,7 +323,7 @@ func newFactorUserOn(t *testing.T, s *accessServer) *factorUser {
 
 func (u *factorUser) turnOn() {
 	u.t.Helper()
-	a := u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": u.code(0), "password": u.pw})
+	a := u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": u.code(0), "account_password": u.pw})
 	if a.Status != http.StatusOK || len(a.Recovery) != 10 {
 		u.t.Fatalf("turn on: %+v", a)
 	}
@@ -343,7 +341,7 @@ func TestSetUpAndSignIn(t *testing.T) {
 	u := newFactorUser(t)
 	other := u.login("").SessionToken
 	set := func(code, password string) answer {
-		return u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": code, "password": password})
+		return u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": code, "account_password": password})
 	}
 	if a := set(u.code(8), u.pw); !a.is(400, "invalid_argument", "new_code_wrong") || a.Clock < 210 || a.Clock > 270 {
 		t.Errorf("a clock four minutes ahead: %s, %d", a, a.Clock)
@@ -498,17 +496,17 @@ func TestChangeAndTurnOff(t *testing.T) {
 		with["secret"], with["code"] = u.secret, newCode
 		return u.send(http.MethodPut, "/account/second-factor", u.session, with)
 	}
-	if a := set(map[string]string{"password": u.pw}); !a.is(403, "forbidden", "wrong") {
+	if a := set(map[string]string{"account_password": u.pw}); !a.is(403, "confirmation_required", "missing") {
 		t.Errorf("another phone with the password: %s", a)
 	}
-	if a := set(map[string]string{"current_code": newCode}); !a.is(403, "forbidden", "wrong") {
+	if a := set(map[string]string{"account_password": u.pw, "current_code": newCode}); !a.is(403, "confirmation_required", "wrong") {
 		t.Errorf("another phone with its own code: %s", a)
 	}
 	first := u.recovery
 	u.secret, old = old, u.secret
 	current := u.code(0)
 	u.secret = old
-	a := set(map[string]string{"current_code": current})
+	a := set(map[string]string{"account_password": u.pw, "current_code": current})
 	if a.Status != http.StatusOK || len(a.Recovery) != 10 {
 		t.Fatalf("another phone: %s", a)
 	}
@@ -517,7 +515,7 @@ func TestChangeAndTurnOff(t *testing.T) {
 		t.Errorf("an old recovery code: %s", a)
 	}
 
-	b := u.send(http.MethodPost, "/account/second-factor/recovery-codes", u.session, map[string]string{"code": a.Recovery[0]})
+	b := u.send(http.MethodPost, "/account/second-factor/recovery-codes", u.session, map[string]string{"account_password": u.pw, "code": a.Recovery[0]})
 	if len(b.Recovery) != 10 || u.login(a.Recovery[1]).Status != 401 || u.login(b.Recovery[0]).Status != 200 {
 		t.Errorf("new recovery codes: %s", b)
 	}
@@ -530,7 +528,7 @@ func TestChangeAndTurnOff(t *testing.T) {
 		}
 	}
 	off := func(code string) answer {
-		return u.send(http.MethodPost, "/account/second-factor/remove", u.session, map[string]string{"code": code})
+		return u.send(http.MethodPost, "/account/second-factor/remove", u.session, map[string]string{"account_password": u.pw, "code": code})
 	}
 	require("everybody")
 	if a := off(b.Recovery[1]); a.Status != http.StatusConflict {
@@ -545,6 +543,28 @@ func TestChangeAndTurnOff(t *testing.T) {
 	}
 	if a := u.login(""); a.Status != http.StatusOK {
 		t.Errorf("the password alone after that: %s", a)
+	}
+}
+
+// Who has only a session cannot use up or lock the codes of the user.
+func TestNoGuessesWithoutThePassword(t *testing.T) {
+	u := newFactorUser(t)
+	u.turnOn()
+	for path, method := range map[string]string{"": http.MethodPut, "/recovery-codes": http.MethodPost, "/remove": http.MethodPost} {
+		for _, pw := range []string{"", "wrong"} {
+			body := map[string]string{"account_password": pw, "code": u.recovery[0]}
+			if path == "" {
+				body = map[string]string{"account_password": pw, "secret": u.secret, "code": u.code(0), "current_code": u.recovery[0]}
+			}
+			if a := u.send(method, "/account/second-factor"+path, u.session, body); !a.is(403, "confirmation_required", "") {
+				t.Errorf("%s with the password %q: %s", path, pw, a)
+			}
+		}
+	}
+	f, err := u.db.SecondFactors().Get(t.Context(), u.id())
+	must(t, err)
+	if f.Failures != 0 || f.RecoveryCodes != 10 {
+		t.Errorf("%d wrong codes, %d recovery codes left", f.Failures, f.RecoveryCodes)
 	}
 }
 
@@ -591,7 +611,7 @@ func TestNoSetUpDuringAnUpgrade(t *testing.T) {
 	u.db.SetFormatGate(func(_ context.Context, f string) bool { return f != storage.FormatSecondFactor })
 	for _, a := range []answer{
 		u.send(http.MethodPost, "/account/second-factor/new", u.session, nil),
-		u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": u.code(0), "password": u.pw}),
+		u.send(http.MethodPut, "/account/second-factor", u.session, map[string]string{"secret": u.secret, "code": u.code(0), "account_password": u.pw}),
 	} {
 		if a.Status != http.StatusConflict {
 			t.Error(a)

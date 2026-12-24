@@ -94,7 +94,7 @@ func TestTokenVerifier_Session_RoleChangeReflectedQuickly(t *testing.T) {
 	// Demote the user. Cache TTL is 30s so the very next call may
 	// still hit cache; an explicit invalidate (the production path
 	// when an admin demotes a user) gives an immediate read.
-	if err := db.Users().UpdateRole(context.Background(), u.ID, user.RoleViewer); err != nil {
+	if err := db.Users().UpdateRole(context.Background(), u.ID, user.RoleViewer, nil); err != nil {
 		t.Fatal(err)
 	}
 	v.Invalidate(p.TokenID)

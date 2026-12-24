@@ -157,6 +157,10 @@ const (
 	// browser session: whoever finds a token must not be able to make
 	// another one, or to lock its owner out.
 	ChangeAccount Action = "account:change"
+	// BackUpServer makes, downloads and deletes backups of the whole server.
+	// The backup has every password hash and key, so it takes a browser session
+	// of a full administrator, and no role or token can be given it.
+	BackUpServer Action = "server:backup"
 	// ManageSecondFactor reads and changes the caller's own second factor.
 	// It takes a browser session, as ChangeAccount does. It and SignOut are
 	// all that a principal with MustSetUp may do.
@@ -786,6 +790,8 @@ func takesSession(p *Principal, action Action) error {
 		return denyAccount()
 	case ManageSecondFactor:
 		return denySecondFactor()
+	case BackUpServer:
+		return deny(ErrSessionRequired, "an access token cannot back up the server from here: sign in to do this")
 	}
 	return nil
 }
@@ -818,7 +824,9 @@ func ownAction(action Action) bool {
 
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
-func scoped(action Action) bool { return action != Public && !ownAction(action) }
+func scoped(action Action) bool {
+	return action != Public && action != BackUpServer && !ownAction(action)
+}
 
 // Can is Authorize as a yes/no answer for decisions that shape a
 // result rather than refuse it (e.g. whether inventory values are

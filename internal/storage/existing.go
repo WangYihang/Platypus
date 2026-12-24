@@ -88,3 +88,9 @@ func (db *DB) SQLiteInUse(ctx context.Context) (bool, error) {
 	}
 	return false, err
 }
+
+// IsDiskFull reports whether err is SQLite's for a disk without room.
+func IsDiskFull(err error) bool {
+	e, ok := errors.AsType[*sqlite.Error](err)
+	return ok && e.Code()&0xff == 13 // SQLITE_FULL
+}

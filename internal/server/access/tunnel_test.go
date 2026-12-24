@@ -119,13 +119,13 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 			s.do(t, http.MethodPut, "/api/v1/admin/settings/auth.require_second_factor", s.root, `{"value":"everybody"}`)
 		}, 4004, "access_ended"},
 		{"administrator without a second factor", false, func(t *testing.T, s *tunnelScene) {
-			s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+			key := s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
 			s.changeAt.requireSecondFactor(t, "administrators")
-			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"role":"admin"}`)
+			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"role":"admin",`+proof(accountPassword, codeOf(t, key, 0))+`}`)
 		}, 4004, "access_ended"},
 		{"second factor removed by an admin", false, func(t *testing.T, s *tunnelScene) {
 			s.changeAt.giveSecondFactor(t, "u-member")
-			s.do(t, http.MethodDelete, "/api/v1/users/u-member/second-factor", s.root, "")
+			s.do(t, http.MethodPost, "/api/v1/users/u-member/second-factor/remove", s.root, "{}")
 		}, 4004, "access_ended"},
 		{"turned off in the project", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPut, project(s)+"/tunnel_policy", s.root, `{"enabled":false,"targets":[]}`)

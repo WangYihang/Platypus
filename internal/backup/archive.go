@@ -16,6 +16,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,6 +101,30 @@ func (l layout) own(name string) bool {
 	}
 	return name == kekName || l.kekFile != "" && samePath(path, l.kekFile) ||
 		strings.HasPrefix(name, asidePrefix) || strings.HasPrefix(name, workPrefix)
+}
+
+// databaseFiles are the files of the SQLite database, which may lie in a folder
+// of the data directory. A process that has it open must not open and close
+// them itself: that drops the locks of SQLite.
+func (l layout) databaseFiles() []os.FileInfo {
+	var out []os.FileInfo
+	if l.database == "" {
+		return nil
+	}
+	for _, end := range []string{"", "-wal", "-shm"} {
+		if st, err := os.Stat(l.database + end); err == nil {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+func isOneOf(path string, files []os.FileInfo) bool {
+	if len(files) == 0 {
+		return false
+	}
+	st, err := os.Stat(path)
+	return err == nil && slices.ContainsFunc(files, func(f os.FileInfo) bool { return os.SameFile(f, st) })
 }
 
 func samePath(a, b string) bool {

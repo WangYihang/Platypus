@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
 // The second factor at sign-in: the user's own, and what administrators do
@@ -25,17 +26,18 @@ export async function setSecondFactor(req: api.SetSecondFactorRequest): Promise<
     return (await authJSON<api.RecoveryCodes>(PATH, json("PUT", req))).recovery_codes;
 }
 
-export async function newRecoveryCodes(code: string): Promise<string[]> {
-    return (await authJSON<api.RecoveryCodes>(`${PATH}/recovery-codes`, json("POST", { code }))).recovery_codes;
+export async function newRecoveryCodes(): Promise<string[]> {
+    const made = await withProof((proof) => authJSON<api.RecoveryCodes>(`${PATH}/recovery-codes`, json("POST", proof ?? {})));
+    return made.recovery_codes;
 }
 
-export async function turnOffSecondFactor(code: string): Promise<void> {
-    await authFetch(`${PATH}/remove`, json("POST", { code }));
+export async function turnOffSecondFactor(): Promise<void> {
+    await withProof((proof) => authFetch(`${PATH}/remove`, json("POST", proof ?? {})));
 }
 
 /** For somebody who lost the phone and the recovery codes. */
 export async function removeSecondFactorOf(userID: string): Promise<void> {
-    await authFetch(`/api/v1/users/${userID}/second-factor`, { method: "DELETE" });
+    await withProof((proof) => authFetch(`/api/v1/users/${userID}/second-factor/remove`, json("POST", proof ?? {})));
 }
 
 /** How many users have none. */

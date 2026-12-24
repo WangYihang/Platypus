@@ -34,6 +34,14 @@ func (h *UsersHandler) WithUserChangeHook(fn func(userID string)) *UsersHandler 
 	return h
 }
 
+// WithPasswords sets the throttle for the password of the caller, the one that
+// a change of it uses too.
+func (h *UsersHandler) WithPasswords(t operations.LoginThrottle) *UsersHandler {
+	h.deps.PasswordThrottle = t
+	h.ops = operations.New(h.deps)
+	return h
+}
+
 type createUserRequest struct {
 	Username string `json:"username" binding:"required"`
 	Password string `json:"password" binding:"required" minLength:"8"`
@@ -41,6 +49,7 @@ type createUserRequest struct {
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []userProjectRole `json:"projects,omitempty"`
+	proofBody
 }
 
 type userProjectRole struct {
@@ -68,6 +77,7 @@ type userProject struct {
 type updateUserRequest struct {
 	Role     *string `json:"role,omitempty"`
 	Password *string `json:"password,omitempty" minLength:"8"`
+	proofBody
 }
 
 func toUserBody(u *user.User) userBody {
@@ -108,7 +118,8 @@ func (h *UsersHandler) List(c *gin.Context) {
 // @Summary     Create a user
 // @Description role is the role on the server. projects gives roles in projects in the same
 // @Description step, and needs projects:settings in each. The caller must hold every
-// @Description permission of the roles. Needs admin:users.
+// @Description permission of the roles. For an administrator it takes a signed-in session, with
+// @Description account_password (and code). Needs admin:users.
 // @ID          create_user
 // @Tags        users
 // @Accept      json
@@ -116,7 +127,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 // @Param       body body createUserRequest true "The user"
 // @Success     201 {object} userBody
 // @Failure     400 {object} errorJSON "invalid body, role or password"
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     409 {object} errorJSON "the user name is taken"
 // @Security    BearerAuth
 // @Router      /api/v1/users [post]
@@ -131,7 +142,7 @@ func (h *UsersHandler) Create(c *gin.Context) {
 		projects = append(projects, operations.ProjectRole{Project: p.ProjectID, Role: p.Role})
 	}
 	res, err := h.ops.CreateUser.Do(c.Request.Context(), restCaller(c), &operations.CreateUserRequest{
-		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects,
+		Username: req.Username, Password: req.Password, Role: req.Role, Projects: projects, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -169,7 +180,9 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Summary     Change the role or password of a user
 // @Description A new password signs the user out everywhere and revokes their tokens. The
 // @Description caller must hold every permission of the roles involved. Needs
-// @Description admin:users. A personal access token cannot change its owner.
+// @Description admin:users. A personal access token cannot change its owner. To make somebody
+// @Description an administrator, or change the role or password of one, it takes a signed-in
+// @Description session, with account_password (and code).
 // @ID          update_user
 // @Tags        users
 // @Accept      json
@@ -178,7 +191,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Param       body body updateUserRequest true "What changes"
 // @Success     200 {object} userBody
 // @Failure     400 {object} errorJSON "invalid body, role or password"
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the user is the last global admin"
 // @Security    BearerAuth
@@ -190,7 +203,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.UpdateUser.Do(c.Request.Context(), restCaller(c), &operations.UpdateUserRequest{
-		UserID: c.Param("id"), Role: req.Role, Password: req.Password,
+		UserID: c.Param("id"), Role: req.Role, Password: req.Password, Proof: req.proof(),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -203,19 +216,24 @@ func (h *UsersHandler) Update(c *gin.Context) {
 //
 // @Summary     Delete a user
 // @Description The caller must hold every permission of the roles the user has. Needs
-// @Description admin:users. A personal access token cannot delete its owner.
+// @Description admin:users. A personal access token cannot delete its owner. For an administrator
+// @Description it takes a signed-in session, with account_password (and code).
 // @ID          delete_user
 // @Tags        users
+// @Accept      json
 // @Produce     json
 // @Param       id path string true "User ID"
+// @Param       body body proofBody false "For an administrator"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the user is the last global admin, or the last admin of a project"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [delete]
 func (h *UsersHandler) Delete(c *gin.Context) {
-	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id")}); err != nil {
+	var body proofBody
+	_ = c.ShouldBindJSON(&body) // empty for most
+	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id"), Proof: body.proof()}); err != nil {
 		writeError(c, err)
 		return
 	}
@@ -251,6 +269,6 @@ func RegisterV1UsersRoutes(engine *gin.Engine, h *UsersHandler, rbac *RBAC) {
 		g.GET("/:id", h.Get)
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
-		g.DELETE("/:id/second-factor", h.RemoveSecondFactor)
+		g.POST("/:id/second-factor/remove", h.RemoveSecondFactor)
 	}
 }

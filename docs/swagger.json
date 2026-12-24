@@ -729,7 +729,7 @@
                 "operationId": "set_second_factor",
                 "parameters": [
                     {
-                        "description": "The secret, a code of the new app, and the password or a current code",
+                        "description": "The secret, a code of the new app, the password and, for another app, a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -752,7 +752,7 @@
                         }
                     },
                     "403": {
-                        "description": "the password or the current code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -843,12 +843,12 @@
                 "operationId": "new_recovery_codes",
                 "parameters": [
                     {
-                        "description": "A current code",
+                        "description": "The password of the account and a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                            "$ref": "#/definitions/internal_api.proofBody"
                         }
                     }
                 ],
@@ -866,7 +866,7 @@
                         }
                     },
                     "403": {
-                        "description": "the code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -907,12 +907,12 @@
                 "operationId": "turn_off_second_factor",
                 "parameters": [
                     {
-                        "description": "A current code",
+                        "description": "The password of the account and a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                            "$ref": "#/definitions/internal_api.proofBody"
                         }
                     }
                 ],
@@ -927,7 +927,7 @@
                         }
                     },
                     "403": {
-                        "description": "the code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -1257,6 +1257,269 @@
                 }
             }
         },
+        "/api/v1/admin/backup/download/{key}": {
+            "get": {
+                "description": "Takes a Range header, so a browser can go on with a download that broke off.\nThe link stands for the session that asked for it.",
+                "produces": [
+                    "application/octet-stream",
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Download the backup with a link",
+                "operationId": "open_backup_download",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "From link_backup",
+                        "name": "key",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "the range",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "401": {
+                        "description": "the session has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "no longer a full administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the link or the backup is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "416": {
+                        "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/admin/backup/file": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One made from the web UI: its progress, or until when its file can be\ndownloaded. Needs a browser session of a full administrator.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the backup that the server makes or keeps",
+                "operationId": "get_backup_job",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.backupFileJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "an access token (session_required), or not a full administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "One at a time, only with SQLite. It replaces the file of the one before. Needs\na browser session of a full administrator, and their account_password, with a code if they have a second factor.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Back up the server in the background",
+                "operationId": "start_backup",
+                "parameters": [
+                    {
+                        "description": "The two passwords",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.startBackupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.backupFileJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "the password of the backup is too short",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, an access token (session_required), or not a full administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "one is being made (already_running), or the database is PostgreSQL",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong passwords",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "the disk has no room for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs a browser session of a full administrator.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Stop or delete the backup on the server",
+                "operationId": "delete_backup",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "an access token (session_required), or not a full administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "there is none",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/admin/backup/file/link": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "It ends with the session, and five minutes after it was last used. Needs a\nbrowser session of a full administrator, and their account_password, with a code if they\nhave a second factor.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get a link to download the backup",
+                "operationId": "link_backup",
+                "parameters": [
+                    {
+                        "description": "The password of the account",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.linkBackupRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.backupLinkJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "confirmation_required, an access token (session_required), or not a full administrator",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "there is no finished backup",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong passwords",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
         "/api/v1/admin/new-version": {
             "get": {
                 "security": [
@@ -1547,7 +1810,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles.",
+                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles. To add an admin permission to a role that somebody has on the\nserver, or take one out, sign in and send {\"document\": the document, \"account_password\": …, \"code\": …}.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1603,7 +1866,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:roles, or a permission the caller does not hold",
+                        "description": "confirmation_required, session_required, missing admin:roles, or a permission the caller does not hold",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1676,7 +1939,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. Needs admin:roles.",
+                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. To add an admin permission to a role that\nsomebody has on the server, or take one out, it takes a signed-in session, with account_password\n(and code). Needs admin:roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1720,7 +1983,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:roles",
+                        "description": "confirmation_required, session_required, or missing admin:roles",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1989,6 +2252,12 @@
                     },
                     "409": {
                         "description": "there is a user already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -24032,6 +24301,318 @@
                 }
             }
         },
+        "/api/v1/setup/restore": {
+            "get": {
+                "description": "Takes the key of start_restore as the bearer token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Get how far the restore of a backup is",
+                "operationId": "get_restore",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "post": {
+                "description": "Only while the server has no account, with its bootstrap secret, and only with\nSQLite. It takes the place of an upload that was started before.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start to restore a backup on a new server",
+                "operationId": "start_restore",
+                "parameters": [
+                    {
+                        "description": "The bootstrap secret and the size of the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.startRestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreKeyJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "no secret or an empty file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "wrong secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server has an account, uses PostgreSQL, or is restoring a backup",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "the disk has no room for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "delete": {
+                "description": "Takes the key of start_restore as the bearer token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Cancel the restore of a backup",
+                "operationId": "cancel_restore",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server restores it already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/confirm": {
+            "post": {
+                "description": "Only once the state is ready. The server answers, stops, and starts with the\ndata of the backup; what it had is moved into a folder. If that fails, it starts\nas it was, and get_restore says why. Takes the key of start_restore as the bearer\ntoken.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Restore the uploaded backup and start the server again",
+                "operationId": "confirm_restore",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the backup is not ready, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/part": {
+            "put": {
+                "description": "Every part but the last has part_size bytes. After a break, received of\nget_restore says where to go on. Takes the key of start_restore as the bearer\ntoken.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Upload the next part of a backup",
+                "operationId": "upload_restore_part",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Where the part starts",
+                        "name": "offset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "The bytes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "no offset",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "another part is next (upload_position), or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "the disk is full",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/unlock": {
+            "post": {
+                "description": "After the first part, so that a wrong password or a backup that this server\ncannot restore is known before the rest is sent: see problem of the answer.\nTakes the key of start_restore as the bearer token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Give the password of an uploaded backup",
+                "operationId": "unlock_restore",
+                "parameters": [
+                    {
+                        "description": "The password of the backup",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.unlockRestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "not JSON",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the first part is missing, the password is known, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
         "/api/v1/system-plugins": {
             "get": {
                 "security": [
@@ -24248,7 +24829,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "role is the role on the server. projects gives roles in projects in the same\nstep, and needs projects:settings in each. The caller must hold every\npermission of the roles. Needs admin:users.",
+                "description": "role is the role on the server. projects gives roles in projects in the same\nstep, and needs projects:settings in each. The caller must hold every\npermission of the roles. For an administrator it takes a signed-in session, with\naccount_password (and code). Needs admin:users.",
                 "consumes": [
                     "application/json"
                 ],
@@ -24285,7 +24866,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -24391,7 +24972,10 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner.",
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner. For an administrator\nit takes a signed-in session, with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -24407,6 +24991,14 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "For an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
                     }
                 ],
                 "responses": {
@@ -24414,7 +25006,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -24439,7 +25031,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner.",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make somebody\nan administrator, or change the role or password of one, it takes a signed-in\nsession, with account_password (and code).",
                 "consumes": [
                     "application/json"
                 ],
@@ -24483,7 +25075,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -24503,14 +25095,17 @@
                 }
             }
         },
-        "/api/v1/users/{id}/second-factor": {
-            "delete": {
+        "/api/v1/users/{id}/second-factor/remove": {
+            "post": {
                 "security": [
                     {
                         "BearerAuth": []
                     }
                 ],
-                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session.",
+                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session, for an administrator with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -24526,14 +25121,29 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "Empty but for an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
                     }
                 ],
                 "responses": {
                     "204": {
                         "description": "No Content"
                     },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "403": {
-                        "description": "missing admin:users or a permission of the user, or not a session",
+                        "description": "confirmation_required, missing admin:users or a permission of the user, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -24807,6 +25417,7 @@
                 "not_configured",
                 "timeout",
                 "session_required",
+                "confirmation_required",
                 "changed_meanwhile",
                 "already_exists",
                 "already_running",
@@ -24830,6 +25441,7 @@
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
                 "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
+                "CodeConfirmationRequired": "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
@@ -24881,6 +25493,7 @@
                 "The server is not set up for this.",
                 "No answer in time.",
                 "An access token cannot do this. Sign in with a password.",
+                "The password of the account, or a code of its second factor, is missing or wrong (reason).",
                 "Somebody saved it after it was read (If-Match).",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
@@ -24918,6 +25531,7 @@
                 "CodeNotConfigured",
                 "CodeTimeout",
                 "CodeSessionRequired",
+                "CodeConfirmationRequired",
                 "CodeChangedMeanwhile",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
@@ -29678,10 +30292,15 @@
             "type": "object",
             "required": [
                 "admin_bootstrapped",
+                "can_restore",
                 "product"
             ],
             "properties": {
                 "admin_bootstrapped": {
+                    "type": "boolean"
+                },
+                "can_restore": {
+                    "description": "CanRestore is true while the server takes a backup instead of a first\nadministrator.",
                     "type": "boolean"
                 },
                 "product": {
@@ -41021,6 +41640,112 @@
                 }
             }
         },
+        "internal_api.backupFileJSON": {
+            "type": "object",
+            "required": [
+                "job",
+                "keep_hours",
+                "min_password",
+                "supported"
+            ],
+            "properties": {
+                "job": {
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.backupJobJSON"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "keep_hours": {
+                    "description": "KeepHours is how long the server keeps the file.",
+                    "type": "integer"
+                },
+                "min_password": {
+                    "description": "MinPassword is how many characters the password of a backup needs.",
+                    "type": "integer"
+                },
+                "supported": {
+                    "description": "Supported is false with PostgreSQL, which pg_dump backs up.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.backupJobJSON": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "ended_at",
+                "expires_at",
+                "no_space",
+                "packed",
+                "recordings",
+                "started_at",
+                "state",
+                "total",
+                "username"
+            ],
+            "properties": {
+                "bytes": {
+                    "description": "Bytes is the size of the file, once it is done.",
+                    "type": "integer"
+                },
+                "ended_at": {
+                    "description": "EndedAt and ExpiresAt are null while it runs. The server forgets it at\nExpiresAt.",
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "error": {
+                    "description": "Error says why it failed; NoSpace that the disk was full.",
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "no_space": {
+                    "type": "boolean"
+                },
+                "packed": {
+                    "description": "Packed of Total bytes are in the file; 0 while the database is copied.",
+                    "type": "integer"
+                },
+                "recordings": {
+                    "type": "boolean"
+                },
+                "started_at": {
+                    "type": "string"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "running",
+                        "done",
+                        "failed",
+                        "interrupted"
+                    ]
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "username": {
+                    "description": "Username is who started it.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.backupLinkJSON": {
+            "type": "object",
+            "required": [
+                "path"
+            ],
+            "properties": {
+                "path": {
+                    "description": "Path downloads the file, without a token, as long as the session that\nasked for it lasts and it is used every five minutes.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.bootstrapRequest": {
             "type": "object",
             "required": [
@@ -41324,6 +42049,14 @@
                 "username"
             ],
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string",
                     "minLength": 8
@@ -43065,6 +43798,19 @@
                 }
             }
         },
+        "internal_api.linkBackupRequest": {
+            "type": "object",
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.listActivitiesResponse": {
             "type": "object",
             "required": [
@@ -43889,6 +44635,19 @@
                 }
             }
         },
+        "internal_api.proofBody": {
+            "type": "object",
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.publisherRefusedJSON": {
             "type": "object",
             "required": [
@@ -44002,6 +44761,102 @@
                     }
                 },
                 "per_check_timeout_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.restoreAboutJSON": {
+            "type": "object",
+            "required": [
+                "at",
+                "hosts",
+                "users",
+                "version"
+            ],
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "description": "Hosts and Users are 0 until the state is ready.",
+                    "type": "integer"
+                },
+                "users": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.restoreJSON": {
+            "type": "object",
+            "required": [
+                "about",
+                "received",
+                "size",
+                "state"
+            ],
+            "properties": {
+                "about": {
+                    "description": "About is null until the password was right.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.restoreAboutJSON"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "error": {
+                    "type": "string"
+                },
+                "problem": {
+                    "description": "Problem says what is wrong. After wrong_password the state stays, and\nanother password can be tried.",
+                    "type": "string",
+                    "enum": [
+                        "wrong_password",
+                        "not_a_backup",
+                        "damaged",
+                        "newer_version",
+                        "other_key",
+                        "no_keys",
+                        "postgres",
+                        "no_accounts",
+                        "no_space",
+                        "failed"
+                    ]
+                },
+                "received": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "uploading",
+                        "checking",
+                        "ready",
+                        "restoring",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "internal_api.restoreKeyJSON": {
+            "type": "object",
+            "required": [
+                "key",
+                "part_size"
+            ],
+            "properties": {
+                "key": {
+                    "description": "Key goes with every other request about this upload, as the bearer token.",
+                    "type": "string"
+                },
+                "part_size": {
+                    "description": "PartSize is how much of the file goes into one request.",
                     "type": "integer"
                 }
             }
@@ -44247,18 +45102,6 @@
                 }
             }
         },
-        "internal_api.secondFactorCodeRequest": {
-            "type": "object",
-            "required": [
-                "code"
-            ],
-            "properties": {
-                "code": {
-                    "description": "Code of the app, or a recovery code.",
-                    "type": "string"
-                }
-            }
-        },
         "internal_api.secondFactorJSON": {
             "type": "object",
             "required": [
@@ -44433,6 +45276,10 @@
                 "secret"
             ],
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
                 "code": {
                     "description": "Code is what the new app shows.",
                     "type": "string"
@@ -44441,12 +45288,48 @@
                     "description": "CurrentCode, of the old app or a recovery code, is needed for another app.",
                     "type": "string"
                 },
-                "password": {
-                    "description": "Password is needed for the first app.",
-                    "type": "string"
-                },
                 "secret": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.startBackupRequest": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password encrypts the backup. The server does not keep it.",
+                    "type": "string",
+                    "minLength": 12
+                },
+                "recordings": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "internal_api.startRestoreRequest": {
+            "type": "object",
+            "required": [
+                "secret",
+                "size"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string"
+                },
+                "size": {
+                    "description": "Size of the file in bytes.",
+                    "type": "integer"
                 }
             }
         },
@@ -45099,6 +45982,18 @@
                 }
             }
         },
+        "internal_api.unlockRestoreRequest": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "password": {
+                    "description": "Password of the backup, empty for one without.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.updateProjectRequest": {
             "type": "object",
             "properties": {
@@ -45124,6 +46019,14 @@
         "internal_api.updateRoleRequest": {
             "type": "object",
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "description": {
                     "type": "string"
                 },
@@ -45148,6 +46051,14 @@
         "internal_api.updateUserRequest": {
             "type": "object",
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
+                "code": {
+                    "description": "Code of the caller's second factor, or a recovery code, if they have one.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string",
                     "minLength": 8

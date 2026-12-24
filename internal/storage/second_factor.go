@@ -110,6 +110,9 @@ func (r *SecondFactorRepo) Change(ctx context.Context, userID string, fn func(*S
 	return tx.Commit()
 }
 
+// CheckRole asks check about the role of the user.
+func (t *SecondFactorTx) CheckRole(check RoleCheck) error { return check.ofUser(t.ctx, t.tx, t.userID) }
+
 // SaveCount stores LastStep, Failures and LockedUntil of Current.
 func (t *SecondFactorTx) SaveCount() error {
 	f := t.Current

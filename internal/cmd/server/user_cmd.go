@@ -2,42 +2,160 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/google/uuid"
+
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/internal/utils/secretfile"
 )
 
-// userCmd is `platypus-server user ...`, for when no administrator can sign in.
+// userCmd is `platypus-server user ...`, for when no administrator can sign in,
+// and for scripts: no access token can make an administrator.
 type userCmd struct {
+	MakeAdmin struct {
+		Name string `arg:"" help:"The user name. Without such a user, one is created with the password."`
+		newPasswordFlag
+	} `cmd:"" help:"Make a user a global administrator, or create one."`
+	SetPassword struct {
+		Name string `arg:"" help:"The user name."`
+		newPasswordFlag
+	} `cmd:"" help:"Set the password of a user, also of an administrator, and end their sessions and tokens."`
 	RemoveSecondFactor struct {
 		Name string `arg:"" help:"The user name."`
 	} `cmd:"" help:"Remove the second factor of a user who lost the phone and the recovery codes, and end their sessions."`
 }
 
-func runRemoveSecondFactor(cfg *config.Options, name string, out io.Writer) int {
+// newPasswordFlag is where a new password comes from.
+type newPasswordFlag struct {
+	PasswordFile string `name:"password-file" placeholder:"PATH" help:"Read the new password from this file; without it the command asks for it."`
+}
+
+func (f newPasswordFlag) hash(ctx context.Context, name string) (string, error) {
+	pw, err := secretfile.Resolve("--password", "", f.PasswordFile)
+	if err == nil && pw == "" {
+		tooShort := func(pw string) error {
+			if utf8.RuneCountInString(pw) < user.MinPasswordLength {
+				return user.ErrPasswordTooShort
+			}
+			return nil
+		}
+		pw, err = askPassword(ctx, os.Stderr, "New password of "+name+": ", "set --password-file", tooShort)
+	}
+	if err != nil {
+		return "", err
+	}
+	return user.HashPassword(pw)
+}
+
+// runUser runs one of the commands of userCmd.
+func runUser(cfg *config.Options, cmd userCmd, command string, out io.Writer) int {
+	ctx, stop := interruptible()
+	defer stop()
 	db, err := storage.OpenURL(cfg.DatabaseDSN())
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server: open database:", err)
 		return 1
 	}
 	defer db.Close()
-	if err := removeSecondFactor(context.Background(), db, name, out); err != nil {
+	switch name, _, _ := strings.Cut(command, " "); name {
+	case "make-admin":
+		err = makeAdmin(ctx, db, cmd.MakeAdmin.Name, cmd.MakeAdmin.newPasswordFlag, out)
+	case "set-password":
+		err = setPassword(ctx, db, cmd.SetPassword.Name, cmd.SetPassword.newPasswordFlag, out)
+	default:
+		err = removeSecondFactor(ctx, db, cmd.RemoveSecondFactor.Name, out)
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "platypus-server:", err)
 		return 1
 	}
 	return 0
 }
 
-func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io.Writer) error {
+func findUser(ctx context.Context, db *storage.DB, name string) (*user.User, error) {
 	u, err := db.Users().GetByUsername(ctx, name)
-	if errors.Is(err, storage.ErrNotFound) {
-		return fmt.Errorf("there is no user %q", name)
+	if errors.Is(err, storage.ErrNotFound) || err == nil && u.ID == storage.SystemUserID {
+		return nil, fmt.Errorf("there is no user %q: %w", name, storage.ErrNotFound)
 	}
+	return u, err
+}
+
+func makeAdmin(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
+	u, err := findUser(ctx, db, name)
+	if errors.Is(err, storage.ErrNotFound) {
+		return createAdmin(ctx, db, name, password, out)
+	}
+	if err != nil {
+		return err
+	}
+	if password.PasswordFile != "" {
+		return fmt.Errorf("%s has a password already: leave --password-file out, or use set-password", u.Username)
+	}
+	if u.Role == user.RoleAdmin {
+		return fmt.Errorf("%s is a global administrator already", u.Username)
+	}
+	if err := db.Users().UpdateRole(ctx, u.ID, user.RoleAdmin, nil); err != nil {
+		return fmt.Errorf("change the role: %w", err)
+	}
+	fmt.Fprintf(out, "%s is a global administrator now. A running server knows it within 30 seconds.\n", u.Username)
+	return record(ctx, db, u, "user.update", map[string]any{"role": user.RoleAdmin})
+}
+
+func createAdmin(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
+	name, err := operations.NewUserName(name)
+	if err != nil {
+		return err
+	}
+	hash, err := password.hash(ctx, name)
+	if err != nil {
+		return err
+	}
+	u := &user.User{ID: uuid.NewString(), Username: name, PasswordHash: hash, Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
+	if err := db.Users().Create(ctx, u); err != nil {
+		return fmt.Errorf("create %s: %w", name, err)
+	}
+	fmt.Fprintf(out, "Created the global administrator %s.\n", name)
+	return record(ctx, db, u, "user.create", map[string]any{"role": user.RoleAdmin})
+}
+
+func setPassword(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
+	u, err := findUser(ctx, db, name)
+	if err != nil {
+		return err
+	}
+	hash, err := password.hash(ctx, u.Username)
+	if err != nil {
+		return err
+	}
+	if err := db.Users().UpdatePasswordHash(ctx, u.ID, hash); err != nil {
+		return fmt.Errorf("set the password: %w", err)
+	}
+	now := time.Now().UTC()
+	sessions, err := db.AuthTokens().RevokeAllSessionsForUser(ctx, u.ID, "", "password set on the server", now)
+	if err != nil {
+		return fmt.Errorf("the password is set, but the sessions go on: %w", err)
+	}
+	tokens, err := db.AuthTokens().RevokeAllPATsForUser(ctx, u.ID, "", "password set on the server", now)
+	if err != nil {
+		return fmt.Errorf("the password is set, but the access tokens go on: %w", err)
+	}
+	fmt.Fprintf(out, "%s has the new password. Ended %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, sessions, len(tokens))
+	return record(ctx, db, u, "user.update", map[string]any{"password_changed": true, "sessions_revoked": sessions, "tokens_revoked": len(tokens)})
+}
+
+func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io.Writer) error {
+	u, err := findUser(ctx, db, name)
 	if err != nil {
 		return err
 	}
@@ -56,15 +174,22 @@ func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io
 	if err := db.SecondFactors().Change(ctx, u.ID, (*storage.SecondFactorTx).Remove); err != nil {
 		return fmt.Errorf("remove the second factor: %w", err)
 	}
-	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone.\n", u.Username, n, u.Username)
-	err = db.Activities().Record(ctx, &storage.Activity{
-		At: time.Now().UTC(), ActorType: storage.ActorTypeSystem, ActorUser: "system:command-line",
-		Category: storage.CategoryUser, Action: "user.second_factor_remove", Outcome: storage.OutcomeSuccess,
-		TargetType: "user", TargetID: u.ID, TargetLabel: u.Username,
-		Meta: fmt.Sprintf(`{"sessions_revoked":%d}`, n),
-	})
+	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone. A running server knows it within 30 seconds.\n", u.Username, n, u.Username)
+	return record(ctx, db, u, "user.second_factor_remove", map[string]any{"sessions_revoked": n})
+}
+
+// record writes what was done to u into the activity log.
+func record(ctx context.Context, db *storage.DB, u *user.User, action string, about map[string]any) error {
+	meta, err := json.Marshal(about)
+	if err == nil {
+		err = db.Activities().Record(ctx, &storage.Activity{
+			At: time.Now().UTC(), ActorType: storage.ActorTypeSystem, ActorUser: "system:command-line",
+			Category: storage.CategoryUser, Action: action, Outcome: storage.OutcomeSuccess,
+			TargetType: "user", TargetID: u.ID, TargetLabel: u.Username, Meta: string(meta),
+		})
+	}
 	if err != nil {
-		return fmt.Errorf("it is removed, but the activity log has no entry: %w", err)
+		return fmt.Errorf("it is done, but the activity log has no entry: %w", err)
 	}
 	return nil
 }

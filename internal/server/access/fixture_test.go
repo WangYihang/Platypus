@@ -21,6 +21,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -33,12 +34,16 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
+// accountPassword is the one of every account of an accessServer.
+const accountPassword = storagetest.Password
+
 // accessServer is the REST engine as the server builds it, every route and MCP
 // tool included, over a database with two projects of one host each.
 // Nothing runs in the background and no agent is connected.
 type accessServer struct {
 	db     *storage.DB
 	engine *gin.Engine
+	dir    string
 	root   *user.User
 	// here is the project the callers of a test have a role in; there is
 	// the other one. Both hold one object of each kind.
@@ -69,7 +74,7 @@ func newAccessServerOn(t *testing.T, db *storage.DB, dir string, cfg *config.Opt
 	_, err = storage.EnsureDefaultProject(ctx, db, system)
 	must(t, err)
 
-	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: "x", CreatedAt: time.Now().UTC()}}
+	s := &accessServer{db: db, root: &user.User{ID: "u-root", Username: "root", Role: user.RoleAdmin, PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}}
 	must(t, db.Users().Create(ctx, s.root))
 	s.here, s.there = s.newProject(t, "here"), s.newProject(t, "there")
 
@@ -87,14 +92,18 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	cfg.DataDir, cfg.MCPEnabled, cfg.MCPAllowExec, cfg.MCPAllowActions, cfg.ObjectsPresignTTL = dir, true, true, true, time.Minute
 	objects, err := objstore.NewLocal(filepath.Join(dir, "objects"))
 	must(t, err)
-	t.Cleanup(func() { activity.SetRecorder(nil) })
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
-	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl)
+	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
+	rec := activity.GetRecorder()
+	t.Cleanup(func() {
+		activity.SetRecorder(nil)
+		rec.Close() // it writes to the database, which closes after this
+	})
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
-	s.engine = engine
+	s.engine, s.dir = engine, dir
 	if cfg.Cluster {
 		cl.Start(ctx, engine)
 		t.Cleanup(func() { cl.Close(context.Background()) })
@@ -133,7 +142,7 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	o["agents/:agent_id"], o["hosts/:hid"], o["machines/:hid"] = agent, p.host.ID, p.host.ID
 	o["plugins/:plugin_id"] = "org.example.plugin"
 
-	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: "x", CreatedAt: now}
+	member := &user.User{ID: id("members/:uid"), Username: "member-" + p.id, Role: user.RoleViewer, PasswordHash: storagetest.PasswordHash(), CreatedAt: now}
 	must(t, s.db.Users().Create(ctx, member))
 	must(t, s.db.Projects().AddMember(ctx, p.id, member.ID, user.RoleViewer))
 
@@ -280,7 +289,7 @@ func (s *accessServer) role(t *testing.T, slug string, perms ...string) {
 func (s *accessServer) session(t *testing.T, name, global, project, role string) string {
 	t.Helper()
 	ctx := t.Context()
-	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: "x", CreatedAt: time.Now().UTC()}
+	u := &user.User{ID: "u-" + name, Username: name, Role: user.Role(global), PasswordHash: storagetest.PasswordHash(), CreatedAt: time.Now().UTC()}
 	must(t, s.db.Users().Create(ctx, u))
 	if project != "" {
 		must(t, s.db.Projects().AddMember(ctx, project, u.ID, user.Role(role)))

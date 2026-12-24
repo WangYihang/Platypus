@@ -125,7 +125,7 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 		t.Fatalf("spool file gone after a failed upload: %v", err)
 	}
 	close(fs.ok)
-	m.Wait()
+	m.Wait(t.Context())
 	if _, err := l.Stat(ctx, "recordings/"+sess.ID()+".cast"); err != nil {
 		t.Fatalf("retry did not upload: %v", err)
 	}

@@ -62,6 +62,9 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
   shown once.
 * It cannot change your account: not the password, not your sessions, and it
   cannot make or revoke another token. Such a call answers `session_required`.
+* It changes neither who is an [administrator](permissions.md) nor the account
+  of one, which answers `session_required` too. A script makes one, or sets the
+  password, with a [command on the server](hardening.md#administrators-from-a-script).
 * It can end itself, for a script that cleans up: `POST /api/v1/auth/logout`.
 * You can revoke it at any time under **Account → Tokens**.
 
@@ -196,7 +199,8 @@ Every error is JSON with two fields that are always there:
 | `unauthenticated` | 401 | No valid session or access token. | after signing in |
 | `second_factor_required` | 401 | Signing in with a password: it is right, and a code of the [second factor](hardening.md#a-second-factor) is needed too. `reason` says `missing`, `wrong`, `used` or `locked`. | with a code; programs use an access token |
 | `forbidden` | 403 | The role or the token does not allow this. `permission` names what is missing. | no |
-| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one. | after signing in |
+| `session_required` | 403 | An access token cannot do this: it changes the account of its owner, a second factor, or who must have one, or who is an administrator, or the account of one, or it backs up the server. | after signing in |
+| `confirmation_required` | 403 | A signed-in user must say again who they are: `account_password`, the password of the account, is missing or wrong. With `reason` it is about `code`, the code of their second factor. It comes before [a change to an administrator](permissions.md) or to one's own second factor, and before backing up the server. Send both in the body; for a role, `{"document": …, "account_password": …, "code": …}`. | with account_password, and code if the answer has a reason |
 | `second_factor_setup_required` | 403 | The server requires a second factor and the signed-in user has none. Not for access tokens. | after setting one up on the account page |
 | `not_found` | 404 | It does not exist, or the caller may not know that it does. | no |
 | `offline` | 404 | The host's agent is not connected. | once the host is back |

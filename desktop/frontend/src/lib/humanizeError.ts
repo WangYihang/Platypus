@@ -93,6 +93,7 @@ export function humanizeError(e: unknown): string {
 // status. The text of the others is written for people.
 const BY_CODE: Record<string, (e: ApiError) => string> = {
     offline: () => t("common:error.hostOffline"),
+    confirmation_required: () => t("common:confirmIdentity.wrong"),
     not_configured: (e) => t("common:error.notConfigured", { why: e.message }),
     upstream: (e) => capitalise(e.message),
     unsupported: (e) => capitalise(e.message),

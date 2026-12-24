@@ -106,6 +106,13 @@ func OpenWith(raw string, nonce, ciphertext []byte) ([]byte, error) {
 	return aesGCMOpen(kek, nonce, ciphertext)
 }
 
+// KEK is the KEK that is in use, as hex: for a backup, which is worthless
+// without it.
+func KEK() (string, error) {
+	kek, err := readKEK()
+	return hex.EncodeToString(kek), err
+}
+
 // readKEK takes the KEK from EnvVar, else from the file at FilePath, else
 // makes one there and warns. It returns ErrKEKMissing without any of them, and
 // ErrKEKMalformed for a value that is not 32 bytes of hex.

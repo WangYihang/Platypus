@@ -85,7 +85,7 @@ func TestCLICode_EndsWithTheAccess(t *testing.T) {
 			}
 		}, http.StatusUnauthorized},
 		"no longer an administrator": {func(e *revocationEnv, u *user.User, _ string) {
-			if err := e.db.Users().UpdateRole(testCtx(), u.ID, user.RoleViewer); err != nil {
+			if err := e.db.Users().UpdateRole(testCtx(), u.ID, user.RoleViewer, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, http.StatusForbidden},

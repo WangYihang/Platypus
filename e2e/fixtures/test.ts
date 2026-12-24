@@ -53,8 +53,14 @@ function formatMsg(msg: ConsoleMessage): Capture {
 function isRefusedCredential(m: Capture): boolean {
     return (
         (/status of 401/.test(m.text) && /\/api\/v1\/auth\/(login|bootstrap)$/.test(m.location ?? "")) ||
-        (/status of 403/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/password"))
+        (/status of 403/.test(m.text) && !!m.location?.endsWith("/api/v1/auth/password")) ||
+        isAskedForProof(m)
     );
+}
+
+// The server wants the password once more; asking is how the page finds out.
+function isAskedForProof(m: Capture): boolean {
+    return /status of 403/.test(m.text) && /\/api\/v1\/(admin\/backup\/file(\/link)?|users(\/[^/]+(\/second-factor\/remove)?)?|account\/second-factor\/(remove|recovery-codes)|admin\/roles\/[^/]+)$/.test(m.location ?? "");
 }
 
 // The logins are not a viewer's to read; asking is how the page finds out.

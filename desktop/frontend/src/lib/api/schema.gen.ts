@@ -1076,6 +1076,11 @@ export interface AuthGapView {
 
 export interface AuthInfo {
     admin_bootstrapped: boolean;
+    /**
+     * CanRestore is true while the server takes a backup instead of a first
+     * administrator.
+     */
+    can_restore: boolean;
     product: string;
 }
 
@@ -1316,11 +1321,51 @@ export interface BackupFile {
     size: number;
 }
 
+export interface BackupFileJSON {
+    job: BackupJobJSON | null;
+    /** KeepHours is how long the server keeps the file. */
+    keep_hours: number;
+    /** MinPassword is how many characters the password of a backup needs. */
+    min_password: number;
+    /** Supported is false with PostgreSQL, which pg_dump backs up. */
+    supported: boolean;
+}
+
 export interface BackupFiles {
     check: BackupCheck;
     cut?: InventoryCut;
     files: BackupFile[];
     next_cursor?: string;
+}
+
+export interface BackupJobJSON {
+    /** Bytes is the size of the file, once it is done. */
+    bytes: number;
+    /**
+     * EndedAt and ExpiresAt are null while it runs. The server forgets it at
+     * ExpiresAt.
+     */
+    ended_at: string | null;
+    /** Error says why it failed; NoSpace that the disk was full. */
+    error?: string;
+    expires_at: string | null;
+    no_space: boolean;
+    /** Packed of Total bytes are in the file; 0 while the database is copied. */
+    packed: number;
+    recordings: boolean;
+    started_at: string;
+    state: "running" | "done" | "failed" | "interrupted";
+    total: number;
+    /** Username is who started it. */
+    username: string;
+}
+
+export interface BackupLinkJSON {
+    /**
+     * Path downloads the file, without a token, as long as the session that
+     * asked for it lasts and it is used every five minutes.
+     */
+    path: string;
 }
 
 export interface Body {
@@ -1879,7 +1924,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "confirmation_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2212,6 +2257,10 @@ export interface CreateRoleRequest {
 }
 
 export interface CreateUserRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     password: string;
     /**
      * Projects are the user's roles in single projects. The user is
@@ -4595,6 +4644,13 @@ export interface Line {
     text: string;
 }
 
+export interface LinkBackupRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
+}
+
 export interface ListActivitiesResponse {
     items: ActivityView[];
     next_cursor?: string;
@@ -5653,6 +5709,13 @@ export interface ProjectSecretItem {
     secret_id: string;
 }
 
+export interface ProofBody {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
+}
+
 export interface PublisherRefusedJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -6112,6 +6175,35 @@ export interface Restarts {
     seen_at_unix: number;
 }
 
+export interface RestoreAboutJSON {
+    at: string;
+    /** Hosts and Users are 0 until the state is ready. */
+    hosts: number;
+    users: number;
+    version: string;
+}
+
+export interface RestoreJSON {
+    /** About is null until the password was right. */
+    about: RestoreAboutJSON | null;
+    error?: string;
+    /**
+     * Problem says what is wrong. After wrong_password the state stays, and
+     * another password can be tried.
+     */
+    problem?: "wrong_password" | "not_a_backup" | "damaged" | "newer_version" | "other_key" | "no_keys" | "postgres" | "no_accounts" | "no_space" | "failed";
+    received: number;
+    size: number;
+    state: "uploading" | "checking" | "ready" | "restoring" | "failed";
+}
+
+export interface RestoreKeyJSON {
+    /** Key goes with every other request about this upload, as the bearer token. */
+    key: string;
+    /** PartSize is how much of the file goes into one request. */
+    part_size: number;
+}
+
 export interface ResumableJobResponse {
     agent_id: string;
     created_at_ms: number;
@@ -6511,11 +6603,6 @@ export interface ScriptsPage {
     scripts: ScriptView[];
 }
 
-export interface SecondFactorCodeRequest {
-    /** Code of the app, or a recovery code. */
-    code: string;
-}
-
 export interface SecondFactorCount {
     users: number;
     /** Without have no second factor. */
@@ -6728,12 +6815,12 @@ export interface SetInventoryPolicyRequest {
 }
 
 export interface SetSecondFactorRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
     /** Code is what the new app shows. */
     code: string;
     /** CurrentCode, of the old app or a recovery code, is needed for another app. */
     current_code?: string;
-    /** Password is needed for the first app. */
-    password?: string;
     secret: string;
 }
 
@@ -6784,6 +6871,22 @@ export interface SshauditWarning {
     line?: number;
     message: string;
     path?: string;
+}
+
+export interface StartBackupRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
+    /** Password encrypts the backup. The server does not keep it. */
+    password: string;
+    recordings?: boolean;
+}
+
+export interface StartRestoreRequest {
+    secret: string;
+    /** Size of the file in bytes. */
+    size: number;
 }
 
 export interface StartResumableJobRequest {
@@ -7274,6 +7377,11 @@ export interface UninstallRequest {
     purge_state?: boolean;
 }
 
+export interface UnlockRestoreRequest {
+    /** Password of the backup, empty for one without. */
+    password: string;
+}
+
 export interface Unread {
     path: string;
     reason: string;
@@ -7300,6 +7408,10 @@ export interface UpdateRecordingRequest {
 }
 
 export interface UpdateRoleRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     description?: string;
     is_global?: boolean;
     is_project?: boolean;
@@ -7313,6 +7425,10 @@ export interface UpdateRoleRequest {
 }
 
 export interface UpdateUserRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
+    /** Code of the caller's second factor, or a recovery code, if they have one. */
+    code?: string;
     password?: string;
     role?: string;
 }

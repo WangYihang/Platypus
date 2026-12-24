@@ -5,7 +5,7 @@ import { t, useT } from "@/i18n";
 import { NAME_MAX } from "@/lib/names";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
-import { useForm } from "react-hook-form";
+import { type Control, type Path, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "@/lib/zod";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -21,6 +21,7 @@ import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { font, palette, space } from "../layout/theme";
 
+import RestoreBackup from "./restore/RestoreBackupPart";
 import { Button } from "@/components/ui/button";
 import {
     Form,
@@ -82,6 +83,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     // pre-filled. Read once: the fragment is stripped on read.
     const [linkSecret] = useState(() => initialBootstrapSecret(Boolean(pinnedProfile)));
 
+    const [firstTab, setFirstTab] = useState(linkSecret ? "bootstrap" : "login");
+    const [restoring, setRestoring] = useState(false);
+
     const loginForm = useForm<LoginFormValues>({
         resolver: zodResolver(loginSchema),
         defaultValues: { url: defaultURL, username: "", password: "" },
@@ -126,6 +130,21 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         }
     }
 
+    if (restoring) {
+        const url = bootstrapForm.getValues("url"); // the pinned one, if there is one
+        const leaveTo = (tab: "login" | "bootstrap") => () => {
+            loginForm.setValue("url", url);
+            setFirstTab(tab);
+            setRestoring(false);
+        };
+        return (
+            <CenteredPage>
+                <Card>
+                    <RestoreBackup url={url} secret={bootstrapForm.getValues("secret")} onBack={leaveTo("bootstrap")} onSignIn={leaveTo("login")} />
+                </Card>
+            </CenteredPage>
+        );
+    }
     return (
         <CenteredPage>
             <div style={{ marginBottom: space[6], textAlign: "left" }}>
@@ -190,7 +209,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 </Card>
             ) : (
                 <Card>
-                    <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
+                    <Tabs defaultValue={firstTab} className="w-full">
                         <TabsList className="mb-4 grid w-full grid-cols-2">
                             <TabsTrigger value="login">{t("login:tabs.login")}</TabsTrigger>
                             <TabsTrigger value="bootstrap">{t("login:tabs.bootstrap")}</TabsTrigger>
@@ -202,36 +221,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     onSubmit={loginForm.handleSubmit(doLogin)}
                                     className="space-y-4"
                                 >
-                                    {!pinnedProfile && (
-                                        <FormField
-                                            control={loginForm.control}
-                                            name="url"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            placeholder="http://127.0.0.1:7331"
-                                                            {...field}
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    {pinnedProfile && (
-                                        <div
-                                            style={{
-                                                fontFamily: font.mono,
-                                                fontSize: font.size.xs,
-                                                color: palette.textMuted,
-                                                marginBottom: space[2],
-                                            }}
-                                        >
-                                            {pinnedProfile.url}
-                                        </div>
-                                    )}
+                                    <ServerField control={loginForm.control} pinned={pinnedProfile?.url} placeholder="http://127.0.0.1:7331" />
                                     <FormField
                                         control={loginForm.control}
                                         name="username"
@@ -284,33 +274,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     onSubmit={bootstrapForm.handleSubmit(doBootstrap)}
                                     className="space-y-4"
                                 >
-                                    {!pinnedProfile && (
-                                        <FormField
-                                            control={bootstrapForm.control}
-                                            name="url"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
-                                                    <FormControl>
-                                                        <Input {...field} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    {pinnedProfile && (
-                                        <div
-                                            style={{
-                                                fontFamily: font.mono,
-                                                fontSize: font.size.xs,
-                                                color: palette.textMuted,
-                                                marginBottom: space[2],
-                                            }}
-                                        >
-                                            {pinnedProfile.url}
-                                        </div>
-                                    )}
+                                    <ServerField control={bootstrapForm.control} pinned={pinnedProfile?.url} />
                                     <FormField
                                         control={bootstrapForm.control}
                                         name="secret"
@@ -353,6 +317,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                     <Button type="submit" className="w-full" loading={busy}>
                                         {t("login:bootstrap.submit")}
                                     </Button>
+                                    <Button type="button" variant="link" size="sm" className="w-full" onClick={() => setRestoring(true)}>
+                                        {t("onboarding:restore.link")}
+                                    </Button>
                                 </form>
                             </Form>
                         </TabsContent>
@@ -360,5 +327,28 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                 </Card>
             )}
         </CenteredPage>
+    );
+}
+
+// ServerField asks for the address of the server, or shows the pinned one.
+function ServerField<V extends { url: string }>({ control, pinned, placeholder }: { control: Control<V>; pinned?: string; placeholder?: string }) {
+    const t = useT();
+    if (pinned) {
+        return <div style={{ fontFamily: font.mono, fontSize: font.size.xs, color: palette.textMuted, marginBottom: space[2] }}>{pinned}</div>;
+    }
+    return (
+        <FormField
+            control={control}
+            name={"url" as Path<V>}
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>{t("common:labels.serverUrl")}</FormLabel>
+                    <FormControl>
+                        <Input placeholder={placeholder} {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
     );
 }

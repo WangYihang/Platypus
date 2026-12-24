@@ -275,7 +275,7 @@ export class InvalidCredentialsError extends Error {
 
 // refusedCredential handles a rejected request: an HTTP `status` answer
 // becomes an InvalidCredentialsError, any other error is passed on.
-function refusedCredential(status: number, message: string) {
+export function refusedCredential(status: number, message: string) {
     return (err: unknown): never => {
         if (statusOf(err) === status) throw new InvalidCredentialsError(message);
         throw err;
@@ -541,6 +541,8 @@ export async function authJSONRevalidated<T>(path: string): Promise<T> {
 export interface PublicServerInfo {
     product: string;
     admin_bootstrapped: boolean;
+    /** A new server that can take a backup; missing on an older one. */
+    can_restore?: boolean;
 }
 
 export class ProbeError extends Error {

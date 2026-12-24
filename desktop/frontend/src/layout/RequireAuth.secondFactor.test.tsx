@@ -62,7 +62,7 @@ describe("a server that requires a second factor", () => {
         expect(await screen.findByText("Password confirmed")).toBeInTheDocument();
         await user.type(screen.getByLabelText("Enter the 6 digits that the app shows"), "492039");
         await user.click(screen.getByRole("button", { name: "Turn on" }));
-        expect(sent["/second-factor"]).toEqual({ secret: "JBSWY3DPEHPK3PXP", code: "492039", password: "pw-just-typed" });
+        expect(sent["/second-factor"]).toEqual({ secret: "JBSWY3DPEHPK3PXP", code: "492039", account_password: "pw-just-typed" });
         expect(await screen.findByText(CODES[0]!)).toBeInTheDocument();
         await user.click(screen.getByRole("button", { name: "I have saved this" }));
         expect(await screen.findByText("The page they wanted")).toBeInTheDocument();

@@ -290,6 +290,15 @@ func (r *AuthTokenRepo) RevokeAllSessionsForUser(ctx context.Context, userID, by
 	return int(n), nil
 }
 
+// RevokeAllSessions ends the sessions of everybody. Personal access tokens stay
+// valid.
+func (r *AuthTokenRepo) RevokeAllSessions(ctx context.Context, reason string, at time.Time) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE auth_tokens SET revoked_at = ?, revoked_reason = ?
+		 WHERE kind = 'user_session' AND revoked_at IS NULL`, at.UTC(), reason)
+	return err
+}
+
 // RevokeAllPATsForUser revokes every live personal access token of a
 // user in one statement and returns their ids, for cache invalidation.
 // Called by an admin password reset, and by a password change that

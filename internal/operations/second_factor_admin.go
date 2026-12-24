@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -16,6 +17,7 @@ import (
 // RemoveSecondFactorRequest removes that of somebody who lost the phone.
 type RemoveSecondFactorRequest struct {
 	UserID string
+	Proof
 }
 
 // The rule of a password reset, every permission that the user has, and not
@@ -48,7 +50,17 @@ func (s *Service) removeSecondFactor(ctx context.Context, c *Call, req *RemoveSe
 	if u.ID == c.Caller.UserID {
 		return nil, Errorf(apierror.CodeConflict, "change your own second factor on your account page")
 	}
-	err = s.db.SecondFactors().Change(ctx, u.ID, (*storage.SecondFactorTx).Remove)
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+		return s.db.SecondFactors().Change(ctx, u.ID, func(t *storage.SecondFactorTx) error {
+			if err := t.CheckRole(roleCheck(confirmed)); err != nil {
+				return err
+			}
+			return t.Remove()
+		})
+	})
+	if _, refused := errors.AsType[*Error](err); refused {
+		return nil, err
+	}
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "remove the second factor", Err: err}
 	}
@@ -86,7 +98,7 @@ func (s *Service) secondFactorCoverage(ctx context.Context, _ *Call, _ *Settings
 			permissions[role] = r.Permissions
 		}
 		out.Everybody.add(have[u.ID])
-		if secondfactor.RequiredOf(secondfactor.RequireAdministrators, u.Role, permissions[role]) {
+		if secondfactor.Administrator(u.Role, permissions[role]) {
 			out.Administrators.add(have[u.ID])
 		}
 	}

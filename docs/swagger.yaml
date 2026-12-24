@@ -159,6 +159,7 @@ definitions:
     - not_configured
     - timeout
     - session_required
+    - confirmation_required
     - changed_meanwhile
     - already_exists
     - already_running
@@ -183,6 +184,8 @@ definitions:
         (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
       CodeChangedMeanwhile: Somebody saved it after it was read (If-Match).
+      CodeConfirmationRequired: The password of the account, or a code of its second
+        factor, is missing or wrong (reason).
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
@@ -235,6 +238,8 @@ definitions:
     - The server is not set up for this.
     - No answer in time.
     - An access token cannot do this. Sign in with a password.
+    - The password of the account, or a code of its second factor, is missing or wrong
+      (reason).
     - Somebody saved it after it was read (If-Match).
     - The name is taken.
     - Such a job is running already (active_job_id).
@@ -271,6 +276,7 @@ definitions:
     - CodeNotConfigured
     - CodeTimeout
     - CodeSessionRequired
+    - CodeConfirmationRequired
     - CodeChangedMeanwhile
     - CodeAlreadyExists
     - CodeAlreadyRunning
@@ -3780,10 +3786,16 @@ definitions:
     properties:
       admin_bootstrapped:
         type: boolean
+      can_restore:
+        description: |-
+          CanRestore is true while the server takes a backup instead of a first
+          administrator.
+        type: boolean
       product:
         type: string
     required:
     - admin_bootstrapped
+    - can_restore
     - product
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuthLogin:
@@ -12353,6 +12365,88 @@ definitions:
     - category
     - id
     type: object
+  internal_api.backupFileJSON:
+    properties:
+      job:
+        allOf:
+        - $ref: '#/definitions/internal_api.backupJobJSON'
+        x-nullable: true
+      keep_hours:
+        description: KeepHours is how long the server keeps the file.
+        type: integer
+      min_password:
+        description: MinPassword is how many characters the password of a backup needs.
+        type: integer
+      supported:
+        description: Supported is false with PostgreSQL, which pg_dump backs up.
+        type: boolean
+    required:
+    - job
+    - keep_hours
+    - min_password
+    - supported
+    type: object
+  internal_api.backupJobJSON:
+    properties:
+      bytes:
+        description: Bytes is the size of the file, once it is done.
+        type: integer
+      ended_at:
+        description: |-
+          EndedAt and ExpiresAt are null while it runs. The server forgets it at
+          ExpiresAt.
+        type: string
+        x-nullable: true
+      error:
+        description: Error says why it failed; NoSpace that the disk was full.
+        type: string
+      expires_at:
+        type: string
+        x-nullable: true
+      no_space:
+        type: boolean
+      packed:
+        description: Packed of Total bytes are in the file; 0 while the database is
+          copied.
+        type: integer
+      recordings:
+        type: boolean
+      started_at:
+        type: string
+      state:
+        enum:
+        - running
+        - done
+        - failed
+        - interrupted
+        type: string
+      total:
+        type: integer
+      username:
+        description: Username is who started it.
+        type: string
+    required:
+    - bytes
+    - ended_at
+    - expires_at
+    - no_space
+    - packed
+    - recordings
+    - started_at
+    - state
+    - total
+    - username
+    type: object
+  internal_api.backupLinkJSON:
+    properties:
+      path:
+        description: |-
+          Path downloads the file, without a token, as long as the session that
+          asked for it lasts and it is used every five minutes.
+        type: string
+    required:
+    - path
+    type: object
   internal_api.bootstrapRequest:
     properties:
       password:
@@ -12579,6 +12673,13 @@ definitions:
     type: object
   internal_api.createUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         minLength: 8
         type: string
@@ -13908,6 +14009,16 @@ definitions:
     - risk
     - title
     type: object
+  internal_api.linkBackupRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+    type: object
   internal_api.listActivitiesResponse:
     properties:
       items:
@@ -14521,6 +14632,16 @@ definitions:
     - revoked
     - secret_id
     type: object
+  internal_api.proofBody:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+    type: object
   internal_api.publisherRefusedJSON:
     properties:
       code:
@@ -14597,6 +14718,79 @@ definitions:
         type: array
       per_check_timeout_ms:
         type: integer
+    type: object
+  internal_api.restoreAboutJSON:
+    properties:
+      at:
+        type: string
+      hosts:
+        description: Hosts and Users are 0 until the state is ready.
+        type: integer
+      users:
+        type: integer
+      version:
+        type: string
+    required:
+    - at
+    - hosts
+    - users
+    - version
+    type: object
+  internal_api.restoreJSON:
+    properties:
+      about:
+        allOf:
+        - $ref: '#/definitions/internal_api.restoreAboutJSON'
+        description: About is null until the password was right.
+        x-nullable: true
+      error:
+        type: string
+      problem:
+        description: |-
+          Problem says what is wrong. After wrong_password the state stays, and
+          another password can be tried.
+        enum:
+        - wrong_password
+        - not_a_backup
+        - damaged
+        - newer_version
+        - other_key
+        - no_keys
+        - postgres
+        - no_accounts
+        - no_space
+        - failed
+        type: string
+      received:
+        type: integer
+      size:
+        type: integer
+      state:
+        enum:
+        - uploading
+        - checking
+        - ready
+        - restoring
+        - failed
+        type: string
+    required:
+    - about
+    - received
+    - size
+    - state
+    type: object
+  internal_api.restoreKeyJSON:
+    properties:
+      key:
+        description: Key goes with every other request about this upload, as the bearer
+          token.
+        type: string
+      part_size:
+        description: PartSize is how much of the file goes into one request.
+        type: integer
+    required:
+    - key
+    - part_size
     type: object
   internal_api.roleChoice:
     properties:
@@ -14771,14 +14965,6 @@ definitions:
     - scope_change
     - version
     type: object
-  internal_api.secondFactorCodeRequest:
-    properties:
-      code:
-        description: Code of the app, or a recovery code.
-        type: string
-    required:
-    - code
-    type: object
   internal_api.secondFactorJSON:
     properties:
       clock_difference_seconds:
@@ -14910,6 +15096,9 @@ definitions:
     type: object
   internal_api.setSecondFactorRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
       code:
         description: Code is what the new app shows.
         type: string
@@ -14917,14 +15106,40 @@ definitions:
         description: CurrentCode, of the old app or a recovery code, is needed for
           another app.
         type: string
-      password:
-        description: Password is needed for the first app.
-        type: string
       secret:
         type: string
     required:
     - code
     - secret
+    type: object
+  internal_api.startBackupRequest:
+    properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
+      password:
+        description: Password encrypts the backup. The server does not keep it.
+        minLength: 12
+        type: string
+      recordings:
+        type: boolean
+    required:
+    - password
+    type: object
+  internal_api.startRestoreRequest:
+    properties:
+      secret:
+        type: string
+      size:
+        description: Size of the file in bytes.
+        type: integer
+    required:
+    - secret
+    - size
     type: object
   internal_api.supervisedJSON:
     properties:
@@ -15392,6 +15607,14 @@ definitions:
       purge_state:
         type: boolean
     type: object
+  internal_api.unlockRestoreRequest:
+    properties:
+      password:
+        description: Password of the backup, empty for one without.
+        type: string
+    required:
+    - password
+    type: object
   internal_api.updateProjectRequest:
     properties:
       ai_summaries_enabled:
@@ -15408,6 +15631,13 @@ definitions:
     type: object
   internal_api.updateRoleRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       description:
         type: string
       is_global:
@@ -15427,6 +15657,13 @@ definitions:
     type: object
   internal_api.updateUserRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
+      code:
+        description: Code of the caller's second factor, or a recovery code, if they
+          have one.
+        type: string
       password:
         minLength: 8
         type: string
@@ -16508,8 +16745,8 @@ paths:
         codes, only once. Needs a browser session, not a token.
       operationId: set_second_factor
       parameters:
-      - description: The secret, a code of the new app, and the password or a current
-          code
+      - description: The secret, a code of the new app, the password and, for another
+          app, a current code
         in: body
         name: body
         required: true
@@ -16527,8 +16764,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "403":
-          description: the password or the current code is wrong, or called with a
-            token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -16588,12 +16824,12 @@ paths:
         session, not a token.
       operationId: new_recovery_codes
       parameters:
-      - description: A current code
+      - description: The password of the account and a current code
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.secondFactorCodeRequest'
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
@@ -16606,7 +16842,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the code is wrong, or called with a token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -16630,12 +16866,12 @@ paths:
         not a token.
       operationId: turn_off_second_factor
       parameters:
-      - description: A current code
+      - description: The password of the account and a current code
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.secondFactorCodeRequest'
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
@@ -16646,7 +16882,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the code is wrong, or called with a token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -16872,6 +17108,189 @@ paths:
       summary: Get the last backup of the server
       tags:
       - settings
+  /api/v1/admin/backup/download/{key}:
+    get:
+      description: |-
+        Takes a Range header, so a browser can go on with a download that broke off.
+        The link stands for the session that asked for it.
+      operationId: open_backup_download
+      parameters:
+      - description: From link_backup
+        in: path
+        name: key
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: the range
+          schema:
+            type: file
+        "401":
+          description: the session has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: no longer a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: the link or the backup is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "416":
+          description: the range is not in the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Download the backup with a link
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file:
+    delete:
+      description: Needs a browser session of a full administrator.
+      operationId: delete_backup
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is none
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop or delete the backup on the server
+      tags:
+      - settings
+      x-web-ui: true
+    get:
+      description: |-
+        One made from the web UI: its progress, or until when its file can be
+        downloaded. Needs a browser session of a full administrator.
+      operationId: get_backup_job
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "403":
+          description: an access token (session_required), or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the backup that the server makes or keeps
+      tags:
+      - settings
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        One at a time, only with SQLite. It replaces the file of the one before. Needs
+        a browser session of a full administrator, and their account_password, with a code if they have a second factor.
+      operationId: start_backup
+      parameters:
+      - description: The two passwords
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/internal_api.backupFileJSON'
+        "400":
+          description: the password of the backup is too short
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "409":
+          description: one is being made (already_running), or the database is PostgreSQL
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Back up the server in the background
+      tags:
+      - settings
+      x-web-ui: true
+  /api/v1/admin/backup/file/link:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        It ends with the session, and five minutes after it was last used. Needs a
+        browser session of a full administrator, and their account_password, with a code if they
+        have a second factor.
+      operationId: link_backup
+      parameters:
+      - description: The password of the account
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.linkBackupRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.backupLinkJSON'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: confirmation_required, an access token (session_required),
+            or not a full administrator
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: there is no finished backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many wrong passwords
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a link to download the backup
+      tags:
+      - settings
+      x-web-ui: true
   /api/v1/admin/new-version:
     get:
       description: |-
@@ -17099,7 +17518,9 @@ paths:
       - application/json
       description: |-
         permissions, if given, replaces all of them. A built-in role keeps its
-        name and where it can be given. Needs admin:roles.
+        name and where it can be given. To add an admin permission to a role that
+        somebody has on the server, or take one out, it takes a signed-in session, with account_password
+        (and code). Needs admin:roles.
       operationId: update_role
       parameters:
       - description: Role slug
@@ -17126,7 +17547,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:roles
+          description: confirmation_required, session_required, or missing admin:roles
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -17148,7 +17569,8 @@ paths:
       description: |-
         The body is a document of kind role (/api/v1/access/schema.json) with the slug
         of this role. A built-in role keeps its name and where it can be given. Needs
-        admin:roles.
+        admin:roles. To add an admin permission to a role that somebody has on the
+        server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
       operationId: replace_role
       parameters:
       - description: Role slug
@@ -17182,7 +17604,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
-          description: missing admin:roles, or a permission the caller does not hold
+          description: confirmation_required, session_required, missing admin:roles,
+            or a permission the caller does not hold
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -17367,6 +17790,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: there is a user already
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Create the first administrator
@@ -32693,6 +33120,231 @@ paths:
       summary: Hosts with a vulnerability
       tags:
       - inventory
+  /api/v1/setup/restore:
+    delete:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: cancel_restore
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server restores it already
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Cancel the restore of a backup
+      tags:
+      - auth
+      x-web-ui: true
+    get:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: get_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Get how far the restore of a backup is
+      tags:
+      - auth
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Only while the server has no account, with its bootstrap secret, and only with
+        SQLite. It takes the place of an upload that was started before.
+      operationId: start_restore
+      parameters:
+      - description: The bootstrap secret and the size of the file
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreKeyJSON'
+        "400":
+          description: no secret or an empty file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: wrong secret
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account, uses PostgreSQL, or is restoring
+            a backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Start to restore a backup on a new server
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/confirm:
+    post:
+      description: |-
+        Only once the state is ready. The server answers, stops, and starts with the
+        data of the backup; what it had is moved into a folder. If that fails, it starts
+        as it was, and get_restore says why. Takes the key of start_restore as the bearer
+        token.
+      operationId: confirm_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the backup is not ready, or the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Restore the uploaded backup and start the server again
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/part:
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Every part but the last has part_size bytes. After a break, received of
+        get_restore says where to go on. Takes the key of start_restore as the bearer
+        token.
+      operationId: upload_restore_part
+      parameters:
+      - description: Where the part starts
+        in: query
+        name: offset
+        required: true
+        type: integer
+      - description: The bytes
+        in: body
+        name: body
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: no offset
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another part is next (upload_position), or the server has an
+            account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk is full
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Upload the next part of a backup
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/unlock:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        After the first part, so that a wrong password or a backup that this server
+        cannot restore is known before the rest is sent: see problem of the answer.
+        Takes the key of start_restore as the bearer token.
+      operationId: unlock_restore
+      parameters:
+      - description: The password of the backup
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.unlockRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: not JSON
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the first part is missing, the password is known, or the server
+            has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Give the password of an uploaded backup
+      tags:
+      - auth
+      x-web-ui: true
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins
@@ -32839,7 +33491,8 @@ paths:
       description: |-
         role is the role on the server. projects gives roles in projects in the same
         step, and needs projects:settings in each. The caller must hold every
-        permission of the roles. Needs admin:users.
+        permission of the roles. For an administrator it takes a signed-in session, with
+        account_password (and code). Needs admin:users.
       operationId: create_user
       parameters:
       - description: The user
@@ -32860,7 +33513,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "409":
@@ -32874,9 +33527,12 @@ paths:
       - users
   /api/v1/users/{id}:
     delete:
+      consumes:
+      - application/json
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users. A personal access token cannot delete its owner.
+        admin:users. A personal access token cannot delete its owner. For an administrator
+        it takes a signed-in session, with account_password (and code).
       operationId: delete_user
       parameters:
       - description: User ID
@@ -32884,13 +33540,18 @@ paths:
         name: id
         required: true
         type: string
+      - description: For an administrator
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -32941,7 +33602,9 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users. A personal access token cannot change its owner.
+        admin:users. A personal access token cannot change its owner. To make somebody
+        an administrator, or change the role or password of one, it takes a signed-in
+        session, with account_password (and code).
       operationId: update_user
       parameters:
       - description: User ID
@@ -32967,7 +33630,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -32983,12 +33646,14 @@ paths:
       summary: Change the role or password of a user
       tags:
       - users
-  /api/v1/users/{id}/second-factor:
-    delete:
+  /api/v1/users/{id}/second-factor/remove:
+    post:
+      consumes:
+      - application/json
       description: |-
         For somebody who lost the phone. Signs them out everywhere; tokens stay. The
         caller must hold every permission that the user has. Needs admin:users and a
-        signed-in session.
+        signed-in session, for an administrator with account_password (and code).
       operationId: remove_second_factor
       parameters:
       - description: User ID
@@ -32996,13 +33661,24 @@ paths:
         name: id
         required: true
         type: string
+      - description: Empty but for an administrator
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: missing admin:users or a permission of the user, or not a session
+          description: confirmation_required, missing admin:users or a permission
+            of the user, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":

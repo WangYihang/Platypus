@@ -21,9 +21,16 @@ func RequiredOf(require string, role user.Role, permissions []string) bool {
 	case RequireEverybody:
 		return true
 	case RequireAdministrators:
-		return role == user.RoleAdmin || slices.ContainsFunc(permissions, func(p string) bool {
-			return strings.HasPrefix(p, "admin:")
-		})
+		return Administrator(role, permissions)
 	}
 	return false
 }
+
+// Administrator reports whether a role on the server makes one.
+func Administrator(role user.Role, permissions []string) bool {
+	return role == user.RoleAdmin || slices.ContainsFunc(permissions, AdminPermission)
+}
+
+// AdminPermission reports whether a permission makes its holder an
+// administrator.
+func AdminPermission(p string) bool { return strings.HasPrefix(p, "admin:") }

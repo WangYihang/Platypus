@@ -68,6 +68,16 @@ The schedule belongs to cron or a systemd timer on the machine; the guide has on
 
 After a complete backup the command stores the time in the database. *Admin → Server status* shows it, and the status bar warns after 7 days (a setting, 0 switches it off). There is a metric too. Who makes snapshots of the volume instead switches the warning off.
 
+### In the web UI
+
+[#642](https://github.com/WangYihang/Platypus/issues/642): the same code, run in the background by the server.
+
+- **Who:** a global admin with a browser session, and the password of the account again before making and before downloading, with a code of the [second factor](second-factor.md) if there is one. It is no permission that a role can get.
+- **One file** at a time in `.backup-web` in the data directory, mode 0600, for 24 hours. No backup contains that folder. At least 64 MB of the disk stay free for the server. What a stopped server left half done is deleted when it starts.
+- **The password** of the file is only in the memory of the job: not in its state on disk, the log or the activity log. So a job cannot go on after a restart; the page says so.
+- **Download:** the browser must save gigabytes and go on after a break, so it needs an address without a header. The address has a random key that stands for the session: it ends with the session or the role, also in the middle, and five minutes after its last use. The activity log has the link, and the address of its first download and of each one from another address.
+- **Only a complete download** counts as the last backup, for a file on the server's own disk is none.
+
 ## Restore
 
 ```bash
@@ -88,7 +98,18 @@ It unpacks next to the data, checks everything, and only then moves it into plac
 | A checksum is wrong, or the end is missing | Refuses, changes nothing |
 | The KEK of this server is not that of the backup | Refuses, and shows how to get the right one |
 
+It ends all sessions, web UI and CLI: one that ended since the backup would be valid again. Tokens stay, as scripts need them.
+
 A container cannot write its own secret. So `platypus-server restore --print-kek < platypus.tar.gz.age` prints the KEK, for `secrets/ca.kek` or a Kubernetes secret. Where the server makes its own KEK (`quick/compose.yaml`), `restore` writes it. `backup.json` holds a value derived from the KEK, which tells nothing about it, to compare the two.
+
+### At the first setup
+
+[#643](https://github.com/WangYihang/Platypus/issues/643): the same code, in the web UI of a server without accounts.
+
+- **Who:** whoever has the bootstrap secret. The server checks it before it takes a byte, and gives a key for this one upload. It counts the accounts again before it moves anything. Wrong secrets and keys get one row for each address and action in ten minutes in the activity log, and after 60 the answer is to wait, ten seconds for each one more; the right secret, 256 random bits, never waits.
+- **The upload** comes in parts of 8 MiB, so that time limits and proxies do not matter and a broken connection goes on where it was. It lies in `.backup-restore`, mode 0600, and ends an hour after the last part. A new upload replaces the old one.
+- **A hostile file:** limits for the work of the password, the size of the manifest, and the bytes on the disk, where each file counts at least 4 KiB. The unpacked database is opened and migrated as a trial, for an hour at most, before the page says that it is good.
+- **Starting again:** the server closes the database, moves the data and runs its own program again in the same process, so that Docker, systemd and a terminal need nothing. If the restore fails, it moves the old data back and starts with that.
 
 **Several replicas** have PostgreSQL and S3. Scale to 0, `pg_restore`, put the KEK back, scale up. `restore` is not needed there, and the guide says so.
 
@@ -185,4 +206,15 @@ Few and exact tests in Go: a backup taken during writes and restored; each refus
 5. **The guides** say v2.1.0 for the first version that can be upgraded with the script. Change that if the release gets another number.
 6. **Run `scripts/task check`** once more on the result.
 
+**For the web UI (#642, #643)** also look at these:
+
+- **The rule for the password** of a new backup is `backup.CheckNewPassword`, for the command and the page. Do not let a merge bring back a copy.
+- **systemd.** The restore and the upgrade ran with systemd in a container only. The owner tries both on a real machine with the first test version of v2.1.0.
+
 Not tried yet, so look at them with the first release: `release.sh` with real images for both processors and the upload of `release.json`; arm64; a real S3 bucket; several replicas; the look for the newest version from inside a container.
+
+## Later
+
+Not for v2.1.0:
+
+- **Restore without the old key.** With systemd, Kubernetes and Compose from a checkout, a restore in the web UI needs the KEK of the backup put in place first. It could seal the data again with the key of the new server instead: the CA keys, link keys, project secrets, alert channels, bulk tasks and the secrets of the second factor. The price is small. File integrity and inventory changes start from a new baseline, and a broken disk is reported anew, without its "expected" mark, for its name is a digest made with the KEK.

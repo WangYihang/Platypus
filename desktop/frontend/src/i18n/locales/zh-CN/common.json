@@ -508,6 +508,14 @@
     },
     "notifications": "通知",
     "closeNotification": "关闭通知",
+    "confirmIdentity": {
+        "title": "确认是你本人",
+        "description": "这个操作需要再次输入你的账号密码，以免别人趁你的浏览器开着时操作。",
+        "password": "你的账号密码",
+        "submit": "确认",
+        "canceled": "已取消：没有确认是你本人。",
+        "wrong": "你的账号密码不正确。"
+    },
     "weekday": {
         "monday": "周一",
         "tuesday": "周二",

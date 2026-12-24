@@ -133,6 +133,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   old (`backup.warn_days`, 0 = never), and there is the metric
   `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
   [backing up and restoring](docs/backup.md).
+- (server, web) **Back up the server in the web UI** (#642), under *Admin →
+  Server status*: the server makes the encrypted file in the background, and a global
+  admin downloads it within 24 hours. It asks for the password of the account and a code of the second
+  factor, and no access token can do it. SQLite only. It does not replace a backup every night. See
+  [the guide](docs/backup.md#in-the-web-ui).
+- (server, web) **Restore a backup when you set up a new server** (#643): choose
+  *Restore a backup instead* in place of creating the first admin. It needs the secret from
+  `bootstrap.secret`, checks the whole file, and shows what is in it before it changes anything.
+  Then the server starts again with the data. SQLite only. See
+  [the guide](docs/backup.md#restore-in-the-web-ui).
 - (server) **Upgrade the server with one command** (#640), with Docker Compose or
   systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
   starts it, and goes back by itself when it does not start. `--dry-run` says
@@ -217,6 +227,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
+- (security, breaking for scripts) **An access token cannot change administrators any
+  more**: not make one, take the role away, delete one, set the password of one, or add or
+  remove an `admin:` permission of a global role that somebody has. The answer is 403, `session_required`. Ordinary users are managed with a
+  token as before. To make one or set the password in a script, use the new commands on the server,
+  `platypus-server user make-admin NAME` and `platypus-server user set-password NAME`, with
+  `--password-file`. See
+  [administrators from a script](docs/hardening.md#administrators-from-a-script).
+- (security) **A change to who is an administrator, or to the account of one, asks who you are again**: the
+  password of your account and, if you have one, a code of the second factor. So does a
+  backup in the web UI. A client that calls the API with a session gets 403,
+  `confirmation_required`, and sends `account_password` and `code`. See
+  [permissions](docs/permissions.md).
+- (users) A new user name cannot have line breaks or other control characters.
 - (files, agents, plugins) **Downloads are some eight times faster** where the network allows
   it, with a tenth of the agent's CPU time: 140 MiB/s through a server and an agent on
   one computer, 17 before. On 32-bit x86 it is 17, and 1.3 before. It needs a new agent and

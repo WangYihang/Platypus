@@ -11,6 +11,7 @@ const (
 	needAgentCert = "agent certificate" // no user gets in
 	needSignedIn  = "signed in"
 	needPerson    = "a person" // signed in, not with an access token
+	needFullAdmin = "a person who is an administrator"
 )
 
 // routeRules says what each route needs: a line for the need, then the
@@ -23,6 +24,7 @@ const routeRules = `
 nothing
 	GET /
 	GET /api/v1/agent/link
+	GET /api/v1/admin/backup/download/:key
 	POST /api/v1/agents/enroll
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
@@ -31,6 +33,12 @@ nothing
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
 	GET /api/v1/install/:token
+	DELETE /api/v1/setup/restore
+	GET /api/v1/setup/restore
+	POST /api/v1/setup/restore
+	POST /api/v1/setup/restore/confirm
+	PUT /api/v1/setup/restore/part
+	POST /api/v1/setup/restore/unlock
 	GET /api/v1/tunnels/:id/ws
 	GET /api/v1/version
 	GET /assets/*filepath
@@ -84,8 +92,13 @@ a person
 	POST /api/v1/account/second-factor/new
 	POST /api/v1/account/second-factor/recovery-codes
 	POST /api/v1/account/second-factor/remove
+a person who is an administrator
+	GET /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file
+	DELETE /api/v1/admin/backup/file
+	POST /api/v1/admin/backup/file/link
 a person admin:users
-	DELETE /api/v1/users/:id/second-factor
+	POST /api/v1/users/:id/second-factor/remove
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -561,6 +574,7 @@ func parseRules(t *testing.T, rules string) map[string]string {
 // routeBodies are the bodies of routes that refuse {} before they look at
 // the caller.
 var routeBodies = map[string]string{
+	"POST /api/v1/admin/backup/file/link":                                            `{"account_password":"` + accountPassword + `"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade":         `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,

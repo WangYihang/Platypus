@@ -2,6 +2,7 @@ package storage_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -185,5 +186,22 @@ func TestUserRepo_GetByUsername_NotFound(t *testing.T) {
 	}
 	if err != storage.ErrNotFound {
 		t.Fatalf("err = %v; want storage.ErrNotFound", err)
+	}
+}
+
+// A role that the user got in the meantime counts.
+func TestUserRepo_UpdatePasswordHashIf(t *testing.T) {
+	db := newTestDB(t)
+	u := seedUser(t, db, "alice", user.RoleAdmin)
+	refused := errors.New("refused")
+	err := db.Users().UpdatePasswordHashIf(t.Context(), u.ID, "new-hash", func(r *storage.Role) error {
+		if r.Slug == "admin" && len(r.Permissions) > 0 {
+			return refused
+		}
+		return nil
+	})
+	got, _ := db.Users().GetByID(t.Context(), u.ID)
+	if !errors.Is(err, refused) || got.PasswordHash != u.PasswordHash {
+		t.Errorf("%v, and the hash is %q", err, got.PasswordHash)
 	}
 }

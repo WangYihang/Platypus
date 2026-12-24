@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -33,8 +34,9 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	login := newLoginThrottle()
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
+		SetupLimiter: addressThrottle{newThrottle(setupRateConfig)}, FirstRefusal: FirstRefusal(),
 		Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
-		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)}, FirstRefusal: FirstRefusal(),
+		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
 	}
 	if verifier != nil {
 		deps.Hooks.UserChanged = verifier.InvalidateUser
@@ -43,9 +45,19 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
 }
 
+// PasswordThrottle limits the checks of the password of a signed-in user.
+func (h *AuthHandler) PasswordThrottle() operations.LoginThrottle { return h.deps.PasswordThrottle }
+
 // OnBootstrapped runs fn once bootstrap has created the first admin.
 func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
 	h.deps.Hooks.Bootstrapped = fn
+	h.ops = operations.New(h.deps)
+	return h
+}
+
+// WithRestores lets a new server take a backup instead of a first admin.
+func (h *AuthHandler) WithRestores(in *backup.Incoming) *AuthHandler {
+	h.deps.Restores = in
 	h.ops = operations.New(h.deps)
 	return h
 }
@@ -169,6 +181,7 @@ func (h *AuthHandler) PublicInfo(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body"
 // @Failure     401 {object} errorJSON "wrong secret"
 // @Failure     409 {object} errorJSON "there is a user already"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/auth/bootstrap [post]
 func (h *AuthHandler) Bootstrap(c *gin.Context) {
 	var req bootstrapRequest

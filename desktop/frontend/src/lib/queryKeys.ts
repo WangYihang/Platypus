@@ -4,6 +4,8 @@
 import type { ListProjectFindingsOpts } from "./api";
 
 export const qk = {
+    // --- Before anyone signed in ----------------------------------
+    authInfo: (url: string) => ["authInfo", url] as const,
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,
@@ -239,6 +241,7 @@ export const qk = {
     secondFactorCoverage: () => ["secondFactorCoverage"] as const,
     adminSettings: () => ["adminSettings"] as const,
     serverBackup: () => ["serverBackup"] as const,
+    serverBackupFile: () => ["serverBackupFile"] as const,
     newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,

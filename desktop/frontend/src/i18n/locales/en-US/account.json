@@ -311,7 +311,7 @@
         },
         "phone": {
             "title": "Authenticator app",
-            "note": "On since {{since}}. To change the phone, confirm with a code of the old one or a recovery code.",
+            "note": "On since {{since}}. To change the phone, confirm with your password and a code of the old one or a recovery code.",
             "change": "Change phone"
         },
         "codes": {

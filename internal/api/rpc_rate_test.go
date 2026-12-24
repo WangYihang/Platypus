@@ -69,3 +69,17 @@ func TestRPCThrottle_RetryAfter(t *testing.T) {
 		t.Error("a full bucket waits")
 	}
 }
+
+func TestFirstRefusalIsByKindAndNetwork(t *testing.T) {
+	first := FirstRefusal()
+	for i, c := range []struct {
+		kind, ip string
+		want     bool
+	}{
+		{"login", "2001:db8::1", true}, {"login", "2001:db8::2", false}, {"bootstrap", "2001:db8::2", true}, {"login", "192.0.2.1", true},
+	} {
+		if got := first(c.kind, c.ip); got != c.want {
+			t.Errorf("%d: %s from %s: %v", i, c.kind, c.ip, got)
+		}
+	}
+}

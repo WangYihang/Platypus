@@ -13,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -98,15 +99,18 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// SetupLimiter limits refused attempts to set the server up, by address.
+	// Nil disables it.
+	SetupLimiter Limiter
+	// FirstRefusal says whether an address was not refused in this way for a
+	// while. Only then a refusal that anybody can cause gets an activity row.
+	// Nil records all.
+	FirstRefusal func(kind, ip string) bool
 	// Codes keeps the codes that sign a command line in. Nil disables them.
 	Codes authn.Codes
 	// SecondFactorRequired says whether a user must have a second factor
 	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
 	SecondFactorRequired func(context.Context, *user.User) (bool, error)
-	// FirstRefusal says whether an address was not refused in this way for a
-	// while. Only then a refusal that anybody can cause gets an activity row.
-	// Nil records all.
-	FirstRefusal func(kind, ip string) bool
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -122,6 +126,12 @@ type Deps struct {
 	Settings *settings.Registry
 	// AgentLinks configures serving agent links.
 	AgentLinks AgentLinkDeps
+	// Backups makes backups of the server from the web UI. Nil makes those
+	// operations unavailable.
+	Backups *ServerBackups
+	// Restores takes a backup that a new server restores. Nil refuses those
+	// operations.
+	Restores *backup.Incoming
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -191,8 +201,9 @@ type Service struct {
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
 	codes            authn.Codes
-	firstRefusal     func(kind, ip string) bool
 	passwordThrottle LoginThrottle
+	setupLimiter     Limiter
+	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
@@ -202,6 +213,8 @@ type Service struct {
 	agentHostAllowed     func(string) bool
 	settings             *settings.Registry
 	agentLinks           AgentLinkDeps
+	backups              *ServerBackups
+	restores             *backup.Incoming
 	chain                []Interceptor
 	specs                []Spec
 	// now is the clock of certificate renewal and usage history.
@@ -517,8 +530,8 @@ type Service struct {
 	GetSecondFactor     *Op[AuthRequest, SecondFactorStatus]
 	NewSecondFactor     *Op[NewSecondFactorRequest, NewSecondFactor]
 	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
-	NewRecoveryCodes    *Op[SecondFactorCodeRequest, RecoveryCodes]
-	TurnOffSecondFactor *Op[SecondFactorCodeRequest, Done]
+	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
+	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
@@ -601,6 +614,19 @@ type Service struct {
 
 	// ops_server_backup.go.
 	GetServerBackup *Op[SettingsRequest, ServerBackup]
+
+	GetBackupJob       *Op[BackupJobRequest, BackupJob]
+	StartBackup        *Op[StartBackupRequest, BackupJob]
+	DeleteBackup       *Op[BackupJobRequest, Done]
+	LinkBackup         *Op[LinkBackupRequest, BackupLink]
+	OpenBackupDownload *Op[BackupDownloadRequest, BackupDownload]
+	// ops_restore.go.
+	StartRestore      *Op[StartRestoreRequest, RestoreKey]
+	GetRestore        *Op[RestoreRequest, backup.IncomingStatus]
+	UploadRestorePart *Op[RestorePartRequest, backup.IncomingStatus]
+	UnlockRestore     *Op[UnlockRestoreRequest, backup.IncomingStatus]
+	ConfirmRestore    *Op[RestoreRequest, backup.IncomingStatus]
+	CancelRestore     *Op[RestoreRequest, Done]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -620,11 +646,11 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, accessRecheck: d.AccessRecheck, firstRefusal: d.FirstRefusal,
+		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -679,6 +705,8 @@ func New(d Deps) *Service {
 	s.registerUsers()
 	s.registerRoles()
 	s.registerSessions()
+	s.registerServerBackups()
+	s.registerRestore()
 	s.registerTerminal()
 	s.registerTunnels()
 	s.registerRelay()

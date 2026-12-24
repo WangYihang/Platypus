@@ -10,6 +10,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -41,7 +42,7 @@ func newFixtureOn(t *testing.T, db *storage.DB) *fixture {
 	t.Helper()
 	ctx := context.Background()
 	mkUser := func(name string, role user.Role) *Caller {
-		u := &user.User{ID: "u-" + name, Username: name, PasswordHash: "x", Role: role, CreatedAt: time.Now().UTC()}
+		u := &user.User{ID: "u-" + name, Username: name, PasswordHash: storagetest.PasswordHash(), Role: role, CreatedAt: time.Now().UTC()}
 		if err := db.Users().Create(ctx, u); err != nil {
 			t.Fatal(err)
 		}

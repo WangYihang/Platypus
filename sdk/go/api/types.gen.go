@@ -971,8 +971,11 @@ type AuthGapView struct {
 }
 
 type AuthInfo struct {
-	AdminBootstrapped bool   `json:"admin_bootstrapped"`
-	Product           string `json:"product"`
+	AdminBootstrapped bool `json:"admin_bootstrapped"`
+	// CanRestore is true while the server takes a backup instead of a first
+	// administrator.
+	CanRestore bool   `json:"can_restore"`
+	Product    string `json:"product"`
 }
 
 type AuthLogin struct {
@@ -1210,6 +1213,16 @@ type BackupFile struct {
 	Size       int64  `json:"size"`
 }
 
+type BackupFileJSON struct {
+	Job *BackupJobJSON `json:"job"`
+	// KeepHours is how long the server keeps the file.
+	KeepHours int64 `json:"keep_hours"`
+	// MinPassword is how many characters the password of a backup needs.
+	MinPassword int64 `json:"min_password"`
+	// Supported is false with PostgreSQL, which pg_dump backs up.
+	Supported bool `json:"supported"`
+}
+
 type BackupFiles struct {
 	Check      BackupCheck   `json:"check"`
 	Cut        *InventoryCut `json:"cut,omitzero"`
@@ -1218,6 +1231,33 @@ type BackupFiles struct {
 }
 
 func (p *BackupFiles) nextCursor() string { return p.NextCursor }
+
+type BackupJobJSON struct {
+	// Bytes is the size of the file, once it is done.
+	Bytes int64 `json:"bytes"`
+	// EndedAt and ExpiresAt are null while it runs. The server forgets it at
+	// ExpiresAt.
+	EndedAt *string `json:"ended_at"`
+	// Error says why it failed; NoSpace that the disk was full.
+	Error     string  `json:"error,omitzero"`
+	ExpiresAt *string `json:"expires_at"`
+	NoSpace   bool    `json:"no_space"`
+	// Packed of Total bytes are in the file; 0 while the database is copied.
+	Packed     int64  `json:"packed"`
+	Recordings bool   `json:"recordings"`
+	StartedAt  string `json:"started_at"`
+	// One of: running, done, failed, interrupted
+	State string `json:"state"`
+	Total int64  `json:"total"`
+	// Username is who started it.
+	Username string `json:"username"`
+}
+
+type BackupLinkJSON struct {
+	// Path downloads the file, without a token, as long as the session that
+	// asked for it lasts and it is used every five minutes.
+	Path string `json:"path"`
+}
 
 type Body struct {
 	// Code says it for programs, and is stable.
@@ -1761,6 +1801,7 @@ const (
 	CodeNotConfigured             Code = "not_configured"               // The server is not set up for this.
 	CodeTimeout                   Code = "timeout"                      // No answer in time.
 	CodeSessionRequired           Code = "session_required"             // An access token cannot do this. Sign in with a password.
+	CodeConfirmationRequired      Code = "confirmation_required"        // The password of the account, or a code of its second factor, is missing or wrong (reason).
 	CodeChangedMeanwhile          Code = "changed_meanwhile"            // Somebody saved it after it was read (If-Match).
 	CodeAlreadyExists             Code = "already_exists"               // The name is taken.
 	CodeAlreadyRunning            Code = "already_running"              // Such a job is running already (active_job_id).
@@ -2098,7 +2139,11 @@ type CreateRoleRequest struct {
 }
 
 type CreateUserRequest struct {
-	Password string `json:"password"`
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code     *string `json:"code,omitzero"`
+	Password string  `json:"password"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []UserProjectRole `json:"projects,omitzero"`
@@ -4375,6 +4420,13 @@ type Line struct {
 	Text string `json:"text"`
 }
 
+type LinkBackupRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+}
+
 type ListActivitiesResponse struct {
 	Items      []ActivityView `json:"items"`
 	NextCursor string         `json:"next_cursor,omitzero"`
@@ -5373,6 +5425,13 @@ type ProjectSecretItem struct {
 	SecretID      string `json:"secret_id"`
 }
 
+type ProofBody struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+}
+
 type PublisherRefusedJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -5838,6 +5897,35 @@ type Restarts struct {
 	SeenAtUnix int64 `json:"seen_at_unix"`
 }
 
+type RestoreAboutJSON struct {
+	At string `json:"at"`
+	// Hosts and Users are 0 until the state is ready.
+	Hosts   int64  `json:"hosts"`
+	Users   int64  `json:"users"`
+	Version string `json:"version"`
+}
+
+type RestoreJSON struct {
+	// About is null until the password was right.
+	About *RestoreAboutJSON `json:"about"`
+	Error string            `json:"error,omitzero"`
+	// Problem says what is wrong. After wrong_password the state stays, and
+	// another password can be tried.
+	// One of: wrong_password, not_a_backup, damaged, newer_version, other_key, no_keys, postgres, no_accounts, no_space, failed
+	Problem  string `json:"problem,omitzero"`
+	Received int64  `json:"received"`
+	Size     int64  `json:"size"`
+	// One of: uploading, checking, ready, restoring, failed
+	State string `json:"state"`
+}
+
+type RestoreKeyJSON struct {
+	// Key goes with every other request about this upload, as the bearer token.
+	Key string `json:"key"`
+	// PartSize is how much of the file goes into one request.
+	PartSize int64 `json:"part_size"`
+}
+
 type ResumableJobResponse struct {
 	AgentID      string            `json:"agent_id"`
 	CreatedAtMs  int64             `json:"created_at_ms"`
@@ -6206,11 +6294,6 @@ type ScriptsPage struct {
 
 func (p *ScriptsPage) nextCursor() string { return p.NextCursor }
 
-type SecondFactorCodeRequest struct {
-	// Code of the app, or a recovery code.
-	Code string `json:"code"`
-}
-
 type SecondFactorCount struct {
 	Users int64 `json:"users"`
 	// Without have no second factor.
@@ -6410,13 +6493,13 @@ type SetInventoryPolicyRequest struct {
 }
 
 type SetSecondFactorRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
 	// Code is what the new app shows.
 	Code string `json:"code"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode *string `json:"current_code,omitzero"`
-	// Password is needed for the first app.
-	Password *string `json:"password,omitzero"`
-	Secret   string  `json:"secret"`
+	Secret      string  `json:"secret"`
 }
 
 type SettingDescriptor struct {
@@ -6468,6 +6551,22 @@ type SshauditWarning struct {
 	Line    int64  `json:"line,omitzero"`
 	Message string `json:"message"`
 	Path    string `json:"path,omitzero"`
+}
+
+type StartBackupRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code *string `json:"code,omitzero"`
+	// Password encrypts the backup. The server does not keep it.
+	Password   string `json:"password"`
+	Recordings *bool  `json:"recordings,omitzero"`
+}
+
+type StartRestoreRequest struct {
+	Secret string `json:"secret"`
+	// Size of the file in bytes.
+	Size int64 `json:"size"`
 }
 
 type StartResumableJobRequest struct {
@@ -6931,6 +7030,11 @@ type UninstallRequest struct {
 	PurgeState *bool `json:"purge_state,omitzero"`
 }
 
+type UnlockRestoreRequest struct {
+	// Password of the backup, empty for one without.
+	Password string `json:"password"`
+}
+
 type Unread struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
@@ -6958,6 +7062,10 @@ type UpdateRecordingRequest struct {
 }
 
 type UpdateRoleRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code        *string `json:"code,omitzero"`
 	Description *string `json:"description,omitzero"`
 	IsGlobal    *bool   `json:"is_global,omitzero"`
 	IsProject   *bool   `json:"is_project,omitzero"`
@@ -6969,6 +7077,10 @@ type UpdateRoleRequest struct {
 }
 
 type UpdateUserRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
+	// Code of the caller's second factor, or a recovery code, if they have one.
+	Code     *string `json:"code,omitzero"`
 	Password *string `json:"password,omitzero"`
 	Role     *string `json:"role,omitzero"`
 }
