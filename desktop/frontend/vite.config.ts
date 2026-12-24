@@ -30,11 +30,11 @@ export default defineConfig(({ mode }) => {
             // may do anything when it is imported: the build drops one nothing is used of.
             rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\/src\/lib\/api\//, sideEffects: false }] } },
         },
-        // Build-time globals consumed by the status bar. Set GIT_COMMIT in
-        // CI (or in the environment) to get a real short hash; falls back
-        // to "dev" for local unreleased builds.
+        // The version of the desktop app, from .github/workflows/desktop.yaml. What a server
+        // carries has the version of the server.
         define: {
-            __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? "dev"),
+            __APP_VERSION__: JSON.stringify(process.env.REF_NAME ?? "dev"),
+            // Shown in Admin → Server; set in CI.
             __APP_COMMIT__: JSON.stringify(process.env.GIT_COMMIT ?? "dev"),
         },
     };

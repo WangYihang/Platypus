@@ -1,5 +1,6 @@
 {
     "title": "帮助",
+    "of": "{{version}} 版本的文档",
     "guides": "文档",
     "search": "搜索文档",
     "noMatch": "没有文档包含这些词。",

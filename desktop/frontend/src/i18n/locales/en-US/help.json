@@ -1,5 +1,6 @@
 {
     "title": "Help",
+    "of": "The guides of version {{version}}",
     "guides": "Guides",
     "search": "Search the guides",
     "noMatch": "No guide has these words.",

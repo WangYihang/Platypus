@@ -50,6 +50,15 @@ it("opens a guide at the section, with a link to the newest text and the files o
     expect(screen.getByRole("link", { name: "the file" })).toHaveAttribute("href", "https://github.com/WangYihang/Platypus/blob/v2.2.0/docs/x.md");
 });
 
+it("names the version of the desktop app there, not that of the server", async () => {
+    vi.stubGlobal("runtime", { BrowserOpenURL: vi.fn() });
+    open("/help");
+    expect(screen.getByText("The guides of version v9.9.9")).toBeInTheDocument();
+    vi.unstubAllGlobals();
+    open("/help");
+    expect(await screen.findByText("The guides of version v2.2.0")).toBeInTheDocument();
+});
+
 it("copies code", async () => {
     const user = userEvent.setup();
     open("/help/alerts");

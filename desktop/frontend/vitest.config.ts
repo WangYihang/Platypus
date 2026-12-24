@@ -61,7 +61,7 @@ export default defineConfig({
     // they touch StatusBar (or any component that reads them).
     // Lives at the top level — `test.define` is silently ignored.
     define: {
-        __APP_VERSION__: JSON.stringify("test"),
+        __APP_VERSION__: JSON.stringify("v9.9.9"),
         __APP_COMMIT__: JSON.stringify("test"),
     },
 });

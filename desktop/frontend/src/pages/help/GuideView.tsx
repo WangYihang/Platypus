@@ -1,14 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 import type { Guide, Pictures } from "../../../vite/guides/types";
 import GuideText from "./GuideText";
+import { useGuidesVersion } from "./useGuidesVersion";
 import { Alert } from "@/components/ui/alert";
-import { getServerInfo } from "@/lib/api";
 import { newestGuideURL } from "@/lib/guideLinks";
 import { usePageTitle } from "@/lib/pageTitle";
-import { qk } from "@/lib/queryKeys";
 import { useLanguage, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -19,8 +17,7 @@ export default function GuideView({ guide, pictures }: { guide: Guide; pictures:
     const heading = usePageTitle();
     const top = useRef<HTMLElement>(null);
     const { hash, key } = useLocation();
-    const { data } = useQuery({ queryKey: qk.serverInfo(), queryFn: getServerInfo, staleTime: Infinity });
-    const release = data && !data.version.includes("-dev") ? data.version : undefined;
+    const release = useGuidesVersion();
     // key: a click on the link of the section that is open already.
     useLayoutEffect(() => {
         const section = hash && document.getElementById(decodeURIComponent(hash.slice(1)));

@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import type { GuideGroup, Pictures } from "../../../vite/guides/types";
 import { Contents, Results } from "./Contents";
 import GuideView from "./GuideView";
+import { useGuidesVersion } from "./useGuidesVersion";
 import "./help.css";
 import Disclosure from "@/components/Disclosure";
 import { lazyPart } from "@/components/lazyPart";
@@ -41,13 +42,14 @@ export default function HelpPage() {
 export function Help({ groups, pictures }: Guides) {
     const t = useT();
     const slug = useParams()["*"];
+    const version = useGuidesVersion();
     const [query, setQuery] = useState("");
     const guide = groups.flatMap((g) => g.guides).find((g) => g.slug === slug);
     const search = <Toolbar search={{ value: query, onChange: setQuery, placeholder: t("help:search") }} />;
     const results = query.trim() && <Results groups={groups} query={query} />;
     if (!slug) {
         return (
-            <PageShell title={t("help:title")}>
+            <PageShell title={t("help:title")} subtitle={version && t("help:of", { version })}>
                 {search}
                 {results || <Contents groups={groups} className="guide-list" />}
             </PageShell>
