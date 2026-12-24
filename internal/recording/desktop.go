@@ -105,8 +105,10 @@ func (s *DesktopSession) finish(failure string) {
 	}
 	s.parts.Wait()
 	s.upload() // who sees the row as finished can play it
-	if failure == "" {
-		failure = whatIsMissing(stats, err)
+	if missing := whatIsMissing(stats, err); failure == "" {
+		failure = missing
+	} else if missing != "" {
+		failure += "; " + missing
 	}
 	status := storage.RecordingStatusCompleted
 	if failure != "" {
@@ -170,17 +172,15 @@ func (m *Manager) recoverDesktop(id string) (uploaded int, err error) {
 	return uploaded, os.Remove(dir)
 }
 
-// filesOf are the parts of a desktop in the store with an ending, in order.
-func (m *Manager) filesOf(ctx context.Context, rec *storage.TerminalRecording, ending string) ([]objstore.Info, error) {
+// filesOf are the parts of a desktop in the store, in order.
+func (m *Manager) filesOf(ctx context.Context, rec *storage.TerminalRecording) ([]objstore.Info, error) {
 	key, err := m.Key(rec)
 	if err != nil {
 		return nil, err
 	}
 	var files []objstore.Info
 	err = m.objects.List(ctx, key+"/", func(info objstore.Info) error {
-		if strings.HasSuffix(info.Key, ending) {
-			files = append(files, info)
-		}
+		files = append(files, info)
 		return nil
 	})
 	return files, err
@@ -188,9 +188,20 @@ func (m *Manager) filesOf(ctx context.Context, rec *storage.TerminalRecording, e
 
 // openParts reads the parts with an ending as one file.
 func (m *Manager) openParts(ctx context.Context, rec *storage.TerminalRecording, ending string) (*Joined, error) {
-	files, err := m.filesOf(ctx, rec, ending)
+	all, err := m.filesOf(ctx, rec)
 	if err != nil {
 		return nil, err
+	}
+	var files []objstore.Info
+	var stored int64
+	for _, file := range all {
+		stored += file.Size
+		if strings.HasSuffix(file.Key, ending) {
+			files = append(files, file)
+		}
+	}
+	if stored < rec.SizeBytes { // nothing else tells that the last parts are missing
+		return nil, fmt.Errorf("%d of %d bytes are in the store: %w", stored, rec.SizeBytes, objstore.ErrNotExist)
 	}
 	if len(files) == 0 {
 		return nil, fmt.Errorf("no parts: %w", objstore.ErrNotExist)

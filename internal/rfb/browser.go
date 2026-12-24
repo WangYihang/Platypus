@@ -115,6 +115,9 @@ func (s *Session) checkBrowser(msg []byte) ([]byte, error) {
 		if !s.clipboard.Load() {
 			return nil, nil
 		}
+		if providesMore(msg) {
+			return nil, broken("the browser sent something else than text for the clipboard")
+		}
 	case msgQEMU:
 		if msg[1] != 0 || !s.qemuKeys.Load() {
 			return nil, broken("the browser sent keys that the desktop does not know")

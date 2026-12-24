@@ -22,7 +22,9 @@ type Recorder interface {
 	EndUpdate(full bool)
 	// WantsFull says whether to ask the desktop for a full picture now.
 	WantsFull() bool
-	Key(down bool, keysym uint32, text string)
+	// Key has the scancode too if the browser sent one, else 0: a desktop may go
+	// by it, whatever the keysym says.
+	Key(down bool, keysym, scancode uint32, text string)
 	Pointer(x, y, buttons int)
 	Paste(text []byte)
 }

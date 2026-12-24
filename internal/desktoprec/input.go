@@ -14,8 +14,8 @@ import (
 // The kinds of an event, a line [ms, who, kind, ...]. who is 0, the user who
 // opened the desktop: a shared one would have more.
 const (
-	inputDown    = "down"    // keysym, and the text of the key if it is known
-	inputUp      = "up"      // keysym
+	inputDown    = "down"    // keysym, the text of the key or "", and the scancode if there is one
+	inputUp      = "up"      // keysym, and the scancode if there is one
 	inputMove    = "move"    // x, y
 	inputButtons = "buttons" // x, y, and the buttons that are down, as bits
 	inputPaste   = "paste"   // the text, or {bytes, sha256} of a long one
@@ -97,15 +97,18 @@ func (i *input) rest() {
 	i.line(ms, inputMove, i.at[0], i.at[1])
 }
 
-func (i *input) key(ms int64, down bool, keysym uint32, text string) {
-	switch {
-	case !down:
-		i.event(ms, inputUp, keysym)
-	case text == "":
-		i.event(ms, inputDown, keysym)
-	default:
-		i.event(ms, inputDown, keysym, text)
+func (i *input) key(ms int64, down bool, keysym, scancode uint32, text string) {
+	kind, v := inputUp, []any{keysym}
+	if down {
+		kind = inputDown
+		if text != "" || scancode != 0 {
+			v = append(v, text)
+		}
 	}
+	if scancode != 0 {
+		v = append(v, scancode)
+	}
+	i.event(ms, kind, v...)
 }
 
 // pointer keeps every change of the buttons, and ten moves a second.

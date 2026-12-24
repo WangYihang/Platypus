@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func be16(n ...int) (out []byte) {
@@ -145,6 +146,36 @@ func TestHandshake(t *testing.T) {
 	}
 }
 
+// Nobody types the password: that ends too, also once the desktop has hung up.
+func TestHandshakeEndsWithoutAnswer(t *testing.T) {
+	wait := signInWait
+	signInWait = 50 * time.Millisecond
+	t.Cleanup(func() { signInWait = wait })
+	v38 := []byte("RFB 003.008\n")
+	d, dHere := net.Pipe()
+	b, bHere := net.Pipe()
+	t.Cleanup(func() { _, _, _, _ = d.Close(), dHere.Close(), b.Close(), bHere.Close() })
+	go play(t, "desktop", d, []step{{send: v38, want: v38}, {send: []byte{1, 2}, want: []byte{2}}, {send: make([]byte, 16)}})
+	go func() {
+		_, _ = b.Write(append(slices.Clone(v38), 2))
+	}()
+	go func() { _, _ = io.Copy(io.Discard, b) }()
+	done := make(chan error, 1)
+	go func() {
+		_, err := NewSession(bHere, dHere, false).Handshake()
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		var bad *Error
+		if !errors.As(err, &bad) || !strings.Contains(err.Error(), "nobody signed in") {
+			t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it waits for the browser")
+	}
+}
+
 // buffers is a side that sends in and keeps what it gets.
 type buffers struct {
 	in  io.Reader
@@ -263,6 +294,7 @@ func TestBrowserMessages(t *testing.T) {
 		"unknown message":   {252},
 		"other pixels":      otherFormat,
 		"huge clipboard":    append([]byte{msgCutText, 0, 0, 0}, be32(MaxClipboard+1)...),
+		"HTML to paste":     slices.Concat([]byte{msgCutText, 0, 0, 0}, be32(-4), be32(cutProvide|cutText|4)),
 		"many encodings":    {msgEncodings, 0, 0xff, 0xff},
 		"QEMU not offered":  append([]byte{msgQEMU, 0}, make([]byte, 10)...),
 		"mouse not offered": {msgPointer, 0x81, 0, 0, 0, 0, 0},

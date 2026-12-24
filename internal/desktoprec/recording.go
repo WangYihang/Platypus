@@ -74,8 +74,8 @@ func (r *Recording) EndUpdate(full bool) { r.pictures.endUpdate(full) }
 func (r *Recording) WantsFull() bool { return r.pictures.wantsFull(r.ms()) }
 
 // Key implements rfb.Recorder.
-func (r *Recording) Key(down bool, keysym uint32, text string) {
-	r.input.key(r.ms(), down, keysym, text)
+func (r *Recording) Key(down bool, keysym, scancode uint32, text string) {
+	r.input.key(r.ms(), down, keysym, scancode, text)
 }
 
 // Pointer implements rfb.Recorder.

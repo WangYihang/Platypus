@@ -55,7 +55,7 @@ func testDesktopRecording(t *testing.T, objects objstore.Store) {
 		s.Picture([]byte("picture"))
 		s.EndUpdate(true)
 		s.Pointer(1, 2, 1)
-		s.Key(true, 'x', "x")
+		s.Key(true, 'x', 0, "x")
 		return s
 	}
 	s := begin()
@@ -127,6 +127,67 @@ func testDesktopRecording(t *testing.T, objects objstore.Store) {
 	if err != nil {
 		t.Error(err)
 	}
+}
+
+// The end of the input is not in the store: nobody is to take the rest for all of it.
+func TestDesktopRecordingWithoutItsEnd(t *testing.T) {
+	ctx := context.Background()
+	db := seedProject(t)
+	objects, err := objstore.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewWithStore(db, objects, "recordings/", t.TempDir(), true)
+	s, err := m.BeginDesktop(ctx, BeginInput{ProjectID: "p1", HostID: "h1", UserID: "u1", Shell: "vnc:5900", Cols: 8, Rows: 6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 70 { // more than a part
+		s.Paste([]byte(strings.Repeat("x", 64<<10)))
+	}
+	s.Key(true, 'z', 0, "z")
+	s.Finish("")
+	m.Wait(ctx)
+	rec, err := db.TerminalRecordings().Get(ctx, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, must(m.OpenDesktopInput(ctx, rec)), nil); !strings.Contains(got, `"z"`) {
+		t.Fatal("the key is missing already")
+	}
+	if err := objects.Delete(ctx, "recordings/"+s.ID+"/000002.input"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.OpenDesktopInput(ctx, rec); !errors.Is(err, objstore.ErrNotExist) {
+		t.Errorf("given out without its end: %v", err)
+	}
+}
+
+// Why the desktop ended does not hide that something is missing.
+func TestDesktopRecordingSaysWhatIsMissing(t *testing.T) {
+	ctx := context.Background()
+	db := seedProject(t)
+	m := New(db, t.TempDir(), true)
+	s, err := m.BeginDesktop(ctx, BeginInput{ProjectID: "p1", HostID: "h1", UserID: "u1", Shell: "vnc:5900", Cols: 8, Rows: 6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(s.dir, "index")); err != nil { // so that its end fails
+		t.Fatal(err)
+	}
+	s.Finish("the desktop broke")
+	m.Wait(ctx)
+	rec, err := db.TerminalRecordings().Get(ctx, s.ID)
+	if err != nil || !strings.Contains(rec.ErrorMessage, "the desktop broke; the end could not be written") {
+		t.Errorf("%+v, %v", rec, err)
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
 }
 
 func TestJoined(t *testing.T) {

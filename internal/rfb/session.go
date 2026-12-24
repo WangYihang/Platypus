@@ -11,8 +11,8 @@ import (
 // helloWait is how long a desktop may take to say that it is one.
 const helloWait = 10 * time.Second
 
-// signInWait is how long a user may take to type the password.
-const signInWait = 3 * time.Minute
+// signInWait is how long a user may take to type the password. A variable for tests.
+var signInWait = 3 * time.Minute
 
 // Session is one browser at one desktop. Call Handshake, then Run.
 type Session struct {

@@ -34,8 +34,8 @@ func (k *kept) WantsFull() bool     { return k.wants }
 func (k *kept) add(format string, v ...any) {
 	k.events = append(k.events, fmt.Sprintf(format, v...))
 }
-func (k *kept) Key(down bool, keysym uint32, text string) {
-	k.add("key %v %#x %q", down, keysym, text)
+func (k *kept) Key(down bool, keysym, scancode uint32, text string) {
+	k.add("key %v %#x %#x %q", down, keysym, scancode, text)
 }
 func (k *kept) Pointer(x, y, buttons int) { k.add("pointer %d %d %#b", x, y, buttons) }
 func (k *kept) Paste(text []byte)         { k.add("paste %q", text) }
@@ -213,7 +213,7 @@ func TestRecordedInput(t *testing.T) {
 	msgs := slices.Concat(
 		[]byte{msgKey, 1, 0, 0}, be32('A'),
 		[]byte{msgKey, 0, 0, 0}, be32('A'),
-		[]byte{msgQEMU, 0, 0, 1}, be32(0x01004f60), be32(0),
+		[]byte{msgQEMU, 0, 0, 1}, be32(0x01004f60), be32(0x30),
 		[]byte{msgKey, 1, 0, 0}, be32(0xffe3), // Control
 		[]byte{msgKey, 1, 0, 0}, be32(0xff0d),
 		[]byte{msgPointer, 1}, be16(10, 20),
@@ -226,7 +226,7 @@ func TestRecordedInput(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{
-		`key true 0x41 "A"`, `key false 0x41 "A"`, `key true 0x1004f60 "你"`, `key true 0xffe3 ""`, `key true 0xff0d "\n"`,
+		`key true 0x41 0x0 "A"`, `key false 0x41 0x0 "A"`, `key true 0x1004f60 0x30 "你"`, `key true 0xffe3 0x0 ""`, `key true 0xff0d 0x0 "\n"`,
 		`pointer 10 20 0b1`, `pointer 10 21 0b10000000`, `paste "aé"`, `paste "你好"`,
 	}
 	if !slices.Equal(k.events, want) {

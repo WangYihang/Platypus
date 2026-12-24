@@ -465,7 +465,7 @@ func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording
 	if !strings.HasSuffix(rec.FilePath, "/") {
 		return m.objects.Delete(ctx, key)
 	}
-	files, err := m.filesOf(ctx, rec, "")
+	files, err := m.filesOf(ctx, rec)
 	for _, file := range files {
 		err = errors.Join(err, m.objects.Delete(ctx, file.Key))
 	}

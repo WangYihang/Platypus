@@ -265,7 +265,7 @@ doubled the data from xrdp. So it is only the second choice for Windows.
 One line of JSON for each event, in a file beside the pictures, by the same clock:
 
 ```
-[5235, 0, "down", "0x78", "x"]        ms, who, kind, key, text if it is known
+[5235, 0, "down", 120, "x", 45]       ms, who, kind, key, text if it is known, scancode if sent
 [3757, 0, "buttons", 200, 48, 1]      place and which buttons are down
 ```
 

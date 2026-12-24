@@ -251,6 +251,28 @@ func TestFullDisk(t *testing.T) {
 	}
 }
 
+// An update that does not end is not written without a limit, and what comes
+// after it is recorded.
+func TestEndlessUpdate(t *testing.T) {
+	p, dir := newPictures(t)
+	p.update(0, true, "F1 ")
+	must(t, p.endBlock())
+	p.beginUpdate(1_000, []byte("S"))
+	for msg := make([]byte, 16<<20); p.keep && p.size <= 2*maxUpdate; {
+		p.add(msg)
+	}
+	p.endUpdate(true)
+	if p.size > maxUpdate+16<<20 || !p.wantsFull(6_000) {
+		t.Fatalf("%d bytes of one update were taken", p.size)
+	}
+	p.update(6_001, true, "F2 ")
+	must(t, p.close(7_000))
+	blocks, heads := contents(t, dir)
+	if want := []string{"SF1 ", "SF2 "}; !slices.Equal(blocks, want) || heads[1].kind&kindGap == 0 {
+		t.Errorf("%d blocks: %+v", len(blocks), heads)
+	}
+}
+
 func TestInput(t *testing.T) {
 	small(t)
 	dir := t.TempDir()
@@ -259,9 +281,11 @@ func TestInput(t *testing.T) {
 	i.pointer(5, 1, 1, 0)
 	i.pointer(20, 2, 2, 0) // too soon
 	i.pointer(30, 3, 3, 0) // but this is where it stays
-	i.key(400, true, 'x', "x")
-	i.key(410, false, 'x', "x")
-	i.key(420, true, 0xffe3, "")
+	i.key(400, true, 'x', 0, "x")
+	i.key(410, false, 'x', 0, "x")
+	i.key(420, true, 0xffe3, 0, "")
+	i.key(430, true, 0, 0x30, "")
+	i.key(440, false, 'x', 0x30, "x")
 	i.pointer(500, 4, 4, 1)
 	i.pointer(510, 4, 4, 0)
 	i.flush() // ends a part
@@ -280,7 +304,7 @@ func TestInput(t *testing.T) {
 [800,0,"move",5,5]
 `
 	keys := []string{
-		`[400,0,"down",120,"x"]`, `[410,0,"up",120]`, `[420,0,"down",65507]`, `[600,0,"paste","move \"quoted\"\n你"]`,
+		`[400,0,"down",120,"x"]`, `[410,0,"up",120]`, `[420,0,"down",65507]`, `[430,0,"down",0,"",48]`, `[440,0,"up",120,48]`, `[600,0,"paste","move \"quoted\"\n你"]`,
 		`[700,0,"paste",{"bytes":65537,"sha256":"`,
 	}
 	for _, want := range append(strings.Split(strings.TrimSpace(pointer), "\n"), keys...) {

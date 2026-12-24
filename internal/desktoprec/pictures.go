@@ -29,6 +29,10 @@ const (
 	sparseEvery = 5_000
 	reserve     = 10 * hourly / 3600
 
+	// maxUpdate is more than the largest screen needs. An update that does not end
+	// would pass the limit above, and what a head of a block can say.
+	maxUpdate = 256 << 20
+
 	// window is how far back zstd looks: a screen of 1920x1080 is 6 MB. It is
 	// most of the memory of a recording.
 	window = 8 << 20
@@ -119,10 +123,16 @@ func (p *pictures) add(msg []byte) {
 	if !p.keep {
 		return
 	}
-	if err := p.write(msg); err != nil {
+	err := errEndless
+	if p.size <= maxUpdate {
+		err = p.write(msg)
+	}
+	if err != nil {
 		p.lose(err)
 	}
 }
+
+var errEndless = errors.New("the desktop sent an update that is too large")
 
 func (p *pictures) write(msg []byte) error {
 	if p.open && p.candidate && p.sizeMsg != nil {

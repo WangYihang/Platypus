@@ -36,12 +36,30 @@ func (s Screen) check() error {
 // Handshake signs the browser in at the desktop. To the browser it always
 // speaks version 3.8; the desktop may be older. The password is typed in the browser:
 // what passes here is the answer to a challenge.
+//
+// An error leaves the browser's side being read, as Run does.
 func (s *Session) Handshake() (Screen, error) {
+	done := make(chan struct{})
+	var got Screen
+	var gotErr error
+	go func() {
+		defer close(done)
+		got, gotErr = s.handshake()
+	}()
+	select {
+	case <-done:
+		return got, gotErr
+	case <-time.After(signInWait):
+		_ = s.desktop.Close()
+		return Screen{}, broken("nobody signed in within %s", signInWait)
+	}
+}
+
+func (s *Session) handshake() (Screen, error) {
 	d, b := &wire{ReadWriter: s.desktop}, &wire{ReadWriter: s.browser}
 	silent := time.AfterFunc(helloWait, func() { _ = s.desktop.Close() })
 	version, err := desktopVersion(d)
-	silent.Reset(signInWait)
-	defer silent.Stop()
+	silent.Stop()
 	if err != nil {
 		return Screen{}, err
 	}
