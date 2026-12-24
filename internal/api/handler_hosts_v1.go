@@ -27,6 +27,8 @@ type HostsHandler struct {
 	hostJobs HostJobCanceller
 	settings *settings.Registry
 	dist     *core.Distributor
+	// rbac is that of the routes, set when they are registered.
+	rbac *RBAC
 	// ops serves the routes migrated to the operation layer.
 	ops *operations.Service
 }
@@ -44,7 +46,12 @@ func NewHostsHandler(db *storage.DB) *HostsHandler {
 
 // buildOps rebuilds the operation layer after a dependency changes.
 func (h *HostsHandler) buildOps() {
-	h.ops = operations.New(operations.Deps{DB: h.db, Links: h.svc, HostJobs: h.hostJobs, Settings: h.settings, Distributor: h.dist})
+	deps := operations.Deps{DB: h.db, Links: h.svc}
+	if h.rbac != nil {
+		deps = h.rbac.deps(h.svc)
+	}
+	deps.HostJobs, deps.Settings, deps.Distributor = h.hostJobs, h.settings, h.dist
+	h.ops = operations.New(deps)
 }
 
 // WithAgentLinks attaches the live-link registry so GetSysInfo can
@@ -974,6 +981,8 @@ func (h *HostsHandler) Remove(c *gin.Context) {
 // RegisterV1HostsRoutes mounts the hosts of a project. The routes only
 // authenticate, their operations decide.
 func RegisterV1HostsRoutes(engine *gin.Engine, h *HostsHandler, rbac *RBAC) {
+	h.rbac = rbac
+	h.buildOps()
 	hosts := engine.Group("/api/v1/projects/:pid/hosts")
 	hosts.Use(rbac.RequireAuth())
 	{

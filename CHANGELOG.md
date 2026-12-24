@@ -315,6 +315,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   transfers.
 - (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
   and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
+- (api) The limit of 10 requests a second (30 at once) for each user or token now also counts
+  refreshes, exports and reports of a host and runs of inspections, as the API's description
+  says.
 - (agents, api) **A command with much output** no longer ends in an error of the
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more

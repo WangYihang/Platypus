@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io/fs"
 	"strconv"
 	"strings"
 	"time"
@@ -10,8 +11,10 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
@@ -30,6 +33,9 @@ type RBAC struct {
 	rpcThrottle *rpcThrottle
 	// accessRecheck is operations.Deps.AccessRecheck.
 	accessRecheck time.Duration
+	// settings and included: see WithServer.
+	settings *settings.Registry
+	included func(pluginID string) string
 }
 
 // NewRBAC wires the middleware: the opaque-token verifier for
@@ -38,6 +44,24 @@ type RBAC struct {
 // bearer whose prefix doesn't match a registered optoken kind.
 func NewRBAC(db *storage.DB, verifier *TokenVerifier) *RBAC {
 	return &RBAC{storage: db, verifier: verifier}
+}
+
+// WithServer adds what the operations of all routes have to know of the server:
+// its settings, and the plugins that come with it.
+func (r *RBAC) WithServer(reg *settings.Registry, systemBundle fs.FS) *RBAC {
+	r.settings, r.included = reg, includedVersion(systemBundle)
+	return r
+}
+
+// deps is what the operations of a group of routes start from. The one place
+// that sets these fields, as an operation without one of them does less and
+// says nothing.
+func (r *RBAC) deps(links *core.AgentLinkService) operations.Deps {
+	return operations.Deps{
+		DB: r.storage, Links: links, Limiter: r.RPCThrottle(), Settings: r.settings,
+		Marketplace: marketplaceCache(r.storage), Included: r.included,
+		Refresh: refreshPrincipal(r.verifier), AccessRecheck: r.accessRecheck,
+	}
 }
 
 // AccessClaims is the user and role of the request, for handlers that do not

@@ -99,10 +99,9 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 	if h.systemBundle != nil {
 		h.tasks.SystemKey, _ = fs.ReadFile(h.systemBundle, "publisher.pub")
 	}
-	h.ops = operations.New(operations.Deps{
-		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage), BulkTasks: h.tasks,
-		Included: includedVersion(h.systemBundle),
-	})
+	deps := rbac.deps(h.svc)
+	deps.BulkTasks = h.tasks
+	h.ops = operations.New(deps)
 	admin := engine.Group("/api/v1/projects/:pid/agents")
 	admin.Use(rbac.RequireAuth())
 	{

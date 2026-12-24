@@ -46,8 +46,10 @@ func AlertsNotifier(hub NotifyPublisher) func(projectID string) {
 
 // RegisterV1AlertRoutes mounts the alerts and alert rules. The
 // routes only authenticate; the operations authorize.
-func RegisterV1AlertRoutes(engine *gin.Engine, db *storage.DB, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
-	ops := operations.New(operations.Deps{DB: db, Channels: channels, Hooks: operations.Hooks{AlertsChanged: changed}})
+func RegisterV1AlertRoutes(engine *gin.Engine, rbac *RBAC, changed func(projectID string), channels *alerts.Channels) {
+	deps := rbac.deps(nil)
+	deps.Channels, deps.Hooks.AlertsChanged = channels, changed
+	ops := operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/alerts", listAlerts(ops))
 	g.GET("/alerts/summary", alertsSummary(ops))

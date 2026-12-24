@@ -366,7 +366,9 @@ func (h *ResumableJobsHandler) DeleteSchedule(c *gin.Context) {
 // jobs and schedules, rpc:invoke to start, cancel and schedule them)
 // and draw a start from the caller's RPC budget.
 func RegisterV1ResumableJobRoutes(engine *gin.Engine, h *ResumableJobsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{DB: h.db, Limiter: rbac.RPCThrottle(), Resumable: h.runner})
+	deps := rbac.deps(nil)
+	deps.Resumable = h.runner
+	h.ops = operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid")
 	g.Use(rbac.RequireAuth())
 	g.GET("/resumable-jobs", h.ListJobs)

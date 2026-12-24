@@ -1,19 +1,15 @@
 package api
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 
-	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -172,31 +168,5 @@ func TestTerminalV2_KeysTypedAgain(t *testing.T) {
 		if strings.Contains(text, password) {
 			t.Errorf("the %s has the password: %s", what, text)
 		}
-	}
-}
-
-// lockedBuffer is a buffer for a log that is still written to.
-type lockedBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
-
-func (l *lockedBuffer) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.b.Write(p)
-}
-
-// captureLog returns what the server logs from now on, debug lines too.
-func captureLog(t *testing.T) func() string {
-	t.Helper()
-	var b lockedBuffer
-	before := log.L
-	log.L = slog.New(slog.NewTextHandler(&b, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	t.Cleanup(func() { log.L = before })
-	return func() string {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		return b.b.String()
 	}
 }

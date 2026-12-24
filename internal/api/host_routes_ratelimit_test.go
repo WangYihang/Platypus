@@ -46,6 +46,7 @@ func TestRESTRateLimit_AfterAuthorizationAndOnce(t *testing.T) {
 		{role: "operator", method: "DELETE", path: agent + "/fs/remove?path=/tmp/x", status: 404},
 		{role: "operator", method: "POST", path: agent + "/fs/mkdir?path=/tmp/x", status: 429, want: limited},
 		{role: "operator", method: "POST", path: bulk + "/exec", body: fmt.Sprintf(`{"agent_ids":[%q],"command":"id"}`, e.fixture.AgentID), status: 429, want: limited},
+		{role: "operator", method: "POST", path: "/api/v1/projects/" + pid + "/hosts/" + e.hostID + "/env/refresh", status: 429, want: limited},
 	})
 
 	// Out of budget, a refused call is still refused for its reason.

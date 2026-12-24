@@ -135,7 +135,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false, and
 // what the page that connects AI agents asks for.
-func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, systemBundle fs.FS, rbac *api.RBAC) {
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
@@ -148,7 +148,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 	api.RegisterMCPInfoRoute(rest, rbac, offer)
 	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, links, rbac, reg, systemBundle, opts)
+		api.RegisterMCPRoutes(rest, links, rbac, opts)
 	}
 }
 
@@ -258,7 +258,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	activitiesH := api.NewActivitiesHandler(db)
 	caH := api.NewCAHandler(db, pkiSvc).WithAgentLinks(agentLinkSvc)
 	topologyH := api.NewTopologyHandler(db).WithAgentLinks(agentLinkSvc, settingsReg)
-	rbac := api.NewRBAC(db, tokenVerifier)
+	rbac := api.NewRBAC(db, tokenVerifier).WithServer(settingsReg, systemBundle)
 
 	activityRec := activity.New(db)
 	activity.SetRecorder(activityRec)
@@ -315,7 +315,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	channels := newAlertChannels(cfg, db)
 	channels.OnChange = alertsChanged
 	cl.elector.Add("alert-channels", channels.Run)
-	api.RegisterV1AlertRoutes(rest, db, rbac, alertsChanged, channels)
+	api.RegisterV1AlertRoutes(rest, rbac, alertsChanged, channels)
 	alertEngine := alerts.NewEngine(db, log.L)
 	alertEngine.OnChange = alertsChanged
 	alertEngine.UsageEvery = settingsReg.MetricsInterval
@@ -325,7 +325,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	inspectionRunner := inspections.NewRunner(db, log.L)
 	inspectionRunner.OnChange = inspectionsChanged
 	cl.elector.Add("inspections", inspectionRunner.Run)
-	api.RegisterV1InspectionRoutes(rest, db, rbac, inspectionsChanged)
+	api.RegisterV1InspectionRoutes(rest, rbac, inspectionsChanged)
 	api.RegisterV1ProjectSessionsRoutes(rest, sessionsH, rbac)
 	api.RegisterV1EnrollmentTokenRoutes(rest, enrollTokensH, rbac)
 	api.RegisterV1EnrollmentPresetRoutes(rest, enrollPresetsH, rbac)
@@ -463,7 +463,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	registerMCP(rest, cfg, agentLinkSvc, settingsReg, systemBundle, rbac)
+	registerMCP(rest, cfg, agentLinkSvc, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)

@@ -301,9 +301,9 @@ func (h *RecordingsHandler) Delete(c *gin.Context) {
 // renaming and deleting recordings:manage, and the recording must
 // belong to :pid, which the operations check.
 func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *RBAC) {
-	h.ops = operations.New(operations.Deps{
-		DB: rbac.storage, Limiter: rbac.RPCThrottle(), Recordings: h.recMgr, PresignTTL: h.presignTTL,
-	})
+	deps := rbac.deps(nil)
+	deps.Recordings, deps.PresignTTL = h.recMgr, h.presignTTL
+	h.ops = operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid/recordings")
 	g.Use(rbac.RequireAuth())
 	{
