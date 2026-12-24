@@ -20,11 +20,11 @@ func TestPreviewSigner_RoundTrip(t *testing.T) {
 		path    = "/tmp/movie.mp4"
 	)
 
-	tok, exp := s.Sign(pid, agentID, path)
+	tok, exp := s.Sign(pid, agentID, "u", path)
 	if tok == "" || exp == 0 {
 		t.Fatalf("Sign returned empty token / exp: %q %d", tok, exp)
 	}
-	if !s.Verify(pid, agentID, path, exp, tok) {
+	if !s.Verify(pid, agentID, "u", path, exp, tok) {
 		t.Fatalf("Verify of freshly-signed token failed")
 	}
 }
@@ -34,7 +34,7 @@ func TestPreviewSigner_RoundTrip(t *testing.T) {
 // timing oracles, but for correctness all we test is "any tamper → no".
 func TestPreviewSigner_TamperedSig(t *testing.T) {
 	s, _ := NewPreviewSigner()
-	tok, exp := s.Sign("p", "a", "/x")
+	tok, exp := s.Sign("p", "a", "u", "/x")
 	// Change the second-to-last char so the signature no longer matches.
 	// Not the last one: in unpadded base64 the final char carries bits
 	// that decoding drops, so changing it can leave the bytes unchanged.
@@ -44,32 +44,34 @@ func TestPreviewSigner_TamperedSig(t *testing.T) {
 		repl = 'B'
 	}
 	bad := tok[:i] + string(repl) + tok[i+1:]
-	if s.Verify("p", "a", "/x", exp, bad) {
+	if s.Verify("p", "a", "u", "/x", exp, bad) {
 		t.Fatalf("Verify accepted tampered signature")
 	}
 }
 
 // TestPreviewSigner_MismatchedFields ensures the signature is bound to
-// every input — flipping any of (pid, agentID, path, exp) must reject.
+// every input — flipping any of (pid, agentID, user, path, exp) must reject.
 // Without this, a token minted for /etc/passwd could be reused to read
 // /etc/shadow on the same agent.
 func TestPreviewSigner_MismatchedFields(t *testing.T) {
 	s, _ := NewPreviewSigner()
-	tok, exp := s.Sign("p", "a", "/x")
+	tok, exp := s.Sign("p", "a", "u", "/x")
 
 	cases := []struct {
-		name           string
-		pid, aid, path string
-		exp            int64
+		name                 string
+		pid, aid, user, path string
+		exp                  int64
 	}{
-		{"different pid", "p2", "a", "/x", exp},
-		{"different agentID", "p", "a2", "/x", exp},
-		{"different path", "p", "a", "/y", exp},
-		{"different exp", "p", "a", "/x", exp + 1},
+		{"different pid", "p2", "a", "u", "/x", exp},
+		{"different agentID", "p", "a2", "u", "/x", exp},
+		{"different path", "p", "a", "u", "/y", exp},
+		{"different exp", "p", "a", "u", "/x", exp + 1},
+		{"different user", "p", "a", "u2", "/x", exp},
+		{"no user", "p", "a", "", "/x", exp},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if s.Verify(tc.pid, tc.aid, tc.path, tc.exp, tok) {
+			if s.Verify(tc.pid, tc.aid, tc.user, tc.path, tc.exp, tok) {
 				t.Fatalf("Verify accepted token under %s", tc.name)
 			}
 		})
@@ -83,11 +85,11 @@ func TestPreviewSigner_Expired(t *testing.T) {
 	s, _ := NewPreviewSigner()
 	now := time.Date(2026, 4, 28, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
-	tok, exp := s.Sign("p", "a", "/x")
+	tok, exp := s.Sign("p", "a", "u", "/x")
 
 	// Advance one second past the embedded exp.
 	s.now = func() time.Time { return time.Unix(exp+1, 0) }
-	if s.Verify("p", "a", "/x", exp, tok) {
+	if s.Verify("p", "a", "u", "/x", exp, tok) {
 		t.Fatalf("Verify accepted expired token")
 	}
 }
@@ -99,11 +101,11 @@ func TestPreviewSigner_TTLBoundary(t *testing.T) {
 	s, _ := NewPreviewSigner()
 	now := time.Date(2026, 4, 28, 12, 0, 0, 0, time.UTC)
 	s.now = func() time.Time { return now }
-	tok, exp := s.Sign("p", "a", "/x")
+	tok, exp := s.Sign("p", "a", "u", "/x")
 
 	// Verifier sees the wall-clock exactly at exp.
 	s.now = func() time.Time { return time.Unix(exp, 0) }
-	if !s.Verify("p", "a", "/x", exp, tok) {
+	if !s.Verify("p", "a", "u", "/x", exp, tok) {
 		t.Fatalf("Verify rejected token at exp boundary")
 	}
 }
@@ -114,8 +116,8 @@ func TestPreviewSigner_TTLBoundary(t *testing.T) {
 func TestPreviewSigner_DistinctSecrets(t *testing.T) {
 	a, _ := NewPreviewSigner()
 	b, _ := NewPreviewSigner()
-	tok, exp := a.Sign("p", "ag", "/x")
-	if b.Verify("p", "ag", "/x", exp, tok) {
+	tok, exp := a.Sign("p", "ag", "u", "/x")
+	if b.Verify("p", "ag", "u", "/x", exp, tok) {
 		t.Fatalf("a's token verified under b's secret")
 	}
 }
@@ -127,7 +129,7 @@ func TestPreviewSigner_DistinctSecrets(t *testing.T) {
 // double-encode.
 func TestPreviewSigner_TokenShape(t *testing.T) {
 	s, _ := NewPreviewSigner()
-	tok, _ := s.Sign("p", "a", "/x")
+	tok, _ := s.Sign("p", "a", "u", "/x")
 	if strings.ContainsAny(tok, "+/=") {
 		t.Fatalf("token %q contains chars that need URL-encoding", tok)
 	}

@@ -38,7 +38,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	cfg := &config.Options{
 		DataDir:                             t.TempDir(),
 		BootstrapAdminUsername:              "admin",
-		BootstrapAdminPassword:              "hunter2",
+		BootstrapAdminPassword:              "correct-horse",
 		BootstrapProject:                    "acme",
 		BootstrapProjectName:                "Acme Corp",
 		BootstrapEnrollmentToken:            testBootstrapToken,
@@ -52,7 +52,7 @@ func TestProvisionBootstrap_FullAndIdempotent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("admin user: %v", err)
 	}
-	if u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, "hunter2") {
+	if u.Role != user.RoleAdmin || !user.VerifyPassword(u.PasswordHash, "correct-horse") {
 		t.Errorf("admin = %+v; want admin with verifiable password", u)
 	}
 	p, err := db.Projects().GetBySlug(ctx, "acme")
@@ -163,6 +163,28 @@ func TestProvisionBootstrap_TokenConflict(t *testing.T) {
 	}, db, sysID)
 	if err == nil || !strings.Contains(err.Error(), "different secret") {
 		t.Fatalf("provisionBootstrap conflicting token error = %v; want different-secret conflict", err)
+	}
+}
+
+// A short password stops the first start, before there is an admin. It does
+// not stop a server that has one.
+func TestProvisionBootstrap_ShortPassword(t *testing.T) {
+	db, sysID := newBootstrapTestDB(t)
+	ctx := context.Background()
+	cfg := &config.Options{DataDir: t.TempDir(), BootstrapAdminUsername: "admin", BootstrapAdminPassword: "1234567"}
+	err := provisionBootstrap(ctx, cfg, db, sysID)
+	if !errors.Is(err, user.ErrPasswordTooShort) || !strings.Contains(err.Error(), "PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD") {
+		t.Fatalf("empty server: %v; want ErrPasswordTooShort with the name of the setting", err)
+	}
+	if n, err := db.Users().Count(ctx); err != nil || n != 0 {
+		t.Fatalf("users = %d, %v; want none", n, err)
+	}
+	admin := &user.User{ID: "u-1", Username: "admin", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: time.Now().UTC()}
+	if err := db.Users().Create(ctx, admin); err != nil {
+		t.Fatal(err)
+	}
+	if err := provisionBootstrap(ctx, cfg, db, sysID); err != nil {
+		t.Errorf("server with an admin: %v; want it to start", err)
 	}
 }
 

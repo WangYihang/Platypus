@@ -20,8 +20,10 @@ import (
 // Signing in and the caller's own browser sessions.
 // auth_info, bootstrap and login are Public: the request carries its
 // own credential (a password, the bootstrap secret) or asks for
-// nothing secret. The others are Authenticated, and act on the
-// caller's own sessions only: another user's session is "not found".
+// nothing secret. The others act on the caller's own sessions only:
+// another user's session is "not found". Those that change something are
+// ChangeAccount, which an access token may not do; it may only end itself,
+// with logout.
 
 // SessionHardTTL is the absolute upper bound on a browser session's
 // lifetime; the sliding idle window (authn.SessionIdleWindow) signs
@@ -140,11 +142,11 @@ func (s *Service) registerAuth() {
 		Name: "logout", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
-		Name: "change_password", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.password_change"),
+		Name: "change_password", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.password_change"),
 	}, s.changePassword)
 	s.ListAuthSessions = define(s, Spec{Name: "list_auth_sessions", Action: authz.Authenticated}, s.listAuthSessions)
 	s.RevokeAuthSession = define(s, Spec{
-		Name: "revoke_auth_session", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
+		Name: "revoke_auth_session", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: authAudit("user.session_revoke"),
 	}, s.revokeAuthSession)
 }
 
@@ -288,14 +290,21 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
 }
 
-// logout revokes the token the call came with. Idempotent.
+// logout ends the session or the access token the call came with, and only
+// that. Idempotent.
 func (s *Service) logout(ctx context.Context, c *Call, _ *AuthRequest) (*Done, error) {
 	tokenID := c.Caller.TokenID
 	c.setTarget("user", c.Caller.UserID, "")
+	if c.Caller.Token {
+		c.setTarget("user_pat", tokenID, tokenID)
+	}
 	if tokenID == "" {
 		return &Done{}, nil
 	}
-	_ = s.db.AuthTokens().Revoke(ctx, tokenID, c.Caller.UserID, "logout", time.Now().UTC())
+	err := s.db.AuthTokens().Revoke(ctx, tokenID, c.Caller.UserID, "logout", time.Now().UTC())
+	if err != nil && !errors.Is(err, storage.ErrNotFound) {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "end the session", Err: err}
+	}
 	s.tokenRevoked(tokenID)
 	return &Done{}, nil
 }
@@ -313,9 +322,6 @@ func (s *Service) tokenRevoked(tokenID string) {
 // caller's personal access tokens are revoked too. The audit row says
 // how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
-	if req.NewPassword == "" {
-		return nil, Errorf(apierror.CodeInvalidArgument, "new_password must not be empty")
-	}
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
 	// Counted per session or token, not per user, so that sessions do
 	// not limit each other.

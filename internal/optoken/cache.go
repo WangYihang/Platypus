@@ -41,6 +41,7 @@ type Cache struct {
 	now   func() time.Time
 	items map[string]*list.Element
 	order *list.List // *cacheEntry; Front = most-recently-used
+	gen   uint64     // counts the invalidations
 }
 
 type cacheEntry struct {
@@ -103,6 +104,11 @@ func (c *Cache) Get(id string) (*Verified, bool) {
 func (c *Cache) Put(id string, v *Verified) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.put(id, v)
+}
+
+// put assumes the caller holds c.mu.
+func (c *Cache) put(id string, v *Verified) {
 	exp := c.now().Add(c.ttl)
 	if el, ok := c.items[id]; ok {
 		ent := el.Value.(*cacheEntry)
@@ -119,11 +125,29 @@ func (c *Cache) Put(id string, v *Verified) {
 	}
 }
 
+// Generation is for PutSince: take it before reading the database.
+func (c *Cache) Generation() uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.gen
+}
+
+// PutSince is Put, unless anything was invalidated since gen: v may then be
+// from before that change, and the next request reads it again.
+func (c *Cache) PutSince(gen uint64, id string, v *Verified) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gen == gen {
+		c.put(id, v)
+	}
+}
+
 // Invalidate drops the entry for id. Safe to call on missing keys.
 // Synchronous — when this returns, no subsequent Get for id will hit.
 func (c *Cache) Invalidate(id string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	if el, ok := c.items[id]; ok {
 		c.removeElement(el)
 	}
@@ -137,6 +161,7 @@ func (c *Cache) Invalidate(id string) {
 func (c *Cache) InvalidateMatching(match func(*Verified) bool) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	n := 0
 	for el := c.order.Front(); el != nil; {
 		next := el.Next()
@@ -155,6 +180,7 @@ func (c *Cache) InvalidateMatching(match func(*Verified) bool) int {
 func (c *Cache) InvalidateAll() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gen++
 	c.items = make(map[string]*list.Element, c.cap)
 	c.order.Init()
 }

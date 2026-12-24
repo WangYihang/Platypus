@@ -133,6 +133,7 @@ definitions:
     - unavailable
     - not_configured
     - timeout
+    - session_required
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -170,6 +171,7 @@ definitions:
       CodeRateLimited: Too many requests.
       CodeRequestTimeout: The request body did not arrive in time.
       CodeScopeChangeNeedsApproval: The plugin asks for more than before (scope_change).
+      CodeSessionRequired: An access token cannot do this. Sign in with a password.
       CodeTimeout: No answer in time.
       CodeTooLarge: The request is larger than the server accepts.
       CodeUnauthenticated: No valid session or access token.
@@ -197,6 +199,7 @@ definitions:
     - The server is too busy or is stopping.
     - The server is not set up for this.
     - No answer in time.
+    - An access token cannot do this. Sign in with a password.
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -228,6 +231,7 @@ definitions:
     - CodeUnavailable
     - CodeNotConfigured
     - CodeTimeout
+    - CodeSessionRequired
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -11089,6 +11093,7 @@ definitions:
   internal_api.bootstrapRequest:
     properties:
       password:
+        minLength: 8
         type: string
       secret:
         type: string
@@ -11252,6 +11257,7 @@ definitions:
   internal_api.changePasswordRequest:
     properties:
       new_password:
+        minLength: 8
         type: string
       old_password:
         type: string
@@ -11311,6 +11317,7 @@ definitions:
   internal_api.createUserRequest:
     properties:
       password:
+        minLength: 8
         type: string
       projects:
         description: |-
@@ -14400,6 +14407,7 @@ paths:
       summary: What this server offers AI agents over MCP
       tags:
       - account
+      x-web-ui: true
   /api/v1/account/pat:
     get:
       description: Without the tokens themselves.
@@ -14464,7 +14472,9 @@ paths:
       - account
   /api/v1/account/pat/{tid}:
     delete:
-      description: Also answers 204 when there is no such token.
+      description: |-
+        Also answers 204 when there is no such token. Needs a signed-in session: a
+        token can revoke only itself.
       operationId: revoke_pat
       parameters:
       - description: Token ID
@@ -14477,6 +14487,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session, nor this token
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: Revoke one of your personal access tokens
@@ -14906,6 +14920,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a project would be left without an admin
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Change a role
@@ -15074,6 +15092,7 @@ paths:
       summary: Say whether the server is set up
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/login:
     post:
       consumes:
@@ -15113,7 +15132,9 @@ paths:
       - auth
   /api/v1/auth/logout:
     post:
-      description: Revokes the token the request was made with.
+      description: |-
+        Ends the session or the personal access token the request was made with, and
+        nothing else.
       operationId: logout
       produces:
       - application/json
@@ -15129,7 +15150,7 @@ paths:
     patch:
       consumes:
       - application/json
-      description: Signs out all other sessions of the caller.
+      description: Signs out all other sessions of the caller. Needs a signed-in session.
       operationId: change_password
       parameters:
       - description: The old and the new password
@@ -15148,7 +15169,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the current password is wrong
+          description: the current password is wrong, or not a session
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "429":
@@ -15160,6 +15181,7 @@ paths:
       summary: Change your password
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/sessions:
     get:
       operationId: list_auth_sessions
@@ -15180,8 +15202,10 @@ paths:
       summary: List where you are signed in
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/sessions/{sid}:
     delete:
+      description: 'Needs a signed-in session: a personal access token cannot do this.'
       operationId: revoke_auth_session
       parameters:
       - description: token_id of the session
@@ -15194,6 +15218,10 @@ paths:
       responses:
         "204":
           description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: no such session of the caller
           schema:
@@ -15203,6 +15231,7 @@ paths:
       summary: Sign out one of your sessions
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/token:
     post:
       consumes:
@@ -15321,6 +15350,7 @@ paths:
       summary: Look up where an IP address is
       tags:
       - info
+      x-web-ui: true
   /api/v1/marketplace/plugins:
     get:
       description: By name, each in its newest version.
@@ -15489,6 +15519,7 @@ paths:
       summary: Say when the marketplace was last refreshed
       tags:
       - plugins
+      x-web-ui: true
   /api/v1/plugins/inspect:
     post:
       consumes:
@@ -16122,6 +16153,7 @@ paths:
       summary: Hosts that need an agent upgrade
       tags:
       - agents
+      x-web-ui: true
   /api/v1/projects/{pid}/agents/{agent_id}/exec:
     post:
       consumes:
@@ -16484,7 +16516,8 @@ paths:
       - application/json
       description: |-
         For players and viewers that cannot send headers. It is for this one file
-        and expires at exp. Needs files:read.
+        and expires at exp. The activity log names you for what is read through it.
+        Use url as it is. Needs files:read.
       operationId: fs_preview_token
       parameters:
       - description: Project ID
@@ -16531,12 +16564,14 @@ paths:
       summary: Create a link to download a file without a bearer token
       tags:
       - files
+      x-web-ui: true
   /api/v1/projects/{pid}/agents/{agent_id}/fs/read:
     get:
       description: |-
         Listed as a transfer, unless it is a request with a Range header for one
-        range, which is answered 206. In place of the bearer token it takes exp
-        and preview_token of fs_preview_token. Needs files:read.
+        range, which is answered 206. Both are in the activity log; further ranges
+        of the same file share an entry for 5 minutes. In place of the bearer token
+        it takes exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
       - description: Project ID
@@ -16562,6 +16597,10 @@ paths:
         in: query
         name: length
         type: integer
+      - description: From fs_preview_token
+        in: query
+        name: user
+        type: string
       - description: From fs_preview_token
         in: query
         name: exp
@@ -18804,6 +18843,7 @@ paths:
       summary: Preview an alert rule
       tags:
       - alerts
+      x-web-ui: true
   /api/v1/projects/{pid}/alerts:
     get:
       description: |-
@@ -18992,6 +19032,7 @@ paths:
       summary: Count open alerts
       tags:
       - alerts
+      x-web-ui: true
   /api/v1/projects/{pid}/bulk_tasks:
     get:
       description: |-
@@ -19595,6 +19636,7 @@ paths:
       summary: List enrollment presets
       tags:
       - enrollment
+      x-web-ui: true
     post:
       consumes:
       - application/json
@@ -19640,6 +19682,7 @@ paths:
       summary: Create an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/enrollment-presets/{rid}:
     delete:
       description: Needs hosts:enroll.
@@ -19673,6 +19716,7 @@ paths:
       summary: Delete an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
     get:
       description: Needs hosts:enroll.
       operationId: get_enrollment_preset
@@ -19707,6 +19751,7 @@ paths:
       summary: Get an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
     put:
       consumes:
       - application/json
@@ -19757,6 +19802,7 @@ paths:
       summary: Replace an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/enrollment-presets/seed:
     post:
       description: Adds those that are missing and answers all presets. Needs hosts:enroll.
@@ -19792,6 +19838,7 @@ paths:
       summary: Add the default enrollment presets
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-
@@ -23501,6 +23548,7 @@ paths:
       summary: What a report on the host would have
       tags:
       - inventory
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/{hid}/reports:
     get:
       description: The stored reports, the newest first, without their data.
@@ -24846,6 +24894,7 @@ paths:
       summary: List what a project's hosts can be filtered by
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/pending:
     get:
       description: Needs hosts:read.
@@ -24928,6 +24977,7 @@ paths:
       summary: Count hosts that wait for approval
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/places:
     get:
       description: |-
@@ -24969,6 +25019,7 @@ paths:
       summary: List where a project's hosts are
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/summary:
     get:
       description: |-
@@ -25004,6 +25055,7 @@ paths:
       summary: Count a project's hosts by presence
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/inspection_runs/{id}:
     get:
       description: Also names the checks and hosts that the run before had and this
@@ -25849,6 +25901,7 @@ paths:
       summary: Hosts that a backup check would apply to
       tags:
       - inventory
+      x-web-ui: true
   /api/v1/projects/{pid}/inventory/backup-checks:
     get:
       description: |-
@@ -27886,6 +27939,7 @@ paths:
       summary: Get a link to a recording in the object store
       tags:
       - recordings
+      x-web-ui: true
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-
@@ -28425,6 +28479,7 @@ paths:
       summary: Count a project's critical and high findings
       tags:
       - security
+      x-web-ui: true
   /api/v1/projects/{pid}/sessions:
     get:
       description: |-
@@ -28538,6 +28593,7 @@ paths:
       summary: Get numbers about the connections of a project
       tags:
       - sessions
+      x-web-ui: true
   /api/v1/projects/{pid}/topology:
     get:
       description: |-
@@ -28603,6 +28659,7 @@ paths:
       summary: Get the traffic of a project's links
       tags:
       - topology
+      x-web-ui: true
   /api/v1/projects/{pid}/transfers:
     get:
       description: Newest first. Needs files:read.
@@ -29073,7 +29130,7 @@ paths:
     delete:
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users.
+        admin:users. A personal access token cannot delete its owner.
       operationId: delete_user
       parameters:
       - description: User ID
@@ -29095,7 +29152,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the user is the last admin of a project
+          description: the user is the last global admin, or the last admin of a project
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -29138,7 +29195,7 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users.
+        admin:users. A personal access token cannot change its owner.
       operationId: update_user
       parameters:
       - description: User ID
@@ -29169,6 +29226,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the user is the last global admin
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -29235,6 +29296,7 @@ paths:
       summary: Issue WebSocket ticket
       tags:
       - auth
+      x-web-ui: true
 securityDefinitions:
   BearerAuth:
     description: 'Value should be "Bearer <token>": a session token from POST /api/v1/auth/login,

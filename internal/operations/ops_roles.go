@@ -253,7 +253,10 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 			return nil, err
 		}
 	}
-	if err := s.db.Roles().Update(ctx, role, perms); err != nil {
+	if err := s.db.Roles().Update(ctx, role, perms, string(authz.ProjectsSettings)); err != nil {
+		if errors.Is(err, storage.ErrLastProjectAdmin) {
+			return nil, Errorf(apierror.CodeConflict, "without %s in this role a project would have no admin: give one of its members another role that has it first", authz.ProjectsSettings)
+		}
 		// The admin-protect trigger surfaces as a generic SQL error.
 		if strings.Contains(err.Error(), "admin role cannot lose admin:*") {
 			return nil, Errorf(apierror.CodeInvalidArgument, "admin role cannot have its admin:* permissions removed")

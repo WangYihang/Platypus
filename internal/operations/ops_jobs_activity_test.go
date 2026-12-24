@@ -512,16 +512,26 @@ func TestTransferAuditFinished(t *testing.T) {
 	}
 	var none *TransferAudit
 	none.Finished(ft, "download.file", "/etc/x", nil)
-	NewTransferAudit(rec).Finished(ft, "download.archive", "/etc", map[string]any{"format": "zip"})
+	none.By(&Caller{}).Finished(ft, "download.file", "/etc/x", nil)
+	audit := NewTransferAudit(rec)
+	audit.Finished(ft, "download.archive", "/etc", map[string]any{"format": "zip"})
+	token := authz.Principal{UserID: ft.UserID, Token: true, TokenID: "tok-1"}
+	audit.By(&Caller{Principal: token, IP: "192.0.2.7"}).Finished(ft, "download.file", "/etc/x", nil)
 	rec.Close()
 	rows, _, err := f.db.Activities().List(ctx, storage.ActivityFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rows) != 1 {
+	if len(rows) != 2 {
 		t.Fatalf("rows = %d", len(rows))
 	}
-	r := rows[0]
+	r, byToken := rows[0], rows[1]
+	if r.Action != "download.archive" {
+		r, byToken = byToken, r
+	}
+	if byToken.ActorType != storage.ActorTypeAPIToken || byToken.ActorTokenID != "tok-1" || byToken.ActorIP != "192.0.2.7" || byToken.ActorUser != ft.UserID {
+		t.Errorf("by a token: %+v", byToken)
+	}
 	if r.Action != "download.archive" || r.Outcome != storage.OutcomeError || r.Error != "boom" || r.TargetType != "host" || r.TargetID != f.dbA.ID ||
 		r.TargetLabel != "/etc" || r.ActorUser != "u-a-viewer" || *r.ProjectID != "A" ||
 		!strings.Contains(r.Meta, `"format":"zip"`) || !strings.Contains(r.Meta, `"transfer_id":"t1"`) {

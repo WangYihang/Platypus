@@ -69,7 +69,7 @@ func ensureBootstrapAdmin(ctx context.Context, cfg *config.Options, db *storage.
 	}
 	hashed, err := user.HashPassword(cfg.BootstrapAdminPassword)
 	if err != nil {
-		return "", fmt.Errorf("hash bootstrap admin password: %w", err)
+		return "", fmt.Errorf("--bootstrap-admin-password (PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD or _FILE): %w", err)
 	}
 	u := &user.User{
 		ID:           uuid.NewString(),

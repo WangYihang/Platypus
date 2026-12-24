@@ -27,6 +27,7 @@ func NewIPInfoHandler() *IPInfoHandler { return &IPInfoHandler{} }
 // @Summary     Look up where an IP address is
 // @Description From a database the server has with it; nothing is asked from others.
 // @ID          lookup_ip
+// @x-web-ui    true
 // @Tags        info
 // @Produce     json
 // @Param       ip query string true "The address"

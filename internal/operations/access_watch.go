@@ -78,7 +78,7 @@ func (s *Service) newHostAccess(c *Call) *hostAccess {
 func (s *Service) mayStillUse(ctx context.Context, caller *Caller, action authz.Action, host *storage.Host) error {
 	p := caller.Principal
 	if p.Grant != nil {
-		return nil // a signed URL: no user behind it, and one file only
+		return nil // a signed URL: whoever has it may use it, for one file only
 	}
 	if s.refresh != nil {
 		cur, err := s.refresh(ctx, &p)

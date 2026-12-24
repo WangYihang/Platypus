@@ -79,7 +79,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/account/pat": {
@@ -219,7 +220,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Also answers 204 when there is no such token.",
+                "description": "Also answers 204 when there is no such token. Needs a signed-in session: a\ntoken can revoke only itself.",
                 "produces": [
                     "application/json"
                 ],
@@ -240,6 +241,12 @@
                 "responses": {
                     "204": {
                         "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session, nor this token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -854,6 +861,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "409": {
+                        "description": "a project would be left without an admin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -1094,7 +1107,8 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthInfo"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/login": {
@@ -1157,7 +1171,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Revokes the token the request was made with.",
+                "description": "Ends the session or the personal access token the request was made with, and\nnothing else.",
                 "produces": [
                     "application/json"
                 ],
@@ -1180,7 +1194,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Signs out all other sessions of the caller.",
+                "description": "Signs out all other sessions of the caller. Needs a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1214,7 +1228,7 @@
                         }
                     },
                     "403": {
-                        "description": "the current password is wrong",
+                        "description": "the current password is wrong, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1225,7 +1239,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/sessions": {
@@ -1258,7 +1273,8 @@
                             }
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/sessions/{sid}": {
@@ -1268,6 +1284,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Needs a signed-in session: a personal access token cannot do this.",
                 "produces": [
                     "application/json"
                 ],
@@ -1289,13 +1306,20 @@
                     "204": {
                         "description": "No Content"
                     },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
                     "404": {
                         "description": "no such session of the caller",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/token": {
@@ -1472,7 +1496,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/marketplace/plugins": {
@@ -1727,7 +1752,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/plugins/inspect": {
@@ -2587,7 +2613,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/agent_upgrades/{batch_id}": {
@@ -3534,7 +3561,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "For players and viewers that cannot send headers. It is for this one file\nand expires at exp. Needs files:read.",
+                "description": "For players and viewers that cannot send headers. It is for this one file\nand expires at exp. The activity log names you for what is read through it.\nUse url as it is. Needs files:read.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3602,7 +3629,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/read": {
@@ -3612,7 +3640,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. In place of the bearer token it takes exp\nand preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. Both are in the activity log; further ranges\nof the same file share an entry for 5 minutes. In place of the bearer token\nit takes exp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"
@@ -3654,6 +3682,12 @@
                         "type": "integer",
                         "description": "At most this many bytes; 0 for all",
                         "name": "length",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From fs_preview_token",
+                        "name": "user",
                         "in": "query"
                     },
                     {
@@ -6332,7 +6366,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/alert_rules/{id}": {
@@ -6681,7 +6716,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/alerts/{id}": {
@@ -7609,7 +7645,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "post": {
                 "security": [
@@ -7678,7 +7715,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/enrollment-presets/seed": {
@@ -7733,7 +7771,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/enrollment-presets/{rid}": {
@@ -7787,7 +7826,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "put": {
                 "security": [
@@ -7863,7 +7903,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "delete": {
                 "security": [
@@ -7912,7 +7953,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts": {
@@ -8327,7 +8369,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/pending": {
@@ -8455,7 +8498,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/places": {
@@ -8505,7 +8549,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/summary": {
@@ -8552,7 +8597,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/{hid}": {
@@ -13670,7 +13716,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/{hid}/reports": {
@@ -16594,7 +16641,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/inventory/backup-checks": {
@@ -19541,7 +19589,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/resumable-job-schedules": {
@@ -20330,7 +20379,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/sessions": {
@@ -20498,7 +20548,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/topology": {
@@ -20592,7 +20643,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/transfers": {
@@ -21380,7 +21432,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users.",
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner.",
                 "produces": [
                     "application/json"
                 ],
@@ -21415,7 +21467,7 @@
                         }
                     },
                     "409": {
-                        "description": "the user is the last admin of a project",
+                        "description": "the user is the last global admin, or the last admin of a project",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21428,7 +21480,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users.",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner.",
                 "consumes": [
                     "application/json"
                 ],
@@ -21482,6 +21534,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "409": {
+                        "description": "the user is the last global admin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -21530,7 +21588,8 @@
                             "$ref": "#/definitions/internal_api.wsTicketResponse"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         }
     },
@@ -21705,6 +21764,7 @@
                 "unavailable",
                 "not_configured",
                 "timeout",
+                "session_required",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -21741,6 +21801,7 @@
                 "CodeRateLimited": "Too many requests.",
                 "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
                 "CodeUnauthenticated": "No valid session or access token.",
@@ -21769,6 +21830,7 @@
                 "The server is too busy or is stopping.",
                 "The server is not set up for this.",
                 "No answer in time.",
+                "An access token cannot do this. Sign in with a password.",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -21801,6 +21863,7 @@
                 "CodeUnavailable",
                 "CodeNotConfigured",
                 "CodeTimeout",
+                "CodeSessionRequired",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",
@@ -36311,7 +36374,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "secret": {
                     "type": "string"
@@ -36520,7 +36584,8 @@
             ],
             "properties": {
                 "new_password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "old_password": {
                     "type": "string"
@@ -36604,7 +36669,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "projects": {
                     "description": "Projects are the user's roles in single projects. The user is\ncreated with all of them or not at all.",

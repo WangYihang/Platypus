@@ -398,7 +398,8 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
-		if k := KindOf(err); k == apierror.CodeForbidden || k == apierror.CodeUnauthenticated {
+		switch KindOf(err) {
+		case apierror.CodeForbidden, apierror.CodeSessionRequired, apierror.CodeUnauthenticated:
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()
@@ -440,12 +441,14 @@ func setActor(in *activity.Input, caller *Caller) {
 	in.ActorIP, in.ActorUA, in.RequestID = caller.IP, caller.UserAgent, caller.RequestID
 	in.ActorUser, in.ActorType = caller.UserID, storage.ActorTypeUser
 	switch {
+	case caller.Grant != nil:
+		in.ActorUser = caller.Grant.MadeBy
 	case caller.Agent != nil:
 		in.ActorUser, in.ActorType = caller.Agent.AgentID, storage.ActorTypeAgent
 	case caller.Token:
 		in.ActorType = storage.ActorTypeAPIToken
 		in.ActorTokenID = caller.TokenID
-	case caller.UserID == "" && caller.Grant == nil:
+	case caller.UserID == "":
 		in.ActorType = storage.ActorTypeAnonymous
 	}
 }

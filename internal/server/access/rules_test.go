@@ -45,13 +45,10 @@ signed in
 	GET /api/v1/account/access
 	GET /api/v1/account/mcp
 	GET /api/v1/account/pat
-	DELETE /api/v1/account/pat/:tid
 	GET /api/v1/account/pat/:tid
 	GET /api/v1/account/permissions
 	POST /api/v1/auth/logout
-	PATCH /api/v1/auth/password
 	GET /api/v1/auth/sessions
-	DELETE /api/v1/auth/sessions/:sid
 	GET /api/v1/info
 	GET /api/v1/install/platforms
 	GET /api/v1/install/trust
@@ -70,6 +67,9 @@ signed in
 	GET /notify
 a person
 	POST /api/v1/account/pat
+	DELETE /api/v1/account/pat/:tid
+	PATCH /api/v1/auth/password
+	DELETE /api/v1/auth/sessions/:sid
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export

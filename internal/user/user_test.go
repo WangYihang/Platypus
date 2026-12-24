@@ -1,6 +1,7 @@
 package user_test
 
 import (
+	"errors"
 	"testing"
 
 	"golang.org/x/crypto/bcrypt"
@@ -41,9 +42,15 @@ func TestHashPassword_RoundTrip(t *testing.T) {
 	}
 }
 
-func TestHashPassword_EmptyRejected(t *testing.T) {
-	if _, err := user.HashPassword(""); err == nil {
-		t.Fatal("HashPassword(\"\") should reject empty password")
+// Characters count, not bytes.
+func TestHashPasswordLength(t *testing.T) {
+	for plain, want := range map[string]error{
+		"": user.ErrPasswordTooShort, "1234567": user.ErrPasswordTooShort, "七个字的密码啊": user.ErrPasswordTooShort,
+		"12345678": nil, "八个字的密码可以": nil,
+	} {
+		if _, err := user.HashPassword(plain); !errors.Is(err, want) {
+			t.Errorf("HashPassword(%q) = %v; want %v", plain, err, want)
+		}
 	}
 }
 

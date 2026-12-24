@@ -173,6 +173,7 @@ func (h *SessionsV2Handler) ListForProject(c *gin.Context) {
 // @Description How many were opened per hour, how many are open now, which hosts opened
 // @Description the most, and the last ones. Needs hosts:read.
 // @ID          session_stats
+// @x-web-ui    true
 // @Tags        sessions
 // @Produce     json
 // @Param       pid path string true "Project ID"

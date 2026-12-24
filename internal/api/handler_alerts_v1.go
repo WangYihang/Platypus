@@ -150,6 +150,7 @@ func getAlert(ops *operations.Service) gin.HandlerFunc {
 // @Summary     Count open alerts
 // @Description By severity, over the kinds the caller may read.
 // @ID          alerts_summary
+// @x-web-ui    true
 // @Tags        alerts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -300,6 +301,7 @@ func createAlertRule(ops *operations.Service) gin.HandlerFunc {
 // @Description records (truncated says that there were more). For findings and SSH keys it
 // @Description counts what is there now, which is the baseline and opens no alerts.
 // @ID          preview_alert_rule
+// @x-web-ui    true
 // @Tags        alerts
 // @Accept      json
 // @Produce     json

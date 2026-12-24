@@ -88,7 +88,7 @@ func (*UserRequest) scope() Scope { return Scope{Server: true} }
 type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
-	Password *string `json:"password,omitempty"`
+	Password *string `json:"password,omitempty" minLength:"8"`
 }
 
 func (r *UpdateUserRequest) scope() Scope {
@@ -327,10 +327,17 @@ func (s *Service) parseUserChange(ctx context.Context, req *UpdateUserRequest) (
 	return role, hashed, nil
 }
 
+func errLastGlobalAdmin() error {
+	return Errorf(apierror.CodeConflict, "the user is the server's last global admin: make somebody else a global admin first")
+}
+
 // setUserRole applies a role change, then runs the change hook: the
 // user's cached tokens must not keep the old role.
 func (s *Service) setUserRole(ctx context.Context, id string, role user.Role) error {
 	if err := s.db.Users().UpdateRole(ctx, id, role); err != nil {
+		if errors.Is(err, storage.ErrLastGlobalAdmin) {
+			return errLastGlobalAdmin()
+		}
 		return userLookup(err, "update role")
 	}
 	s.userChanged(id)
@@ -362,8 +369,10 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string)
 
 func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, "")
-	err := s.db.Users().DeleteKeepProjectAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
+	err := s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
 	switch {
+	case errors.Is(err, storage.ErrLastGlobalAdmin):
+		return nil, errLastGlobalAdmin()
 	case errors.Is(err, storage.ErrLastProjectAdmin):
 		return nil, Errorf(apierror.CodeConflict, "the user is a project's last admin: reassign that project's admin before deleting them")
 	case err != nil:
