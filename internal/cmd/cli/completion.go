@@ -72,45 +72,45 @@ func candidates(ctx context.Context, node *kong.Node, before []string, current s
 	for len(before) > 0 {
 		word := before[0]
 		before = before[1:]
-		switch {
-		case word == "--":
+		if word == "--" {
 			return nil // a command for a host
-		case strings.HasPrefix(word, "-"):
-			flag, value, hasValue := findFlag(node, word)
-			if flag == nil || flag.IsBool() {
-				continue
+		}
+		if strings.HasPrefix(word, "-") {
+			var open *kong.Flag
+			if open, before = conn.readFlag(node, word, before); open != nil {
+				return valuesOf(ctx, conn, open.Value)
 			}
-			if !hasValue {
-				if len(before) == 0 {
-					return valuesOf(ctx, conn, flag.Value)
-				}
-				value, before = before[0], before[1:]
-			}
-			conn.take(flag.Name, value)
-		default:
-			if child := findChild(node, word); child != nil {
-				node = child
-			} else {
-				positionals++
-			}
+		} else if child := findChild(node, word); child != nil {
+			node = child
+		} else {
+			positionals++
 		}
 	}
-	if strings.HasPrefix(current, "-") {
+	switch {
+	case strings.HasPrefix(current, "-"):
 		return flagNames(node)
-	}
-	if len(node.Children) > 0 {
-		var names []string
-		for _, c := range node.Children {
-			if !c.Hidden {
-				names = append(names, c.Name)
-			}
-		}
-		return names
-	}
-	if len(node.Positional) == 0 {
+	case len(node.Children) > 0:
+		return childNames(node)
+	case len(node.Positional) == 0:
 		return nil
 	}
 	return valuesOf(ctx, conn, node.Positional[min(positionals, len(node.Positional)-1)])
+}
+
+// readFlag reads the flag word, and its value from after if it is there. It
+// returns the flag if its value is what comes next.
+func (c *connection) readFlag(node *kong.Node, word string, after []string) (open *kong.Flag, rest []string) {
+	flag, value, hasValue := findFlag(node, word)
+	switch {
+	case flag == nil || flag.IsBool():
+		return nil, after
+	case !hasValue && len(after) == 0:
+		return flag, nil
+	case !hasValue:
+		value, after = after[0], after[1:]
+	}
+	c.take(flag.Name, value)
+	return nil, after
 }
 
 // take keeps a flag that says which hosts to ask for.
@@ -128,6 +128,16 @@ func findChild(node *kong.Node, name string) *kong.Node {
 		return node.Children[i]
 	}
 	return nil
+}
+
+func childNames(node *kong.Node) []string {
+	var names []string
+	for _, c := range node.Children {
+		if !c.Hidden {
+			names = append(names, c.Name)
+		}
+	}
+	return names
 }
 
 func findFlag(node *kong.Node, word string) (flag *kong.Flag, value string, hasValue bool) {

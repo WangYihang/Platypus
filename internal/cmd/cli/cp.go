@@ -54,29 +54,39 @@ func parsePlace(s string, windows bool) (place, error) {
 	return place{host, path}, nil
 }
 
-func (c *cpCmd) Run(rc *runContext) error {
+// places are the ends of the copy: all sources on hosts, or the target.
+func (c *cpCmd) places(windows bool) (sources []place, target place, err error) {
 	if len(c.Paths) < 2 {
-		return usagef("name what to copy, and then where to")
+		return nil, target, usagef("name what to copy, and then where to")
 	}
-	places := make([]place, len(c.Paths))
-	fromHosts := 0
+	all := make([]place, len(c.Paths))
 	for i, p := range c.Paths {
-		var err error
-		if places[i], err = parsePlace(p, runtime.GOOS == "windows"); err != nil {
-			return err
+		if all[i], err = parsePlace(p, windows); err != nil {
+			return nil, target, err
 		}
-		if places[i].host != "" && i < len(c.Paths)-1 {
+	}
+	sources, target = all[:len(all)-1], all[len(all)-1]
+	fromHosts := 0
+	for _, s := range sources {
+		if s.host != "" {
 			fromHosts++
 		}
 	}
-	sources, target := places[:len(places)-1], places[len(places)-1]
 	switch {
 	case target.host == "" && fromHosts == 0:
-		return usagef("one side has to be on a host, such as web-1:/tmp/file")
+		err = usagef("one side has to be on a host, such as web-1:/tmp/file")
 	case target.host != "" && fromHosts > 0:
-		return usagef("cp does not copy from host to host")
+		err = usagef("cp does not copy from host to host")
 	case target.host == "" && fromHosts < len(sources):
-		return usagef("either all sources are on hosts, or none")
+		err = usagef("either all sources are on hosts, or none")
+	}
+	return sources, target, err
+}
+
+func (c *cpCmd) Run(rc *runContext) error {
+	sources, target, err := c.places(runtime.GOOS == "windows")
+	if err != nil {
+		return err
 	}
 	client, project, err := c.inProject(rc)
 	if err != nil {
