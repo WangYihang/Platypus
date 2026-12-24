@@ -127,3 +127,7 @@ data/
 # The frontend is pnpm-only (packageManager pins it); an npm lockfile
 # here would silently diverge from what CI installs.
 desktop/frontend/package-lock.json
+
+# Cargo output left in clones from before the plugins moved to plugins/
+/examples/plugins/system/*/target/
+/examples/plugins/shared/*/target/
