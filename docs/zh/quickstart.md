@@ -10,14 +10,14 @@
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
-目前装到的是 2.0.0-rc.3，还是测试版：请先在内网试用，不要放到公网上。
+装到的是 2.0.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
 脚本会从最新的 v2 版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
 macOS，amd64 或 arm64），用该版本的 `checksums.txt` 核对 sha256；如果装有
 OpenSSL 3，还会用项目公钥验证 `checksums.txt` 的 Ed25519 签名，最后安装到
 `/usr/local/bin`。没有 OpenSSL 3 时（macOS 自带的是 LibreSSL）仍会安装，但会在结尾给出
 警告；设置 `PLATYPUS_REQUIRE_SIGNATURE=1` 则改为拒绝安装。要安装指定版本，设置
-`PLATYPUS_VERSION=v2.0.0-rc.3`；要安装 fork 发布的版本，设置 `PLATYPUS_REPO` 和对应的
+`PLATYPUS_VERSION=v2.0.0`；要安装 fork 发布的版本，设置 `PLATYPUS_REPO` 和对应的
 `PLATYPUS_RELEASE_PUBKEY`。
 
 也可以从 [Releases 页面](https://github.com/WangYihang/Platypus/releases)自行下载
