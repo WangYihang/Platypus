@@ -51,7 +51,7 @@ end as always and are in the list at once.
   expected. Whoever may read alerts sees the mutes. No new permission.
 - A mute keeps who made it, when and why, and who ended it early. Making, moving and
   ending are in the activity log.
-- Ended mutes stay in the list for 90 days.
+- The list has the running mutes first, then the planned, then the ended, which stay for 90 days.
 
 ## How it is built
 
@@ -127,13 +127,11 @@ the list of hosts.
 
 ## Before the merge
 
-- The migration is 000124. `TestMigrationLint` is red until 000114 to 000123 are there.
-- Generate `docs/swagger.*` and `schema.gen.ts` again after the merge (`task gen -- swagger`) instead of merging
-  them by hand.
+- claude/next-2.1.0 is merged in up to 74d42f465, with `docs/swagger.*`, the types of the web UI and the clients generated
+  again. The migration is 000124.
 - `alerts:ack` is as it was, also its description, *Acknowledge alerts*. When the texts of permissions change next,
   it can say *Acknowledge and mute alerts*, also in `docs/permissions.md`.
-- `internal/server/access/rules_test.go` (routes and operations) and `internal/mcpserver/tools_test.go` (what is no
-  MCP tool) have new lines in their lists; keep both sides.
-- `desktop/frontend/vite/sizeLimits.json`: the image and media viewers of a host were 0.5 kB over their limit, which
-  is 226 kB now. Build the web UI after the merge, as others add to the same page.
+- `desktop/frontend/vite/sizeLimits.json`: 218 kB instead of 215 for the image and media viewers of a host. They load the
+  shared code of the host page, which got the 0.6 kB that loads the dialogs of mutes, and the table code is now two
+  files, 0.7 kB more. Nothing of the alert pages is in them.
 - `task e2e:screenshots` takes `alert-mutes.webp` for the guides, in English and Chinese.

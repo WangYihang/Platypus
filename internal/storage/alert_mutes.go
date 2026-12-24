@@ -161,10 +161,30 @@ type MuteFilter struct {
 	EndsAfter int64
 	// HostID leaves out those that are not for this host.
 	HostID string
+	// Now tells the running mutes from the planned and the ended ones.
+	Now time.Time
 	PageOpts
 }
 
-// MutesPage returns one page of mutes, the last to end first.
+// Added to the end of a mute, these sort the running before the planned, and
+// both before those that are over.
+const (
+	mutePlanned = int64(1) << 50
+	muteRunning = int64(2) << 50
+)
+
+func muteOrder(m *AlertMute, ms int64) int64 {
+	switch {
+	case m.EndsAt <= ms:
+		return m.EndsAt
+	case m.StartsAt > ms:
+		return m.EndsAt + mutePlanned
+	}
+	return m.EndsAt + muteRunning
+}
+
+// MutesPage returns one page of mutes: the running, the planned, then those
+// that are over, each with the last to end first.
 func (r *AlertsRepo) MutesPage(ctx context.Context, f MuteFilter) ([]*AlertMute, string, error) {
 	q, args := mutesFrom+`m.project_id = ? AND m.ends_at > ?`, []any{f.ProjectID, f.EndsAfter}
 	q += ` AND (r.id IS NULL`
@@ -176,15 +196,17 @@ func (r *AlertsRepo) MutesPage(ctx context.Context, f MuteFilter) ([]*AlertMute,
 	if f.HostID != "" {
 		q, args = q+` AND `+muteHasHost("?"), append(args, f.HostID, f.HostID)
 	}
-	after, afterArgs, err := afterKeyID(f.Cursor, "m.ends_at", "m.id", keyInt)
+	ms := f.Now.UnixMilli()
+	order := fmt.Sprintf(`(m.ends_at + CASE WHEN m.ends_at <= %d THEN 0 WHEN m.starts_at > %d THEN %d ELSE %d END)`, ms, ms, mutePlanned, muteRunning)
+	after, afterArgs, err := afterKeyID(f.Cursor, order, "m.id", keyInt)
 	if err != nil {
 		return nil, "", err
 	}
 	if after != "" {
 		q, args = q+` AND `+after, append(args, afterArgs...)
 	}
-	mutes, next, err := queryPage(ctx, r.db, q+` ORDER BY m.ends_at DESC, m.id DESC`, args, f.Size(), scanAlertMute,
-		func(m *AlertMute) []string { return []string{intKey(m.EndsAt), m.ID} })
+	mutes, next, err := queryPage(ctx, r.db, q+` ORDER BY `+order+` DESC, m.id DESC`, args, f.Size(), scanAlertMute,
+		func(m *AlertMute) []string { return []string{intKey(muteOrder(m, ms)), m.ID} })
 	if err != nil {
 		return nil, "", fmt.Errorf("alert_mutes: list: %w", err)
 	}

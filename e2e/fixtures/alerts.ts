@@ -130,9 +130,9 @@ function mutes([memory, power, index]: readonly [string, string, string]): FakeM
     });
     const rule = (kind: string) => ({ rule_id: `rule-${kind}`, rule_kind: kind, rule_name: RULES.find((r) => r[0] === kind)![1], default_name: true });
     return [
-        mute("mute-power", 3 * DAY, 3 * DAY + 2 * HOUR, { reason: power }),
         mute("mute-host", -40 * MIN, 80 * MIN, { host_id: "host-web", hostname: "web-fra-01", reason: memory }),
         mute("mute-tag", -2 * HOUR, 50 * MIN, { tag: "env=staging", ...rule("host_offline"), created_by_name: "omar" }),
+        mute("mute-power", 3 * DAY, 3 * DAY + 2 * HOUR, { reason: power }),
         mute("mute-over", -2 * DAY, -2 * DAY + 35 * MIN, { host_id: "host-cache", hostname: "cache-fra-01", ...rule("usage_high"), reason: index, ended_by: "u1", ended_by_name: "ada" }),
     ];
 }

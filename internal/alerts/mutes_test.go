@@ -128,3 +128,29 @@ func TestMuteHostEvents(t *testing.T) {
 	r.wantTold("it is back in a second mute", r.after(time.Minute, ids...), "")
 	r.wantTold("which ends", r.after(time.Hour, ids...), "hosts: 1 online, 0 offline, first online")
 }
+
+// The running come first, then the planned, however late they end.
+func TestMutesInOrder(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	repo := r.db.Alerts()
+	r.mute(time.Hour, storage.AlertMute{Reason: "over"})
+	r.now = r.now.Add(2 * time.Hour)
+	r.mute(time.Hour, storage.AlertMute{Reason: "planned", StartsAt: r.now.Add(48 * time.Hour).UnixMilli()})
+	r.mute(time.Hour, storage.AlertMute{Reason: "short"})
+	r.mute(2*time.Hour, storage.AlertMute{Reason: "long"})
+	var got []string
+	f := storage.MuteFilter{ProjectID: r.host.ProjectID, Now: r.now, PageOpts: storage.PageOpts{Limit: 1}}
+	for {
+		page, next, err := repo.MutesPage(t.Context(), f)
+		r.must(err)
+		for _, m := range page {
+			got = append(got, m.Reason)
+		}
+		if f.Cursor = next; next == "" {
+			break
+		}
+	}
+	if s := strings.Join(got, ", "); s != "long, short, planned, over" {
+		t.Fatalf("order %s", s)
+	}
+}

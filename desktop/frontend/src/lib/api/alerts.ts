@@ -169,7 +169,7 @@ export interface MuteQuery {
     host_id?: string;
 }
 
-/** The last to end comes first. */
+/** The running come first, then the planned, then those that are over. */
 export async function listAlertMutes(pid: string, { current, host_id }: MuteQuery, cursor?: string): Promise<Page<AlertMute>> {
     const p = new URLSearchParams({ ...(current && { current: "true" }), ...(host_id && { host_id }) });
     const j = await authJSON<{ mutes: AlertMute[]; next_cursor?: string }>(pagePath(`${base(pid)}/alert_mutes?${p}`, { cursor }));

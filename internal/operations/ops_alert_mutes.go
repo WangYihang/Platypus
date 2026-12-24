@@ -56,7 +56,8 @@ type AlertMutesPage struct {
 	NextCursor string          `json:"next_cursor,omitempty"`
 }
 
-// ListAlertMutesRequest lists a project's mutes, the last to end first.
+// ListAlertMutesRequest lists a project's mutes: the running, the planned, then
+// those that are over, each with the last to end first.
 type ListAlertMutesRequest struct {
 	Project string
 	// Current leaves out those that are over.
@@ -133,9 +134,9 @@ func (s *Service) listAlertMutes(ctx context.Context, c *Call, req *ListAlertMut
 	if err != nil {
 		return nil, err
 	}
-	f := storage.MuteFilter{ProjectID: c.Resource.ProjectID, HostID: req.HostID, Kinds: kinds, PageOpts: page}
+	f := storage.MuteFilter{ProjectID: c.Resource.ProjectID, HostID: req.HostID, Kinds: kinds, Now: s.now(), PageOpts: page}
 	if req.Current {
-		f.EndsAfter = s.now().UnixMilli()
+		f.EndsAfter = f.Now.UnixMilli()
 	}
 	rows, next, err := s.db.Alerts().MutesPage(ctx, f)
 	if err != nil {

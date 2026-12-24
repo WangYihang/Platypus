@@ -94,7 +94,7 @@ it("has nothing to mark where it is off", async () => {
     api.getRelayPolicy.mockResolvedValue(policy({ enabled: false }));
     header();
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
-    await waitFor(() => expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Stop agent…", "Remove host…"]));
+    await waitFor(() => expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Mute alerts…", "Stop agent…", "Remove host…"]));
 });
 
 it("offers the command through each host, and none where there is none", async () => {
