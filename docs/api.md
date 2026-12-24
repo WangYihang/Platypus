@@ -173,6 +173,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Hosts in one bulk call | 500 |
+| A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
 | Time to send a request body | 30 seconds, except for a plugin or a file. Then the answer is a 408 `request_timeout`. |
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |

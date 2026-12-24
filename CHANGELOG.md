@@ -37,6 +37,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `forbidden`. Reading the lists of sessions and tokens still works, and a
   token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
   /api/v1/account/pat/{id}` with its own id.
+- (server) **A new password has at least 8 characters**, also when it is set
+  through the API: for a new user, a reset, a change of one's own, and the
+  first admin. A shorter one is a 400 `invalid_argument`. Passwords set before
+  go on working. A first start with a shorter
+  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` stops and says so; a server that has a
+  user starts as before.
 
 ### Fixed
 

@@ -264,7 +264,7 @@ func TestStartupFlow(t *testing.T) {
 		w := probeReqWithPath(engine, "POST", "/api/v1/auth/bootstrap", "", map[string]string{
 			"secret":   bootstrapSecretValue,
 			"username": "root2",
-			"password": "another",
+			"password": "another-horse",
 		})
 		if w.Code != http.StatusConflict {
 			t.Fatalf("second bootstrap: status=%d body=%s; want 409", w.Code, w.Body.String())

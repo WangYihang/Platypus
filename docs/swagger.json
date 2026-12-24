@@ -36297,7 +36297,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "secret": {
                     "type": "string"
@@ -36506,7 +36507,8 @@
             ],
             "properties": {
                 "new_password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "old_password": {
                     "type": "string"
@@ -36590,7 +36592,8 @@
             ],
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "projects": {
                     "description": "Projects are the user's roles in single projects. The user is\ncreated with all of them or not at all.",

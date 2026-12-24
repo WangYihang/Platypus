@@ -322,9 +322,6 @@ func (s *Service) tokenRevoked(tokenID string) {
 // caller's personal access tokens are revoked too. The audit row says
 // how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
-	if req.NewPassword == "" {
-		return nil, Errorf(apierror.CodeInvalidArgument, "new_password must not be empty")
-	}
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
 	// Counted per session or token, not per user, so that sessions do
 	// not limit each other.
