@@ -44,6 +44,9 @@ command they also need a valid certificate around it. Either:
   private, and name the proxy in `PLATYPUS_TRUSTED_PROXIES`, and only it:
   the sign-in throttle and the activity log take the client's address from
   its headers.
+  The proxy must write `X-Forwarded-For` itself, or remove the one that the client
+  sent. In nginx: `proxy_set_header X-Forwarded-For $remote_addr;`. With only
+  `X-Real-IP` set, a client can claim any address.
 - **Your own certificate**: put `cert.pem` (with its chain) and `key.pem`
   (0600, readable by the server's user) in the data directory. It must name
   the host of `--external-addr`. The server never changes these files, and
