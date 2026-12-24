@@ -13,7 +13,6 @@ import {
     type InstalledPlugin,
     type PluginUpgradePreview,
     type ScopeApproval,
-    listAllPluginUpdates,
     previewPluginUpgrade,
     upgradePlugin,
 } from "@/lib/api/agents/plugins";
@@ -24,36 +23,12 @@ import { useResetOnOpen } from "@/lib/useOnValueChange";
 import ApproveScopeChange from "./ApproveScopeChange";
 import PublisherBadge from "./PublisherBadge";
 import { explainInstallError, explainPublisher, installFailureHint, isBuildChanged, scopeChangeOf } from "./installErrors";
-import { compareVersions, updateKey } from "./pluginVersions";
+import { compareVersions } from "./pluginVersions";
 import StateView from "@/components/StateView";
 import OptionSelect from "@/components/OptionSelect";
 import Field from "@/components/Field";
 import { Alert } from "@/components/ui/alert";
 import { type T, useT } from "@/i18n";
-
-/**
- * usePluginLatest reads the project's available plugin updates (#475)
- * and answers, per installed plugin, the newest marketplace version
- * signed by the same key when it is newer than the one installed.
- */
-export function usePluginLatest(projectID: string, enabled: boolean) {
-    const updates = useQuery({
-        queryKey: ["plugin-updates", projectID],
-        queryFn: () => listAllPluginUpdates(projectID),
-        enabled,
-        refetchOnWindowFocus: false,
-        retry: false,
-    });
-    const latest = useMemo(
-        () => new Map((updates.data ?? []).map((u) => [updateKey(u.plugin_id, u.publisher_key_id), u.latest_version])),
-        [updates.data],
-    );
-    return (p: InstalledPlugin): string | undefined => {
-        const v = latest.get(updateKey(p.id, p.publisher_key_id));
-        return v && compareVersions(v, p.version) > 0 ? v : undefined;
-    };
-}
-
 
 // useVersions are the versions to choose from, newest first. Of a plugin that comes with
 // the server there is only the one that the server has.

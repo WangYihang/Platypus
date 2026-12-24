@@ -9,6 +9,7 @@ import Keys from "@/components/Keys";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { keyLabel } from "@/lib/shortcuts";
+import { usePreference } from "@/lib/preferences";
 import { useAccess } from "@/lib/useAccess";
 import { useLanguage, useT, word } from "@/i18n";
 
@@ -28,6 +29,7 @@ interface Props {
 // the tab of the server's pages, which a project does not show.
 export default function UserMenu({ user, serverURL, onShortcuts }: Props) {
     const t = useT();
+    const [singleKeys] = usePreference("ui.singleKeys");
     const lang = useLanguage();
     const access = useAccess();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
@@ -84,7 +86,7 @@ export default function UserMenu({ user, serverURL, onShortcuts }: Props) {
                     <Keyboard />
                     {t("layout:user.shortcuts")}
                     <span aria-hidden className="ml-auto">
-                        <Keys>{keyLabel("general.overview")}</Keys>
+                        {singleKeys && <Keys>{keyLabel("general.overview")}</Keys>}
                     </span>
                 </Button>
                 {website(websiteURL(lang), <Globe />, t("layout:user.website"))}

@@ -7,7 +7,8 @@ shortcuts that work there. The list is also in the menu of your user, under
 On a Mac use ⌘ for `Ctrl` and ⌥ for `Alt`. Only `` Ctrl+` `` keeps the Ctrl key.
 
 Single keys, such as `/` or `Del`, do nothing while you type in a field, and nothing in a
-dialog, an editor or a terminal.
+dialog, an editor or a terminal. To turn off `/` and `?`, for example because you dictate, go to
+**Preferences → Behaviour**.
 
 ## On every page
 

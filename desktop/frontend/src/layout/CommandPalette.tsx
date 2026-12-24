@@ -9,6 +9,7 @@ import { hostName } from "@/lib/hostName";
 import { keyLabel } from "@/lib/shortcuts";
 import { useHostSuggestions } from "@/lib/queries/hosts";
 import type { Access } from "@/lib/permissions";
+import { readPreference } from "@/lib/preferences";
 import { useAccess } from "@/lib/useAccess";
 import { hostViews } from "@/pages/host/views";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
@@ -115,7 +116,7 @@ function PaletteContent({ close, onAddServer, onManageServers, onShortcuts }: Om
             { id: "page-cli", group: server, label: t("layout:user.cli"), keywords: "platypus-cli login terminal code token", run: go("/account/cli") },
             { id: "page-ai-agents", group: server, label: t("layout:user.agents"), keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
             { id: "page-help", group: server, label: t("layout:user.help"), keywords: "guides documentation docs manual", run: go("/help") },
-            { id: "shortcuts", group: server, label: t("layout:user.shortcuts"), hint: keyLabel("general.overview"), keywords: "keyboard shortcuts keys hotkeys", run: onShortcuts },
+            { id: "shortcuts", group: server, label: t("layout:user.shortcuts"), hint: readPreference("ui.singleKeys") ? keyLabel("general.overview") : undefined, keywords: "keyboard shortcuts keys hotkeys", run: onShortcuts },
             { id: "page-preferences", group: server, label: t("layout:user.preferences"), keywords: "density terminal font", run: go("/preferences") },
             ...servers
                 .filter((s) => s.id !== activeServer)

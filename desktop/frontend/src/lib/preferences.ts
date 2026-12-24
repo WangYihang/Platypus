@@ -58,6 +58,8 @@ export interface PreferenceDefs {
 
     // --- Behaviour
     "ui.confirmDelete": boolean;
+    // Whether "/" and "?" do something on every page. Who dictates may press them unawares.
+    "ui.singleKeys": boolean;
 
     // --- Notifications
     // Show a browser desktop notification when an approved host comes
@@ -90,6 +92,7 @@ const DEFAULTS: PreferenceDefs = {
     "terminal.scrollback": 5000,
     "terminal.dockHeight": 244,
     "ui.confirmDelete": true,
+    "ui.singleKeys": true,
     "notifications.hostOnline": false,
 };
 

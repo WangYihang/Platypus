@@ -33,8 +33,9 @@ menus and titles, `aria-keyshortcuts` and the overview read it, and a test compa
 - `/` and `?` go by the character, not by the place of the key, as they need Shift on many
   keyboards. The numbers go by the place, and so does `Alt+N` on a Mac, where Option types
   other characters.
-- **Single keys cannot be switched off yet.** WCAG 2.1.4 asks for that, as people who dictate
-  can press them by accident.
+- **`/` and `?` can be switched off** in the preferences (WCAG 2.1.4), as people who dictate
+  can press them by accident. The other single keys act only on what has the focus, or are no
+  characters.
 
 ## Lists
 
