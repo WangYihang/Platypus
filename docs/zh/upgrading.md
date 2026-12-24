@@ -282,7 +282,7 @@ docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22
     sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
   ```
 
-* **[完整的配置](deploy-compose.md)**把它放在 `secrets/ca.kek`，复制这个文件即可。
+* **[完整的配置](deploy-compose.md)**：密钥在 `secrets/ca.kek`，复制这个文件即可。
 
 然后升级，或者用 `docker compose up -d --wait` 重新启动服务端。
 

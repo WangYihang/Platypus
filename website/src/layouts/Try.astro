@@ -39,7 +39,7 @@ const { start, password, remove, images } = must((await getEntry("docs", `main/$
       </section>
       <section>
         <h2>{t.look.h}</h2>
-        <p>{t.look.p}</p>
+        <p set:html={t.look.p} />
         <ul>{t.look.items.map((item) => <li set:html={item} />)}</ul>
         <p class="small soft">{t.look.real}</p>
       </section>

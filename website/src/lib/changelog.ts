@@ -65,7 +65,7 @@ export const changelogLoader = {
 /** An Atom feed of the released versions, with their summaries. */
 export function changelogFeed(entries: CollectionEntry<"changelog">[], lang: Lang) {
     const zh = lang === ZH, page = inLang(lang, "/changelog/");
-    const names: Partial<Record<Part, string>> = zh ? { upgrade: "升级时要做的事", breaking: "不兼容的改动" } : { upgrade: "When you upgrade", breaking: "Breaking changes" };
+    const names: Partial<Record<Part, string>> = zh ? { upgrade: "升级须知", breaking: "不兼容变更" } : { upgrade: "When you upgrade", breaking: "Breaking changes" };
     const text = ({ summary }: Version) => {
         const own = summary[zh ? "zh" : "en"] ?? {};
         return PARTS.map((part) => (own[part] && names[part] ? `<h2>${names[part]}</h2>` : "") + (own[part] ?? "")).join("");

@@ -4,30 +4,30 @@ title: 下载 Platypus
 description: Platypus 服务端、agent 和命令行工具的下载，按系统和处理器列出，附文件大小和 sha256。
 crumb: 下载
 h1: 下载 Platypus
-lead: 最新版本是 {tag}，发布于 {day}。
-install: '这条命令在 Linux 和 macOS 上安装服务端。接下来的步骤，以及 Windows、Docker、Docker Compose 和 Helm 的命令，见<a href="/zh/quickstart/">快速开始</a>。'
+lead: 最新版本为 {tag}，发布于 {day}。
+install: '此命令在 Linux 和 macOS 上安装服务端。后续步骤，以及 Windows、Docker、Docker Compose 和 Helm 的命令，见<a href="/zh/quickstart/">快速开始</a>。'
 yours:
-  h: 适合这台电脑的文件
+  h: 适用于当前电脑的文件
   p: 浏览器报告的系统是 {system}。
-  unsure: 浏览器没有提供处理器型号，所以同一个程序可能会列出多个文件。
+  unsure: 浏览器未提供处理器型号，因此同一程序可能列出多个文件。
 columns: { cpu: 处理器, file: 文件, size: 大小, sha: sha256 }
 copy: 复制 {file} 的 sha256
 programs:
   server:
     h: 服务端
-    p: '服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。接下来：<a href="/docs/install/#one-file">安装服务端</a>、<a href="/docs/install/#add-the-first-host">添加第一台主机</a>，或者<a href="/docs/upgrading/">升级</a>已有的服务端。'
+    p: '服务端内置网页界面和数据库，只需安装一份，所有 agent 均连接到该服务端。后续步骤：<a href="/docs/install/#one-file">安装服务端</a>、<a href="/docs/install/#add-the-first-host">添加第一台主机</a>，或者<a href="/docs/upgrading/">升级</a>已有的服务端。'
   agent:
     h: Agent
-    p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统和处理器上测试过，见<a href="/platforms/">兼容性</a>。'
+    p: '每台受管主机都需要运行 agent。在服务端的网页界面中点击<strong>添加主机</strong>可获得安装命令，该命令自动下载相应的文件。agent 的系统和处理器测试情况见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
-    p: 'platypus-cli 用在你自己的电脑上。它能做<a href="/docs/port-forwarding/">端口转发</a>：把你电脑上的一个端口连到主机所在网络里的服务。它也用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0 之后的版本还能<a href="/docs/command-line/">运行命令、复制文件和打开终端</a>。'
+    p: 'platypus-cli 在本地电脑上使用，支持<a href="/docs/port-forwarding/">端口转发</a>：将本地电脑的端口转发到主机所在网络中的服务。它也用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0 之后的版本还支持<a href="/docs/command-line/">运行命令、复制文件和打开终端</a>。'
 compose:
   h: Compose 和 Helm
   items:
-    quick: '{quick}：只用这一个文件，就能通过 Docker Compose 启动服务端。命令见<a href="/docs/install/#docker-compose">安装</a>。'
-    full: '{full}：<a href="/docs/deploy-compose/">完整的 Compose 配置</a>，可以使用自己的密钥、自动 HTTPS 和监控。'
-    chart: '{chart}：Helm chart，用于不能访问镜像仓库的集群。通常的安装方式见 <a href="/docs/deploy-kubernetes/">Kubernetes 部署</a>。'
+    quick: '{quick}：仅需此文件，即可通过 Docker Compose 启动服务端。命令见<a href="/docs/install/#docker-compose">安装</a>。'
+    full: '{full}：<a href="/docs/deploy-compose/">完整的 Compose 配置</a>，支持自备密钥、自动 HTTPS 和监控。'
+    chart: '{chart}：Helm chart，用于无法访问镜像仓库的集群。常规安装方式见 <a href="/docs/deploy-kubernetes/">Kubernetes 部署</a>。'
 cpus:
   amd64: Intel 或 AMD，64 位
   arm64: ARM，64 位
@@ -45,19 +45,19 @@ cpus:
   darwin_arm64: Apple 芯片
 check:
   h: 校验下载的文件
-  files: 把下载的程序和 {sums} 放在同一个文件夹里，并在那里打开终端。验证签名还需要 {sig}。用上面的安装命令时，脚本会自动核对 sha256；如果装有 OpenSSL 3，也会验证签名。
+  files: 将下载的程序和 {sums} 放在同一文件夹中，并在该文件夹中打开终端。验证签名还需要 {sig}。使用上面的安装命令时，脚本自动核对 sha256；如果装有 OpenSSL 3，还会验证签名。
   sum: sha256
-  linux: 在 Linux 上运行下面的命令，成功时显示文件名和 OK：
+  linux: 在 Linux 上运行以下命令，成功时显示文件名和 OK：
   macos: 在 macOS 上：
-  windows: 在 Windows 的 PowerShell 里运行下面的命令，再把结果和本页的 sha256 对比，大小写不同没有关系：
+  windows: 在 Windows 的 PowerShell 中运行以下命令，并将结果与本页的 sha256 对比，不区分大小写：
   signature: 签名
-  why: checksums.txt 用项目的发布密钥签过名。验证签名可以确认这份列表来自本项目，并且没有被改过。这一步需要 OpenSSL 3；macOS 自带的 openssl 是 LibreSSL，不能用来验证。
-  key: 下面的命令把项目的公钥写入文件。
+  why: checksums.txt 已用项目的发布密钥签名。验证签名可确认该列表来自本项目且未被修改。此步骤需要 OpenSSL 3；macOS 自带的 openssl 是 LibreSSL，无法用于验证。
+  key: 以下命令将项目的公钥写入文件。
   verify: 验证签名，成功时显示“Signature Verified Successfully”：
-  source: '<a href="{repository}/blob/main/scripts/release-signing.pub">代码仓库</a>里也有这个公钥。'
+  source: '该公钥也可在<a href="{repository}/blob/main/scripts/release-signing.pub">代码仓库</a>中查看。'
 other:
   h: 其他文件和版本
   items:
     - '<a href="{repository}/releases/tag/{tag}">{tag} 的全部文件</a>，包括 IP 地理位置数据库和签名文件。'
     - 'GitHub 上的<a href="{repository}/releases">历史版本</a>。'
-    - '<a href="{repository}/releases/tag/v1.5.1">1.5.1</a> 是第 1 版的最后一个版本，第 1 版已经停止维护。<a href="/v1/">关于第 1 版</a>。'
+    - '<a href="{repository}/releases/tag/v1.5.1">1.5.1</a> 是最后一个 1.x 版本，1.x 版本已停止维护，见<a href="/v1/">1.x 版本说明</a>。'
