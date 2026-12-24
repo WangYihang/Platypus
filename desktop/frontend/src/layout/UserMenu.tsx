@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, Server, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
-import { GITHUB_URL, NEW_ISSUE_URL, websiteDocsURL, websiteURL } from "../lib/docsLinks";
+import { GITHUB_URL, NEW_ISSUE_URL, websiteURL } from "../lib/docsLinks";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -29,20 +29,27 @@ export default function UserMenu({ user, serverURL }: Props) {
     const access = useAccess();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
     const [menuOpen, setMenuOpen] = useState(false);
+    const close = () => setMenuOpen(false);
     const navigate = useNavigate();
 
     async function handleLogout() {
-        setMenuOpen(false);
+        close();
         await logout();
         void navigate("/login", { replace: true });
     }
 
-    const links = [
-        { href: websiteDocsURL(lang), icon: <BookOpen />, text: t("layout:user.docs") },
-        { href: websiteURL(lang), icon: <Globe />, text: t("layout:user.website") },
-        { href: GITHUB_URL, icon: <SquareCode />, text: "GitHub" },
-        { href: NEW_ISSUE_URL, icon: <MessageSquareWarning />, text: t("layout:user.reportProblem") },
-    ];
+    const page = (to: string, icon: ReactNode, text: string, className = "", site?: ReactNode) => (
+        <Button asChild variant="ghost" size="sm" className={`${ITEM} ${className}`}>
+            {/* noreferrer: these sites must not learn the server's address. */}
+            <Link to={to} onClick={close} {...(site && { target: "_blank", rel: "noreferrer" })}>
+                {icon}
+                {text}
+                {site}
+            </Link>
+        </Button>
+    );
+    const website = (href: string, icon: ReactNode, text: string) =>
+        page(href, icon, text, "", <ExternalLink className="ml-auto size-3 text-text-muted" />);
 
     const popoverContent = (
         <PopoverContent align="end" aria-label={user.username} className="w-[220px] p-1">
@@ -54,45 +61,17 @@ export default function UserMenu({ user, serverURL }: Props) {
                     {word("common:roles", user.role)} · {hostOf(serverURL)}
                 </div>
             </div>
-            <Button asChild variant="ghost" size="sm" className={ITEM}>
-                <Link to="/account" onClick={() => setMenuOpen(false)}>
-                    <User />
-                    {t("layout:user.account")}
-                </Link>
-            </Button>
-            <Button asChild variant="ghost" size="sm" className={ITEM}>
-                <Link to="/preferences" onClick={() => setMenuOpen(false)}>
-                    <SlidersHorizontal />
-                    {t("layout:user.preferences")}
-                </Link>
-            </Button>
-            {mayOpen(access, ADMIN_PAGE) && (
-                <Button asChild variant="ghost" size="sm" className={ITEM}>
-                    <Link to={`/${ADMIN_PAGE.path}`} onClick={() => setMenuOpen(false)}>
-                        <ShieldUser />
-                        {ADMIN_PAGE.label}
-                    </Link>
-                </Button>
-            )}
-            <AgentsLink variant="ghost" className={`${ITEM} md:hidden`} onClick={() => setMenuOpen(false)} />
+            {page("/account", <User />, t("layout:user.account"))}
+            {page("/preferences", <SlidersHorizontal />, t("layout:user.preferences"))}
+            {mayOpen(access, ADMIN_PAGE) && page(`/${ADMIN_PAGE.path}`, <ShieldUser />, ADMIN_PAGE.label)}
+            <AgentsLink variant="ghost" className={`${ITEM} md:hidden`} onClick={close} />
             {/* The switcher of the top bar has it, which a phone has no room for. */}
-            <Button asChild variant="ghost" size="sm" className={`${ITEM} md:hidden`}>
-                <Link to={SERVERS_HREF} onClick={() => setMenuOpen(false)}>
-                    <Server />
-                    {t("layout:servers.manage")}
-                </Link>
-            </Button>
+            {page(SERVERS_HREF, <Server />, t("layout:servers.manage"), "md:hidden")}
             <div className="my-1 border-y border-border py-1">
-                {links.map(({ href, icon, text }) => (
-                    <Button key={href} asChild variant="ghost" size="sm" className={ITEM}>
-                        {/* noreferrer: these sites must not learn the server's address. */}
-                        <a href={href} target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
-                            {icon}
-                            {text}
-                            <ExternalLink className="ml-auto size-3 text-text-muted" />
-                        </a>
-                    </Button>
-                ))}
+                {page("/help", <BookOpen />, t("layout:user.help"))}
+                {website(websiteURL(lang), <Globe />, t("layout:user.website"))}
+                {website(GITHUB_URL, <SquareCode />, "GitHub")}
+                {website(NEW_ISSUE_URL, <MessageSquareWarning />, t("layout:user.reportProblem"))}
             </div>
             <Button variant="ghost" size="sm" className={ITEM} onClick={() => void handleLogout()}>
                 <LogOut />

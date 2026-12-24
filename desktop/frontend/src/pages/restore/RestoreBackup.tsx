@@ -10,7 +10,7 @@ import { qk } from "@/lib/queryKeys";
 
 import { StepHeading } from "../onboarding/common";
 import RestoreForm from "./RestoreForm";
-import { Failed, Ready, Restoring, Uploading, Working, guideLink } from "./RestoreProgress";
+import { Failed, Ready, Restoring, Uploading, Working, GuideLink } from "./RestoreProgress";
 import { useRestore } from "./useRestore";
 
 interface Props {
@@ -56,7 +56,7 @@ function WhereItCan({ url, onBack, children }: { url: string; onBack: () => void
     return (
         <>
             <Alert tone="warning">
-                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: guideLink }} />
+                <Trans k={data.admin_bootstrapped ? "onboarding:restore.hasAccounts" : "onboarding:restore.postgres"} parts={{ guide: <GuideLink /> }} />
             </Alert>
             <Button variant="outline" className="self-start" onClick={onBack}>{t("common:actions.back")}</Button>
         </>

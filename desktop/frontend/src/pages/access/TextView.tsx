@@ -1,5 +1,6 @@
 import { Suspense, useMemo } from "react";
 
+import HelpLink from "@/components/HelpLink";
 import CopyButton from "@/components/CopyButton";
 import { lazyPart } from "@/components/lazyPart";
 import StateView from "@/components/StateView";
@@ -19,10 +20,10 @@ export default function TextView({
     problems,
     explain,
     data,
-    docsURL,
+    guide,
 }: {
     data: AccessData;
-    docsURL: string;
+    guide: string;
     text: string;
     onChange: (text: string) => void;
     problems: readonly AccessProblem[] | undefined;
@@ -55,9 +56,9 @@ export default function TextView({
                     {t("access:tidy")}
                 </Button>
                 <Button asChild size="sm" variant="outline">
-                    <a href={docsURL} target="_blank" rel="noopener noreferrer">
+                    <HelpLink to={guide}>
                         {t("access:format")}
-                    </a>
+                    </HelpLink>
                 </Button>
             </div>
         </>

@@ -1,5 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AlertChannel } from "@/lib/api";
@@ -48,7 +49,7 @@ describe("<AlertChannelDialog>", () => {
     });
 
     it("shows the message that a webhook gets with these switches", async () => {
-        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
+        renderWithQueryClient(<MemoryRouter><AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} /></MemoryRouter>);
         await userEvent.click(screen.getByRole("button", { name: "Example of a message" }));
         const example = () => JSON.parse(screen.getByLabelText("Example of a message").textContent) as { event: string; hosts?: { details?: object }[] };
         expect(example().hosts).toHaveLength(1);

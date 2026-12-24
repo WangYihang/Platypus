@@ -5,8 +5,12 @@ interface WailsWindow {
     runtime?: { BrowserOpenURL?: (url: string) => void };
 }
 
+const browserOpenURL = () => (window as WailsWindow).runtime?.BrowserOpenURL;
+
+export const inDesktopApp = () => browserOpenURL() !== undefined;
+
 export function openLinksInBrowser() {
-    const open = (window as WailsWindow).runtime?.BrowserOpenURL;
+    const open = browserOpenURL();
     if (!open) return;
     document.addEventListener("click", (e) => {
         const link = (e.target as Element | null)?.closest?.<HTMLAnchorElement>("a[target=_blank]");

@@ -170,7 +170,7 @@ When the mute ends:
 
 ![Channels of a project: Slack, a service that gets JSON, whose last message failed with HTTP 503, and a Feishu bot that is turned off](screenshots/alert-channels.webp)
 
-([On a phone](screenshots/alert-channels-phone.webp))
+![The channels on a phone](screenshots/alert-channels-phone.webp)
 
 A project can have 20 channels. **Messages name hosts, accounts, IP addresses and
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.

@@ -1,7 +1,8 @@
 // The pages that exist in Chinese as well. Everything else is English only,
 // and the middleware marks links from Chinese pages to it. A guide is translated
 // when it is in docs/zh.
-import { published, slugOf, translated } from "./guides.ts";
+import { slugOf } from "../../../desktop/frontend/src/lib/guideText.ts";
+import { published, translated } from "./guides.ts";
 
 export const ZH = "zh-Hans";
 export type Lang = "en" | typeof ZH;

@@ -5,7 +5,7 @@ import Disclosure from "@/components/Disclosure";
 import Mono from "@/components/Mono";
 import OptionSelect from "@/components/OptionSelect";
 import type { ChannelEvent } from "@/lib/api";
-import { WEBHOOK_DOCS_URL } from "@/lib/docsLinks";
+import HelpLink from "@/components/HelpLink";
 
 import { eventLabel } from "./kinds";
 // Written by a test in internal/alerts from what the server sends.
@@ -39,7 +39,7 @@ export default function MessageExample({ hostEvents, events, details }: { hostEv
             <p>
                 <Trans
                     k="alerts:example.more"
-                    parts={{ code: <Mono />, guide: <a className="underline" href={WEBHOOK_DOCS_URL} target="_blank" rel="noopener noreferrer" /> }}
+                    parts={{ code: <Mono />, guide: <HelpLink className="underline" to="alert-webhook.md" /> }}
                 />
             </p>
         </Disclosure>

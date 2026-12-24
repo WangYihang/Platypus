@@ -59,19 +59,18 @@ describe("<UserMenu>", () => {
 
         const links = screen.getAllByRole("link").filter((a) => a.getAttribute("target") === "_blank");
         expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("rel")])).toEqual([
-            ["文档", "https://platypus.execve.workers.dev/zh/docs/install/", "noreferrer"],
             ["官网", "https://platypus.execve.workers.dev/zh/", "noreferrer"],
             ["GitHub", "https://github.com/WangYihang/Platypus", "noreferrer"],
             ["反馈问题", "https://github.com/WangYihang/Platypus/issues/new/choose", "noreferrer"],
         ]);
         await setLanguage("en-US");
-        expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/docs/install/");
+        expect(await screen.findByRole("link", { name: "Website" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/");
     });
 
     it.each([
-        ["admin", ["Account", "Preferences", "Admin", "AI agents", "Manage servers…"]],
-        [["admin:settings"] as Permission[], ["Account", "Preferences", "Admin", "AI agents", "Manage servers…"]],
-        ["operator", ["Account", "Preferences", "AI agents", "Manage servers…"]],
+        ["admin", ["Account", "Preferences", "Admin", "AI agents", "Manage servers…", "Help"]],
+        [["admin:settings"] as Permission[], ["Account", "Preferences", "Admin", "AI agents", "Manage servers…", "Help"]],
+        ["operator", ["Account", "Preferences", "AI agents", "Manage servers…", "Help"]],
     ])("offers the pages %s may open", async (role, pages) => {
         as.role = role;
         const user = userEvent.setup();

@@ -1,0 +1,14 @@
+{
+    "title": "帮助",
+    "guides": "文档",
+    "search": "搜索文档",
+    "noMatch": "没有文档包含这些词。",
+    "notFound": "没有这篇文档",
+    "notFoundWhy": "这个版本里没有这个地址的文档。",
+    "all": "全部文档",
+    "linkTo": "“{{heading}}”的链接",
+    "copyCode": "复制代码",
+    "english": "这篇文档还没有中文版，下面是英文原文。",
+    "version": "这是 {{version}} 版本的文档。之后发现的错误只能在官网上更正：<newest>阅读最新版</newest>。",
+    "development": "这是开发版本的文档。<newest>阅读官网上的版本</newest>。"
+}

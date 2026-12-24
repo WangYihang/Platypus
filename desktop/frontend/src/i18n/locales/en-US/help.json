@@ -1,0 +1,14 @@
+{
+    "title": "Help",
+    "guides": "Guides",
+    "search": "Search the guides",
+    "noMatch": "No guide has these words.",
+    "notFound": "There is no such guide",
+    "notFoundWhy": "This version has no guide with this address.",
+    "all": "All guides",
+    "linkTo": "Link to “{{heading}}”",
+    "copyCode": "Copy the code",
+    "english": "This guide is not translated yet. This is the English text.",
+    "version": "This is the text of version {{version}}. A mistake found later can only be corrected on the website: <newest>read the newest text</newest>.",
+    "development": "This is the text of a development version. <newest>Read the text on the website</newest>."
+}

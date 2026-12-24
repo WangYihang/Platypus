@@ -14,3 +14,9 @@ declare module "asciinema-player" {
 }
 
 declare module "asciinema-player/dist/bundle/asciinema-player.css";
+
+// The guides of docs/ (vite/guides).
+declare module "virtual:guides/*" {
+    export const groups: import("../vite/guides/types").GuideGroup[];
+    export const pictures: import("../vite/guides/types").Pictures;
+}

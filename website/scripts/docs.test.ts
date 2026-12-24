@@ -3,8 +3,8 @@ import { test } from "node:test";
 
 import path from "node:path";
 
+import { joined } from "../../desktop/frontend/src/lib/guideText.ts";
 import { read } from "../src/lib/data.ts";
-import { joined } from "../src/lib/docs.ts";
 import { corrections, published, related, wrongCorrections } from "../src/lib/guides.ts";
 
 // A missing section stops the build (src/lib/related.ts).

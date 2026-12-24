@@ -29,7 +29,8 @@ interface Props extends SaveProps {
     subtitle: ReactNode;
     /** About the document as a whole, above both views. */
     notice?: ReactNode;
-    docsURL: string;
+    /** What the JSON is described in. */
+    guide: string;
     /** The fields that only this kind has. seen is the user's own address, as
      *  the server sees it. */
     fields: (doc: AccessDocument, change: Change, seen: AccessSeen | undefined) => ReactNode;

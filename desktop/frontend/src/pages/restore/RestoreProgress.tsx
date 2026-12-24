@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useState } from "react";
+import { type ReactNode, type SyntheticEvent, useState } from "react";
 
 import CopyBlock from "@/components/CopyBlock";
 import DataList from "@/components/DataList";
@@ -9,10 +9,10 @@ import UsageBar from "@/components/UsageBar";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useT } from "@/i18n";
+import { useLanguage, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import type { Restore } from "@/lib/api/restore";
-import { BACKUP_DOCS_URL } from "@/lib/docsLinks";
+import { websiteGuideURL } from "@/lib/guideLinks";
 import { formatBytes } from "@/lib/format";
 import { humanizeError } from "@/lib/humanizeError";
 import { palette } from "@/layout/theme";
@@ -24,7 +24,10 @@ const LOGS = "docker compose logs platypus-server\njournalctl -u platypus-server
 
 type View<Step> = Extract<RestoreView, { step: Step }>;
 
-export const guideLink = <a href={BACKUP_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />;
+// Help is only there for who has signed in.
+export function GuideLink({ children }: { children?: ReactNode }) {
+    return <a href={websiteGuideURL(useLanguage(), "backup")} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{children}</a>;
+}
 const code = <code />;
 
 export function Working({ children }: { children: string }) {
@@ -119,7 +122,7 @@ export function Failed({ view: { restore, error, ended, restarted }, onAgain }: 
             <Alert tone="danger" title={t("onboarding:restore.failedTitle")}>
                 {ended && !restarted && t("onboarding:restore.ended")}
                 {!ended && (problem && problem !== "failed" && problem !== "wrong_password"
-                    ? <Trans k={`onboarding:restore.problem.${problem}`} values={{ version: restore.about?.version ?? "" }} parts={{ guide: guideLink }} />
+                    ? <Trans k={`onboarding:restore.problem.${problem}`} values={{ version: restore.about?.version ?? "" }} parts={{ guide: <GuideLink /> }} />
                     : restore?.error ?? humanizeError(error))}
             </Alert>
             {problem === "other_key" && <CopyBlock text={PRINT_KEK} />}

@@ -10,7 +10,6 @@ import { t, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { type AccessSeen, changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
-import { ACCESS_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
 import AccessEditor, { type Change } from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_TOKEN, writeDocument } from "@/pages/access/document";
@@ -43,7 +42,7 @@ function useCommon(data: AccessData) {
         kind: "token" as const,
         data,
         back: { to: TOKENS_PATH, label: t("account:tokens.title") },
-        docsURL: ACCESS_JSON_DOCS_URL,
+        guide: "api.md#tokens-for-chosen-projects",
         fields: (doc: AccessDocument, change: Change, seen: AccessSeen | undefined) => (
             <TokenFields doc={doc} change={change} data={data} seen={seen} />
         ),

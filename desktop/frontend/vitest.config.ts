@@ -2,13 +2,15 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "path";
 
+import { guides } from "./vite/guides/index.ts";
+
 // Node keeps the compiled code of jsdom and the like, which every test file
 // loads anew.
 process.env.NODE_COMPILE_CACHE ??= path.resolve(import.meta.dirname, "node_modules/.cache/node");
 
 // Apart from vite.config.ts, which is about the build.
 export default defineConfig({
-    plugins: [react()],
+    plugins: [react(), guides()],
     resolve: {
         alias: [
             // pdfWorkerSrc.ts uses a Vite-only `?url` import that

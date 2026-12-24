@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
+import { guides } from "./vite/guides/index.ts";
 import limits from "./vite/sizeLimits.json" with { type: "json" };
 import { sizeLimits } from "./vite/sizeLimits.ts";
 
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
     return {
         // The limits are for what is shipped, not for the development build
         // that the browser tests serve (e2e/playwright.config.ts).
-        plugins: [react(), tailwindcss(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
+        plugins: [react(), tailwindcss(), guides(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
         resolve: {
             alias: { "@": path.resolve(import.meta.dirname, "src") },
         },
