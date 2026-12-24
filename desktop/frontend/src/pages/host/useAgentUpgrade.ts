@@ -11,7 +11,7 @@ import { qk } from "../../lib/queryKeys";
 import { t } from "@/i18n";
 
 // The mutation behind the upgrade buttons, with its toasts. It invalidates the list and the
-// host, not hostSysInfo: the agent restarts, and the next heartbeat brings that.
+// host; the new version comes with a later poll of the host, once the agent is back.
 //
 // The route takes the agent's id, which is not that of the host; agentID defaults to hostID
 // only for callers that know them equal.

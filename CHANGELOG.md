@@ -805,6 +805,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (hosts) An open host page shows the new version of the agent within seconds
+  after an upgrade. It kept the old one, with "outdated", until it was loaded
+  again.
 - (processes) The *Processes* page says what went wrong when a host cannot list
   its processes, for example because the plugin failed or lacks a permission.
   It said "No processes".
