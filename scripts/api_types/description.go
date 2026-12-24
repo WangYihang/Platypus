@@ -35,6 +35,17 @@ type operation struct {
 	WebUI bool `json:"x-web-ui"` // only a page of the web UI needs it
 }
 
+// notInClients are operations that the clients leave out, besides those that
+// only the web UI needs, and why. sdk/python/generate.py has the same.
+var notInClients = map[string]string{
+	"open_terminal":     "a WebSocket",
+	"connect_tunnel":    "a WebSocket",
+	"dispatch":          "bulk_exec does more",
+	"list_hosts_by_tag": "list_hosts does more",
+}
+
+func (o *operation) inClients() bool { return !o.WebUI && notInClients[o.ID] == "" }
+
 type parameter struct {
 	schema
 	Name             string  `json:"name"`
@@ -85,6 +96,11 @@ func (a *additional) UnmarshalJSON(raw []byte) error {
 		return nil
 	}
 	return strictly(raw, &a.schema)
+}
+
+// isFile: the answer of o is no JSON, but a file.
+func (s *schema) isFile(o *operation) bool {
+	return s.Type == "file" || slices.Contains(o.Produces, "text/csv")
 }
 
 func strictly(raw []byte, into any) error {

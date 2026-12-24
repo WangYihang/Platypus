@@ -15,7 +15,8 @@ see [webhooks](alert-webhook.md).
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
-For [Python](../sdk/python/README.md) and [Go](../sdk/go/README.md) there is a client with short calls for
+For [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
+[TypeScript](../sdk/typescript/README.md) there is a client with short calls for
 hosts, commands, files and alerts, and with paging, retries and errors by code for the rest.
 
 For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It

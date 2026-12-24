@@ -182,25 +182,31 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			StartedAt: time.Now().UTC(),
 		}
 		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers)
-		var exit *shellExit
-		if errors.As(runErr, &exit) {
-			runErr = nil
-		}
+		runErr = closeIfEnded(shellCtx, ws, runErr)
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
-		}
-		if operations.AccessEnded(shellCtx) {
-			runErr = operations.ErrAccessEnded
-			closeAccessEnded(ws, operations.AccessEndReason(shellCtx))
-		}
-		if exit != nil {
-			_ = ws.Close(websocket.StatusNormalClosure, exit.Error())
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)
 		closeIfLinkLost(ctx, ws, term, runErr)
 		term.Closed(runErr)
 	}
+}
+
+// closeIfEnded closes ws if the caller's access ended or the shell exited, and
+// returns what is left as a failure: an exit is none.
+func closeIfEnded(shellCtx context.Context, ws *websocket.Conn, runErr error) error {
+	var exit *shellExit
+	exited := errors.As(runErr, &exit)
+	if operations.AccessEnded(shellCtx) {
+		closeAccessEnded(ws, operations.AccessEndReason(shellCtx))
+		return operations.ErrAccessEnded
+	}
+	if exited {
+		_ = ws.Close(websocket.StatusNormalClosure, exit.Error())
+		return nil
+	}
+	return runErr
 }
 
 // openShellWithFallback opens the first shell of chain that the agent can

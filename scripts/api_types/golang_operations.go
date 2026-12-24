@@ -17,19 +17,10 @@ type goCall struct {
 	request []string // more fields of the request
 }
 
-// notInClients are operations that the clients leave out, besides those that
-// only the web UI needs, and why.
-var notInClients = map[string]string{
-	"open_terminal":     "a WebSocket",
-	"connect_tunnel":    "a WebSocket",
-	"dispatch":          "bulk_exec does more",
-	"list_hosts_by_tag": "list_hosts does more",
-}
-
 func (w *goWriter) operations() string {
 	var b strings.Builder
 	for _, o := range w.d.operations {
-		if _, out := notInClients[o.ID]; !out && !o.WebUI {
+		if o.inClients() {
 			b.WriteString(w.operation(o))
 		}
 	}
@@ -129,7 +120,7 @@ func (w *goWriter) answer(o *operation, name, request string) (types, returns, b
 		if status >= "300" || s == nil {
 			continue
 		}
-		if s.Type == "file" || slices.Contains(o.Produces, "text/csv") {
+		if s.isFile(o) {
 			return "", "(*http.Response, error)", "return c.send(ctx, " + request + ")"
 		}
 		if first == nil {

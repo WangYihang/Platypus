@@ -156,6 +156,24 @@ anywhere. Once, before the first time:
 A pending publisher does not reserve the name: that happens with the first
 upload.
 
+### The TypeScript client
+
+`platypus-client` goes to npm in the same way, with **Actions → Publish the
+TypeScript client**: [`sdk/typescript`](../sdk/typescript/README.md) with the version of the tag. A pre-release
+gets the tag `next`, so that `npm install` does not take it.
+
+npm trusts the workflow only for a package that exists. So the first version goes there by hand:
+
+1. On [npmjs.com](https://www.npmjs.com), make an account with two-factor
+   authentication.
+2. In a checkout of the release's tag, `scripts/task build VERSION=v2.1.0 -- sdk-ts`, then `npm login` and
+   `npm publish --access public build/sdk-ts/platypus-client-2.1.0.tgz`.
+3. In the settings of the package, under **Trusted publisher**, choose GitHub Actions: owner `WangYihang`,
+   repository `Platypus`, workflow `npm.yaml`, environment `npm`. Forbid publishing with tokens there.
+4. On GitHub, make the environment `npm` like `pypi` above.
+
+This has not been tried yet.
+
 ### Homebrew and Scoop
 
 `build/release/packages/` has a Homebrew formula and a Scoop manifest for

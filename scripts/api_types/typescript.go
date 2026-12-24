@@ -9,10 +9,13 @@ import (
 	"strings"
 )
 
-// tsWriter writes the types of the web UI.
+// tsWriter writes the types of the web UI and those of the TypeScript client.
 type tsWriter struct {
 	names map[string]string
-	out   strings.Builder
+	// open: one of a few words may also be another one, of a newer server. The
+	// web UI comes with its server and lists them all.
+	open bool
+	out  strings.Builder
 }
 
 func (w *tsWriter) typeOf(s *schema) string {
@@ -39,6 +42,9 @@ func (w *tsWriter) typeWithoutNull(s *schema) string {
 			raw, _ := json.Marshal(v)
 			values[i] = string(raw)
 		}
+		if w.open {
+			values = append(values, "(string & {})")
+		}
 		return strings.Join(values, " | ")
 	}
 	switch s.Type {
@@ -59,11 +65,28 @@ func (w *tsWriter) typeWithoutNull(s *schema) string {
 		if len(s.Properties) == 0 {
 			return "Record<string, unknown>"
 		}
+		return w.object(s)
 	case "":
 		return "unknown"
 	}
 	log.Fatalf("api_types: cannot write a type for %+v", *s)
 	return ""
+}
+
+// object is a type without a name.
+func (w *tsWriter) object(s *schema) string {
+	var fields []string
+	for _, field := range slices.Sorted(maps.Keys(s.Properties)) {
+		fields = append(fields, field+optionalMark(slices.Contains(s.Required, field))+": "+w.typeOf(s.Properties[field]))
+	}
+	return "{ " + strings.Join(fields, "; ") + " }"
+}
+
+func optionalMark(required bool) string {
+	if required {
+		return ""
+	}
+	return "?"
 }
 
 func (w *tsWriter) comment(indent, text string) {
@@ -92,19 +115,17 @@ func (w *tsWriter) definition(name string, s *schema) {
 	for _, field := range slices.Sorted(maps.Keys(s.Properties)) {
 		p := s.Properties[field]
 		w.comment("    ", p.Description)
-		optional := "?"
-		if slices.Contains(s.Required, field) {
-			optional = ""
-		}
-		fmt.Fprintf(&w.out, "    %s%s: %s;\n", field, optional, w.typeOf(p))
+		fmt.Fprintf(&w.out, "    %s%s: %s;\n", field, optionalMark(slices.Contains(s.Required, field)), w.typeOf(p))
 	}
 	w.out.WriteString("}\n")
 }
 
-func typescript(d *description) string {
-	w := &tsWriter{names: d.names}
-	w.out.WriteString("// Written by scripts/api_types from docs/swagger.json; DO NOT EDIT.\n" +
-		"// Is a type wrong, correct it in Go and run `task gen -- swagger`.\n")
+const tsHeader = "// Written by scripts/api_types from docs/swagger.json; DO NOT EDIT.\n" +
+	"// Is a type wrong, correct it in Go and run `task gen -- swagger`.\n"
+
+func typescript(d *description, open bool) string {
+	w := &tsWriter{names: d.names, open: open}
+	w.out.WriteString(tsHeader)
 	for _, name := range slices.Sorted(maps.Keys(d.types)) {
 		w.definition(name, d.types[name])
 	}

@@ -223,3 +223,11 @@ def test_go(server: Server, folder: str) -> None:
     command = ["go", "test", "-count=1", "-run", "^TestServer", "-v", "./..."]
     done = subprocess.run(command, cwd=SPEC.parent.parent / folder, env={**os.environ, **env}, capture_output=True, text=True)
     assert done.returncode == 0 and "--- PASS: TestServer" in done.stdout and "--- SKIP" not in done.stdout, done.stdout + done.stderr
+
+
+def test_typescript(server: Server) -> None:
+    """The TypeScript client against the same server. Node runs it as it is."""
+    env = {"PLATYPUS_URL": server.address, "PLATYPUS_CA": server.ca_file, "PLATYPUS_SESSION": server.session_token}
+    command = ["node", "--test", "--test-reporter=tap", "tests/server.test.ts"]
+    done = subprocess.run(command, cwd=SPEC.parent.parent / "sdk/typescript", env={**os.environ, **env}, capture_output=True, text=True)
+    assert done.returncode == 0 and "\n# skipped 0\n" in done.stdout, done.stdout + done.stderr

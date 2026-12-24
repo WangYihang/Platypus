@@ -23,31 +23,35 @@ func (cp *copying) upload(sources []place, target place) error {
 		return usagef("%s:%s is not a directory", target.host, target.path)
 	}
 	for _, s := range sources {
-		info, err := os.Stat(s.path)
-		if err != nil {
-			return err
-		}
-		if info.IsDir() && !cp.recursive {
-			return usagef("%s is a directory: add -r", s.path)
-		}
-		base, err := localBase(s.path)
-		if err != nil {
-			return err
-		}
-		to, err := cp.place(target.path, isDir(entry), len(sources) > 1, base, remoteJoin)
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			err = cp.uploadDir(host, s.path, to)
-		} else {
-			err = cp.uploadFile(host, s.path, to, info, len(sources) == 1)
-		}
-		if err != nil {
+		if err := cp.uploadOne(host, s.path, target.path, isDir(entry), len(sources) == 1); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// uploadOne copies local. dir says that target is a directory, alone that local
+// is the only source.
+func (cp *copying) uploadOne(host *platypus.Host, local, target string, dir, alone bool) error {
+	info, err := os.Stat(local)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() && !cp.recursive {
+		return usagef("%s is a directory: add -r", local)
+	}
+	base, err := localBase(local)
+	if err != nil {
+		return err
+	}
+	to, err := cp.place(target, dir, !alone, base, remoteJoin)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return cp.uploadDir(host, local, to)
+	}
+	return cp.uploadFile(host, local, to, info, alone)
 }
 
 // localBase is the name of the copy. A path that ends in a dot means what is

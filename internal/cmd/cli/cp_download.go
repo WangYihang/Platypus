@@ -19,38 +19,42 @@ func (cp *copying) download(sources []place, target string) error {
 		return err
 	}
 	for _, s := range sources {
-		host, err := cp.client.Host(cp, s.host)
-		if err != nil {
-			return err
-		}
-		entry, err := cp.remoteEntry(cp, host, s.path)
-		if err != nil {
-			return err
-		}
-		if entry == nil {
-			return fmt.Errorf("%s:%s: %w", s.host, s.path, platypus.ErrNotFound)
-		}
-		if isDir(entry) && !cp.recursive {
-			return usagef("%s:%s is a directory: add -r", s.host, s.path)
-		}
-		base, err := remoteBase(s.path, host.OS == "windows")
-		if err != nil {
-			return err
-		}
-		to, err := cp.place(target, dir, len(sources) > 1, base, func(dir, name string) string { return filepath.Join(dir, name) })
-		if err != nil {
-			return err
-		}
-		if isDir(entry) {
-			err = cp.downloadDir(host, s.path, to)
-		} else {
-			err = cp.downloadFile(host, s.path, to, entry, len(sources) == 1)
-		}
-		if err != nil {
+		if err := cp.downloadOne(s, target, dir, len(sources) == 1); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// downloadOne copies s. dir says that target is a directory, alone that s is
+// the only source.
+func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
+	host, err := cp.client.Host(cp, s.host)
+	if err != nil {
+		return err
+	}
+	entry, err := cp.remoteEntry(cp, host, s.path)
+	if err != nil {
+		return err
+	}
+	if entry == nil {
+		return fmt.Errorf("%s:%s: %w", s.host, s.path, platypus.ErrNotFound)
+	}
+	if isDir(entry) && !cp.recursive {
+		return usagef("%s:%s is a directory: add -r", s.host, s.path)
+	}
+	base, err := remoteBase(s.path, host.OS == "windows")
+	if err != nil {
+		return err
+	}
+	to, err := cp.place(target, dir, !alone, base, func(dir, name string) string { return filepath.Join(dir, name) })
+	if err != nil {
+		return err
+	}
+	if isDir(entry) {
+		return cp.downloadDir(host, s.path, to)
+	}
+	return cp.downloadFile(host, s.path, to, entry, alone)
 }
 
 // remoteBase is the name of the copy. It is part of a path here, so it has to

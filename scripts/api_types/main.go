@@ -1,6 +1,7 @@
-// api_types writes from docs/swagger.json the types of the web UI's API and
-// the operations and types of the Go client (sdk/go/api), so that what the server
-// says about an answer is said once, in Go. Run it with `task gen -- swagger`;
+// api_types writes from docs/swagger.json the types of the web UI's API, and
+// the operations and types of the Go client (sdk/go/api) and the TypeScript
+// client (sdk/typescript/src/api), so that what the server says about an answer
+// is said once, in Go. Run it with `task gen -- swagger`;
 // the UI gives the types its own names in desktop/frontend/src/lib/api.
 //
 // It is a program of our own because the known generators cannot be used here
@@ -22,13 +23,14 @@ func main() {
 	from := flag.String("from", "docs/swagger.json", "the API description")
 	to := flag.String("to", "desktop/frontend/src/lib/api/schema.gen.ts", "the TypeScript file to write")
 	goDir := flag.String("go", "sdk/go/api", "the directory for the Go files")
+	tsDir := flag.String("ts", "sdk/typescript/src/api", "the directory for the TypeScript client's files")
 	flag.Parse()
-	if err := run(*from, *to, *goDir); err != nil {
+	if err := run(*from, *to, *goDir, *tsDir); err != nil {
 		log.Fatal("api_types: ", err)
 	}
 }
 
-func run(from, to, goDir string) error {
+func run(from, to, goDir, tsDir string) error {
 	swagger, err := os.ReadFile(from)
 	if err != nil {
 		return err
@@ -41,7 +43,15 @@ func run(from, to, goDir string) error {
 	if err != nil {
 		return err
 	}
-	written := map[string][]byte{to: []byte(typescript(d))}
+	operations, err := typescriptOperations(d)
+	if err != nil {
+		return err
+	}
+	written := map[string][]byte{
+		to:                                   []byte(typescript(d, false)),
+		filepath.Join(tsDir, "types.gen.ts"): []byte(typescript(d, true)),
+		filepath.Join(tsDir, "operations.gen.ts"): []byte(operations),
+	}
 	for name, text := range files {
 		written[filepath.Join(goDir, name)] = text
 	}
