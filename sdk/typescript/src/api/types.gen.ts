@@ -1,0 +1,6788 @@
+// Written by scripts/api_types from docs/swagger.json; DO NOT EDIT.
+// Is a type wrong, correct it in Go and run `task gen -- swagger`.
+
+export interface AcceptFileChangesRequest {
+    ids: string[];
+    note?: string;
+}
+
+export interface AcceptFileGroupRequest {
+    note?: string;
+    path: string;
+    state_hash: string;
+}
+
+export interface Account {
+    /** AuthorizedKeys counts the account's keys that were kept. */
+    authorized_keys: number;
+    authorized_keys_files?: SshauditFile[];
+    client_configs?: ClientFile[];
+    client_hosts?: ClientHost[];
+    gid?: number;
+    home: string;
+    home_dir: DirState;
+    /** Incomplete: some of the account's items were left out. */
+    incomplete?: boolean;
+    invalid_key_lines?: InvalidKeys[];
+    known_hosts?: KnownHosts[];
+    login_shell: boolean;
+    private_keys?: PrivateKey[];
+    shell: string;
+    /**
+     * Source is "passwd", or "home_dir" for a directory in /home of no
+     * account in /etc/passwd.
+     */
+    source: string;
+    ssh_dir: DirState;
+    uid?: number;
+    user: string;
+    warnings?: SshauditWarning[];
+}
+
+export interface AccountPATListItem {
+    created_at: string;
+    description?: string;
+    expires_at: string;
+    last_used_at?: string;
+    last_used_ip?: string;
+    /**
+     * MCPClient is the AI client that last connected with the token over
+     * MCP: absent for an ordinary token, "" for one made for an AI agent
+     * that has not connected yet.
+     */
+    mcp_client?: string;
+    name: string;
+    revoked: boolean;
+    revoked_at?: string;
+    scopes: string[];
+    token_id: string;
+}
+
+export interface AcknowledgedAlerts {
+    acknowledged: number;
+}
+
+export interface ActiveJobJSON {
+    active_job_id?: string;
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+}
+
+export interface ActivityView {
+    action: string;
+    actor_ip?: string;
+    /**
+     * ActorName is what to call the actor: the username of a user or of
+     * an API token's owner, the host's name of an agent. It is ActorUser
+     * when that no longer exists, and ActorType when there is none.
+     */
+    actor_name: string;
+    actor_token_id?: string;
+    actor_type: string;
+    actor_ua?: string;
+    actor_user?: string;
+    at: string;
+    category: string;
+    /**
+     * Count, FirstAt and LastAt describe coalesced read rows (#427):
+     * repeated allow-listed reads by the same actor on the same host
+     * and target within a short window share one row. Count is 1 and
+     * FirstAt == LastAt == At on an ordinary row.
+     */
+    count: number;
+    duration_ms?: number;
+    error?: string;
+    first_at: string;
+    /**
+     * FullCommand is the complete command when Meta has it shortened, up to
+     * 64 KiB. Without inventory:history FullCommandHidden is set instead.
+     */
+    full_command?: string;
+    full_command_hidden?: boolean;
+    id: number;
+    last_at: string;
+    meta?: unknown;
+    outcome: "success" | "denied" | "error" | (string & {});
+    project_id: string | null;
+    request_id?: string;
+    session_id?: string;
+    target_id?: string;
+    target_label?: string;
+    target_type?: string;
+}
+
+export interface AddMemberRequest {
+    role: string;
+    user_id?: string;
+    username?: string;
+}
+
+export interface Address {
+    address: string;
+    last_seen_unix: number;
+}
+
+export interface AgentLeftover {
+    message?: string;
+    path: string;
+    /**
+     * Reason: not_ours, the agent did not make it; program, the agent's
+     * program, which somebody else put there; restart, Windows deletes it at
+     * its next restart; failed, with why in message.
+     */
+    reason: "not_ours" | "program" | "restart" | "failed" | (string & {});
+}
+
+export interface AgentSupervisor {
+    kind: "container" | "systemd" | "systemd_user" | "launchd" | (string & {});
+    /** Name is the unit or job, if it is known. */
+    name?: string;
+}
+
+export interface AgentSupport {
+    /**
+     * Protocol features that are not host functions, e.g.
+     * "plugin_continuation" (the #404 continuation field on typed RPCs).
+     */
+    features?: string[];
+    /**
+     * Names of the host functions the agent registers in the wasm
+     * import namespace "platypus" (e.g. "host_fs_listdir_page"). Derived
+     * from the agent's registration table, never hand-maintained.
+     */
+    host_functions?: string[];
+}
+
+export interface AgentSupportJSON {
+    features: string[];
+    host_functions: string[];
+    /**
+     * Legacy: the agent advertised nothing (built before #406); the
+     * lists are the assumed legacy defaults.
+     */
+    legacy: boolean;
+}
+
+export interface AlertAcknowledgeRequest {
+    /** IDs are 1 to 200 alert ids. */
+    ids: string[];
+}
+
+export interface AlertChannelCreateRequest {
+    enabled?: boolean;
+    /**
+     * Events are the other events the channel is told of, [] for none. To
+     * add one also needs activity:read, and enrollment_token.created
+     * hosts:enroll.
+     */
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    /** HostEvents has the channel told of hosts that go online or offline. */
+    host_events?: boolean;
+    kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
+    name?: string;
+    /**
+     * Settings depend on the kind. All but telegram and email have url;
+     * json, feishu and dingtalk may have signing_key: the key of the HMAC,
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
+     * optionally topic_id, ntfy topic and optionally token, gotify token,
+     * bark device_key, and email recipients, separated by commas. In a
+     * change "" removes one, and those that are absent stay.
+     */
+    settings?: Record<string, string>;
+}
+
+export interface AlertChannelDeliveriesPage {
+    deliveries: AlertChannelDelivery[];
+    next_cursor?: string;
+}
+
+export interface AlertChannelDelivery {
+    attempts: number;
+    created_at_ms: number;
+    error?: string;
+    events: number;
+    finished_at_ms?: number;
+    hosts_offline: number;
+    hosts_online: number;
+    id: string;
+    /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
+    next_attempt_at_ms?: number;
+    /** Opened and Resolved count alerts, without those deleted since. */
+    opened: number;
+    resolved: number;
+    state: "pending" | "sent" | "failed" | (string & {});
+}
+
+export interface AlertChannelFields {
+    enabled?: boolean;
+    /**
+     * Events are the other events the channel is told of, [] for none. To
+     * add one also needs activity:read, and enrollment_token.created
+     * hosts:enroll.
+     */
+    events?: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    /** HostEvents has the channel told of hosts that go online or offline. */
+    host_events?: boolean;
+    name?: string;
+    /**
+     * Settings depend on the kind. All but telegram and email have url;
+     * json, feishu and dingtalk may have signing_key: the key of the HMAC,
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
+     * optionally topic_id, ntfy topic and optionally token, gotify token,
+     * bark device_key, and email recipients, separated by commas. In a
+     * change "" removes one, and those that are absent stay.
+     */
+    settings?: Record<string, string>;
+}
+
+export interface AlertChannelTest {
+    /** Error is why it did not arrive. */
+    error?: string;
+    ok: boolean;
+}
+
+export interface AlertChannelView {
+    created_at_ms: number;
+    enabled: boolean;
+    /** Events are the other events it is told of. */
+    events: ("host.pending" | "host.approved" | "bulk_task.ended" | "terminal.opened" | "plugin.installed" | "plugin.upgraded" | "enrollment_token.created" | "inspection.ended" | (string & {}))[];
+    /** HostEvents: it is told of hosts that go online or offline. */
+    host_events: boolean;
+    id: string;
+    kind: "json" | "slack" | "feishu" | "telegram" | "wecom" | "dingtalk" | "email" | "ntfy" | "gotify" | "bark" | "discord" | (string & {});
+    /**
+     * LastError is why the last message did not arrive, absent once one
+     * arrived again.
+     */
+    last_error?: string;
+    last_error_at_ms?: number;
+    last_ok_at_ms?: number;
+    name: string;
+    project_id: string;
+    /**
+     * Settings are the names of the settings that are stored. Their values
+     * are never returned.
+     */
+    settings: string[];
+    /**
+     * Target says where it sends to: the host of a URL, a chat id,
+     * or the recipients of mails.
+     */
+    target: string;
+    updated_at_ms: number;
+    updated_by?: string;
+    updated_by_name?: string;
+}
+
+export interface AlertChannelsPage {
+    channels: AlertChannelView[];
+    next_cursor?: string;
+    /**
+     * ServerBot: the server has a bot of its own that is told of the hosts
+     * of all projects.
+     */
+    server_bot: boolean;
+    /** Unavailable are the kinds this server cannot send to, with the reason. */
+    unavailable: Record<string, string>;
+}
+
+export interface AlertCollecting {
+    /** Kinds are inventory kinds, without those the policy turns off. */
+    kinds: ("environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | (string & {}))[];
+    until_ms: number;
+}
+
+export interface AlertDeliveryView {
+    attempts: number;
+    channel_id: string;
+    channel_name: string;
+    error?: string;
+    event: "opened" | "resolved" | (string & {});
+    finished_at_ms?: number;
+    /** ID is absent while it waits to join a message. */
+    id?: string;
+    /** NextAttemptAtMs is when a pending one is sent, at the earliest. */
+    next_attempt_at_ms?: number;
+    state: "pending" | "sent" | "failed" | (string & {});
+}
+
+export interface AlertRuleChannel {
+    id: string;
+    name: string;
+}
+
+export interface AlertRuleCreateRequest {
+    /**
+     * ChannelIDs are where the rule sends its alerts, replaced as a
+     * whole.
+     */
+    channel_ids?: string[];
+    /**
+     * Enabled turns the rule on, for what happens from now on, or off,
+     * which resolves its active alerts.
+     */
+    enabled?: boolean;
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | (string & {});
+    name?: string;
+    /** Params and Scope are replaced as a whole. */
+    params?: Params;
+    scope?: AlertScope;
+    /**
+     * Severity of the rule's alerts. A rule on findings has none: its
+     * alerts have the severity of their finding.
+     */
+    severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface AlertRuleFields {
+    /**
+     * ChannelIDs are where the rule sends its alerts, replaced as a
+     * whole.
+     */
+    channel_ids?: string[];
+    /**
+     * Enabled turns the rule on, for what happens from now on, or off,
+     * which resolves its active alerts.
+     */
+    enabled?: boolean;
+    name?: string;
+    /** Params and Scope are replaced as a whole. */
+    params?: Params;
+    scope?: AlertScope;
+    /**
+     * Severity of the rule's alerts. A rule on findings has none: its
+     * alerts have the severity of their finding.
+     */
+    severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface AlertRulePreviewRequest {
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | (string & {});
+    params?: Params;
+    scope?: AlertScope;
+}
+
+export interface AlertRuleView {
+    /** ActiveFromMs: what happened before does not open an alert. */
+    active_from_ms: number;
+    /** Builtin rules cannot be deleted. */
+    builtin: boolean;
+    /** Channels are where it sends its alerts. */
+    channels: AlertRuleChannel[];
+    /**
+     * CooldownSec: what comes back this soon after its alert finished
+     * opens the same alert again.
+     */
+    cooldown_sec: number;
+    /** DefaultName: Name is the one that the kind gives a rule. */
+    default_name?: boolean;
+    enabled: boolean;
+    id: string;
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | (string & {});
+    /**
+     * LastAlertAtMs is when its latest alert was last seen; absent
+     * without one.
+     */
+    last_alert_at_ms?: number;
+    name: string;
+    params: Params;
+    project_id: string;
+    scope: AlertScope;
+    /**
+     * Severity of the rule's alerts; those of finding_new and host_health have the
+     * severity of their finding.
+     */
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    updated_at_ms: number;
+    updated_by?: string;
+    updated_by_name?: string;
+}
+
+export interface AlertRulesPage {
+    /**
+     * CollectionIntervalSec is how often logins and the SSH audit are
+     * collected on a schedule; 0 when they are not.
+     */
+    collection_interval_sec: number;
+    next_cursor?: string;
+    rules: AlertRuleView[];
+}
+
+export interface AlertScope {
+    not_tag?: string;
+    tag?: string;
+}
+
+export interface AlertTexts {
+    detail?: Sentence[];
+    resolved_reason?: Sentence[];
+    title?: Sentence[];
+}
+
+export interface AlertView {
+    acknowledged_at_ms?: number;
+    acknowledged_by?: string;
+    acknowledged_by_name?: string;
+    /** Collecting is set while the alert has its host collected every hour. */
+    collecting?: AlertCollecting;
+    /** Count is how often it happened. */
+    count: number;
+    /** DefaultName: the rule had the name that its kind gives it. */
+    default_name?: boolean;
+    /**
+     * Deliveries are what channels were told about it, or will be: the last
+     * 50, the latest first. DeliveriesTotal counts all. A list of alerts
+     * leaves them out.
+     */
+    deliveries?: AlertDeliveryView[];
+    /** Of these, deliveries has the last 50. */
+    deliveries_total?: number;
+    detail?: string;
+    host_id: string;
+    /** The host's name when the alert opened. */
+    hostname: string;
+    id: string;
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | (string & {});
+    last_seen_at_ms: number;
+    opened_at_ms: number;
+    project_id: string;
+    resolved_at_ms?: number;
+    resolved_reason?: string;
+    rule_id: string;
+    /** RuleName and Hostname are the names when the alert opened. */
+    rule_name: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    /**
+     * State is open until someone acknowledges the alert or what it is
+     * about ends (resolved).
+     */
+    state: "open" | "acknowledged" | "resolved" | (string & {});
+    /**
+     * Texts are title, detail and resolved_reason by code, for the web UI in
+     * other languages; absent for an alert that an older server stored.
+     */
+    texts?: AlertTexts;
+    title: string;
+}
+
+export interface AlertsPage {
+    alerts: AlertView[];
+    next_cursor?: string;
+}
+
+export interface AlertsSummary {
+    /** BySeverity has only the severities that occur. */
+    by_severity: Record<string, number>;
+    /**
+     * FailingChannels counts the channels that are on and whose last
+     * message did not arrive.
+     */
+    failing_channels: number;
+    open: number;
+}
+
+export interface ApprovalDecisionRequest {
+    reason?: string;
+}
+
+export interface ArchiveRequestBody {
+    compression_level?: number;
+    follow_symlinks?: boolean;
+    format?: string;
+    paths: string[];
+}
+
+export interface Array {
+    action?: string;
+    devices?: number;
+    kind: string;
+    level?: string;
+    members?: ArrayMember[];
+    mismatches?: number;
+    missing?: number;
+    name: string;
+    progress_percent?: number;
+    state?: string;
+    uuid?: string;
+}
+
+export interface ArrayMember {
+    errors?: number;
+    name: string;
+    state?: string;
+}
+
+export interface Attribute {
+    id?: number;
+    name: string;
+    value: string;
+}
+
+export interface AuditFlag {
+    flag: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface AuditItemsCredentialfilesFile {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: CredentialfilesFile[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsGitreposRepository {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: GitreposRepository[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsNeighbour {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: Neighbour[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsNetworksecurityItem {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: NetworksecurityItem[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsPackageauditItem {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: PackageauditItem[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsPart {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: Part[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsService {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: Service[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditItemsTool {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: Tool[];
+    masked_values?: number;
+    next_cursor?: string;
+    /**
+     * As in ValueRedaction, for a kind whose items have private values. An
+     * embedded one would be required in the schema of the MCP tools.
+     */
+    redaction?: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface AuditRefreshed {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    findings: SeverityCounts;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items: number;
+    /**
+     * Warnings: what the collection could not read or left out, as in
+     * the collection status.
+     */
+    warnings?: string[];
+}
+
+export interface AuditResponse {
+    /**
+     * Auditors travels as the raw JSON the storage layer keeps; the
+     * shape (id/category/status/error/elapsed_ms/leak_count/coverage,
+     * see configAuditorRow) matches the agent's AuditorResult proto.
+     */
+    auditors: (Record<string, unknown>)[];
+    elapsed_ms: number;
+    error?: string;
+    host_id: string;
+    id: string;
+    leaks: LeakResponse[];
+    project_id: string;
+    risk_counts: RiskCounts;
+    started_at_unix: number;
+}
+
+export interface AuditSummaryResponse {
+    elapsed_ms: number;
+    error?: string;
+    id: string;
+    risk_counts: RiskCounts;
+    started_at_unix: number;
+}
+
+export interface AuthCoverageView {
+    /**
+     * CompleteFromUnix: every event from then to CompleteToUnix that a
+     * readable log had is stored. Absent when not known.
+     */
+    complete_from_unix?: number;
+    complete_to_unix?: number;
+    gaps?: AuthGapView[];
+    sources: AuthSourceView[];
+}
+
+export interface AuthDay {
+    counts: Record<string, number>;
+    day: string;
+}
+
+export interface AuthEventSearchResult {
+    events: AuthEventView[];
+    /** MaskedValues counts masked parts of commands, and hidden names. */
+    masked_values?: number;
+    /** NamesHidden: names that may be passwords read [redacted]. */
+    names_hidden: boolean;
+    names_hidden_by_mcp?: boolean;
+    next_cursor?: string;
+    /** Redaction of commands: none, or policy. */
+    redaction: Redaction;
+}
+
+export interface AuthEventView {
+    command?: string;
+    /** Count is how many times it happened, when that is more than once. */
+    count?: number;
+    cwd?: string;
+    /**
+     * DuplicateOf is the id of the event that this record is part of;
+     * only with a source filter, which lists records as they are.
+     */
+    duplicate_of?: string;
+    flags?: string[];
+    host_id: string;
+    hostname: string;
+    id: string;
+    key_fingerprint?: string;
+    key_type?: string;
+    kind: "login" | "login_failed" | "logout" | "invalid_user" | "login_denied" | "max_attempts" | "disconnect" | "session_opened" | "session_closed" | "pam_auth_failed" | "sudo" | "su" | "boot" | "shutdown" | (string & {});
+    log_host?: string;
+    method?: string;
+    pid?: number;
+    reason?: string;
+    remote_host?: string;
+    remote_ip?: string;
+    remote_port?: number;
+    service?: string;
+    session?: AuthSessionView;
+    /** Sources are the logs that have the event. */
+    sources: string[];
+    success?: boolean;
+    target_group?: string;
+    target_user?: string;
+    /** Truncated: names or texts were cut for a bounded (MCP) caller. */
+    truncated?: boolean;
+    /** TsInferred: the log has no year or zone and they were worked out. */
+    ts_inferred?: boolean;
+    ts_us: number;
+    tty?: string;
+    user?: string;
+    /**
+     * UserHidden: User reads [redacted], because it is no account and
+     * may be a password.
+     */
+    user_hidden?: boolean;
+    user_known?: boolean;
+}
+
+export interface AuthEventsRefreshed {
+    coverage: AuthCoverageView;
+    host_id: string;
+    new_events: number;
+    /**
+     * Warnings: what the collection could not read or left out, as in
+     * the collection status.
+     */
+    warnings?: string[];
+}
+
+export interface AuthEventsSummary {
+    /**
+     * Counts are the events by kind, Days the same per day in UTC. A day
+     * without events is left out; an event counts as often as its log
+     * says it happened, and once if two logs have it.
+     */
+    counts: Record<string, number>;
+    coverage: AuthCoverageView;
+    days: AuthDay[];
+    /** HiddenNameFailures are failed logins with a hidden name. */
+    hidden_name_failures?: number;
+    host_id: string;
+    /** LastLogins has each user's newest login in the whole timeline. */
+    last_logins: AuthLogin[];
+    last_logins_truncated?: boolean;
+    names_hidden: boolean;
+    names_hidden_by_mcp?: boolean;
+    /**
+     * Sessions are who was logged in at SessionsAtUnix; null when that
+     * could not be read.
+     */
+    sessions: AuthLogin[] | null;
+    sessions_at_unix?: number;
+    sessions_truncated?: boolean;
+    since_unix: number;
+    /** The addresses and names with the most failed logins. */
+    top_failed_remotes: AuthTally[];
+    top_failed_users: AuthTally[];
+    /** Truncated: names were cut for a bounded (MCP) caller. */
+    truncated?: boolean;
+}
+
+export interface AuthGapView {
+    from_unix: number;
+    log: string;
+    /** Open: the next collection goes on there. False: it stays. */
+    open: boolean;
+    reason: string;
+    to_unix: number;
+}
+
+export interface AuthInfo {
+    admin_bootstrapped: boolean;
+    product: string;
+}
+
+export interface AuthLogin {
+    remote_host?: string;
+    remote_ip?: string;
+    ts_us: number;
+    tty?: string;
+    user: string;
+}
+
+export interface AuthSessionItem {
+    created_at: string;
+    current: boolean;
+    expires_at: string;
+    idle_expires_at: string;
+    last_used_at?: string;
+    last_used_ip?: string;
+    token_id: string;
+    user_agent?: string;
+}
+
+export interface AuthSessionView {
+    /**
+     * End is logout, session_closed, or boot or shutdown when the
+     * machine went down.
+     */
+    end: string;
+    ended_us: number;
+    seconds: number;
+}
+
+export interface AuthSourceView {
+    available: boolean;
+    /**
+     * CompleteFromUnix is as in AuthCoverageView, for this log. The
+     * journal and the text logs count as one.
+     */
+    complete_from_unix?: number;
+    /** CoversFromUnix is how far back the log went when it was read last. */
+    covers_from_unix?: number;
+    path: string;
+    read_at_unix?: number;
+    reason?: string;
+    source: string;
+}
+
+export interface AuthTally {
+    failures: number;
+    last_us: number;
+    value: string;
+}
+
+export interface Automatic {
+    settings: PackageauditSetting[];
+    state: "on" | "lists_only" | "off" | "not_known" | (string & {});
+}
+
+export interface AutostartCommand {
+    command: string;
+    directive: string;
+}
+
+export interface AutostartEntry {
+    /** When an at job runs. */
+    at_unix?: number;
+    /** None for startup files and scripts: their text stays on the host. */
+    commands: AutostartCommand[];
+    enabled: boolean;
+    flags?: AutostartFlag[];
+    gid?: number;
+    kind: "cron" | "at" | "systemd" | "init" | "preload" | "shell" | "ssh" | "desktop" | "sudo" | (string & {});
+    line?: number;
+    mode: number;
+    mtime_unix: number;
+    name: string;
+    /** Drop-ins, and the service of a timer. */
+    other_files?: string[];
+    path: string;
+    schedule?: string;
+    /** user: from the user's own files. */
+    scope: "system" | "user" | (string & {});
+    /** Seq orders a host's entries as collected. */
+    seq: number;
+    size: number;
+    trigger: string;
+    /** Truncated: the collector cut the commands or left some out. */
+    truncated?: boolean;
+    /** UID and GID are missing when the agent does not report owners. */
+    uid?: number;
+    /**
+     * User it runs as, empty for each user; for a sudoers rule, who may
+     * use sudo.
+     */
+    user: string;
+}
+
+export interface AutostartFlag {
+    count?: number;
+    flag: string;
+    /** Lines of the file it was seen in, the first ones; Count is of all. */
+    lines?: number[];
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface AutostartRefreshed {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    entries: number;
+    findings: SeverityCounts;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    /**
+     * Warnings: what the collection could not read or left out, as in
+     * the collection status.
+     */
+    warnings?: string[];
+}
+
+export interface AvailableAuditorResponse {
+    applicable: boolean;
+    category: string;
+    description?: string;
+    id: string;
+    references?: string[];
+    title?: string;
+}
+
+export interface AvailableCheckResponse {
+    applicable: boolean;
+    category: string;
+    description?: string;
+    id: string;
+    references?: string[];
+    title?: string;
+}
+
+export interface Backup {
+    description?: string;
+    detail?: string;
+    /** Files are the newest ones, the newest first. */
+    files?: NewestFile[];
+    /** Found: the directory or unit was here once. */
+    found?: boolean;
+    is_dir?: boolean;
+    links?: number;
+    matched?: number;
+    message?: string;
+    /** NewestUnix is the time of the newest file or of the last good run. */
+    newest_unix?: number;
+    problem?: "backup_missing" | "backup_old" | "backup_empty" | "backup_small" | (string & {});
+    remediation?: string;
+    since_unix: number;
+    state: "good" | "problem" | "unchecked" | "absent" | (string & {});
+    /** Target is the path or unit that was looked at. */
+    target: string;
+    /** Title, Description and Remediation are those of Problem's rule. They are not stored. */
+    title?: string;
+    /** UsualSize is the median of the files before. */
+    usual_size?: number;
+    why?: "over_limit" | "unreadable" | "invalid" | "future" | "plugin" | "no_services" | "no_results" | "no_run" | (string & {});
+}
+
+export interface BackupCheck {
+    /** AgeOnly: the size says nothing, as with a file that only marks a run. */
+    age_only?: boolean;
+    id: string;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, the other is empty. */
+    path?: string;
+    /** Tag has the hosts it applies to: a key, or key=value. Empty: all hosts. */
+    tag?: string;
+    unit?: string;
+    updated_at_unix: number;
+    updated_by?: string;
+}
+
+export interface BackupCheckHost {
+    /** CheckedAtUnix is when the host was last looked at. */
+    checked_at_unix?: number;
+    host_id: string;
+    hostname: string;
+    result?: Backup;
+    state?: "good" | "problem" | "unchecked" | "absent" | "stale" | (string & {});
+}
+
+export interface BackupCheckHosts {
+    cut?: InventoryCut;
+    hosts: BackupCheckHost[];
+    next_cursor?: string;
+}
+
+export interface BackupCheckPreview {
+    hosts: BackupCheckHost[];
+    hosts_total: number;
+}
+
+export interface BackupCheckView {
+    /** AgeOnly: the size says nothing, as with a file that only marks a run. */
+    age_only?: boolean;
+    hosts: number;
+    id: string;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, the other is empty. */
+    path?: string;
+    /** States counts them. */
+    states: Record<string, number>;
+    /** Tag has the hosts it applies to: a key, or key=value. Empty: all hosts. */
+    tag?: string;
+    unit?: string;
+    updated_at_unix: number;
+    updated_by?: string;
+}
+
+export interface BackupChecks {
+    /** CanEdit says whether the caller may change them. */
+    can_edit: boolean;
+    checks: BackupCheckView[];
+    max_checks: number;
+}
+
+export interface BackupFile {
+    made_at_unix: number;
+    path: string;
+    size: number;
+}
+
+export interface BackupFiles {
+    check: BackupCheck;
+    cut?: InventoryCut;
+    files: BackupFile[];
+    next_cursor?: string;
+}
+
+export interface Body {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+}
+
+export interface Boot {
+    boot_id?: string;
+    booted_at_unix?: number;
+    command_line?: string;
+    crash_dumps?: CrashDump[];
+    installed_kernels?: string[];
+    kernel?: string;
+    oom_kills?: number;
+    reboot_required_unix?: number;
+    taint?: number;
+}
+
+export interface BootstrapRequest {
+    password: string;
+    secret: string;
+    username: string;
+}
+
+export interface BulkExecRequest {
+    agent_ids: string[];
+    args?: string[];
+    /**
+     * Async answers 202 with the stored bulk task at once instead of
+     * waiting for the hosts.
+     */
+    async?: boolean;
+    command: string;
+    cwd?: string;
+    env?: Record<string, string>;
+    max_concurrency?: number;
+    /**
+     * Selector is how the caller chose agent_ids, e.g.
+     * "tag:env=prod,tag:role=db". Recorded in the activity log only:
+     * the command goes to agent_ids.
+     */
+    selector?: string;
+    /**
+     * Shell takes command as a line for the shell of each host:
+     * `sh -c`, on Windows `cmd /c`. args must be empty then.
+     */
+    shell?: boolean;
+    /**
+     * TimeoutMS bounds the command on each host: 0 means 30 s, and
+     * more than 5 min is lowered to 5 min.
+     */
+    timeout_ms?: number;
+}
+
+export interface BulkExecResponse {
+    results: BulkExecResult[];
+}
+
+export interface BulkExecResult {
+    agent_id: string;
+    error?: string;
+    exit_code?: number;
+    ok: boolean;
+    stderr?: string;
+    stderr_bytes?: number;
+    stderr_truncated?: boolean;
+    /** Base64, as Go encodes []byte, each cut to 16 KiB. */
+    stdout?: string;
+    /** Size of the full output. */
+    stdout_bytes?: number;
+    stdout_truncated?: boolean;
+}
+
+export interface BulkInstallReply {
+    agent_id: string;
+    /**
+     * Code is the agent's error code of a failed install,
+     * needs_agent_upgrade / unsupported_plugin for an incompatible one,
+     * scope_change_needs_approval, publisher_not_trusted /
+     * publisher_key_conflict when the key lost its trust while the task
+     * ran, or plugin_not_installed for an upgrade of an agent without
+     * the plugin.
+     */
+    code?: string;
+    /** Error explains a failed, incompatible or offline outcome. */
+    error?: string;
+    /** FromVersion is the version the agent had, if any. */
+    from_version?: string;
+    /** Missing lists what an incompatible agent lacks. */
+    missing?: string[];
+    progress?: InstallProgress[];
+    /**
+     * ScopeChange is the change over the installed plugin, if any;
+     * approve a needs_approval agent by sending its digest back.
+     */
+    scope_change?: ScopeChange;
+    /**
+     * Status is installed, failed, in_progress (the progress stream
+     * ended early: outcome unknown), incompatible, offline,
+     * needs_approval (the agent has the plugin and the build widens
+     * its scope; nothing was sent) or, for an upgrade, up_to_date.
+     */
+    status: "installed" | "failed" | "in_progress" | "incompatible" | "offline" | "needs_approval" | "up_to_date" | (string & {});
+}
+
+export interface BulkInstallRequest {
+    agent_ids: string[];
+    /**
+     * Async answers 202 with the stored bulk task at once instead of
+     * waiting for the agents.
+     */
+    async?: boolean;
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    granted_capabilities?: CapabilityID[];
+    manifest_b64?: string;
+    plugin_id: string;
+    /** Inline source only. */
+    publisher_pubkey?: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    /**
+     * Selector is how the caller chose agent_ids, e.g. "tag:env=prod".
+     * Recorded in the activity log only: the install goes to agent_ids.
+     */
+    selector?: string;
+    signature_b64?: string;
+    /** Source is inline or marketplace. */
+    source: "inline" | "marketplace" | (string & {});
+    version: string;
+    wasm_b64?: string;
+}
+
+export interface BulkInstallResponse {
+    plugin_id: string;
+    results: BulkInstallReply[];
+    version: string;
+}
+
+export interface BulkPluginCallRequest {
+    agent_ids: string[];
+    max_concurrency?: number;
+    method: string;
+    payload?: string;
+    plugin_id: string;
+    timeout_ms?: number;
+}
+
+export interface BulkPluginCallResponse {
+    results: BulkPluginCallResult[];
+}
+
+export interface BulkPluginCallResult {
+    agent_id: string;
+    error?: string;
+    ok: boolean;
+    /** Base64. */
+    payload?: string;
+}
+
+export interface BulkPluginUpgradeRequest {
+    agent_ids: string[];
+    /**
+     * Async answers 202 with the stored bulk task at once instead of
+     * waiting for the agents.
+     */
+    async?: boolean;
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    granted_capabilities?: string[];
+    plugin_id: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    /** Selector is how the caller chose agent_ids; recorded only. */
+    selector?: string;
+    version: string;
+}
+
+export interface BulkSysInfoRequest {
+    agent_ids: string[];
+    max_concurrency?: number;
+    timeout_ms?: number;
+}
+
+export interface BulkSysInfoResponse {
+    results: BulkSysInfoResult[];
+}
+
+export interface BulkSysInfoResult {
+    agent_id: string;
+    arch?: string;
+    error?: string;
+    hostname?: string;
+    kernel_version?: string;
+    load1?: number;
+    mem_total?: number;
+    mem_used?: number;
+    num_cpu?: number;
+    ok: boolean;
+    os?: string;
+    process_count?: number;
+    uptime_seconds?: number;
+}
+
+export interface BulkTagHostsBody {
+    host_ids: string[];
+    key: string;
+    remove?: boolean;
+    value?: string;
+}
+
+export interface BulkTagHostsResult {
+    changed: number;
+    hosts: number;
+}
+
+export interface BulkTaskHostResponse {
+    agent_id: string;
+    /**
+     * Code refines state for programs, such as exit_nonzero, not_sent,
+     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * batch is upgrading the agent), needs_approval, incompatible or
+     * up_to_date.
+     */
+    code?: string;
+    error?: string;
+    /**
+     * ExitCode and Output are those of a host that ran a command: its exit
+     * code and the start of what it printed, for a list. A command that
+     * failed shows its stderr, if it wrote any.
+     */
+    exit_code?: number;
+    finished_at_ms?: number;
+    host_id: string;
+    hostname: string;
+    output?: string;
+    /**
+     * Plugin is what a plugin install or upgrade came to on the host:
+     * the row of the bulk plugin routes, with the scope change to approve
+     * (needs_approval) or what the agent lacks (incompatible). Absent
+     * before, and for a host the task did not get to.
+     */
+    plugin?: BulkInstallReply;
+    /**
+     * Result is what the host answered, in the shape of a bulk exec
+     * row; absent for other kinds and for a host that did not run the
+     * command.
+     */
+    result?: BulkExecResult;
+    /** Its place in the task. */
+    seq: number;
+    started_at_ms?: number;
+    state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
+    /**
+     * Upgrade is how far the host's agent upgrade got, or how it ended;
+     * absent before the agent said anything.
+     */
+    upgrade?: UpgradeOutcome;
+}
+
+export interface BulkTaskHostView {
+    agent_id: string;
+    /**
+     * Code refines state for programs, such as exit_nonzero, not_sent,
+     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * batch is upgrading the agent), needs_approval, incompatible or
+     * up_to_date.
+     */
+    code?: string;
+    error?: string;
+    /**
+     * ExitCode and Output are those of a host that ran a command: its exit
+     * code and the start of what it printed, for a list. A command that
+     * failed shows its stderr, if it wrote any.
+     */
+    exit_code?: number;
+    finished_at_ms?: number;
+    host_id: string;
+    hostname: string;
+    output?: string;
+    /**
+     * Plugin is what a plugin install or upgrade came to on the host:
+     * the row of the bulk plugin routes, with the scope change to approve
+     * (needs_approval) or what the agent lacks (incompatible). Absent
+     * before, and for a host the task did not get to.
+     */
+    plugin?: BulkInstallReply;
+    /** Its place in the task. */
+    seq: number;
+    started_at_ms?: number;
+    state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown" | (string & {});
+    /**
+     * Upgrade is how far the host's agent upgrade got, or how it ended;
+     * absent before the agent said anything.
+     */
+    upgrade?: UpgradeOutcome;
+}
+
+export interface BulkTaskHostsResponse {
+    hosts: BulkTaskHostView[];
+    next_cursor?: string;
+}
+
+export interface BulkTaskRetryRequest {
+    /**
+     * Codes, when given, are the codes a host must have one of, such as
+     * needs_approval or incompatible.
+     */
+    codes?: string[];
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    /**
+     * States are the host states to repeat: failed, offline, unknown,
+     * cancelled, each alone or narrowed by a code (failed:!needs_approval
+     * is failed with any other code). Default: failed and offline.
+     */
+    states?: string[];
+}
+
+export interface BulkTaskView {
+    cancelled_at_ms?: number;
+    cancelled_by?: string;
+    /**
+     * Codes is how many hosts have each code (BulkTaskHostView.code),
+     * such as needs_approval; absent when none has one.
+     */
+    codes?: Record<string, number>;
+    /** Hosts per state. */
+    counts: Record<string, number>;
+    created_at_ms: number;
+    created_by: string;
+    created_by_name?: string;
+    finished_at_ms?: number;
+    /** Hosts is the number of hosts, Counts how many are in each state. */
+    hosts: number;
+    id: string;
+    kind: "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | (string & {});
+    max_concurrency: number;
+    project_id: string;
+    /**
+     * Request is what was asked for, on a single task only. For a
+     * command: command, args, cwd, timeout_ms and env_names (the names
+     * of its environment variables; their values are not kept). For an
+     * agent upgrade: target_version and channel. For a plugin install or
+     * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
+     * granted_capabilities (for an upgrade: beyond each host's own),
+     * confirm_scope_change and scope_digest.
+     */
+    request?: Record<string, unknown>;
+    /** RetryOf is the task this one repeats for some of its hosts. */
+    retry_of?: string;
+    selector?: string;
+    /** State is running until every host has an outcome, then finished. */
+    state: "running" | "finished" | (string & {});
+    /** Title says in one line what the task does. */
+    title: string;
+}
+
+export interface BulkTasksResponse {
+    next_cursor?: string;
+    tasks: BulkTaskView[];
+}
+
+export interface CPU {
+    cores?: number;
+    microcode?: string;
+    model?: string;
+    sockets?: number;
+    threads?: number;
+    vendor?: string;
+    vulnerabilities?: Vulnerability[];
+}
+
+export interface CaResponse {
+    cert_pem: string;
+    created_at: string;
+    created_by_user: string;
+    project_id: string;
+    serial_counter: number;
+}
+
+export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen" | (string & {});
+
+export interface CapabilityScope {
+    commands?: string[];
+    family: string;
+    hosts?: string[];
+    paths?: string[];
+}
+
+export interface Certificate {
+    ca: boolean;
+    /** Error says why it could not be read; then nothing else is set. */
+    error?: string;
+    issuer?: string;
+    key?: string;
+    /** More certificates are after it in the file. */
+    more: number;
+    names: string[];
+    names_total: number;
+    not_after_unix?: number;
+    not_before_unix?: number;
+    path: string;
+    self_signed: boolean;
+    signature?: string;
+    subject?: string;
+}
+
+export interface ChangeDetail {
+    after?: string;
+    before?: string;
+    /** Cut: a text is longer than what is kept of it. */
+    cut?: boolean;
+    field: string;
+    /**
+     * Omitted: the texts differ and are not kept, as those of environment
+     * variables.
+     */
+    omitted?: boolean;
+    private?: boolean;
+}
+
+export interface ChangePasswordRequest {
+    new_password: string;
+    old_password: string;
+    /** RevokeTokens also revokes the caller's personal access tokens. */
+    revoke_tokens?: boolean;
+}
+
+export interface ChangedFile {
+    path: string;
+}
+
+export interface ClientFile {
+    gid?: number;
+    hosts: number;
+    includes: number;
+    invalid_lines: number;
+    mode: number;
+    other_settings: number;
+    path: string;
+    sha256?: string;
+    size?: number;
+    truncated: boolean;
+    uid?: number;
+}
+
+export interface ClientHost {
+    block: string;
+    dropped?: Record<string, number>;
+    file: string;
+    hostname?: string;
+    identity_files?: string[];
+    line: number;
+    patterns: string[] | null;
+    port?: string;
+    proxy_jump?: string;
+    remote_user?: string;
+    truncated?: boolean;
+}
+
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | (string & {});
+
+export interface CommandHistoryResult {
+    entries: HistoryEntry[];
+    limit: number;
+    masked_values?: number;
+    next_cursor?: string;
+    offset: number;
+    /**
+     * Redaction is "policy" when the host's policy masks secrets in
+     * commands, else "none".
+     */
+    redaction: Redaction;
+    total: number;
+}
+
+export interface CommandHistoryUse {
+    commands: number;
+    /**
+     * LastUnix is the time of the newest command that has one, 0 when
+     * none does.
+     */
+    last_unix?: number;
+    shell: string;
+    username: string;
+}
+
+export type CompareState = "present" | "absent" | "unknown" | (string & {});
+
+export type CompareStatus = "different" | "missing" | "hidden" | "unknown" | "same" | (string & {});
+
+export interface ComparedCell {
+    /** Count is how many processes of one name the values are from. */
+    count?: number;
+    /** Incomplete: the collection may have missed some of it. */
+    incomplete?: boolean;
+    /** Masked: a value, or a part of one, is hidden. */
+    masked?: boolean;
+    state: CompareState;
+    value_truncated?: boolean;
+    values?: string[];
+    /**
+     * ValuesOmitted is how many more values there are, ValueTruncated
+     * says that a value is cut. Both only cut the answer: the whole
+     * values were compared.
+     */
+    values_omitted?: number;
+}
+
+export interface ComparedHost {
+    /**
+     * Collected: there is data of the section. A host without it does
+     * not count in the rows' statuses.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    host_id: string;
+    hostname: string;
+    /**
+     * Incomplete: the data does not cover everything on the host; Notes
+     * say what is missing.
+     */
+    incomplete: boolean;
+    notes?: string[];
+    os?: string;
+    /** Source is where the data is from, such as the package manager. */
+    source?: string;
+}
+
+export interface ComparedRow {
+    /** Cells are in the order of Comparison.Hosts. */
+    cells: ComparedCell[];
+    group?: string;
+    /** Key asks for the row with whole values; only where some are cut. */
+    key?: string;
+    /**
+     * Kind and Group say where the item is: an environment variable is of
+     * a "process" (Group is its name) or a "file" (its path).
+     */
+    kind?: string;
+    name: string;
+    status: CompareStatus;
+}
+
+export interface Comparison {
+    /**
+     * Counts are the rows of each status that match the query, on every
+     * page and whatever Status asks for.
+     */
+    counts: Record<string, number>;
+    hosts: ComparedHost[];
+    next_cursor?: string;
+    /** Redaction is the strongest applied to any host. */
+    redaction: Redaction;
+    rows: ComparedRow[];
+    section: string;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface Config {
+    /** What applies to an ordinary user, and to root. */
+    effective: Effective;
+    effective_root: Effective;
+    external_key_sources: KeySource[] | null;
+    files: SshauditFile[] | null;
+    host_keys: HostKey[] | null;
+    match_blocks: MatchBlock[] | null;
+    private_host_keys: SshauditFile[] | null;
+    settings: SshauditSetting[] | null;
+    sshd: SSHD;
+    truncated: boolean;
+    warnings: SshauditWarning[] | null;
+}
+
+export interface Container {
+    cap_add: string[] | null;
+    cap_drop: string[] | null;
+    command: string;
+    /** RFC 3339, empty when it has not happened. */
+    created: string;
+    devices: string[] | null;
+    finished: string;
+    flags: AuditFlag[];
+    host_namespaces: string[] | null;
+    id: string;
+    image: string;
+    image_id: string;
+    /** Few come with their value: the others may hold secrets. */
+    labels: ContainerLabel[] | null;
+    /** The source is the name of a volume, else a path on the host. */
+    mounts: ContainerMount[] | null;
+    name: string;
+    networks: string[] | null;
+    /** Pod is namespace/name of its Kubernetes pod. */
+    pod?: string;
+    /** The host port is 0 when it is not published. */
+    ports: ContainerPort[] | null;
+    privileged: boolean;
+    read_only_rootfs: boolean;
+    restart: string;
+    runtime: "docker" | "podman" | "cri" | (string & {});
+    security: string[] | null;
+    /** Seq orders a host's containers: running ones first, by name. */
+    seq: number;
+    started: string;
+    state: string;
+    /** Truncated: the collector cut a text or a list. */
+    truncated?: boolean;
+    /** User is empty for the image's default. */
+    user: string;
+}
+
+export interface ContainerImage {
+    /** Containers is how many of the host's containers use it. */
+    containers: number;
+    created: string;
+    digests: string[] | null;
+    id: string;
+    runtime: "docker" | "podman" | "cri" | (string & {});
+    seq: number;
+    size: number;
+    /** Tags is empty for a dangling image. */
+    tags: string[] | null;
+    truncated?: boolean;
+}
+
+export interface ContainerLabel {
+    name: string;
+    value?: string;
+}
+
+export interface ContainerMount {
+    destination: string;
+    kind: string;
+    source: string;
+    writable: boolean;
+}
+
+export interface ContainerPort {
+    container_port: number;
+    host_ip: string;
+    host_port: number;
+    protocol: string;
+}
+
+export interface ContainersRefreshed {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    containers: number;
+    findings: SeverityCounts;
+    host_id: string;
+    images: number;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    /**
+     * Warnings: what the collection could not read or left out, as in
+     * the collection status.
+     */
+    warnings?: string[];
+}
+
+export interface CrashDump {
+    mtime_unix?: number;
+    path: string;
+}
+
+export interface CreateHostReportRequest {
+    /** Commands: include commands, as the caller may see them. */
+    commands?: boolean;
+    /** Sections to put in; all when empty. */
+    sections?: string[];
+    /**
+     * Values: include the values of environment variables. Needs
+     * inventory:secrets.
+     */
+    values?: boolean;
+}
+
+export interface CreateProjectRequest {
+    name: string;
+    slug: string;
+}
+
+export interface CreateProjectSecretRequest {
+    description?: string;
+    name: string;
+    /**
+     * Value is the plaintext, supplied once at create time. Echoed
+     * back nowhere, never persisted in plaintext, and the field is
+     * pointedly NOT included in any response shape.
+     */
+    value: string;
+}
+
+export interface CreateResumableScheduleRequest {
+    agent_id: string;
+    every: "once" | "hourly" | "daily" | "weekly" | (string & {});
+    first_run_at_ms?: number;
+    method: string;
+    pause_ms?: number;
+    plugin_id: string;
+    request?: Record<string, unknown>;
+}
+
+export interface CreateRoleRequest {
+    description?: string;
+    is_global?: boolean;
+    is_project?: boolean;
+    name: string;
+    permissions?: string[];
+    slug: string;
+}
+
+export interface CreateUserRequest {
+    password: string;
+    /**
+     * Projects are the user's roles in single projects. The user is
+     * created with all of them or not at all.
+     */
+    projects?: UserProjectRole[];
+    role: string;
+    username: string;
+}
+
+export interface CredentialfilesFile {
+    /** Certain: the name says it holds a credential; else it only may. */
+    certain: boolean;
+    /** ClosedBy is the directory that lets no other user in. */
+    closed_by?: string;
+    /**
+     * DirsUnknown: the mode of a directory above is not known, so it may
+     * be closed.
+     */
+    dirs_unknown?: boolean;
+    flags: AuditFlag[];
+    gid?: number;
+    kind: string;
+    mode: number;
+    mtime_unix: number;
+    /** Owner is the account that owns it, empty when there is none. */
+    owner: string;
+    path: string;
+    size: number;
+    /** UID and GID are missing when the agent does not report owners. */
+    uid?: number;
+    /** User is whose home it is in, empty for the files of the system. */
+    user: string;
+}
+
+export interface DIMM {
+    bank?: string;
+    kind?: string;
+    locator?: string;
+    manufacturer?: string;
+    part_number?: string;
+    serial?: string;
+    size_bytes: number;
+    speed_mts?: number;
+}
+
+export interface DeleteHostTagResult {
+    removed: boolean;
+}
+
+export interface DeletedAlertChannel {
+    deleted: boolean;
+}
+
+export interface DeletedAlertRule {
+    deleted: boolean;
+}
+
+export interface DeletedInspection {
+    deleted: boolean;
+}
+
+export interface DeniedJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    permission?: string;
+}
+
+export interface DirState {
+    gid?: number;
+    mode: number;
+    status: string;
+    uid?: number;
+}
+
+export interface Disk {
+    health?: Health;
+    kind: string;
+    mapped_name?: string;
+    model?: string;
+    name: string;
+    partitions?: Partition[];
+    raid_level?: string;
+    raid_missing?: number;
+    read_only?: boolean;
+    removable?: boolean;
+    rotational?: boolean;
+    serial?: string;
+    size_bytes?: number;
+    state?: string;
+    vendor?: string;
+}
+
+export interface DiskPartition {
+    device?: string;
+    fstype?: string;
+    /** The volume's name, which only Windows reports. */
+    label?: string;
+    mountpoint?: string;
+    total_bytes?: number;
+    used_bytes?: number;
+}
+
+export interface DiskSpaceDeleted {
+    bytes: number;
+    container?: boolean;
+    path: string;
+    pid: number;
+    process: string;
+    processes: number;
+    service?: string;
+}
+
+export interface DiskSpaceDirectory {
+    entries: number;
+    path: string;
+}
+
+export interface DiskSpaceEvent {
+    code?: string;
+    error?: string;
+    progress?: DiskSpaceProgress;
+    result?: DiskSpaceResult;
+}
+
+export interface DiskSpaceFile {
+    bytes: number;
+    path: string;
+}
+
+export interface DiskSpaceFileSystem {
+    device: string;
+    inodes: number;
+    inodes_used: number;
+    mountpoint: string;
+    total_bytes: number;
+    type: string;
+    used_bytes: number;
+}
+
+export interface DiskSpaceKnown {
+    bytes: number;
+    kind: "journal" | "logs" | "package_cache" | "containers" | "container_images" | "container_volumes" | "core_dumps" | "kernels" | (string & {});
+    path: string;
+}
+
+export interface DiskSpaceProgress {
+    bytes: number;
+    directories: number;
+    elapsed_ms: number;
+    files: number;
+}
+
+export interface DiskSpaceResult {
+    agent_is_root: boolean;
+    deleted: DiskSpaceDeleted[];
+    deleted_bytes: number;
+    deleted_files: number;
+    /** Directories counts the mount point too. */
+    directories: number;
+    duration_ms: number;
+    file_system: DiskSpaceFileSystem;
+    files: number;
+    found_bytes: number;
+    known: DiskSpaceKnown[];
+    largest_files: DiskSpaceFile[];
+    most_entries: DiskSpaceDirectory[];
+    searched_at_unix: number;
+    /** SharedBlocks: files share blocks, so the sizes can exceed what is used. */
+    shared_blocks: boolean;
+    stopped_after?: "time" | "directories" | "hard_links" | (string & {});
+    /** Tree is the mount point, or the directory a request asked for. */
+    tree: DiskSpaceTree;
+    unexplained_bytes: number;
+    unreadable_directories: number;
+}
+
+export interface DiskSpaceSearchBody {
+    mountpoint: string;
+}
+
+export interface DiskSpaceSearched {
+    duration_ms: number;
+    searched_at_unix: number;
+    stopped_after?: "time" | "directories" | "hard_links" | (string & {});
+}
+
+export interface DiskSpaceTree {
+    bytes: number;
+    cut?: boolean;
+    directory?: boolean;
+    entries?: DiskSpaceTree[];
+    name: string;
+    others?: number;
+    others_bytes?: number;
+}
+
+export interface DispatchReply {
+    error?: string;
+    host_id: string;
+    output: string;
+    session_hash: string;
+}
+
+export interface DispatchV2Request {
+    command: string;
+    /** seconds; defaults to 3 */
+    timeout?: number;
+}
+
+export interface Effective {
+    settings: EffectiveSetting[] | null;
+    /**
+     * sshd: printed by sshd -T. derived: worked out from the files, without
+     * the algorithm lists. none: nothing to report.
+     */
+    source: "sshd" | "derived" | "none" | (string & {});
+}
+
+export interface EffectiveSetting {
+    keyword: string;
+    origin: "sshd" | "config" | "default" | (string & {});
+    value: string;
+}
+
+export interface EnableRequest {
+    enabled: boolean;
+}
+
+export interface EnrollmentPresetItem {
+    auto_approve: boolean;
+    created_at: string;
+    created_by_user?: string;
+    description?: string;
+    /** One of the presets that a new project starts with. */
+    is_seed: boolean;
+    max_uses?: number;
+    name: string;
+    pat_description?: string;
+    pat_max_uses?: number;
+    plugin_specs?: PluginSpec[];
+    preset_id: string;
+    project_id: string;
+    server_endpoint?: string;
+    skip_tls_verification: boolean;
+    target_arch?: string;
+    target_os?: string;
+    ttl_seconds?: number;
+    updated_at: string;
+}
+
+export interface EnrollmentTokenListItem {
+    binding_host_alias?: string;
+    binding_machine_id?: string;
+    description?: string;
+    expires_at: string | null;
+    issued_at: string;
+    issued_by_user: string;
+    max_uses: number | null;
+    revoked: boolean;
+    revoked_at?: string;
+    revoked_reason?: string;
+    /** derived */
+    status: "pending" | "consumed" | "expired" | "revoked" | (string & {});
+    token_id: string;
+    uses: number;
+}
+
+export interface Entry {
+    attrs?: Record<string, string>;
+    level: string;
+    message: string;
+    plugin?: string;
+    /** "agent" for the agent's own log, "plugin" for a plugin's. */
+    source: string;
+    time: string;
+}
+
+export interface EnvFileSummary {
+    kind?: string;
+    path: string;
+    truncated?: boolean;
+    user?: string;
+    var_count: number;
+}
+
+export interface EnvMatch {
+    collected_at_unix: number;
+    host_id: string;
+    hostname: string;
+    name: string;
+    path?: string;
+    pid?: number;
+    process?: string;
+    source: "process" | "file" | (string & {});
+    user?: string;
+    value: string;
+    /** ValueTruncated: the value was cut for a bounded (MCP) caller. */
+    value_truncated?: boolean;
+}
+
+export interface EnvProcessSummary {
+    /**
+     * Cmdline is masked under the host's policy like the command
+     * history.
+     */
+    cmdline?: string;
+    cmdline_truncated?: boolean;
+    env_var_count: number;
+    environment_error?: string;
+    environment_truncated?: boolean;
+    exe?: string;
+    name: string;
+    pid: number;
+    ppid: number;
+    user?: string;
+}
+
+export interface EnvSearchResult {
+    hosts_scanned: number;
+    limit: number;
+    matches: EnvMatch[];
+    next_cursor?: string;
+    /** Redaction is the strongest redaction applied to any host scanned. */
+    redaction: Redaction;
+    truncated: boolean;
+    /** ValuesHiddenByMCP: see HostEnvironmentResult. */
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface ErrorJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+}
+
+export interface ExchangeCLICodeRequest {
+    code: string;
+}
+
+export interface ExchangeCLICodeResponse {
+    created_at: string;
+    expires_at: string;
+    name: string;
+    scopes: string[];
+    /** pat_<id>.<secret> */
+    token: string;
+    token_id: string;
+    username: string;
+}
+
+export interface ExecResponse {
+    /** Error says why the command could not be started, else "". */
+    error: string;
+    exit_code: number;
+    stderr: string;
+    stderr_base64?: string;
+    stderr_truncated?: boolean;
+    stdout: string;
+    /** StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw. */
+    stdout_base64?: string;
+    /**
+     * The end of the output is missing: a host sends at most 900 KiB of stdout and
+     * 100 KiB of stderr.
+     */
+    stdout_truncated?: boolean;
+}
+
+export interface ExpectProblemRequest {
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    item: string;
+    kind: "hardware" | "services" | "backups" | (string & {});
+    /** Note says why, at most 500 bytes. */
+    note: string;
+    problem: string;
+}
+
+export interface FileChanges {
+    changes: FileVersionView[];
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    next_cursor?: string;
+}
+
+export interface FileChangesAccepted {
+    accepted: number;
+}
+
+export interface FileCheck {
+    changed_total: number;
+    checked_at_unix: number;
+    manager: string;
+    not_read: number;
+}
+
+export interface FileDiff {
+    before_id?: string;
+    /** Cut: there are more lines, or longer ones. */
+    cut?: boolean;
+    id: string;
+    lines: Line[];
+    path: string;
+    /** Reason is why there are no lines; empty when there are. */
+    reason?: "private" | "owner_only" | "too_large" | "not_kept" | "binary" | "same_content" | "none" | (string & {});
+}
+
+export interface FileGroup {
+    first_seen_unix: number;
+    /** The first few. */
+    hosts: FileGroupHost[];
+    hosts_total: number;
+    last_seen_unix: number;
+    path: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    state: FileState;
+    /** StateHash names the new state in AcceptFileGroupRequest. */
+    state_hash: string;
+}
+
+export interface FileGroupHost {
+    host_id: string;
+    hostname: string;
+}
+
+export interface FileGroups {
+    groups: FileGroup[];
+    /** Total may be more than are listed. */
+    total: number;
+}
+
+export interface FileState {
+    gid?: number;
+    mode?: number;
+    /** ModifiedAt is what the host says. It can be set to anything. */
+    mtime_unix?: number;
+    /** OwnerOnly: only owner and mode are looked at. */
+    owner_only?: boolean;
+    /** Private is why the content stays on the host. */
+    private?: string;
+    /** SHA256 is empty when it is not known, and for a private file. */
+    sha256?: string;
+    size?: number;
+    target?: string;
+    type: string;
+    uid?: number;
+}
+
+export interface FileSystemSpace {
+    device: string;
+    inodes: number;
+    inodes_used: number;
+    last_search?: DiskSpaceSearched;
+    mountpoint: string;
+    total_bytes: number;
+    type: string;
+    used_bytes: number;
+}
+
+export interface FileVersionView {
+    /** Accepted is the state that was accepted before; absent: there was no file. */
+    accepted?: FileState;
+    after_at_unix?: number;
+    /** Change is empty for a file as the first scan found it. */
+    change: "" | "added" | "removed" | "changed" | (string & {});
+    host_id: string;
+    id: string;
+    note?: string;
+    package?: string;
+    path: string;
+    review: "open" | "accepted" | "package" | "undone" | "superseded" | "unwatched" | "baseline" | (string & {});
+    reviewed_at_unix?: number;
+    reviewed_by?: string;
+    /** The change came between the scan at AfterAtUnix and that at SeenAtUnix. */
+    seen_at_unix: number;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    state: FileState;
+}
+
+export interface FileWatchEntry {
+    /** Exclude are names or, with a /, whole paths to leave out. */
+    exclude?: string[];
+    /** OwnerOnly looks at owner and mode, not at the content. */
+    owner_only?: boolean;
+    /** Path may have * and ?, which stay within a name. */
+    path: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface FileWatchView {
+    defaults: FileWatchEntry[];
+    /** The paths of the defaults that are not watched. */
+    disabled: string[];
+    entries: FileWatchEntry[];
+    max_entries: number;
+    updated_at_unix?: number;
+    updated_by?: string;
+}
+
+export interface FindingResponse {
+    category: string;
+    check_id: string;
+    description: string;
+    evidence: string;
+    /** stable id like "ssh.permitrootlogin" */
+    finding_id: string;
+    /** Only in lists across hosts. */
+    host_id?: string;
+    host_name?: string;
+    /** storage row id */
+    id: string;
+    references?: string[];
+    remediation: string;
+    scanned_at_unix?: number;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+}
+
+export interface FindingsCategory {
+    category: string;
+    count: number;
+}
+
+export interface FindingsPageResponse {
+    findings: FindingResponse[];
+    next_cursor?: string;
+    total?: number;
+    total_capped?: boolean;
+}
+
+export interface FindingsSummary {
+    /** Categories splits them by category, most first. */
+    categories: FindingsCategory[];
+    critical: number;
+    high: number;
+    /** Hosts is how many hosts have one of them. */
+    hosts: number;
+    /** ScannedHosts is how many of the approved hosts have been scanned. */
+    scanned_hosts: number;
+}
+
+export interface Firewall {
+    backend?: string;
+    family: "ipv4" | "ipv6" | (string & {});
+    reason?: string;
+    rules: number;
+    /** State: DefaultDeny, Partial, Open, NoTool or Unknown. */
+    state: "default_deny" | "partial" | "open" | "no_tool" | "unknown" | (string & {});
+}
+
+export interface GPUInfo {
+    /** PCI bus id where applicable */
+    bus_id?: string;
+    /** driver module name, e.g. "nvidia", "amdgpu" */
+    driver?: string;
+    driver_version?: string;
+    /** vendor-local ordinal (nvidia-smi index) */
+    index?: number;
+    /** brand / product name */
+    model?: string;
+    /** 0 = unknown */
+    utilization_pct?: number;
+    /** vendor-provided uuid if any */
+    uuid?: string;
+    /** "NVIDIA" | "AMD" | "Intel" | "Apple" | ... */
+    vendor?: string;
+    /** 0 = unknown */
+    vram_total_bytes?: number;
+    /** 0 = unknown */
+    vram_used_bytes?: number;
+}
+
+export interface GitreposRepository {
+    branch: string;
+    /** ChangedUnix is when HEAD last moved. */
+    changed_unix?: number;
+    commit: string;
+    fetched_unix?: number;
+    flags: AuditFlag[];
+    /** InSync is missing when it is not known. */
+    in_sync?: boolean;
+    main?: string;
+    mode: number;
+    /** Owner is the account that owns it, empty when there is none. */
+    owner: string;
+    path: string;
+    /** Remotes are at most 20. */
+    remotes: Remote[];
+    state?: string;
+    traits: string[];
+    type: "normal" | "bare" | "worktree" | (string & {});
+    /** UID is missing when the agent does not report owners. */
+    uid?: number;
+    /** Upstream is what the branch follows, such as origin/main. */
+    upstream?: string;
+    user: string;
+}
+
+export interface Growth {
+    at_unix: number;
+    counter: string;
+    from: number;
+}
+
+export interface Health {
+    attributes?: Attribute[];
+    cable_errors?: number;
+    critical_warning?: number;
+    detail?: string;
+    grew?: Growth[];
+    media_errors?: number;
+    missing?: string;
+    passed?: boolean;
+    pending_sectors?: number;
+    power_on_hours?: number;
+    /**
+     * ReadAtUnix is set for values of an earlier collection, which are kept
+     * while there are no new ones.
+     */
+    read_at_unix?: number;
+    reallocated_sectors?: number;
+    spare_limit_percent?: number;
+    spare_percent?: number;
+    temperature_c?: number;
+    temperature_limit_c?: number;
+    too_hot?: boolean;
+    uncorrectable_sectors?: number;
+    wear_percent?: number;
+}
+
+export interface HeldBackPlugin {
+    hosts: number;
+    plugin_id: string;
+    reasons: string[];
+    /** The version held back, not the one installed. */
+    version: string;
+}
+
+export interface HistoryEntry {
+    command: string;
+    entry_index: number;
+    first_seen_at_unix: number;
+    host_id: string;
+    id: string;
+    last_seen_at_unix: number;
+    line_no?: number;
+    occurred_at_unix?: number;
+    project_id: string;
+    shell?: string;
+    source_path: string;
+    /** Truncated: the command was cut for a bounded (MCP) caller. */
+    truncated?: boolean;
+    username?: string;
+}
+
+export interface HistoryMatch {
+    command: string;
+    entry_index: number;
+    first_seen_at_unix: number;
+    host_id: string;
+    hostname: string;
+    id: string;
+    last_seen_at_unix: number;
+    line_no?: number;
+    occurred_at_unix?: number;
+    project_id: string;
+    shell?: string;
+    source_path: string;
+    /** Truncated: the command was cut for a bounded (MCP) caller. */
+    truncated?: boolean;
+    username?: string;
+}
+
+export interface HistorySearchResult {
+    entries: HistoryMatch[];
+    limit: number;
+    next_cursor?: string;
+    offset: number;
+    redaction: Redaction;
+    /** Every match, but for those of this page that were withheld. */
+    total: number;
+    /** Matches of this page on hosts that are archived. */
+    withheld?: number;
+}
+
+export interface HostAnnotationsResult {
+    /** Whether the caller holds hosts:annotate on this host. */
+    can_edit: boolean;
+    note: HostNoteView;
+    tags: HostTagView[];
+}
+
+export interface HostAudit {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    /**
+     * Counts is what was left out on purpose: for credential files,
+     * empty_files; for network security, trusted_authorities and
+     * binary_certificates.
+     */
+    counts: Record<string, number>;
+    cut?: InventoryCut;
+    findings: InventoryFinding[];
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    items_total: number;
+    /** OwnersMissing: the agent is too old to report who owns a file. */
+    owners_missing?: boolean;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    types: Record<string, number>;
+    users: string[];
+    warnings: HostauditWarning[];
+}
+
+export interface HostAuthEvents {
+    /** Coverage comes with the first page only. */
+    coverage?: AuthCoverageView;
+    events: AuthEventView[];
+    host_id: string;
+    /** MaskedValues counts masked parts of commands, and hidden names. */
+    masked_values?: number;
+    /** NamesHidden: names that may be passwords read [redacted]. */
+    names_hidden: boolean;
+    names_hidden_by_mcp?: boolean;
+    next_cursor?: string;
+    /** Redaction of commands: none, or policy. */
+    redaction: Redaction;
+}
+
+export interface HostAutostart {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    /**
+     * Counts is what was left out on purpose: systemd_units_not_started,
+     * systemd_units_masked, init_scripts_replaced.
+     */
+    counts: Record<string, number>;
+    cut?: InventoryCut;
+    entries_total: number;
+    findings: InventoryFinding[];
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    kinds: Record<string, number>;
+    /** OwnersMissing: the agent is too old to report who owns a file. */
+    owners_missing?: boolean;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    users: string[];
+    warnings: HostauditWarning[];
+}
+
+export interface HostAutostartEntries {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    /** CommandsSearched: the query looked into the commands too. */
+    commands_searched: boolean;
+    cut?: InventoryCut;
+    entries: AutostartEntry[];
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostBackup {
+    check: BackupCheck;
+    /** Result is missing before the first look. */
+    result?: Backup;
+    /** State is that of Result, stale, or empty before the first look. */
+    state?: "good" | "problem" | "unchecked" | "absent" | "stale" | (string & {});
+}
+
+export interface HostBackups {
+    backups: HostBackup[];
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+}
+
+export interface HostContainerImages {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    host_id: string;
+    images: ContainerImage[];
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    next_cursor?: string;
+    total: number;
+}
+
+export interface HostContainerList {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    /** CommandsSearched: the query looked into the commands too. */
+    commands_searched: boolean;
+    containers: Container[];
+    cut?: InventoryCut;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    /** Total matches the filter, over all pages. */
+    total: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostContainers {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    containers_total: number;
+    cut?: InventoryCut;
+    findings: InventoryFinding[];
+    host_id: string;
+    images_total: number;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    runtimes: Runtime[];
+    states: Record<string, number>;
+    warnings: HostauditWarning[];
+}
+
+export interface HostControlProofResponse {
+    host_id: string;
+    issued_at: string;
+    last_error: string;
+    path: string;
+    project_id: string;
+    token: string;
+    updated_at_unix: number;
+    written_at: string;
+}
+
+export interface HostCount {
+    hosts: number;
+    online: number;
+}
+
+export interface HostDiskSpace {
+    file_systems?: FileSystemSpace[];
+    host_id: string;
+    result?: DiskSpaceResult;
+    /** Unavailable is why the host could not be asked, and cannot be searched. */
+    unavailable?: Body;
+}
+
+export interface HostEnvironmentResult {
+    collected_at_unix?: number;
+    host_id: string;
+    masked_values?: number;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    /**
+     * Redaction is "none", "policy" (the host's policy masks secrets)
+     * or "all" (the caller may not see values).
+     */
+    redaction: Redaction;
+    snapshot: Record<string, unknown> | null;
+    updated_at_unix?: number;
+    /**
+     * ValuesHiddenByMCP: the server hides inventory values from MCP
+     * callers (no --mcp-allow-secret-values), so Redaction is "all"
+     * whatever the caller's permissions.
+     */
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostEnvironmentSummary {
+    /**
+     * Collected: a snapshot is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    errors?: string[];
+    file_count: number;
+    files: EnvFileSummary[];
+    files_truncated: boolean;
+    host_id: string;
+    masked_values?: number;
+    policy_mode: string;
+    process_count: number;
+    processes: EnvProcessSummary[];
+    /** ProcessesTruncated / FilesTruncated: the list was cut at limit. */
+    processes_truncated: boolean;
+    project_id: string;
+    /**
+     * Redaction, MaskedValues, PolicyMode and ValuesHiddenByMCP are
+     * those of HostEnvironmentResult.
+     */
+    redaction: Redaction;
+    /**
+     * SnapshotTruncated: the collector stopped before the end (too
+     * many processes or files).
+     */
+    snapshot_truncated: boolean;
+    values_hidden_by_mcp?: boolean;
+    variable_count: number;
+}
+
+export interface HostFacet {
+    count: number;
+    value: string;
+}
+
+export interface HostFacets {
+    machine_type: HostFacet[];
+    os: HostFacet[];
+    status: HostFacet[];
+    tag: HostFacet[];
+}
+
+export interface HostFact {
+    name: string;
+    value: string;
+}
+
+export interface HostFileIntegrity {
+    /** BaselineAtUnix is the first scan: what was there then is no change. */
+    baseline_at_unix?: number;
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    cut?: InventoryCut;
+    files: number;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    not_reviewed: number;
+    /** Open are the changes that nobody has reviewed. */
+    open: SeverityCounts;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    unread: Unread[];
+    warnings: HostauditWarning[];
+}
+
+export interface HostInventoryChanges {
+    changes: InventoryChangeView[];
+    cut?: InventoryCut;
+    host_id: string;
+    /** Limited are the kinds of which the host has more than is compared. */
+    limited?: string[];
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    /**
+     * SinceUnix is when recording began, by kind. A kind that is missing
+     * was not collected yet.
+     */
+    since_unix: Record<string, number>;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostKey {
+    bits: number | null;
+    fingerprint: string;
+    path: string;
+    type: string;
+}
+
+export interface HostListRead {
+    /** Error is empty when the list was read and stored. */
+    error?: string;
+    host_id: string;
+}
+
+export interface HostListResponse {
+    hosts: HostResponse[];
+    /** NextCursor is the cursor of the next page; absent on the last. */
+    next_cursor?: string;
+    /** Total counts the matching hosts over all pages. */
+    total: number;
+}
+
+export interface HostListeners {
+    host_id: string;
+    /** Incomplete: the host has more than were read. */
+    incomplete?: boolean;
+    listeners: InventoryListener[];
+    masked_values?: number;
+    owners_limited?: boolean;
+    /**
+     * OwnersSupported is false when the host's plugin does not look for
+     * processes: an old one, or another OS than Linux.
+     */
+    owners_supported: boolean;
+    redaction: Redaction;
+    /** Total counts those that match, before the cut for MCP. */
+    total: number;
+    unreadable_processes: number;
+}
+
+export interface HostListsRead {
+    hosts: HostListRead[];
+}
+
+export interface HostLogForwarding {
+    /** Level is the project's forwarding level. */
+    level: "off" | "error" | "warn" | "info" | "debug" | (string & {});
+    /** Streaming is true while the agent has its log stream open. */
+    streaming: boolean;
+    /**
+     * Supported is false for an agent that does not advertise log
+     * forwarding: its window stays empty.
+     */
+    supported: boolean;
+}
+
+export interface HostLogsResponse {
+    entries: Entry[];
+    forwarding: HostLogForwarding;
+}
+
+export interface HostMetrics {
+    host_id: string;
+    oom_kills: OomKill[];
+    points: HostMetricsPoint[];
+    recording: boolean;
+    since: number;
+    step_seconds: number;
+    /** Supported: the host's agent can measure. Recording: it is asked to. */
+    supported: boolean;
+    until: number;
+}
+
+export interface HostMetricsPoint {
+    at: number;
+    cpu?: MetricsValue;
+    /** The pressures are absent when the kernel does not report them. */
+    cpu_pressure?: MetricsValue;
+    /** Disks is how full each file system was at most. */
+    disks?: Record<string, number>;
+    io_pressure?: MetricsValue;
+    load?: MetricsValue;
+    memory?: MetricsValue;
+    memory_pressure?: MetricsValue;
+    receive?: MetricsValue;
+    /** Services is absent unless the host was busy, and for longer ranges. */
+    services?: ServiceUsage[];
+    swap?: MetricsValue;
+    transmit?: MetricsValue;
+}
+
+export interface HostNoteView {
+    note: string;
+    updated_at_unix?: number;
+    updated_by?: string;
+}
+
+export interface HostPlace {
+    city?: string;
+    country: string;
+    country_code: string;
+    hosts: number;
+    /** ID is what ListHostsRequest.Place takes. */
+    id: string;
+    lat: number;
+    lon: number;
+    online: number;
+    /** What is known of the place; its coordinates are of that. */
+    precision: Precision;
+    province?: string;
+}
+
+export interface HostPlacesResult {
+    /**
+     * Database is false when the server has no location database, and so
+     * knows no places.
+     */
+    database: boolean;
+    /**
+     * NoAddress counts the hosts without a public address, Unknown those
+     * whose address the database does not place.
+     */
+    no_address: HostCount;
+    /** Places have the most hosts first. */
+    places: HostPlace[];
+    unknown: HostCount;
+}
+
+export interface HostReport {
+    alerts?: ReportListAlertView;
+    autostart?: ReportListReportEntry;
+    /** Commands: commands are in it, as far as GeneratedBy may see them. */
+    commands: boolean;
+    config?: ReportListReportLeak;
+    containers?: ReportContainers;
+    environment?: ReportListReportEnvVar;
+    findings?: ReportFindings;
+    generated_at_unix: number;
+    generated_by: string;
+    history?: ReportHistory;
+    host: ReportHost;
+    listeners?: ReportItems;
+    logins?: AuthEventsSummary;
+    masked_values: number;
+    packages?: ReportItems;
+    processes?: ReportListReportProcess;
+    /** Redaction of the commands, and how many secrets were masked in all. */
+    redaction: Redaction;
+    schema_version: number;
+    sections: ReportSection[];
+    services?: ReportItems;
+    ssh?: ReportSSH;
+    /** Values: values of environment variables are in it. */
+    values: boolean;
+}
+
+export interface HostReportContents {
+    /** CanSeeValues: the caller may put values of environment variables in. */
+    can_see_values: boolean;
+    online: boolean;
+    sections: ReportSection[];
+}
+
+export interface HostReportRow {
+    /** CanDelete: the caller made it or may manage hosts. */
+    can_delete: boolean;
+    /** Commands and Values: they were asked for. */
+    commands: boolean;
+    created_at_ms: number;
+    created_by: string;
+    created_by_name: string;
+    host_id: string;
+    id: string;
+    /** Sections are the titles of those with data. */
+    sections: string[];
+    /** SizeBytes is what it takes in the database. */
+    size_bytes: number;
+    values: boolean;
+}
+
+export interface HostReportsPage {
+    next_cursor?: string;
+    reports: HostReportRow[];
+    /** RetentionDays is how long reports are kept; 0 is forever. */
+    retention_days: number;
+    total: number;
+}
+
+export interface HostResponse {
+    agent_id?: string;
+    approval_decided_at?: string;
+    approval_decided_by?: string;
+    approval_reason?: string;
+    /** A new host is pending unless its enrollment token approves by itself. */
+    approval_status: "pending" | "approved" | "rejected" | (string & {});
+    arch?: string;
+    /**
+     * Archive metadata. Only ever set on rows from the archived
+     * listing — the fleet list filters archived hosts out — so the
+     * UI can treat a present archived_at as "this is an archived
+     * row" without a second flag.
+     */
+    archived_at?: string;
+    archived_by?: string;
+    archived_reason?: string;
+    bios_vendor?: string;
+    bios_version?: string;
+    boot_time_unix?: number;
+    build_commit?: string;
+    build_date?: string;
+    build_version?: string;
+    chassis_type?: string;
+    conflict_field?: "machine_id" | "fingerprint" | (string & {});
+    /**
+     * Identity conflict: set on a host whose agent reported the machine
+     * id or fingerprint (conflict_field) of another host
+     * (conflict_host_id) bound to a different agent. Approve makes it a
+     * new host; POST .../replace lets it take that host over. A host
+     * that is approved already has it only while the other is offline.
+     */
+    conflict_host_id?: string;
+    cpu_model?: string;
+    current_user?: string;
+    /**
+     * DuplicateAgent: two running agents share this host's identity (started
+     * twice, or a copied data directory) and have kept cutting each other's
+     * link in the last minutes. Single host only, not in the list.
+     */
+    duplicate_agent?: boolean;
+    /**
+     * What the server saw as the peer of the agent's connection. public_ipv4
+     * and public_ipv6 are what the agent found out by itself.
+     */
+    egress_ip?: string;
+    egress_ip_info?: Info;
+    fingerprint: string;
+    fingerprint_fallback: boolean;
+    first_seen_at: string;
+    /**
+     * ForwardsPorts: the agent is new enough for port forwarding and was
+     * not started with --no-forwarding.
+     */
+    forwards_ports: boolean;
+    gpu_summary?: string;
+    hostname?: string;
+    id: string;
+    kernel_version?: string;
+    last_seen_at: string;
+    /**
+     * LatencyMS is the round trip between the server and the agent, in
+     * milliseconds, measured on the link with every heartbeat. Absent
+     * while the host is offline or not measured yet. In the list it is at
+     * most about two minutes old.
+     */
+    latency_ms?: number;
+    machine_id?: string;
+    /**
+     * MachineIDHolder is the host that has the machine id which the agent of
+     * this one reported. Then machine_id is absent here.
+     */
+    machine_id_holder?: string;
+    machine_type?: string;
+    mem_total_bytes?: number;
+    num_cpu?: number;
+    /**
+     * Online: approved, seen within hostOnlineWindow and with a link of
+     * its agent open (operations.HostOnline), when the
+     * response was made.
+     * Clients use it rather than recomputing from LastSeenAt, which a
+     * 304 from the list endpoint can leave stale while the host stays
+     * online.
+     */
+    online: boolean;
+    os?: string;
+    platform?: string;
+    platform_family?: string;
+    platform_version?: string;
+    primary_alias?: string;
+    primary_ip?: string;
+    primary_ip_info?: Info;
+    primary_mac?: string;
+    product_name?: string;
+    product_vendor?: string;
+    project_id: string;
+    protocol_version?: number;
+    /** legacy single-family field */
+    public_ip?: string;
+    public_ip_info?: Info;
+    public_ipv4?: string;
+    public_ipv4_info?: Info;
+    public_ipv6?: string;
+    public_ipv6_info?: Info;
+    security_scanned_at_unix?: number;
+    /**
+     * Security scan summary, populated only on the List endpoint
+     * (single batched query) so HostCard renders the indicator
+     * without an N+1 fan-out. Absent (nil pointer) = host has never
+     * been scanned; UI distinguishes that from "scanned, all clean"
+     * (counts present, all zero).
+     */
+    security_severity_counts?: SeverityCounts;
+    /** Tags are the host's tags, ordered by key (list only). */
+    tags?: HostTagView[];
+    timezone?: string;
+    /**
+     * Usage is what the host used in the last minute recorded (#553), as
+     * old as LatencyMS in the list. Absent while the host is offline or
+     * its usage is not recorded.
+     */
+    usage?: HostUsageNow;
+}
+
+export interface HostSSHAudit {
+    accounts: Account[];
+    authorized_keys: number;
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    config?: Config;
+    cut?: InventoryCut;
+    errors?: string[];
+    findings?: InventoryFinding[];
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    masked_values?: number;
+    missing_users?: string[];
+    missing_users_total?: number;
+    next_cursor?: string;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    redaction: Redaction;
+    updated_at_unix?: number;
+    users_total: number;
+    values_hidden_by_mcp?: boolean;
+    warnings?: SshauditWarning[];
+}
+
+export interface HostSSHKeys {
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    host_id: string;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    keys: SSHKeyView[];
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostSummary {
+    /** Approved = Online + Offline. */
+    approved: number;
+    offline: number;
+    online: number;
+    pending: number;
+    /**
+     * PendingHosts names the first hosts waiting for approval, oldest
+     * first.
+     */
+    pending_hosts: StorageHostRef[];
+    /** RecentlyOffline are the Offline ones seen since RecentAfter. */
+    recently_offline: number;
+    /** RecentlyOfflineDays is HostRecentlyOfflineDays. */
+    recently_offline_days: number;
+    /**
+     * RecentlyOfflineHosts names the first of them, the longest away
+     * first.
+     */
+    recently_offline_hosts: StorageHostRef[];
+}
+
+export interface HostTagView {
+    created_at_unix?: number;
+    created_by?: string;
+    key: string;
+    value?: string;
+}
+
+export interface HostTimeline {
+    /**
+     * Ahead counts events later than the timeline shows, as a host writes
+     * them whose clock is ahead. AheadFromUnix is where they begin.
+     */
+    ahead?: number;
+    ahead_from_unix?: number;
+    cut?: InventoryCut;
+    events: TimelineRow[];
+    host_id: string;
+    masked_values?: number;
+    names_hidden?: boolean;
+    next_cursor?: string;
+    redaction: Redaction;
+    /** SinceUnix is the start of the range that was read, if it has one. */
+    since_unix?: number;
+    sources: TimelineSource[];
+    /**
+     * UndatedUntilUnix: commands that have no time and were first seen then or
+     * before are left out. They came with the first collection.
+     */
+    undated_until_unix?: number;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface HostUsageNow {
+    at: number;
+    cpu?: number;
+    disk?: number;
+    disk_mount?: string;
+    memory?: number;
+}
+
+export interface HostauditWarning {
+    code: string;
+    line?: number;
+    message: string;
+    path: string;
+}
+
+export interface HostsByTagResult {
+    host_ids: string[];
+}
+
+export interface IncompatibleJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    missing: string[];
+    plugin_id: string;
+    version: string;
+}
+
+export interface IncompatibleVerdict {
+    code: string;
+    missing?: string[];
+    reason: string;
+}
+
+export interface Info {
+    city?: string;
+    country?: string;
+    /** CountryCode is the ISO 3166 code; older datasets have none. */
+    country_code?: string;
+    ip: string;
+    is_loopback?: boolean;
+    is_private?: boolean;
+    isp?: string;
+    province?: string;
+    /** 4 or 6; 0 when unparseable */
+    version?: number;
+}
+
+export interface InspectRequest {
+    manifest_b64: string;
+    /** raw minisign .pub file contents */
+    publisher_pubkey?: string;
+}
+
+export interface InspectResponse {
+    author: string;
+    capabilities: CapabilityScope[];
+    description: string;
+    entry: string;
+    /** Set when the manifest's key id does not name the public key. */
+    key_id_error?: string;
+    manifest_key_id: string;
+    name: string;
+    plugin_id: string;
+    publisher_key_id?: string;
+    /**
+     * PublisherStatus is how the server would classify the public key
+     * in an install of this plugin (#475): system, trusted,
+     * marketplace or unknown. Absent without a usable key.
+     */
+    publisher_status?: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+    requires_features?: string[];
+    sig_file: string;
+    version: string;
+    /** WithdrawnReason is set if the plugin index withdrew the version. */
+    withdrawn_reason?: string;
+}
+
+export interface InspectionCheck {
+    check: "ssh_logins" | "ssh_keys" | "ssh_server" | "sudo" | "persistence" | "containers" | "credential_files" | "exposed_services" | "certificates" | "allowed_ports" | "disk" | "hardware" | "updates" | "package_sources" | "changed_files" | (string & {});
+    /** MaxAgeHours: older data says nothing. */
+    max_age_hours?: number;
+    /** Percent at which a disk is too full. */
+    percent?: number;
+    /** Ports that may be reachable: 22, 8000-8100 or 53/udp. */
+    ports?: string[];
+    /** Severity from which on a finding fails; those below are a warning. */
+    severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface InspectionFields {
+    checks?: InspectionCheck[];
+    name?: string;
+    only_new_failures?: boolean;
+    /** Schedule is {} to run it only by hand. */
+    schedule?: InspectionSchedule;
+    scope?: AlertScope;
+}
+
+export interface InspectionFinding {
+    id: string;
+    severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+    /**
+     * TitleText is the title by code, for a finding that the inspection made
+     * itself and whose title is a sentence.
+     */
+    title_text?: Sentence[];
+}
+
+export interface InspectionResultView {
+    change?: "newly_failed" | "still_failing" | "fixed" | "no_longer_known" | "first" | (string & {});
+    check: "ssh_logins" | "ssh_keys" | "ssh_server" | "sudo" | "persistence" | "containers" | "credential_files" | "exposed_services" | "certificates" | "allowed_ports" | "disk" | "hardware" | "updates" | "package_sources" | "changed_files" | (string & {});
+    /**
+     * CollectedAtMs is when the data was collected; absent when it never
+     * was.
+     */
+    collected_at_ms?: number;
+    /** Findings are the first of FindingsTotal, the worst first. */
+    findings: InspectionFinding[];
+    findings_total: number;
+    host_id: string;
+    /** Hostname is what the host was called then. */
+    hostname: string;
+    /**
+     * Previous is the result of the run before; absent when that had not
+     * this check or host.
+     */
+    previous?: "passed" | "failed" | "warning" | "unknown" | "not_applicable" | (string & {});
+    /** Reason says why it is not known, or why there may be more. */
+    reason?: string;
+    /** ReasonText is reason by code, for the web UI in other languages. */
+    reason_text?: Sentence[];
+    result: "passed" | "failed" | "warning" | "unknown" | "not_applicable" | (string & {});
+}
+
+export interface InspectionResultsPage {
+    hidden_checks: number;
+    next_cursor?: string;
+    results: InspectionResultView[];
+}
+
+export interface InspectionRunCheck {
+    check: "ssh_logins" | "ssh_keys" | "ssh_server" | "sudo" | "persistence" | "containers" | "credential_files" | "exposed_services" | "certificates" | "allowed_ports" | "disk" | "hardware" | "updates" | "package_sources" | "changed_files" | (string & {});
+    /** Counts is absent while the run is not finished. */
+    counts?: InspectionRunCounts;
+    /** MaxAgeHours: older data says nothing. */
+    max_age_hours?: number;
+    /** Percent at which a disk is too full. */
+    percent?: number;
+    /** Ports that may be reachable: 22, 8000-8100 or 53/udp. */
+    ports?: string[];
+    /** Severity from which on a finding fails; those below are a warning. */
+    severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+}
+
+export interface InspectionRunCounts {
+    failed: number;
+    fixed: number;
+    newly_failed: number;
+    not_applicable: number;
+    passed: number;
+    unknown: number;
+    warning: number;
+}
+
+export interface InspectionRunDetail {
+    /** Their counts are absent while it runs. */
+    checks: InspectionRunCheck[];
+    error?: string;
+    finished_at_ms?: number;
+    /** GoneChecks were in the run before. */
+    gone_checks?: ("ssh_logins" | "ssh_keys" | "ssh_server" | "sudo" | "persistence" | "containers" | "credential_files" | "exposed_services" | "certificates" | "allowed_ports" | "disk" | "hardware" | "updates" | "package_sources" | "changed_files" | (string & {}))[];
+    /**
+     * GoneHosts are the first names of the GoneHostsTotal hosts that were in
+     * the run before.
+     */
+    gone_hosts?: string[];
+    gone_hosts_total?: number;
+    /**
+     * HiddenChecks are left out, because the caller may not read what they
+     * judge.
+     */
+    hidden_checks: number;
+    /** Hosts it has looked at, so far while it runs. */
+    hosts: number;
+    /**
+     * HostsFailed have at least one check that failed. Absent while it
+     * runs, and when some checks are hidden.
+     */
+    hosts_failed?: number;
+    id: string;
+    inspection_id: string;
+    /** Name, Checks and Scope are the inspection's as they were. */
+    name: string;
+    /** PreviousRunID is the run it is compared with, absent without one. */
+    previous_run_id?: string;
+    previous_started_at_ms?: number;
+    scope: AlertScope;
+    started_at_ms: number;
+    /** StartedBy is absent when the schedule did. */
+    started_by?: string;
+    started_by_name?: string;
+    /**
+     * State is failed when the run was given up; Error then says why, and
+     * only some of the hosts have results.
+     */
+    state: "running" | "finished" | "failed" | (string & {});
+}
+
+export interface InspectionRunView {
+    /** Their counts are absent while it runs. */
+    checks: InspectionRunCheck[];
+    error?: string;
+    finished_at_ms?: number;
+    /**
+     * HiddenChecks are left out, because the caller may not read what they
+     * judge.
+     */
+    hidden_checks: number;
+    /** Hosts it has looked at, so far while it runs. */
+    hosts: number;
+    /**
+     * HostsFailed have at least one check that failed. Absent while it
+     * runs, and when some checks are hidden.
+     */
+    hosts_failed?: number;
+    id: string;
+    inspection_id: string;
+    /** Name, Checks and Scope are the inspection's as they were. */
+    name: string;
+    /** PreviousRunID is the run it is compared with, absent without one. */
+    previous_run_id?: string;
+    scope: AlertScope;
+    started_at_ms: number;
+    /** StartedBy is absent when the schedule did. */
+    started_by?: string;
+    started_by_name?: string;
+    /**
+     * State is failed when the run was given up; Error then says why, and
+     * only some of the hosts have results.
+     */
+    state: "running" | "finished" | "failed" | (string & {});
+}
+
+export interface InspectionRunsPage {
+    next_cursor?: string;
+    runs: InspectionRunView[];
+}
+
+export interface InspectionSchedule {
+    /** At is a time of the day, such as 03:00, in TimeZone. */
+    at?: string;
+    every?: "day" | "week" | (string & {});
+    /** TimeZone is a name of the IANA database, such as Europe/Berlin. */
+    time_zone?: string;
+    /** Weekday is for every week. */
+    weekday?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday" | (string & {});
+}
+
+export interface InspectionView {
+    checks: InspectionCheck[];
+    created_at_ms: number;
+    id: string;
+    /** LastRun is absent before the first. */
+    last_run?: InspectionRunView;
+    name: string;
+    next_run_at_ms?: number;
+    /**
+     * OnlyNewFailures: channels hear only of runs in which something fails
+     * that did not fail before.
+     */
+    only_new_failures: boolean;
+    project_id: string;
+    /** Schedule and NextRunAtMs are absent when it runs only by hand. */
+    schedule?: InspectionSchedule;
+    scope: AlertScope;
+    updated_at_ms: number;
+    updated_by?: string;
+    updated_by_name?: string;
+}
+
+export interface InspectionsPage {
+    inspections: InspectionView[];
+    next_cursor?: string;
+}
+
+export interface InstallDownloadEvent {
+    at: string;
+    client_ip: string;
+    client_ua: string;
+    download_id: string;
+    error_detail: string;
+    id: number;
+    outcome: string;
+    pat_token_id: string;
+}
+
+export interface InstallListItem {
+    auto_approve: boolean;
+    consumed_at?: string;
+    consumed_ip?: string;
+    consumed_pat_id?: string;
+    download_id: string;
+    expires_at: string;
+    issued_at: string;
+    issued_by_user: string;
+    max_uses: number;
+    pat_binding_machine_id?: string;
+    pat_description?: string;
+    pat_max_uses: number;
+    pat_ttl_seconds: number;
+    plugin_specs?: PluginSpec[];
+    project_id: string;
+    revoked: boolean;
+    revoked_at?: string;
+    server_endpoint: string;
+    status: "active" | "pending" | "consumed" | "expired" | "revoked" | (string & {});
+    target_arch?: string;
+    target_os?: string;
+    uses: number;
+}
+
+export interface InstallMarketplaceRequest {
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    granted_capabilities?: CapabilityID[];
+    plugin_id: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    version: string;
+}
+
+export interface InstallPlatform {
+    arch: string;
+    os: string;
+}
+
+export interface InstallPlatformsResponse {
+    channel: string;
+    /**
+     * Limited says why only the agents of the server's image are listed:
+     * the release with the others could not be read.
+     */
+    limited?: string;
+    platforms: InstallPlatform[];
+    /** Empty when no release was published yet. */
+    version: string;
+}
+
+export interface InstallProgress {
+    bytes_done?: number;
+    bytes_total?: number;
+    error_code?: string;
+    error_message?: string;
+    phase: string;
+}
+
+export interface InstallProgressJSON {
+    bytes_done?: number;
+    bytes_total?: number;
+    error_code?: string;
+    error_message?: string;
+    phase: string;
+}
+
+export interface InstallRequest {
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    granted_capabilities?: CapabilityID[];
+    manifest_b64: string;
+    plugin_id: string;
+    /** raw minisign .pub file contents */
+    publisher_pubkey: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    signature_b64: string;
+    version: string;
+    wasm_b64: string;
+}
+
+export interface InstallResponse {
+    plugin_id: string;
+    progress: InstallProgressJSON[];
+    /** "installed" | "failed" | "in_progress" */
+    status: "installed" | "failed" | "in_progress" | (string & {});
+    version: string;
+}
+
+export interface InstallSystemRequest {
+    granted_capabilities?: CapabilityID[];
+    plugin_id: string;
+    version: string;
+}
+
+export interface InstallTrustResponse {
+    server_key: string;
+    tls_ca_pem?: string;
+}
+
+export interface InstalledPlugin {
+    author: string;
+    /**
+     * DeclaredScopes is the installed manifest's requested families
+     * with their declared scope; absent from agents built before #475,
+     * for which an upgrade's scope change is unknown.
+     */
+    declared_scopes?: CapabilityScope[];
+    enabled: boolean;
+    granted_capabilities: string[];
+    id: string;
+    install_unix: number;
+    name: string;
+    publisher_key_id: string;
+    /**
+     * PublisherStatus is system, trusted, marketplace (the index lists
+     * the plugin with this key) or unknown.
+     */
+    publisher_status: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+    source_url?: string;
+    version: string;
+    /** WithdrawnReason is set if the plugin index withdrew the version. */
+    withdrawn_reason?: string;
+}
+
+export interface InvalidKeys {
+    count: number;
+    file: string;
+    last_line: number;
+    line: number;
+    reason: string;
+}
+
+export interface InventoryChangeView {
+    /**
+     * AfterAtUnix is the collection before: it happened between the two.
+     * Absent: the item may be older, it could not be read before.
+     */
+    after_at_unix?: number;
+    change: "added" | "removed" | "changed" | "many" | (string & {});
+    /**
+     * Fields differ; for an item that was added or removed they are what it
+     * had.
+     */
+    fields: ChangeDetail[];
+    host_id: string;
+    /** HostTimeUnix is when the host says the file was changed. */
+    host_time_unix?: number;
+    hostname: string;
+    id: string;
+    item: string;
+    kind: "autostart" | "containers" | "credential_files" | "developer_tools" | "environment" | "git_repositories" | "hardware" | "network_security" | "package_audit" | "ssh_audit" | (string & {});
+    place?: string;
+    /** SeenAtUnix is when it was collected. */
+    seen_at_unix: number;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+    user?: string;
+}
+
+export interface InventoryChanges {
+    changes: InventoryChangeView[];
+    cut?: InventoryCut;
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface InventoryCut {
+    /** Rows left out, by list. */
+    rows?: Record<string, number>;
+    /** Values cut; each ends in "...[cut]". */
+    values?: number;
+}
+
+export interface InventoryFinding {
+    check_id: string;
+    confidence: "high" | "medium" | "low" | (string & {});
+    description: string;
+    evidence: string;
+    remediation: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+}
+
+export interface InventoryKindStatus {
+    /**
+     * AutoCollect: the policy allows connect-time and scheduled
+     * collection of this kind.
+     */
+    auto_collect: boolean;
+    /**
+     * CollectorMissing: the last attempt found the collector missing or
+     * disabled on the agent, e.g. on an OS it does not support.
+     */
+    collector_missing?: boolean;
+    consecutive_failures: number;
+    /**
+     * HeldBack is set when the server does not install the collector
+     * on this agent because the agent is too old to run it (#463).
+     */
+    held_back?: PluginHold;
+    /**
+     * IntervalSeconds is how often this kind is collected on a
+     * schedule, now: a suspicious login makes some kinds hourly for a
+     * day. 0 when it is not.
+     */
+    interval_seconds: number;
+    kind: "environment" | "command_history" | "ssh_audit" | "auth_events" | "autostart" | "containers" | "credential_files" | "network_security" | "package_audit" | "hardware" | "developer_tools" | "git_repositories" | "file_integrity" | "neighbours" | "services" | "backups" | (string & {});
+    last_attempt_unix: number;
+    last_error?: string;
+    last_success_unix: number;
+    last_trigger?: "connect" | "manual" | "schedule" | "alert" | (string & {});
+    /**
+     * MissingPermissions are the capabilities that the plugin asks for and
+     * was not granted on this host. It reads nothing there and does not
+     * always say so, so what was collected is not complete.
+     */
+    missing_permissions?: string[];
+    /**
+     * NextRunUnix is when the scheduler next collects this kind while
+     * the host stays online; 0 when it is not scheduled (scheduling
+     * off, kind off by policy, collector held back, no backup check applies).
+     */
+    next_run_unix: number;
+    /** PluginID is the system plugin that collects this kind. */
+    plugin_id: string;
+    /**
+     * Warnings: what the last successful collection could not cover,
+     * e.g. a home whose history it was denied (#512).
+     */
+    warnings?: string[];
+}
+
+export interface InventoryListener {
+    address: string;
+    client_port?: boolean;
+    exposure: "loopback" | "any" | "address" | (string & {});
+    family: "ipv4" | "ipv6" | (string & {});
+    owners: ListenerOwner[];
+    port: number;
+    /** Processes is how many have the socket, 0 when none was found. */
+    processes: number;
+    protocol: "tcp" | "udp" | (string & {});
+    /** User made the socket; known even when no process was found. */
+    user?: string;
+}
+
+export interface InventoryPolicyView {
+    /**
+     * Collect: whether each inventory kind is collected automatically
+     * (#461), keyed by kind.
+     */
+    collect: Record<string, boolean>;
+    /**
+     * CollectEnv / CollectHistory repeat Collect["environment"] /
+     * Collect["command_history"] for older clients.
+     */
+    collect_env: boolean;
+    collect_history: boolean;
+    default_redact_patterns: string[];
+    host_id?: string;
+    /**
+     * No policy of its own at this level: the project's or the default
+     * applies.
+     */
+    inherited: boolean;
+    /**
+     * Mode and RedactPatterns are the policy in effect at this level:
+     * the row's own, or (Inherited) the project's or the default.
+     */
+    mode: "full" | "masked" | "disabled" | (string & {});
+    project_id: string;
+    redact_patterns: string[];
+    updated_at_unix?: number;
+    updated_by?: string;
+}
+
+export interface InventoryStatusResult {
+    host_id: string;
+    kinds: InventoryKindStatus[];
+    online: boolean;
+    policy_mode: "full" | "masked" | "disabled" | (string & {});
+    /**
+     * ScheduleIntervalSeconds is the scheduled collection interval of
+     * the environment and command history; 0 when scheduled collection
+     * is off. IntervalSeconds of a kind is that kind's own.
+     */
+    schedule_interval_seconds: number;
+}
+
+export interface IssueAccountPATRequest {
+    description?: string;
+    /** MCP marks a token made for an AI agent. */
+    mcp?: boolean;
+    name: string;
+    scopes?: string[];
+    ttl_seconds?: number;
+}
+
+export interface IssueAccountPATResponse {
+    created_at: string;
+    expires_at: string;
+    name: string;
+    scopes: string[];
+    /** pat_<id>.<secret> */
+    token: string;
+    token_id: string;
+}
+
+export interface IssueCLICodeRequest {
+    /** Name is that of the token, for example "platypus-cli on laptop". */
+    name: string;
+    scopes?: string[];
+    ttl_seconds?: number;
+}
+
+export interface IssueCLICodeResponse {
+    code: string;
+    expires_at: string;
+}
+
+export interface IssueEnrollmentTokenRequest {
+    binding_host_alias?: string;
+    binding_machine_id?: string;
+    description?: string;
+    max_uses?: number;
+    ttl_seconds?: number;
+}
+
+export interface IssueEnrollmentTokenResponse {
+    description?: string;
+    expires_at: string | null;
+    issued_at: string;
+    max_uses: number | null;
+    /** plt_<id>.<secret> */
+    token: string;
+    token_id: string;
+}
+
+export interface IssueInstallRequest {
+    /**
+     * AutoApprove pre-authorizes the host that redeems this install
+     * link — the host enrolls straight to `approved` without a
+     * human-in-the-loop step. Used for automation flows. Default
+     * false so the safer behaviour (admin reviews) wins by default.
+     */
+    auto_approve?: boolean;
+    max_uses?: number;
+    pat_binding_machine_id?: string;
+    pat_description?: string;
+    pat_max_uses?: number;
+    pat_ttl_seconds?: number;
+    /**
+     * PluginSpecs is the operator-chosen baseline. Each entry
+     * carries plugin_id + version + granted_capabilities +
+     * config_overrides + schema_version; the install bundle
+     * passes this through unchanged so the agent's reconciler can
+     * install each plugin with the operator's full deployment
+     * intent on first boot. Empty = the agent boots with the default
+     * bundled system plugins (platform-filtered).
+     */
+    plugin_specs?: PluginSpec[];
+    server_endpoint: string;
+    target_arch?: string;
+    target_os?: string;
+    ttl_seconds?: number;
+}
+
+export interface IssueInstallResponse {
+    /**
+     * BundleCommands and BundleCommandsStrict mirror install_commands
+     * but emit the bundle shape: `platypus-agent "$(<fetch>)"` (unix)
+     * or the PowerShell equivalent. Used when the operator picks the
+     * "offline bundle" tab. Same single-use install token —
+     * consuming the script form burns it just like consuming the
+     * bundle form does.
+     */
+    bundle_commands: Record<string, string>;
+    bundle_commands_strict: Record<string, string>;
+    /**
+     * BundleURL is the alternative single-string bootstrap form.
+     * `curl -fsSL <bundle_url>` returns a `pinst_<base64>` token the
+     * operator pastes straight into `platypus-agent`. Use when the
+     * target machine can't pipe to a shell or when the operator
+     * wants to inspect the bundle before running it. Same install
+     * token underneath — choosing the script path or the bundle
+     * path consumes it identically.
+     */
+    bundle_url: string;
+    download_id: string;
+    /** dl_<id>.<secret> */
+    download_token: string;
+    expires_at: string;
+    /**
+     * InstallCommand is the OS-default downloader's one-liner in the
+     * "skip TLS verification" flavour — kept for older FE / API
+     * consumers that don't know about the per-flavour maps below.
+     */
+    install_command: string;
+    /**
+     * InstallCommands is keyed by downloader name (curl / wget /
+     * python3 / php / ruby on unix; powershell / pwsh on windows) and
+     * renders the skip-TLS-verification flavour. Default for the
+     * wizard's "Skip TLS verification" toggle when ON. The toggle is
+     * ON by default because the install endpoint is most commonly
+     * reached through a self-signed cert on first-boot deployments.
+     */
+    install_commands: Record<string, string>;
+    /**
+     * InstallCommandsStrict is the same per-downloader map but
+     * renders WITHOUT skip-cert flags — for prod deployments where
+     * the install endpoint serves a system-trusted cert and the
+     * admin wants a clean, MITM-resistant one-liner. The wizard
+     * switches to this map when the operator turns off the "Skip
+     * TLS verification" toggle.
+     */
+    install_commands_strict: Record<string, string>;
+    max_uses: number;
+    server_endpoint: string;
+    target_arch?: string;
+    target_os?: string;
+    uses: number;
+}
+
+export interface IssuedCertItem {
+    active: boolean;
+    agent_id?: string;
+    cert_pem: string;
+    issued_at: string;
+    issued_by_user?: string;
+    issued_reason: string;
+    not_after: string;
+    not_before: string;
+    project_id: string;
+    pubkey_pem: string;
+    revoked_at?: string;
+    revoked_reason?: string;
+    serial: number;
+}
+
+export interface Key {
+    all_repositories: boolean;
+    created_unix?: number;
+    /** Error says why it could not be read; then there is no fingerprint. */
+    error?: string;
+    fingerprint?: string;
+    manager: string;
+    name?: string;
+    path?: string;
+}
+
+export interface KeySource {
+    keyword: string;
+    match: string[] | null;
+    value: string;
+}
+
+export interface KnownHosts {
+    gid?: number;
+    hashed: number;
+    mode: number;
+    path: string;
+    sha256?: string;
+    size?: number;
+    total: number;
+    truncated: boolean;
+    uid?: number;
+}
+
+export interface LeakResponse {
+    auditor_id: string;
+    category: string;
+    description: string;
+    /** Only in lists across hosts. */
+    host_id?: string;
+    id: string;
+    leak_id: string;
+    location: string;
+    /** already redacted on the agent */
+    match: string;
+    pattern: string;
+    references?: string[];
+    remediation: string;
+    risk: "high" | "medium" | "low" | "info" | (string & {});
+    scanned_at_unix?: number;
+    title: string;
+}
+
+export interface Line {
+    new?: number;
+    /** Old and New are its number in each version, 0 where it is not. */
+    old?: number;
+    /**
+     * Op is "+" for a line that is only in the later version, "-" for one that
+     * is only in the earlier, " " for one in both and "@" for a gap.
+     */
+    op: "+" | "-" | " " | "@" | (string & {});
+    text: string;
+}
+
+export interface ListActivitiesResponse {
+    items: ActivityView[];
+    next_cursor?: string;
+    total?: number;
+    /**
+     * TotalCapped is true when more rows match than the server counts
+     * (storage.ActivityCountCap); Total is then that cap, a lower bound.
+     */
+    total_capped?: boolean;
+}
+
+export interface ListDirResponseJSON {
+    browse: boolean;
+    complete: boolean;
+    dir_total?: number;
+    entries: RestFileEntry[];
+    has_more?: boolean;
+    next_cursor?: string;
+    offset?: number;
+    paged: boolean;
+    snapshot?: string;
+    taken_at?: string;
+    too_large?: boolean;
+    total?: number;
+}
+
+export interface ListenerOwner {
+    command?: string;
+    command_truncated?: boolean;
+    container_id?: string;
+    container_name?: string;
+    exe?: string;
+    name: string;
+    pid: number;
+    ppid: number;
+    unit?: string;
+    user: string;
+}
+
+export interface LoginRequest {
+    password: string;
+    username: string;
+}
+
+export interface LoginResponse {
+    expires_at: string;
+    idle_expires_at: string;
+    session_token: string;
+    token_id: string;
+    user?: UserBody;
+}
+
+export interface MachineAddress {
+    address: string;
+    first_seen_unix: number;
+    last_seen_unix: number;
+}
+
+export interface MarkNetworkMachineRequest {
+    /** Expected: it is known what the machine is, and it needs no agent. */
+    expected: boolean;
+    /**
+     * Note says what it is, at most 500 bytes. One that is not expected has
+     * none.
+     */
+    note?: string;
+}
+
+export interface MarketplaceBuildInfo {
+    author: string;
+    /**
+     * BuildSHA256 names the files read; an install that sends it back
+     * installs no others.
+     */
+    build_sha256: string;
+    capabilities: CapabilityScope[];
+    description: string;
+    entry: string;
+    manifest_key_id: string;
+    name: string;
+    plugin_id: string;
+    publisher_key_id?: string;
+    requires_features?: string[];
+    sig_file: string;
+    version: string;
+}
+
+export interface MatchBlock {
+    file: string;
+    line: number;
+    match: string[] | null;
+}
+
+export interface McpInfoResponse {
+    /**
+     * CAPEM is the certificate a client has to trust besides those of
+     * its system; absent when they are enough.
+     */
+    ca_pem?: string;
+    enabled: boolean;
+    permissions: McpPermission[];
+    /** Presets go from least to most access; each includes the one before. */
+    presets: McpPreset[];
+    settings: McpSettings;
+    /** URL is set when the operator gave the server a --web-url. */
+    url?: string;
+}
+
+export interface McpPermission {
+    description: string;
+    /** Held says whether the caller's role includes it in some project. */
+    held: boolean;
+    on: boolean;
+    resource: string;
+    /**
+     * Setting is the server option its tools need, if any; On says
+     * whether that is on.
+     */
+    setting?: string;
+    slug: string;
+}
+
+export interface McpPreset {
+    id: "look" | "read" | "run" | (string & {});
+    scopes: string[];
+}
+
+export interface McpSettings {
+    actions: boolean;
+    exec: boolean;
+    secret_values: boolean;
+}
+
+export interface MemberResponse {
+    role: string;
+    user_id: string;
+    username: string;
+}
+
+export interface Memory {
+    corrected_errors?: number;
+    errors_counted?: boolean;
+    swap_bytes?: number;
+    total_bytes?: number;
+    uncorrected_errors?: number;
+}
+
+export interface MetricsValue {
+    avg: number;
+    max: number;
+}
+
+export interface Module {
+    name: string;
+    /** A withheld value never left the host. */
+    parameters?: Parameter[];
+    size_bytes?: number;
+    taints?: string;
+    truncated?: boolean;
+    used_by?: string[];
+}
+
+export interface Neighbour {
+    /** Addresses, the last answered first. */
+    addresses: Address[];
+    /**
+     * HostID and HostName are the host with its MAC or, for host_address, with
+     * its address.
+     */
+    host_id?: string;
+    host_name?: string;
+    interface: string;
+    last_seen_unix: number;
+    mac: string;
+    /**
+     * MadeUp: software chose the MAC, not the maker of a card, as virtual
+     * machines, containers and phones do. It may have another one tomorrow.
+     */
+    made_up?: boolean;
+    note?: string;
+    /**
+     * Router: a route of the host goes through it, or it says that it passes
+     * packets on.
+     */
+    router?: boolean;
+    /**
+     * State is one of storage.MachineStates, or empty for a machine that the
+     * project no longer keeps.
+     */
+    state?: "agent" | "expected" | "on_server" | "router" | "host_address" | "no_agent" | (string & {});
+}
+
+export interface NetworkInterface {
+    addrs?: string[];
+    flags?: string;
+    is_loopback?: boolean;
+    is_up?: boolean;
+    mac?: string;
+    mtu?: number;
+    name?: string;
+    /**
+     * Others on the network can see it: a card, something on top of one (a
+     * bridge, bond or VLAN), or what the default route goes through. Not the
+     * bridges and pairs that only connect containers inside the host.
+     */
+    outside?: boolean;
+}
+
+export interface NetworkMachine {
+    /** Addresses, the last seen first, at most 100 are kept. */
+    addresses: MachineAddress[];
+    first_seen_unix: number;
+    /**
+     * HostID and HostName are the host with its MAC or, for host_address, with
+     * its address.
+     */
+    host_id?: string;
+    host_name?: string;
+    last_seen_unix: number;
+    mac: string;
+    /**
+     * MadeUp: software chose the MAC, not the maker of a card, as virtual
+     * machines, containers and phones do. It may have another one tomorrow.
+     */
+    made_up?: boolean;
+    marked_at_unix?: number;
+    marked_by?: string;
+    note?: string;
+    router?: boolean;
+    /**
+     * SeenBy are the hosts that saw it at their last collection, first the one
+     * that saw it last of all, which may have forgotten it since. At most 20 of
+     * SeenByTotal.
+     */
+    seen_by: OperationsHostRef[];
+    seen_by_total: number;
+    /**
+     * State is one of storage.MachineStates, or empty for a machine that the
+     * project no longer keeps.
+     */
+    state?: "agent" | "expected" | "on_server" | "router" | "host_address" | "no_agent" | (string & {});
+}
+
+export interface NetworkMachines {
+    can_mark: boolean;
+    /**
+     * Collecting: the policy of the project or of one of its hosts switches
+     * the collection on.
+     */
+    collecting: boolean;
+    /** Counts are by state and match the query, whatever states are asked for. */
+    counts: Record<string, number>;
+    cut?: InventoryCut;
+    /**
+     * Kept is how many the project has, Limit how many it can have: no new
+     * ones are added when it is reached.
+     */
+    kept: number;
+    limit: number;
+    machines: NetworkMachine[];
+    next_cursor?: string;
+}
+
+export interface NetworksecurityItem {
+    certificate?: Certificate;
+    firewall?: Firewall;
+    flags: AuditFlag[];
+    listener?: NetworksecurityListener;
+    resolver?: Resolver;
+    resolver_file?: ResolverFile;
+    setting?: NetworksecuritySetting;
+    type: "firewall" | "listener" | "resolver" | "resolver_file" | "setting" | "certificate" | (string & {});
+}
+
+export interface NetworksecurityListener {
+    address: string;
+    port: number;
+    programs: Program[] | null;
+    proto: string;
+    scope: "all" | "public" | "private" | "link_local" | "loopback" | (string & {});
+    /** Service is what usually has the port. */
+    service?: string;
+}
+
+export interface NetworksecuritySetting {
+    line: number;
+    name: string;
+    path: string;
+    value: string;
+}
+
+export interface NewestFile {
+    mtime_unix: number;
+    path: string;
+    size: number;
+}
+
+export interface Node {
+    cpus?: string;
+    id: number;
+    total_bytes?: number;
+}
+
+export interface OomKill {
+    at: number;
+    container?: boolean;
+    count: number;
+    memory_bytes?: number;
+    pid?: number;
+    process?: string;
+    service?: string;
+    /** ServiceLimit: the service reached its own limit. */
+    service_limit?: boolean;
+}
+
+export interface OpenTunnelRequest {
+    /** its id, or its name if no other host has it */
+    host: string;
+    mode: "ports" | "socks" | (string & {});
+}
+
+export interface OpenTunnelResponse {
+    code: string;
+    expires_at: string;
+    id: string;
+}
+
+export interface OperationsHostRef {
+    id: string;
+    name?: string;
+}
+
+export interface PCI {
+    address: string;
+    class?: string;
+    class_name?: string;
+    device?: string;
+    device_id?: string;
+    driver?: string;
+    subsystem_id?: string;
+    vendor?: string;
+    vendor_id?: string;
+}
+
+export interface PackageFileCheck {
+    changed_total: number;
+    checked_at_unix: number;
+    manager: string;
+    not_read: number;
+}
+
+export interface PackageauditFile {
+    gid?: number;
+    is_dir: boolean;
+    mode: number;
+    path: string;
+    uid?: number;
+}
+
+export interface PackageauditItem {
+    automatic_updates?: Automatic;
+    changed_file?: ChangedFile;
+    /** One that others than root can change. */
+    file?: PackageauditFile;
+    file_check?: FileCheck;
+    flags: AuditFlag[];
+    key?: Key;
+    patch?: Patch;
+    repository?: PackageauditRepository;
+    restart?: Restart;
+    type: "updates" | "automatic_updates" | "restart" | "patch" | "update" | "repository" | "key" | "file" | "file_check" | "changed_file" | (string & {});
+    update?: Update;
+    updates?: Updates;
+}
+
+export interface PackageauditRepository {
+    enabled: boolean;
+    keys: string[] | null;
+    line: number;
+    login: boolean;
+    manager: string;
+    name: string;
+    path: string;
+    plain_http: boolean;
+    setting?: string;
+    signed: "yes" | "no" | "not_known" | (string & {});
+    urls: string[] | null;
+    urls_total: number;
+}
+
+export interface PackageauditSetting {
+    name: string;
+    path?: string;
+    value: string;
+}
+
+export interface Parameter {
+    name: string;
+    value?: string;
+    /** Withheld: the collector kept the value on the host. */
+    withheld?: boolean;
+}
+
+export interface Params {
+    /** Failures within WindowMin minutes, for the login kinds. */
+    failures?: number;
+    high_min?: number;
+    /** Items are the types of what is new, of Items. */
+    items?: ("entry" | "container" | "port" | "program" | (string & {}))[];
+    limit_percent?: number;
+    /** Metric (one of Metrics) at LimitPercent or more for HighMin minutes. */
+    metric?: "disk" | "memory" | "cpu" | "memory_pressure" | (string & {});
+    /** MinSeverity is the least severity of a finding. */
+    min_severity?: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    /** OfflineMin is how many minutes a host must be offline. */
+    offline_min?: number;
+    window_min?: number;
+}
+
+export interface Part {
+    array?: Array;
+    boot?: Boot;
+    cpu?: CPU;
+    dimm?: DIMM;
+    disk?: Disk;
+    /** Flags are the rules that apply to it. */
+    flags?: AuditFlag[];
+    memory?: Memory;
+    module?: Module;
+    node?: Node;
+    pci?: PCI;
+    system?: System;
+    type: "boot" | "cpu" | "dimm" | "memory" | "node" | "system" | "pci" | "usb" | "array" | "disk" | "module" | (string & {});
+    usb?: USB;
+}
+
+export interface Partition {
+    name: string;
+    size_bytes?: number;
+}
+
+export interface Patch {
+    name: string;
+    severity?: string;
+}
+
+export interface PermissionAccess {
+    description: string;
+    held: boolean;
+    slug: string;
+}
+
+export interface PermissionDTO {
+    description: string;
+    resource: string;
+    slug: string;
+}
+
+export interface PluginCompatJSON {
+    agent_support: AgentSupportJSON;
+    blocks: PluginInstallBlockJSON[];
+}
+
+export interface PluginHold {
+    missing: string[];
+    /** NeedsAgentUpgrade: upgrading the agent resolves it. */
+    needs_agent_upgrade: boolean;
+    /** Reason, e.g. "needs agent upgrade: missing host_fs_listdir_page". */
+    reason: string;
+    version: string;
+}
+
+export interface PluginInstallBlock {
+    created_at_ms: number;
+    missing: string[];
+    plugin_id: string;
+    reason: string;
+    source: string;
+    updated_at_ms: number;
+    version: string;
+}
+
+export interface PluginInstallBlockJSON {
+    created_at_ms: number;
+    missing: string[];
+    plugin_id: string;
+    /** Such as "needs agent upgrade: missing host_fs_listdir_page". */
+    reason: string;
+    source: string;
+    updated_at_ms: number;
+    /** The version that was not installed. */
+    version: string;
+}
+
+export interface PluginInstalledVersion {
+    hosts: number;
+    version: string;
+    /** WithdrawnReason is set if the plugin index withdrew the version. */
+    withdrawn_reason?: string;
+}
+
+export interface PluginLogEntryJSON {
+    correlation_id?: string;
+    level: string;
+    message: string;
+    unix_nano: number;
+}
+
+export interface PluginPublisherView {
+    decided_at_unix?: number;
+    decided_by?: string;
+    first_seen_at_unix?: number;
+    first_seen_by?: string;
+    key_id: string;
+    /**
+     * MarketplacePlugins are the plugins the marketplace index lists
+     * with this key.
+     */
+    marketplace_plugins?: string[];
+    name: string;
+    /**
+     * Pubkey is the key line of the .pub file; empty when the key is
+     * known only by id (an agent reported it).
+     */
+    pubkey: string;
+    /** Status is one of the Publisher* statuses. */
+    status: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+}
+
+export interface PluginPublishersJSON {
+    next_cursor?: string;
+    publishers: PluginPublisherView[];
+}
+
+export interface PluginRow {
+    author: string;
+    capabilities: string[] | null;
+    config_defaults?: Record<string, unknown>;
+    /**
+     * ConfigSchema, ConfigDefaults, ConfigSecretFields, and
+     * ConfigSchemaVersion surface the manifest's config block so the
+     * web UI can make a form of it. All four are absent for plugins
+     * without a config block. The server does not check a
+     * configuration against the schema.
+     */
+    config_schema?: Record<string, unknown>;
+    config_schema_version?: number;
+    config_secret_fields?: string[];
+    description: string;
+    fetched_at_unix: number;
+    homepage: string;
+    latest_version: string;
+    license: string;
+    /** ManifestSHA256Hex is empty when the index does not give it. */
+    manifest_sha256_hex?: string;
+    manifest_url?: string;
+    name: string;
+    plugin_id: string;
+    publisher_key_id: string;
+    signature_url: string;
+    tags?: string[];
+    version: string;
+    wasm_sha256_hex: string;
+    wasm_url: string;
+}
+
+export interface PluginSpec {
+    /**
+     * ConfigOverrides is the configuration that the plugin receives, as it
+     * is: it is not checked against the plugin's schema, the defaults are
+     * not merged in, and it is stored in clear.
+     */
+    config_overrides?: Record<string, unknown>;
+    /**
+     * GrantedCapabilities uses the typed CapabilityID so the
+     * compiler catches unknown families everywhere a PluginSpec
+     * is constructed in Go. The on-the-wire JSON shape is the
+     * same `["fs.read", ...]` array — encoding/json marshals
+     * string-derived types as plain strings, so existing
+     * consumers see no diff.
+     *
+     * Described as strings: callers pass on what a manifest declares,
+     * which may be a family this server does not know.
+     */
+    granted_capabilities?: string[];
+    plugin_id: string;
+    /**
+     * SchemaVersion is the version of the plugin's config_schema that
+     * config_overrides was written for. It is stored, but not compared with
+     * that of the plugin.
+     */
+    schema_version?: number;
+    version?: string;
+}
+
+export interface PluginUpdate {
+    /**
+     * BehindAgentIDs are the agent ids of the hosts behind, at most
+     * MaxBulkAgents (one bulk upgrade), in agent id order.
+     */
+    behind_agent_ids?: string[];
+    /**
+     * HostsBehind is how many hosts run a version older than
+     * LatestVersion.
+     */
+    hosts_behind: number;
+    /** Installed are the versions the hosts run, newest first. */
+    installed: PluginInstalledVersion[];
+    /**
+     * LatestVersion is the newest version the marketplace index lists
+     * signed by PublisherKeyID; empty when it lists none.
+     */
+    latest_version?: string;
+    /**
+     * OnlineHostsBehind is how many of them are online: the ones an
+     * upgrade can reach now.
+     */
+    online_hosts_behind: number;
+    plugin_id: string;
+    publisher_key_id: string;
+    /** PublisherStatus is system, trusted, marketplace or unknown. */
+    publisher_status: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+    /** WithdrawnHosts are the first maxSeenBy hosts with a withdrawn version. */
+    withdrawn_hosts?: OperationsHostRef[];
+}
+
+export interface PluginUpdates {
+    next_cursor?: string;
+    plugins: PluginUpdate[];
+}
+
+export interface PluginUpgradePreview {
+    /**
+     * BuildSHA256 names the files previewed; an upgrade that sends it back
+     * installs no others.
+     */
+    build_sha256: string;
+    /**
+     * Compatible is false when the agent cannot run the target
+     * version; Incompatible then says why.
+     */
+    compatible: boolean;
+    /** Direction is upgrade, downgrade (a rollback) or reinstall. */
+    direction: "upgrade" | "downgrade" | "reinstall" | (string & {});
+    from_version: string;
+    incompatible?: IncompatibleVerdict;
+    /**
+     * NeedsApproval: the upgrade must send confirm_scope_change (the
+     * change widens the scope and the publisher is not the system).
+     */
+    needs_approval: boolean;
+    plugin_id: string;
+    /** Publisher is the key that signs the target version. */
+    publisher: PublisherVerdict;
+    scope_change: ScopeChange;
+    to_version: string;
+}
+
+export interface PluginUpgradePreviewRequest {
+    /**
+     * GrantedCapabilities are families to grant beyond the installed
+     * grant the new version still requests.
+     */
+    granted_capabilities?: string[];
+    version: string;
+}
+
+export interface PluginUpgradeRequest {
+    /**
+     * BuildSHA256 is the build_sha256 of the version as it was shown. If the
+     * marketplace now gives other files, the answer is 409 build_changed.
+     */
+    build_sha256?: string;
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
+    granted_capabilities?: string[];
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
+    version: string;
+}
+
+export interface PluginUpgradeResponse {
+    from_version: string;
+    plugin_id: string;
+    progress: InstallProgressJSON[];
+    scope_change: ScopeChange;
+    /** "installed" | "failed" | "in_progress" */
+    status: "installed" | "failed" | "in_progress" | (string & {});
+    version: string;
+}
+
+export type Precision = "city" | "province" | "country" | (string & {});
+
+export interface Preview {
+    /** Examples are up to 20 of them; none for SSH keys. */
+    examples: PreviewExample[];
+    /**
+     * Found counts the alerts a login rule would have opened since
+     * FromMs, the services that ran out of memory since then, the hosts that are offline that long now, what is above
+     * the limit that long now, the findings that are severe enough now, or the SSH keys that are known now. The last
+     * two are the baseline: only later ones open alerts.
+     */
+    found: number;
+    /** FromMs is set for the login kinds and oom_kill. */
+    from_ms?: number;
+    /**
+     * Hosts is how many hosts these are on, HostsInScope how many the rule
+     * covers.
+     */
+    hosts: number;
+    hosts_checked: number;
+    hosts_in_scope: number;
+    /**
+     * Truncated: there was too much to read, and only HostsChecked hosts
+     * were looked at in full.
+     */
+    truncated?: boolean;
+}
+
+export interface PreviewExample {
+    detail?: string;
+    host_id: string;
+    hostname: string;
+    /** Texts are title and detail by code, for the web UI. */
+    texts: AlertTexts;
+    title: string;
+}
+
+export interface PreviewTokenRequestBody {
+    path: string;
+}
+
+export interface PreviewTokenResponse {
+    exp: number;
+    token: string;
+    url: string;
+}
+
+export interface PrivateKey {
+    encrypted: boolean | null;
+    gid?: number;
+    mode: number;
+    path: string;
+    uid?: number;
+}
+
+export interface Problem {
+    /** CheckedAtUnix is when it was last seen. */
+    checked_at_unix: number;
+    /** Description and Remediation are those of the rule. */
+    description?: string;
+    detail?: string;
+    expected?: ProblemExpected;
+    first_seen_unix: number;
+    /** HostID is empty for the problem on every host of the project. */
+    host_id?: string;
+    hostname: string;
+    item: string;
+    kind: "hardware" | "services" | "backups" | (string & {});
+    /** Name is what people call Item; empty when a host has only one. */
+    name?: string;
+    problem: string;
+    remediation?: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+}
+
+export interface ProblemCoverage {
+    checked: number;
+    /** Failed: the last attempt did not work, what is listed is of the one before. */
+    failed: number;
+    kind: "hardware" | "services" | "backups" | (string & {});
+    /** Never: nothing is known of these hosts, which is not the same as good. */
+    never: number;
+}
+
+export interface ProblemExpected {
+    everywhere?: boolean;
+    marked_at_unix: number;
+    marked_by: string;
+    note?: string;
+}
+
+export interface Problems {
+    /** AllKinds are those there are. */
+    all_kinds: ("hardware" | "services" | "backups" | (string & {}))[];
+    can_mark: boolean;
+    /** Counts, Kinds and Hosts are over all pages and without what is expected. */
+    counts: SeverityCounts;
+    coverage: ProblemCoverage[];
+    expected: number;
+    hosts: number;
+    kinds: Record<string, number>;
+    next_cursor?: string;
+    problems: Problem[];
+}
+
+export interface ProcessInfo {
+    cmdline?: string;
+    cpu_percent?: number;
+    created_at_unix?: number;
+    mem_percent?: number;
+    name?: string;
+    num_threads?: number;
+    pid?: number;
+    ppid?: number;
+    rss_bytes?: number;
+    /** gopsutil Status() string, e.g. "S", "R" */
+    status?: string;
+    user?: string;
+}
+
+export interface ProcessListResponse {
+    error?: string;
+    processes?: ProcessInfo[];
+    /**
+     * Total process count before top_n slicing; useful for the UI to
+     * show "30 of 412 processes".
+     */
+    total_count?: number;
+}
+
+export interface Program {
+    name: string;
+    unit?: string;
+    user: string;
+}
+
+export interface ProjectResponse {
+    /**
+     * AISummariesEnabled mirrors the per-project opt-in for sending
+     * finished terminal recordings to an LLM for a one-line summary.
+     * Always present (not omitempty) so the settings UI can render the
+     * toggle's real state rather than inferring off from a missing key.
+     */
+    ai_summaries_enabled: boolean;
+    created_at: string;
+    created_by: string;
+    /**
+     * HostCount and OnlineCount are the project's approved hosts and those of
+     * them online. Only in the list of projects, and only where the caller
+     * has hosts:read.
+     */
+    host_count?: number;
+    id: string;
+    /**
+     * LogForwardLevel is the minimum level of agent and plugin log
+     * lines the project's agents forward: off, error, warn, info or
+     * debug.
+     */
+    log_forward_level: "off" | "error" | "warn" | "info" | "debug" | (string & {});
+    name: string;
+    online_count?: number;
+    /**
+     * SignsServerCertificate is true for the project whose CA signs the
+     * server's own TLS certificate. It cannot be deleted.
+     */
+    signs_server_certificate: boolean;
+    slug: string;
+}
+
+export interface ProjectSecretItem {
+    created_at: string;
+    created_by_user?: string;
+    description?: string;
+    last_used_at?: string;
+    name: string;
+    project_id: string;
+    revoked: boolean;
+    revoked_at?: string;
+    secret_id: string;
+}
+
+export interface PublisherRefusedJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    key_id: string;
+    plugin_id: string;
+    version: string;
+}
+
+export interface PublisherVerdict {
+    /**
+     * Allowed is false when the install would be refused; Code
+     * (publisher_not_trusted, publisher_key_conflict) and Reason say
+     * why.
+     */
+    allowed: boolean;
+    code?: string;
+    key_id: string;
+    reason?: string;
+    status: "system" | "trusted" | "marketplace" | "unknown" | (string & {});
+}
+
+export interface PutFileWatchRequest {
+    /** Disabled are the paths of defaults that are not watched. */
+    disabled?: string[];
+    entries?: FileWatchEntry[];
+}
+
+export interface ReadHostListsBody {
+    host_ids: string[];
+    /** Section is packages, services or listeners. */
+    section: string;
+}
+
+export interface ReauditRequest {
+    auditor_ids?: string[];
+    categories?: string[];
+    per_auditor_timeout_ms?: number;
+}
+
+export interface RecordingPage {
+    items: RecordingView[];
+    next_cursor?: string;
+    /**
+     * RecordingEnabled is false when new terminal sessions are not
+     * recorded (turned off in Settings, or no store) (#519).
+     */
+    recording_enabled: boolean;
+    /**
+     * RetentionDays is how many days finished recordings are kept
+     * before they are deleted; 0 keeps them forever (#519).
+     */
+    retention_days: number;
+    total: number;
+}
+
+export interface RecordingURL {
+    expires_at: string;
+    url: string;
+}
+
+export interface RecordingView {
+    agent_id?: string;
+    cols: number;
+    duration_ms: number;
+    ended_at?: string;
+    error_message?: string;
+    frame_count: number;
+    host_alias?: string;
+    host_hostname?: string;
+    host_id: string;
+    id: string;
+    project_id: string;
+    rows: number;
+    shell?: string;
+    size_bytes: number;
+    started_at: string;
+    status: "recording" | "completed" | "failed" | (string & {});
+    /**
+     * Summary is the LLM-generated one-liner, absent when the project
+     * has not opted in, the call failed or it has not run yet.
+     */
+    summary?: string;
+    title?: string;
+    user_id?: string;
+    username?: string;
+}
+
+export type Redaction = "none" | "policy" | "all" | (string & {});
+
+export interface RefreshHistoryResult {
+    recorded: number;
+    /**
+     * Warnings: what the collection could not read, e.g. a home it was
+     * denied (#512). Also in the status's warnings.
+     */
+    warnings?: string[];
+}
+
+export interface Remote {
+    credential: boolean;
+    name: string;
+    url: string;
+}
+
+export interface RemovedHost {
+    /**
+     * Agent: removed, it deleted its files; offline, too_old and no_answer:
+     * its files may still be on the host, but the server refuses it.
+     */
+    agent: "removed" | "offline" | "too_old" | "no_answer" | (string & {});
+    /** Left is what it did not delete, LeftMore how much there is besides. */
+    left: AgentLeftover[];
+    left_more?: number;
+    /** Supervisor still has to be told not to start the agent. */
+    supervisor?: AgentSupervisor;
+}
+
+export interface ReplaceHostRequest {
+    reason?: string;
+    replace_host_id: string;
+}
+
+export interface ReportCommand {
+    at_unix?: number;
+    command: string;
+    shell: string;
+    username: string;
+}
+
+export interface ReportContainer {
+    command?: string;
+    flags?: string[];
+    image: string;
+    name: string;
+    pod?: string;
+    /** Ports, a published one such as 0.0.0.0:80->8080/tcp. */
+    ports?: string[];
+    privileged: boolean;
+    runtime: string;
+    state: string;
+    user?: string;
+}
+
+export interface ReportContainers {
+    images: number;
+    items: ReportContainer[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportEntry {
+    commands?: AutostartCommand[];
+    enabled: boolean;
+    flags?: string[];
+    kind: string;
+    line?: number;
+    name: string;
+    path: string;
+    schedule?: string;
+    trigger: string;
+    user: string;
+}
+
+export interface ReportEnvVar {
+    files: number;
+    name: string;
+    processes: number;
+    /** Value has its secrets masked; absent in a report without values. */
+    value?: string;
+}
+
+export interface ReportFinding {
+    category: string;
+    check_id: string;
+    description: string;
+    evidence: string;
+    remediation: string;
+    severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+}
+
+export interface ReportFindings {
+    counts: SeverityCounts;
+    items: ReportFinding[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportHistory {
+    recent?: ReportListReportCommand;
+    users: ReportListCommandHistoryUse;
+}
+
+export interface ReportHost {
+    agent_id?: string;
+    archived_at_unix?: number;
+    archived_by?: string;
+    boot_time_unix?: number;
+    /** Facts are its addresses, system, hardware and agent. */
+    facts: HostFact[];
+    first_seen_at_unix?: number;
+    hostname: string;
+    id: string;
+    last_seen_at_unix?: number;
+    machine_id?: string;
+    note?: string;
+    online: boolean;
+    project: string;
+    project_id: string;
+    tags: HostTagView[];
+}
+
+export interface ReportItems {
+    items: HostFact[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Source is where it is from, such as the package manager. */
+    source?: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportLeak {
+    category: string;
+    location: string;
+    remediation: string;
+    risk: "high" | "medium" | "low" | "info" | (string & {});
+    title: string;
+}
+
+export interface ReportListAlertView {
+    items: AlertView[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListCommandHistoryUse {
+    items: CommandHistoryUse[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportCommand {
+    items: ReportCommand[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportEntry {
+    items: ReportEntry[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportEnvVar {
+    items: ReportEnvVar[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportLeak {
+    items: ReportLeak[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportProcess {
+    items: ReportProcess[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportSSHAccount {
+    items: ReportSSHAccount[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListReportSSHSetting {
+    items: ReportSSHSetting[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportListSSHKeyView {
+    items: SSHKeyView[];
+    /** Order is how the rows are ordered, and so which ones a cut list has. */
+    order: string;
+    /** Total is how many there are; more than Items when the list is cut. */
+    total: number;
+}
+
+export interface ReportProcess {
+    command?: string;
+    count: number;
+    name: string;
+    user: string;
+}
+
+export interface ReportSSH {
+    accounts: ReportListReportSSHAccount;
+    /**
+     * Derived: sshd did not print its settings; they are worked out from
+     * the configuration files.
+     */
+    derived?: boolean;
+    installed?: boolean;
+    keys: ReportListSSHKeyView;
+    settings: ReportListReportSSHSetting;
+    version?: string;
+}
+
+export interface ReportSSHAccount {
+    authorized_keys: number;
+    login_shell: boolean;
+    private_keys: number;
+    shell: string;
+    uid?: number;
+    user: string;
+}
+
+export interface ReportSSHSetting {
+    keyword: string;
+    /** Root is the value for root where it differs. */
+    root?: string;
+    value: string;
+}
+
+export interface ReportSection {
+    /** CollectedAtUnix is when the data was collected. */
+    collected_at_unix?: number;
+    /** Incomplete: the collection did not cover everything on the host. */
+    incomplete?: boolean;
+    /** Needs is the permission the caller lacks, when not_permitted. */
+    needs?: string;
+    /** Notes say what is missing and why. */
+    notes?: string[];
+    /** Old: that was more than 48 hours ago. */
+    old?: boolean;
+    /**
+     * Secrets: it has commands or values that only inventory:secrets may
+     * see.
+     */
+    secrets?: boolean;
+    section: "findings" | "alerts" | "config" | "ssh" | "logins" | "autostart" | "containers" | "environment" | "history" | "processes" | "listeners" | "services" | "packages" | (string & {});
+    /** What became of it; a section with data the caller may see is "included". */
+    state: ReportState;
+    title: string;
+}
+
+export type ReportState = "included" | "not_collected" | "not_permitted" | "left_out" | "failed" | (string & {});
+
+export interface RescanRequest {
+    categories?: string[];
+    check_ids?: string[];
+    per_check_timeout_ms?: number;
+}
+
+export interface Resolver {
+    address: string;
+    line: number;
+    /** Operator is known for the big public ones. */
+    operator?: string;
+    path: string;
+    scope?: "all" | "public" | "private" | "link_local" | "loopback" | (string & {});
+}
+
+export interface ResolverFile {
+    mode: number;
+    path: string;
+    target?: string;
+    uid?: number;
+}
+
+export interface RestFileEntry {
+    mime?: string;
+    /** Mode is st_mode: file type bits | permission bits. */
+    mode?: number;
+    /**
+     * ModeKnown is false when the host did not report permissions; the
+     * permission bits of Mode are then 0 and mean nothing.
+     */
+    mode_known?: boolean;
+    mtime_unix_nano?: number;
+    name?: string;
+    size?: number;
+    symlink_target?: string;
+}
+
+export interface Restart {
+    guessed?: boolean;
+    newest?: string;
+    reason: string;
+    running?: string;
+    state: "needed" | "not_needed" | "not_known" | (string & {});
+}
+
+export interface Restarts {
+    count: number;
+    seen_at_unix: number;
+}
+
+export interface ResumableJobResponse {
+    agent_id: string;
+    created_at_ms: number;
+    created_by?: string;
+    error?: string;
+    finished_at_ms?: number;
+    host_id: string;
+    id: string;
+    method: string;
+    next_run_at_ms: number;
+    pause_ms: number;
+    plugin_id: string;
+    progress: ResumableProgress;
+    project_id: string;
+    request: Record<string, unknown>;
+    /** The latest cumulative result, only when one job is asked for. */
+    result?: Record<string, unknown>;
+    schedule_id?: string;
+    segments: number;
+    state: "running" | "waiting" | "paused" | "done" | "failed" | "cancelled" | (string & {});
+    updated_at_ms: number;
+}
+
+export interface ResumableProgress {
+    done: number;
+    note?: string;
+    total: number;
+}
+
+export interface ResumableScheduleResponse {
+    /** Empty for every approved host of the project. */
+    agent_id: string;
+    created_at_ms: number;
+    created_by?: string;
+    /**
+     * DisabledReason says why the server disabled the schedule (its
+     * creator may no longer start its jobs).
+     */
+    disabled_reason?: string;
+    enabled: boolean;
+    every: "once" | "hourly" | "daily" | "weekly" | (string & {});
+    id: string;
+    last_run_at_ms?: number;
+    method: string;
+    next_run_at_ms: number;
+    pause_ms: number;
+    plugin_id: string;
+    project_id: string;
+    request: Record<string, unknown>;
+}
+
+export interface RetriedAlertDelivery {
+    pending: boolean;
+}
+
+export interface RiskCounts {
+    high: number;
+    info: number;
+    low: number;
+    medium: number;
+}
+
+export interface RoleChoice {
+    /** Assignable says whether the caller may give the role. */
+    assignable: boolean;
+    description: string;
+    name: string;
+    slug: string;
+}
+
+export interface RoleDTO {
+    created_at: string;
+    description?: string;
+    is_builtin: boolean;
+    is_global: boolean;
+    is_project: boolean;
+    name: string;
+    permissions?: string[];
+    slug: string;
+    updated_at: string;
+}
+
+export interface Runtime {
+    /**
+     * Message says why it could not be asked, or, with StatusOK, what it
+     * does not tell.
+     */
+    message?: string;
+    /** OpenAPI is where the Docker API listens without client certificates. */
+    open_api?: string[];
+    runtime: "docker" | "podman" | "cri" | (string & {});
+    status: "ok" | "missing" | "stopped" | "denied" | "error" | (string & {});
+    version?: string;
+}
+
+export interface SSHAuditRefreshed {
+    accounts: number;
+    authorized_keys: number;
+    /**
+     * Collected: something is stored. False before the first
+     * collection; the rest is then empty.
+     */
+    collected: boolean;
+    collected_at_unix?: number;
+    findings: SeverityCounts;
+    host_id: string;
+    host_keys: number;
+    /**
+     * Incomplete: the collection does not cover everything on the host;
+     * IncompleteReasons says what is missing.
+     */
+    incomplete: boolean;
+    incomplete_reasons?: string[];
+    /**
+     * Warnings: what the collection could not read or left out, as in
+     * the collection status.
+     */
+    warnings?: string[];
+}
+
+export interface SSHD {
+    config_present: boolean;
+    installed: boolean | null;
+    path: string;
+    version: string | null;
+}
+
+export interface SSHKeyLastLogin {
+    host_us?: number;
+    project_us?: number;
+}
+
+export interface SSHKeyOption {
+    known: boolean;
+    name: string;
+    value?: string;
+}
+
+export interface SSHKeySearchResult {
+    keys: SSHKeyView[];
+    masked_values?: number;
+    next_cursor?: string;
+    redaction: Redaction;
+    values_hidden_by_mcp?: boolean;
+}
+
+export interface SSHKeyView {
+    bits?: number;
+    comment?: string;
+    fingerprint: string;
+    host_id: string;
+    hostname: string;
+    key_type: string;
+    kind: "authorized" | "host" | (string & {});
+    /**
+     * LastLogin comes with authorized keys, for a caller who holds
+     * inventory:history.
+     */
+    last_login?: SSHKeyLastLogin;
+    line?: number;
+    /** Options before the key; a masked value reads [redacted]. */
+    options?: SSHKeyOption[];
+    path: string;
+    /** Truncated: the options or the comment were cut. */
+    truncated?: boolean;
+    user?: string;
+}
+
+export interface SaveBackupCheckRequest {
+    age_only?: boolean;
+    max_age_sec: number;
+    min_size?: number;
+    name: string;
+    /** Path or Unit is set, not both. */
+    path?: string;
+    tag?: string;
+    unit?: string;
+}
+
+export interface ScanRequestBody {
+    follow_symlinks?: boolean;
+    paths: string[];
+}
+
+export interface ScanResponse {
+    /**
+     * Checks travels as the raw JSON array stored on the row — the
+     * shape (id/category/status/error/elapsed_ms/finding_count)
+     * matches the agent's CheckResult proto and the UI consumes it
+     * directly. We use json.RawMessage so the server doesn't pay
+     * the unmarshal/remarshal cost on a payload it doesn't touch.
+     */
+    checks: (Record<string, unknown>)[];
+    elapsed_ms: number;
+    error?: string;
+    findings: FindingResponse[];
+    host_id: string;
+    id: string;
+    project_id: string;
+    severity_counts: SeverityCounts;
+    started_at_unix: number;
+}
+
+export interface ScanSummaryResponse {
+    elapsed_ms: number;
+    error?: string;
+    id: string;
+    severity_counts: SeverityCounts;
+    started_at_unix: number;
+}
+
+export interface ScopeChange {
+    /**
+     * AddedFamilies are capability families granted after the change
+     * that were not granted before.
+     */
+    added_families?: string[];
+    /**
+     * Digest names this exact change: a request approves it by
+     * sending it back as scope_digest.
+     */
+    digest: string;
+    from_key_id?: string;
+    from_version: string;
+    /** Granted is the grant the build is installed with. */
+    granted_capabilities: string[];
+    /**
+     * Known is false when the agent did not report the installed
+     * plugin's declared scopes (built before #475): the change cannot
+     * be computed and needs approval; Scopes shows the whole new scope.
+     */
+    known: boolean;
+    /**
+     * Narrowed maps a granted family to the entries only the installed
+     * manifest declares.
+     */
+    narrowed?: Record<string, string[]>;
+    /**
+     * NewlyDeclared are families the new manifest requests and the
+     * installed one did not. They stay ungranted unless the request
+     * grants them (then they are in AddedFamilies too).
+     */
+    newly_declared?: string[];
+    plugin_id: string;
+    /**
+     * PublisherChanged: the build is signed by another key than the
+     * installed plugin (FromKeyID, ToKeyID).
+     */
+    publisher_changed?: boolean;
+    /**
+     * Revoked are families granted before that the new manifest no
+     * longer requests: they are dropped.
+     */
+    revoked?: string[];
+    /** Scopes is the new manifest's scope of the granted families. */
+    scopes: CapabilityScope[];
+    to_key_id: string;
+    to_version: string;
+    /**
+     * Widened maps a family granted before and after to the entries
+     * (paths, commands, hosts) only the new manifest declares.
+     */
+    widened?: Record<string, string[]>;
+    /**
+     * Widens: the change needs approval (unknown, another publisher,
+     * a family added or an entry widened).
+     */
+    widens: boolean;
+}
+
+export interface ScopeChangeJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    plugin_id: string;
+    scope_change: ScopeChange;
+    version: string;
+}
+
+export interface Sentence {
+    code: string;
+    values?: Record<string, string>;
+}
+
+export interface ServerInfoResponse {
+    commit: string;
+    /** Of one core: above 100 several are busy. */
+    cpu_percent: number;
+    date: string;
+    git_repo: string;
+    /** Runtime stats — sampled per request. */
+    goroutines: number;
+    host_count: number;
+    live_host_count: number;
+    live_session_count: number;
+    mem_alloc_bytes: number;
+    /** Network identity. */
+    public_addr: string;
+    /**
+     * Counts.
+     *
+     * SessionCount stays as the legacy "live agent count" alias for
+     * backwards-compat with older clients; new fields are
+     * LiveSessionCount / TotalSessionCount and HostCount /
+     * LiveHostCount.
+     */
+    session_count: number;
+    /** Process lifetime. */
+    started_at: string;
+    started_at_unix: number;
+    total_session_count: number;
+    /** Build metadata. */
+    version: string;
+}
+
+export interface Service {
+    active: string;
+    changed_at_unix?: number;
+    /** How the main process ended the last time, and when. */
+    exit_code?: number;
+    exited_at_unix?: number;
+    flags?: AuditFlag[];
+    /** LastGoodUnix is the last LastGoodRun, also when systemd has forgotten it. */
+    last_good_unix?: number;
+    load?: string;
+    looping_since_unix?: number;
+    name: string;
+    /** Recent are the automatic restarts within loopWindow. */
+    recent_restarts?: Restarts[];
+    /** Restarts counts the automatic ones. A manual start sets it to 0. */
+    restarts?: number;
+    result?: string;
+    signal?: number;
+    sub?: string;
+    triggered_at_unix?: number;
+    /** Triggers is what a timer starts: the result of the job is there. */
+    triggers?: string;
+    type: "service" | "timer" | (string & {});
+}
+
+export interface ServiceUsage {
+    container?: boolean;
+    cpu: number;
+    memory: number;
+    name: string;
+}
+
+export interface SessionEvent {
+    alias: string;
+    at: string;
+    closed: boolean;
+    host_id: string;
+    hostname: string;
+    session_id: string;
+}
+
+export interface SessionHost {
+    alias: string;
+    count: number;
+    host_id: string;
+    hostname: string;
+}
+
+export interface SessionHour {
+    count: number;
+    start: string;
+}
+
+export interface SessionStats {
+    /** Hourly has one entry per hour, oldest first. */
+    hourly: SessionHour[];
+    /**
+     * Live is the number of sessions connected now, whenever they were
+     * opened, by the rule of a live session list.
+     */
+    live: number;
+    /**
+     * Recent are the last times one of those sessions was opened or
+     * closed, newest first.
+     */
+    recent: SessionEvent[];
+    since: string;
+    /** TopHosts opened the most sessions since Since, most first. */
+    top_hosts: SessionHost[];
+    /** Total is the number of sessions opened since Since. */
+    total: number;
+}
+
+export interface SessionView {
+    alias?: string;
+    connected_at: string;
+    disconnected_at?: string;
+    group_dispatch: boolean;
+    host_id: string;
+    /** Absent from a host's own list. */
+    host_name?: string;
+    id: string;
+    ingress_addr: string;
+    project_id: string;
+    remote_addr?: string;
+    remote_info?: Info;
+    user?: string;
+    version?: string;
+}
+
+export interface SetHostNoteBody {
+    note: string;
+}
+
+export interface SetHostTagBody {
+    key: string;
+    value?: string;
+}
+
+export interface SetInventoryPolicyRequest {
+    /**
+     * Collect switches automatic (connect-time and scheduled)
+     * collection per inventory kind ("environment", "command_history",
+     * "ssh_audit", "auth_events", "autostart", "containers",
+     * "credential_files", "network_security", "package_audit", "hardware", "developer_tools",
+     * "git_repositories", "neighbours", "services", "backups") and of resource usage
+     * ("metrics", #553). An omitted kind is on for the first two (#461)
+     * and left as it is for the others, which older
+     * clients do not know.
+     */
+    collect?: Record<string, boolean>;
+    /**
+     * CollectEnv / CollectHistory are the older spelling of
+     * Collect["environment"] / Collect["command_history"], used when
+     * Collect omits that kind.
+     */
+    collect_env?: boolean;
+    collect_history?: boolean;
+    /**
+     * Inherit removes the row: a host falls back to its project's
+     * policy, a project to the default.
+     */
+    inherit?: boolean;
+    mode?: "full" | "masked" | "disabled" | (string & {});
+    redact_patterns?: string[];
+}
+
+export interface SettingDescriptor {
+    db?: unknown;
+    default: unknown;
+    description: string;
+    effective: unknown;
+    key: string;
+    label: string;
+    section: string;
+    /** "db" | "yaml" | "default" */
+    source: "default" | "yaml" | "db" | (string & {});
+    type: "duration_seconds" | "bool" | "string" | "int" | "string_list" | (string & {});
+    yaml?: unknown;
+}
+
+export interface SeverityCounts {
+    critical: number;
+    high: number;
+    info: number;
+    low: number;
+    medium: number;
+}
+
+export interface SshauditFile {
+    gid?: number;
+    mode: number;
+    path: string;
+    sha256?: string;
+    size?: number;
+    uid?: number;
+}
+
+export interface SshauditSetting {
+    file: string;
+    keyword: string;
+    line: number;
+    match: string[] | null;
+    shadowed: boolean;
+    value: string;
+}
+
+export interface SshauditWarning {
+    code: string;
+    line?: number;
+    message: string;
+    path?: string;
+}
+
+export interface StartResumableJobRequest {
+    agent_id: string;
+    method: string;
+    pause_ms?: number;
+    plugin_id: string;
+    request?: Record<string, unknown>;
+}
+
+export interface StartUpgradeBatchRequest {
+    /** AgentIDs to upgrade. Ignored when AllAffected is set. */
+    agent_ids?: string[];
+    /** AllAffected upgrades every host the summary lists. */
+    all_affected?: boolean;
+    channel?: string;
+    /** MaxConcurrency lowers the server's cap; 0 keeps it. */
+    max_concurrency?: number;
+    /**
+     * Selector is how the caller chose the agents, such as
+     * "tag:env=prod"; recorded in the activity log only.
+     */
+    selector?: string;
+    /** TargetVersion / Channel as for one agent. */
+    target_version?: string;
+}
+
+export interface StoppedAgent {
+    run_as?: string;
+    /** StartCommand is run on the host, by the user RunAs. */
+    start_command: string;
+}
+
+export interface StorageHostRef {
+    alias: string;
+    hostname: string;
+    id: string;
+    last_seen_at: string;
+}
+
+export interface SupervisedJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    supervisor: AgentSupervisor;
+}
+
+export interface SysInfoResponse {
+    /**
+     * What this agent binary can run (#406). Set by the agent itself,
+     * not by the sys-info plugin, and set even when `error` is: the
+     * server needs it to decide which plugin versions it may push, and
+     * a missing sys-info plugin is one of the things it then fixes.
+     * Absent on agents built before #406; the server treats those as
+     * "legacy" (see internal/plugincompat).
+     */
+    agent_support?: AgentSupport;
+    arch?: string;
+    bios_vendor?: string;
+    bios_version?: string;
+    /** Uptime / boot. */
+    boot_time_unix?: number;
+    /** short git SHA, from pkg/version.Commit */
+    build_commit?: string;
+    /** RFC3339, from pkg/version.Date */
+    build_date?: string;
+    /**
+     * Agent build identity, mirrors EnrollRequest fields. Sent on
+     * every SysInfo refresh so the host row stays in sync across
+     * self-upgrades / manual binary swaps.
+     */
+    build_version?: string;
+    /**
+     * Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. "10"
+     * (Notebook), "23" (Rack Mount). Empty when unavailable.
+     */
+    chassis_type?: string;
+    /**
+     * Container runtime when machine_type=="container": "docker" |
+     * "kubepods" | "containerd" | "lxc" | "podman" | "wsl" | "".
+     */
+    container_runtime?: string;
+    cpu_mhz?: number;
+    /** brand string of CPU 0 */
+    cpu_model?: string;
+    cpu_percent?: number;
+    /** Identity. */
+    current_user?: string;
+    /** Networking (rich). */
+    default_gateway?: string;
+    disk_total?: number;
+    disk_used?: number;
+    /** Disks (rich). */
+    disks?: DiskPartition[];
+    error?: string;
+    /**
+     * Graphics adapters. Static fields populated via /sys or WMI on all
+     * platforms; runtime stats (utilization, VRAM used) come from
+     * nvidia-smi when it's on PATH.
+     */
+    gpus?: GPUInfo[];
+    hostname?: string;
+    interfaces?: NetworkInterface[];
+    kernel_version?: string;
+    /** Load (Linux/macOS). Zero on Windows. */
+    load1?: number;
+    load15?: number;
+    load5?: number;
+    machine_id?: string;
+    /**
+     * Coarse classification of what the agent runs on. One of:
+     * "container" | "vm" | "bare_metal" | "laptop" | "desktop" | "unknown".
+     * Derived agent-side from container markers (cgroup, /.dockerenv),
+     * gopsutil's VirtualizationSystem, and the SMBIOS chassis type.
+     */
+    machine_type?: string;
+    /** Memory breakdown. */
+    mem_available?: number;
+    mem_free?: number;
+    mem_total?: number;
+    mem_used?: number;
+    /**
+     * Deprecated: prefer `interfaces`. Kept for wire compat: keyed by
+     * interface name, value is a comma-separated CIDR list.
+     */
+    network_interfaces?: Record<string, string>;
+    /** Hardware. */
+    num_cpu?: number;
+    /** physical core count (0 if unknown) */
+    num_cpu_physical?: number;
+    os?: string;
+    /** Platform identification. */
+    platform?: string;
+    /** "debian", "rhel", "bsd", ... */
+    platform_family?: string;
+    /** "22.04", "14.1", "10.0.19045", ... */
+    platform_version?: string;
+    /** source IP chosen for an outbound route */
+    primary_ip?: string;
+    primary_mac?: string;
+    /** Process / user session count. */
+    process_count?: number;
+    /** e.g. "PowerEdge R740", "MacBookPro18,1" */
+    product_name?: string;
+    /** e.g. "Dell Inc.", "Apple Inc." */
+    product_vendor?: string;
+    /** mirrors EnrollRequest.protocol_version */
+    protocol_version?: number;
+    /** legacy single-family probe; kept for older agents */
+    public_ip?: string;
+    /**
+     * Dual-stack public-IP probes. Each is the agent's apparent address
+     * as observed by an external resolver over the corresponding
+     * transport, so both can be populated when the host has working v4
+     * and v6 egress (different addresses, different geo). Empty when the
+     * family has no usable egress or the probe failed within the tight
+     * timeout. New agents fill these instead of public_ip; the server
+     * backfills public_ip as a copy of whichever is set so older clients
+     * still get something.
+     */
+    public_ipv4?: string;
+    public_ipv6?: string;
+    /** When the snapshot was captured, agent-side wall clock. */
+    sampled_at_unix?: number;
+    swap_total?: number;
+    swap_used?: number;
+    /** IANA tz name, e.g. "Asia/Shanghai" */
+    timezone?: string;
+    uptime_seconds?: number;
+    /** Logged-in users. */
+    users?: UserSession[];
+    /** "kvm", "docker", "wsl", "" (bare metal) */
+    virtualization?: string;
+}
+
+export interface System {
+    bios_date?: string;
+    bios_vendor?: string;
+    bios_version?: string;
+    board?: string;
+    board_serial?: string;
+    board_vendor?: string;
+    board_version?: string;
+    chassis_serial?: string;
+    chassis_type?: number;
+    product?: string;
+    serial?: string;
+    uuid?: string;
+    vendor?: string;
+    version?: string;
+}
+
+export interface SystemPluginInfo {
+    arch_targets?: string[];
+    author?: string;
+    /**
+     * Capabilities uses the typed CapabilityID (encodes as plain
+     * strings in JSON since CapabilityID is string-derived) so
+     * the reconciler — the only Go-side consumer — gets compile-
+     * time safety against unknown families. The TS-side
+     * SystemPlugin.capabilities continues to receive the same
+     * `["fs.read", ...]` shape.
+     */
+    capabilities: CapabilityID[];
+    description?: string;
+    id: string;
+    license?: string;
+    name: string;
+    /**
+     * OSTargets / ArchTargets mirror manifest.runtime.os_targets /
+     * arch_targets. Empty slice = all platforms. Surfaced to the
+     * wizard so the picker can grey-out plugins that don't apply
+     * to the host being enrolled, and consumed by the reconciler
+     * to skip incompatible plugins for an already-enrolled agent.
+     */
+    os_targets?: string[];
+    /**
+     * Streams reflects which v2pb.StreamType values this plugin
+     * claims. Useful for the picker to surface "this plugin owns
+     * file_read" without needing the wizard to know the manifest
+     * shape.
+     */
+    streams?: string[];
+    version: string;
+}
+
+export interface SystemPluginsResponse {
+    plugins: SystemPluginInfo[];
+}
+
+export interface TargetExistsJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    target: UploadTarget;
+}
+
+export interface TimelineConnection {
+    online: boolean;
+    session: SessionView;
+}
+
+export interface TimelineRow {
+    activity?: ActivityView;
+    after_us?: number;
+    alert?: AlertView;
+    at_us: number;
+    change?: InventoryChangeView;
+    /** Clock is whose time that is. The clock of a host can be wrong. */
+    clock: "host" | "server" | (string & {});
+    command?: HistoryEntry;
+    connection?: TimelineConnection;
+    login?: AuthEventView;
+    source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus" | (string & {});
+    /**
+     * Time says what AtUs is: when it happened, or when a collection first
+     * saw it. It then happened before that, and after AfterUs if that is known.
+     */
+    time: "occurred" | "seen" | (string & {});
+}
+
+export interface TimelineSource {
+    /** Allowed: the caller may read it. Shown: it was asked for, too. */
+    allowed: boolean;
+    /** Permissions for alerts the caller does not see. */
+    also_needs?: string[];
+    /** Limited are those of which the host has more than is compared. */
+    limited?: ("autostart" | "containers" | "credential_files" | "developer_tools" | "environment" | "git_repositories" | "hardware" | "network_security" | "package_audit" | "ssh_audit" | (string & {}))[];
+    /**
+     * Needs is the permission it takes. AlsoNeeds are those of alerts that
+     * the caller lacks; alerts of these kinds are not shown.
+     */
+    needs: string;
+    /**
+     * NotCollected are the inventory kinds of changes that nothing was
+     * collected of, so that their changes are not known.
+     */
+    not_collected?: ("autostart" | "containers" | "credential_files" | "developer_tools" | "environment" | "git_repositories" | "hardware" | "network_security" | "package_audit" | "ssh_audit" | (string & {}))[];
+    shown: boolean;
+    /** SinceUs is how far back it goes, absent when it has nothing. */
+    since_us?: number;
+    source: "changes" | "logins" | "failed_logins" | "commands" | "connections" | "alerts" | "platypus" | (string & {});
+}
+
+export interface TokenRequest {
+    /** Secret is the value printed at server startup ("API secret: …"). */
+    secret: string;
+}
+
+export interface TokenResponse {
+    token: string;
+}
+
+export interface Tool {
+    arch?: string;
+    /**
+     * Default: the plain name of the tool leads here, unless a shell
+     * changes PATH.
+     */
+    default: boolean;
+    /** Package and PackageVersion are set for the source package. */
+    package?: string;
+    package_version?: string;
+    path: string;
+    source: string;
+    tool: string;
+    user: string;
+    /** Version is empty when no file says it. */
+    version: string;
+}
+
+export interface TopologyLink {
+    a: string;
+    b: string;
+    rtt_ns?: number;
+    up: boolean;
+}
+
+export interface TopologyLinkTraffic {
+    from_host: number;
+    /** NodeID is the host's node in the topology. */
+    node_id: string;
+    /** Bytes per second. */
+    to_host: number;
+}
+
+export interface TopologyMachine {
+    approval_status: "approved" | "pending" | "rejected" | (string & {});
+    fingerprint: string;
+    first_seen_at: string;
+    host_id: string;
+    hostname?: string;
+    last_seen_at: string;
+    machine_id?: string;
+    online: boolean;
+    os?: string;
+    /** PrimaryAlias, Online and ApprovalStatus are those of the host list. */
+    primary_alias?: string;
+    project_id: string;
+    sessions: TopologySession[];
+    sys_info?: TopologySysInfo;
+    /**
+     * Usage is what the host uses now. Absent while it is offline and when
+     * its usage is not recorded.
+     */
+    usage?: HostUsageNow;
+}
+
+export interface TopologyNode {
+    host_id?: string;
+    /** "self" | "agent" | "unknown" */
+    kind: "agent" | "self" | "unknown" | (string & {});
+    node_id: string;
+    project_id?: string;
+}
+
+export interface TopologySession {
+    active: boolean;
+    connected_at: string;
+    disconnected_at?: string;
+    hash?: string;
+    id: string;
+    remote_addr?: string;
+    remote_info?: Info;
+    user?: string;
+    version?: string;
+}
+
+export interface TopologySnapshot {
+    generated_at: string;
+    links: TopologyLink[];
+    machines: TopologyMachine[];
+    mesh_nodes: TopologyNode[];
+    project_id: string;
+}
+
+export interface TopologySysInfo {
+    cpu_percent?: number;
+    kernel_version?: string;
+    mem_percent?: number;
+    mem_total_bytes?: number;
+    mem_used_bytes?: number;
+    os_distribution?: string;
+    platform?: string;
+    platform_version?: string;
+    sampled_at_unix?: number;
+    uptime_seconds?: number;
+}
+
+export interface TopologyTraffic {
+    /**
+     * Known is false while the server cannot tell: at the first question for
+     * a while, and when several server replicas hold the agents' links.
+     */
+    known: boolean;
+    /** Links are those with more than 1 KiB/s; the others are quiet. */
+    links: TopologyLinkTraffic[];
+}
+
+export interface TransferItem {
+    bytes_transferred: number;
+    direction: string;
+    error_message?: string;
+    finished_at?: string;
+    format: string;
+    host_id: string;
+    host_name?: string;
+    id: string;
+    kind: string;
+    paths: string[];
+    project_id: string;
+    started_at: string;
+    status: string;
+    total_bytes: number;
+    /** Upload is set for an upload in parts that has not ended. */
+    upload?: TransferUpload;
+    user_id: string;
+    wire_bytes: number;
+}
+
+export interface TransferListResponse {
+    items: TransferItem[];
+    /** NextCursor is the cursor of the next page; absent on the last. */
+    next_cursor?: string;
+}
+
+export interface TransferUpload {
+    error?: string;
+    expires_at: string;
+    /** Name of the file on the side of who uploads it. */
+    file_name: string;
+    /** When the last part came. */
+    last_active_at: string;
+    part_size: number;
+    received: number;
+    /** open, finishing or target_changed. */
+    state: string;
+}
+
+export interface TrustPublisherRequest {
+    name?: string;
+    pubkey: string;
+}
+
+export interface TunnelPolicyRequest {
+    enabled: boolean;
+    targets: string[];
+}
+
+export interface TunnelPolicyResponse {
+    enabled: boolean;
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
+    targets: TunnelTarget[];
+}
+
+export interface TunnelResponse {
+    host_id: string;
+    hostname: string;
+    id: string;
+    mode: "ports" | "socks" | (string & {});
+    started_at: string;
+    user_id: string;
+    username: string;
+}
+
+export interface TunnelTarget {
+    metadata: boolean;
+    target: string;
+}
+
+export interface USB {
+    address: string;
+    product?: string;
+    product_id?: string;
+    serial?: string;
+    speed_mbps?: string;
+    vendor?: string;
+    vendor_id?: string;
+}
+
+export interface UninstallRequest {
+    purge_state?: boolean;
+}
+
+export interface Unread {
+    path: string;
+    reason: string;
+}
+
+export interface Update {
+    advisory?: string;
+    arch?: string;
+    available: string;
+    installed?: string;
+    name: string;
+    repository?: string;
+    security: "yes" | "no" | "not_marked" | (string & {});
+    severity?: string;
+}
+
+export interface UpdateProjectRequest {
+    ai_summaries_enabled?: boolean;
+    log_forward_level?: string;
+}
+
+export interface UpdateRecordingRequest {
+    title: string;
+}
+
+export interface UpdateRoleRequest {
+    description?: string;
+    is_global?: boolean;
+    is_project?: boolean;
+    /**
+     * Pointer-typed so a missing field stays unchanged. The
+     * permissions slice is required if present (empty list = strip
+     * everything, allowed for non-admin roles).
+     */
+    name?: string;
+    permissions?: string[];
+}
+
+export interface UpdateUserRequest {
+    password?: string;
+    role?: string;
+}
+
+export interface Updates {
+    installed_unix?: number;
+    /** Listed is lower than Total when there are too many. */
+    listed: number;
+    manager?: string;
+    not_marked?: number;
+    /** RefreshedUnix is 0 when not known. */
+    refreshed_unix?: number;
+    repository?: string;
+    security: "known" | "partly_known" | "not_known" | (string & {});
+    security_reason?: string;
+    security_total?: number;
+    total?: number;
+    unknown?: string;
+}
+
+export interface UpgradeBatch {
+    channel: string;
+    created_at_ms: number;
+    done: boolean;
+    finished_at_ms?: number;
+    id: string;
+    items: UpgradeBatchItem[];
+    max_concurrency: number;
+    project_id: string;
+    target_version: string;
+}
+
+export interface UpgradeBatchItem {
+    agent_id: string;
+    bytes_done?: number;
+    bytes_total?: number;
+    error_code?: string;
+    error_message?: string;
+    finished_at_ms?: number;
+    host_id: string;
+    hostname: string;
+    phase?: string;
+    resolved_version?: string;
+    started_at_ms?: number;
+    state: string;
+}
+
+export interface UpgradeOutcome {
+    bytes_done?: number;
+    bytes_total?: number;
+    error_code?: string;
+    error_message?: string;
+    /** last phase observed */
+    phase: string;
+    resolved_version?: string;
+    /** "exited" | "failed" | "in_progress" | "unknown" */
+    status: "exited" | "failed" | "in_progress" | "unknown" | (string & {});
+}
+
+export interface UpgradeRequest {
+    channel?: string;
+    /**
+     * optional is for the API description. omitempty would say so too, but
+     * this is also stored as the request of a bulk task, which has both.
+     */
+    target_version?: string;
+}
+
+export interface UpgradeResponse {
+    bytes_done?: number;
+    bytes_total?: number;
+    error_code?: string;
+    error_message?: string;
+    /** last phase observed */
+    phase: string;
+    resolved_version?: string;
+    /** "exited" | "failed" | "in_progress" | "unknown" */
+    status: "exited" | "failed" | "in_progress" | "unknown" | (string & {});
+}
+
+export interface UpgradeSummary {
+    /**
+     * AffectedHosts = hosts listed below: held back or outdated, and of
+     * a platform the build exists for.
+     */
+    affected_hosts: number;
+    held_back_hosts: number;
+    /**
+     * HeldBackPluginCount is the number of distinct plugins held back
+     * on at least one host for want of an agent upgrade.
+     */
+    held_back_plugin_count: number;
+    held_back_plugins: HeldBackPlugin[];
+    /** Affected hosts only. */
+    hosts: UpgradeSummaryHost[];
+    /**
+     * LatestAgentVersion is the distributor's current agent build; ""
+     * when none is published (then no host counts as outdated).
+     */
+    latest_agent_version: string;
+    online_affected_hosts: number;
+    outdated_hosts: number;
+}
+
+export interface UpgradeSummaryHost {
+    agent_id: string;
+    blocks: PluginInstallBlock[];
+    build_version: string;
+    /**
+     * HeldBack: at least one plugin version waits for an agent
+     * upgrade on this host.
+     */
+    held_back: boolean;
+    host_id: string;
+    hostname: string;
+    /**
+     * LegacyAgent: the agent never advertised what it can run (built
+     * before #406).
+     */
+    legacy_agent: boolean;
+    online: boolean;
+    /** Outdated: build_version is older than LatestAgentVersion. */
+    outdated: boolean;
+}
+
+export interface UploadFinishBody {
+    /** Replace the target although it appeared or changed meanwhile. */
+    replace?: boolean;
+}
+
+export interface UploadPositionJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    upload: UploadStatus;
+}
+
+export interface UploadStartBody {
+    /** Name of the file on your side, to recognise it when you go on. */
+    file_name?: string;
+    /** Create missing directories. */
+    mkdirs?: boolean;
+    /** Absolute path on the host. */
+    path: string;
+    /** Replace the file if there is one. */
+    replace?: boolean;
+    /** Size of the file in bytes. */
+    size: number;
+}
+
+export interface UploadStatus {
+    /**
+     * Chain is the checksum of what was received, in hex: 32 zero bytes,
+     * then for each part SHA-256(chain before + SHA-256(part)).
+     */
+    chain?: string;
+    /** Error is why the last finish, or the whole upload, failed. */
+    error?: string;
+    expires_at?: string;
+    part_size?: number;
+    /** Received bytes are on the host; the next part starts there. */
+    received: number;
+    size: number;
+    /**
+     * State of a running upload: open, finishing, or target_changed
+     * (finish again with replace, or cancel).
+     */
+    state?: string;
+    /** Status is the transfer's: running until the upload has ended. */
+    status: string;
+    target?: UploadTarget;
+    transfer_id: string;
+}
+
+export interface UploadTarget {
+    /**
+     * LinkTo is set when the path itself is a link: the file it leads to,
+     * which is the one that is replaced.
+     */
+    link_to?: string;
+    modified_at: string;
+    size: number;
+}
+
+export interface UpsertEnrollmentPresetRequest {
+    auto_approve?: boolean;
+    description?: string;
+    max_uses?: number;
+    name: string;
+    pat_description?: string;
+    pat_max_uses?: number;
+    plugin_specs?: PluginSpec[];
+    server_endpoint?: string;
+    skip_tls_verification?: boolean;
+    target_arch?: string;
+    target_os?: string;
+    ttl_seconds?: number;
+}
+
+export interface UserBody {
+    id: string;
+    role: string;
+    username: string;
+}
+
+export interface UserListing {
+    id: string;
+    /** OtherProjects counts the user's projects the caller cannot see. */
+    other_projects: number;
+    /** Those the caller can see. */
+    projects: UserProject[];
+    role: string;
+    username: string;
+}
+
+export interface UserProject {
+    id: string;
+    name: string;
+    role: string;
+}
+
+export interface UserProjectRole {
+    project_id: string;
+    role: string;
+}
+
+export interface UserSession {
+    host?: string;
+    started_at?: number;
+    terminal?: string;
+    user?: string;
+}
+
+export interface V2RPCExecBody {
+    args?: string[];
+    command: string;
+    cwd?: string;
+    env?: Record<string, string>;
+    /** Raw asks for the output byte by byte, in stdout_base64 and stderr_base64. */
+    raw?: boolean;
+    timeout_ms?: number;
+}
+
+export interface VersionResponse {
+    commit: string;
+    date: string;
+    version: string;
+}
+
+export interface Vulnerability {
+    name: string;
+    state: string;
+}
+
+export interface WatchedFiles {
+    files: FileVersionView[];
+    next_cursor?: string;
+}
+
+export interface WsTicketResponse {
+    ticket: string;
+}

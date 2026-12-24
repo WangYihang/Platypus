@@ -79,6 +79,9 @@ message ExecRequest {
   map<string, string> env = 4;
   // Max wait in milliseconds; 0 = no deadline beyond context.
   uint32 timeout_ms = 5;
+  // The output as the command wrote it, and not as text. Only agents with the
+  // feature exec_raw know this field.
+  bool raw = 6;
 }
 
 message ExecResponse {
@@ -86,6 +89,10 @@ message ExecResponse {
   bytes stderr = 2;
   int32 exit_code = 3;
   string error = 4;
+  // The command wrote more than the agent keeps of a stream; the end is
+  // missing.
+  bool stdout_truncated = 5;
+  bool stderr_truncated = 6;
 }
 
 // --- Filesystem metadata ---

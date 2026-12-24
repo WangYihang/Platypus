@@ -1,0 +1,13 @@
+#compdef platypus-cli
+# platypus-cli completion for zsh. In ~/.zshrc, after compinit:
+#   source <(platypus-cli completion zsh)
+_platypus_cli() {
+  local -a found
+  found=("${(@f)$(platypus-cli __complete "${(@)words[2,CURRENT-1]}" "${words[CURRENT]}." 2>/dev/null)}")
+  if [[ -n "${found[1]}" ]]; then
+    compadd -a found
+  else
+    _files
+  fi
+}
+compdef _platypus_cli platypus-cli

@@ -79,8 +79,7 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 
 ## 打开隧道
 
-从[发布页](https://github.com/WangYihang/Platypus/releases)下载适合你系统的
-`platypus-cli`，版本与服务端一致。然后打开主机页面的**端口转发**：
+[安装 `platypus-cli`](command-line.md#安装)，版本与服务端一致。然后打开主机页面的**端口转发**：
 
 ![在主机页面打开隧道](screenshots/port-forwarding-host.webp)
 
@@ -88,11 +87,11 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
    `localhost:5432`。或者选择 **SOCKS 代理**，由你的程序指定目标。
 2. 复制命令，在你的电脑上运行。如果服务端使用自己生成的证书，页面会提供
    `platypus-ca.pem`，请把它保存到运行命令的文件夹。
-3. 点击**获取代码**，在命令询问时粘贴。代码只能用一次，一分钟内有效。
+3. 点击**获取代码**，在命令询问时粘贴。代码只能用一次，一分钟内有效，并且只用于它写明的服务端。
 
 ```console
 $ platypus-cli forward -L 5432:db.internal:5432 --server https://platypus.example.com
-Code from the web UI: 9a3f6af4-….HGTCXHCE…
+Code from the web UI of https://platypus.example.com: platypus.example.com/9a3f6af4-….HGTCXHCE…
 Forwarding 127.0.0.1:5432 to db.internal:5432
 ```
 
@@ -102,7 +101,7 @@ Forwarding 127.0.0.1:5432 to db.internal:5432
 
 ```console
 $ platypus-cli forward -D 1080 --server https://platypus.example.com
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 SOCKS proxy at socks5h://platypus:<password>@127.0.0.1:1080
 $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.internal/
 ```
@@ -114,17 +113,23 @@ $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.intern
 
 ## 使用访问令牌
 
-脚本，以及断开后需要自动恢复的隧道，请使用个人访问令牌。令牌必须写明 `tunnels:open`
-这个 scope，没有写 scope 的令牌会被拒绝。
+用 `platypus-cli login` [登录](command-line.md#登录)之后，写出主机，就不需要代码：
 
 ```bash
-export PLATYPUS_TOKEN=pat_…
-platypus-cli forward -L 5432:db.internal:5432 \
-  --server https://platypus.example.com --project <project ID> --host app-1
+platypus-cli forward -L 5432:db.internal:5432 --host app-1
 ```
 
-连接中断后，命令会自动重新连接。用代码打开的隧道做不到，因为代码只能用一次：请重新获取
-代码，再运行一次命令。
+脚本请使用个人访问令牌。令牌必须写明 `tunnels:open` 这个 scope，没有写 scope 的令牌会被拒绝。
+
+```bash
+export PLATYPUS_SERVER=https://platypus.example.com
+export PLATYPUS_TOKEN=pat_…
+platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
+```
+
+`--project` 可以写项目的名称或 ID；只有一个项目时不需要。
+
+连接断开后，命令会自动重新连接。使用代码时不行，因为代码只能用一次：请获取新的代码，重新运行命令。
 
 ## 隧道什么时候结束
 
@@ -147,6 +152,8 @@ platypus-cli forward -L 5432:db.internal:5432 \
 | the project does not allow … | 目标不在项目的列表中。访问主机自己时，列表里要有 `host:<端口>`，连接时写 `localhost` |
 | the agent of this host does not forward ports | agent 比服务端旧，请升级；或者它启动时用了 `--no-forwarding` |
 | the code is wrong, too old or was used before | 重新获取代码 |
+| this code is for … | `--server` 的地址与页面的地址不同。如果页面是你自己的服务端，请使用页面的地址 |
+| the code does not say which server it is for | 请复制完整的代码。如果代码就是这样，说明服务端比 `platypus-cli` 旧 |
 | want an https:// URL | 命令只通过加密连接发送你的令牌或代码。请使用服务端的 `https://` 地址 |
 | 证书错误 | 用 `--ca` 指定服务端的 CA，主机页面可以下载这个文件 |
 

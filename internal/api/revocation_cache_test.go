@@ -45,7 +45,7 @@ func newRevocationEnv(t *testing.T) *revocationEnv {
 	auth := NewAuth()
 	auth.SetOpaqueVerifier(verifier)
 	rbac := NewRBAC(db, verifier)
-	authH := NewAuthHandler(db, verifier, "seekret")
+	authH := NewAuthHandler(db, verifier, "seekret").WithCodes(auth.Codes())
 	usersH := NewUsersHandler(db).WithUserChangeHook(verifier.InvalidateUser)
 
 	engine := CreateRESTfulAPIServer()

@@ -25,6 +25,7 @@ nothing
 	POST /api/v1/agents/enroll
 	POST /api/v1/auth/bootstrap
 	GET /api/v1/auth/info
+	POST /api/v1/auth/cli-codes/exchange
 	POST /api/v1/auth/login
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
@@ -66,6 +67,7 @@ signed in
 	POST /api/v1/ws/ticket
 	GET /notify
 a person
+	POST /api/v1/account/cli-codes
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
 	PATCH /api/v1/auth/password

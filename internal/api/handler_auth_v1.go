@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -32,6 +33,7 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	login := newLoginThrottle()
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
+		Codes: authn.NewMemoryTickets(), Refresh: refreshPrincipal(verifier),
 		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
 	}
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}

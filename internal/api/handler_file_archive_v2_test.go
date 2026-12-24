@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,7 @@ type archiveTestAgent struct {
 	fixture  *agentRouteFixture
 	cancels  *TransferCancelRegistry
 	recorder *FakeTransferRecorder
+	mtime    atomic.Int64 // of every file; see readAgent
 }
 
 // FakeTransferRecorder swaps in for the production recorder during
@@ -78,6 +80,14 @@ func (f *FakeTransferRecorder) Create(_ context.Context, ft *storage.FileTransfe
 		f.onCreate()
 	}
 	return nil
+}
+
+func (f *FakeTransferRecorder) Get(context.Context, string) (*storage.FileTransfer, error) {
+	return nil, storage.ErrNotFound
+}
+
+func (f *FakeTransferRecorder) Resume(context.Context, string, int64) error {
+	return storage.ErrNotFound
 }
 
 func (f *FakeTransferRecorder) UpdateProgress(_ context.Context, id string, bytes, wireBytes, total int64) error {

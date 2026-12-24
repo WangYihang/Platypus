@@ -50,6 +50,59 @@
                 }
             }
         },
+        "/api/v1/account/cli-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whoever sends the code to exchange_cli_code within a minute gets a personal\naccess token with this name, these scopes and this lifetime, once. The rules\nare those of issue_pat: it needs a signed-in session, and ends with it.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get a code that signs a command line in",
+                "operationId": "issue_cli_code",
+                "parameters": [
+                    {
+                        "description": "The token that the code is for",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueCLICodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueCLICodeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "no name, or ttl_seconds too short",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "a scope the caller does not hold, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
         "/api/v1/account/mcp": {
             "get": {
                 "security": [
@@ -1082,6 +1135,65 @@
                     },
                     "409": {
                         "description": "there is a user already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/cli-codes/exchange": {
+            "post": {
+                "description": "Needs no token. The code comes from issue_cli_code and works once. The answer\nhas a personal access token, shown only this once.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Sign a command line in with a code",
+                "operationId": "exchange_cli_code",
+                "parameters": [
+                    {
+                        "description": "The code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.exchangeCLICodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.exchangeCLICodeResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "the code is wrong, too old or was used, or the user signed out",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the user no longer holds one of the scopes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3050,7 +3162,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text. timeout_ms is 30000 by default and at most\n300000. Needs hosts:exec.",
+                "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3114,6 +3226,12 @@
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "raw, and the agent is too old for it",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3640,7 +3758,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. Both are in the activity log; further ranges\nof the same file share an entry for 5 minutes. In place of the bearer token\nit takes exp and preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken\nconnection, a request with that ID in the header X-Transfer-Id and Range:\nbytes=N- goes on with it from byte N: 206. If the file changed meanwhile or\nsomebody canceled the transfer, it is a 409. A request for one range without an\nID is answered 206 and not listed. All are in the activity log; further ranges of\nthe same file share an entry for 5 minutes. In place of the bearer token it takes\nexp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"
@@ -3701,6 +3819,18 @@
                         "description": "From fs_preview_token",
                         "name": "preview_token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "One range of bytes, such as bytes=100-",
+                        "name": "Range",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The download to go on with, from the header of its first answer",
+                        "name": "X-Transfer-Id",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3717,7 +3847,7 @@
                         }
                     },
                     "400": {
-                        "description": "no path",
+                        "description": "no path, or an X-Transfer-Id without Range: bytes=N-",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3729,13 +3859,19 @@
                         }
                     },
                     "404": {
-                        "description": "no such agent in the project, or it is offline",
+                        "description": "no such agent in the project, or it is offline; or the caller has no such download",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "408": {
                         "description": "the caller's access ended while it ran",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the download cannot go on: the file changed, or it was canceled",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3748,6 +3884,12 @@
                     },
                     "502": {
                         "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "an earlier request for the download has not ended yet",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -5624,6 +5766,66 @@
                     },
                     "504": {
                         "description": "no answer in time",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/agents/{agent_id}/terminal/ws": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A WebSocket with a new shell on the host, which ends with the connection. A\nprogram sends its token in the Authorization header; a browser cannot, and sends\nit as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"tty\". Every message is binary:\none character for its kind, then the content.\nTo the server: \"1\" is the size as {\"columns\": 80, \"rows\": 24}, which has to come\nfirst and again when it changes; \"0\" is what the user types.\nFrom the server: \"4\" is the shell that started, once; \"0\" is output. Ignore\nother kinds: \"2\" and \"3\" are file transfers of the web UI.\nWhen the shell exits, the WebSocket closes with code 1000 and the reason\n\"exit:\" and the exit code, such as \"exit:7\"; -1 is a shell that a signal ended.\nOther ends: 1012 the server restarts, 4001 the shell did not start, 4002 the\nagent connected again, 4003 the connection to the host was lost, 4004 the\naccess ended.\nTerminals are in the activity log, and recorded if the server does that. Needs\nhosts:exec.",
+                "tags": [
+                    "agents"
+                ],
+                "summary": "Open a terminal on a host",
+                "operationId": "open_terminal",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "The shell, such as /bin/zsh; without it the usual one of the host",
+                        "name": "shell",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or a shell name that cannot be one",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -36882,6 +37084,56 @@
                 }
             }
         },
+        "internal_api.exchangeCLICodeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.exchangeCLICodeResponse": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "expires_at",
+                "name",
+                "scopes",
+                "token",
+                "token_id",
+                "username"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "token": {
+                    "description": "pat_\u003cid\u003e.\u003csecret\u003e",
+                    "type": "string"
+                },
+                "token_id": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.execResponse": {
             "type": "object",
             "required": [
@@ -36901,8 +37153,24 @@
                 "stderr": {
                     "type": "string"
                 },
+                "stderr_base64": {
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stderr_truncated": {
+                    "type": "boolean"
+                },
                 "stdout": {
                     "type": "string"
+                },
+                "stdout_base64": {
+                    "description": "StdoutBase64 and StderrBase64 take the place of stdout and stderr with raw.",
+                    "type": "string",
+                    "format": "base64"
+                },
+                "stdout_truncated": {
+                    "description": "The end of the output is missing: a host sends at most 900 KiB of stdout and\n100 KiB of stderr.",
+                    "type": "boolean"
                 }
             }
         },
@@ -37869,6 +38137,42 @@
                     "type": "string"
                 },
                 "token_id": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.issueCLICodeRequest": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "name": {
+                    "description": "Name is that of the token, for example \"platypus-cli on laptop\".",
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "ttl_seconds": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.issueCLICodeResponse": {
+            "type": "object",
+            "required": [
+                "code",
+                "expires_at"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "expires_at": {
                     "type": "string"
                 }
             }
@@ -40219,6 +40523,10 @@
                     "additionalProperties": {
                         "type": "string"
                     }
+                },
+                "raw": {
+                    "description": "Raw asks for the output byte by byte, in stdout_base64 and stderr_base64.",
+                    "type": "boolean"
                 },
                 "timeout_ms": {
                     "type": "integer"

@@ -15,8 +15,9 @@ see [webhooks](alert-webhook.md).
 Every route is described in [swagger.yaml](swagger.yaml) (also
 [JSON](swagger.json)). A running server shows it at `/swagger/index.html`.
 
-For Python there is a [client](../sdk/python/README.md) with paging, retries and
-errors by code.
+For [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
+[TypeScript](../sdk/typescript/README.md) there is a client with short calls for
+hosts, commands, terminals, files and alerts, and with paging, retries and errors by code for the rest.
 
 For a generated client in another language: each route has an `operationId`, such as `list_hosts`. It
 is the name of the operation, the same as that of its [MCP](mcp.md) tool if there
@@ -66,6 +67,14 @@ Send a token as `Authorization: Bearer <token>`. For a script, use a
 
 It can also be made with the API: `POST /api/v1/account/pat` with `name`,
 `scopes` and `ttl_seconds`. That takes the session of a signed-in user.
+
+A program on the user's computer gets a token without seeing the password or the
+session: the user opens **Account → Command line** in the web UI, chooses what
+the program may do and copies a code. The program sends it once, within a
+minute, to `POST /api/v1/auth/cli-codes/exchange` as `{"code": "…"}`, without a
+token, and gets the token in `token`. It can open the page with the token's
+name filled in: `/account/cli?name=backup%20on%20laptop`. To sign out,
+`POST /api/v1/auth/logout` with the token revokes it.
 
 ## Errors
 
@@ -170,7 +179,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | What | Limit |
 |---|---|
 | Calls that work on hosts or read much at once: commands, file changes, bulk calls, collecting and exporting the inventory | 30 at once, then 10 a second, per user. All tokens of a user and MCP count together. |
-| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. |
+| Failed sign-ins | 5 a minute per user name and address. After 10 in a row the user name is locked, for 30 seconds at first and up to 15 minutes. One address has 60 a minute over all names. Wrong sign-in codes count in the same way, per address. |
 | Wrong current passwords when changing the password | 5 a minute per session |
 | Hosts in one bulk call | 500 |
 | A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |

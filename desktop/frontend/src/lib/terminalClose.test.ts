@@ -29,6 +29,7 @@ describe("terminalClosedMessage", () => {
     });
 
     it("keeps the plain message for any other close", () => {
+        expect(terminalClosedMessage("exit:7")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage("")).toBe("\r\n[connection closed]\r\n");
         expect(terminalClosedMessage(undefined)).toBe("\r\n[connection closed]\r\n");
     });

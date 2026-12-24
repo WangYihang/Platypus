@@ -119,6 +119,7 @@
     "user": {
         "account": "Account",
         "agents": "AI agents",
+        "cli": "Command line",
         "docs": "Documentation",
         "website": "Website",
         "reportProblem": "Report a problem",

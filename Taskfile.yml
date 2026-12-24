@@ -117,7 +117,7 @@ tasks:
   # ---------- Verbs ----------
 
   build:
-    desc: 'Server, agent, CLI, embedded web UI, plugins  [-- ts go rust docs python]'
+    desc: 'Server, agent, CLI, embedded web UI, plugins  [-- ts go rust docs python sdk-ts]'
     summary: |
       Scopes, in build order:
         ts     web UI bundle, staged into internal/webui/dist/ for the server embed
@@ -126,9 +126,10 @@ tasks:
         docs   the website (website/dist), only when asked for
         python the wheel and sdist of the Python client (build/python), only when
                asked for; VERSION=v2.0.0 sets their version
+        sdk-ts the npm package of the TypeScript client (build/sdk-ts), likewise
       Default: ts go rust. LDFLAGS=… and AGENT_SIGNING_PUBKEY=… override the link flags.
     vars:
-      ALL: ts go rust docs python
+      ALL: ts go rust docs python sdk-ts
       SCOPES: '{{.SCOPES | default .ARGS | default "ts go rust"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: &scopes
@@ -159,7 +160,7 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}' }
 
   test:
-    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop ts python]'
+    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop sdk-go sdk-ts ts python]'
     summary: |
       Scopes, in run order:
         rust     cargo test in every plugin crate
@@ -173,17 +174,20 @@ tasks:
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
         go-merge, go-nightly  the two parts of `go`, see test:merge
         desktop  go test -race over desktop/internal
+        sdk-go   vet and tests of the Go client (sdk/go), without a server
+        sdk-ts   the TypeScript client (sdk/typescript), without a server
         ts       vitest over desktop/frontend
-        python   the Python client (sdk/python), with a server and an agent built
-                 from source; only when asked for (needs Python 3.11 and Java 11)
+        python   the Python client (sdk/python), and the Go and TypeScript clients
+                 too, with a server and an agent built from source; only when asked
+                 for (needs Python 3.11, Java 11 and Node 22.18)
         s3       only the S3 tests (not in the default set; `go` covers
                  them): PLATYPUS_TEST_S3_URL, else a pinned MinIO container
                  (needs docker); fails when neither works
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go go-merge go-nightly desktop ts python s3 postgres
-      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
+      ALL: rust go go-merge go-nightly desktop sdk-go sdk-ts ts python s3 postgres
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop sdk-go sdk-ts ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -233,6 +237,9 @@ tasks:
       - task: _test:rust
       - task: _test:desktop
       - task: _test:go-merge
+      - task: _test:sdk-go
+      - task: _lint:sdk-ts
+      - task: _test:sdk-ts
       - task: _lint:python
       - task: _test:python
       - cd website && pnpm install --frozen-lockfile && pnpm test
@@ -248,13 +255,14 @@ tasks:
         vars: { CLI_ARGS: '' }
 
   lint:
-    desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
+    desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts sdk-ts docs python complexity]'
     summary: |
       Scopes, in run order:
         rust        build every plugin crate for wasm32 with warnings as errors
         go          go vet + golangci-lint (pinned) over the root module
         desktop     go vet over desktop/internal
         ts          tsc --noEmit over desktop/frontend and e2e, oxlint over desktop/frontend
+        sdk-ts      tsc over the TypeScript client, its examples and tests
         docs        website build with its data and link check, swagger drift (docs/swagger.* vs swag),
                     `docker compose config` over the Compose files (skipped
                     without docker compose), Helm chart lint/template, its
@@ -264,8 +272,8 @@ tasks:
                     asked for (needs Python 3.11 and Java 11)
         complexity  complexity ratchet for Go, TS and Rust (see complexity:check)
     vars:
-      ALL: rust go desktop ts docs python complexity
-      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts docs complexity"}}'
+      ALL: rust go desktop ts sdk-ts docs python complexity
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts sdk-ts docs complexity"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -291,7 +299,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   check:
-    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop ts docs python complexity vulns]'
+    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop sdk-go sdk-ts ts docs python complexity vulns]'
     summary: |
       CI does not run for this repo, so `task check` is the gate to run
       before pushing. In order:
@@ -300,15 +308,15 @@ tasks:
                       oxlint, docs typecheck, complexity ratchet
         task build:targets  Go for four of the platforms of a release; all of
                       them, as CI does it, is `task build:targets` alone
-        task test     cargo test, go test -race, desktop Go, vitest
+        task test     cargo test, go test -race, desktop Go, the Go and TypeScript clients, vitest
         web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The Python client
       (`-- python`) is checked only when asked for. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
     vars:
-      ALL: rust go desktop ts docs python complexity vulns
-      SCOPES: '{{.ARGS | default "rust go desktop ts docs complexity vulns"}}'
+      ALL: rust go desktop sdk-go sdk-ts ts docs python complexity vulns
+      SCOPES: '{{.ARGS | default "rust go desktop sdk-go sdk-ts ts docs complexity vulns"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -348,7 +356,8 @@ tasks:
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
         swagger  docs/swagger.{yaml,json} (swag, pinned),
-                 and the types of the web UI's API from them
+                 and from them the types of the web UI's API and
+                 the Go and TypeScript clients (sdk/go, sdk/typescript)
         config   docs/configuration.md from the option structs
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
@@ -948,6 +957,17 @@ tasks:
     cmds:
       - pnpm install --frozen-lockfile
 
+  _deps:sdk-ts:
+    internal: true
+    label: TypeScript client packages
+    run: once
+    dir: sdk/typescript
+    preconditions: *pnpm
+    sources: [package.json, pnpm-lock.yaml]
+    generates: [node_modules/.modules.yaml]
+    cmds:
+      - pnpm install --frozen-lockfile
+
   # build
 
   # The tools of the Python client, in a virtual environment of its own.
@@ -972,6 +992,20 @@ tasks:
       - .venv/bin/python generate.py --version '{{.VERSION | default .BUILD_VERSION | default "0.0.0.dev0"}}'
       - rm -rf ../../{{.BUILD_DIR}}/python
       - .venv/bin/python -m build --no-isolation --outdir ../../{{.BUILD_DIR}}/python .
+
+  # Packed from a copy, so that the version does not change package.json here.
+  _build:sdk-ts:
+    internal: true
+    dir: sdk/typescript
+    deps: [_deps:sdk-ts]
+    vars:
+      OUT: ../../{{.BUILD_DIR}}/sdk-ts
+    cmds:
+      - pnpm run build
+      - rm -rf {{.OUT}} && mkdir -p {{.OUT}}/package
+      - cp -r dist README.md LICENSE package.json {{.OUT}}/package/
+      - cd {{.OUT}}/package && npm pkg set version='{{.VERSION | default .BUILD_VERSION | default "0.0.0-dev" | trimPrefix "v"}}' && npm pack --pack-destination ..
+      - rm -rf {{.OUT}}/package
 
   _build:ts:
     internal: true
@@ -1233,6 +1267,19 @@ tasks:
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=120s ./internal/...'
 
+  _test:sdk-go:
+    internal: true
+    dir: sdk/go
+    cmds:
+      - '{{.GO}} vet ./...'
+      - '{{.GO}} test {{.RACE}} -count=1 ./...'
+
+  _test:sdk-ts:
+    internal: true
+    dir: sdk/typescript
+    cmds:
+      - npm test
+
   _test:ts:
     internal: true
     dir: desktop/frontend
@@ -1270,6 +1317,7 @@ tasks:
     cmds:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
+      - cd sdk/go && {{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...
       # Reject destructive statements in new migrations (first piece of #438,
       # zero-downtime rolling upgrades); see docs/design/postgres.md.
       - internal/storage/migrations/lint.sh
@@ -1289,6 +1337,13 @@ tasks:
       - pnpm exec tsc --noEmit -p ../../e2e
       - pnpm run lint
 
+  _lint:sdk-ts:
+    internal: true
+    dir: sdk/typescript
+    deps: [_deps:sdk-ts]
+    cmds:
+      - pnpm run lint
+
   _lint:docs:
     internal: true
     deps: [_build:docs]
@@ -1298,8 +1353,8 @@ tasks:
       - deploy/compose/check-config.sh
       - deploy/helm/check.sh
 
-  # Regenerates swagger into build/ and fails when docs/ or the types of the
-  # UI differ, so a handler annotation change cannot land without
+  # Regenerates swagger into build/ and fails when docs/, the types of the UI
+  # or the Go or TypeScript client differ, so a handler annotation change cannot land without
   # `task gen -- swagger`.
   # swag's output is deterministic for a given tree.
   _lint:swagger:
@@ -1314,14 +1369,16 @@ tasks:
       - docs/swagger.json
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
+      - sdk/go/api/*.gen.go
+      - sdk/typescript/src/api/*.gen.ts
     vars:
       OUT: '{{.BUILD_DIR}}/swagger-check/docs'
     cmds:
       - rm -rf {{.OUT}}
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
-      - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts'
+      - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts -go {{.OUT}} -ts {{.OUT}}'
       - |
-        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}}; do
+        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/api/*.gen.go sdk/typescript/src/api/*.gen.ts; do
           if ! cmp -s "{{.OUT}}/${f##*/}" "$f"; then
             echo "$f is stale: run scripts/task gen -- swagger and commit the result" >&2
             exit 1
@@ -1431,7 +1488,7 @@ tasks:
       - pkg/**/*.go
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
-    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}']
+    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/api/*.gen.go, sdk/typescript/src/api/*.gen.ts]
     cmds:
       - '{{.SWAG_INIT}} --output docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'

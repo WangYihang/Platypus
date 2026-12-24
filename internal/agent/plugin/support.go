@@ -59,6 +59,8 @@ func SupportedFeatures() []string {
 		// keeps the tail, and reports stdout_truncated/stderr_truncated
 		// (internal/agent/plugin/host_exec.go).
 		plugincompat.FeatureExecMaxOutput,
+		// ExecRequest.raw (internal/agent/plugin/bridge/exec.go).
+		plugincompat.FeatureExecRaw,
 		// host_fs_stat and listdir entries carry uid/gid on unix
 		// (internal/agent/plugin/host_fs_owner_unix.go).
 		plugincompat.FeatureFSStatOwner,

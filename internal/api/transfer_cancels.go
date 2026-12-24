@@ -73,6 +73,13 @@ func (r *TransferCancelRegistry) Cancel(id string) bool {
 	return true
 }
 
+// Runs says whether transfer id runs on this server.
+func (r *TransferCancelRegistry) Runs(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.cancels[id] != nil
+}
+
 // Active returns the count of in-flight transfers — handy for the
 // /info endpoint or unit tests.
 func (r *TransferCancelRegistry) Active() int {

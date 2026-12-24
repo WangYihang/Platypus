@@ -97,9 +97,8 @@ sent is not.
 
 ## Open a tunnel
 
-Get `platypus-cli` for your system from the
-[releases](https://github.com/WangYihang/Platypus/releases), in the version
-of your server. Then, on the host's page under **Port forwarding**:
+[Install `platypus-cli`](command-line.md#install) in the version of your
+server. Then, on the host's page under **Port forwarding**:
 
 ![Opening a tunnel on the page of a host](screenshots/port-forwarding-host.webp)
 
@@ -110,11 +109,11 @@ of your server. Then, on the host's page under **Port forwarding**:
    certificate, the page offers the file `platypus-ca.pem`, which the
    command needs in the same folder.
 3. Press **Get a code** and paste the code when the command asks for it. It
-   works once, for a minute.
+   works once, for a minute, and only for the server that it names.
 
 ```console
 $ platypus-cli forward -L 5432:db.internal:5432 --server https://platypus.example.com
-Code from the web UI: 9a3f6af4-….HGTCXHCE…
+Code from the web UI of https://platypus.example.com: platypus.example.com/9a3f6af4-….HGTCXHCE…
 Forwarding 127.0.0.1:5432 to db.internal:5432
 ```
 
@@ -125,7 +124,7 @@ With `-D` the command prints the address of the proxy:
 
 ```console
 $ platypus-cli forward -D 1080 --server https://platypus.example.com
-Code from the web UI: …
+Code from the web UI of https://platypus.example.com: …
 SOCKS proxy at socks5h://platypus:<password>@127.0.0.1:1080
 $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.internal/
 ```
@@ -138,15 +137,23 @@ chooses the address to listen on, and port `0` a free port.
 
 ## With an access token
 
-Scripts, and tunnels that should come back by themselves, use a personal
-access token. The scope `tunnels:open` has to be written in it: a token
-without scopes is refused.
+If you are [signed in](command-line.md#sign-in) with `platypus-cli login`, name
+the host and leave out the code:
 
 ```bash
-export PLATYPUS_TOKEN=pat_…
-platypus-cli forward -L 5432:db.internal:5432 \
-  --server https://platypus.example.com --project <project ID> --host app-1
+platypus-cli forward -L 5432:db.internal:5432 --host app-1
 ```
+
+Scripts use a personal access token. The scope `tunnels:open` has to be written
+in it: a token without scopes is refused.
+
+```bash
+export PLATYPUS_SERVER=https://platypus.example.com
+export PLATYPUS_TOKEN=pat_…
+platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
+```
+
+`--project` takes a name or an ID, and is not needed if you have only one.
 
 If the connection breaks, the command connects again. With a code it cannot,
 as the code works once: get a new one and start it again.
@@ -178,6 +185,8 @@ answer.
 | the project does not allow … | The target is not in the project's list. For the host itself the list needs `host:<port>`, and you connect to `localhost` |
 | the agent of this host does not forward ports | The agent is older than the server, so upgrade it, or it was started with `--no-forwarding` |
 | the code is wrong, too old or was used before | Get a new code |
+| this code is for … | `--server` has another address than the page. Use the one of the page, if it is your server |
+| the code does not say which server it is for | Copy all of it. If that is all, the server is older than `platypus-cli` |
 | want an https:// URL | The command sends your token or code only encrypted. Use the `https://` address of the server |
 | an error about the certificate | Pass the server's CA with `--ca`; the host's page has the file |
 

@@ -41,6 +41,14 @@
         "wrongCurrentPassword": "Current password is wrong",
         "wrongBootstrapSecret": "Wrong server secret"
     },
+    "code": {
+        "get": "Get a code",
+        "again": "Get a new code",
+        "left": "Works once, for {{seconds}} more seconds.",
+        "server": "Your terminal must show {{server}}. If it shows another address, do not paste the code.",
+        "over": "This code was used or is too old."
+    },
+    "saveCertificate": "Your computer does not trust this server's certificate by itself. Save this file in the folder where you run the command:",
     "language": "Language",
     "host": {
         "pending": "Pending approval",

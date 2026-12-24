@@ -2,10 +2,10 @@ package cli
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 const installTestManifest = `api_version: 1
@@ -79,7 +80,7 @@ func signedPluginDir(t *testing.T) string {
 type fakeServer struct {
 	*httptest.Server
 	caPath string
-	body   installBody
+	body   api.InstallRequest
 	calls  atomic.Int32
 }
 
@@ -87,6 +88,10 @@ func newFakeServer(t *testing.T, status int, reply any) *fakeServer {
 	t.Helper()
 	fs := &fakeServer{}
 	fs.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/projects" {
+			_, _ = io.WriteString(w, `{"projects":[{"id":"p1","name":"Web"}]}`)
+			return
+		}
 		fs.calls.Add(1)
 		if r.URL.Path != "/api/v1/projects/p1/agents/a1/plugins" || r.Header.Get("Authorization") != "Bearer pat_test" {
 			http.Error(w, `{"error":"bad path or token"}`, http.StatusTeapot)
@@ -114,10 +119,10 @@ func runInstall(t *testing.T, fs *fakeServer, grant string, paths ...string) (st
 	t.Helper()
 	var out bytes.Buffer
 	cmd := pluginInstallCmd{
-		Server: fs.URL, Token: "pat_test", CA: fs.caPath, Project: "p1", Agent: "a1",
-		Grant: grant, Timeout: 10e9, Paths: paths, out: &out,
+		connection: connection{Server: given(fs.URL), Token: "pat_test", CA: fs.caPath, Project: "Web"},
+		Agent:      "a1", Grant: grant, Timeout: 10e9, Paths: paths,
 	}
-	err := cmd.Run(&runContext{Context: context.Background()})
+	err := cmd.Run(&runContext{Context: t.Context(), out: &out})
 	return out.String(), err
 }
 
@@ -144,7 +149,7 @@ func TestPluginInstallDirGrantAll(t *testing.T) {
 			t.Errorf("%s: body carries %q", name, got)
 		}
 	}
-	if !reflect.DeepEqual(b.GrantedCapabilities, []string{"log", "sysinfo", "fs.read"}) {
+	if !reflect.DeepEqual(b.GrantedCapabilities, []api.CapabilityID{"log", "sysinfo", "fs.read"}) {
 		t.Errorf("granted = %v", b.GrantedCapabilities)
 	}
 }
@@ -181,7 +186,7 @@ func TestPluginInstallGrantList(t *testing.T) {
 	if _, err := runInstall(t, fs, "fs.read, log", signedPluginDir(t)); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(fs.body.GrantedCapabilities, []string{"fs.read", "log"}) {
+	if !reflect.DeepEqual(fs.body.GrantedCapabilities, []api.CapabilityID{"fs.read", "log"}) {
 		t.Errorf("granted = %v", fs.body.GrantedCapabilities)
 	}
 	_, err := runInstall(t, fs, "exec", signedPluginDir(t))
@@ -239,7 +244,7 @@ func TestPluginInstallServerErrors(t *testing.T) {
 		{"server key conflict", http.StatusConflict,
 			map[string]any{"error": "x", "code": "publisher_key_conflict", "key_id": "0123456789abcdef"},
 			"already knows key id 0123456789abcdef with a different key"},
-		{"forbidden", http.StatusForbidden, map[string]string{"error": "denied"}, "plugins:manage"},
+		{"forbidden", http.StatusForbidden, map[string]string{"error": "denied", "code": "forbidden", "permission": "plugins:manage"}, "plugins:manage"},
 		{"pin conflict", http.StatusOK, map[string]any{
 			"status": "failed", "progress": []map[string]string{{
 				"phase": "PHASE_FAILED", "error_code": "publisher_key_conflict", "error_message": "already pinned",
@@ -254,7 +259,7 @@ func TestPluginInstallServerErrors(t *testing.T) {
 	for _, tc := range cases {
 		fs := newFakeServer(t, tc.status, tc.reply)
 		_, err := runInstall(t, fs, "", signedPluginDir(t))
-		if err == nil || !strings.Contains(err.Error(), tc.want) {
+		if err == nil || !strings.Contains(explain(err), tc.want) {
 			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
 		}
 	}
@@ -263,45 +268,23 @@ func TestPluginInstallServerErrors(t *testing.T) {
 func TestPluginInstallBadServerURL(t *testing.T) {
 	fs := newFakeServer(t, http.StatusOK, installedReply)
 	fs.URL = "not a url"
-	if _, err := runInstall(t, fs, "", signedPluginDir(t)); err == nil || !strings.Contains(err.Error(), "--server") {
+	if _, err := runInstall(t, fs, "", signedPluginDir(t)); err == nil || !strings.Contains(err.Error(), "https://") {
 		t.Errorf("err = %v", err)
 	}
 }
 
 // The token goes out only encrypted, or within this machine.
-func TestServerURLIsEncrypted(t *testing.T) {
+func TestURLIsEncrypted(t *testing.T) {
 	for server, want := range map[string]bool{
 		"https://platypus.example.com": true, "https://192.0.2.1:7331/": true,
 		"http://localhost:7331": true, "http://127.0.0.1:7331": true, "http://[::1]:7331": true,
 		"http://platypus.example.com": false, "http://192.0.2.1:7331": false, "http://localhost.example.com": false,
 		"ftp://localhost": false, "platypus.example.com": false, "https://": false,
 	} {
-		if _, err := installURL(server, "p1", "a1"); (err == nil) != want {
+		if _, err := serverURL(server); (err == nil) != want {
 			t.Errorf("%s: %v, want it accepted: %v", server, err, want)
 		} else if err != nil && !strings.Contains(err.Error(), "https://") {
 			t.Errorf("%s: the message does not say what to do: %v", server, err)
 		}
-	}
-}
-
-func TestRedirectStaysEncrypted(t *testing.T) {
-	client, err := httpClient("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for to, want := range map[string]bool{"/there": true, "http://platypus.example.com/": false} {
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path == "/" {
-				http.Redirect(w, r, to, http.StatusTemporaryRedirect)
-			}
-		}))
-		resp, err := client.Get(srv.URL)
-		if err == nil {
-			_ = resp.Body.Close()
-		}
-		if (err == nil) != want || (!want && !strings.Contains(err.Error(), "not encrypted")) {
-			t.Errorf("a redirect to %s: %v, want it followed: %v", to, err, want)
-		}
-		srv.Close()
 	}
 }

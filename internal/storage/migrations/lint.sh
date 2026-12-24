@@ -8,7 +8,9 @@
 #    used on SQLite and, absent an override, on PostgreSQL) or
 #    NNNNNN_name.postgres.sql (a PostgreSQL override). Shared versions run
 #    from the lowest one without gaps or duplicates, and an override needs
-#    the shared file of its version.
+#    the shared file of its version. A number that another file has on
+#    origin/main, as last fetched, is taken: after the merge a database that
+#    has the one would never get the other.
 #
 # 2. Additive only. During a rolling upgrade two server versions share one
 #    database, so a migration may only ADD columns (nullable or with a
@@ -77,6 +79,14 @@ if [ "${#shared[@]}" -gt 0 ]; then
 fi
 for v in "${!override[@]}"; do
 	[ -z "${shared[$v]:-}" ] && err "${override[$v]}: no shared $(printf '%06d' "$v")_*.sql for this PostgreSQL override"
+done
+
+# Nothing to compare with outside of git, or without that branch.
+upstream="$(git -C "$dir" ls-tree --name-only origin/main 2>/dev/null || true)"
+for base in $upstream; do
+	[[ "$base" =~ ^([0-9]{6})_.*\.sql$ && "$base" != *.postgres.sql && ! -e "$dir/$base" ]] || continue
+	mine="${shared[$((10#${BASH_REMATCH[1]}))]:-}"
+	[ -n "$mine" ] && err "$mine: ${BASH_REMATCH[1]} is taken by $base on origin/main; use the next free number"
 done
 
 for f in "$dir"/*.sql; do

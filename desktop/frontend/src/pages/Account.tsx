@@ -18,11 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import AccountTokensTab from "./account/AccountTokensTab";
+import CommandLineTab from "./account/CommandLineTab";
 import AIAgentsTab from "./account/agents/AIAgentsTab";
 import CheckboxLabel from "@/components/CheckboxLabel";
 
-// Account has what the server keeps about the user: identity, password, tokens (pat_…) and
-// those of AI agents. The tab is in the address. What the browser keeps is in /preferences.
+// Account has what the server keeps about the user: identity, password, tokens (pat_…), those
+// of AI agents, and the sign-in of platypus-cli. The tab is in the address. What the browser keeps is in /preferences.
 const passwordSchema = z
     .object({
         old_password: z.string().min(1, { error: () => t("account:password.currentRequired") }),
@@ -78,6 +79,7 @@ export default function Account() {
                         <TabsTrigger value="identity">{t("account:identity")}</TabsTrigger>
                         <TabsTrigger value="password">{t("common:labels.password")}</TabsTrigger>
                         <TabsTrigger value="tokens">{t("account:tokens.title")}</TabsTrigger>
+                        <TabsTrigger value="cli">{t("layout:user.cli")}</TabsTrigger>
                         <TabsTrigger value="ai-agents">{t("layout:user.agents")}</TabsTrigger>
                     </TabsList>
 
@@ -148,6 +150,10 @@ export default function Account() {
 
                     <TabsContent value="tokens" className="space-y-4">
                         <AccountTokensTab />
+                    </TabsContent>
+
+                    <TabsContent value="cli" className="space-y-4">
+                        <CommandLineTab />
                     </TabsContent>
 
                     <TabsContent value="ai-agents" className="space-y-4">

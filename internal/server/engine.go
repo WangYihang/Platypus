@@ -179,7 +179,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
-		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
+		WithCodes(auth.Codes())
 	cl.sharedLogins(authH, db)
 	// Every user-level revocation (admin password reset, role change,
 	// user delete) clears that user's cached tokens before the

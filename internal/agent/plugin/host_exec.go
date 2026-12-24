@@ -160,11 +160,14 @@ func (pctx *pluginCtx) hostExec(ctx context.Context, p *extism.CurrentPlugin, st
 	// Not cmd.Output, which loses stderr when the command succeeds. The end of
 	// each stream is kept, so a command that floods does not fill the agent's
 	// memory.
+	kept, _ := ctx.Value(execOutputKey{}).(*ExecOutput)
 	limit := resolveMaxOutputBytes(req.MaxOutputBytes)
 	stdout := &tailCapture{limit: limit}
 	stderr := &tailCapture{limit: limit}
-	cmd.Stdout = stdout
-	cmd.Stderr = stderr
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	if kept != nil {
+		cmd.Stdout, cmd.Stderr = &kept.Stdout, &kept.Stderr
+	}
 	err = runTree(cmd)
 	if errors.Is(err, exec.ErrWaitDelay) {
 		err = nil // the command itself ended well

@@ -57,6 +57,9 @@ const (
 	// agent without it ignores the field, so a plugin requires it only when it
 	// needs the limit or reads the flags.
 	FeatureExecMaxOutput = "exec_max_output"
+	// FeatureExecRaw: the agent knows ExecRequest.raw, the output of a command
+	// byte by byte. Others answer with text all the same.
+	FeatureExecRaw = "exec_raw"
 	// FeatureFSStatOwner: host_fs_stat and the host_fs_listdir(_page)
 	// entries carry the owner's numeric "uid" and "gid" on unix agents.
 	// An agent without it, or on Windows, omits both fields,

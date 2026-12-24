@@ -53,6 +53,66 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) The notice of an offline host goes on counting how long ago it was seen.
 - (web) The badge "Weak identity" is now "No machine ID", and says what that means.
 
+### Added (v2.1.0)
+
+- (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
+  for hosts, commands, files, terminals and alerts, and every other operation
+  of the API behind `client.API()`. See its
+  [README](sdk/go/README.md) (#627).
+- (sdk) A [TypeScript client](sdk/typescript/README.md) for Node.js, with the
+  same 21 calls and every operation of the API. It takes the certificate
+  authority of a server. It comes to npm as `platypus-client` with v2.1.0 (#627).
+- (sdk) **A terminal for programs** in Python and TypeScript too:
+  `host.terminal(80, 24)` with write, read, resize, close and the exit code.
+  TypeScript has an example with xterm.js (#627).
+- (files) **A download goes on after a broken connection** as the same
+  transfer, when a request has the `X-Transfer-Id` of its first answer and
+  `Range: bytes=N-`. If the file changed or the transfer was canceled, it is a
+  409. The Go client does this by itself. See
+  [downloads that go on](docs/transfers.md#downloads-that-go-on) (#627).
+- (cli) **`platypus-cli login`** signs in once, with a code from *Account →
+  Command line*, and keeps the access token in the key store of the computer.
+  After that there are commands for hosts, alerts, problems and projects, with
+  `--json` for scripts and exit codes that say what went wrong, several
+  profiles, and completion for bash, zsh, fish and PowerShell. `forward` and
+  `plugin install` use the sign-in too and take a project by name (#628).
+- (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
+  with a tag or on all, and `task` lists, follows, cancels and repeats what runs
+  on many (#629).
+- (api, agents, cli) **The output of a command byte by byte**, with `raw` in the
+  `exec` call and `platypus-cli exec --raw`. Before, a byte that is no text was
+  lost. It needs an agent of this version; an older one is refused before the
+  command runs (#629).
+- (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
+  ends with its exit code (#629).
+- (cli) **`platypus-cli cp`** copies files and directories to a host, and from
+  hosts to your computer. It replaces a file only with `--force` (#629).
+- (cli, web, security) **A one-time code names the server it is for**, and
+  `platypus-cli login` and `forward` send it to no other: a server that only
+  looks like yours cannot get your access with it. The command and the code
+  have the address of the page that you opened. `forward` of an older
+  `platypus-cli` does not take the new codes, so use the version of your
+  server (#628).
+- (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
+  is a [guide](docs/command-line.md) (#627).
+
+### Changed (v2.1.0)
+
+- (sdk) The Python client has 21 calls of its own, the same as the Go client:
+  `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
+  the results of a task as they come, and copies files of any size, which go on
+  after a broken connection. Every operation of the API is now a method of
+  `client.api`, no longer of `client`, and `wait_for_task` is gone: use
+  `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
+  v2.0.0 (#627).
+
+### Fixed (v2.1.0)
+
+- (agents, api) **A command with much output** no longer ends in an error of the
+  plugin. The host sends the first 900 KiB of the output and 100 KiB of the
+  errors, and `stdout_truncated` or `stderr_truncated` says that there was more
+  (#629).
+
 ## v2.0.0-rc.3 (2026-12-24)
 
 ### Added
