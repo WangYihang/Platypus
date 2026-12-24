@@ -1,8 +1,7 @@
 # Roles and tokens as JSON, tokens for chosen projects (#625, #626)
 
 **Status: decided, being built.** Part of #609. It leaves room for access to chosen hosts
-by tag (#612). Drawings, in Chinese, at 1440 and 390 px:
-branch `claude/609-access-shots`.
+by tag (#612).
 
 **In short.** One small JSON document describes a role or a token. The form
 and the JSON view edit the same document, and the server stores it in the
