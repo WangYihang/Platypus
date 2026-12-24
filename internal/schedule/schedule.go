@@ -1,4 +1,6 @@
-package inspections
+// Package schedule says when something that runs by itself, every day or on
+// a day of the week, is due.
+package schedule
 
 import (
 	"errors"
@@ -15,12 +17,12 @@ const timeOfDay = "15:04"
 
 var weekdays = []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}
 
-// NormalizeSchedule checks s and fills in its defaults. Without Every the
-// inspection runs only by hand, and the rest has to be empty too.
-func NormalizeSchedule(s storage.InspectionSchedule) (storage.InspectionSchedule, error) {
+// Normalize checks s and fills in its defaults. Without Every the
+// thing runs only by hand, and the rest has to be empty too.
+func Normalize(s storage.Schedule) (storage.Schedule, error) {
 	switch s.Every {
 	case "":
-		if s != (storage.InspectionSchedule{}) {
+		if s != (storage.Schedule{}) {
 			return s, errors.New("schedule: every is required: day or week")
 		}
 		return s, nil
@@ -53,7 +55,7 @@ func NormalizeSchedule(s storage.InspectionSchedule) (storage.InspectionSchedule
 // Next is the first time after now that s, which is normalized, asks for,
 // the zero time when it asks for none. A time that a change of the clocks
 // skips is moved by that change, and one that comes twice counts once.
-func Next(s storage.InspectionSchedule, now time.Time) (time.Time, error) {
+func Next(s storage.Schedule, now time.Time) (time.Time, error) {
 	if s.Every == "" {
 		return time.Time{}, nil
 	}

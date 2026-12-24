@@ -3,6 +3,7 @@ import { postJSON } from "./bulk";
 import { MAX_PAGE_LIMIT, type Page, pagePath } from "./paging";
 import type * as api from "./schema.gen";
 import type { Refine } from "./refine";
+import type { Schedule, ScheduleField } from "./schedule";
 
 // Inspections (#470), the wire shapes of
 // internal/operations/ops_inspections.go. Times are Unix milliseconds.
@@ -15,11 +16,7 @@ export type InspectionCheckID = api.InspectionCheck["check"];
 /** A check with the parameters it has. */
 export type InspectionCheck = api.InspectionCheck;
 
-export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
-
-export type InspectionSchedule = api.InspectionSchedule & Required<Pick<api.InspectionSchedule, "every" | "at" | "time_zone">>;
-
-export type Inspection = Refine<api.InspectionView, { schedule?: InspectionSchedule }>;
+export type Inspection = Refine<api.InspectionView, { schedule?: Schedule }>;
 
 export type InspectionCounts = api.InspectionRunCounts;
 
@@ -30,7 +27,7 @@ export type InspectionRunDetail = api.InspectionRunDetail;
 export type InspectionResult = api.InspectionResultView;
 export type InspectionFinding = api.InspectionFinding;
 
-export type InspectionFields = Refine<Required<api.InspectionFields>, { schedule: InspectionSchedule | Record<string, never> }>;
+export type InspectionFields = Refine<Required<api.InspectionFields>, { schedule: ScheduleField }>;
 
 export interface InspectionResultQuery {
     result?: readonly string[];

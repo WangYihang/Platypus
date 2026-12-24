@@ -65,7 +65,8 @@
         "host_not_in_project": "Not started: the host had left the project.",
         "host_archived": "Not started: the host was archived.",
         "host_rejected": "Not started: the host was rejected.",
-        "plugin_not_installed": "The plugin is not installed on this host."
+        "plugin_not_installed": "The plugin is not installed on this host.",
+        "stopped": "Not started, because other hosts failed."
     },
     "offline": "The agent was not connected. Nothing was sent.",
     "installedVersion": "Installed {{version}}. The agent restarts with it.",
@@ -176,5 +177,7 @@
         "plugin": "install a plugin",
         "title": "No tasks yet",
         "description": "Select hosts under Hosts to {{ways}}. What becomes of it on each host is kept here."
-    }
+    },
+    "script": "Script",
+    "scheduled": "Started by its schedule"
 }

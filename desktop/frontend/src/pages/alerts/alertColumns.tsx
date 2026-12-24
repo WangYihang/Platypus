@@ -44,7 +44,7 @@ export const alertColumns = (
         id: "host_id",
         header: t("alerts:column.host"),
         phone: "left",
-        cell: (a) => <HostLink project={slug} id={a.host_id} name={a.hostname} view={kindOf(a.kind)?.view} />,
+        cell: (a) => (a.host_id ? <HostLink project={slug} id={a.host_id} name={a.hostname} view={kindOf(a.kind)?.view} /> : "—"),
         filter: host,
     },
     {

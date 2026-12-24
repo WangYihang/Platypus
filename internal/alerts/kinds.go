@@ -22,6 +22,8 @@ type Kind struct {
 	// Reads is the permission to read what the kind looks at. Without it
 	// a caller sees neither its rules nor its alerts.
 	Reads authz.Action
+	// NoHost: its alerts are about no host, so its rules cover no hosts either.
+	NoHost bool
 	// Title, Severity, Enabled and Params are those of the built-in rule.
 	// The alerts of a kind with a MinSeverity have that of their finding.
 	Title    string
@@ -122,6 +124,10 @@ var Kinds = []Kind{
 		Name: storage.AlertFileChanged, Reads: authz.InventoryRead,
 		Title: "Watched file changed", Severity: storage.SeverityHigh, Enabled: true,
 		Params: Params{MinSeverity: storage.SeverityHigh},
+	},
+	{
+		Name: storage.AlertScriptFailed, Reads: authz.HostsExec, NoHost: true,
+		Title: "Scheduled script failed", Severity: storage.SeverityMedium, Enabled: true,
 	},
 }
 

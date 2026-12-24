@@ -328,6 +328,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	// Bulk commands, agent upgrades and bulk plugin installs share one
 	// runner.
 	bulkTasks := cl.wireBulkTasks(api.RegisterV2BulkRPCRoutes(rest, agentLinkSvc, rbac, dist), notifyHub, objects)
+	cl.elector.Add("scripts", api.RegisterV1ScriptRoutes(rest, agentLinkSvc, rbac, bulkTasks).RunScriptSchedules)
 	api.RegisterV1FleetUpgradeRoutes(rest, api.NewFleetUpgradesHandler(db, agentLinkSvc).WithBulkTasks(bulkTasks), rbac)
 
 	pluginIndexURL := resolvePluginIndex(cfg)

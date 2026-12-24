@@ -174,6 +174,7 @@ const (
 	ObjectInspection      = "inspection"
 	ObjectInspectionRun   = "inspection run"
 	ObjectTunnel          = "tunnel"
+	ObjectScript          = "script"
 )
 
 // Personal object kinds Scope.Personal can name: objects of one user.
@@ -217,6 +218,12 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return s.alertObjectByID(ctx, ref)
 	case ObjectInspection, ObjectInspectionRun:
 		return s.inspectionObjectByID(ctx, ref)
+	case ObjectScript:
+		v, err := s.db.Scripts().Get(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load script")
+		}
+		return v.ProjectID, v, nil
 	case ObjectTunnel:
 		t, err := s.db.Tunnels().Get(ctx, ref.ID)
 		if err != nil {

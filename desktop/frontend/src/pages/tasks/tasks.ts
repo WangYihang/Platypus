@@ -85,6 +85,9 @@ export const TASK_NEEDS: Record<BulkTaskKind, (typeof TASKS)[number]> = {
     plugin_upgrade: "plugins:manage",
 };
 
+/** Whether its title is a line that was typed, and not the name of a script. */
+export const isCommand = (task: BulkTask) => task.kind === "exec" && !task.script_id;
+
 /** What the task does; for a command, the line that was typed. */
 export function taskTitle(task: BulkTask): string {
     switch (task.kind) {

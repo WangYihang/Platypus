@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
@@ -47,8 +46,8 @@ type InspectionView struct {
 	Checks    []storage.InspectionCheck `json:"checks"`
 	Scope     storage.AlertScope        `json:"scope"`
 	// Schedule and NextRunAtMs are absent when it runs only by hand.
-	Schedule    *storage.InspectionSchedule `json:"schedule,omitempty"`
-	NextRunAtMs int64                       `json:"next_run_at_ms,omitempty"`
+	Schedule    *storage.Schedule `json:"schedule,omitempty"`
+	NextRunAtMs int64             `json:"next_run_at_ms,omitempty"`
 	// OnlyNewFailures: channels hear only of runs in which something fails
 	// that did not fail before.
 	OnlyNewFailures bool   `json:"only_new_failures"`
@@ -143,8 +142,8 @@ type InspectionFields struct {
 	Checks *[]storage.InspectionCheck `json:"checks,omitempty"`
 	Scope  *storage.AlertScope        `json:"scope,omitempty"`
 	// Schedule is {} to run it only by hand.
-	Schedule        *storage.InspectionSchedule `json:"schedule,omitempty"`
-	OnlyNewFailures *bool                       `json:"only_new_failures,omitempty"`
+	Schedule        *storage.Schedule `json:"schedule,omitempty"`
+	OnlyNewFailures *bool             `json:"only_new_failures,omitempty"`
 }
 
 // CreateInspectionRequest adds an inspection.
@@ -287,7 +286,9 @@ func (f *InspectionFields) apply(ctx context.Context, s *Service, c *Call, i *st
 		i.OnlyNewFailures = *f.OnlyNewFailures
 	}
 	if f.Schedule != nil {
-		return setSchedule(i, *f.Schedule, s.now())
+		var err error
+		i.Schedule, i.NextRunAt, err = nextRun(*f.Schedule, s.now())
+		return err
 	}
 	return nil
 }
@@ -304,22 +305,6 @@ func (s *Service) setChecks(ctx context.Context, c *Call, i *storage.Inspection,
 		}
 	}
 	i.Checks = checks
-	return nil
-}
-
-func setSchedule(i *storage.Inspection, wanted storage.InspectionSchedule, now time.Time) error {
-	schedule, err := inspections.NormalizeSchedule(wanted)
-	if err != nil {
-		return Errorf(apierror.CodeInvalidArgument, "%v", err)
-	}
-	next, err := inspections.Next(schedule, now)
-	if err != nil {
-		return Errorf(apierror.CodeInvalidArgument, "%v", err)
-	}
-	i.Schedule, i.NextRunAt = schedule, 0
-	if !next.IsZero() {
-		i.NextRunAt = next.UnixMilli()
-	}
 	return nil
 }
 

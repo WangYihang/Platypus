@@ -15,7 +15,7 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { projectHref, taskHref } from "@/layout/nav";
+import { projectHref, scriptHref, taskHref } from "@/layout/nav";
 import {
     type BulkTask,
     type BulkTaskHost,
@@ -38,6 +38,7 @@ import ScopeApprovalGroups from "./ScopeApprovalGroups";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
     HOST_OUTCOMES,
+    isCommand,
     kindLabel,
     hostOutcome,
     hostSentence,
@@ -84,7 +85,7 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
         <PageShell
             back={backTo(project)}
             title={
-                <span className={cn(task.kind === "exec" && "font-mono text-lg")} title={taskTitle(task)}>
+                <span className={cn(isCommand(task) && "font-mono text-lg")} title={taskTitle(task)}>
                     {taskTitle(task)}
                 </span>
             }
@@ -116,7 +117,14 @@ function Task({ project, task }: { project: Project; task: BulkTask }) {
 function About({ project, task }: { project: Project; task: BulkTask }) {
     return (
         <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span>{kindLabel(task.kind)}</span>
+            {task.script_id ? (
+                <Link to={scriptHref(project.slug, task.script_id)} className="underline underline-offset-2 hover:text-text-primary">
+                    {t("tasks:script")}
+                </Link>
+            ) : (
+                <span>{kindLabel(task.kind)}</span>
+            )}
+            {task.scheduled && <span>{t("tasks:scheduled")}</span>}
             <span>
                 <Trans
                     k="tasks:startedBy"
@@ -204,9 +212,10 @@ function Notices({ task }: { task: BulkTask }) {
 const mono = (value?: string) => value && <span className="font-mono text-xs break-all whitespace-pre-wrap">{value}</span>;
 
 // commandOf is the command line and what it ran through.
-function commandOf({ command, args = [], shell }: NonNullable<BulkTask["request"]>) {
+function commandOf({ command, args = [], shell, interpreter }: NonNullable<BulkTask["request"]>) {
     // Before there was `shell`, the web UI sent sh and -c itself.
     if (command === "sh" && args[0] === "-c" && args.length === 2) return { line: args[1], through: mono("sh -c") };
+    if (interpreter) return { line: command, through: mono(interpreter) };
     return { line: [command, ...args].filter(Boolean).join(" "), through: shell && t("tasks:request.shell") };
 }
 

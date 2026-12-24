@@ -180,7 +180,11 @@
             "command": "命令",
             "shell": "通过 <code>sh -c</code> 执行，Windows 主机上为 <code>cmd /c</code>。取消勾选则直接运行程序，参数按空格拆分。",
             "timeout": "超时",
-            "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。"
+            "timeoutHint": "秒（每台主机，1 到 {{max}}）。stdout 和 stderr 各保留最多 16 KiB。",
+            "what": "运行什么",
+            "typed": "一条命令",
+            "saved": "脚本：{{name}}",
+            "savedNote": "{{interpreter}}，每台主机最多 {{time}}。系统不符的主机不会运行。"
         },
         "tag": {
             "menu": "标签…",

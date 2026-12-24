@@ -328,7 +328,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "script_failed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -363,7 +363,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "script_failed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -384,7 +384,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "script_failed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -444,11 +444,12 @@ export interface AlertView {
     /** Of these, deliveries has the last 50. */
     deliveries_total?: number;
     detail?: string;
+    /** HostID is empty for an alert about no host (script_failed). */
     host_id: string;
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "script_failed";
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -457,6 +458,8 @@ export interface AlertView {
     rule_id: string;
     /** RuleName and Hostname are the names when the alert opened. */
     rule_name: string;
+    /** ScriptID is the script that an alert script_failed is about. */
+    script_id?: string;
     severity: "critical" | "high" | "medium" | "low" | "info";
     /**
      * State is open until someone acknowledges the alert or what it is
@@ -1542,7 +1545,8 @@ export interface BulkTaskView {
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
-     * command: command, args, cwd, timeout_ms and env_names (the names
+     * command: command, args, cwd, timeout_ms, interpreter (of a script,
+     * whose text is the command) and env_names (the names
      * of its environment variables; their values are not kept). For an
      * agent upgrade: target_version and channel. For a plugin install or
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
@@ -1552,9 +1556,17 @@ export interface BulkTaskView {
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
     retry_of?: string;
+    scheduled?: boolean;
+    /** ScriptID is the script it runs, Scheduled whether its schedule began it. */
+    script_id?: string;
     selector?: string;
     /** State is running until every host has an outcome, then finished. */
     state: "running" | "finished";
+    /**
+     * StopAfter: once that many hosts failed or are unknown, the queued ones
+     * are cancelled with the code stopped. Absent: never.
+     */
+    stop_after?: number;
     /** Title says in one line what the task does. */
     title: string;
 }
@@ -1983,6 +1995,10 @@ export interface DeletedAlertRule {
 }
 
 export interface DeletedInspection {
+    deleted: boolean;
+}
+
+export interface DeletedScript {
     deleted: boolean;
 }
 
@@ -3462,7 +3478,7 @@ export interface InspectionFields {
     name?: string;
     only_new_failures?: boolean;
     /** Schedule is {} to run it only by hand. */
-    schedule?: InspectionSchedule;
+    schedule?: Schedule;
     scope?: AlertScope;
 }
 
@@ -3617,16 +3633,6 @@ export interface InspectionRunsPage {
     runs: InspectionRunView[];
 }
 
-export interface InspectionSchedule {
-    /** At is a time of the day, such as 03:00, in TimeZone. */
-    at?: string;
-    every?: "day" | "week";
-    /** TimeZone is a name of the IANA database, such as Europe/Berlin. */
-    time_zone?: string;
-    /** Weekday is for every week. */
-    weekday?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
-}
-
 export interface InspectionView {
     checks: InspectionCheck[];
     created_at_ms: number;
@@ -3642,7 +3648,7 @@ export interface InspectionView {
     only_new_failures: boolean;
     project_id: string;
     /** Schedule and NextRunAtMs are absent when it runs only by hand. */
-    schedule?: InspectionSchedule;
+    schedule?: Schedule;
     scope: AlertScope;
     updated_at_ms: number;
     updated_by?: string;
@@ -4881,7 +4887,8 @@ export interface Preview {
     from_ms?: number;
     /**
      * Hosts is how many hosts these are on, HostsInScope how many the rule
-     * covers.
+     * covers. Both are 0 for script_failed, which is about no host: Found
+     * counts the scripts that are not well now.
      */
     hosts: number;
     hosts_checked: number;
@@ -5684,6 +5691,16 @@ export interface ScanSummaryResponse {
     started_at_unix: number;
 }
 
+export interface Schedule {
+    /** At is a time of the day, such as 03:00, in TimeZone. */
+    at?: string;
+    every?: "day" | "week";
+    /** TimeZone is a name of the IANA database, such as Europe/Berlin. */
+    time_zone?: string;
+    /** Weekday is for every week. */
+    weekday?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+}
+
 export interface ScopeChange {
     /**
      * AddedFamilies are capability families granted after the change
@@ -5751,6 +5768,102 @@ export interface ScopeChangeJSON {
     plugin_id: string;
     scope_change: ScopeChange;
     version: string;
+}
+
+export interface ScriptChange {
+    /**
+     * Interpreter runs it: sh, bash and python3 on all but Windows,
+     * powershell on Windows. Default: bash.
+     */
+    interpreter?: "sh" | "bash" | "python3" | "powershell";
+    name?: string;
+    /**
+     * Revision is that of the script the change was made on. When it is not
+     * the present one, nothing is changed.
+     */
+    revision: number;
+    /** Schedule is {} to run it only by hand. */
+    schedule?: Schedule;
+    scope?: AlertScope;
+    /** Text is at most 64 KiB, for powershell 12000 characters. */
+    text?: string;
+    /** TimeoutSec is for each host. Default: 300, at most 3600. */
+    timeout_sec?: number;
+}
+
+export interface ScriptFields {
+    /**
+     * Interpreter runs it: sh, bash and python3 on all but Windows,
+     * powershell on Windows. Default: bash.
+     */
+    interpreter?: "sh" | "bash" | "python3" | "powershell";
+    name?: string;
+    /** Schedule is {} to run it only by hand. */
+    schedule?: Schedule;
+    scope?: AlertScope;
+    /** Text is at most 64 KiB, for powershell 12000 characters. */
+    text?: string;
+    /** TimeoutSec is for each host. Default: 300, at most 3600. */
+    timeout_sec?: number;
+}
+
+export interface ScriptHosts {
+    hosts: number;
+    left_out: number;
+}
+
+export interface ScriptRun {
+    /**
+     * AgentIDs are the hosts to run it on, at most 500. Default: the hosts
+     * of the script.
+     */
+    agent_ids?: string[];
+    /** Revision, when given, is the only one to run. */
+    revision?: number;
+}
+
+export interface ScriptView {
+    created_at_ms: number;
+    id: string;
+    interpreter: "sh" | "bash" | "python3" | "powershell";
+    /** LastRun is absent before the first. */
+    last_run?: BulkTaskView;
+    name: string;
+    next_run_at_ms?: number;
+    project_id: string;
+    /** Revision goes up with every save; a change names the one it is made on. */
+    revision: number;
+    /**
+     * Schedule is absent when it runs only by hand. It runs with the right of
+     * who saved the script last.
+     */
+    schedule?: Schedule;
+    scope: AlertScope;
+    /**
+     * Skipped is why the latest run, due at SkippedAtMs, was left out:
+     * overlap (the one before had unfinished hosts), late (the server was
+     * down), no_hosts or error. Absent when it was not.
+     */
+    skipped?: "overlap" | "late" | "no_hosts" | "error";
+    skipped_at_ms?: number;
+    /**
+     * StoppedAtMs is when the schedule turned itself off, because who saved
+     * the script last may no longer run commands. Saving it starts it again.
+     */
+    stopped_at_ms?: number;
+    /** Text is on a single script only. */
+    text?: string;
+    timeout_sec: number;
+    /** Unreadable: the server's key has changed and cannot open the text. */
+    unreadable?: boolean;
+    updated_at_ms: number;
+    updated_by: string;
+    updated_by_name?: string;
+}
+
+export interface ScriptsPage {
+    next_cursor?: string;
+    scripts: ScriptView[];
 }
 
 export interface Sentence {

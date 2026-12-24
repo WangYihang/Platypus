@@ -52,7 +52,8 @@
         "accessControl": "Access control",
         "serverSettings": "Server settings",
         "pluginPublishers": "Plugin publishers",
-        "serverStatus": "Server status"
+        "serverStatus": "Server status",
+        "scripts": "Scripts"
     },
     "pendingHosts_one": "{{count}} host waiting for approval",
     "pendingHosts_other": "{{count}} hosts waiting for approval",

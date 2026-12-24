@@ -168,6 +168,15 @@ export const qk = {
     alert: (projectId: string, id: string) =>
         ["alerts", projectId, "alert", id] as const,
 
+    // The prefix of all about a project's scripts. Their runs are bulk tasks.
+    scripts: (projectId: string) =>
+        ["scripts", projectId] as const,
+    scriptList: (projectId: string) =>
+        ["scripts", projectId, "list"] as const,
+    script: (projectId: string, id: string) =>
+        ["scripts", projectId, "one", id] as const,
+    scriptHosts: (projectId: string, of: object) =>
+        ["scripts", projectId, "hosts", of] as const,
     // The prefix of all about a project's inspections and their runs.
     inspections: (projectId: string) =>
         ["inspections", projectId] as const,

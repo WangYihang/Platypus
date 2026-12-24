@@ -1,0 +1,87 @@
+{
+    "subtitle": "写一次，反复运行，也可以定时运行",
+    "add": "新建脚本",
+    "theScript": "脚本",
+    "none": "还没有脚本",
+    "noneWhy": "把脚本保存下来，就能在同样的主机上反复运行，也可以定时运行。",
+    "gone": {
+        "title": "没有这个脚本",
+        "why": "它可能已被删除。运行记录仍在“任务”里。"
+    },
+    "column": {
+        "name": "名称",
+        "hosts": "主机",
+        "schedule": "定时",
+        "lastRun": "上次运行",
+        "changed": "最后修改",
+        "time": "时间",
+        "result": "结果",
+        "by": "触发"
+    },
+    "never": "从未运行",
+    "changedBy": "{{who}}，<time/>",
+    "stopped": "定时已停止",
+    "stoppedWhy": "{{who}} 不再有权限",
+    "stoppedLong": "最后保存脚本的是 {{who}}，但 {{who}} 不再有权在这个项目里运行命令。重新保存脚本的人会以自己的权限恢复定时。",
+    "skipped": {
+        "title": "{{time}} 的运行被跳过",
+        "overlap": "上一次运行还没有结束。",
+        "late": "服务端当时没有运行，恢复时已超过一小时。",
+        "no_hosts": "没有符合条件的主机。",
+        "error": "无法启动。原因见服务端日志。"
+    },
+    "runs": {
+        "title": "运行记录",
+        "kept": "保留最近 {{n}} 次定时运行",
+        "none": "还没有运行过",
+        "due": "第一次运行：{{time}}。",
+        "byHand": "只在有人启动时才运行。",
+        "scheduled": "定时"
+    },
+    "text": {
+        "title": "内容",
+        "how": "{{interpreter}}，每台主机最多 {{time}}",
+        "unreadable": "内容是用服务端的另一个密钥保存的，现在无法读取。请编辑脚本，重新填写内容。"
+    },
+    "schedule": {
+        "next": "下次运行：{{time}}",
+        "right": "以 {{who}} 的权限运行，因为 {{who}} 最后保存了脚本。{{who}} 失去权限后，定时会停止。"
+    },
+    "changed": {
+        "title": "最后修改",
+        "before": "以前的内容在活动日志里。"
+    },
+    "run": {
+        "open": "立即运行…",
+        "title": "运行“{{name}}”",
+        "none": "现在没有可以运行的主机。",
+        "submit_other": "在 {{count}} 台主机上运行"
+    },
+    "form": {
+        "new": "新建脚本",
+        "edit": "编辑脚本",
+        "copyOf": "{{name}}（副本）",
+        "name": "名称",
+        "text": "内容",
+        "textHint": "不要写密码：运行时主机上的进程列表会显示内容。",
+        "interpreter": "解释器",
+        "limit": "最长时间（分钟）",
+        "limitHint": "每台主机，最多 60 分钟",
+        "except": "用于不能运行它的主机",
+        "schedule": "以你的权限运行。当时离线的主机会跳过，之后不会补上。",
+        "yours": "保存后，由你对内容、主机和时间负责。",
+        "saved": "脚本已保存",
+        "outdated": "这个脚本刚被别人保存过。请先复制你的修改，再重新打开查看对方的修改。"
+    },
+    "delete": {
+        "title": "删除“{{name}}”？",
+        "why": "它不再定时运行。运行记录仍保留在“任务”里。",
+        "do": "删除脚本",
+        "done": "“{{name}}”已删除"
+    },
+    "hosts": {
+        "now_other": "现在有 {{count}} 台主机。",
+        "windows_other": "另有 {{count}} 台 Windows 主机不会运行。",
+        "others_other": "另有 {{count}} 台不是 Windows 的主机不会运行。"
+    }
+}

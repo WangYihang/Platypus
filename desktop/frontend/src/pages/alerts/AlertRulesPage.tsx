@@ -179,7 +179,7 @@ function ruleColumns(
                 </span>
             ),
         },
-        { id: "scope", header: t("alerts:column.hosts"), phone: "left", className: secondary, cell: (r) => <ScopeText {...r.scope} /> },
+        { id: "scope", header: t("alerts:column.hosts"), phone: "left", className: secondary, cell: (r) => (kindOf(r.kind)?.noHost ? t("alerts:rule.noHosts") : <ScopeText {...r.scope} />) },
         {
             id: "severity",
             header: t("alerts:column.severity"),

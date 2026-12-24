@@ -358,7 +358,8 @@ func (e *Engine) inScope(ctx context.Context, host *storage.Host, rules []rule) 
 
 // Timer does what no write of a source starts: the built-in rules of new
 // projects, hosts that went offline or came back, usage above a limit,
-// memory that did not run out again, and the alerts of archived hosts.
+// memory that did not run out again, scheduled scripts, and the alerts of
+// archived hosts.
 func (e *Engine) Timer(ctx context.Context) error {
 	repo := e.db.Alerts()
 	if err := repo.EnsureBuiltinRules(ctx, "", BuiltinRules(), e.now()); err != nil {
@@ -385,6 +386,8 @@ func (e *Engine) Timer(ctx context.Context) error {
 				err = e.usage(ctx, r)
 			case storage.AlertOomKill:
 				err = e.oomOver(ctx, r)
+			case storage.AlertScriptFailed:
+				err = e.scripts(ctx, r)
 			}
 			if err != nil {
 				return err

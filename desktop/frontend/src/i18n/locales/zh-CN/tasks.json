@@ -56,7 +56,8 @@
         "host_not_in_project": "没有开始：主机已不在这个项目里。",
         "host_archived": "没有开始：主机已归档。",
         "host_rejected": "没有开始：主机已被拒绝。",
-        "plugin_not_installed": "这台主机没有安装该插件。"
+        "plugin_not_installed": "这台主机没有安装该插件。",
+        "stopped": "没有开始，因为其他主机失败了。"
     },
     "offline": "agent 没有连接，什么都没有发出。",
     "installedVersion": "已安装 {{version}}，agent 会重启并使用新版本。",
@@ -156,5 +157,7 @@
         "plugin": "安装插件",
         "title": "还没有任务",
         "description": "在“主机”页选中主机后，可以{{ways}}。每台主机的结果会保留在这里。"
-    }
+    },
+    "script": "脚本",
+    "scheduled": "定时运行"
 }

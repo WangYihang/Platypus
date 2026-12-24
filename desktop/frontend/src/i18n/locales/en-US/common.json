@@ -196,7 +196,9 @@
         "variable_one": "variable",
         "variable_other": "variables",
         "version_one": "version",
-        "version_other": "versions"
+        "version_other": "versions",
+        "script_one": "script",
+        "script_other": "scripts"
     },
     "count": {
         "AI agent_one": "{{n}} AI agent",
@@ -328,7 +330,9 @@
         "variable_one": "{{n}} variable",
         "variable_other": "{{n}} variables",
         "version_one": "{{n}} version",
-        "version_other": "{{n}} versions"
+        "version_other": "{{n}} versions",
+        "script_one": "{{n}} script",
+        "script_other": "{{n}} scripts"
     },
     "state": {
         "loading": "Loading {{what}}…",
@@ -619,5 +623,27 @@
         "missing": "no agent {{latest}} for {{platform}}"
     },
     "notifications": "Notifications",
-    "closeNotification": "Close toast"
+    "closeNotification": "Close toast",
+    "weekday": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday",
+        "week": "Week"
+    },
+    "schedule": {
+        "byHand": "By hand only",
+        "daily": "Every day at {{at}} ({{zone}})",
+        "weekly": "Every {{weekday}} at {{at}} ({{zone}})",
+        "everyDay": "Every day",
+        "everyWeek": "Every week",
+        "runIt": "Run it",
+        "scheduleLost": "Its day and time are not kept: to turn it on again, set them again.",
+        "on": "On",
+        "at": "At",
+        "zone": "Time zone"
+    }
 }

@@ -15,7 +15,8 @@
         "host_health": "Host health",
         "service_failed": "Failed service",
         "backup_problem": "Backup problem",
-        "file_changed": "Watched file changed"
+        "file_changed": "Watched file changed",
+        "script_failed": "Scheduled script failed"
     },
     "when": {
         "ssh_key_added": "An account accepts an SSH key it did not accept before.",
@@ -31,7 +32,8 @@
         "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
         "service_failed": "A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of {{severity}}. Each has its own alert, which ends when it runs again or somebody marks it as expected.",
         "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
-        "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone."
+        "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone.",
+        "script_failed": "A scheduled run of a script fails on a host, or a schedule stops because the person who saved the script last may no longer run commands. The alert ends with the next scheduled run that has no failures."
     },
     "usageWhen": {
         "disk_one": "A disk of a host is {{limit}}% used or more for a minute. The alert ends below {{end}}%.",
@@ -235,7 +237,8 @@
         "firstSeen": "First seen",
         "acknowledgedBy": "<time/> by {{who}}",
         "resolvedWhy": "<time/>. {{why}}",
-        "openHost": "Open the host’s {{view}}"
+        "openHost": "Open the host’s {{view}}",
+        "openScript": "Open the script"
     },
     "state": {
         "open": "Open",
@@ -259,7 +262,8 @@
         "sendTo": "Send alerts to",
         "channelsFailed": "Could not load the channels",
         "channelOff": " (off)",
-        "noChannels": "No channels yet. Add one under Alerts → Channels to have alerts sent."
+        "noChannels": "No channels yet. Add one under Alerts → Channels to have alerts sent.",
+        "noHosts": "Every script"
     },
     "param": {
         "failures": "Failed logins, at least",
@@ -288,7 +292,9 @@
             "keys_one": "{{count}} SSH key known now{{where}}",
             "keys_other": "{{count}} SSH keys known now{{where}}",
             "past_one": "{{count}} alert in the last 7 days{{where}}",
-            "past_other": "{{count}} alerts in the last 7 days{{where}}"
+            "past_other": "{{count}} alerts in the last 7 days{{where}}",
+            "scripts_one": "{{count}} script that failed or stopped now{{where}}",
+            "scripts_other": "{{count}} scripts that failed or stopped now{{where}}"
         },
         "note": {
             "offline": "Hosts that went offline before the rule was turned on open no alert.",
@@ -298,7 +304,8 @@
             "items": "More than 10 of a kind in one collection open one alert.",
             "files": "These open no alerts, only later ones do. More than 10 in one scan open one alert.",
             "keys": "These are the baseline and open no alerts, only later ones do. Earlier audits are not stored, so the past cannot be replayed.",
-            "past": "What repeats while its alert is open is counted there and opens no other."
+            "past": "What repeats while its alert is open is counted there and opens no other.",
+            "scripts": "These open no alerts, only later runs do. Each script has one alert."
         },
         "covers_one": "The rule covers {{count}} host.",
         "covers_other": "The rule covers {{count}} hosts.",

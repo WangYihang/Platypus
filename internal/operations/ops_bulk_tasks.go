@@ -28,6 +28,8 @@ type ListBulkTasksRequest struct {
 	// Active, a boolean as the query string gives it, lists unfinished
 	// tasks only.
 	Active string
+	// Script lists the runs of this script only.
+	Script string
 	ListPage
 }
 
@@ -52,6 +54,12 @@ type BulkTaskView struct {
 	Codes          map[string]int `json:"codes,omitempty"`
 	Selector       string         `json:"selector,omitempty"`
 	MaxConcurrency int            `json:"max_concurrency"`
+	// StopAfter: once that many hosts failed or are unknown, the queued ones
+	// are cancelled with the code stopped. Absent: never.
+	StopAfter int `json:"stop_after,omitempty"`
+	// ScriptID is the script it runs, Scheduled whether its schedule began it.
+	ScriptID  string `json:"script_id,omitempty"`
+	Scheduled bool   `json:"scheduled,omitempty"`
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf       string `json:"retry_of,omitempty"`
 	CreatedBy     string `json:"created_by"`
@@ -61,7 +69,8 @@ type BulkTaskView struct {
 	CancelledBy   string `json:"cancelled_by,omitempty"`
 	FinishedAtMs  int64  `json:"finished_at_ms,omitempty"`
 	// Request is what was asked for, on a single task only. For a
-	// command: command, args, cwd, timeout_ms and env_names (the names
+	// command: command, args, cwd, timeout_ms, interpreter (of a script,
+	// whose text is the command) and env_names (the names
 	// of its environment variables; their values are not kept). For an
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
@@ -183,7 +192,7 @@ func (s *Service) listBulkTasks(ctx context.Context, c *Call, req *ListBulkTasks
 	if err != nil {
 		return nil, err
 	}
-	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, PageOpts: page}
+	f := storage.BulkTaskFilter{ProjectID: c.Resource.ProjectID, ScriptID: req.Script, PageOpts: page}
 	if req.Active != "" {
 		if f.Active, err = strconv.ParseBool(req.Active); err != nil {
 			return nil, Errorf(apierror.CodeInvalidArgument, "active must be true or false")
@@ -238,7 +247,7 @@ func (s *Service) bulkTaskView(ctx context.Context, t *storage.BulkTask, names m
 	v := BulkTaskView{
 		ID: t.ID, ProjectID: t.ProjectID, Kind: t.Kind, Title: t.Title, State: bulkTaskRunning,
 		Hosts: t.Hosts(), Counts: map[string]int{}, Selector: t.Selector, MaxConcurrency: t.MaxConcurrency,
-		RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
+		StopAfter: t.StopAfter, ScriptID: t.ScriptID, Scheduled: t.Scheduled, RetryOf: t.RetryOf, CreatedBy: t.CreatedBy, CreatedAtMs: t.CreatedAt,
 		CancelledAtMs: t.CancelledAt, CancelledBy: t.CancelledBy, FinishedAtMs: t.FinishedAt,
 	}
 	for _, state := range storage.BulkStates {
@@ -489,7 +498,7 @@ func (s *Service) retryBulkExec(ctx context.Context, caller *Caller, t *storage.
 	res, err := s.BulkExec.Do(ctx, caller, &BulkExecRequest{
 		Project: t.ProjectID, Agents: agents, MaxConcurrency: t.MaxConcurrency, Selector: t.Selector,
 		Command: cmd.Command, Args: cmd.Args, Shell: cmd.Shell, Cwd: cmd.Cwd, TimeoutMs: cmd.TimeoutMs,
-		Async: true, RetryOf: t.ID,
+		BulkTaskOptions: BulkTaskOptions{Async: true, RetryOf: t.ID}, script: cmd.again(t),
 	})
 	if err != nil {
 		return nil, err

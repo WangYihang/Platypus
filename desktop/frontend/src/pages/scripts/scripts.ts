@@ -1,0 +1,20 @@
+import type { Interpreter, Script } from "@/lib/api";
+import { formatSeconds } from "@/lib/time";
+import { locale, t } from "@/i18n";
+
+// What the server allows (internal/operations/ops_scripts.go).
+export const MAX_TIMEOUT_S = 3600;
+export const DEFAULT_TIMEOUT_S = 300;
+/** How many scheduled runs of a script the server keeps. */
+export const KEPT_RUNS = 30;
+
+export const INTERPRETERS: readonly Interpreter[] = ["bash", "sh", "python3", "powershell"];
+
+/** "bash, up to 5m per host" */
+export const howItRuns = (s: Pick<Script, "interpreter" | "timeout_sec">) =>
+    t("scripts:text.how", { interpreter: s.interpreter, time: formatSeconds(s.timeout_sec) });
+
+/** Who saved it last, with whose right it runs by itself. */
+export const savedBy = (s: Script) => s.updated_by_name || t("common:deletedUser");
+
+export const at = (ms: number) => new Date(ms).toLocaleString(locale());

@@ -96,6 +96,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 // @Param       pid    path  string true  "Project ID"
 // @Param       kind   query string false "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade"
 // @Param       active query bool   false "unfinished tasks only"
+// @Param       script_id query string false "only the runs of this script"
 // @Param       limit  query int    false "page size (default 50, max 200)"
 // @Param       cursor query string false "next_cursor of the previous page"
 // @Success     200 {object} BulkTasksResponse
@@ -107,7 +108,7 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		res, err := ops.ListBulkTasks.Do(c.Request.Context(), restCaller(c), &operations.ListBulkTasksRequest{
-			Project: c.Param("pid"), Kind: c.Query("kind"), Active: c.Query("active"), ListPage: listPage(c),
+			Project: c.Param("pid"), Kind: c.Query("kind"), Active: c.Query("active"), Script: c.Query("script_id"), ListPage: listPage(c),
 		})
 		if err != nil {
 			writeError(c, err)
@@ -121,7 +122,7 @@ func listBulkTasks(ops *operations.Service) gin.HandlerFunc {
 //
 // @Summary     Get a bulk task
 // @Description With its counts per host state and code, and what was asked for: for a
-// @Description command, the command, args, cwd, timeout_ms and the names of its
+// @Description command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
 // @Description environment variables (never their values); for an agent upgrade, the
 // @Description target; for a plugin, its version, digest, grant and approval.
 // @ID          bulk_task_get

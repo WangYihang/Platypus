@@ -68,6 +68,12 @@ type BulkTask struct {
 	// task of this kind may not run (that task's id is added): Create
 	// stores such a host as failed, code BulkCodeBusy. Not stored.
 	Exclusive string
+	// StopAfter, unless it is 0, cancels the queued hosts once that many
+	// failed or are unknown.
+	StopAfter int
+	// ScriptID is the script it runs, Scheduled whether its schedule began it.
+	ScriptID  string
+	Scheduled bool
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string
 	CreatedBy string
@@ -141,10 +147,11 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
-			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
+				script_id, scheduled, stop_after)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
-			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt); err != nil {
+			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter); err != nil {
 			return err
 		}
 		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
@@ -177,10 +184,7 @@ func checkOneRetry(ctx context.Context, tx *sql.Tx, id string) error {
 }
 
 func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTaskHost) error {
-	if len(hosts) == 0 {
-		return nil
-	}
-	args := make([]any, 0, len(hosts)*9)
+	rows := make([][]any, len(hosts))
 	for i, h := range hosts {
 		var ended *int64
 		if h.State == "" {
@@ -188,12 +192,9 @@ func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*Bulk
 		} else {
 			h.FinishedAt, ended = t.CreatedAt, &t.CreatedAt
 		}
-		args = append(args, t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended)
+		rows[i] = []any{t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended}
 	}
-	//nolint:gosec // G202: only placeholders are repeated
-	_, err := tx.ExecContext(ctx, `INSERT INTO bulk_task_hosts
-		(task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at)
-		VALUES `+strings.Repeat(`, (?, ?, ?, ?, ?, ?, ?, ?, ?)`, len(hosts))[2:], args...)
+	_, err := insertRows(ctx, tx, "bulk_task_hosts", "task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at", "", rows)
 	return err
 }
 
@@ -228,7 +229,7 @@ func skipBusyHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTa
 }
 
 const bulkTaskCols = `id, project_id, kind, title, build_key, selector, max_concurrency, retry_of, created_by, token_id,
-	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0)`
+	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after`
 
 // scanBulkTask reads bulkTaskCols, then extra.
 func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
@@ -237,6 +238,7 @@ func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
 	if err := s.Scan(append([]any{
 		&t.ID, &t.ProjectID, &t.Kind, &title, &t.BuildKey, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
 		&t.CreatedBy, &t.TokenID, &t.CreatedAt, &t.CancelledAt, &t.CancelledBy, &t.FinishedAt,
+		&t.ScriptID, &t.Scheduled, &t.StopAfter,
 	}, extra...)...); err != nil {
 		return nil, err
 	}
@@ -285,6 +287,8 @@ type BulkTaskFilter struct {
 	Kinds []string
 	// Active lists unfinished tasks only.
 	Active bool
+	// ScriptID, when set, lists the runs of that script only.
+	ScriptID string
 	PageOpts
 }
 
@@ -299,6 +303,10 @@ func (r *BulkTasksRepo) List(ctx context.Context, f BulkTaskFilter) ([]*BulkTask
 	args := append([]any{f.ProjectID}, kinds...)
 	if f.Active {
 		q += ` AND finished_at IS NULL`
+	}
+	if f.ScriptID != "" {
+		q += ` AND script_id = ? AND script_id <> ''`
+		args = append(args, f.ScriptID)
 	}
 	after, afterArgs, err := afterKeyID(f.Cursor, "created_at", "id", keyInt)
 	if err != nil {
@@ -588,6 +596,9 @@ func (r *BulkTasksRepo) Settle(ctx context.Context, h *BulkTaskHost, now time.Ti
 			return err
 		}
 		settled = true
+		if err := stopBulkTask(ctx, tx, h.TaskID, now); err != nil {
+			return err
+		}
 		finished, err = finishBulkTask(ctx, tx, h.TaskID, now)
 		return err
 	})
@@ -656,6 +667,9 @@ func (r *BulkTasksRepo) SettleLost(ctx context.Context, self string, liveSince, 
 			out[h.TaskID] = false
 		}
 		for id := range out {
+			if err := stopBulkTask(ctx, tx, id, now); err != nil {
+				return err
+			}
 			if out[id], err = finishBulkTask(ctx, tx, id, now); err != nil {
 				return err
 			}
