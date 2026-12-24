@@ -231,7 +231,7 @@ type Options struct {
 
 	BootstrapAdminUsername string `name:"bootstrap-admin-username" env:"PLATYPUS_BOOTSTRAP_ADMIN_USERNAME" placeholder:"USERNAME" help:"Username of the first admin created at startup when no human user exists yet. Set together with --bootstrap-admin-password (-file). This skips the Web UI first-admin bootstrap; an existing admin is never modified."`
 
-	BootstrapAdminPassword string `name:"bootstrap-admin-password" env:"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"Password for the startup-created first admin. Used only when the users table has no human account; later restarts do not reset an existing user's password."`
+	BootstrapAdminPassword string `name:"bootstrap-admin-password" env:"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD" secret:"true" placeholder:"PASSWORD" help:"Password for the startup-created first admin, at least 8 characters. Used only when the users table has no human account; later restarts do not reset an existing user's password."`
 
 	BootstrapAdminPasswordFile string `name:"bootstrap-admin-password-file" env:"PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD_FILE" placeholder:"PATH" help:"Read --bootstrap-admin-password from this file (trailing newline trimmed), e.g. a Docker or Kubernetes secret. Mutually exclusive with --bootstrap-admin-password."`
 

@@ -11056,6 +11056,7 @@ definitions:
   internal_api.bootstrapRequest:
     properties:
       password:
+        minLength: 8
         type: string
       secret:
         type: string
@@ -11219,6 +11220,7 @@ definitions:
   internal_api.changePasswordRequest:
     properties:
       new_password:
+        minLength: 8
         type: string
       old_password:
         type: string
@@ -11278,6 +11280,7 @@ definitions:
   internal_api.createUserRequest:
     properties:
       password:
+        minLength: 8
         type: string
       projects:
         description: |-

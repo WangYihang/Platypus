@@ -45,7 +45,7 @@ func patHandlerSetup(t *testing.T) (*gin.Engine, *storage.DB, *api.TokenVerifier
 // patSeedUser inserts a user and returns (user, plaintext-session-token).
 func patSeedUser(t *testing.T, db *storage.DB, username string, role user.Role) (*user.User, string) {
 	t.Helper()
-	hash, _ := user.HashPassword("pw-" + username)
+	hash, _ := user.HashPassword("correct-horse-" + username)
 	u := &user.User{
 		ID:           uuid.NewString(),
 		Username:     username,

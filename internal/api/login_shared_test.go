@@ -263,7 +263,7 @@ func TestSharedLoginThrottle_TableBounded(t *testing.T) {
 func TestSharedLoginThrottle_StoresNoNames(t *testing.T) {
 	db, _ := twoReplicaDBs(t)
 	for _, secret := range []string{strings.Repeat("a", 32), strings.Repeat("a", 32), strings.Repeat("b", 32)} {
-		replicaThrottle(db, []byte(secret), time.Now).Record("1.2.3.4", "hunter2", false)
+		replicaThrottle(db, []byte(secret), time.Now).Record("1.2.3.4", "correct-horse", false)
 	}
 	rows, err := db.QueryContext(t.Context(), `SELECT id FROM login_throttle`)
 	if err != nil {
@@ -276,7 +276,7 @@ func TestSharedLoginThrottle_StoresNoNames(t *testing.T) {
 		if err := rows.Scan(&id); err != nil {
 			t.Fatal(err)
 		}
-		if n++; len(id) != 64 || strings.Contains(id, "hunter2") || strings.Contains(id, "1.2.3.4") {
+		if n++; len(id) != 64 || strings.Contains(id, "correct-horse") || strings.Contains(id, "1.2.3.4") {
 			t.Errorf("id = %q", id)
 		}
 	}
@@ -380,7 +380,7 @@ func TestLogin_ThrottleSharedByReplicas(t *testing.T) {
 	}
 	a, b := engine(dbA), engine(dbB)
 	jsonReq(t, a, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	login := func(r *gin.Engine, password string) int {
 		w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{"username": "alice", "password": password})
@@ -389,7 +389,7 @@ func TestLogin_ThrottleSharedByReplicas(t *testing.T) {
 		}
 		return w.Code
 	}
-	if got := login(b, "hunter2"); got != http.StatusOK {
+	if got := login(b, "correct-horse"); got != http.StatusOK {
 		t.Fatalf("sign-in = %d, want 200", got)
 	}
 	for i := range loginRateMaxFailures {
@@ -398,7 +398,7 @@ func TestLogin_ThrottleSharedByReplicas(t *testing.T) {
 		}
 	}
 	for _, r := range []*gin.Engine{a, b} {
-		if got := login(r, "hunter2"); got != http.StatusTooManyRequests {
+		if got := login(r, "correct-horse"); got != http.StatusTooManyRequests {
 			t.Errorf("sign-in over the budget = %d, want 429", got)
 		}
 	}

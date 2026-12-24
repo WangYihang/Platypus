@@ -120,7 +120,7 @@ func TestBootstrap_CreatesFirstAdmin(t *testing.T) {
 func TestBootstrap_RejectsWrongSecret(t *testing.T) {
 	r, _ := authTestSetup(t)
 	w := jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": "nope", "username": "root", "password": "pw",
+		"secret": "nope", "username": "root", "password": "correct-horse",
 	})
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
@@ -130,10 +130,10 @@ func TestBootstrap_RejectsWrongSecret(t *testing.T) {
 func TestBootstrap_RejectsSecondCall(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "root", "password": "pw",
+		"secret": bootstrapSecret, "username": "root", "password": "correct-horse",
 	})
 	w := jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "root2", "password": "pw2",
+		"secret": bootstrapSecret, "username": "root2", "password": "correct-horse",
 	})
 	if w.Code != http.StatusConflict {
 		t.Fatalf("status=%d body=%s", w.Code, w.Body.String())
@@ -143,10 +143,10 @@ func TestBootstrap_RejectsSecondCall(t *testing.T) {
 func TestLogin_Success(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2",
+		"username": "alice", "password": "correct-horse",
 	})
 	if w.Code != http.StatusOK {
 		t.Fatalf("login status=%d body=%s", w.Code, w.Body.String())
@@ -164,7 +164,7 @@ func TestLogin_Success(t *testing.T) {
 func TestLogin_WrongPassword(t *testing.T) {
 	r, _ := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
 		"username": "alice", "password": "wrong",
@@ -197,10 +197,10 @@ func TestRefresh_DeprecationGone(t *testing.T) {
 func TestLogout_RevokesSession(t *testing.T) {
 	r, db := authTestSetup(t)
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	w := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2",
+		"username": "alice", "password": "correct-horse",
 	})
 	var login loginBody
 	_ = json.NewDecoder(w.Body).Decode(&login)
@@ -236,16 +236,16 @@ func TestListSessions_OnlyOwnSessions(t *testing.T) {
 	// Create two users via bootstrap+login dance: one alice, plus a
 	// second login from alice's account (simulating another device).
 	jsonReq(t, r, "POST", "/api/v1/auth/bootstrap", map[string]string{
-		"secret": bootstrapSecret, "username": "alice", "password": "hunter2",
+		"secret": bootstrapSecret, "username": "alice", "password": "correct-horse",
 	})
 	first := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2",
+		"username": "alice", "password": "correct-horse",
 	})
 	var firstBody loginBody
 	_ = json.NewDecoder(first.Body).Decode(&firstBody)
 
 	second := jsonReq(t, r, "POST", "/api/v1/auth/login", map[string]string{
-		"username": "alice", "password": "hunter2",
+		"username": "alice", "password": "correct-horse",
 	})
 	var secondBody loginBody
 	_ = json.NewDecoder(second.Body).Decode(&secondBody)
