@@ -17,6 +17,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/releases"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -109,19 +111,22 @@ func TestUpgradeCheck(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	identity(cfg, &before)
-	identity(cfg, &same)
 	other := &config.Options{DataDir: t.TempDir()}
 	otherDB, err := storage.Open(other.DBPath())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = otherDB.Close() }()
-	if _, err := otherDB.ExecContext(t.Context(), `UPDATE schema_migrations SET applied_at = applied_at + 60`); err != nil {
-		t.Fatal(err)
+	t.Setenv(cryptobox.EnvVar, strings.Repeat("ab", 32))
+	for _, db := range []*storage.DB{db, otherDB} {
+		if _, err := linkkey.New(db).Ensure(t.Context()); err != nil {
+			t.Fatal(err)
+		}
 	}
+	identity(cfg, &before)
+	identity(cfg, &same)
 	identity(other, &fresh)
-	if before.String() != same.String() || before.String() == fresh.String() || !strings.HasSuffix(before.String(), "Z 0\n") {
+	if before.String() != same.String() || before.String() == fresh.String() || !strings.HasSuffix(before.String(), " 0\n") {
 		t.Errorf("identity %q, again %q, of another server %q", &before, &same, &fresh)
 	}
 	version.Version = "main-9daf17f9"

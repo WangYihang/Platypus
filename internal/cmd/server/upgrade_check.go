@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core/artifact"
+	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/releases"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -24,7 +25,7 @@ import (
 type upgradeCheckCmd struct {
 	To       string `arg:"" optional:"" placeholder:"VERSION" help:"The new version, as v2.1.0; the newest one without it."`
 	Save     string `name:"save" placeholder:"PATH" help:"Also download the program of that version, checked, to this file."`
-	Identity bool   `name:"identity" help:"Only print when this server was set up, which never changes, and its number of hosts."`
+	Identity bool   `name:"identity" help:"Only print the key that agents know this server by, and its number of hosts."`
 }
 
 func runUpgradeCheck(cfg *config.Options, cmd upgradeCheckCmd) int {
@@ -91,12 +92,12 @@ func printIdentity(ctx context.Context, cfg *config.Options, out io.Writer) erro
 	if err != nil {
 		return err
 	}
-	at, errAt := db.InstalledAt(ctx)
+	key, errKey := linkkey.New(db).Primary(ctx)
 	hosts, errHosts := db.CountHosts(ctx)
-	if err := errors.Join(errAt, errHosts, db.Close()); err != nil {
+	if err := errors.Join(errKey, errHosts, db.Close()); err != nil {
 		return err
 	}
-	_, err = fmt.Fprintln(out, at.UTC().Format(time.RFC3339), hosts)
+	_, err = fmt.Fprintln(out, key.Encoded(), hosts)
 	return err
 }
 

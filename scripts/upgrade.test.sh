@@ -26,7 +26,7 @@ case "$*" in
   "inspect -f {{.State"*) echo "${STATE:-restarting 3}" ;;
   *"upgrade-check --help") ;;
   *"upgrade-check --identity")
-    case "${EMPTY:-} $version" in "1 v2"*) echo 2026-02-02T00:00:00Z 0 ;; *) echo 2026-01-01T00:00:00Z 3 ;; esac ;;
+    case "${EMPTY:-} $version" in "1 v2"*) echo pk2 0 ;; *) echo pk1 3 ;; esac ;;
   *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
   *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data ;;
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;

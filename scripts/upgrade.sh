@@ -156,13 +156,13 @@ ask() {
   case "$answer" in y | Y | yes) ;; *) die "stopped; nothing was changed" ;; esac
 }
 
-# When it was set up, and its number of hosts.
+# The key that agents know the server by, which is in the database, and the number of hosts.
 identity() { "${KIND}_server" upgrade-check --identity; }
 # Running is not enough: with an empty database a server runs too.
 same_server() { NOW=$(identity) && [ "${NOW% *}" = "${WAS% *}" ]; }
 runs_again() {
-  same_server || die "$(value from) runs again, but not with the data of before, which should be set up at ${WAS% *}${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"
-  die "$(value to) $1. $(value from) runs again, $2. It is the same server, set up at ${NOW% *}, hosts: ${NOW#* }"
+  same_server || die "$(value from) runs again, but not with the data of before, as its link key is another one${BACKUP:+; the backup is $BACKUP}. $GUIDE#when-an-upgrade-fails"
+  die "$(value to) $1. $(value from) runs again, $2. It is the same server for its agents; hosts: ${NOW#* }"
 }
 
 not_ready() {
@@ -217,8 +217,8 @@ main() {
   "${KIND}_server" upgrade-check --help >/dev/null 2>&1 \
     || die "$("${KIND}_server" --version) is too old for this script. Upgrade it by hand once: $GUIDE"
   "${KIND}_check"
-  WAS=$(identity) || die "cannot read the database"
-  say "Set up        ${WAS% *}, hosts: ${WAS#* }"
+  WAS=$(identity) || die "cannot read the link key of the server; nothing was changed"
+  say "Hosts         ${WAS#* }"
   if [ "$(value back)" != dump ]; then
     BACKUP="$PWD/platypus-$(value from)-$(date +%Y%m%d-%H%M%S).tar.gz"
     say "Backup        $BACKUP, up to $(value need_mb) MB, not encrypted"
@@ -242,7 +242,7 @@ main() {
   "${KIND}_start" || not_ready
   same_server || go_back "runs without the data of before"
 
-  step "$("${KIND}_server" --version) runs. It is the same server, set up at ${NOW% *}, hosts: ${NOW#* }"
+  step "$("${KIND}_server" --version) runs. It is the same server for its agents; hosts: ${NOW#* }"
   [ -z "${BACKUP:-}" ] || say "Delete the backup when everything works; it is not encrypted: $BACKUP"
   say "Next, upgrade the agents: $GUIDE#upgrading-agents"
 }

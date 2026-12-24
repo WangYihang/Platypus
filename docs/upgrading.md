@@ -55,7 +55,7 @@ going back would lose data, where the backup goes. The second one asks, and then
    machine ([what that means](backup.md#make-a-backup)). Delete it when everything
    works;
 3. starts the new version, and waits until its migrations are done. Then it checks that this is
-   the same server, by the time it was set up, and not one with an empty database;
+   the same server, by the [key that agents know it by](agent-link.md), and not one with an empty database;
 4. **goes back by itself if the new version does not start, or has not the data of before.** If that one has
    changed the database so that the old version cannot use it, the script restores the
    backup. What the server stored in the minutes since then is lost, and the script says so.
