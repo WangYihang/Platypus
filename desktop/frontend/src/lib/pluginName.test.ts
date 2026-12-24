@@ -9,11 +9,11 @@ const MANIFESTS = import.meta.glob("../../../../plugins/system/*/plugin.yaml", {
 
 afterEach(() => setLanguage("en-US"));
 
-it("names every plugin that comes with the server in Chinese, and leaves others", async () => {
+it("names every plugin that comes with the server in both languages, and leaves others", async () => {
     await loadTexts("plugins");
     const own = { id: "com.example.sys-databases-linux", name: "Databases" };
     const ours = { id: "com.platypus.sys-databases-linux", name: "Databases (PostgreSQL, MySQL, Redis)" };
-    expect(pluginName(ours)).toBe(ours.name);
+    expect(pluginName(ours)).toBe("Databases");
     await setLanguage("zh-CN");
     expect(pluginName(ours)).toBe("数据库");
     expect(pluginName(own)).toBe("Databases");

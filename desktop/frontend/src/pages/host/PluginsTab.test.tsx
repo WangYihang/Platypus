@@ -442,8 +442,8 @@ describe("<PluginsTab>", () => {
         await waitFor(() => screen.getByRole("heading", { name: /available/i }));
 
         // sys-info is installed → only in Installed section, not Available.
-        expect(screen.getByText(/Process list \(linux\)/)).toBeInTheDocument();
-        expect(screen.getByText(/Disk usage \(linux\)/)).toBeInTheDocument();
+        expect(screen.getByText("Process list")).toBeInTheDocument();
+        expect(screen.getByText("Disk usage")).toBeInTheDocument();
 
         // Each Available row has an Install button.
         const installButtons = screen.getAllByRole("button", { name: /^install$/i });
@@ -483,12 +483,12 @@ describe("<PluginsTab>", () => {
         ]);
 
         renderTab(true, "linux");
-        await waitFor(() => screen.getByText(/Process list \(linux\)/));
+        await waitFor(() => screen.getByText("Process list"));
 
         // darwin variant must be hidden on a linux host.
-        expect(screen.queryByText(/Process list \(darwin\)/)).toBeNull();
+        expect(screen.queryByText("com.platypus.sys-procs-darwin")).toBeNull();
         // No-os_targets entry shows up.
-        expect(screen.getByText(/System Info \(multi\)/)).toBeInTheDocument();
+        expect(screen.getByText("System information")).toBeInTheDocument();
     });
 
     it("clicking Install on an Available row calls installFromSystem", async () => {
@@ -528,7 +528,7 @@ describe("<PluginsTab>", () => {
 
         const user = userEvent.setup();
         renderTab();
-        await waitFor(() => screen.getByText(/Process list \(linux\)/));
+        await waitFor(() => screen.getByText("Process list"));
 
         await user.click(screen.getByRole("button", { name: /^install$/i }));
 
@@ -661,7 +661,7 @@ describe("<PluginsTab>", () => {
         ]);
 
         renderTab();
-        await waitFor(() => screen.getByText(/System Info/));
+        await waitFor(() => screen.getByText("System information"));
 
         expect(screen.queryByRole("heading", { name: /available/i })).toBeNull();
     });

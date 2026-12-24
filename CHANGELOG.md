@@ -77,10 +77,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.2.0)
 
-- (ui) In Chinese, the plugins that come with the server have Chinese names, and a host
-  report says in Chinese why a collection is incomplete, for the reasons that the server
-  and its plugins write themselves. AlmaLinux, CentOS, openSUSE and others are written
-  as their makers do. A change of a plugin's permissions says that they are saved.
+- (ui) The plugins that come with the server have short names, in English and in Chinese.
+  In Chinese, a host report also says why a collection is incomplete in Chinese, for the
+  reasons that the server and its plugins write themselves. AlmaLinux, CentOS, openSUSE and
+  others are written as their makers do, in notifications too. A change of a plugin's
+  permissions says that they are saved.
 - (server) What a call does on an agent, and the approval, rejection, archiving, restoring and
   replacement of a host, ask for the sign-in and the right again right before they happen, as
   writes to the database do since v2.1.0. A stopping server waits up to 2 seconds for the work

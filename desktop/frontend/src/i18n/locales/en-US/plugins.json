@@ -357,7 +357,7 @@
         "sys-hardware": "Hardware",
         "sys-home-proof": "Home proof",
         "sys-info": "System information",
-        "sys-journald": "journald",
+        "sys-journald": "systemd journal",
         "sys-log": "System logs",
         "sys-logins": "Logins",
         "sys-mounts": "Mounts",
