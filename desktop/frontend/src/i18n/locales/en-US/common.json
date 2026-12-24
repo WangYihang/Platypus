@@ -539,6 +539,7 @@
         "conflictWith": "Conflict: {{why}}.",
         "conflict": "Conflict: this resource was changed by someone else. Refresh and retry.",
         "tooMany": "Too many requests — slow down and try again in a moment.",
+        "tooManyWait": "Too many requests. Try again in {{wait}}.",
         "server": "Server error ({{status}}) — try again in a moment.",
         "request": "Request failed ({{status}}). Try again.",
         "forbiddenFor": "Your role lacks the {{permission}} permission. Ask an admin for access.",
