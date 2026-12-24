@@ -1,0 +1,51 @@
+---
+// The gold or silver plate that a logo of a sponsor stands on. What moves is
+// moved by transform and opacity only, and stands still when the plates are off
+// the screen (src/lib/still.ts) or the visitor wants less motion.
+import Emblem from "./Emblem.astro";
+
+interface Props { metal: "gold" | "silver"; light?: boolean | undefined; free?: boolean }
+const { metal, light, free } = Astro.props;
+---
+<span class:list={["plate", metal, { light, free }]}>
+  <span class="frame"></span>
+  <span class="face"><slot /></span>
+  <span class="emblem"><Emblem metal={metal} /></span>
+</span>
+<style>
+  .plate { --radius: 14px; --edge: 2px; position: relative; display: block; height: var(--height, 152px); border-radius: var(--radius); transition: transform 0.25s ease-out; z-index: 0; }
+  .gold { --glow: rgb(233 176 48 / 60%); --turn: 5s; --sheen: 6s; --shine: rgb(255 240 190 / 34%); --ground: radial-gradient(120% 140% at 20% 0%, #3a2b0a 0%, #1b1508 45%, #0f0d08 100%);
+    --metal: conic-gradient(#7d5a12, #d4af37 12%, #8f6a18 26%, #e6c455 40%, #8f6a18 54%, #d4af37 66%, #fff2bd 78%, #ffffff 82%, #ffe28a 86%, #7d5a12); }
+  .silver { --radius: 12px; --edge: 1.5px; --glow: rgb(170 190 215 / 34%); --turn: 11s; --sheen: 9s; --shine: rgb(255 255 255 / 24%); --ground: radial-gradient(120% 140% at 20% 0%, #2b3038 0%, #16181c 50%, #0e0f11 100%);
+    --metal: conic-gradient(#6c7683, #c3c8d0 14%, #7b8592 30%, #d5dae2 45%, #7b8592 60%, #c3c8d0 72%, #ffffff 82%, #6c7683); height: var(--height, 96px); }
+  /* The light behind it. */
+  .plate::before { content: ""; position: absolute; z-index: -1; inset: 2px; border-radius: inherit; box-shadow: 0 0 34px 2px var(--glow), 0 0 10px 0 var(--glow); animation: breathe 5s ease-in-out infinite alternate; }
+  .silver::before { box-shadow: 0 0 22px 0 var(--glow); }
+  .frame, .face { position: absolute; border-radius: var(--radius); overflow: hidden; }
+  .frame { inset: 0; }
+  .frame::before { content: ""; position: absolute; left: 50%; top: 50%; width: 125%; aspect-ratio: 1; background: var(--metal); transform: translate(-50%, -50%) rotate(0turn); animation: turn var(--turn) linear infinite; }
+  .face { inset: var(--edge); border-radius: calc(var(--radius) - var(--edge)); display: grid; place-items: center; place-content: center; padding: 12px 20px; background: var(--ground); box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), inset 0 0 24px rgb(0 0 0 / 45%); }
+  .light .face { background: #f5f5f5; box-shadow: none; }
+  .face::after { content: ""; position: absolute; inset: -20% auto -20% 0; width: 45%; background: linear-gradient(100deg, transparent, var(--shine) 45%, var(--shine) 55%, transparent); transform: translateX(-130%) skewX(-18deg); animation: sheen var(--sheen) ease-in-out infinite; pointer-events: none; }
+  /* A place that is still free has a dashed line inside the frame. */
+  .free .face::before { content: ""; position: absolute; inset: 5px; border: 1px dashed color-mix(in srgb, var(--color-gold) 45%, transparent); border-radius: calc(var(--radius) - 6px); }
+  .silver.free .face::before { border-color: color-mix(in srgb, var(--color-silver) 40%, transparent); }
+  .emblem { position: absolute; top: -21px; right: -15px; width: 46px; transform: rotate(18deg); filter: drop-shadow(0 3px 5px rgb(0 0 0 / 60%)); }
+  .silver .emblem { top: -10px; right: -8px; width: 24px; transform: rotate(12deg); }
+  :global(a:hover) > .plate { transform: translateY(-2px) scale(1.015); }
+  :global(a:hover) > .plate::before { opacity: 1; animation: none; }
+  :global([data-still]) .plate::before, :global([data-still]) .frame::before, :global([data-still]) .face::after { animation-play-state: paused; }
+  /* No further out than the margin of the page. */
+  @media (max-width: 640px) { .gold .emblem { right: -7px; } .silver .emblem { right: -5px; } }
+  @keyframes turn { to { transform: translate(-50%, -50%) rotate(1turn); } }
+  @keyframes sheen { 0%, 60% { transform: translateX(-130%) skewX(-18deg); } 90%, 100% { transform: translateX(320%) skewX(-18deg); } }
+  @keyframes breathe { from { opacity: 0.55; } to { opacity: 0.95; } }
+  @media (prefers-reduced-motion: reduce) {
+    .plate { transition: none; }
+    .plate::before, .frame::before, .face::after { animation: none; }
+    /* The bright part of the frame is at the upper left, and the sheen stays where it falls. */
+    .frame::before { transform: translate(-50%, -50%) rotate(20deg); }
+    .face::after { transform: translateX(35%) skewX(-18deg); opacity: 0.6; }
+    :global(a:hover) > .plate { transform: none; }
+  }
+</style>

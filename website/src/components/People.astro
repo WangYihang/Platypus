@@ -6,14 +6,14 @@
 import type { Shown } from "../lib/sponsors.ts";
 import { initial } from "../lib/util.ts";
 
-interface Props { people: Shown[]; rel?: string; /** The empty place at the end, for the reader. */ free?: { href: string; name: string; note?: string | undefined } }
+interface Props { people: Shown[]; rel?: string; /** The empty place at the end, for the reader. */ free?: { href: string; name: string; note?: string | undefined; ring?: boolean } }
 const { people, rel, free } = Astro.props;
 ---
 <ul>
   {people.map((p) => {
     const Tag = p.link ? "a" : "div";
     return <li><Tag class="person" href={p.link ?? undefined} rel={p.link ? rel : undefined}>
-      <span class:list={["picture", { light: p.picture?.light }]}>
+      <span class:list={["picture", { light: p.picture?.light, ring: p.ring }]}>
         {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : p.icon ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>
           : <span aria-hidden="true">{initial(p.name)}</span>}
       </span>
@@ -21,7 +21,7 @@ const { people, rel, free } = Astro.props;
     </Tag></li>;
   })}
   {free && <li><a class="person" href={free.href} title={free.name}>
-    <span class="picture free"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
+    <span class:list={["picture", "free", { ring: free.ring }]}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
     <span class="name">{free.name}{free.note && <span class="below">{free.note}</span>}</span>
   </a></li>}
 </ul>
@@ -35,6 +35,15 @@ const { people, rel, free } = Astro.props;
   .free { background: none; border: 1px dashed var(--color-text-secondary); }
   a:hover .free { color: var(--color-text-primary); border-color: currentColor; }
   .light { background: #f5f5f5; }
-  img { width: 100%; height: 100%; object-fit: contain; }
+  /* People who give 5 USD a month: a bronze ring, which lights up under the pointer. */
+  .ring { position: relative; background: none; border: 0; transition: box-shadow 0.25s; }
+  .ring::before { content: ""; position: absolute; inset: 0; background: conic-gradient(#7a4520, #d08a4f 15%, #8c5228 32%, #f0b98a 50%, #8c5228 66%, #ffd9b8 82%, #7a4520); transition: transform 0.9s ease-out; }
+  .ring > * { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--color-surface); }
+  .ring.light > * { background: #f5f5f5; }
+  .ring > svg { padding: 12px; color: #f0b98a; }
+  a:hover .ring { box-shadow: 0 0 16px 1px rgb(224 142 78 / 65%); }
+  a:hover .ring::before { transform: rotate(1turn); }
+  @media (prefers-reduced-motion: reduce) { .ring, .ring::before { transition: none; } a:hover .ring::before { transform: none; } }
+  .picture:not(.ring) img { width: 100%; height: 100%; object-fit: contain; }
   @media (max-width: 480px) { ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } .person { gap: 10px; font-size: 13px; } }
 </style>

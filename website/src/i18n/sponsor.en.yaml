@@ -22,9 +22,9 @@ sponsors:
 levels:
   h: What is shown
   items:
-    - { h: 100 USD a month, p: "A large logo with a gold frame and a crown on the first page and here, before all others." }
-    - { h: 25 USD a month, p: "A medium logo with a silver frame on the first page and here." }
-    - { h: 5 USD a month, p: "Name and small picture on the first page and here." }
+    - { h: 100 USD a month, p: "A large logo on the first page and here, before all others, in a gold frame that light runs around, with a gold crown." }
+    - { h: 25 USD a month, p: "A medium logo on the first page and here, in a shining silver frame, with a silver diamond." }
+    - { h: 5 USD a month, p: "Name and small picture on the first page and here, with a bronze ring." }
     - { h: Less than 5 USD a month, p: "Name and small picture on the first page and here, without a link." }
   rules:
     - "Names, pictures and logos come from the profile on Open Collective. On the first three levels they link to the website that is given there."
