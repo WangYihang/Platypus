@@ -25,6 +25,7 @@ var hostNeighbours = &auditKind{
 // Why a host cannot be asked by its agent alone.
 var (
 	ErrLinuxOnly         = errors.New("this is collected on Linux only")
+	ErrNotOnWindows      = errors.New("no files are watched on Windows")
 	ErrNeedsAgentUpgrade = errors.New("the agent is too old to collect this; upgrade the agent")
 )
 

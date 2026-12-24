@@ -24,7 +24,8 @@ const (
 	fileScanPages      = 200
 )
 
-var fileIntegrityPlugins = map[string]string{"": FilesPluginID}
+// On Windows nothing is watched: every path begins with /.
+var fileIntegrityPlugins = map[string]string{"": FilesPluginID, "windows": ""}
 
 func fileIntegritySpec() KindSpec {
 	return KindSpec{
@@ -66,6 +67,10 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 	if host == nil || host.AgentID == "" {
 		return nil, ErrNoAgent
 	}
+	plugin := pluginForOS(fileIntegrityPlugins, host.OS)
+	if plugin == "" {
+		return nil, ErrNotOnWindows
+	}
 	key, err := fileintegrity.NewKey()
 	if err != nil {
 		return nil, fmt.Errorf("the key of the server: %w", err)
@@ -92,7 +97,7 @@ func collectFiles(ctx context.Context, svc *core.AgentLinkService, db *storage.D
 		return nil, err
 	}
 	s.Entries = fileintegrity.Entries(watch)
-	if err := s.look(pluginForOS(fileIntegrityPlugins, host.OS)); err != nil {
+	if err := s.look(plugin); err != nil {
 		return nil, err
 	}
 	if err := s.readContents(ctx); err != nil {
