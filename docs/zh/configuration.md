@@ -121,7 +121,7 @@ plugin-index: https://plugins.example.com/index.json
 | `--objects-s3-access-key-id-file` | `PLATYPUS_OBJECTS_S3_ACCESS_KEY_ID_FILE` |  | 从这个文件读取 --objects-s3-access-key-id（去掉末尾的换行）。不能和 --objects-s3-access-key-id 同时设置。 |
 | `--objects-s3-secret-access-key` | `PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY` |  | **机密信息** 固定的 secret access key，要和 --objects-s3-access-key-id 一起设置。 |
 | `--objects-s3-secret-access-key-file` | `PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY_FILE` |  | 从这个文件读取 --objects-s3-secret-access-key（去掉末尾的换行）。不能和 --objects-s3-secret-access-key 同时设置。 |
-| `--objects-presign-ttl` | `PLATYPUS_OBJECTS_PRESIGN_TTL` | `0s` | 使用 --objects-backend s3 时，录像的“下载”按钮通过存储桶的预签名 URL 下载，URL 的有效期就是这个值（GET /api/v1/projects/:pid/recordings/:id/download_url），所以数据不经过服务端。浏览器必须能访问存储桶的地址。0（默认）表示所有下载都经过服务端。最长 168h。 |
+| `--objects-presign-ttl` | `PLATYPUS_OBJECTS_PRESIGN_TTL` | `0s` | 使用 --objects-backend s3 时，下载含输入内容的录像时，通过存储桶的预签名 URL 下载，URL 的有效期就是这个值（GET /api/v1/projects/:pid/recordings/:id/download_url），所以数据不经过服务端。浏览器必须能访问存储桶的地址。不含输入内容的下载总是经过服务端；设为 0（默认）时，所有下载都经过服务端。最长 168h。 |
 | `--cluster` | `PLATYPUS_CLUSTER` |  | 作为多副本部署中的一个副本运行：agent 可以连接任何一个副本，发给某个 agent 的请求会转发到它所连接的副本，吊销和实时事件会传到所有副本，后台任务由选举出来的一个副本执行。需要 --database-url postgres://... 和 --objects-backend s3（否则服务端拒绝启动），以及 --replica-secret。见 docs/design/multi-replica.md。 |
 | `--replica-id` | `PLATYPUS_REPLICA_ID` |  | 这个副本的 ID，在整个部署里不能重复，重启后也不能变（例如 StatefulSet 的 pod 名称）。留空：主机名。 |
 | `--replica-listen` | `PLATYPUS_REPLICA_LISTEN` | `0.0.0.0:9444` | 使用 --cluster 时，副本之间的通道监听的地址。其他副本通过它访问连接在这个副本上的 agent。默认监听所有网卡：请让它监听只有其他副本能访问的内网地址（例如 10.0.3.7:9444），绝不要在公网上监听（这个通道的认证和加密只靠 --replica-secret）。 |

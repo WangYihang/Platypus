@@ -25,7 +25,7 @@ var Levels = []Level{
 
 // OneByOne are the permissions that no level gives: they run something,
 // open a way in, or show secrets.
-var OneByOne = []Action{HostsExec, RPCInvoke, TunnelsOpen, InventorySecrets, InventoryHistory, ProjectsSecrets, ProjectsPKI}
+var OneByOne = []Action{HostsExec, RPCInvoke, TunnelsOpen, InventorySecrets, InventoryHistory, RecordingsReadInput, ProjectsSecrets, ProjectsPKI}
 
 // Unused permissions are still in the database and in older roles, but
 // nothing asks for them.

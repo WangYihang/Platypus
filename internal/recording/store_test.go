@@ -60,7 +60,7 @@ func testStoreLifecycle(t *testing.T, store objstore.Store) {
 	if err != nil || info.Size != rec.SizeBytes {
 		t.Fatalf("stored cast = %+v, %v; row size %d", info, err, rec.SizeBytes)
 	}
-	r, _, err := m.Open(ctx, rec)
+	r, err := m.Open(ctx, rec)
 	if err != nil {
 		t.Fatal(err)
 	}

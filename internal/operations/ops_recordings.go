@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -104,26 +106,22 @@ type RecordingPage struct {
 	RetentionDays int `json:"retention_days"`
 }
 
-// RecordingCast is an authorized handle on a finished recording's
-// cast in the object store.
+// RecordingCast is a finished recording without what was typed. The caller
+// closes Body.
 type RecordingCast struct {
-	Recording *storage.TerminalRecording
-	// Info is the stored object's size and modification time.
-	Info  objstore.Info
-	store objstore.Store
-	key   string
+	Filename string
+	Body     io.ReadCloser
 }
 
-// Filename is the name the cast downloads as.
-func (r *RecordingCast) Filename() string { return castFilename(r.Recording) }
-
-// Reader returns a seekable reader of the cast; each read is one
-// (ranged) read of the store.
-func (r *RecordingCast) Reader(ctx context.Context) *objstore.ReadSeeker {
-	return objstore.NewReadSeeker(ctx, r.store, r.key, r.Info.Size)
+// RecordingCastWithInput is the complete file of a finished recording. The
+// caller closes Body.
+type RecordingCastWithInput struct {
+	Filename string
+	ModTime  time.Time
+	Body     *objstore.ReadSeeker
 }
 
-// RecordingURL is a presigned download URL of a recording's cast.
+// RecordingURL is a presigned URL of the complete file of a recording.
 type RecordingURL struct {
 	URL       string    `json:"url"`
 	ExpiresAt time.Time `json:"expires_at"`
@@ -143,8 +141,13 @@ func (s *Service) registerRecordings() {
 	s.OpenRecordingCast = define(s, Spec{
 		Name: "open_recording_cast", Action: authz.RecordingsRead,
 	}, s.openRecordingCast)
+	s.OpenRecordingCastWithInput = define(s, Spec{
+		Name: "open_recording_cast_with_input", Action: authz.RecordingsRead,
+		Audit: recordingAudit("recording.input_read"),
+	}, s.openRecordingCastWithInput)
 	s.RecordingDownloadURL = define(s, Spec{
 		Name: "recording_download_url", Action: authz.RecordingsRead,
+		Audit: recordingAudit("recording.input_read"),
 	}, s.recordingDownloadURL)
 	s.UpdateRecording = define(s, Spec{
 		Name: "update_recording", Action: authz.RecordingsManage, SideEffect: Destructive,
@@ -204,61 +207,75 @@ func (s *Service) getRecording(ctx context.Context, c *Call, _ *RecordingRequest
 	return &v, nil
 }
 
-// finishedCast resolves the stored object of a finished recording.
-func (s *Service) finishedCast(ctx context.Context, rec *storage.TerminalRecording) (*RecordingCast, error) {
-	key, err := s.recordings.Key(rec)
-	var info objstore.Info
-	if err == nil {
-		info, err = s.recordings.Store().Stat(ctx, key)
-	}
+// castError is the answer when a cast cannot be read.
+func castError(err error) error {
 	if errors.Is(err, objstore.ErrNotExist) {
-		return nil, Errorf(apierror.CodeGone, "recording file removed")
+		return Errorf(apierror.CodeGone, "recording file removed")
 	}
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
-	}
-	return &RecordingCast{Recording: rec, Info: info, store: s.recordings.Store(), key: key}, nil
+	return &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
 }
 
-// notInProgress refuses a recording still being written.
-func notInProgress(rec *storage.TerminalRecording) error {
+// readable refuses a recording still being written, and all without a store.
+func (s *Service) readable(rec *storage.TerminalRecording) error {
 	if rec.Status == storage.RecordingStatusRecording {
 		return Errorf(apierror.CodeConflict, "recording still in progress")
+	}
+	if s.recordings == nil {
+		return Errorf(apierror.CodeNotConfigured, "recording disabled")
 	}
 	return nil
 }
 
 func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingCast, error) {
 	rec := recordingOf(c)
-	if err := notInProgress(rec); err != nil {
+	if err := s.readable(rec); err != nil {
 		return nil, err
 	}
-	if s.recordings == nil {
-		return nil, Errorf(apierror.CodeNotConfigured, "recording disabled")
+	body, err := s.recordings.Open(ctx, rec)
+	if err != nil {
+		return nil, castError(err)
 	}
-	return s.finishedCast(ctx, rec)
+	return &RecordingCast{Filename: castFilename(rec), Body: body}, nil
+}
+
+// recordingWithInput is the call's recording for who may also read what was
+// typed: that takes RecordingsReadInput beside the operation's own permission.
+func (s *Service) recordingWithInput(ctx context.Context, c *Call) (*storage.TerminalRecording, error) {
+	rec := recordingOf(c)
+	c.setTarget("recording", rec.ID, "")
+	if err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
+		return nil, refuse(fromAuthz(err))
+	}
+	return rec, s.readable(rec)
+}
+
+func (s *Service) openRecordingCastWithInput(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingCastWithInput, error) {
+	rec, err := s.recordingWithInput(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	body, info, err := s.recordings.OpenWithInput(ctx, rec)
+	if err != nil {
+		return nil, castError(err)
+	}
+	return &RecordingCastWithInput{Filename: castFilename(rec), ModTime: info.ModTime, Body: body}, nil
 }
 
 func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingURL, error) {
-	rec := recordingOf(c)
-	if err := notInProgress(rec); err != nil {
+	rec, err := s.recordingWithInput(ctx, c)
+	if err != nil {
 		return nil, err
 	}
-	var p objstore.Presigner
-	if s.recordings != nil {
-		p, _ = s.recordings.Store().(objstore.Presigner)
+	u, err := "", recording.ErrNoLinks
+	if s.presignTTL > 0 {
+		u, err = s.recordings.LinkWithInput(ctx, rec, s.presignTTL, castFilename(rec))
 	}
-	if s.presignTTL <= 0 || p == nil {
+	if errors.Is(err, recording.ErrNoLinks) {
+		c.skipAudit() // nobody saw anything
 		return nil, Errorf(apierror.CodeNotFound, "presigned downloads are off on this server")
 	}
-	cast, err := s.finishedCast(ctx, rec)
 	if err != nil {
-		return nil, err
-	}
-	u, err := p.PresignGet(ctx, cast.key, s.presignTTL, cast.Filename())
-	if err != nil {
-		log.L.Warn("recording_presign_failed", "id", rec.ID, "error", err.Error())
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "presign recording", Err: err}
+		return nil, castError(err)
 	}
 	return &RecordingURL{URL: u, ExpiresAt: time.Now().Add(s.presignTTL).UTC()}, nil
 }

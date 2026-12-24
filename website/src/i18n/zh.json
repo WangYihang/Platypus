@@ -156,7 +156,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "a7f8a557c24691ac",
+    "hash": "fd8f36c3c32f1700",
     "date": "2026-12-24"
   },
   "docs/zh/database.md": {
@@ -232,8 +232,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
-    "hash": "9561e4d6beab39bc",
-    "date": "2026-12-23"
+    "hash": "3260e87b36722b37",
+    "date": "2026-12-24"
   },
   "docs/zh/observability.md": {
     "hash": "f9bfbe90b3f9387d",
@@ -244,7 +244,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "7bb22ea980a19461",
+    "hash": "43092651adcea951",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -272,7 +272,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
-    "hash": "67eaad34456e7480",
+    "hash": "17abed539c86ae2e",
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {

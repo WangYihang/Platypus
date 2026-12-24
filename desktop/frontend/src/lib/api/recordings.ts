@@ -51,13 +51,14 @@ export async function getRecording(pid: string, id: string): Promise<TerminalRec
 
 // asciinema-player's fetch loader can't carry a Bearer header, so we
 // pull the .cast bytes via authFetch and hand the player a blob URL.
-export async function fetchRecordingCastBlob(pid: string, id: string): Promise<Blob> {
-    const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/cast`);
+// withInput: also what was typed, which takes recordings:read-input.
+export async function fetchRecordingCastBlob(pid: string, id: string, withInput = false): Promise<Blob> {
+    const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/${withInput ? "cast_with_input" : "cast"}`);
     return r.blob();
 }
 
-// A presigned object-store URL for downloading the cast straight from
-// the bucket, or null when the server streams downloads itself
+// A presigned object-store URL for downloading the cast with what was typed
+// straight from the bucket, or null when the server streams downloads itself
 // (--objects-presign-ttl off, or a local object store).
 export async function getRecordingDownloadURL(pid: string, id: string): Promise<string | null> {
     try {

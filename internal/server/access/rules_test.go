@@ -425,6 +425,8 @@ recordings:read
 	GET /api/v1/projects/:pid/recordings
 	GET /api/v1/projects/:pid/recordings/:id
 	GET /api/v1/projects/:pid/recordings/:id/cast
+recordings:read recordings:read-input
+	GET /api/v1/projects/:pid/recordings/:id/cast_with_input
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
 	GET /api/v1/projects/:pid/hosts/:hid/listeners

@@ -30986,8 +30986,62 @@ paths:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}/cast:
     get:
-      description: An asciinema v2 file. Takes a Range header. Needs recordings:read.
+      description: |-
+        An asciinema v2 file with what the terminal showed. What was typed is not in it:
+        see cast_with_input. Always the whole file, a Range header changes nothing.
+        Needs recordings:read.
       operationId: open_recording_cast
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/x-asciicast
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Download a recording
+      tags:
+      - recordings
+  /api/v1/projects/{pid}/recordings/{id}/cast_with_input:
+    get:
+      description: |-
+        The complete asciinema v2 file, with input events ("i"). They can hold passwords
+        that the terminal did not show. Takes a Range header. Each call is in the activity
+        log. Needs recordings:read and recordings:read-input.
+      operationId: open_recording_cast_with_input
       parameters:
       - description: Project ID
         in: path
@@ -31012,7 +31066,7 @@ paths:
           schema:
             type: file
         "403":
-          description: missing recordings:read
+          description: missing recordings:read or recordings:read-input
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -31037,14 +31091,16 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: Download a recording
+      summary: Download a recording with what was typed
       tags:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}/download_url:
     get:
       description: |-
-        The link needs no token and expires. It exists only on servers that are
-        set up for it (option objects-presign-ttl). Needs recordings:read.
+        The link is to the complete file, with what was typed. It needs no token and
+        expires. It exists only on servers that are set up for it (option
+        objects-presign-ttl). Each link is in the activity log. Needs recordings:read and
+        recordings:read-input.
       operationId: recording_download_url
       parameters:
       - description: Project ID
@@ -31065,7 +31121,7 @@ paths:
           schema:
             $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RecordingURL'
         "403":
-          description: missing recordings:read
+          description: missing recordings:read or recordings:read-input
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -31079,6 +31135,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "410":
           description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

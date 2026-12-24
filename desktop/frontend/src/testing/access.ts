@@ -32,6 +32,7 @@ const ADMIN: Permission[] = [
     "projects:create",
     "projects:delete",
     "projects:settings",
+    "recordings:read-input",
 ];
 const HELD: Record<string, readonly Permission[]> = { viewer: VIEWER, operator: OPERATOR, admin: ADMIN };
 

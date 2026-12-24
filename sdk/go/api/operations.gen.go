@@ -3374,9 +3374,19 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 }
 
 // OpenRecordingCast: Download a recording
-// An asciinema v2 file. Takes a Range header. Needs recordings:read.
+// An asciinema v2 file with what the terminal showed. What was typed is not in it:
+// see cast_with_input. Always the whole file, a Range header changes nothing.
+// Needs recordings:read.
 func (c *Client) OpenRecordingCast(ctx context.Context, pid string, id string) (*http.Response, error) {
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast"})
+}
+
+// OpenRecordingCastWithInput: Download a recording with what was typed
+// The complete asciinema v2 file, with input events ("i"). They can hold passwords
+// that the terminal did not show. Takes a Range header. Each call is in the activity
+// log. Needs recordings:read and recordings:read-input.
+func (c *Client) OpenRecordingCastWithInput(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast_with_input"})
 }
 
 // OpenTunnel: Open a tunnel

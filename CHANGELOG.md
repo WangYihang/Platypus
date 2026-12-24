@@ -245,6 +245,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
   whole server sends one message instead of one per host, and at most every 30 seconds; with a
   template of your own it is still one per host.
+- (recordings, roles) **Typed input in recordings has a permission of its own**,
+  `recordings:read-input`. Admins of a project have it, and you can give it to other
+  roles and tokens; roles you made do not get it by themselves. Everybody with
+  `recordings:read` plays and downloads what the terminal showed. *Download with input*
+  gives the complete file and leaves `recording.input_read` in the activity log. In the
+  API, `.../cast` is the screen, always as a whole file without ranges, and
+  `.../cast_with_input` the complete file; `.../download_url` links to the complete
+  file and needs the new permission. This covers all recordings, and none is
+  changed. A terminal says that input is recorded. See
+  [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
 
 ### Fixed (v2.1.0)
 

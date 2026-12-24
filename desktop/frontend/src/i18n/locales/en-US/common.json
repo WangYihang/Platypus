@@ -482,6 +482,7 @@
         "plugins:manage": "Install, remove, enable and disable plugins on hosts.",
         "rpc:invoke": "Invoke arbitrary agent RPCs (programmatic interface).",
         "recordings:read": "List terminal recordings, read and download them.",
+        "recordings:read-input": "Read what was typed in recorded sessions, also passwords.",
         "recordings:manage": "Rename and delete terminal recordings.",
         "tunnels:open": "Forward ports through hosts to the targets the project allows.",
         "admin:roles": "Create, edit, and delete RBAC roles.",

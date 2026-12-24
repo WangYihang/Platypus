@@ -219,7 +219,7 @@ permissions stay visible in small print.
 
 - **Ticked one by one**, never part of a level: `hosts:exec`, `rpc:invoke`,
   `tunnels:open`, `inventory:secrets`, `inventory:history`,
-  `projects:secrets`, `projects:pki`; for a global role also the server
+  `recordings:read-input`, `projects:secrets`, `projects:pki`; for a global role also the server
   permissions.
 - A level gives what the caller holds of it; the rest is grey and says why.
 - A choice that is no level shows as **Custom** with its boxes. So every

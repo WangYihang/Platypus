@@ -77,9 +77,11 @@ func TestMigrationHostLifecycle_KeepsAdminGate(t *testing.T) {
 		}
 	}
 	// The builtin admin still holds every permission owner holds, and
-	// the other way round: the admin gate's superset rule is unchanged.
+	// the other way round: the admin gate's superset rule is unchanged. That
+	// rule leaves out what only the builtin admin gets.
 	admin, _ := db.Roles().Get(ctx, "admin")
 	owner, _ := db.Roles().Get(ctx, "owner")
+	admin.Permissions = slices.DeleteFunc(admin.Permissions, func(p string) bool { return p == "recordings:read-input" })
 	slices.Sort(admin.Permissions)
 	slices.Sort(owner.Permissions)
 	if !slices.Equal(admin.Permissions, owner.Permissions) {
