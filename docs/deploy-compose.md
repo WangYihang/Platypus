@@ -233,36 +233,9 @@ back to an older version, and more, is in [upgrading](upgrading.md).
 
 ## Backup and restore
 
-Two things make a complete backup, and they belong in **different**
-places: the data volume (database, recordings, TLS key, link keys) and
-the KEK. Whoever holds both can decrypt every CA private key; whoever
-loses the KEK loses the CA keys.
-
-The volume is `platypus_platypus_data` (Compose project `platypus`).
-Stop the server for a consistent copy of the SQLite database:
-
-```bash
-docker compose stop platypus-server
-docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
-docker compose start platypus-server
-chmod 600 platypus-data-*.tar.gz
-```
-
-Then move the file to where your backups are: it holds password hashes and
-keys, and it is written into the current directory.
-
-Restore into a fresh volume, with the KEK the backup was made with in
-`secrets/ca.kek`:
-
-```bash
-docker compose down
-docker volume rm platypus_platypus_data
-docker compose up --no-start
-docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data-<date>.tar.gz -C /data
-docker compose up -d --wait
-```
+The data volume is `platypus_platypus_data` (Compose project `platypus`), and the
+KEK is `secrets/ca.kek`. Keep the two backups in **different** places. The commands
+are in [upgrading](upgrading.md#backup-docker-compose).
 
 ## Observability profile
 

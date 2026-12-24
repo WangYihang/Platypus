@@ -106,7 +106,7 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - 不要把 KEK 和数据放在一起（`install` 已经这样做了）：同时拿到数据目录和 `ca.kek` 的人，能解开
   所有 CA 私钥。直接运行 `platypus-server` 时，KEK 在 `./data/ca.kek`，日志里会有警告
   （`ca_kek_in_data_dir`）。
-- 先停止服务端，再备份 `/var/lib/platypus`（或 `./data`）；KEK 要另外单独备份。
+- [备份](upgrading.md#备份和恢复)数据，KEK 要另外单独备份。
 - 如果前面有终止 TLS 的反向代理，见[配置参考](configuration.md)里的 `--listen-plain`；指标和
   健康检查见[可观测性](observability.md)。
 

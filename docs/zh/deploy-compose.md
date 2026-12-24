@@ -199,32 +199,8 @@ secrets:
 
 ## 备份和恢复
 
-完整的备份有两部分，必须放在**不同**的地方：数据卷（数据库、录像、TLS 密钥、agent 连接用的密钥）和 KEK。
-同时拿到两者的人，能解开所有 CA 私钥；丢了 KEK，CA 私钥也就没了。
-
-数据卷叫 `platypus_platypus_data`（Compose 项目名是 `platypus`）。要得到一致的 SQLite 数据库副本，
-请先停止服务端：
-
-```bash
-docker compose stop platypus-server
-docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
-docker compose start platypus-server
-chmod 600 platypus-data-*.tar.gz
-```
-
-备份文件写在当前目录，里面有密码哈希和密钥，请随后把它移到你存放备份的地方。
-
-恢复时使用全新的数据卷，并把做这份备份时使用的 KEK 放在 `secrets/ca.kek`：
-
-```bash
-docker compose down
-docker volume rm platypus_platypus_data
-docker compose up --no-start
-docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data-<date>.tar.gz -C /data
-docker compose up -d --wait
-```
+数据卷叫 `platypus_platypus_data`（Compose 项目名是 `platypus`），KEK 是 `secrets/ca.kek`。
+两者的备份必须放在**不同**的地方。命令见[升级服务端](upgrading.md#备份docker-compose)。
 
 ## 可观测性 profile
 

@@ -31,9 +31,7 @@ Whatever the deployment:
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
    from v2.0.0-rc.1 or v2.0.0-rc.2, also what it links for your version.
-2. Back up the database and the KEK
-   ([Compose](deploy-compose.md#backup-and-restore),
-   [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+2. [Back up](#back-up-and-restore) the data and the key.
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
@@ -42,7 +40,130 @@ Whatever the deployment:
 v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
-go back between other versions, restore the backup.
+go back between other versions, restore the backup. The version to start is the
+one in the command (`PLATYPUS_VERSION=` of the script, the image of `docker run`,
+`--version` of Helm), in the `image:` line of the single `compose.yaml`, or in
+`.env` of the full Compose setup.
+
+## Back up and restore
+
+A backup has two parts:
+
+* the data: database, recordings, TLS key, link keys. It also holds password
+  hashes;
+* the key `ca.kek` (KEK), which decrypts the keys of the server's CA.
+
+Keep them in **different** places: whoever has both can decrypt every CA private
+key. Without the key they are lost: the server still starts, but it refuses every
+enrolled agent. Stop the server first; otherwise the copy of the database may be
+broken. Each check below must print a line with `platypus.db` or `ca.kek`. The data
+in a PostgreSQL database or in a bucket is not in these files: back that up there.
+
+To restore, use the key of the same backup and the version that the backup was
+made with. On a new machine, [install](install.md) that version first.
+
+### Backup: service
+
+`/var/lib/platypus` is only a link, and a backup of it holds only that link. The
+data is in `/var/lib/private/platypus`:
+
+```bash
+sudo systemctl stop platypus-server
+sudo sh -c 'umask 077 && tar czf /root/platypus-data.tar.gz -C /var/lib/private platypus'
+sudo tar tzf /root/platypus-data.tar.gz | grep platypus.db
+sudo cp /etc/platypus/ca.kek /root/platypus-ca.kek
+```
+
+Take `/etc/platypus/platypus.env` along too if you wrote one. Then upgrade, or
+start the server again with `sudo systemctl start platypus-server`. To restore:
+
+```bash
+sudo systemctl stop platypus-server
+sudo mv /var/lib/private/platypus /var/lib/private/platypus.old
+sudo tar xzpf /root/platypus-data.tar.gz -C /var/lib/private
+sudo install -m 600 /root/platypus-ca.kek /etc/platypus/ca.kek
+sudo systemctl start platypus-server
+```
+
+When all is well, delete `/var/lib/private/platypus.old`.
+
+If you start `platypus-server` yourself, stop it and copy the folder `data`. The
+key is in it, as `data/ca.kek`.
+
+### Backup: one container
+
+For the `docker run` command of [Install](install.md#docker). The key is in the
+same volume, so this one file is the whole backup, and whoever has it has both:
+
+```bash
+docker stop platypus
+docker run --rm -v platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+The file belongs to root. Then upgrade, or start the server again with
+`docker start platypus`. To restore:
+
+```bash
+docker rm -f platypus
+docker volume rm platypus_data
+docker run --rm -v platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+Then use the `docker run` command of Install again.
+
+### Backup: Docker Compose
+
+In the folder with your Compose file:
+
+```bash
+docker compose stop platypus-server
+docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+The files belong to root. Where the key is depends on the setup:
+
+* **The single file `compose.yaml`** of [Install](install.md#docker-compose) keeps
+  it on a volume of its own:
+
+  ```bash
+  docker run --rm -v platypus_platypus_key:/key:ro -v "$PWD":/backup alpine:3.22 \
+    sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
+  ```
+
+* **The [full setup](deploy-compose.md)** has it in `secrets/ca.kek`. Copy that file.
+
+Then upgrade, or start the server again with `docker compose up -d --wait`.
+
+To restore the data:
+
+```bash
+docker compose down
+docker volume rm platypus_platypus_data
+docker compose up --no-start
+docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+Then the key. With the single file:
+
+```bash
+docker run --rm -v platypus_platypus_key:/key -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-key.tar.gz -C /key
+```
+
+In the full setup, put it back as `secrets/ca.kek`, readable for the user 65532.
+Then start the server:
+
+```bash
+docker compose up -d --wait
+```
+
+### Backup: Kubernetes
+
+See [deploy-kubernetes: backup and restore](deploy-kubernetes.md#backup-and-restore).
 
 ## What the server does on SIGTERM
 
@@ -87,9 +208,8 @@ Compose's `stop_grace_period` is 40 s, the chart's
 
 ## Single binary
 
-Take the backup while the server is stopped: `/var/lib/platypus`, and
-`/etc/platypus/ca.kek` to another place. Then install the new release over
-the old one with the script of the [quickstart](quickstart.md#1-get-the-binary):
+[Back up](#backup-service) first. Then install the new release over the old
+one with the script of the [quickstart](quickstart.md#1-get-the-binary):
 
 ```bash
 sudo systemctl stop platypus-server

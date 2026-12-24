@@ -69,5 +69,4 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 - 关注仓库的新版本和[安全公告](https://github.com/WangYihang/Platypus/security/advisories)。只有
   [最新的次版本](../../SECURITY.md#supported-versions)会得到修复。
 - 核对你下载的文件（见[方法](quickstart.md#1-获取程序)）。每个版本都附有组件清单（`sbom.cdx.json`）。
-- 把数据和 KEK 备份到不同的地方，并试着恢复一次（[Compose](deploy-compose.md#备份和恢复)、
-  [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
+- 把数据和 KEK 备份到不同的地方，并试着恢复一次（[命令](upgrading.md#备份和恢复)）。

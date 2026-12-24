@@ -23,14 +23,125 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，或者较短的[新版本有什么变化](whats-new.md#升级之前)。
    如果从 v2.0.0-rc.1 或 v2.0.0-rc.2 升级，还要看那里为你的版本列出的链接。
-2. 备份数据库和 KEK（[Compose](deploy-compose.md#备份和恢复)、
-   [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
+2. [备份](#备份和恢复)数据和密钥。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
 **退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.0.0 [退回 v2.0.0-rc.3](#从-v200-rc3-升级到-v200)，
 或者从 v2.0.0-rc.3 [退回 v2.0.0-rc.2](#从-v200-rc2-升级到-v200-rc3)时，只要数据没有损坏，就用不到备份：直接用原来的数据库启动旧版本，不会丢失数据。
-在其他版本之间退回，要恢复备份。
+在其他版本之间退回，要恢复备份。启动哪个版本，写在命令里（脚本的 `PLATYPUS_VERSION=`、`docker run` 的镜像、Helm 的 `--version`），
+或者写在单个文件 `compose.yaml` 的 `image:` 一行，完整的 Compose 配置则写在 `.env` 里。
+
+## 备份和恢复
+
+备份有两部分：
+
+* 数据：数据库、录像、TLS 密钥、agent 连接用的密钥，里面还有密码哈希；
+* 密钥 `ca.kek`（KEK），用来解开服务端 CA 的私钥。
+
+两部分必须放在**不同**的地方：同时拿到两者的人，能解开所有 CA 私钥；丢了密钥，这些私钥就没了：
+服务端仍然能启动，但会拒绝所有已经接入的 agent。请先停止服务端，否则数据库的副本可能是坏的。下面每条检查命令都必须打印出带有
+`platypus.db` 或 `ca.kek` 的一行。放在 PostgreSQL 数据库或存储桶里的数据不在这些文件里，要在那边另外备份。
+
+恢复时，要用同一份备份里的密钥，以及做备份时的那个版本。如果换了新机器，先[安装](install.md)那个版本。
+
+### 备份：系统服务
+
+`/var/lib/platypus` 只是一个链接，直接打包它只会得到这个链接。数据在 `/var/lib/private/platypus` 里：
+
+```bash
+sudo systemctl stop platypus-server
+sudo sh -c 'umask 077 && tar czf /root/platypus-data.tar.gz -C /var/lib/private platypus'
+sudo tar tzf /root/platypus-data.tar.gz | grep platypus.db
+sudo cp /etc/platypus/ca.kek /root/platypus-ca.kek
+```
+
+如果你写过 `/etc/platypus/platypus.env`，也一起备份。然后升级，或者用
+`sudo systemctl start platypus-server` 重新启动服务端。恢复：
+
+```bash
+sudo systemctl stop platypus-server
+sudo mv /var/lib/private/platypus /var/lib/private/platypus.old
+sudo tar xzpf /root/platypus-data.tar.gz -C /var/lib/private
+sudo install -m 600 /root/platypus-ca.kek /etc/platypus/ca.kek
+sudo systemctl start platypus-server
+```
+
+确认一切正常后，删除 `/var/lib/private/platypus.old`。
+
+如果你是自己直接运行 `platypus-server` 的，停止它，再复制 `data` 目录。密钥也在里面，就是 `data/ca.kek`。
+
+### 备份：单个容器
+
+适用于[安装](install.md#docker)里的 `docker run` 命令。密钥在同一个卷里，所以这一个文件就是完整的备份，
+拿到它的人也就同时拿到了两部分：
+
+```bash
+docker stop platypus
+docker run --rm -v platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+这个文件属于 root。然后升级，或者用 `docker start platypus` 重新启动服务端。恢复：
+
+```bash
+docker rm -f platypus
+docker volume rm platypus_data
+docker run --rm -v platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+然后重新运行“安装”里的 `docker run` 命令。
+
+### 备份：Docker Compose
+
+在 Compose 文件所在的目录里运行：
+
+```bash
+docker compose stop platypus-server
+docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+这些文件属于 root。密钥在哪里，要看你用的是哪种配置：
+
+* [安装](install.md#docker-compose)里的**单个文件 `compose.yaml`** 把它放在单独的卷里：
+
+  ```bash
+  docker run --rm -v platypus_platypus_key:/key:ro -v "$PWD":/backup alpine:3.22 \
+    sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
+  ```
+
+* **[完整的配置](deploy-compose.md)**把它放在 `secrets/ca.kek`，复制这个文件即可。
+
+然后升级，或者用 `docker compose up -d --wait` 重新启动服务端。
+
+恢复数据：
+
+```bash
+docker compose down
+docker volume rm platypus_platypus_data
+docker compose up --no-start
+docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+然后恢复密钥。如果用的是单个文件：
+
+```bash
+docker run --rm -v platypus_platypus_key:/key -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-key.tar.gz -C /key
+```
+
+如果用的是完整的配置，把它放回 `secrets/ca.kek`，并让用户 65532 能读取。然后启动服务端：
+
+```bash
+docker compose up -d --wait
+```
+
+### 备份：Kubernetes
+
+见 [Kubernetes 部署：备份和恢复](deploy-kubernetes.md#备份和恢复)。
 
 ## 服务端收到 SIGTERM 后做什么
 
@@ -57,8 +168,7 @@ Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSe
 
 ## 单个文件
 
-在服务端停止期间做备份：备份 `/var/lib/platypus`，并把 `/etc/platypus/ca.kek` 备份到另一个地方。然后用
-[快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
+先[备份](#备份系统服务)。然后用[快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
 
 ```bash
 sudo systemctl stop platypus-server

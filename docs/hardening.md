@@ -100,5 +100,4 @@ network you trust.
 - Check what you download: [how](quickstart.md#1-get-the-binary). Each
   release has a list of what is inside (`sbom.cdx.json`).
 - Back up the data and the KEK, in different places, and try a restore
-  ([Compose](deploy-compose.md#backup-and-restore),
-  [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+  ([commands](upgrading.md#back-up-and-restore)).
