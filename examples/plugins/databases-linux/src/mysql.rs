@@ -1,47 +1,40 @@
 //! MySQL and MariaDB: over the socket, as the user root, whom they let in by
-//! the name of the system user (`auth_socket`, `unix_socket`).
+//! the name of the system user (`auth_socket`, `unix_socket`). The questions are
+//! in plugin.yaml.
 
-use crate::summary::{delayed, server, Replication, Summary};
-use collector::host::{ExecOutput, Host, HostError};
+use crate::summary::{delayed, not_run, server, Replication, Summary};
 use collector::text::clean;
-use report::{note, run, Commands};
+use report::{note, FixedCommands};
 use std::collections::HashMap;
 
-/// The first that exists: some images link the second to it.
-const SOCKETS: [&str; 2] = ["/run/mysqld/mysqld.sock", "/var/lib/mysql/mysql.sock"];
-/// The manifest allows any arguments; the plugin has only those below.
-const PROGRAMS: [&str; 2] = ["/usr/bin/mariadb", "/usr/bin/mysql"];
-
-const STATE: &str =
-    "SELECT @@version, @@max_connections; SHOW GLOBAL STATUS LIKE 'Threads_connected'";
-const SIZES: &str =
-    "SELECT table_schema, SUM(data_length + index_length) FROM information_schema.tables \
-    WHERE table_type = 'BASE TABLE' GROUP BY table_schema";
-
-pub fn ask(host: &dyn Host, commands: &dyn Commands, out: &mut Summary) {
-    let Some(socket) = SOCKETS.into_iter().find(|s| host.stat(s).is_ok()) else {
-        return out.notes.push(note("MySQL, MariaDB", "no_socket"));
-    };
-    if let Err(code) = one(commands, socket, out) {
-        out.notes
-            .push(note(&format!("MySQL, MariaDB {socket}"), code));
+pub fn ask(commands: &dyn FixedCommands, out: &mut Summary) {
+    if let Err(code) = one(commands, out) {
+        out.notes.push(note("MySQL, MariaDB", code));
     }
 }
 
-fn one(commands: &dyn Commands, socket: &str, out: &mut Summary) -> Result<(), &'static str> {
-    let state = query(commands, socket, STATE)?;
+fn one(commands: &dyn FixedCommands, out: &mut Summary) -> Result<(), &'static str> {
+    let state = query(commands, "mysql")?;
     let mut fields = state.split_whitespace();
     let version = fields.next().ok_or("no_answer")?;
-    let numbers: Vec<u64> = fields.filter_map(|f| f.parse().ok()).collect();
-    let [max, threads] = numbers[..] else {
-        return Err("no_answer");
+    let max = fields
+        .next()
+        .and_then(|f| f.parse().ok())
+        .ok_or("no_answer")?;
+    let socket = fields.next().ok_or("no_answer")?;
+    let threads: u64 = fields
+        .nth(1)
+        .and_then(|f| f.parse().ok())
+        .ok_or("no_answer")?;
+    let name = if version.contains("MariaDB") {
+        "mariadb"
+    } else {
+        "mysql"
     };
-    let mariadb = version.contains("MariaDB");
-    let name = if mariadb { "mariadb" } else { "mysql" };
 
     // Older versions only know the second.
-    let replicas = query(commands, socket, "SHOW REPLICA STATUS\\G")
-        .or_else(|_| query(commands, socket, "SHOW SLAVE STATUS\\G"));
+    let replicas =
+        query(commands, "mysql-replication").or_else(|_| query(commands, "mysql-replication-old"));
     let rows = replicas.as_deref().map(rows).unwrap_or_default();
     if replicas.is_err() {
         out.notes.push(note(socket, "no_replication"));
@@ -58,13 +51,7 @@ fn one(commands: &dyn Commands, socket: &str, out: &mut Summary) -> Result<(), &
     out.replication
         .extend(rows.iter().map(|r| replication(name, socket, r)));
 
-    // MySQL would store what it looks up here.
-    let limits = if mariadb {
-        "SET SESSION max_statement_time = 5"
-    } else {
-        "SET SESSION max_execution_time = 5000, information_schema_stats_expiry = 0"
-    };
-    match query(commands, socket, &format!("{limits}; {SIZES}")) {
+    match query(commands, "mysql-sizes") {
         Ok(sizes) => out.add_sizes(name, socket, sizes.lines().filter_map(size).collect()),
         Err(_) => out.notes.push(note(socket, "no_sizes")),
     }
@@ -119,40 +106,13 @@ fn replication(server: &'static str, socket: &str, row: &HashMap<&str, &str>) ->
     }
 }
 
-fn query(commands: &dyn Commands, socket: &str, sql: &str) -> Result<String, &'static str> {
-    let socket = format!("--socket={socket}");
-    // --no-defaults comes first: no file with a password is read.
-    let args = [
-        "--no-defaults",
-        &socket,
-        "--user=root",
-        "--skip-password",
-        "--connect-timeout=3",
-        "--batch",
-        "--skip-column-names",
-        "-e",
-        sql,
-    ];
-    // The vertical form needs the names.
-    let vertical = sql.ends_with("\\G");
-    let args: Vec<&str> = args
-        .into_iter()
-        .filter(|a| !(vertical && *a == "--skip-column-names"))
-        .collect();
-    match run(commands, &PROGRAMS, &args) {
-        Ok(ExecOutput {
-            exit_code: 0,
-            stdout,
-            ..
-        }) => Ok(stdout),
-        Ok(out)
-            if ["ERROR 1045", "ERROR 1698", "ERROR 1524"]
-                .iter()
-                .any(|e| out.stderr.contains(e)) =>
-        {
-            Err("no_access")
-        }
-        Err(HostError::NotFound) => Err("no_client"),
+fn query(commands: &dyn FixedCommands, name: &str) -> Result<String, &'static str> {
+    let out = commands.command(name).map_err(|e| not_run(&e))?;
+    let said = |codes: &[&str]| codes.iter().any(|c| out.stderr.contains(c));
+    match out.exit_code {
+        0 => Ok(out.stdout),
+        _ if said(&["ERROR 1045", "ERROR 1698", "ERROR 1524"]) => Err("no_access"),
+        _ if said(&["ERROR 2002"]) => Err("no_socket"),
         _ => Err("no_answer"),
     }
 }
@@ -171,21 +131,16 @@ mod tests {
             Slave_IO_Running: Yes\n            Slave_SQL_Running: Yes\n        Seconds_Behind_Master: 700\n                Last_IO_Error: hunter2\n";
         let programs = Programs::new(&[
             (
-                "SELECT @@version",
+                "mysql",
                 0,
-                "10.3.39-MariaDB\t151\nThreads_connected\t3\n",
+                "10.3.39-MariaDB\t151\t/run/mysqld/mysqld.sock\nThreads_connected\t3\n",
                 "",
             ),
-            ("SHOW REPLICA STATUS", 1, "", "ERROR 1064 (42000)"),
-            ("SHOW SLAVE STATUS", 0, status, ""),
-            (
-                "SET SESSION max_statement_time",
-                0,
-                "shop\t16384\nsys\t1\nempty\tNULL\n",
-                "",
-            ),
+            ("mysql-replication", 1, "", "ERROR 1064 (42000)"),
+            ("mysql-replication-old", 0, status, ""),
+            ("mysql-sizes", 0, "shop\t16384\nsys\t1\nempty\tNULL\n", ""),
         ]);
-        let out = summary(&host(&["mariadbd"]).file(SOCKET, ""), &programs);
+        let out = summary(&host(&["mariadbd"]), &programs);
         let s = &out.servers[0];
         assert_eq!(
             (s.server, s.role, s.connections, s.max_connections),
@@ -204,11 +159,6 @@ mod tests {
             [("shop", 16384)]
         );
         assert!(out.notes.is_empty() && !format!("{out:?}").contains("hunter2"));
-        assert!(programs
-            .asked
-            .borrow()
-            .iter()
-            .all(|c| c.contains("mariadb --no-defaults ") || c.contains("mysql --no-defaults ")));
     }
 
     #[test]
@@ -234,7 +184,7 @@ mod tests {
     #[test]
     fn says_why_there_is_no_answer() {
         let of = |answers: &[(&'static str, i32, &'static str, &'static str)]| {
-            summary(&host(&["mysqld"]).file(SOCKET, ""), &Programs::new(answers)).notes[0].note
+            summary(&host(&["mysqld"]), &Programs::new(answers)).notes[0].note
         };
         assert_eq!(
             of(&[(
@@ -245,11 +195,7 @@ mod tests {
             )]),
             "no_access"
         );
-        assert_eq!(of(&[("mysql", 1, "", "ERROR 2002 (HY000)")]), "no_answer");
+        assert_eq!(of(&[("mysql", 1, "", "ERROR 2002 (HY000)")]), "no_socket");
         assert_eq!(of(&[]), "no_client");
-        assert_eq!(
-            summary(&host(&["mysqld"]), &Programs::default()).notes,
-            [note("MySQL, MariaDB", "no_socket")]
-        );
     }
 }

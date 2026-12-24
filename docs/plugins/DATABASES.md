@@ -11,12 +11,11 @@ It changes nothing, stores nothing, and looks when you ask.
 ## Install and use
 
 The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
-`exec` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
+`commands` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
 permission `rpc:invoke`, and an agent of the same release as the button.
 
-**The permission `exec` is as strong as a root shell here.** The plugin has to become the
-user `postgres`, and who may do that may do anything. Install it only from a publisher you trust that much
-([more](SECURITY.md)).
+**Look at the commands before you approve.** The dialog shows each query the plugin can ever run, and as which
+user. It cannot change them, and a new version with another query asks again ([more](SECURITY.md#fixed-commands-commands)).
 
 ## Where it works without a password
 
@@ -25,7 +24,7 @@ database lets a local system user in by itself. The agent has to run as root for
 
 | Database | Works | Does not work |
 |---|---|---|
-| PostgreSQL | as installed by Debian, Ubuntu and PGDG (`peer`) | where `pg_hba.conf` asks for a password on the socket |
+| PostgreSQL | on port 5432, as installed by Debian, Ubuntu and PGDG (`peer`) | where `pg_hba.conf` asks for a password on the socket |
 | MariaDB | as installed by packages (`unix_socket`) | where root was given a password instead |
 | MySQL | packages of Ubuntu (`auth_socket`) | packages of mysql.com, where root has a password |
 | Redis | on port 6379 without `requirepass` | with a password, on another port, or only with TLS |
@@ -33,8 +32,11 @@ database lets a local system user in by itself. The agent has to run as root for
 Where it does not work, the notes say *It lets nobody in without a password*. Do not take a password
 away only for this page: for Redis that would open it to every local user.
 
-An agent that is not root can ask PostgreSQL if there is a role with the name of its system user:
-`CREATE ROLE platypus LOGIN; GRANT pg_monitor TO platypus;`
+**An agent that is not root shows nothing for PostgreSQL, MySQL and MariaDB**, and the notes say so: only root can become
+the user that the database lets in. Redis works without root.
+
+The client of the database (`psql`, `mysql`, `redis-cli`) has to be installed, in directories that only root can change. Otherwise the
+agent does not start it, and the notes say that.
 
 ## What the numbers mean
 
@@ -54,4 +56,4 @@ An agent that is not root can ask PostgreSQL if there is a role with the name of
 
 - databases in containers, and other hosts, such as a managed database
 - PostgreSQL before version 10, and sockets outside `/run/postgresql`
-- more than 5 PostgreSQL servers on one host
+- PostgreSQL on another port than 5432: it is named, but not asked

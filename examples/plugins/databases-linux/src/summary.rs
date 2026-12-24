@@ -1,9 +1,9 @@
 //! The answer of `report`, put together from all databases.
 
 use crate::{mysql, postgresql, redis};
-use collector::host::Host;
+use collector::host::{Host, HostError};
 use collector::text::clean;
-use report::{note, percent, processes, Commands, Note};
+use report::{note, percent, processes, FixedCommands, Note};
 use serde::Serialize;
 
 /// The largest databases of one server.
@@ -71,7 +71,7 @@ impl Summary {
     }
 }
 
-pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
+pub fn summary(host: &dyn Host, commands: &dyn FixedCommands) -> Summary {
     let mut out = Summary::default();
     let running = processes(host);
     let runs = |names: &[&str]| names.iter().any(|n| running.contains(*n));
@@ -79,7 +79,7 @@ pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
         postgresql::ask(host, commands, &mut out);
     }
     if runs(&["mysqld", "mariadbd"]) {
-        mysql::ask(host, commands, &mut out);
+        mysql::ask(commands, &mut out);
     }
     if runs(&["redis-server", "valkey-server"]) {
         redis::ask(commands, &mut out);
@@ -89,6 +89,17 @@ pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
             .push(note("PostgreSQL, MySQL, MariaDB, Redis", "none_running"));
     }
     out
+}
+
+/// not_run is why the agent did not start a command.
+pub fn not_run(e: &HostError) -> &'static str {
+    match e {
+        HostError::NotFound => "no_client",
+        HostError::OutOfScope => "not_granted",
+        HostError::Other(why) if why.contains("cannot_switch_user") => "needs_root",
+        HostError::Other(why) if why.contains("unsafe_program") => "unsafe_client",
+        _ => "no_answer",
+    }
 }
 
 pub fn server(
@@ -136,6 +147,27 @@ mod tests {
         assert_eq!(
             out.notes,
             [note("PostgreSQL, MySQL, MariaDB, Redis", "none_running")]
+        );
+    }
+
+    #[test]
+    fn says_why_a_command_did_not_run() {
+        let of = |raw: &str| not_run(&HostError::classify(raw));
+        assert_eq!(
+            [
+                of("/usr/bin/psql: psql: open psql: no such file or directory"),
+                of("capability_denied: commands"),
+                of("cannot_switch_user: the agent does not run as root"),
+                of("/usr/bin/psql: usr: unsafe_program: others than root may write there"),
+                of("command: fork/exec: input/output error"),
+            ],
+            [
+                "no_client",
+                "not_granted",
+                "needs_root",
+                "unsafe_client",
+                "no_answer"
+            ]
         );
     }
 

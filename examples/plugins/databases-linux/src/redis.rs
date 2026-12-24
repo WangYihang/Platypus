@@ -1,28 +1,17 @@
 //! Redis and Valkey: `INFO` on the usual port, where no password is set.
 
-use crate::summary::{delayed, server, Replication, Summary};
-use collector::host::HostError;
+use crate::summary::{delayed, not_run, server, Replication, Summary};
 use collector::text::clean;
-use report::{note, run, Commands};
+use report::{note, FixedCommands};
 use std::collections::HashMap;
 
-/// The manifest allows any arguments; the plugin has only those below.
-const PROGRAMS: [&str; 3] = [
-    "/usr/bin/redis-cli",
-    "/usr/local/bin/redis-cli",
-    "/usr/bin/valkey-cli",
-];
+/// The command in the manifest names it.
 const ADDRESS: &str = "127.0.0.1:6379";
 
-pub fn ask(commands: &dyn Commands, out: &mut Summary) {
-    let answer = match run(
-        commands,
-        &PROGRAMS,
-        &["-h", "127.0.0.1", "-p", "6379", "INFO"],
-    ) {
+pub fn ask(commands: &dyn FixedCommands, out: &mut Summary) {
+    let answer = match commands.command("redis") {
         Ok(answer) => answer,
-        Err(HostError::NotFound) => return out.notes.push(note("Redis", "no_client")),
-        Err(_) => return out.notes.push(note(ADDRESS, "no_answer")),
+        Err(e) => return out.notes.push(note("Redis", not_run(&e))),
     };
     let info: HashMap<&str, &str> = answer
         .stdout
@@ -129,12 +118,7 @@ mod tests {
     fn of(stdout: &'static str) -> Summary {
         summary(
             &host(&["redis-server"]),
-            &Programs::new(&[(
-                "/usr/bin/redis-cli -h 127.0.0.1 -p 6379 INFO",
-                0,
-                stdout,
-                "",
-            )]),
+            &Programs::new(&[("redis", 0, stdout, "")]),
         )
     }
 

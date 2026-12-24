@@ -14,6 +14,12 @@ pub trait Commands {
     fn exec(&self, command: &str, args: &[&str]) -> Result<ExecOutput, HostError>;
 }
 
+/// Runs a command line of the manifest by its name. A trait, so that tests can
+/// answer.
+pub trait FixedCommands {
+    fn command(&self, name: &str) -> Result<ExecOutput, HostError>;
+}
+
 /// run asks the first of the paths that exists.
 pub fn run(
     commands: &dyn Commands,

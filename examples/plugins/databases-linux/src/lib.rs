@@ -15,12 +15,15 @@ mod testing;
 #[cfg(target_arch = "wasm32")]
 mod entry_point {
     use crate::summary::summary;
-    use ::report::wasm::WasmCommands;
+    use ::report::wasm::WasmFixedCommands;
     use collector::wasm::WasmHost;
     use extism_pdk::*;
 
     #[plugin_fn]
     pub fn report(_: String) -> FnResult<String> {
-        Ok(serde_json::to_string(&summary(&WasmHost, &WasmCommands))?)
+        Ok(serde_json::to_string(&summary(
+            &WasmHost,
+            &WasmFixedCommands,
+        ))?)
     }
 }

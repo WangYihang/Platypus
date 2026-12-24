@@ -2,30 +2,27 @@
 
 use collector::fake::{allowed, FakeHost};
 use collector::host::{ExecOutput, HostError};
-use report::Commands;
-use std::cell::RefCell;
+use report::FixedCommands;
 
-/// Answers by a part of the command line; all others do not exist.
+/// Answers by the name of a command; the program of all others does not exist.
 #[derive(Default)]
 pub struct Programs {
     pub answers: Vec<(&'static str, i32, &'static str, &'static str)>,
-    pub asked: RefCell<Vec<String>>,
 }
 
 impl Programs {
     pub fn new(answers: &[(&'static str, i32, &'static str, &'static str)]) -> Self {
         Programs {
             answers: answers.to_vec(),
-            asked: RefCell::default(),
         }
     }
 }
 
-impl Commands for Programs {
-    fn exec(&self, command: &str, args: &[&str]) -> Result<ExecOutput, HostError> {
-        let line = format!("{command} {}", args.join(" "));
-        let answer = self.answers.iter().find(|a| line.contains(a.0));
-        self.asked.borrow_mut().push(line.clone());
+impl FixedCommands for Programs {
+    fn command(&self, name: &str) -> Result<ExecOutput, HostError> {
+        let manifest = include_str!("../plugin.yaml");
+        assert!(manifest.contains(&format!("- name: {name}\n")), "{name}");
+        let answer = self.answers.iter().find(|a| a.0 == name);
         let (_, exit_code, stdout, stderr) = answer.ok_or(HostError::NotFound)?;
         Ok(ExecOutput {
             exit_code: *exit_code,

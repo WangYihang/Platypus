@@ -10,11 +10,11 @@
 
 ## 安装和使用
 
-服务器不自带这个插件。先[安装](USERS.md#安装到一个-agent)并授予 `exec` 和 `fs.read`，
+服务器不自带这个插件。先[安装](USERS.md#安装到一个-agent)并授予 `commands` 和 `fs.read`，
 然后打开主机的**插件**页面，点击**查看报告**。你需要 `rpc:invoke` 权限，agent 的版本也要与带有这个按钮的版本一致。
 
-**这里的 `exec` 权限等同于 root shell。**插件需要切换为 `postgres` 用户，而能这样做就能做任何事。
-请只安装你足够信任的发布者的版本（[详情](SECURITY.md)）。
+**批准之前请查看这些命令。**对话框会显示插件可能运行的每一条查询，以及使用哪个用户。插件不能修改它们；
+新版本如果改了查询，会再次询问（[详情](SECURITY.md#固定命令commands)）。
 
 ## 哪些情况下不需要密码
 
@@ -23,15 +23,17 @@ Platypus 不保存数据库的密码，插件也不会询问。只有数据库�
 
 | 数据库 | 可以 | 不可以 |
 |---|---|---|
-| PostgreSQL | Debian、Ubuntu 和 PGDG 的默认安装（`peer`） | `pg_hba.conf` 要求套接字连接提供密码 |
+| PostgreSQL | 端口 5432，Debian、Ubuntu 和 PGDG 的默认安装（`peer`） | `pg_hba.conf` 要求套接字连接提供密码 |
 | MariaDB | 软件包的默认安装（`unix_socket`） | root 改用了密码 |
 | MySQL | Ubuntu 的软件包（`auth_socket`） | mysql.com 的软件包，其中 root 有密码 |
 | Redis | 端口 6379，没有 `requirepass` | 有密码、使用其他端口，或只支持 TLS |
 
 不可以时，说明里会写明*没有密码就无法登录*。不要只为了这个页面取消密码：对 Redis 来说，这会向所有本地用户开放。
 
-如果 agent 不是 root，只要 PostgreSQL 有与其系统用户同名的角色，也可以查询：
-`CREATE ROLE platypus LOGIN; GRANT pg_monitor TO platypus;`
+**agent 不是 root 时，不会显示 PostgreSQL、MySQL 和 MariaDB 的内容**，说明里会写明原因：只有 root 能切换为数据库允许登录的用户。
+Redis 不需要 root。
+
+主机上必须装有数据库的客户端（`psql`、`mysql`、`redis-cli`），并且所在目录只有 root 能修改。否则 agent 不会启动它，说明里会写明。
 
 ## 数字的含义
 
@@ -49,4 +51,4 @@ Platypus 不保存数据库的密码，插件也不会询问。只有数据库�
 
 - 容器里的数据库，以及其他主机上的数据库，例如托管数据库
 - PostgreSQL 10 之前的版本，以及 `/run/postgresql` 之外的套接字
-- 一台主机上超过 5 个的 PostgreSQL 服务器
+- 使用 5432 以外端口的 PostgreSQL：会列出它，但不会查询

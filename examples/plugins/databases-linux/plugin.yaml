@@ -13,8 +13,9 @@ description: |
 
   It stores and asks for no password: it gets in where the database lets a
   local system user in by itself, and says where that does not work. It
-  changes nothing. The permission to run `runuser` and the clients of the
-  databases is as strong as a root shell on the host.
+  changes nothing. It can only run the command lines listed below, which the
+  agent starts as they are. For PostgreSQL, MySQL and MariaDB the agent has to
+  run as root.
 
 runtime:
   type: wasm
@@ -27,31 +28,107 @@ rpc:
   - name: report
 
 capabilities:
-  exec:
-    # The permission is for the programs with any arguments. The plugin has
-    # fixed ones: see the constants in src/.
-    commands:
-      # To ask PostgreSQL as the user postgres.
-      - /usr/sbin/runuser
-      - /sbin/runuser
-      - /usr/bin/psql
-      - /usr/local/bin/psql
-      - /usr/bin/mariadb
-      - /usr/bin/mysql
-      - /usr/bin/redis-cli
-      - /usr/local/bin/redis-cli
-      - /usr/bin/valkey-cli
+  # The plugin names a command and can add nothing to it.
+  commands:
+    # The search path keeps functions out that any user of the database could
+    # have created in `public`, and that would run as the superuser. -X and -w:
+    # no file of the user, and no question for a password. A replica that lost
+    # its primary has applied all it received, so it only is up to date if it is
+    # connected too.
+    - name: postgresql
+      user: postgres
+      program: [/usr/bin/psql, /usr/local/bin/psql]
+      args:
+        - -XwAtq
+        - -h
+        - /run/postgresql
+        - -p
+        - "5432"
+        - -d
+        - >-
+          dbname=postgres application_name=platypus connect_timeout=3
+          options='-c search_path=pg_catalog,pg_temp -c default_transaction_read_only=on -c statement_timeout=5000'
+        - -c
+        - >-
+          SELECT json_build_object(
+          'version', split_part(current_setting('server_version'), ' ', 1),
+          'max', current_setting('max_connections')::int,
+          'connections', (SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid()),
+          'replica', pg_is_in_recovery(),
+          'receiving', r.receiving,
+          'delay', CASE WHEN NOT pg_is_in_recovery() THEN NULL
+          WHEN r.receiving AND pg_last_wal_receive_lsn() = pg_last_wal_replay_lsn() THEN 0
+          ELSE greatest(0, extract(epoch FROM now() - pg_last_xact_replay_timestamp()))::bigint END,
+          'replicas', (SELECT coalesce(json_agg(json_build_object(
+          'name', concat_ws(' ', host(client_addr), application_name), 'state', state,
+          'delay', extract(epoch FROM replay_lag)::bigint,
+          'bytes', CASE WHEN NOT pg_is_in_recovery() THEN greatest(0, pg_wal_lsn_diff(pg_current_wal_lsn(), replay_lsn))::bigint END)), '[]')
+          FROM pg_stat_replication))
+          FROM (SELECT EXISTS (SELECT 1 FROM pg_stat_wal_receiver WHERE status = 'streaming') AS receiving) r
+        - -c
+        - >-
+          SELECT json_object_agg(datname, pg_database_size(oid)) FROM pg_database
+          WHERE datallowconn AND has_database_privilege(oid, 'CONNECT')
+      timeout_seconds: 8
+      max_output_kb: 1024
+
+    # --no-defaults comes first: no file with a password is read.
+    - name: mysql
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, --skip-column-names, -e,
+        "SELECT @@version, @@max_connections, @@socket; SHOW GLOBAL STATUS LIKE 'Threads_connected'"]
+      timeout_seconds: 8
+      max_output_kb: 16
+    - name: mysql-replication
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW REPLICA STATUS\G']
+      timeout_seconds: 8
+      max_output_kb: 256
+    # For versions that do not know the one above.
+    - name: mysql-replication-old
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args: [--no-defaults, --protocol=socket, --user=root, --skip-password, --connect-timeout=3, --batch, -e, 'SHOW SLAVE STATUS\G']
+      timeout_seconds: 8
+      max_output_kb: 256
+    # Only MariaDB runs the first comment, only MySQL 8 the second. Without
+    # it, MySQL would store what it looks up.
+    - name: mysql-sizes
+      user: root
+      program: [/usr/bin/mariadb, /usr/bin/mysql]
+      args:
+        - --no-defaults
+        - --protocol=socket
+        - --user=root
+        - --skip-password
+        - --connect-timeout=3
+        - --batch
+        - --skip-column-names
+        - -e
+        - >-
+          /*M!100100 SET SESSION max_statement_time=5 */;
+          /*!80000 SET SESSION max_execution_time=5000, information_schema_stats_expiry=0 */;
+          SELECT table_schema, SUM(data_length + index_length) FROM information_schema.tables
+          WHERE table_type = 'BASE TABLE' GROUP BY table_schema
+      timeout_seconds: 8
+      max_output_kb: 1024
+
+    - name: redis
+      program: [/usr/bin/redis-cli, /usr/local/bin/redis-cli, /usr/bin/valkey-cli]
+      args: [-h, 127.0.0.1, -p, "6379", INFO]
+      timeout_seconds: 8
+      max_output_kb: 1024
   fs.read:
     paths:
-      # Which databases run, and where their sockets are.
+      # Which databases run, and where the sockets of PostgreSQL are.
       - /pro?
       - /proc/*/comm
       - /run/postgresq?
-      - /run/mysqld/mysqld.sock
-      - /var/lib/mysql/mysql.sock
 
 requires_features:
-  - exec_max_output
+  - fixed_commands
 
 resources:
   max_memory_mb: 64

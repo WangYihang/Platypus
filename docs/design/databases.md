@@ -14,7 +14,7 @@ gets in where the database lets a local user in by itself:
 
 | Database | How | Works | Does not work |
 |---|---|---|---|
-| PostgreSQL | `psql` over the socket in `/run/postgresql`, as the system user `postgres` (`runuser`) | as installed by Debian, Ubuntu and PGDG: `peer` | where `pg_hba.conf` asks for a password on the socket |
+| PostgreSQL | `psql` over the socket in `/run/postgresql`, port 5432, as the system user `postgres` | as installed by Debian, Ubuntu and PGDG: `peer` | where `pg_hba.conf` asks for a password on the socket |
 | MariaDB | client over the socket, as root | as installed by packages: `unix_socket` | where root was given a password instead |
 | MySQL | the same | packages of Ubuntu: `auth_socket` | packages of mysql.com and the Docker image: root has a password |
 | Redis | `redis-cli INFO` on 127.0.0.1:6379 | no `requirepass` | with a password, only TLS, or another port |
@@ -41,10 +41,11 @@ a replica that lost its primary looks up to date otherwise.
 
 | Decision | Price |
 |---|---|
-| `exec` for `runuser`, `psql` and the clients of MySQL | **As strong as a root shell** on the host: `runuser` starts any program, and these clients have `\!`. The plugin has fixed arguments, but who installs it trusts its publisher as much as somebody with root. The page of the capabilities shows the programs, and the guide says it |
+| [Fixed commands](fixed-commands.md) in the manifest, not `exec` with `runuser` and `psql` | The agent has to be root for PostgreSQL, MySQL and MariaDB, and of this release. Without root the page says why it shows nothing. The queries stand in `plugin.yaml`, and a new query has to be approved |
+| PostgreSQL on port 5432 only | Other servers in `/run/postgresql` are named, not asked |
 | No password anywhere | No answer from MySQL as mysql.com packages it, nor from most Redis with a password |
 | Redis on port 6379 only | Other instances are not seen. Asking other ports would send `INFO` to programs that are not Redis |
-| Sockets in their usual places only, not `/tmp` | Anybody could put a socket into `/tmp` and answer |
+| PostgreSQL only in its usual directory, not `/tmp` | Anybody could put a socket into `/tmp` and answer. MySQL and MariaDB are asked where their own client looks |
 | Text of errors stays on the host | The page has a code for *no access* and one for *no answer*; the log of the database has the rest |
 
 ## For the changelog

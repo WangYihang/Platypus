@@ -58,10 +58,10 @@ struct ListRequest<'a> {
     limit: usize,
 }
 
-type HostFn = unsafe extern "C" fn(u64) -> u64;
+pub type HostFn = unsafe extern "C" fn(u64) -> u64;
 
 /// call runs a host function and decodes its answer.
-fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, HostError> {
+pub fn call<T: for<'de> Deserialize<'de>>(f: HostFn, arg: String) -> Result<T, HostError> {
     let arg = Memory::new(&arg).map_err(|e| HostError::Other(e.to_string()))?;
     let arg = ManagedMemory::new(arg);
     let reply = ManagedMemory::new(Memory::from(unsafe { f(arg.offset()) }));
