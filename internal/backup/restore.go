@@ -269,10 +269,13 @@ func (v *mover) swap(l layout, m Manifest, old []string, work string, writeKEK b
 		}
 	}
 	if err == nil {
-		err = v.into(filepath.Join(work, filepath.FromSlash(filesPrefix)), l.dataDir)
+		err = v.into(filepath.Join(work, filepath.FromSlash(filesPrefix)), l)
 	}
 	if err == nil {
 		err = v.keys(l, filepath.Join(work, filepath.FromSlash(keysPrefix)), writeKEK)
+	}
+	if wal := l.database + "-wal"; err == nil && m.Database && exists(wal) {
+		err = fmt.Errorf("%s is in the way", wal) // SQLite would add it to the database
 	}
 	if err == nil && m.Database {
 		err = v.place(filepath.Join(work, databaseName), l.database)
@@ -305,10 +308,12 @@ func (v *mover) keys(l layout, from string, writeKEK bool) error {
 			return err
 		}
 	}
-	return v.into(from, l.dataDir)
+	return v.into(from, l)
 }
 
-func (v *mover) into(from, dir string) error {
+// into moves what is in from into the data directory. It leaves out what has a
+// place of its own, such as the database that was checked, and replaces nothing.
+func (v *mover) into(from string, l layout) error {
 	entries, err := os.ReadDir(from)
 	if os.IsNotExist(err) {
 		return nil
@@ -317,7 +322,14 @@ func (v *mover) into(from, dir string) error {
 		return err
 	}
 	for _, e := range entries {
-		if err := v.move(filepath.Join(from, e.Name()), filepath.Join(dir, e.Name())); err != nil {
+		if l.own(e.Name()) {
+			continue
+		}
+		to := filepath.Join(l.dataDir, e.Name())
+		if exists(to) {
+			return fmt.Errorf("%s is in the way", to)
+		}
+		if err := v.move(filepath.Join(from, e.Name()), to); err != nil {
 			return err
 		}
 	}

@@ -172,35 +172,80 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 	})
 }
 
-// Without a SQLite file nothing else shows that there is a server.
-func TestRestoreBesidePostgresNeedsReplace(t *testing.T) {
-	var out bytes.Buffer
-	tw := tar.NewWriter(&out)
-	mark, err := cryptobox.Mark(kekA)
+func markOf(t *testing.T, kek string) string {
+	t.Helper()
+	mark, err := cryptobox.Mark(kek)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return mark
+}
+
+// packed is a backup with these entries and their checksums.
+func packed(t *testing.T, about string, entries ...[2]string) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	zw := gzip.NewWriter(&out)
+	tw := tar.NewWriter(zw)
+	add := func(name, text string) {
+		_ = tw.WriteHeader(&tar.Header{Name: name, Size: int64(len(text)), Mode: 0o600})
+		_, _ = io.WriteString(tw, text)
+	}
 	sums := ""
-	for _, e := range [][2]string{{"backup.json", `{"format":1,"schema":1,"kek":"` + mark + `"}`}, {"files/releases/a", "old"}} {
-		_ = tw.WriteHeader(&tar.Header{Name: e[0], Size: int64(len(e[1])), Mode: 0o600})
-		_, _ = io.WriteString(tw, e[1])
+	for _, e := range append([][2]string{{"backup.json", about}}, entries...) {
+		add(e[0], e[1])
 		sums += fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(e[1])), e[0])
 	}
-	_ = tw.WriteHeader(&tar.Header{Name: "SHA256SUMS", Size: int64(len(sums)), Mode: 0o600})
-	_, _ = io.WriteString(tw, sums)
-	_ = tw.Close()
-	var zipped bytes.Buffer
-	zw := gzip.NewWriter(&zipped)
-	_, _ = zw.Write(out.Bytes())
-	_ = zw.Close()
+	add("SHA256SUMS", sums)
+	if err := errors.Join(tw.Close(), zw.Close()); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
 
+// A backup says itself what it leaves out.
+func TestRestoreReplacesNothingThatStays(t *testing.T) {
+	about := `{"format":1,"schema":1,"kek":"` + markOf(t, kekA) + `","left_out":["cert.pem"]}`
+	cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "postgres://db/x"}
+	before := map[string]string{"cert.pem": "own", "releases/a": "own"}
+	for name, text := range before {
+		write(t, filepath.Join(cfg.DataDir, name), text)
+	}
+	data := packed(t, about, [2]string{"files/releases/a", "other"}, [2]string{"keys/cert.pem", "other"})
+	if err := restore(cfg, true, data); err == nil || !strings.Contains(err.Error(), "in the way") {
+		t.Errorf("%v", err)
+	}
+	equal(t, files(t, cfg.DataDir), before)
+}
+
+// The server that was backed up had its database elsewhere, and beside its
+// files the rest of an older one.
+func TestRestoreTakesOnlyTheCopyOfTheDatabase(t *testing.T) {
+	src := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "sqlite://" + filepath.Join(t.TempDir(), "x.db")}
+	db, err := storage.Open(storage.SQLiteFile(src.DatabaseURL))
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(src.DataDir, "platypus.db-wal"), "old")
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, create(t, src, backup.CreateOptions{Password: password})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dst.DBPath() + "-wal"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old log is beside the database: %v", err)
+	}
+}
+
+// Without a SQLite file nothing else shows that there is a server.
+func TestRestoreBesidePostgresNeedsReplace(t *testing.T) {
+	data := packed(t, `{"format":1,"schema":1,"kek":"`+markOf(t, kekA)+`"}`, [2]string{"files/releases/a", "old"})
 	cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "postgres://db/x"}
 	write(t, filepath.Join(cfg.DataDir, "releases/a"), "new")
-	if err := restore(cfg, false, zipped.Bytes()); err == nil || !strings.Contains(err.Error(), "--replace") {
+	if err := restore(cfg, false, data); err == nil || !strings.Contains(err.Error(), "--replace") {
 		t.Errorf("%v", err)
 	}
 	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "new"})
-	if err := restore(cfg, true, zipped.Bytes()); err != nil {
+	if err := restore(cfg, true, data); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "old", "aside/releases/a": "new"})
