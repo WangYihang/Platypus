@@ -71,6 +71,7 @@
         "test_would_create": "The test of Nginx would create this, so it was not run. Reload Nginx first.",
         "test_may_create": "The test of Nginx may create this, so it was not run.",
         "test_not_of_root": "Others than root may change this, and the test of Nginx runs as root. So it was not run.",
+        "test_was_refused": "The test was refused a file that it needs, so its answer says nothing. The agent has to run as root for it.",
         "test_would_open": "The test of Nginx would open this port, so it was not run. Reload Nginx first.",
         "primary": "Primary",
         "replica": "Replica",

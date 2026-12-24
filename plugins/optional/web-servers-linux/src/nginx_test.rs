@@ -159,6 +159,31 @@ fn a_mistake_is_told_without_the_text_of_the_configuration() {
     }
 }
 
+/// What nginx 1.26 says to a user who is not root.
+#[test]
+fn what_the_agent_may_not_open_is_no_mistake() {
+    let log = "nginx: [alert] could not open error log file: open() \"/var/log/nginx/error.log\" failed (13: Permission denied)\n";
+    let pid = "2026/12/24 16:00:00 [emerg] 9#9: open() \"/run/nginx.pid\" failed (13: Permission denied)\n";
+    let key = "2026/12/24 16:00:00 [emerg] 9#9: cannot load certificate key \"/etc/nginx/ssl/shop.key\": BIO_new_file() failed \
+        (SSL: error:8000000D:system library::Permission denied:calling fopen(/etc/nginx/ssl/shop.key, r) error:10080002:BIO routines::system lib)\n";
+    for said in [log.to_string() + pid, log.to_string() + key] {
+        let found = find(&host(), &Program::new(1, &said)).unwrap();
+        assert_eq!(
+            (found.server.configuration, found.server.level),
+            ("not_tested", "ok")
+        );
+        assert_eq!(found.notes, [note("nginx -t", "test_was_refused")]);
+    }
+    let mistake = "[emerg] 9#9: unknown directive \"Permission denied\" in /etc/nginx/nginx.conf:9";
+    let server = find(&host(), &Program::new(1, &(log.to_string() + mistake)))
+        .unwrap()
+        .server;
+    assert_eq!(
+        (server.configuration, server.place.as_str()),
+        ("invalid", "/etc/nginx/nginx.conf:9")
+    );
+}
+
 /// The agent is root, and the test loads modules.
 #[test]
 fn does_not_test_what_others_than_root_may_change() {
