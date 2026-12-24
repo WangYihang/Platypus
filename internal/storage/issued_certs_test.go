@@ -167,6 +167,21 @@ func TestIssuedCerts_RevokeKey(t *testing.T) {
 	}
 }
 
+// A replica whose clock is ahead issued the certificate: the host is removed all
+// the same, and the certificate is revoked at its issued_at.
+func TestHostRepo_Remove_CertificateIssuedLater(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	h := mustUpsertHost(t, f.db, &storage.HostIdentity{ProjectID: f.proj.ID, AgentID: "agent-a", MachineID: "m1", Hostname: "h1"})
+	f.insert(t, 1, "agent-a", "key-a")
+	if err := f.db.Hosts().Remove(f.ctx, h.ID, f.admin.ID, "", time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, 1)
+	if err != nil || c.RevokedAt == nil || !c.RevokedAt.Equal(c.IssuedAt) {
+		t.Fatalf("certificate %+v, %v", c, err)
+	}
+}
+
 // A row without a recorded key revokes alone.
 func TestIssuedCerts_RevokeKey_NoKey(t *testing.T) {
 	f := newIssuedCertFixture(t)
