@@ -77,6 +77,7 @@ func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLI
 	// By address, as a wrong code names no user.
 	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, "code from "+c.Caller.IP)
 	if end == nil {
+		s.refusedByAddress(c, "rate limit exceeded")
 		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong codes — wait a moment and try again", RetryAfter: retryAfter}
 	}
 	defer end(LoginUnchecked)

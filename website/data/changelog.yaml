@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.0.0
+    slug: v2.0.0
     en:
       new:
         - "The activity log keeps complete commands. Operators and admins see all of a command and can search for every word in it; everyone else sees it shortened, as before. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log)."

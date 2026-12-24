@@ -3241,29 +3241,35 @@ type HostRelayRequest struct {
 }
 
 type HostReport struct {
-	Alerts    *ReportListAlertView   `json:"alerts,omitzero"`
-	Autostart *ReportListReportEntry `json:"autostart,omitzero"`
+	Alerts     *ReportListAlertView   `json:"alerts,omitzero"`
+	Autostart  *ReportListReportEntry `json:"autostart,omitzero"`
+	Collectors []ReportCollector      `json:"collectors,omitzero"`
 	// Commands: commands are in it, as far as GeneratedBy may see them.
-	Commands        bool                     `json:"commands"`
-	Config          *ReportListReportLeak    `json:"config,omitzero"`
-	Containers      *ReportContainers        `json:"containers,omitzero"`
-	Environment     *ReportListReportEnvVar  `json:"environment,omitzero"`
-	Findings        *ReportFindings          `json:"findings,omitzero"`
-	GeneratedAtUnix int64                    `json:"generated_at_unix"`
-	GeneratedBy     string                   `json:"generated_by"`
-	History         *ReportHistory           `json:"history,omitzero"`
-	Host            ReportHost               `json:"host"`
-	Listeners       *ReportItems             `json:"listeners,omitzero"`
-	Logins          *AuthEventsSummary       `json:"logins,omitzero"`
-	MaskedValues    int64                    `json:"masked_values"`
-	Packages        *ReportItems             `json:"packages,omitzero"`
-	Processes       *ReportListReportProcess `json:"processes,omitzero"`
+	Commands        bool                    `json:"commands"`
+	Config          *ReportListReportLeak   `json:"config,omitzero"`
+	Containers      *ReportContainers       `json:"containers,omitzero"`
+	Environment     *ReportListReportEnvVar `json:"environment,omitzero"`
+	Findings        *ReportFindings         `json:"findings,omitzero"`
+	GeneratedAtUnix int64                   `json:"generated_at_unix"`
+	GeneratedBy     string                  `json:"generated_by"`
+	History         *ReportHistory          `json:"history,omitzero"`
+	Host            ReportHost              `json:"host"`
+	// ID is that of the stored report.
+	ID           string                   `json:"id,omitzero"`
+	Listeners    *ReportItems             `json:"listeners,omitzero"`
+	Logins       *AuthEventsSummary       `json:"logins,omitzero"`
+	MaskedValues int64                    `json:"masked_values"`
+	Packages     *ReportItems             `json:"packages,omitzero"`
+	Processes    *ReportListReportProcess `json:"processes,omitzero"`
 	// Redaction of the commands, and how many secrets were masked in all.
 	Redaction     Redaction       `json:"redaction"`
 	SchemaVersion int64           `json:"schema_version"`
 	Sections      []ReportSection `json:"sections"`
-	Services      *ReportItems    `json:"services,omitzero"`
-	SSH           *ReportSSH      `json:"ssh,omitzero"`
+	// ServerVersion made it, Collectors are the plugins that its data is
+	// from; absent in reports of older servers.
+	ServerVersion string       `json:"server_version,omitzero"`
+	Services      *ReportItems `json:"services,omitzero"`
+	SSH           *ReportSSH   `json:"ssh,omitzero"`
 	// Values: values of environment variables are in it.
 	Values bool `json:"values"`
 }
@@ -3285,6 +3291,8 @@ type HostReportRow struct {
 	CreatedByName string `json:"created_by_name"`
 	HostID        string `json:"host_id"`
 	ID            string `json:"id"`
+	// SectionIDs are their identifiers, for other languages.
+	SectionIDs []string `json:"section_ids"`
 	// Sections are the titles of those with data.
 	Sections []string `json:"sections"`
 	// SizeBytes is what it takes in the database.
@@ -5416,6 +5424,12 @@ type ReplaceHostRequest struct {
 	ReplaceHostID string  `json:"replace_host_id"`
 }
 
+type ReportCollector struct {
+	PluginID string   `json:"plugin_id"`
+	Sections []string `json:"sections"`
+	Version  string   `json:"version"`
+}
+
 type ReportCommand struct {
 	AtUnix   int64  `json:"at_unix,omitzero"`
 	Command  string `json:"command"`
@@ -5472,6 +5486,8 @@ type ReportFinding struct {
 	CheckID     string `json:"check_id"`
 	Description string `json:"description"`
 	Evidence    string `json:"evidence"`
+	// FindingID names its texts; absent in reports of older servers.
+	FindingID   string `json:"finding_id,omitzero"`
 	Remediation string `json:"remediation"`
 	// One of: critical, high, medium, low, info
 	Severity string `json:"severity"`
@@ -5522,7 +5538,9 @@ type ReportItems struct {
 }
 
 type ReportLeak struct {
-	Category    string `json:"category"`
+	Category string `json:"category"`
+	// LeakID names its texts; absent in reports of older servers.
+	LeakID      string `json:"leak_id,omitzero"`
 	Location    string `json:"location"`
 	Remediation string `json:"remediation"`
 	// One of: high, medium, low, info
@@ -5651,6 +5669,9 @@ type ReportSection struct {
 	Incomplete bool `json:"incomplete,omitzero"`
 	// Needs is the permission the caller lacks, when not_permitted.
 	Needs string `json:"needs,omitzero"`
+	// NoteTexts are the notes by code, for other languages: as many, or
+	// none in reports of older servers. Null is a note of the collector.
+	NoteTexts [][]Sentence `json:"note_texts,omitzero"`
 	// Notes say what is missing and why.
 	Notes []string `json:"notes,omitzero"`
 	// Old: that was more than 48 hours ago.

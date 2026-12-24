@@ -72,7 +72,7 @@ func filled(text string) *operations.HostReport {
 func render(t *testing.T, r *operations.HostReport) string {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := WriteHTML(&buf, r); err != nil {
+	if err := WriteHTML(&buf, r, English); err != nil {
 		t.Fatal(err)
 	}
 	return buf.String()

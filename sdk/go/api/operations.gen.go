@@ -1372,17 +1372,19 @@ func (c *Client) GetHostPackageAudit(ctx context.Context, pid string, hid string
 
 // GetHostReportQuery is what GetHostReport can be asked for.
 type GetHostReportQuery struct {
-	// html (default) | json
+	// html (default) | pdf | json
 	Format string `url:"format"`
+	// Language of a PDF or HTML file: en-US (default) | zh-CN. JSON is always as stored
+	Lang string `url:"lang"`
 	// It is saved, not looked at: for the activity log
 	Download *bool `url:"download"`
 }
 
 // GetHostReport: Read a report on a host
-// The report as an HTML file that needs nothing else, or its data as JSON. A section
-// needs the permission of its view now, whoever made the report, and
-// inventory:secrets if it has commands or values that only those may see; one that
-// is missing is named as not permitted. Recorded in the activity log.
+// The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All
+// are made when they are asked for. A section needs the permission of its view now, whoever
+// made the report, and inventory:secrets if it has commands or values that only those may
+// see; one that is missing is named as not permitted. Recorded in the activity log.
 func (c *Client) GetHostReport(ctx context.Context, pid string, hid string, rid string, q *GetHostReportQuery) (*HostReport, error) {
 	return call[HostReport](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/reports/" + url.PathEscape(rid), query: query(q)})
 }

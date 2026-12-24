@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/hostfacts/sshaudit"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -72,9 +73,15 @@ func reportPages[T any](limit int, read func(page storage.PageOpts) ([]T, string
 // HostReport is a report on one host. A section that is not in it has no
 // field; Sections says why.
 type HostReport struct {
-	SchemaVersion   int    `json:"schema_version"`
-	GeneratedAtUnix int64  `json:"generated_at_unix"`
-	GeneratedBy     string `json:"generated_by"`
+	SchemaVersion int `json:"schema_version"`
+	// ID is that of the stored report.
+	ID string `json:"id,omitempty"`
+	// ServerVersion made it, Collectors are the plugins that its data is
+	// from; absent in reports of older servers.
+	ServerVersion   string            `json:"server_version,omitempty"`
+	Collectors      []ReportCollector `json:"collectors,omitempty"`
+	GeneratedAtUnix int64             `json:"generated_at_unix"`
+	GeneratedBy     string            `json:"generated_by"`
 	// Commands: commands are in it, as far as GeneratedBy may see them.
 	Commands bool `json:"commands"`
 	// Values: values of environment variables are in it.
@@ -98,6 +105,15 @@ type HostReport struct {
 	Listeners   *ReportItems               `json:"listeners,omitempty"`
 	Services    *ReportItems               `json:"services,omitempty"`
 	Packages    *ReportItems               `json:"packages,omitempty"`
+}
+
+// ReportCollector is a plugin that collects data of the report. Version is
+// the one installed when the report was made: which one collected the data is
+// not stored.
+type ReportCollector struct {
+	PluginID string   `json:"plugin_id"`
+	Version  string   `json:"version"`
+	Sections []string `json:"sections"`
 }
 
 // ReportHost is the host itself.
@@ -130,13 +146,19 @@ type ReportFindings struct {
 
 // ReportFinding is one security finding.
 type ReportFinding struct {
-	Severity    string `json:"severity" enums:"critical,high,medium,low,info"`
-	CheckID     string `json:"check_id"`
+	Severity string `json:"severity" enums:"critical,high,medium,low,info"`
+	CheckID  string `json:"check_id"`
+	// FindingID names its texts; absent in reports of older servers.
+	FindingID   string `json:"finding_id,omitempty"`
 	Category    string `json:"category"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Evidence    string `json:"evidence"`
 	Remediation string `json:"remediation"`
+}
+
+func checkFailed(id, why string) sentence.Text {
+	return sentence.Of("report_check_failed", "The check %s failed: %s", "check", id, "error", why)
 }
 
 func (b *reportBuild) findings(sec *ReportSection) error {
@@ -152,18 +174,18 @@ func (b *reportBuild) findings(sec *ReportSection) error {
 	_ = json.Unmarshal([]byte(res.Scan.ChecksJSON), &checks)
 	for _, ck := range checks {
 		if ck.Status == "error" {
-			sec.incomplete(fmt.Sprintf("The check %s failed: %s", ck.ID, ck.Error))
+			sec.partial(checkFailed(ck.ID, ck.Error))
 		}
 	}
 	if res.Scan.Error != "" {
-		sec.incomplete("The scan failed: " + res.Scan.Error)
+		sec.partial(sentence.Of("report_scan_failed", "The scan failed: %s", "error", res.Scan.Error))
 	}
 	rows := make([]ReportFinding, min(len(res.Findings), maxReportRows))
 	cut := &InventoryCut{}
 	for i := range rows {
 		f := res.Findings[i]
 		rows[i] = ReportFinding{
-			Severity: f.Severity, CheckID: f.CheckID, Category: f.Category, Title: f.Title,
+			Severity: f.Severity, CheckID: f.CheckID, FindingID: f.FindingID, Category: f.Category, Title: f.Title,
 			Description: f.Description, Evidence: b.evidence(f), Remediation: f.Remediation,
 		}
 		cut.text(maxReportEvidenceBytes, &rows[i].Evidence)
@@ -216,15 +238,16 @@ func (b *reportBuild) alerts(sec *ReportSection) error {
 // may be seen.
 func (sec *ReportSection) hiddenAlertKinds(kinds []string) {
 	hidden := slices.DeleteFunc(alertKindNames(), func(k string) bool { return slices.Contains(kinds, k) })
-	note := "Not permitted: alerts of the kinds " + strings.Join(hidden, ", ") + "."
-	if len(hidden) > 0 && !slices.Contains(sec.Notes, note) {
-		sec.incomplete(note)
+	if len(hidden) > 0 {
+		sec.partial(sentence.Of("report_alerts_hidden", "Not permitted: alerts of the kinds %s.", "kinds", strings.Join(hidden, ", ")))
 	}
 }
 
 // ReportLeak is a secret found in a file, without its text.
 type ReportLeak struct {
-	Risk        string `json:"risk" enums:"high,medium,low,info"`
+	Risk string `json:"risk" enums:"high,medium,low,info"`
+	// LeakID names its texts; absent in reports of older servers.
+	LeakID      string `json:"leak_id,omitempty"`
 	Category    string `json:"category"`
 	Title       string `json:"title"`
 	Location    string `json:"location"`
@@ -240,19 +263,19 @@ func (b *reportBuild) config(sec *ReportSection) error {
 	_ = json.Unmarshal([]byte(audit.AuditorsJSON), &auditors)
 	for _, a := range auditors {
 		if a.Status == "error" {
-			sec.incomplete(fmt.Sprintf("The check %s failed: %s", a.ID, a.Error))
+			sec.partial(checkFailed(a.ID, a.Error))
 		} else if a.Coverage != nil && !a.Coverage.Complete {
-			sec.incomplete(fmt.Sprintf("The check %s did not cover everything.", a.ID))
+			sec.partial(sentence.Of("report_check_partial", "The check %s did not cover everything.", "check", a.ID))
 		}
 	}
 	if audit.Error != "" {
-		sec.incomplete("The audit failed: " + audit.Error)
+		sec.partial(sentence.Of("report_audit_failed", "The audit failed: %s", "error", audit.Error))
 	}
 	rows := make([]ReportLeak, min(len(leaks), maxReportRows))
 	cut := &InventoryCut{}
 	for i := range rows {
 		l := leaks[i]
-		rows[i] = ReportLeak{Risk: l.Risk, Category: l.Category, Title: l.Title, Location: l.Location, Remediation: l.Remediation}
+		rows[i] = ReportLeak{Risk: l.Risk, LeakID: l.LeakID, Category: l.Category, Title: l.Title, Location: l.Location, Remediation: l.Remediation}
 		cut.text(MaxInventoryTextBytes, &rows[i].Location)
 	}
 	list := reportList(rows, maxReportRows, len(leaks), "the highest risk first")
@@ -321,11 +344,15 @@ func (b *reportBuild) ssh(sec *ReportSection) error {
 	if conf.SSHD.Version != nil {
 		b.out.SSH.Version = *conf.SSHD.Version
 	}
-	switch note := sshCompareNote(conf, len(settings) > 0, fromSSHD); {
+	switch {
 	case conf.SSHD.Installed != nil && !*conf.SSHD.Installed:
-		sec.Notes = append(sec.Notes, "sshd is not installed.")
-	case note != "":
-		sec.incomplete(strings.ToUpper(note[:1]) + note[1:] + ".")
+		sec.note(sentence.Of("report_no_sshd", "sshd is not installed."))
+	case len(settings) == 0:
+		sec.partial(sentence.Of("report_no_ssh_settings", "The audit has no sshd settings."))
+	case conf.Truncated:
+		sec.partial(sentence.Of("report_ssh_cut", "The sshd configuration was not collected in full."))
+	case !fromSSHD:
+		sec.partial(sentence.Of("report_ssh_derived", "sshd did not print its settings: they are worked out from the configuration files, without the algorithms."))
 	}
 	return nil
 }
@@ -390,7 +417,7 @@ func (b *reportBuild) logins(sec *ReportSection) error {
 	// Only MCP hides names by MaskInventoryValues.
 	sum.NamesHiddenByMCP = false
 	if len(sum.Coverage.Gaps) > 0 {
-		sec.incomplete(fmt.Sprintf("The logs were not read in full: %d gaps.", len(sum.Coverage.Gaps)))
+		sec.partial(sentence.Of("report_log_gaps", "The logs were not read in full: %d gaps.", "gaps", len(sum.Coverage.Gaps)))
 	}
 	b.out.Logins = sum
 	return nil
@@ -591,7 +618,7 @@ func (b *reportBuild) snapshot(sec *ReportSection) (*inventory.Snapshot, error) 
 		b.env = snap
 	}
 	if b.env.Truncated {
-		sec.incomplete("The collection reached its size limit.")
+		sec.partial(sentence.Of("report_size_limit", "The collection reached its size limit."))
 	}
 	if len(b.env.Errors) > 0 {
 		sec.incomplete(b.env.Errors...)
@@ -703,7 +730,7 @@ func (b *reportBuild) processes(sec *ReportSection) error {
 		return cmp.Or(cmp.Compare(x.Name, y.Name), cmp.Compare(x.User, y.User), cmp.Compare(x.Command, y.Command))
 	})
 	if kernel > 0 {
-		sec.Notes = append(sec.Notes, fmt.Sprintf("%d kernel threads are not listed.", kernel))
+		sec.note(sentence.Of("report_kernel_threads", "%d kernel threads are not listed.", "count", kernel))
 	}
 	list := reportList(rows, maxReportRows, 0, "by name")
 	cut := &InventoryCut{}
@@ -733,7 +760,7 @@ func reportHostList(kind string) func(*reportBuild, *ReportSection) error {
 			return errReportDataGone
 		}
 		if stored.Total > len(stored.Items) {
-			sec.incomplete(strings.ToUpper(kind[:1]) + kind[1:] + ": " + hostListCutNote(stored, kind) + ".")
+			sec.partial(sentence.Of("report_list_cut", "Only %d of %d were read from the host.", "read", len(stored.Items), "total", stored.Total))
 		}
 		limit, order := maxReportRows, "by name"
 		switch kind {

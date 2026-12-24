@@ -6,6 +6,7 @@ toolchain go1.27.5
 
 require (
 	charm.land/huh/v2 v2.0.3
+	codeberg.org/go-pdf/fpdf v0.12.0
 	filippo.io/age v1.4.0
 	filippo.io/edwards25519 v1.2.0
 	github.com/WangYihang/Platypus/sdk/go/v2 v2.0.0
@@ -54,7 +55,7 @@ require (
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
 	golang.org/x/text v0.45.0
-	golang.org/x/time v0.15.0
+	golang.org/x/time v0.16.0
 	golang.org/x/tools v0.54.0
 	golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee
 	google.golang.org/grpc v1.86.0
@@ -63,6 +64,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	gvisor.dev/gvisor v0.0.0-20261223085616-0cccdb92ec0c
 	modernc.org/sqlite v1.64.0
+	rsc.io/qr v0.2.0
 )
 
 require (

@@ -1390,6 +1390,84 @@
         "problems_per_part": {
             "text": "Problems are reported for each part now. See the page Problems."
         },
+        "report_alerts_hidden": {
+            "text": "Not permitted: alerts of the kinds {{kinds}}."
+        },
+        "report_audit_failed": {
+            "text": "The audit failed: {{error}}"
+        },
+        "report_check_failed": {
+            "text": "The check {{check}} failed: {{error}}"
+        },
+        "report_check_partial": {
+            "text": "The check {{check}} did not cover everything."
+        },
+        "report_collection_failed": {
+            "text": "The last collection failed: {{error}}"
+        },
+        "report_collection_off": {
+            "text": "Automatic collection is off."
+        },
+        "report_held_back": {
+            "text": "The collector is not installed: {{reason}}."
+        },
+        "report_inventory_only": {
+            "text": "The host was never scanned: these are the findings of the inventory only."
+        },
+        "report_kernel_threads": {
+            "text": "{{count}} kernel threads are not listed."
+        },
+        "report_lacks_permissions": {
+            "text": "The collector lacks permissions on the host: {{permissions}}."
+        },
+        "report_list_cut": {
+            "text": "Only {{read}} of {{total}} were read from the host."
+        },
+        "report_log_gaps": {
+            "text": "The logs were not read in full: {{gaps}} gaps."
+        },
+        "report_more_alerts": {
+            "text": "There were more alerts than the report has."
+        },
+        "report_more_notes": {
+            "text": "And more."
+        },
+        "report_never_audited": {
+            "text": "The configuration files were never checked."
+        },
+        "report_never_collected": {
+            "text": "It was never collected."
+        },
+        "report_never_read": {
+            "text": "The list was never read from the host."
+        },
+        "report_never_scanned": {
+            "text": "The host was never scanned."
+        },
+        "report_no_collector": {
+            "text": "The collector is missing or disabled on the host."
+        },
+        "report_no_ssh_settings": {
+            "text": "The audit has no sshd settings."
+        },
+        "report_no_sshd": {
+            "text": "sshd is not installed."
+        },
+        "report_scan_failed": {
+            "text": "The scan failed: {{error}}"
+        },
+        "report_size_limit": {
+            "text": "The collection reached its size limit."
+        },
+        "report_ssh_cut": {
+            "text": "The sshd configuration was not collected in full."
+        },
+        "report_ssh_derived": {
+            "text": "sshd did not print its settings: they are worked out from the configuration files, without the algorithms."
+        },
+        "report_unreadable": {
+            "text": "The server could not read it."
+        },
         "rule_deleted": {
             "text": "The rule was deleted."
         },

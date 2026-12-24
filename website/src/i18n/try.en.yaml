@@ -45,7 +45,7 @@ safe:
     - No container has the special rights of root, and none can get them later. Memory, CPU and the number of processes are limited.
   limits:
     h: What this does not protect you from
-    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. Platypus {release} is also a test version. If that is too much for you, run this in a virtual machine.
+    p: Containers share the kernel of your computer, or of the virtual machine that Docker Desktop runs. A flaw in the kernel or in Docker could let a program out. If that is too much for you, run this in a virtual machine.
   leaves:
     h: What leaves your computer
     p: Docker downloads the images from Docker Hub and ghcr.io. After that we recorded what the containers send, and what the browser asks for while you look around, and nothing went to the internet. The agent on each demo host tries to ask ipify.org and ident.me for its public IP address, and gets no answer.

@@ -9,10 +9,40 @@ A report is stored and never changes. **Reports** on the page of the host
 lists them: when each was made, by whom, what is in it and how much space it
 takes. There you can open, download and delete them.
 
-* **Download HTML** gives a page that needs nothing else: no script, no
-  image, no request. It is made for white paper; for a PDF open it and print
-  it to a file.
-* **Download JSON** gives the same data for a program.
+* **Download PDF**, also in the list, gives a [technical report](#the-pdf) to
+  pass on or to print on A4. Its text can be selected and searched.
+* **Download HTML** gives the same as a page that needs nothing else: no
+  script, no image, no request.
+* **Download JSON** gives the data for a program.
+
+The page, the PDF and the HTML are in the language of your web UI, English or
+Chinese. What comes from the host stays as it is. In reports made before
+v2.1.0 the notes on sections, and most findings, are in English.
+
+## The PDF
+
+It has a cover, a table of contents and numbered chapters:
+
+1. **Summary**: how many problems of each severity there are, and the most
+   urgent ones.
+2. **What needs attention**: findings, alerts, and secrets in files.
+3. **The host**: the system, SSH, logins, containers and listening ports.
+4. **State of the data**: when each kind of data was collected, what is
+   missing, and the versions of the server, the agent and the plugins. The
+   server does not store which version of a plugin collected the data, so these
+   are the versions when the report was made.
+
+The long lists follow as appendices. A finding refers to the list that it is
+about, and the list to its findings, with the page. A usual host takes about 35
+pages, half of them appendices.
+
+A section has room for 300 pages. One that is longer is cut in the PDF; the
+cover, the table of contents and the place itself say so. The HTML and JSON
+files have all of it. Facts that the agent could not find out are only in those
+too.
+
+The QR code on the cover leads to the website of Platypus. The PDF does not
+have the address of your server, unless it is in the data of the host.
 
 ## What is in it
 
@@ -31,6 +61,10 @@ The host itself with its tags and note, a list of the sections, and then:
 | Command history | how many commands each user ran; the last 100 if commands are included | `inventory:history` |
 | Processes | names, users and how many run | `inventory:read` |
 | Listening ports, services, packages | the lists last read with *Collect … now* here or *Read now* in [Compare](inventory/changes.md#comparing-hosts) | `rpc:invoke` |
+
+The page, the PDF and the HTML have the long lists at the end, as appendices:
+autostart, environment variables, command history, processes, services and
+packages. A secret found in many places is there once, with all of them.
 
 Making a report needs `hosts:read`. A section the author may not see is named
 in the report, with the permission. So is one that was left out, has no data
@@ -73,7 +107,8 @@ host's note are always in the sections that have them. Leave those out for
 readers who should not see them.
 
 What comes from the host is shown as text. Characters that would hide or
-reorder it are written out, as in `\u202e`.
+reorder it are written out, as in `\u202e`. So are those that the fonts of the
+PDF do not have, such as emoji and Arabic; they have Chinese and Japanese.
 
 ## Who may read a report
 
@@ -88,7 +123,7 @@ What counts is what the reader may see now, not who made the report:
 
 A section the reader may not see is named as *not permitted*. One that the
 author could not see stays so for everybody. This is the same for the page,
-the HTML file and the JSON. A file that was downloaded has what the one who
+the PDF, the HTML file and the JSON. A file that was downloaded has what the one who
 downloaded it could see.
 
 A policy that becomes stricter does not change reports that are stored.
@@ -126,7 +161,7 @@ All under `/api/v1/projects/{pid}/hosts/{hid}`:
 | `GET report/contents` | what a report made now would have: the sections with their state, age and what is missing |
 | `POST reports` | makes a report: `{"sections": [...], "commands": true, "values": true}`, all optional. Answers `201` with its entry in the list |
 | `GET reports` | the list, the newest first, [paged](api.md#lists-and-paging) |
-| `GET reports/{rid}` | the report; `format` is `html` (the default) or `json`. `download=true` records it as a download |
+| `GET reports/{rid}` | the report; `format` is `html` (the default), `pdf` or `json`; `lang` is `en-US` (the default) or `zh-CN`, for PDF and HTML. `download=true` records it as a download |
 | `DELETE reports/{rid}` | deletes it |
 
 The sections are `findings`, `alerts`, `config`, `ssh`, `logins`,
@@ -137,7 +172,7 @@ OpenAPI spec (`docs/swagger.yaml`); `schema_version` is its version.
 The activity log has `host.report.create`, with the sections, the options
 and how many secrets were masked, and `host.report.view`,
 `host.report.download` and `host.report.delete`. Making reports is rate
-limited like exports. A server makes 2 at a time; another one waits up to 10
-seconds and then gets `503`.
+limited like exports. A server makes or opens one at a time; another one waits
+up to 10 seconds and then gets `503`.
 
 Why it is made this way: [design](design/host-report.md).

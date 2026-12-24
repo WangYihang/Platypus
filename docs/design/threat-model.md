@@ -123,7 +123,7 @@ the tests.
 
 | Id | What must hold | Protected by |
 |---|---|---|
-| WEB-1 | Text from hosts, plugins and other users never runs as code in a browser. | React escapes it and no text is set as HTML; content security policy, `api/security_headers.go:25-36`; host reports use an escaping template and a sandbox, `hostreport/hostreport.go:17`, `api/host_report.go:158` |
+| WEB-1 | Text from hosts, plugins and other users never runs as code in a browser. | React escapes it and no text is set as HTML; content security policy, `api/security_headers.go:25-36`; host reports use an escaping template and a sandbox, `hostreport/hostreport.go:29`, `api/host_report.go:176` |
 | WEB-2 | Another web site cannot act for a signed-in user. | The token is sent in a header, not a cookie, `api/rbac.go:87-97`; live events take a one-shot ticket, which only a signed-in page can get, `api/websocket.go:25-44`; terminals take the token itself and refuse other origins, `api/ws_origin.go:32-37` |
 | WEB-3 | A preview link opens one file, for 5 minutes. | `api/preview_token.go:35`, `62-100` |
 | WEB-4 | Live events reach only those who may see them. | `api/notify_hub.go:279-302` |

@@ -1,127 +1,50 @@
-{{- define "time"}}<span class="t">{{time .}}</span>{{end -}}
-{{- define "cut"}}{{if .Cut}}<p><strong>{{number (len .Items)}} of {{number .Total}} shown</strong>, {{.Order}}.</p>{{end}}{{if not .Items}}<p class="soft">None.</p>{{end}}{{end -}}
-{{- define "items"}}{{template "cut" .}}{{if .Items}}<ul class="cols">{{range .Items}}<li>{{.Name}} <span class="soft">{{.Value}}</span></li>{{end}}</ul>{{end}}{{end -}}
-{{- define "logins"}}{{if .}}<div class="scroll"><table><thead><tr><th>User</th><th>When</th><th>From</th><th>Terminal</th></tr></thead><tbody>
-{{- range .}}<tr><td>{{.User}}</td><td>{{template "time" micros .TsUs}}</td><td>{{or .RemoteIP .RemoteHost}}</td><td>{{.TTY}}</td></tr>{{end -}}
-</tbody></table></div>{{else}}<p class="soft">None.</p>{{end}}{{end -}}
-{{- define "tally"}}{{if .}}<div class="scroll"><table><thead><tr><th>Value</th><th class="n">Failed logins</th><th>Last</th></tr></thead><tbody>
-{{- range .}}<tr><td>{{.Value}}</td><td class="n">{{number .Failures}}</td><td>{{template "time" micros .LastUs}}</td></tr>{{end -}}
-</tbody></table></div>{{else}}<p class="soft">None.</p>{{end}}{{end -}}
+{{- define "line"}}{{range .}}{{if eq .Style "strong"}}<strong>{{.Text}}</strong>{{else if isCode .Style}}<code{{if ne .Style "code"}} class="soft"{{end}}>{{.Text}}</code>{{else if .Style}}<span class="{{.Style}}">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{end}}{{end -}}
 
-{{- define "findings"}}{{with .Findings}}
-<p>{{.Counts.Critical}} critical, {{.Counts.High}} high, {{.Counts.Medium}} medium, {{.Counts.Low}} low, {{.Counts.Info}} info.</p>
-{{template "cut" .}}
-{{range .Items}}<div class="finding"><h3><span class="sev {{severity .Severity}}">{{.Severity}}</span> {{.Title}} <code class="soft">{{.CheckID}}</code></h3>
-<p>{{.Description}}</p>{{with .Evidence}}<pre>{{.}}</pre>{{end}}{{with .Remediation}}<p><strong>Fix:</strong> {{.}}</p>{{end}}</div>{{end}}
+{{- define "block"}}
+{{- if eq .Kind "paragraph"}}<p>{{template "line" .Line}}</p>
+{{else if eq .Kind "heading"}}<h3>{{template "line" .Line}}</h3>
+{{else if eq .Kind "preformatted"}}<pre>{{range .Line}}{{.Text}}{{end}}</pre>
+{{else if eq .Kind "note"}}<p class="note">{{template "line" .Line}}</p>
+{{else if eq .Kind "warning"}}<div class="warn">{{template "line" .Line}}{{if .Items}}<ul>{{range .Items}}<li>{{template "line" .}}</li>{{end}}</ul>{{end}}</div>
+{{else if eq .Kind "list"}}<ul class="cols">{{range .Items}}<li>{{template "line" .}}</li>{{end}}</ul>
+{{else if eq .Kind "facts"}}<dl class="facts">{{range .Rows}}<div><dt>{{template "cell" index . 0}}</dt><dd>{{template "cell" index . 1}}</dd></div>{{end}}</dl>
+{{else if eq .Kind "finding"}}<div class="finding">{{range .Blocks}}{{template "block" .}}{{end}}</div>
+{{else if eq .Kind "table"}}{{$columns := .Columns}}<div class="scroll"><table><thead><tr>{{range .Columns}}<th{{if .Number}} class="n"{{end}}>{{.Name}}</th>{{end}}</tr></thead><tbody>
+{{range .Rows}}<tr>{{range $i, $cell := .}}<td{{if (index $columns $i).Number}} class="n"{{end}}>{{template "cell" $cell}}</td>{{end}}</tr>
+{{end}}</tbody></table></div>
 {{end}}{{end -}}
 
-{{- define "alerts"}}{{with .Alerts}}{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Severity</th><th>Alert</th><th>State</th><th class="n">Times</th><th>Opened</th><th>Last seen</th></tr></thead><tbody>
-{{- range .Items}}<tr><td><span class="sev {{severity .Severity}}">{{.Severity}}</span></td><td>{{.Title}}{{with .Detail}}<br><span class="soft">{{.}}</span>{{end}}</td><td>{{.State}}{{with .AcknowledgedByName}} by {{.}}{{end}}</td><td class="n">{{number .Count}}</td><td>{{template "time" millis .OpenedAtMs}}</td><td>{{template "time" millis .LastSeenAtMs}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end -}}
+{{- define "cell"}}{{$link := .Link}}{{range $i, $line := .Lines}}{{if $i}}<br>{{end}}{{if $link}}<a href="#{{$link}}">{{template "line" $line}}</a>{{else}}{{template "line" $line}}{{end}}{{end}}{{end -}}
 
-{{- define "config"}}{{with .Config}}<p class="soft">Where they are. The secrets themselves are not in this report.</p>{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Risk</th><th>What</th><th>Where</th><th>Fix</th></tr></thead><tbody>
-{{- range .Items}}<tr><td><span class="sev {{severity .Risk}}">{{.Risk}}</span></td><td>{{.Title}}<br><span class="soft">{{.Category}}</span></td><td><code>{{.Location}}</code></td><td>{{.Remediation}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end -}}
-
-{{- define "ssh"}}{{with .SSH}}
-{{with .Version}}<p>{{.}}</p>{{end}}
-<h3>Accounts that can log in or have keys</h3>{{template "cut" .Accounts}}{{if .Accounts.Items}}<div class="scroll"><table><thead><tr><th>User</th><th class="n">UID</th><th>Shell</th><th class="n">Authorized keys</th><th class="n">Private keys</th></tr></thead><tbody>
-{{- range .Accounts.Items}}<tr><td>{{.User}}</td><td class="n">{{with .UID}}{{.}}{{end}}</td><td><code>{{.Shell}}</code></td><td class="n">{{.AuthorizedKeys}}</td><td class="n">{{.PrivateKeys}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}
-<h3>Keys</h3>{{template "cut" .Keys}}{{if .Keys.Items}}<div class="scroll"><table><thead><tr><th>For</th><th>Key</th><th>Comment</th><th>Options</th><th>Last login here</th></tr></thead><tbody>
-{{- range .Keys.Items}}<tr><td>{{if eq .Kind "host"}}the host itself{{else}}{{.User}}{{end}}</td><td>{{.KeyType}}{{if .Bits}} {{.Bits}}{{end}}<br><code>{{.Fingerprint}}</code><br><code class="soft">{{.Path}}{{if .Line}}:{{.Line}}{{end}}</code></td><td>{{.Comment}}</td><td>{{range .Options}}<code>{{.Name}}{{with .Value}}={{.}}{{end}}</code> {{end}}</td><td>{{with .LastLogin}}{{if .HostUs}}{{template "time" micros .HostUs}}{{end}}{{end}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}
-<h3>sshd settings in effect</h3>{{if .Derived}}<p class="soft">Worked out from the configuration files.</p>{{end}}{{template "cut" .Settings}}{{if .Settings.Items}}<div class="scroll"><table><thead><tr><th>Setting</th><th>Value</th><th>For root, if different</th></tr></thead><tbody>
-{{- range .Settings.Items}}<tr><td><code>{{.Keyword}}</code></td><td><code>{{.Value}}</code></td><td><code>{{.Root}}</code></td></tr>{{end -}}
-</tbody></table></div>{{end}}
-{{end}}{{end -}}
-
-{{- define "logins-section"}}{{with .Logins}}
-<p>Since {{time .SinceUnix}}.{{with .Coverage.CompleteFromUnix}} The logs were read in full from {{time (deref .)}} on.{{end}} Names that may be passwords are not in this report{{with .HiddenNameFailures}}: {{number .}} failed logins had one{{end}}.</p>
-{{if .Counts}}<div class="scroll"><table><thead><tr><th>Event</th><th class="n">Times</th></tr></thead><tbody>{{range $kind, $n := .Counts}}<tr><td>{{words $kind}}</td><td class="n">{{number $n}}</td></tr>{{end}}</tbody></table></div>{{else}}<p class="soft">No events.</p>{{end}}
-<h3>Logged in{{with .SessionsAtUnix}} on {{time .}}{{end}}</h3>{{if and (not .Sessions) (not .SessionsAtUnix)}}<p class="soft">Not known.</p>{{else}}{{template "logins" .Sessions}}{{end}}{{if .SessionsTruncated}}<p>There were more.</p>{{end}}
-<h3>Last login of each user</h3>{{template "logins" .LastLogins}}{{if .LastLoginsTruncated}}<p><strong>Only {{len .LastLogins}} users are shown</strong>, the last to log in first.</p>{{end}}
-<h3>Addresses with the most failed logins</h3>{{template "tally" .TopFailedRemotes}}
-<h3>Names with the most failed logins</h3>{{template "tally" .TopFailedUsers}}
-{{end}}{{end -}}
-
-{{- define "autostart"}}{{$commands := .Commands}}{{with .Autostart}}{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Kind</th><th>Name</th><th>User</th><th>When</th>{{if $commands}}<th>Command</th>{{end}}<th>Flags</th></tr></thead><tbody>
-{{- range .Items}}<tr><td>{{.Kind}}</td><td>{{.Name}}{{if not .Enabled}} <span class="soft">(off)</span>{{end}}<br><code class="soft">{{.Path}}{{if .Line}}:{{.Line}}{{end}}</code></td><td>{{.User}}</td><td>{{words .Trigger}}{{with .Schedule}}<br><code>{{.}}</code>{{end}}</td>{{if $commands}}<td>{{range .Commands}}<code>{{.Command}}</code><br>{{end}}</td>{{end}}<td>{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end -}}
-
-{{- define "containers"}}{{$commands := .Commands}}{{with .Containers}}<p>{{plural .Images "image" "images"}} on the host.</p>{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Name</th><th>Image</th><th>State</th><th>Ports</th>{{if $commands}}<th>Command</th>{{end}}<th>Flags</th></tr></thead><tbody>
-{{- range .Items}}<tr><td>{{.Name}}{{with .Pod}}<br><span class="soft">pod {{.}}</span>{{end}}</td><td>{{.Image}}<br><span class="soft">{{.Runtime}}{{with .User}}, user {{.}}{{end}}</span></td><td>{{.State}}</td><td>{{range .Ports}}<code>{{.}}</code><br>{{end}}</td>{{if $commands}}<td><code>{{.Command}}</code></td>{{end}}<td>{{range .Flags}}{{words .}}<br>{{end}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end -}}
-
-{{- define "environment"}}{{$values := .Values}}{{with .Environment}}{{if not $values}}<p class="soft">Names only.</p>{{end}}{{template "cut" .}}{{if and .Items $values}}<div class="scroll"><table><thead><tr><th>Name</th><th>Value</th><th class="n">Processes</th><th class="n">Files</th></tr></thead><tbody>
-{{- range .Items}}<tr><td><code>{{.Name}}</code></td><td>{{with .Value}}<code>{{.}}</code>{{end}}</td><td class="n">{{.Processes}}</td><td class="n">{{.Files}}</td></tr>{{end -}}
-</tbody></table></div>{{else if .Items}}<ul class="cols">{{range .Items}}<li><code>{{.Name}}</code> <span class="soft">{{if .Processes}}{{plural .Processes "process" "processes"}}{{end}}{{if and .Processes .Files}}, {{end}}{{if .Files}}{{plural .Files "file" "files"}}{{end}}</span></li>{{end}}</ul>{{end}}{{end}}{{end -}}
-
-{{- define "history"}}{{with .History}}{{template "cut" .Users}}{{if .Users.Items}}<div class="scroll"><table><thead><tr><th>User</th><th>Shell</th><th class="n">Commands</th><th>Last with a time</th></tr></thead><tbody>
-{{- range .Users.Items}}<tr><td>{{.Username}}</td><td>{{.Shell}}</td><td class="n">{{number .Commands}}</td><td>{{template "time" .LastUnix}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{with .Recent}}<h3>Last commands</h3>{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>When</th><th>User</th><th>Command</th></tr></thead><tbody>
-{{- range .Items}}<tr><td>{{template "time" .AtUnix}}</td><td>{{.Username}}</td><td><code>{{.Command}}</code></td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end}}{{end -}}
-
-{{- define "processes"}}{{$commands := .Commands}}{{with .Processes}}{{template "cut" .}}{{if .Items}}<div class="scroll"><table><thead><tr><th>Name</th><th>User</th>{{if $commands}}<th>Command</th>{{end}}<th class="n">Running</th></tr></thead><tbody>
-{{- range .Items}}<tr><td>{{.Name}}</td><td>{{.User}}</td>{{if $commands}}<td><code>{{.Command}}</code></td>{{end}}<td class="n">{{.Count}}</td></tr>{{end -}}
-</tbody></table></div>{{end}}{{end}}{{end -}}
+{{- define "section"}}<section>
+<h2 id="{{.ID}}">{{.Title}}</h2>
+{{range .Blocks}}{{template "block" .}}{{end}}</section>
+{{end -}}
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{.Language}}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{{.Policy}}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>{{.Host.Hostname}} - host report {{time .GeneratedAtUnix}}</title>
+<title>{{.Footer}}</title>
 <style>{{.Style}}</style>
 </head>
 <body>
 <header>
-<p class="soft">Host report</p>
-<h1>{{or .Host.Hostname .Host.ID}}</h1>
-<p>{{if .Host.ArchivedAtUnix}}<strong>Archived</strong> on {{time .Host.ArchivedAtUnix}}{{with .Host.ArchivedBy}} by {{.}}{{end}}{{with .Host.LastSeenAtUnix}}, last seen {{time .}}{{end}}{{else if .Host.Online}}Online{{else}}<strong>Offline</strong>{{with .Host.LastSeenAtUnix}}, last seen {{time .}}{{end}}{{end}}. Project {{.Host.Project}}.</p>
-<p class="soft">Made {{time .GeneratedAtUnix}}{{with .GeneratedBy}} by {{.}}{{end}} from what the server had stored.
-{{if .Commands}}<strong>Commands are in this report.</strong>{{else}}Commands were left out.{{end}}
-{{if .Values}}<strong>Values of environment variables are in this report.</strong>{{else}}Values of environment variables were left out.{{end}}
-{{if or .Commands .Values}}{{plural .MaskedValues "secret was" "secrets were"}} masked, by patterns, which can miss some.{{end}} All times are UTC.</p>
-{{with .Host.Tags}}<p>{{range .}}<span class="tag">{{.Key}}{{with .Value}}={{.}}{{end}}</span> {{end}}</p>{{end}}
-{{with .Host.Note}}<p class="note">{{.}}</p>{{end}}
-<dl class="facts">
-{{range .Host.Facts}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}
-{{with .Host.BootTimeUnix}}<div><dt>Started</dt><dd>{{time .}}</dd></div>{{end}}
-{{with .Host.FirstSeenAtUnix}}<div><dt>First seen</dt><dd>{{time .}}</dd></div>{{end}}
-<div><dt>Host ID</dt><dd><code>{{.Host.ID}}</code></dd></div>
-{{with .Host.MachineID}}<div><dt>Machine ID</dt><dd><code>{{.}}</code></dd></div>{{end}}
-</dl>
+<p class="soft">{{.Kind}}</p>
+<h1>{{.Title}}</h1>
+{{range .Head}}{{template "block" .}}{{end}}
 </header>
 
-<h2>Contents</h2>
-<div class="scroll toc"><table><thead><tr><th>Section</th><th>Data from</th><th class="n">Shown</th><th>State</th></tr></thead><tbody>
-{{range .Sections}}<tr><td>{{if included .}}<a href="#{{.Section}}">{{.Title}}</a>{{else}}{{.Title}}{{end}}</td><td>{{template "time" .CollectedAtUnix}}</td><td class="n">{{if included .}}{{$.Shown .Section}}{{end}}</td><td>{{state .}}{{if not (included .)}}{{range .Notes}} {{.}}{{end}}{{end}}</td></tr>
-{{end}}</tbody></table></div>
+<h2>{{.ContentsTitle}}</h2>
+<div class="toc">{{template "block" .Contents}}</div>
 
-{{range .Sections}}{{if included .}}
-<section>
-<h2 id="{{.Section}}">{{.Title}}</h2>
-<p class="soft">{{if ne .Section "alerts"}}Data from {{time .CollectedAtUnix}}, {{age .CollectedAtUnix $.GeneratedAtUnix}} before this report.{{else}}Open and acknowledged alerts when this report was made.{{end}}</p>
-{{if or .Old .Incomplete .Notes}}<div class="warn">{{if .Old}}<strong>Old data.</strong> {{end}}{{if .Incomplete}}<strong>Incomplete.</strong>{{end}}{{with .Notes}}<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>{{end}}
-{{if eq .Section "findings"}}{{template "findings" $}}
-{{else if eq .Section "alerts"}}{{template "alerts" $}}
-{{else if eq .Section "config"}}{{template "config" $}}
-{{else if eq .Section "ssh"}}{{template "ssh" $}}
-{{else if eq .Section "logins"}}{{template "logins-section" $}}
-{{else if eq .Section "autostart"}}{{template "autostart" $}}
-{{else if eq .Section "containers"}}{{template "containers" $}}
-{{else if eq .Section "environment"}}{{template "environment" $}}
-{{else if eq .Section "history"}}{{template "history" $}}
-{{else if eq .Section "processes"}}{{template "processes" $}}
-{{else if eq .Section "listeners"}}{{with $.Listeners}}{{template "items" .}}{{end}}
-{{else if eq .Section "services"}}{{with $.Services}}{{template "items" .}}{{end}}
-{{else if eq .Section "packages"}}{{with $.Packages}}{{with .Source}}<p class="soft">From {{.}}.</p>{{end}}{{template "items" .}}{{end}}
+{{range .Sections}}{{template "section" .}}{{end}}
+{{- if .Appendix}}<div class="appendix">
+<h2>{{.AppendixTitle}}</h2>
+{{range .Appendix}}{{template "section" .}}{{end}}</div>
 {{end}}
-</section>
-{{end}}{{end}}
 </body>
 </html>

@@ -25,6 +25,7 @@ func TestRefusalsWithoutAnAccountLeaveLittle(t *testing.T) {
 	t.Cleanup(func() { must(t, log.Init(log.FileConfig{})) })
 	for range 8 { // 5 passwords are checked
 		s.do(http.MethodPost, "/api/v1/auth/login", "", `{"username":"`+long+`","password":"wrong"}`)
+		s.do(http.MethodPost, "/api/v1/auth/cli-codes/exchange", "", `{"code":"wrong"}`)
 		s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", `{"secret":"wrong","username":"`+long+`","password":"long enough"}`)
 		for _, path := range []string{"/api/v1/install/" + long, "/api/v1/install/dl_" + long + ".AAAA", "/v1/manifest/" + long, "/api/v1/agent/link"} {
 			r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -50,7 +51,7 @@ func TestRefusalsWithoutAnAccountLeaveLittle(t *testing.T) {
 		}
 	}
 	must(t, rows.Err())
-	for kind, want := range map[string]int{"user.login_failed": 5, "user.login_blocked": 1, "user.bootstrap": 1, "malformed": 1, "unknown_id": 1} {
+	for kind, want := range map[string]int{"user.login_failed": 5, "user.login_blocked": 1, "user.bootstrap": 1, "pat.issue": 6, "malformed": 1, "unknown_id": 1} {
 		if got[kind] != want {
 			t.Errorf("%d records of %s, want %d", got[kind], kind, want)
 		}

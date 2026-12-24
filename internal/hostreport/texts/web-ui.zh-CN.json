@@ -1,0 +1,1738 @@
+{
+ "words": {
+  "alert_state": {
+   "acknowledged": "已确认",
+   "open": "未处理",
+   "resolved": "已恢复"
+  },
+  "autostart_flag": {
+   "downloadAndRun": "下载并执行",
+   "encodedCommand": "命令经过编码",
+   "hiddenPath": "隐藏路径",
+   "ownedByOther": "属于其他用户",
+   "preload": "预加载库",
+   "reverseShell": "反弹 shell",
+   "rootRunsFromHome": "root 从用户主目录运行",
+   "runsFromTemp": "从临时目录运行",
+   "sudoAllWithoutPassword": "全部命令免密",
+   "sudoCommandWithoutPassword": "免密",
+   "sudoEveryone": "对所有人开放",
+   "sudoNegatedCommand": "只排除个别命令",
+   "sudoNoAuthentication": "从不要求密码",
+   "writableByEveryone": "任何人可写",
+   "writableByGroup": "用户组可写"
+  },
+  "autostart_kind": {
+   "at": "at 任务",
+   "cron": "cron",
+   "desktop": "桌面自启动",
+   "init": "init 脚本",
+   "preload": "预加载库",
+   "shell": "shell 启动文件",
+   "ssh": "SSH rc 文件",
+   "sudo": "sudo 规则",
+   "systemd": "systemd"
+  },
+  "autostart_trigger": {
+   "boot": "开机时",
+   "desktop_login": "桌面登录时",
+   "event": "事件触发",
+   "login": "登录时",
+   "none": "不会被启动",
+   "once": "仅一次",
+   "program_start": "每个程序启动时",
+   "schedule": "定时",
+   "ssh_login": "SSH 登录时",
+   "sudo": "使用 sudo 时"
+  },
+  "container_flag": {
+   "confinement_off": "关闭了隔离限制",
+   "dangerous_capability": "危险的 capability",
+   "host_device": "使用主机设备",
+   "host_ipc": "共用主机 IPC",
+   "host_network": "共用主机网络",
+   "host_pid": "共用主机进程",
+   "net_admin": "NET_ADMIN",
+   "privileged": "特权容器",
+   "runtime_socket": "挂载了运行时 socket",
+   "sensitive_mount": "挂载了敏感目录"
+  },
+  "container_state": {
+   "created": "已创建",
+   "dead": "已失效",
+   "exited": "已退出",
+   "paused": "已暂停",
+   "removing": "删除中",
+   "restarting": "重启中",
+   "running": "运行中",
+   "stopped": "已停止",
+   "stopping": "停止中",
+   "unknown": "未知"
+  },
+  "login": {
+   "boot": "开机",
+   "disconnect": "连接断开",
+   "invalid_user": "用户不存在",
+   "login": "登录",
+   "login_denied": "登录被拒绝",
+   "login_failed": "登录失败",
+   "logout": "退出登录",
+   "max_attempts": "尝试次数过多",
+   "pam_auth_failed": "PAM 拒绝",
+   "session_closed": "会话已关闭",
+   "session_opened": "会话已打开",
+   "shutdown": "关机",
+   "su": "su",
+   "sudo": "sudo"
+  },
+  "section": {
+   "alerts": "告警",
+   "autostart": "自启动项",
+   "config": "配置文件里的密钥",
+   "containers": "容器",
+   "environment": "环境变量",
+   "findings": "安全问题",
+   "history": "命令历史",
+   "listeners": "监听的端口",
+   "logins": "登录记录",
+   "packages": "软件包",
+   "processes": "进程",
+   "services": "服务",
+   "ssh": "SSH"
+  },
+  "severity": {
+   "critical": "严重",
+   "high": "高",
+   "info": "提示",
+   "low": "低",
+   "medium": "中"
+  },
+  "value_item": {
+   "container": "容器",
+   "entry": "自启动项",
+   "port": "端口",
+   "program": "程序"
+  },
+  "value_kind": {
+   "auth_events": "登录记录",
+   "autostart": "自启动项",
+   "backups": "备份",
+   "command_history": "命令历史",
+   "containers": "容器",
+   "credential_files": "凭据文件",
+   "developer_tools": "开发工具",
+   "environment": "环境变量",
+   "file_integrity": "文件完整性",
+   "git_repositories": "Git 仓库",
+   "hardware": "硬件",
+   "metrics": "用量（CPU、内存、磁盘、网络）",
+   "neighbours": "网络邻居",
+   "network_security": "网络安全",
+   "package_audit": "更新和软件源",
+   "services": "服务",
+   "ssh_audit": "SSH 配置和密钥",
+   "vulnerabilities": "已知漏洞"
+  },
+  "value_severity": {
+   "critical": "严重",
+   "high": "高",
+   "info": "提示",
+   "low": "低",
+   "medium": "中"
+  }
+ },
+ "findings": {
+  "check": {
+   "cloud.aws": {
+    "description": "扫描每个用户主目录里的 AWS、GCP、Azure、k8s、Docker、npm、pip、netrc 和 git 凭据文件。用规则找出像凭据的值，并报告任何用户都能读取的文件。",
+    "title": "云服务和工具的凭据文件"
+   },
+   "db.config": {
+    "description": "读取 MySQL/MariaDB/PostgreSQL/Redis/MongoDB 的配置文件。报告直接写在里面的密码、pg_hba.conf 中 trust 方式的条目、redis 缺少 requirepass/protected-mode，以及没有开启 authorization 的 mongod.conf。",
+    "title": "数据库服务器配置"
+   },
+   "env.process": {
+    "description": "读取每个可读进程的 /proc/<pid>/environ，在 NAME=VALUE 中查找像凭据的值。每个进程最多 256 KiB；每一段最多 4 MiB 环境变量。会报告找到、已扫描和跳过的进程数；一次性审计如果达到上限，会报告为不完整。",
+    "title": "进程的环境变量"
+   },
+   "fs.path_writable": {
+    "description": "检查 PATH 中的每个目录（以及一组标准目录 /usr/local/sbin、/usr/local/bin、/usr/sbin、/usr/bin、/sbin、/bin、/snap/bin），报告任何用户都可写并且没有 sticky 位的目录。这是非特权用户替换程序、等 root 以后执行的典型条件。",
+    "title": "PATH 中任何用户都可写的目录"
+   },
+   "fs.suid_outliers": {
+    "description": "列出 /usr/bin、/usr/sbin、/usr/local/bin、/usr/local/sbin、/bin、/sbin、/opt，报告不在允许列表（发行版常见的辅助程序）里的 setuid/setgid 程序。最多检查 20,000 个条目。",
+    "title": "不在预期内的 setuid/setgid 程序"
+   },
+   "integrity.hidden_module": {
+    "description": "把 /proc/modules（lsmod 读取的就是它）和 /sys/module 对比。只有其中一处显示已加载的模块会被报告。在两处都隐藏的模块发现不了。",
+    "title": "内核模块列表完整"
+   },
+   "integrity.hidden_process": {
+    "description": "把 /sys/fs/cgroup 里各控制组的进程，和 ps、top 读取的 /proc 列表对比。正在运行却不在列表里的进程会被报告。如果内核在两处都隐藏了某个进程，就发现不了。",
+    "title": "进程列表完整"
+   },
+   "integrity.mount_over_process": {
+    "description": "读取主机的挂载，报告挂载在 /proc/<pid> 或它下面的：程序看到的会是挂载在那里的内容，而不是这个进程。",
+    "title": "没有挂载遮住进程"
+   },
+   "kernel.mitigations": {
+    "description": "读取 /sys/devices/system/cpu/vulnerabilities/ 下的每个文件，开头不是 'Mitigation:' 或 'Not affected' 的都会报告。可以发现 Spectre/Meltdown/MDS/L1TF 等漏洞的缓解措施被关闭的情况（往往是因为启动参数 mitigations=off）。",
+    "title": "CPU 漏洞的缓解措施已生效"
+   },
+   "kernel.version": {
+    "description": "内核低于 5.10 的主机缺少好几年的 CVE 修复；kernel.org 已停止支持所有更旧的版本线。这项检查解析 /proc/sys/kernel/osrelease。",
+    "title": "内核版本较新"
+   },
+   "shell.history": {
+    "description": "读取每个可读用户的 .bash_history、.zsh_history、.sh_history、.python_history、.mysql_history、.psql_history、.redis_history、.node_repl_history、.lesshst。用 gitleaks 风格的规则找出像凭据的字符串，并检查三种行为（命令行里的 mysql -p、curl -u basic auth、export FOO_KEY=）。",
+    "title": "shell 和 REPL 历史文件"
+   },
+   "ssh.config": {
+    "description": "读取 /etc/ssh/sshd_config，报告有风险的设置：PermitRootLogin yes、PasswordAuthentication yes、PermitEmptyPasswords yes、X11Forwarding yes。",
+    "title": "SSH 服务配置"
+   },
+   "ssh.private_keys": {
+    "description": "检查 ~/.ssh 里未加密的私钥、任何用户都能读取的密钥文件，以及 authorized_keys 中允许不受限制访问的条目。",
+    "title": "SSH 密钥文件"
+   },
+   "sysctl.posture": {
+    "description": "读取一组选定的 /proc/sys 项（kptr_restrict、dmesg_restrict、unprivileged_bpf_disabled、rp_filter、accept_redirects、send_redirects、tcp_syncookies、fs.protected_hardlinks/symlinks、fs.suid_dumpable）。每个不符合的项报告一个问题。",
+    "title": "sysctl 加固设置"
+   },
+   "webapp.config": {
+    "description": "查找各种框架的配置文件（.env、wp-config.php、settings.py、application.yml、appsettings.json、database.yml、secrets.yml 等）。先检查根据 nginx root/alias、apache DocumentRoot、systemd WorkingDirectory/ExecStart、正在运行的进程、docker 绑定挂载、compose 文件和 cron 推断出的应用目录，再检查配置的根目录、/var/www、/srv、/opt，最后是主目录。跳过被排除的目录（node_modules、vendor、缓存、日志、数据目录），也不进入开发用的代码检出（.git）。作为可续跑的任务分段运行，每段有工作量上限；会报告覆盖范围。",
+    "title": "Web 应用的配置文件"
+   },
+   "windows.administrators": {
+    "description": "检查本地组 Administrators 里有没有包含几乎所有人的组，例如 Everyone、Authenticated Users 或 Domain Users。不查询域里其他组的成员。域控制器没有本地组，会跳过。",
+    "title": "管理员是逐个指定的"
+   },
+   "windows.autologon": {
+    "description": "检查 Windows 启动时是否自动登录某个账号，以及注册表里有没有为此保存的密码。不采集密码本身。",
+    "title": "没有账号自动登录"
+   },
+   "windows.bitlocker": {
+    "description": "检查系统盘的 BitLocker 保护。没有加密的驱动器只在笔记本和平板电脑上报告；保护被暂停在所有主机上都会报告。不检查其他驱动器。",
+    "title": "便携设备的系统盘已加密"
+   },
+   "windows.defender": {
+    "description": "检查实时保护和病毒库的新旧。登记了其他防病毒软件的主机不判断。桌面版 Windows 上如果两者都没有，会报告出来。Defender 处于被动模式或没有安装，或在 Windows Server 上已停止时，Windows 不会说明有没有别的防病毒软件在运行，所以结果是未知。",
+    "title": "Microsoft Defender 在保护主机"
+   },
+   "windows.firewall": {
+    "description": "检查域、专用和公用网络的配置文件：每个是否开启，是否拦截没有规则允许的连接。策略的设置优先于主机自己的设置。",
+    "title": "Windows 防火墙已开启"
+   },
+   "windows.guest": {
+    "description": "检查内置的来宾账号，按编号而不是名称查找。域控制器会跳过。",
+    "title": "来宾账号已停用"
+   },
+   "windows.rdp": {
+    "description": "如果远程桌面开着，应该先要求登录，再打开会话（网络级别身份验证）。开启远程桌面本身不算问题。",
+    "title": "远程桌面先验证身份"
+   },
+   "windows.smb1": {
+    "description": "检查主机是否仍然通过这个协议的第一版提供共享。",
+    "title": "文件共享拒绝 SMBv1"
+   },
+   "windows.uac": {
+    "description": "检查用户账户控制是否开启，以及是否会询问管理员。",
+    "title": "程序获得管理员权限之前会询问"
+   }
+  },
+  "finding": {
+   "*.anthropic-api-key": {
+    "title": "Anthropic API 密钥"
+   },
+   "*.auth0-client-secret": {
+    "title": "Auth0 客户端密钥"
+   },
+   "*.aws-access-token": {
+    "title": "AWS 访问密钥 ID"
+   },
+   "*.aws-secret-access-key": {
+    "title": "AWS 私有访问密钥（secret access key）"
+   },
+   "*.azure-sas-token": {
+    "title": "Azure 共享访问签名（SAS）令牌"
+   },
+   "*.azure-storage-account-key": {
+    "title": "Azure 存储账户密钥"
+   },
+   "*.basic-auth-url": {
+    "title": "URL 里带有 basic auth 凭据"
+   },
+   "*.bearer-token": {
+    "title": "Authorization Bearer 请求头"
+   },
+   "*.circleci-token": {
+    "title": "CircleCI 个人访问令牌"
+   },
+   "*.cloudflare-api-token": {
+    "title": "Cloudflare API 令牌"
+   },
+   "*.datadog-api-key": {
+    "title": "Datadog API 密钥"
+   },
+   "*.digitalocean-pat": {
+    "title": "DigitalOcean 个人访问令牌"
+   },
+   "*.discord-bot-token": {
+    "title": "Discord 机器人令牌"
+   },
+   "*.discord-webhook": {
+    "title": "Discord webhook 地址"
+   },
+   "*.docker-hub-pat": {
+    "title": "Docker Hub 个人访问令牌"
+   },
+   "*.gcp-api-key": {
+    "title": "Google Cloud API 密钥"
+   },
+   "*.gcp-service-account": {
+    "title": "GCP 服务账号 JSON 密钥"
+   },
+   "*.generic-api-key": {
+    "title": "疑似 API 密钥的赋值"
+   },
+   "*.generic-password": {
+    "title": "密码赋值"
+   },
+   "*.generic-secret": {
+    "title": "疑似机密信息的赋值"
+   },
+   "*.github-fine-grained": {
+    "title": "GitHub 细粒度个人访问令牌"
+   },
+   "*.github-oauth": {
+    "title": "GitHub OAuth 访问令牌"
+   },
+   "*.github-pat": {
+    "title": "GitHub 个人访问令牌"
+   },
+   "*.github-refresh": {
+    "title": "GitHub 刷新令牌"
+   },
+   "*.github-server": {
+    "title": "GitHub App 安装令牌"
+   },
+   "*.github-user": {
+    "title": "GitHub App 用户令牌"
+   },
+   "*.gitlab-pat": {
+    "title": "GitLab 个人访问令牌"
+   },
+   "*.heroku-api-key": {
+    "title": "Heroku API 密钥"
+   },
+   "*.jwt": {
+    "title": "JSON Web Token"
+   },
+   "*.mailchimp-api-key": {
+    "title": "Mailchimp API 密钥"
+   },
+   "*.mailgun-api-key": {
+    "title": "Mailgun API 密钥"
+   },
+   "*.newrelic-license-key": {
+    "title": "New Relic 许可证密钥"
+   },
+   "*.npm-token": {
+    "title": "npm 访问令牌"
+   },
+   "*.okta-api-token": {
+    "title": "Okta API 令牌（推测）"
+   },
+   "*.openai-api-key": {
+    "title": "OpenAI API 密钥"
+   },
+   "*.other": {
+    "description": "主机上的采集器比服务端新。证据里有这个标记的名称。",
+    "remediation": "升级服务端。",
+    "title": "采集器标记了服务端不认识的内容"
+   },
+   "*.pagerduty-api-key": {
+    "title": "PagerDuty API 密钥"
+   },
+   "*.postmark-server-token": {
+    "title": "Postmark 服务器令牌"
+   },
+   "*.private-key-dsa": {
+    "title": "DSA 私钥"
+   },
+   "*.private-key-ec": {
+    "title": "EC 私钥"
+   },
+   "*.private-key-encrypted": {
+    "title": "加密的私钥"
+   },
+   "*.private-key-openssh": {
+    "title": "OpenSSH 私钥"
+   },
+   "*.private-key-pgp": {
+    "title": "PGP 私钥"
+   },
+   "*.private-key-rsa": {
+    "title": "RSA 私钥"
+   },
+   "*.pypi-upload-token": {
+    "title": "PyPI 上传令牌"
+   },
+   "*.sendgrid-api-key": {
+    "title": "SendGrid API 密钥"
+   },
+   "*.sentry-dsn": {
+    "title": "带有凭据的 Sentry DSN"
+   },
+   "*.shopify-access-token": {
+    "title": "Shopify 私有应用访问令牌"
+   },
+   "*.slack-app-token": {
+    "title": "Slack 应用级令牌"
+   },
+   "*.slack-bot-token": {
+    "title": "Slack 机器人令牌"
+   },
+   "*.slack-legacy-workspace-token": {
+    "title": "Slack 旧版工作区令牌"
+   },
+   "*.slack-user-token": {
+    "title": "Slack 用户令牌"
+   },
+   "*.slack-webhook": {
+    "title": "Slack 传入 webhook 地址"
+   },
+   "*.square-access-token": {
+    "title": "Square 访问令牌"
+   },
+   "*.stripe-live-key": {
+    "title": "Stripe live 私钥（secret key）"
+   },
+   "*.stripe-restricted-key": {
+    "title": "Stripe live 受限密钥"
+   },
+   "*.stripe-test-key": {
+    "title": "Stripe test 私钥（secret key）"
+   },
+   "*.telegram-bot-token": {
+    "title": "Telegram 机器人令牌"
+   },
+   "*.twilio-account-sid": {
+    "title": "Twilio 账号 SID"
+   },
+   "*.twilio-api-key": {
+    "title": "Twilio API 密钥"
+   },
+   "*.vault-token": {
+    "title": "HashiCorp Vault 服务令牌"
+   },
+   "autostart.download_and_run": {
+    "description": "这个命令下载一个文件并执行它。控制了那个地址，或控制了到那里的连接的人，就能决定这里执行什么。",
+    "remediation": "查清是谁添加的。如果确实需要，就只安装一次这个程序（用软件包，或校验过摘要的文件），然后启动它。",
+    "title": "自动启动的命令会下载并执行代码"
+   },
+   "autostart.encoded_command": {
+    "description": "这个命令把文本（例如 base64）解码，再执行结果。这是隐藏恶意代码的常见办法。",
+    "remediation": "解码这段文本，但不要执行，并查清是谁添加的。",
+    "title": "自动启动的命令隐藏了它执行的内容"
+   },
+   "autostart.hidden_path": {
+    "description": "路径里有一段以点开头，而且不是程序通常安装的位置。普通的目录列表不会显示它。",
+    "remediation": "检查这个程序，并查清是谁添加的。",
+    "title": "有内容从隐藏目录自动启动"
+   },
+   "autostart.owned_by_other": {
+    "description": "这个文件的所有者既不是 root，也不是它的运行身份。那个用户可以修改它，从而以后者的身份执行命令。",
+    "remediation": "用 `chown` 改正所有者，并检查内容是否符合预期。",
+    "title": "自动启动的内容属于其他用户"
+   },
+   "autostart.preload": {
+    "description": "设置了 LD_PRELOAD 或 LD_AUDIT，或 /etc/ld.so.preload 里指定了一个库。它可以改变程序的行为，并对程序隐藏文件和进程。监控和安全产品也会这样做。",
+    "remediation": "查清这个库的用途，以及它来自哪个软件包。如果没有人说得清，就删除这项设置。",
+    "title": "有一个库会加载到每个启动的程序里"
+   },
+   "autostart.reverse_shell": {
+    "description": "这个命令把 shell 连接到某个网络地址（/dev/tcp、nc -e 等）。攻击者用这种办法在重启或登录之后重新进来。正常情况下几乎用不到它。",
+    "remediation": "在查清是谁添加的之前，按主机已被入侵处理：先记下地址和文件的时间，再删除这一条，并查清它是怎么来的。",
+    "title": "自动启动的命令会向另一台机器打开 shell"
+   },
+   "autostart.root_runs_from_home": {
+    "description": "这个程序在 /home 下，所以它所属的用户可以替换它，从而成为 root。",
+    "remediation": "把程序移到只有 root 能写的目录，或以那个用户的身份运行它。",
+    "title": "root 运行用户主目录里的程序"
+   },
+   "autostart.runs_from_temp": {
+    "description": "这个程序在 /tmp、/var/tmp 或 /dev/shm 里，任何用户都能在那里放文件。程序不会安装到那里，恶意软件却常常在那里。",
+    "remediation": "检查这个程序，并查清是谁添加的。如果确实需要，把它移到只有 root 能写的目录。",
+    "title": "有内容从临时目录自动启动"
+   },
+   "autostart.sudo_all_without_password": {
+    "description": "有一条带 NOPASSWD 的 sudoers 规则允许以 root 执行任何命令。谁进入了这样的账号，谁就是 root。云镜像的第一个用户就是这样设置的。",
+    "remediation": "删除 NOPASSWD，或只允许需要的命令。先确认用户有密码，否则无法再使用 sudo。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。",
+    "title": "sudo 不用密码就能得到完整的 root 权限"
+   },
+   "autostart.sudo_command_without_password": {
+    "description": "往往是为脚本有意设置的。但只要其中一个命令能启动其他程序或写文件，就等于给了完整的 root 权限；编辑器、分页器、软件包管理器和 tar 都可以做到。",
+    "remediation": "确认这些命令不能做超出预期的事，并且只有 root 能写它们。",
+    "title": "sudo 允许不用密码执行某些命令"
+   },
+   "autostart.sudo_everyone": {
+    "description": "有一条 sudoers 规则适用于 ALL（所有用户），所以也包括服务的用户。",
+    "remediation": "写明用户或用户组，不要用 ALL；别漏掉你自己。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。",
+    "title": "sudo 对所有用户开放"
+   },
+   "autostart.sudo_negated_command": {
+    "description": "像 `ALL, !/bin/sh` 这样的规则拦不住：把程序复制一份换个名称，就允许执行了。",
+    "remediation": "改为列出允许的命令。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。",
+    "title": "sudo 只禁止个别命令"
+   },
+   "autostart.sudo_no_authentication": {
+    "description": "`Defaults !authenticate` 会让它适用的每条规则都不需要密码。",
+    "remediation": "删除这一行，只在需要的地方设置 NOPASSWD。先确认用户有密码，否则无法再使用 sudo。用 `visudo` 编辑这个文件；在确认 sudo 可用之前，不要关闭 root shell。",
+    "title": "sudo 不要求输入密码"
+   },
+   "autostart.writable_by_everyone": {
+    "description": "所有用户都能写这个文件，所以任何人都能以它的运行身份执行命令。",
+    "remediation": "用 `chmod o-w` 去掉写权限，并检查内容是否符合预期。",
+    "title": "任何用户都能修改自动启动的内容"
+   },
+   "autostart.writable_by_group": {
+    "description": "有一个用户组能写这个文件，它既不是 root 的组，也不是运行身份的组。组里的成员可以用那个身份执行命令。",
+    "remediation": "用 `chmod g-w` 去掉写权限，或检查这个组里有谁。",
+    "title": "某个用户组可以修改自动启动的内容"
+   },
+   "backups.backup_empty": {
+    "description": "最新的文件是空的，或小于检查的最小值，并且已经 15 分钟没有变化。文件存在不代表能恢复。",
+    "remediation": "查看备份任务的日志。空的转储往往是因为登录失败，或磁盘已满。",
+    "title": "备份是空的或太小"
+   },
+   "backups.backup_missing": {
+    "description": "检查所用的目录或单元不存在，或者没有符合路径的文件。文件存在不代表能恢复。",
+    "remediation": "确认备份任务在运行、备份所在的磁盘或共享已挂载，并且检查的路径正确。",
+    "title": "找不到备份"
+   },
+   "backups.backup_old": {
+    "description": "最新的文件或单元的上次成功运行已经超过检查允许的时间。文件存在不代表能恢复。",
+    "remediation": "检查执行备份的任务：它的日志、定时器或 cron 配置，以及目标位置的剩余空间。",
+    "title": "备份太旧"
+   },
+   "backups.backup_small": {
+    "description": "最新文件的大小不到平时的一半。平时的大小取它之前最多 5 个文件的中位数。文件存在不代表能恢复。",
+    "remediation": "检查备份是否缺少数据。如果是清理数据后的正常变化，就标记为预期内。",
+    "title": "备份比以前小很多"
+   },
+   "cloud.aws.gitleaks.*": {
+    "description": "在这个凭据文件里发现了这种凭据。aws-cli 和 gcloud 这类工具写这些文件时，默认会用严格的权限；放宽权限，或把它们复制到镜像里，是云账号被盗用的最常见途径。",
+    "remediation": "到签发方更换这个凭据。优先使用实例或角色凭据（IAM role、GKE service account、managed identity），而不是磁盘上的长期密钥。"
+   },
+   "cloud.aws.world_readable": {
+    "description": "这个凭据文件的权限允许任何本地用户读取。AWS / gcloud / kube 的命令行工具默认用 600，放宽后，主机上的每个进程都能读到这些凭据。",
+    "remediation": "恢复严格的权限：执行 `chmod 600 {{shellPath}}`。",
+    "title": "任何用户都能读取凭据文件"
+   },
+   "containers.confinement_off": {
+    "description": "它关闭了 Seccomp、AppArmor、SELinux 或对 /proc 的屏蔽。有这些限制，被攻破的容器就接触不到内核的大部分攻击面。",
+    "remediation": "去掉这个选项（seccomp=unconfined、apparmor=unconfined、label=disable、systempaths=unconfined），或使用只放行所缺部分的配置文件。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器的隔离限制被关闭"
+   },
+   "containers.dangerous_capability": {
+    "description": "添加的 capability 超出了容器自身的需要：SYS_ADMIN 和 ALL 接近特权容器，SYS_MODULE 能加载内核模块，SYS_RAWIO 能访问设备，SYS_PTRACE 和 DAC_READ_SEARCH 在某些配置下能访问容器外的进程和文件。",
+    "remediation": "从 cap_add 中删除这个 capability，或换成范围更小的。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器有能突破隔离的 capability"
+   },
+   "containers.docker_api_without_tls": {
+    "description": "Docker 在 TCP 地址上监听，但不检查谁在连接。任何能访问它的人，都可以启动一个带有主机文件的容器，从而成为主机的 root。",
+    "remediation": "从 /etc/docker/daemon.json 的 hosts 或服务的 -H 选项中删除 tcp:// 地址，或设置 tlsverify 并使用你自己的证书颁发机构。如果其他机器需要使用 Docker，用 SSH context。",
+    "title": "不需要客户端证书就能通过网络访问 Docker API"
+   },
+   "containers.host_device": {
+    "description": "主机的设备传给了这个容器。如果是磁盘或内存，不管文件权限如何，它都能读取和修改里面的内容。",
+    "remediation": "如果容器不需要，就去掉这个设备。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器能访问主机的设备"
+   },
+   "containers.host_ipc": {
+    "description": "它和主机共用 IPC 命名空间，所以能访问主机进程的共享内存。",
+    "remediation": "去掉 --ipc=host（hostIPC: true），除非确实需要。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器和主机共享内存"
+   },
+   "containers.host_network": {
+    "description": "它和主机共用网络命名空间：能访问只监听 localhost 的服务，它自己的端口不用发布就在主机上开放。",
+    "remediation": "使用单独的网络，只发布它需要的端口。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器使用主机的网络"
+   },
+   "containers.host_pid": {
+    "description": "它和主机共用 PID 命名空间：能看到每个进程及其命令行，以 root 运行时还能向进程发送信号。",
+    "remediation": "去掉 --pid=host（hostPID: true），除非这个容器用来监控主机。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器能看到主机的进程"
+   },
+   "containers.net_admin": {
+    "description": "NET_ADMIN 让它能修改地址、路由和防火墙规则；如果它同时使用主机的网络，修改的就是主机自己的。VPN 和网络类容器需要它。",
+    "remediation": "如果容器不需要，就从 cap_add 中删除 NET_ADMIN。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器可以配置网络"
+   },
+   "containers.privileged": {
+    "description": "特权容器拥有主机的全部 capabilities 和所有设备，也没有 seccomp 或 AppArmor 限制。容器里的 root 就是主机的 root。",
+    "remediation": "启动时不要用 --privileged（privileged: true），只添加它需要的 capabilities 和设备。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器以特权模式运行"
+   },
+   "containers.runtime_socket": {
+    "description": "容器里挂载了 Docker、Podman、containerd 或 CRI-O 的 socket。能写它的人，可以启动特权容器，从而成为主机的 root。以只读方式挂载也防不住。",
+    "remediation": "去掉这个挂载。如果容器只需要读取信息，就在中间放一个只允许这类请求的代理。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器可以控制容器运行时"
+   },
+   "containers.sensitive_mount": {
+    "description": "容器可以修改或读取主机上的文件（例如 /etc、/root 或整个文件系统），借此能接管主机或得到主机的机密信息。",
+    "remediation": "只以只读方式挂载它需要的文件，或使用卷。容器需要重新创建：不在卷里的数据会丢失。",
+    "title": "容器能访问主机的敏感目录"
+   },
+   "credential_files.owned_by_other": {
+    "description": "这个文件在某个用户的主目录里，但它的所有者既不是这个用户，也不是 root。那个账号可以读取和修改它。",
+    "remediation": "用 `chown` 改正所有者，并查清文件是怎么到那里的。如果还有其他人使用这台主机，凭据也要更换：他们可能已经读过。",
+    "title": "主目录里的凭据文件属于其他用户"
+   },
+   "credential_files.owner_has_no_account": {
+    "description": "/etc/passwd 里没有账号使用这个文件的 uid。下一个分到这个 uid 的账号就会得到这个凭据。来自 LDAP 等目录服务的账号不在 /etc/passwd 里。",
+    "remediation": "如果这个用户已经不在了，就删除文件并吊销凭据；否则用 `chown` 改正所有者。",
+    "title": "凭据文件属于不存在的账号"
+   },
+   "credential_files.protected_by_directory_only": {
+    "description": "文件本身对所有用户开放。是它上面的某个目录挡住了他们；一旦文件被复制或移动，或目录的权限放开，保护就没有了。",
+    "remediation": "把文件的权限也收紧，用 `chmod 600`。",
+    "title": "凭据文件只靠上级目录的权限保护"
+   },
+   "credential_files.readable_by_everyone": {
+    "description": "文件的权限允许主机上的所有用户读取，它上面的每一级目录也都允许。某个服务一旦被攻破，就能使用这个凭据。",
+    "remediation": "用 `chmod 600` 收紧权限，或只把它交给需要它的那个用户组。如果还有其他人使用这台主机，凭据也要更换：他们可能已经读过。",
+    "title": "任何用户都能读取凭据文件"
+   },
+   "credential_files.readable_by_group": {
+    "description": "有一个用户组能读这个文件，组里除了文件所有者还有其他成员，或可能有。如果是服务的用户组（gid 小于 1000），往往是有意这样设置的，所以严重程度较低。",
+    "remediation": "检查这个组里有谁，或用 `chmod g-r` 收紧文件权限。",
+    "title": "某个用户组可以读取凭据文件"
+   },
+   "credential_files.writable_by_everyone": {
+    "description": "所有用户都能写这个文件，或它上面的某个目录。任何人都可以把自己的凭据或设置放进去，文件所有者的工具就会使用它。",
+    "remediation": "用 `chmod o-w` 去掉文件和它上面各级目录的写权限，并检查内容是否符合预期。",
+    "title": "任何用户都能替换凭据文件"
+   },
+   "credential_files.writable_by_group": {
+    "description": "有一个用户组能写这个文件，组里除了文件所有者还有其他成员，或可能有。",
+    "remediation": "用 `chmod g-w` 去掉写权限，或检查这个组里有谁。",
+    "title": "某个用户组可以修改凭据文件"
+   },
+   "db.config.gitleaks.*": {
+    "description": "在这个数据库配置里发现了这种凭据。任何能读取这个文件的人，都能用它通过认证。",
+    "remediation": "使用凭据辅助工具（mysql_config_editor、.my.cnf 的 [client] 段并 chmod 600）、AUTH socket，或密钥管理服务。"
+   },
+   "db.config.mongo_no_auth": {
+    "description": "没有 `security.authorization: enabled` 时，mongod 接受未认证的客户端，并允许它们完全访问所有数据库。",
+    "remediation": "先创建一个管理员用户，并给每个应用创建用户、配置好登录信息。然后加上 `security:` 段并写入 `authorization: enabled`，重启 mongod：从这时起，它会拒绝其他所有人。",
+    "title": "MongoDB 没有开启访问控制"
+   },
+   "db.config.password_kv": {
+    "description": "这个数据库配置里有 `password=` 一行，说明凭据以明文保存在磁盘上。",
+    "remediation": "使用凭据辅助工具或 AUTH socket，或把文件权限限制为 600，并记录威胁模型。文件的所有者必须是运行服务的用户，否则服务无法再读取它。",
+    "title": "数据库密码以明文写在配置里"
+   },
+   "db.config.pg_hba_trust": {
+    "description": "pg_hba.conf 中认证方式为 `trust` 的条目，让地址匹配的任何客户端不经凭据检查就能以任意数据库用户登录。如果不是回环地址，就等于对远程开放。",
+    "remediation": "先设置 `password_encryption = 'scram-sha-256'`，再给每个用这种方式登录的用户设置新密码，否则他们无法再登录。把 `trust` 换成 `scram-sha-256`（或 `cert`），然后执行 `pg_ctl reload`。",
+    "title": "PostgreSQL 对网络客户端使用 trust 认证"
+   },
+   "db.config.redis_no_auth": {
+    "description": "Redis 没有设置 `requirepass`，也没有用 `bind` 绑定到回环地址时，任何网络可达的主机都能访问它，并能读写整个数据库。",
+    "remediation": "设置 `requirepass <strong-secret>`；如果只有这台主机使用它，再设置 `bind 127.0.0.1 ::1`，然后重启 redis。客户端和副本也要配置密码，否则会被拒绝。如果 redis 不保存到磁盘，重启后数据会丢失：先保存。",
+    "title": "Redis 接受未认证的连接"
+   },
+   "db.config.redis_protected_mode_off": {
+    "description": "`protected-mode no` 去掉了 redis 的最后一道防线，使它会接受来自非回环地址的未认证连接。",
+    "remediation": "设置 `protected-mode yes`，并确保 `bind` 只绑定回环地址，或设置了 `requirepass`。其他主机上的客户端需要密码，否则会被拒绝。",
+    "title": "Redis 的 protected-mode 已关闭"
+   },
+   "env.process.gitleaks.*": {
+    "description": "在这个进程的环境变量里发现了这种凭据。每个子进程，以及能以该 uid 读取 /proc 的任何人，都能看到环境变量。",
+    "remediation": "更换凭据后重启这个进程。机密信息最好从权限为 600 的文件或密钥管理服务读取，不要留在环境变量里。"
+   },
+   "fs.path_writable": {
+    "description": "任何本地用户都能替换这个目录里的程序。下次 root（或其他账号）执行的命令如果在这里找到，运行的就是攻击者控制的代码。",
+    "remediation": "对证据里的目录执行 chmod o-w；再查清这个目录为什么会以这样的权限创建（往往是打包的 bug，或部署脚本配置有误）。",
+    "title": "PATH 中有任何用户都可写的目录"
+   },
+   "fs.suid_outlier": {
+    "description": "这个程序带有以特权执行的权限位，但不在 agent 的允许列表里，列表里是发行版常见的 setuid 程序。攻击者安装的或厂商自带的 setuid 程序是常见的提权途径，值得人工检查。",
+    "remediation": "确认这个程序是预期的（往往是第三方软件包的 SUID 辅助程序）。如果不需要，用 `chmod u-s` / `chmod g-s` 去掉这个权限位，或卸载软件包。",
+    "title": "不在预期内的 setuid 或 setgid 程序"
+   },
+   "git_repositories.credential_in_config": {
+    "description": "远程仓库的地址，或 git 发送的请求头里，带有密码或令牌。能读取这个配置的人都能使用它，目录的副本和备份里也有。凭据本身没有发送到服务端。",
+    "remediation": "吊销这个凭据，再把它去掉：用 `git remote set-url` 换成不带凭据的地址，如果是请求头，就用 `git config --unset-all`。改用 SSH 密钥或 credential helper。",
+    "title": "代码仓库的配置里有凭据"
+   },
+   "git_repositories.in_web_root": {
+    "description": "它在 /var/www 下。如果 Web 服务器对外提供 .git 目录，任何人都能下载代码和全部历史，包括曾经提交过的机密信息。",
+    "remediation": "向 Web 服务器请求 /.git/HEAD 试一下。让它拒绝 /.git，或部署时不带仓库。",
+    "title": "代码仓库在 Web 服务器读取的目录里"
+   },
+   "git_repositories.writable_by_others": {
+    "description": "主机的所有用户都能写 .git 目录或它的配置。那里的钩子和设置可以指定程序，下一个在这个仓库里使用 git 的人，就会以自己的身份运行它们。",
+    "remediation": "对 .git 目录执行 `chmod -R o-w` 去掉写权限，并检查钩子和配置里有没有不该有的内容。",
+    "title": "任何用户都能改变 git 在仓库里运行的程序"
+   },
+   "hardware.cpu_vulnerable": {
+    "description": "内核报告说，处理器存在一种可被攻击的漏洞，程序可以借此读取不属于它的数据。如果互不信任的用户或虚拟机共用这台主机，影响最大。",
+    "remediation": "更新内核和微码并重启；检查内核命令行里有没有 mitigations=off。如果是虚拟机，虚拟化平台也要更新。",
+    "title": "处理器的漏洞没有缓解措施"
+   },
+   "hardware.crash_dump": {
+    "description": "有内核崩溃时留下的转储或日志。它们会一直保留到有人删除为止，所以崩溃可能是很久以前的事。",
+    "remediation": "从中查出原因，然后删除它们。转储里有主机内存的内容，包括机密信息。",
+    "title": "内核曾经崩溃"
+   },
+   "hardware.disk_cable_errors": {
+    "description": "最近几天，磁盘收到过校验错误的数据，数据已重新发送。原因多半是数据线或接头，而不是磁盘。",
+    "remediation": "重新插好磁盘的数据线，或更换数据线。",
+    "title": "数据在传到磁盘的途中损坏"
+   },
+   "hardware.disk_failing": {
+    "description": "根据磁盘自己的检测，它即将损坏、备用块所剩无几，或者只能读取。它随时可能停止工作。",
+    "remediation": "立即备份重要数据，然后更换磁盘。",
+    "title": "磁盘自检显示即将损坏"
+   },
+   "hardware.disk_hot": {
+    "description": "磁盘温度超过了厂商允许的上限。它会降速，可能自行关闭，寿命也会缩短。",
+    "remediation": "检查风扇、风道和机房温度。",
+    "title": "磁盘温度超过上限"
+   },
+   "hardware.disk_media_errors": {
+    "description": "最近几天，这块 NVMe 磁盘又出现了无法纠正的错误，数据可能丢失。",
+    "remediation": "备份重要数据，然后更换磁盘。",
+    "title": "磁盘读写数据出错"
+   },
+   "hardware.disk_offline": {
+    "description": "这块磁盘不再响应，内核已把它设为离线。上面的文件系统会出错，或变成只读。",
+    "remediation": "检查内核日志、线缆和控制器。保存数据；如果再次出现故障，就更换磁盘。",
+    "title": "内核已放弃一块磁盘"
+   },
+   "hardware.disk_reallocated_sectors": {
+    "description": "最近几天，磁盘用备用扇区替换了坏扇区。几年里出现几个属于正常；数量不断增加说明磁盘快要损坏。",
+    "remediation": "确认有备份，留意这个数量，如果继续增加就更换磁盘。",
+    "title": "磁盘替换了坏扇区"
+   },
+   "hardware.disk_unreadable_sectors": {
+    "description": "磁盘的部分扇区无法读取，其中的数据可能已经丢失，而且往往会越来越多。",
+    "remediation": "备份重要数据，然后更换磁盘。",
+    "title": "磁盘有无法读取的扇区"
+   },
+   "hardware.disk_worn": {
+    "description": "磁盘的写入量已经超过厂商的设计值。很多磁盘还能继续用很久，但不再有保证。",
+    "remediation": "计划更换，并确认有备份。",
+    "title": "磁盘寿命已耗尽"
+   },
+   "hardware.kernel_oops": {
+    "description": "开机以来，内核遇到过一个 bug（oops），之后继续运行。它的状态从那时起可能已经损坏。",
+    "remediation": "在内核日志里查找 \"Oops\" 或 \"BUG\"，重启，并更新内核或日志里指出的驱动。",
+    "title": "内核出现过内部错误"
+   },
+   "hardware.machine_check": {
+    "description": "开机以来，内核记录到了 machine check：处理器、它的缓存、内存或总线出了错误。",
+    "remediation": "在内核日志里查找 \"Machine check\" 或 \"Hardware Error\"。如果再次出现，就检修硬件。",
+    "title": "处理器报告了硬件错误"
+   },
+   "hardware.memory_corrected": {
+    "description": "开机以来，内存控制器纠正过错误。少量是正常的；数量不断增加，说明内存条快要坏了。",
+    "remediation": "留意这个数字，如果增加就更换内存条。",
+    "title": "内存出现过已纠正的错误"
+   },
+   "hardware.memory_uncorrected": {
+    "description": "开机以来，内存控制器记录到了 ECC 无法纠正的错误。数据可能有误，程序或内核可能崩溃。",
+    "remediation": "在内核日志或服务器的管理日志里找到是哪条内存，把它换掉。",
+    "title": "内存出现过无法纠正的错误"
+   },
+   "hardware.module_unsigned": {
+    "description": "这个模块没有用内核信任的密钥签名。在主机上编译的驱动通常如此；但也可能是用来隐藏入侵者的模块。",
+    "remediation": "用 `modinfo` 确认你知道这个模块的来源。",
+    "title": "加载了没有有效签名的内核模块"
+   },
+   "hardware.oom_kills": {
+    "description": "开机以来，主机的内存，或某个服务或容器限额内的内存，曾经耗尽。",
+    "remediation": "在内核日志里查找 \"Out of memory\"，看是哪个程序，然后给它更多内存，或让它少用一些。",
+    "title": "内核因内存不足终止过程序"
+   },
+   "hardware.pool_degraded": {
+    "description": "存储池缺少设备，或者某个设备错误过多。视冗余方式而定，再坏一个设备就可能丢失全部数据。",
+    "remediation": "用 `btrfs device stats` 和 `btrfs filesystem show`，或 `zpool status` 查看状态，再用 `btrfs replace` 或 `zpool replace` 更换设备。",
+    "title": "Btrfs 或 ZFS 存储池缺少设备"
+   },
+   "hardware.raid_degraded": {
+    "description": "这个 RAID 正在缺少磁盘的情况下运行。对某些 RAID 级别来说，再坏一块磁盘，数据就会丢失。",
+    "remediation": "查看 `cat /proc/mdstat` 和 `mdadm --detail`，更换磁盘，再用 `mdadm --add` 把它加进去。先确认加的是新磁盘：上面的所有数据都会被覆盖。",
+    "title": "RAID 缺少磁盘"
+   },
+   "hardware.raid_rebuilding": {
+    "description": "RAID 正在同步各块磁盘的数据。完成之前速度较慢，此时再坏一块磁盘可能丢失数据。",
+    "remediation": "等待完成；`cat /proc/mdstat` 会显示剩余时间。",
+    "title": "RAID 正在重建"
+   },
+   "hardware.reboot_pending": {
+    "description": "安装过重启后才生效的更新，例如新的内核。",
+    "remediation": "安排一次重启。",
+    "title": "主机等待重启"
+   },
+   "integrity.hidden_module": {
+    "description": "内核在 /proc/modules（lsmod 读取的就是它）和 /sys/module 里列出已加载的模块。正常情况下两边相同；这里却不同，而且连续两次都是这样。模块可以把自己从列表里去掉。安全产品这样做是为了保护自己，有缺陷的驱动可能停留在只卸载了一半的状态，对你隐藏自己的模块也会这样做。",
+    "remediation": "再扫描一次。如果仍然如此，用 `modinfo <name>` 和内核日志查清模块的来源，并询问在这台主机上安装驱动或安全软件的人。如果没有人能解释，就不要相信这台主机报告的任何自身信息：断开它的网络，从另一个系统检查它的磁盘。",
+    "title": "内核的某个列表里缺少一个内核模块"
+   },
+   "integrity.hidden_process": {
+    "description": "这个进程在某个控制组（cgroup）里，按编号查询时 /proc 也有它的信息，但 /proc 的列表（ps 和 top 读取的就是它）里没有它。连续两次读取列表都是这样，所以它不是刚刚启动或结束。有东西改变了内核的回答。可能是有意对入侵者隐藏自己的软件，例如安全或监控产品，可能是打过补丁的内核或沙箱的缺陷，也可能是在对你隐藏自己的程序。",
+    "remediation": "再扫描一次。如果这个进程还在，查看 /proc/<pid>/exe、/proc/<pid>/cmdline 和 /proc/<pid>/status，并询问在这台主机上安装安全或监控软件的人。如果没有人能解释，就不要相信这台主机报告的任何自身信息：断开它的网络，从另一个系统检查它的磁盘。",
+    "title": "进程列表里缺少一个正在运行的进程"
+   },
+   "integrity.mount_over_process": {
+    "description": "/proc 里某个进程的目录上挂载了别的东西。ps、top 和其他程序看到的就是挂载在那里的内容，而不是这个进程。这样做需要 root，是隐藏进程的简单办法。没有发行版会这样做；沙箱或测试工具有可能。",
+    "remediation": "用 `findmnt` 查看挂载的是什么。用 `umount /proc/<pid>` 卸载，再检查随后出现的进程：/proc/<pid>/exe、/proc/<pid>/cmdline，以及是谁启动的。除非有人能解释，否则按有人试图隐藏这个进程处理。",
+    "title": "有挂载遮住了一个进程"
+   },
+   "kernel.mitigations.*": {
+    "description": "内核报告说，这台主机上的这个 CPU 漏洞可以被利用。常见原因：内核命令行里加了 `mitigations=off`，或没有安装缓解措施所需的微码更新。",
+    "remediation": "从内核命令行中删除 `mitigations=off`（以及 `nospectre_v2` 这类针对单个漏洞的选项）；安装最新的微码软件包；重启。",
+    "title": "CPU 漏洞 {{name}} 没有缓解措施"
+   },
+   "kernel.version.outdated": {
+    "description": "Linux 5.10 发布于 2020 年 12 月，kernel.org 已停止支持所有更旧的版本线。发行版可能仍在为自己的旧内核提供更新：要看它是否还在支持，不要只看版本号。",
+    "remediation": "如果发行版仍在为这个内核提供更新，装上更新即可。否则先备份主机，升级到自带 5.10 或更新内核的版本，然后重启。",
+    "title": "内核版本低于 5.10"
+   },
+   "network_security.certificate_expired": {
+    "description": "客户端会拒绝它。不知道是否还有程序在用它。",
+    "remediation": "续期后重新加载服务；如果没有使用，就删除这个文件。",
+    "title": "证书已过期"
+   },
+   "network_security.certificate_expires_soon": {
+    "description": "剩余有效期不到总有效期的四分之一，并且不超过 30 天。会自动续期的证书，通常在这之前就已经续期。不知道是否有程序在用它。",
+    "remediation": "给它续期，或检查它为什么没有自动续期。",
+    "title": "证书即将过期"
+   },
+   "network_security.cleartext_service_exposed": {
+    "description": "Telnet、FTP 和 r 系列命令以明文传输登录信息，TFTP 则完全不要求登录。处在传输路径上的人可以读取和篡改内容。",
+    "remediation": "改用 SSH、SFTP 或 HTTPS，确认可用后再关闭这个服务。",
+    "title": "其他主机可以访问以明文传输密码的服务"
+   },
+   "network_security.data_service_exposed": {
+    "description": "Redis、etcd 或 Docker API 这类服务，除非设置过登录验证，否则谁能访问就响应谁。如果是 Docker API，就等于拿到这台主机的 root。",
+    "remediation": "检查它是否要求登录。如果只有这台主机使用它，让它监听 127.0.0.1；否则在防火墙中只放行需要它的主机。",
+    "title": "其他主机可以访问通常没有登录验证的服务"
+   },
+   "network_security.database_exposed": {
+    "description": "任何能访问这个端口的主机，都可以尝试密码，或利用数据库的漏洞。",
+    "remediation": "如果只有这台主机使用它，让它监听 127.0.0.1；否则在防火墙中只放行需要它的主机。",
+    "title": "其他主机可以访问数据库"
+   },
+   "network_security.firewall_allows_the_rest": {
+    "description": "没有规则提到的连接都会放行，所以新的服务一启动就能被访问。",
+    "remediation": "把入站连接的默认策略设为丢弃，再放行需要的。先放行 SSH，否则会把你自己挡在外面。",
+    "title": "防火墙只阻止一部分入站连接"
+   },
+   "network_security.ipv6_not_filtered": {
+    "description": "这台主机有公网 IPv6 地址。防火墙在 IPv4 上关闭的端口，通过 IPv6 仍能访问。",
+    "remediation": "给 IPv6 设置同样的规则，并放行 ICMPv6：没有它，IPv6 无法工作。如果没有人通过 IPv6 访问这台主机，也可以关闭 IPv6。先放行 SSH，否则可能会把你自己挡在外面。",
+    "title": "防火墙过滤 IPv4，但不过滤 IPv6"
+   },
+   "network_security.no_firewall": {
+    "description": "内核不丢弃任何连接，所以每个在监听的服务都能被访问。主机前面的防火墙（例如安全组）在这里看不到。",
+    "remediation": "把入站连接的默认策略设为丢弃，再放行需要的。先放行 SSH，否则会把你自己挡在外面。",
+    "title": "这台主机上没有防火墙过滤入站连接"
+   },
+   "network_security.resolver_file_writable": {
+    "description": "所有用户都能写这个文件。修改它的人，可以把这台主机的连接引到别处。",
+    "remediation": "用 `chmod o-w` 去掉写权限，并确认文件里的服务器都是你预期的。",
+    "title": "任何用户都能修改这台主机使用的 DNS 服务器"
+   },
+   "network_security.resolver_unknown": {
+    "description": "运营这个服务器的人能看到主机查询的每个域名，也能用自己的地址来应答。它很可能就是你的服务商提供的。",
+    "remediation": "查清是谁在运营它。",
+    "title": "主机使用的公共 DNS 服务器不在常见之列"
+   },
+   "network_security.weak_certificate": {
+    "description": "小于 2048 位的 RSA 密钥，以及使用 MD5 或 SHA-1 的签名，投入足够的资源就能伪造。现在的客户端会拒绝它们。不知道是否有程序在用这个证书。",
+    "remediation": "用 RSA 2048 或 ECDSA P-256 加 SHA-256 签发新的证书。",
+    "title": "证书的加密强度不够"
+   },
+   "package_audit.files_changed": {
+    "description": "它们的内容和软件包数据库里的校验和不同。通常的原因是无害的：定制过的镜像，或有软件修改、替换了软件包的文件。但也可能是入侵者替换了程序。这个问题会一直保留，直到新的检查没有发现改动为止。",
+    "remediation": "查清是谁改了这些文件。如果没有人有意修改过，就按主机已被入侵处理；否则重新安装软件包，例如用 `apt install --reinstall` 或 `dnf reinstall`，然后再检查一次。",
+    "title": "程序或库和软件包安装时的不一致"
+   },
+   "package_audit.lists_outdated": {
+    "description": "待安装更新的数量以主机的软件包列表为准，在 Windows 上以它上次检查更新的结果为准；这些是旧的，之后发布的修复就不在里面。",
+    "remediation": "用 `apt update`、`dnf makecache`、`zypper refresh` 或 `apk update` 刷新列表；在 Arch 上用 `pacman -Syu`，它会同时安装更新。Windows 上在“设置”的“Windows 更新”里检查更新，并确认主机能连上 Microsoft 或它的 WSUS 服务器。再查清为什么没有自动刷新。",
+    "title": "主机很久没有检查更新"
+   },
+   "package_audit.repository_not_signed": {
+    "description": "签名检查已关闭。控制了这个服务器的人，可以让这台主机以 root 身份安装任何东西；如果用的是明文 HTTP，处在传输路径上的任何人也可以。",
+    "remediation": "添加这个软件源的密钥，并重新开启检查：删除证据里指出的设置。",
+    "title": "安装某个软件源的软件包时不检查签名"
+   },
+   "package_audit.repository_over_http": {
+    "description": "软件包有签名保护。但处在传输路径上的人能看到这台主机安装了哪些软件包，也能拦住更新。",
+    "remediation": "如果服务器支持，把地址改为 https://。",
+    "title": "通过明文 HTTP 下载软件包"
+   },
+   "package_audit.repository_writable": {
+    "description": "能写软件源文件或密钥的人，可以让这台主机以 root 身份安装他们自己的软件包。",
+    "remediation": "用 `chown root:root` 把文件或目录交给 root，再用 `chmod go-w` 去掉其他人的写权限。检查内容是否符合预期。",
+    "title": "root 以外的用户可以修改软件包的来源"
+   },
+   "package_audit.restart_needed": {
+    "description": "内核的修复，或系统要求重启的那些修复，重启之前不会生效。Windows 在重启之前也不会再安装别的更新。",
+    "remediation": "在合适的时候重启主机。",
+    "title": "主机需要重启才能完成更新"
+   },
+   "package_audit.security_updates_pending": {
+    "description": "发行版已经为已安装的软件包发布了安全漏洞的修复。主机上次刷新软件包列表之后，可能还有更多。",
+    "remediation": "安装它们：`apt upgrade`、`dnf upgrade --security` 或 `zypper patch --category security`；Windows 上在“设置”的“Windows 更新”里安装，没有桌面的服务器用 `sconfig`。Windows 装完通常需要重启。",
+    "title": "有安全更新没有安装"
+   },
+   "services.service_failed": {
+    "description": "服务或定时任务出错退出，目前没有运行。定时任务会一直保持失败状态，直到下一次成功运行。",
+    "remediation": "用 `journalctl -u NAME` 查看最近的日志，解决问题后重新启动。如果不再需要它，用 `systemctl reset-failed NAME` 清除失败状态。",
+    "title": "服务运行失败"
+   },
+   "services.service_looping": {
+    "description": "服务一再退出并被自动重启，15 分钟内达到 3 次或以上。它不会显示为失败，但功能时有时无。",
+    "remediation": "用 `journalctl -u NAME` 查看它为什么退出，然后解决问题。",
+    "title": "服务反复重启"
+   },
+   "shell.history.behavior.curl-basic-auth": {
+    "description": "`curl -u user:pass` 会让凭据出现在 shell 历史和进程的命令行里。改为从凭据文件读取（--netrc），或通过标准输入传入。",
+    "remediation": "把凭据移到 ~/.netrc（chmod 600），或用 `-K` 传入的 curl 配置文件。",
+    "title": "curl 命令里直接写了 HTTP Basic 认证"
+   },
+   "shell.history.behavior.export-secret": {
+    "description": "在交互式 shell 里导出名称像凭据的变量，会让它留在历史和每个子进程的环境变量里。改为 source 一个 .env 文件（chmod 600），或使用密钥管理服务的客户端。",
+    "remediation": "改用 `set -a; . ./.env; set +a` 从权限为 600 的文件读取，或使用 direnv/age/sops/vault。",
+    "title": "在 shell 环境里导出了机密信息"
+   },
+   "shell.history.behavior.mysql-inline-password": {
+    "description": "`mysql -p<password>` 会让密码出现在 shell 历史、/proc/<pid>/cmdline 和任何 `ps` 输出里。改用默认配置文件（~/.my.cnf，其中 [client] 下写 password=...），或让它提示输入密码。",
+    "remediation": "不要在命令行里写密码，改用配置文件的 client 段，或使用交互提示（`mysql -u user -p`）。",
+    "title": "命令行里直接写了 MySQL 密码"
+   },
+   "shell.history.gitleaks.*": {
+    "description": "在 shell 历史里发现了这种凭据。历史文件里的明文凭据，会通过 .bash_history 的备份、屏幕共享，以及任何能读取该用户主目录的人泄露。",
+    "remediation": "更换这个凭据。从 {{path}} 中清除相关的行（或清除整个文件）。不想让命令留在历史里，就在前面加一个空格；bash 需要设置 HISTCONTROL=ignorespace，zsh 需要 `setopt HIST_IGNORE_SPACE`。"
+   },
+   "ssh.password_authentication": {
+    "description": "密码认证可以被暴力破解。公钥认证没有这种问题，生产主机推荐使用公钥认证。",
+    "remediation": "给每个用户配置 SSH 密钥并试着登录，在 /etc/ssh/sshd_config 中把 PasswordAuthentication 设为 \"no\"，然后重启 sshd。在新的登录成功之前，不要断开当前会话。",
+    "title": "SSH 服务允许密码认证"
+   },
+   "ssh.permit_empty_passwords": {
+    "description": "PermitEmptyPasswords yes 让没有设置密码的账号不经任何认证就能通过 SSH 登录。",
+    "remediation": "先给没有密码的账号设置密钥或密码，否则它们无法再登录。在 /etc/ssh/sshd_config 中把 PermitEmptyPasswords 设为 \"no\"，然后重启 sshd。",
+    "title": "SSH 服务允许空密码"
+   },
+   "ssh.permit_root_login": {
+    "description": "PermitRootLogin yes 让任何有 root 密码（或 root 的 SSH 密钥）的人直接以 root 身份登录。最佳做法：用非 root 用户登录，再使用 sudo。",
+    "remediation": "在 /etc/ssh/sshd_config 中把 PermitRootLogin 设为 \"no\"（或 \"prohibit-password\"），然后重启 sshd。先确认有其他用户能登录并使用 sudo；如果设为 \"prohibit-password\"，先确认 root 有密钥。在新的登录成功之前，不要断开当前会话。",
+    "title": "SSH 服务允许 root 登录"
+   },
+   "ssh.private_keys.authorized_no_options": {
+    "description": "authorized_keys 里的这一条允许完整的交互式登录。如果这个密钥用于自动任务，可以加上 `from=`、`command=` 或 `restrict` 选项，缩小影响范围。",
+    "remediation": "在这一条前面加上选项，例如 `from=\"10.0.0.0/8\",no-pty,no-port-forwarding,command=\"<binary>\"`。不要对你自己登录用的密钥这样做：加了 `command=` 就不能再打开 shell，加了 `from=` 就不能从其他地址登录。",
+    "title": "authorized_keys 中有一条没有任何限制"
+   },
+   "ssh.private_keys.private_world_readable": {
+    "description": "如果私钥的权限允许所有者以外的人读取，OpenSSH 会拒绝使用它；主机上的其他进程也都能读到这个文件，造成泄露。",
+    "remediation": "恢复严格的权限：执行 `chmod 600 {{shellPath}}`。",
+    "title": "任何用户都能读取 SSH 私钥"
+   },
+   "ssh.private_keys.unencrypted_private": {
+    "description": "这个文件里有 PEM 格式的 SSH 私钥，没有密码短语。任何能读取它的人，都能用它以所有者的身份通过认证。",
+    "remediation": "加上密码短语：执行 `ssh-keygen -p -f {{shellPath}}`。更好的办法是把密钥放在 ssh-agent 里（`ssh-add`），并更换可能已经泄露的密钥。自动使用密钥的程序无法输入密码短语：这样的密钥，改为在授权了它的主机上用 `from=` 和 `restrict,command=` 限制。",
+    "title": "磁盘上有未加密的 SSH 私钥"
+   },
+   "ssh.x11_forwarding": {
+    "description": "X11Forwarding yes 让这台主机上的程序能访问连接过来的用户的 X 显示。控制了这台主机的人，就能攻击那个显示；如果用户的客户端信任它（ForwardX11Trusted），还可能读取那里的键盘输入和屏幕内容。",
+    "remediation": "在 /etc/ssh/sshd_config 中把 X11Forwarding 设为 \"no\"，除非你的运维人员依赖远程 X11 程序。",
+    "title": "SSH X11 转发已开启"
+   },
+   "ssh_audit.authorized_keys_permissions": {
+    "description": "能写这个文件的人，就能登录这个账号。StrictModes 开启时，sshd 会拒绝这样的文件，所以里面的密钥也不能用。",
+    "remediation": "用 `chown` 把文件的所有者改为对应的用户，并执行 `chmod 600`。",
+    "title": "其他用户可以修改授权密钥文件"
+   },
+   "ssh_audit.cert_authority_without_principals": {
+    "description": "它签发的任何证书，只要写的是这个账号的名称，都会被接受。",
+    "remediation": "在这一行加上 `principals=\"...\"`，写上正在使用的证书里有的名称：不含其中任何名称的证书会被拒绝。",
+    "title": "证书颁发机构没有限定 principal"
+   },
+   "ssh_audit.config_file_permissions": {
+    "description": "能写 sshd 配置文件的人，就能决定谁可以登录，包括以 root 身份登录。",
+    "remediation": "对这个文件执行 `chown root:root` 和 `chmod go-w`。",
+    "title": "其他用户可以修改 sshd 配置"
+   },
+   "ssh_audit.external_key_sources": {
+    "description": "sshd 从某个命令或文件获取密钥、principal 或证书颁发机构，而这次审计不检查它们，所以这里的密钥列表不完整。",
+    "remediation": "确认这个命令或文件是预期的，并且只有 root 能修改它。",
+    "title": "还接受来自其他来源的密钥"
+   },
+   "ssh_audit.gateway_ports": {
+    "description": "GatewayPorts 允许远程转发监听所有地址，因此可能把内部服务暴露出去。",
+    "remediation": "设置 `GatewayPorts no`。先确认没有人通过这样的端口访问其他主机。",
+    "title": "转发的端口对网络开放"
+   },
+   "ssh_audit.home_dir_permissions": {
+    "description": "能写这个目录的人，可以替换 ~/.ssh。StrictModes 开启时，sshd 会拒绝这个账号的密钥。",
+    "remediation": "用 `chown` 把目录的所有者改为对应的用户，并执行 `chmod go-w`。",
+    "title": "其他用户可以写入主目录"
+   },
+   "ssh_audit.host_private_key_permissions": {
+    "description": "任何人拿到主机私钥，都能冒充这台主机。如果只是用户组可读，那是 Fedora 和 RHEL 为 ssh-keysign 做的默认设置。",
+    "remediation": "对这个私钥执行 `chown root:root` 和 `chmod 600`。如果其他人可能已经读过它，就重新生成主机密钥。",
+    "title": "其他用户可以访问主机私钥"
+   },
+   "ssh_audit.hostbased_authentication": {
+    "description": "HostbasedAuthentication 开启后，控制了某台受信任主机的人，可以用那台主机上的用户身份登录。",
+    "remediation": "先给用这种方式登录的用户和程序配置密钥。然后设置 `HostbasedAuthentication no`，并删除不需要的 shosts.equiv 和 .shosts 文件。",
+    "title": "sshd 信任由其他主机认证用户"
+   },
+   "ssh_audit.invalid_key_lines": {
+    "description": "sshd 会跳过这些行。其中可能有某人还在依赖的密钥，也可能有某人以为已经删除的密钥。",
+    "remediation": "改正或删除这些行。",
+    "title": "授权密钥文件里有些行不是密钥"
+   },
+   "ssh_audit.key_from_matches_everyone": {
+    "description": "这个选项看起来有限制，实际上没有。",
+    "remediation": "写明使用这个密钥的所有地址，或删除这个选项。从其他地址就不能再用这个密钥登录。",
+    "title": "from= 选项允许所有地址"
+   },
+   "ssh_audit.key_sets_environment": {
+    "description": "它只在 PermitUserEnvironment 开启时有效，而后者让用户能绕过强制命令。",
+    "remediation": "删除 environment 选项，在别处设置这些变量。",
+    "title": "密钥会设置环境变量"
+   },
+   "ssh_audit.keyboard_interactive": {
+    "description": "KbdInteractiveAuthentication 和 UsePAM 同时开启时，即使 PasswordAuthentication 已关闭，PAM 仍然可以要求输入密码。如果 PAM 用来验证第二因素，这就是有意的配置。",
+    "remediation": "设置 `KbdInteractiveAuthentication no`，除非 PAM 配置了第二因素。先确认你能用密钥登录。在新的登录成功之前，不要断开当前会话。",
+    "title": "可能通过 PAM 接受密码"
+   },
+   "ssh_audit.log_level_quiet": {
+    "description": "在当前的 LogLevel 下，sshd 不记录登录和失败的尝试。",
+    "remediation": "设置 `LogLevel INFO` 或 `VERBOSE`。",
+    "title": "sshd 不记录登录"
+   },
+   "ssh_audit.login_grace_time_unlimited": {
+    "description": "LoginGraceTime 为 0 时，空闲连接可能占满 MaxStartups，使所有人都无法登录。",
+    "remediation": "把 `LoginGraceTime` 设为 120 或更小。设为 0 曾是 CVE-2024-6387 的临时规避办法：应该改为升级 OpenSSH。",
+    "title": "未认证的连接永远不会被关闭"
+   },
+   "ssh_audit.max_auth_tries": {
+    "description": "MaxAuthTries 大于默认值 6，会加快密码猜测。",
+    "remediation": "设置 `MaxAuthTries 6` 或更小的值。",
+    "title": "每个连接允许多次认证尝试"
+   },
+   "ssh_audit.password_authentication": {
+    "description": "密码可能被猜中，也可能在多处重复使用。密钥不会。",
+    "remediation": "先给每个用户配置密钥并试着登录，再设置 `PasswordAuthentication no` 并重新加载 sshd。在新的登录成功之前，不要断开当前会话。",
+    "title": "sshd 接受密码登录"
+   },
+   "ssh_audit.permit_empty_passwords": {
+    "description": "PermitEmptyPasswords 开启后，任何人只要知道用户名，就能登录没有密码的账号。PasswordAuthentication 关闭时它不起作用，重新开启后就会生效。",
+    "remediation": "先给没有密码的账号设置密钥或密码，否则它们无法再登录。然后设置 `PermitEmptyPasswords no` 并重新加载 sshd。",
+    "title": "sshd 接受空密码"
+   },
+   "ssh_audit.permit_tunnel": {
+    "description": "PermitTunnel 让用户能通过这台主机把不同的网络连接起来。",
+    "remediation": "设置 `PermitTunnel no`，除非有人在用。",
+    "title": "用户可以建立网络隧道"
+   },
+   "ssh_audit.permit_user_environment": {
+    "description": "PermitUserEnvironment 让用户能绕过强制命令或受限 shell，例如利用 LD_PRELOAD。",
+    "remediation": "设置 `PermitUserEnvironment no`。",
+    "title": "用户可以为自己的登录设置环境变量"
+   },
+   "ssh_audit.private_key_in_config": {
+    "description": "这类文件往往其他用户也能读取，私钥很可能是误放进去的。这个文件的其余内容没有继续读取。",
+    "remediation": "把私钥移走并更换，再从所有授权了它的地方删除对应的公钥。",
+    "title": "配置文件里有私钥"
+   },
+   "ssh_audit.private_key_permissions": {
+    "description": "这台主机上的其他用户，可以在任何授权了这个密钥的地方使用它。ssh 自己会拒绝使用这样的密钥。",
+    "remediation": "对这个私钥执行 `chmod 600`。如果其他人可能已经读过它，就更换密钥。",
+    "title": "其他用户可以访问私钥"
+   },
+   "ssh_audit.protocol_1": {
+    "description": "协议 1 已被攻破：会话可能被解密和篡改。OpenSSH 7.6 及以后的版本会忽略这项设置。",
+    "remediation": "删除 `Protocol`，或设置 `Protocol 2`，重新加载 sshd，并升级 OpenSSH。",
+    "title": "sshd 提供 SSH 协议 1"
+   },
+   "ssh_audit.root_key_unrestricted": {
+    "description": "这些密钥从任何地方登录都能得到完整的 root shell：它们没有 restrict、command 或 from 选项。",
+    "remediation": "删除不需要的密钥，其余的用 `from=` 或 `restrict,command=` 加以限制。给自己留一个登录方式：加了 `command=` 的密钥就不能再打开 shell。",
+    "title": "不受限制的密钥可以登录 root"
+   },
+   "ssh_audit.root_login": {
+    "description": "直接用 root 登录，看不出是谁登录的。`yes` 接受所有已开启的认证方式；`prohibit-password` 和 `forced-commands-only` 需要密钥。",
+    "remediation": "设置 `PermitRootLogin no` 并使用 sudo；如果确实需要 root 登录，就设为 `prohibit-password`。先确认有其他用户能登录并使用 sudo。在新的登录成功之前，不要断开当前会话。",
+    "title": "root 可以通过 SSH 登录"
+   },
+   "ssh_audit.root_password_login": {
+    "description": "PermitRootLogin yes 加上密码认证，会让 root 账号暴露在密码猜测之下。",
+    "remediation": "设置 `PermitRootLogin prohibit-password`，或设为 `no` 并使用 sudo；然后重新加载 sshd。先确认你能用密钥登录，或能以可以使用 sudo 的用户登录。在新的登录成功之前，不要断开当前会话。",
+    "title": "root 可以用密码登录"
+   },
+   "ssh_audit.shared_authorized_key_hosts": {
+    "description": "管理员的密钥常常如此。这个密钥一旦泄露，这些主机就全部失守。",
+    "remediation": "确认这是预期的。搜索密钥的指纹，可以看到它出现在哪些地方。",
+    "title": "其他主机也授权了这个密钥"
+   },
+   "ssh_audit.shared_authorized_key_users": {
+    "description": "密钥的所有者可以用其中任何一个用户登录，而日志看不出本来应该是谁登录。",
+    "remediation": "给每个人单独的账号和单独的密钥。",
+    "title": "多个用户授权了同一个密钥"
+   },
+   "ssh_audit.shared_host_key": {
+    "description": "主机密钥相同的主机可以互相冒充。通常是因为克隆的机器或镜像里带着密钥。",
+    "remediation": "在克隆出来的主机上删除 /etc/ssh/ssh_host_*，运行 `ssh-keygen -A`，重启 sshd，并从镜像中删除这些密钥。中途不要退出登录：没有主机密钥，sshd 不接受任何连接。之后客户端会警告主机密钥已改变。",
+    "title": "其他主机也在用这个主机密钥"
+   },
+   "ssh_audit.ssh_dir_permissions": {
+    "description": "能写这个目录的人，可以替换 authorized_keys，然后登录这个账号。StrictModes 开启时，sshd 会拒绝里面的密钥。",
+    "remediation": "用 `chown` 把目录的所有者改为对应的用户，并执行 `chmod 700`。",
+    "title": "其他用户可以写入 .ssh 目录"
+   },
+   "ssh_audit.strict_modes_off": {
+    "description": "StrictModes 关闭后，即使其他用户能写 authorized_keys 文件，sshd 也照样使用它。",
+    "remediation": "先改正主目录、.ssh 目录和 authorized_keys 文件的权限：如果其他用户能写入这些文件，sshd 会拒绝该用户的密钥。然后删除 `StrictModes no` 并重新加载 sshd。在新的登录成功之前，不要断开当前会话。",
+    "title": "sshd 不检查文件权限"
+   },
+   "ssh_audit.unencrypted_private_key": {
+    "description": "任何人拿到这个文件（例如从备份里），都能在任何授权了这个密钥的地方使用它。",
+    "remediation": "用 `ssh-keygen -p` 设置密码短语。如果是程序要用这个密钥，就在授权了它的主机上用 `from=` 和 `restrict,command=` 限制它。",
+    "title": "私钥没有密码短语"
+   },
+   "ssh_audit.unknown_key_option": {
+    "description": "OpenSSH 会拒绝带有未知选项的密钥，所以它不能用来登录。",
+    "remediation": "改正选项的名称，或删除这一行。",
+    "title": "密钥带有 OpenSSH 不认识的选项"
+   },
+   "ssh_audit.weak_authorized_key": {
+    "description": "DSA 密钥和小于 2048 位的 RSA 密钥可能被破解，攻击者就能登录。",
+    "remediation": "先添加 Ed25519 或 3072 位的 RSA 密钥，用它登录成功后，再删除强度不够的密钥。",
+    "title": "授权了强度不够的密钥"
+   },
+   "ssh_audit.weak_ciphers": {
+    "description": "RC4、DES、Blowfish 和 CAST 有已知的弱点；CBC 模式在某些条件下可能泄露明文。",
+    "remediation": "把它们从 `Ciphers` 中去掉，例如 `Ciphers -*-cbc,arcfour*`。旧客户端可能还需要这些加密算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。",
+    "title": "sshd 提供弱加密算法"
+   },
+   "ssh_audit.weak_host_key": {
+    "description": "DSA 密钥和小于 2048 位的 RSA 密钥可能被破解，攻击者就能冒充这台主机。",
+    "remediation": "用 ssh-keygen 生成 Ed25519 或 3072 位的 RSA 密钥，再删除强度不够的密钥并重新加载 sshd。只认识旧密钥的客户端会警告主机密钥已改变。",
+    "title": "主机密钥强度不够"
+   },
+   "ssh_audit.weak_kex": {
+    "description": "使用 SHA-1 或 1024 位群的密钥交换，资源充足的攻击者有可能破解。",
+    "remediation": "把它们从 `KexAlgorithms` 中去掉，例如 `KexAlgorithms -*-sha1`。旧客户端可能还需要这些密钥交换算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。",
+    "title": "sshd 提供弱密钥交换算法"
+   },
+   "ssh_audit.weak_macs": {
+    "description": "MD5 和 96 位的 MAC 如今强度不够。HMAC-SHA1 和 64 位的 UMAC 没有被攻破，但安全余量较小。",
+    "remediation": "把它们从 `MACs` 中去掉，例如 `MACs -hmac-md5*,hmac-sha1*,umac-64*`。旧客户端可能还需要这些MAC 算法。重新加载 sshd 之前，用 `sshd -t` 检查配置文件。",
+    "title": "sshd 提供弱 MAC 算法"
+   },
+   "ssh_audit.weak_signature_algorithms": {
+    "description": "ssh-dss 只能使用 1024 位密钥，ssh-rsa 用 SHA-1 签名。RSA 密钥仍可以配合 rsa-sha2-256 和 rsa-sha2-512 使用。",
+    "remediation": "等到没有旧客户端需要 `ssh-dss` 和 `ssh-rsa` 时，把它们从列出的设置中去掉。",
+    "title": "sshd 接受弱签名算法"
+   },
+   "ssh_audit.x11_forwarding": {
+    "description": "X11Forwarding 开启后，控制了这台主机的人，可以访问使用 X11 转发登录的用户的 X 显示。",
+    "remediation": "设置 `X11Forwarding no`，除非需要通过 SSH 使用图形程序。",
+    "title": "X11 转发已开启"
+   },
+   "sysctl.fs.protected_hardlinks": {
+    "description": "fs.protected_hardlinks=0 会让一类利用 /tmp 竞态条件的提权成为可能。",
+    "remediation": "设置 fs.protected_hardlinks=1。",
+    "title": "硬链接保护已关闭"
+   },
+   "sysctl.fs.protected_symlinks": {
+    "description": "fs.protected_symlinks=0 时，setuid 程序和使用 /tmp 的程序可能受到利用 TOCTOU 缺陷的符号链接攻击。",
+    "remediation": "设置 fs.protected_symlinks=1。",
+    "title": "符号链接保护已关闭"
+   },
+   "sysctl.fs.suid_dumpable": {
+    "description": "fs.suid_dumpable!=0 时，崩溃的 setuid 程序会留下含有特权内存内容的核心转储文件。",
+    "remediation": "设置 fs.suid_dumpable=0。",
+    "title": "setuid 程序会写核心转储"
+   },
+   "sysctl.kernel.dmesg_restrict": {
+    "description": "kernel.dmesg_restrict=0 时，任何本地用户都能读取内核环形缓冲区的内容（常常会泄露指针、KASLR 偏移和驱动状态）。",
+    "remediation": "在 /etc/sysctl.d/99-hardening.conf 中设置 kernel.dmesg_restrict=1。",
+    "title": "非特权用户可以读取 dmesg"
+   },
+   "sysctl.kernel.kptr_restrict": {
+    "description": "kernel.kptr_restrict=0 时，内核不隐藏 /proc 里的地址，只做哈希。设为 1，对非特权进程隐藏，但有 CAP_SYSLOG 的进程仍能看到；设为 2，对所有人隐藏。地址被知道会削弱 KASLR。",
+    "remediation": "在 /etc/sysctl.d/99-hardening.conf 中设置 kernel.kptr_restrict=2，然后运行 sysctl --system。",
+    "title": "内核指针没有对所有人隐藏"
+   },
+   "sysctl.kernel.unprivileged_bpf_disabled": {
+    "description": "kernel.unprivileged_bpf_disabled=0 会留下一个反复出现 CVE 的提权攻击面（CVE-2021-3490、CVE-2022-23222 等）。",
+    "remediation": "设置 kernel.unprivileged_bpf_disabled=2，除非你有以非特权方式运行的 eBPF 用户态工具，确实需要它。设为 2，管理员以后还能改；设为 1，重启前都不能改回。",
+    "title": "允许非特权用户使用 eBPF"
+   },
+   "sysctl.net.ipv4.conf.all.accept_redirects": {
+    "description": "接受 ICMP 重定向，会让本地网络的攻击者能改写主机的路由表。",
+    "remediation": "设置 net.ipv4.conf.all.accept_redirects=0 和 net.ipv6.conf.all.accept_redirects=0。",
+    "title": "接受 ICMP 重定向"
+   },
+   "sysctl.net.ipv4.conf.all.rp_filter": {
+    "description": "net.ipv4.conf.all.rp_filter=0 时，在接入多个网络的主机上，伪造源地址的数据包可以到达本地服务。",
+    "remediation": "设置 net.ipv4.conf.all.rp_filter=1（严格模式）；如果主机接入了多个网络、使用 VPN 或有非对称路由，就设为 2：这时设为 1 可能会切断连接，包括你自己的。",
+    "title": "反向路径过滤已关闭"
+   },
+   "sysctl.net.ipv4.conf.all.send_redirects": {
+    "description": "不是路由器的主机不应该发送 ICMP 重定向；这样做会泄露网络拓扑信息。",
+    "remediation": "设置 net.ipv4.conf.all.send_redirects=0。",
+    "title": "发送 ICMP 重定向"
+   },
+   "sysctl.net.ipv4.tcp_syncookies": {
+    "description": "SYN cookies 是抵御 SYN flood 拒绝服务攻击的主要手段。",
+    "remediation": "设置 net.ipv4.tcp_syncookies=1。",
+    "title": "TCP SYN cookies 已关闭"
+   },
+   "webapp.config.gitleaks.*": {
+    "description": "在这个 Web 应用配置里发现了这种凭据。如果这个文件被打进容器镜像，或其他 UID 也能读取，凭据泄露就会波及整台主机。",
+    "remediation": "从部署目录以外的 .env 文件（chmod 600）读取机密信息，用 source 加载，或通过密钥管理服务 / 编排系统注入。"
+   },
+   "webapp.config.world_readable": {
+    "description": "这个配置文件的权限允许任何本地用户读取。如果里面有机密信息，影响范围就是整台主机，而不只是 Web 应用自己的 UID。",
+    "remediation": "执行 `chmod 640 {{shellPath}}`（或 600），并确保它的所有者是运行 Web 应用的用户。",
+    "title": "任何用户都能读取 Web 应用的配置文件"
+   },
+   "windows.administrators.everybody": {
+    "description": "Administrators 组里有一个包含几乎所有账号的组。只要有任何一个账号，或者盗用了一个，就能控制这台主机。",
+    "remediation": "先添加真正管理这台主机的账号或组，并用其中一个测试登录。然后把这个组从 Administrators 里删除：`Remove-LocalGroupMember -SID S-1-5-32-544 -Member <证据里的 SID>`。如果它又出现了，说明是域的策略添加的。",
+    "title": "几乎所有人都是管理员"
+   },
+   "windows.autologon.on": {
+    "description": "能接触到屏幕或能重启主机的人，不需要密码就能使用这个账号的会话。",
+    "remediation": "如果没有必要，把 `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` 下的 `AutoAdminLogon` 设为 0；需要一直运行的程序改为服务。如果是展示用的终端，使用权限很少的账号。",
+    "title": "Windows 会自动登录一个账号"
+   },
+   "windows.autologon.password": {
+    "description": "它用来让某个账号自动登录。主机上的每个用户都能读到它，拿到备份或硬盘的人也能。",
+    "remediation": "删除 `HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon` 下的值 `DefaultPassword`，并修改这个账号的密码，因为它可能已经泄露。如果主机必须自动登录，就用 Sysinternals 的 Autologon 来设置，它会加密保存密码，并且使用权限很少的账号。",
+    "title": "注册表里有明文密码"
+   },
+   "windows.bitlocker.off": {
+    "description": "捡到或偷走设备的人可以读取上面的所有内容，包括保存的登录信息。",
+    "remediation": "开启 BitLocker，并先把恢复密钥保存在设备以外的地方（域、Entra ID 或密码库）：没有它，更换硬件后数据就找不回来了。",
+    "title": "便携设备的系统盘没有加密"
+   },
+   "windows.bitlocker.suspended": {
+    "description": "驱动器是加密的，但密钥以明文形式放在驱动器上，拿到驱动器的人就能读取内容。固件更新会暂停保护，通常到下次重启为止。",
+    "remediation": "如果没有正在进行的更新，就重新开启：`Resume-BitLocker -MountPoint C:`。先确认恢复密钥已经保存在主机以外的地方。",
+    "title": "BitLocker 保护已暂停"
+   },
+   "windows.defender.off": {
+    "description": "Microsoft Defender 没有运行，Windows 里也没有登记别的防病毒软件。进入主机的恶意软件可以直接运行。",
+    "remediation": "如果主机装了不在 Windows 里登记的防病毒软件，就不用处理。否则在“Windows 安全中心”的“病毒和威胁防护”里开启 Defender。如果开启后又被关闭，查看是不是有策略关闭了它（`HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender`）。",
+    "title": "主机没有防病毒软件保护"
+   },
+   "windows.defender.realtime_off": {
+    "description": "这台主机的防病毒软件是 Defender，但它不会在打开文件和运行程序时检查它们。进入主机的恶意软件可以直接运行。",
+    "remediation": "开启它：`Set-MpPreference -DisableRealtimeMonitoring $false`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。如果这台主机由别的防病毒软件保护，就把 Defender 设为被动模式或卸载它，这样才清楚由谁负责。",
+    "title": "Microsoft Defender 的实时保护已关闭"
+   },
+   "windows.defender.signatures_old": {
+    "description": "Defender 每天会收到好几次新的病毒库。病毒库旧了，就认不出新出现的恶意软件。",
+    "remediation": "运行 `Update-MpSignature`，如果失败就看它的报错。检查主机能不能连上 Microsoft 或为它提供更新的服务器。",
+    "title": "Microsoft Defender 的病毒库很旧"
+   },
+   "windows.firewall.inbound_allowed": {
+    "description": "防火墙开着，但在使用这个配置文件的网络上，没有规则提到的入站连接也会放行。这样和关闭防火墙没有区别。",
+    "remediation": "不要把自己锁在外面：先确认有规则允许从你的网络使用远程桌面或你管理这台主机的其他方式，并准备好能用的控制台。然后运行 `Set-NetFirewallProfile -Profile Domain,Private,Public -DefaultInboundAction Block`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。",
+    "title": "Windows 防火墙放行所有入站连接"
+   },
+   "windows.firewall.off": {
+    "description": "在使用这个配置文件的网络上，程序打开的每个端口都能被访问到，除非主机前面有别的设备拦住。",
+    "remediation": "不要把自己锁在外面：先确认有规则允许从你的网络使用远程桌面或你管理这台主机的其他方式（`Get-NetFirewallRule -Enabled True -Direction Inbound`），并准备好能用的控制台。然后开启：`Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled True`。如果证据里提到策略，就在策略里改，在主机上改会被覆盖。",
+    "title": "Windows 防火墙已关闭"
+   },
+   "windows.guest.enabled": {
+    "description": "它默认没有密码，所以没有账号的人也可能访问共享或打开会话，而且事后查不出是谁。",
+    "remediation": "给需要访问的人各自建立账号。然后停用它：`Get-LocalUser | Where-Object SID -like '*-501' | Disable-LocalUser`。",
+    "title": "来宾账号已启用"
+   },
+   "windows.rdp.no_nla": {
+    "description": "没有网络级别身份验证时，能访问到这个端口的人都会看到登录界面，也能接触到它背后的代码。BlueKeep 这样的漏洞在这种情况下不需要密码就能利用。",
+    "remediation": "保持当前会话不要断开，勾选“仅允许运行使用网络级别身份验证的远程桌面的计算机连接”（`UserAuthentication` = 1），再测试一次新的登录，成功后才关闭原来的会话。密码已过期的账号不能用这种方式登录：准备好能用的控制台。如果证据里提到策略，就在策略里改。",
+    "title": "远程桌面在登录之前就打开会话"
+   },
+   "windows.smb1.server_on": {
+    "description": "这个协议的第一版不能防止有人在中间篡改，WannaCry 等蠕虫就是通过它传播的。从 2017 年起，Microsoft 默认不再安装它。",
+    "remediation": "先查清有没有旧设备还需要它：运行 `Set-SmbServerConfiguration -AuditSmb1Access $true`，观察几天 Microsoft-Windows-SMBServer/Audit 日志。然后用 `Set-SmbServerConfiguration -EnableSMB1Protocol $false` 关闭，不需要重启。",
+    "title": "主机通过 SMBv1 共享文件"
+   },
+   "windows.uac.no_prompt": {
+    "description": "用户账户控制开着，但管理员的程序可以在没有人察觉的情况下获得全部权限。",
+    "remediation": "把策略“管理员批准模式中管理员的提升权限提示的行为”设为需要同意（`ConsentPromptBehaviorAdmin` = 5，即默认值）。",
+    "title": "程序不经询问就能获得管理员权限"
+   },
+   "windows.uac.off": {
+    "description": "管理员启动的每个程序，包括浏览器和邮件附件，一开始就有全部权限。",
+    "remediation": "把 `HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System` 下的 `EnableLUA` 设为 1，或启用策略“以管理员批准模式运行所有管理员”，然后重启。先在一台主机上试：旧程序可能依赖它处于关闭状态。",
+    "title": "用户账户控制（UAC）已关闭"
+   }
+  },
+  "note": {
+   "autostart.medium": {
+    "text": "可信度：中。这是从命令或脚本的文本判断的，它实际做的可能和看上去不一样。"
+   },
+   "credential_files.medium": {
+    "text": "可信度：中。叫这个名称的文件不一定有凭据；也可能它上面某个无法查看的目录挡住了其他用户。"
+   },
+   "git_repositories.medium": {
+    "text": "可信度：中。没有向 Web 服务器求证：它可能并不对外提供这个目录，或会拒绝 /.git。"
+   },
+   "network_security.medium": {
+    "text": "可信度：中。端口只能说明上面通常运行什么服务，而且中间可能还有这台主机以外的防火墙。"
+   },
+   "path.not_shown": {
+    "text": "这个文件或目录的名称含有控制字符，所以这里用 `<path>` 代替。请自己输入命令，并按 Tab 让 shell 补全名称。"
+   },
+   "ssh_audit.low": {
+    "text": "可信度：低。无法运行 sshd -T，配置文件里也没有设置这一项：这里用的是 sshd_config(5) 里写的默认值，这台主机上的 sshd 可能不同。"
+   },
+   "ssh_audit.medium": {
+    "text": "可信度：中。这是根据配置文件推断的，或者只在某个 Match 块生效时才成立；sshd 没有确认。"
+   }
+  },
+  "sentence": {
+   "and_more": {
+    "text": "{{names}}，以及另外 {{more}} 个。"
+   },
+   "back_online": {
+    "text": "主机重新上线了。"
+   },
+   "busiest": {
+    "text": "失败最多的地址：{{addresses}}。"
+   },
+   "busiest_and_more": {
+    "text": "失败最多的地址：{{addresses}}，以及另外 {{more}} 个。"
+   },
+   "change_settled": {
+    "text": "这个变化已被接受或撤销。"
+   },
+   "changes_settled": {
+    "text": "这些变化已被接受或撤销。"
+   },
+   "check_unknown": {
+    "text": "这个服务端不认识这项检查。"
+   },
+   "collection_off": {
+    "text": "这台主机的自动采集已关闭。"
+   },
+   "cpu_busy": {
+    "text": "CPU 占用 {{percent}}%"
+   },
+   "direct_again": {
+    "text": "主机重新直接连接到服务端了。"
+   },
+   "disk_full": {
+    "text": "磁盘 {{disk}} 已用 {{percent}}%"
+   },
+   "down_to": {
+    "text": "降到了 {{percent}}%。"
+   },
+   "error": {
+    "text": "{{error}}"
+   },
+   "file_added": {
+    "text": "新的受监控文件：{{path}}"
+   },
+   "file_changed": {
+    "text": "受监控的文件有变化：{{path}}"
+   },
+   "file_removed": {
+    "text": "受监控的文件被删除：{{path}}"
+   },
+   "file_when": {
+    "text": "发生在 {{from}} 到 {{to}} 之间，不是软件包更新造成的。"
+   },
+   "files_changed": {
+    "text": "{{count}} 个受监控的文件有变化"
+   },
+   "files_never_checked": {
+    "text": "还没有人发起过文件检查。"
+   },
+   "files_not_read": {
+    "text": "agent 无法读取的程序或库：{{count}} 个。"
+   },
+   "files_too_old": {
+    "text": "文件是 {{hours}} 小时前检查的，这项检查只接受 {{limit}} 小时以内的数据。"
+   },
+   "files_unread": {
+    "text": "无法读取已保存的文件检查结果。"
+   },
+   "finding_gone": {
+    "text": "这个问题已经不存在了。"
+   },
+   "finding_less_severe": {
+    "text": "这个问题的严重程度已降为{{severity}}。"
+   },
+   "finding_maybe_older": {
+    "text": "上次的结果不完整，所以这个问题可能早就存在。"
+   },
+   "found_by_collection": {
+    "text": "采集“{{kind}}”时发现。"
+   },
+   "found_by_scan": {
+    "text": "由安全扫描发现。"
+   },
+   "found_by_ssh_audit": {
+    "text": "由 SSH 审计发现。"
+   },
+   "host_archived": {
+    "text": "主机已归档。"
+   },
+   "incomplete": {
+    "text": "上次采集不完整"
+   },
+   "incomplete_why": {
+    "text": "上次采集不完整：{{reason}}"
+   },
+   "indirect": {
+    "text": "主机不能直接连接服务端"
+   },
+   "indirect_through": {
+    "text": "它经由 {{host}} 连接。没有其他主机为它转接时，它就会离线。"
+   },
+   "item_new": {
+    "text": "新增：{{name}}"
+   },
+   "item_when": {
+    "text": "出现在 {{from}} 到 {{to}} 之间。"
+   },
+   "items_new": {
+    "text": "新增 {{count}} 个{{item}}"
+   },
+   "last_attempt": {
+    "text": "最近一次尝试：{{error}}"
+   },
+   "last_failed_at": {
+    "text": "最后一次失败在 {{time}}（主机时钟）。"
+   },
+   "last_of": {
+    "text": "这是 {{count}} 次中的最后一次。"
+   },
+   "last_of_logins": {
+    "text": "这样的登录有 {{count}} 次，这是最后一次。"
+   },
+   "last_seen": {
+    "text": "最后在线：{{time}}。"
+   },
+   "login_after_failures": {
+    "text": "{{user}} 从 {{address}} 登录成功，此前失败了 {{count}} 次"
+   },
+   "login_at": {
+    "text": "登录时间是 {{time}}（主机时钟）。"
+   },
+   "logins_failed": {
+    "text": "{{minutes}} 分钟内登录失败 {{count}} 次"
+   },
+   "logins_failed_before": {
+    "text": "这个地址在登录前 {{minutes}} 分钟内失败了 {{count}} 次。"
+   },
+   "machine_changed": {
+    "text": "换到了另一台机器上"
+   },
+   "machine_when": {
+    "text": "硬件在 {{from}} 到 {{to}} 之间变了。"
+   },
+   "memory_used": {
+    "text": "内存已用 {{percent}}%"
+   },
+   "memory_waits": {
+    "text": "{{percent}}% 的时间在等待内存"
+   },
+   "mount_full": {
+    "text": "{{mount}} 已用 {{percent}}%"
+   },
+   "never_collected": {
+    "text": "从未采集过。"
+   },
+   "never_collected_why": {
+    "text": "从未采集过：{{error}}"
+   },
+   "no_address": {
+    "text": "日志里没有地址。"
+   },
+   "no_usage": {
+    "text": "最近 {{hours}} 小时没有用量记录。"
+   },
+   "not_reported": {
+    "text": "主机不再上报这一项。"
+   },
+   "offline": {
+    "text": "主机离线"
+   },
+   "offline_behind": {
+    "text": "经由它连接、也一起离线的主机：{{count}} 台。"
+   },
+   "oom_container_limit": {
+    "text": "它达到了容器的内存上限。"
+   },
+   "oom_host": {
+    "text": "主机的内存用完了。"
+   },
+   "oom_in_container": {
+    "text": "容器 {{container}} 里的 {{process}} 耗尽了内存"
+   },
+   "oom_in_service": {
+    "text": "服务 {{service}} 里的 {{process}} 耗尽了内存"
+   },
+   "oom_no_names": {
+    "text": "agent 无权读取内核日志，所以不知道是哪些进程。发现时间：{{time}}。"
+   },
+   "oom_process": {
+    "text": "{{process}} 因内存不足被终止"
+   },
+   "oom_processes": {
+    "text": "有进程因内存不足被终止"
+   },
+   "oom_quiet": {
+    "text": "24 小时内没有再发生。"
+   },
+   "oom_service_limit": {
+    "text": "它达到了服务的内存上限。"
+   },
+   "oom_when": {
+    "text": "内核在 {{time}} 终止了它，当时它占用 {{mb}} MB。"
+   },
+   "os_not_collected": {
+    "text": "这个操作系统上不采集这项数据。"
+   },
+   "problem_detail": {
+    "text": "{{detail}}。"
+   },
+   "problem_expected": {
+    "text": "它被标记为预期内。"
+   },
+   "problem_of": {
+    "text": "{{finding}}：{{name}}"
+   },
+   "problems_gone": {
+    "text": "这些故障已经不存在，或已标记为预期内。"
+   },
+   "problems_new": {
+    "text": "{{count}} 个新的故障"
+   },
+   "problems_per_part": {
+    "text": "现在按部件分别报告故障，见“故障”页面。"
+   },
+   "report_alerts_hidden": {
+    "text": "没有权限查看这几类告警：{{kinds}}。"
+   },
+   "report_audit_failed": {
+    "text": "审计失败：{{error}}"
+   },
+   "report_check_failed": {
+    "text": "检查 {{check}} 失败：{{error}}"
+   },
+   "report_check_partial": {
+    "text": "检查 {{check}} 没有覆盖全部内容。"
+   },
+   "report_collection_failed": {
+    "text": "最近一次采集失败：{{error}}"
+   },
+   "report_collection_off": {
+    "text": "自动采集已关闭。"
+   },
+   "report_held_back": {
+    "text": "没有安装采集器：{{reason}}。"
+   },
+   "report_inventory_only": {
+    "text": "这台主机从未扫描过：这里只有从主机资产中发现的问题。"
+   },
+   "report_kernel_threads": {
+    "text": "没有列出 {{count}} 个内核线程。"
+   },
+   "report_lacks_permissions": {
+    "text": "采集器在主机上缺少权限：{{permissions}}。"
+   },
+   "report_list_cut": {
+    "text": "只从主机读取了 {{read}} 项，共 {{total}} 项。"
+   },
+   "report_log_gaps": {
+    "text": "日志没有读取完整，有 {{gaps}} 处缺失。"
+   },
+   "report_more_alerts": {
+    "text": "还有更多告警没有写进报告。"
+   },
+   "report_more_notes": {
+    "text": "还有更多。"
+   },
+   "report_never_audited": {
+    "text": "从未检查过配置文件。"
+   },
+   "report_never_collected": {
+    "text": "从未采集过。"
+   },
+   "report_never_read": {
+    "text": "从未从主机读取过这个列表。"
+   },
+   "report_never_scanned": {
+    "text": "这台主机从未扫描过。"
+   },
+   "report_no_collector": {
+    "text": "主机上没有采集器，或者采集器已停用。"
+   },
+   "report_no_ssh_settings": {
+    "text": "审计结果里没有 sshd 的设置。"
+   },
+   "report_no_sshd": {
+    "text": "没有安装 sshd。"
+   },
+   "report_scan_failed": {
+    "text": "扫描失败：{{error}}"
+   },
+   "report_size_limit": {
+    "text": "采集的数据达到了大小上限。"
+   },
+   "report_ssh_cut": {
+    "text": "sshd 的配置没有采集完整。"
+   },
+   "report_ssh_derived": {
+    "text": "sshd 没有输出它的设置：这里的设置是根据配置文件推断的，不包括算法。"
+   },
+   "report_unreadable": {
+    "text": "服务端无法读取这部分数据。"
+   },
+   "rule_deleted": {
+    "text": "规则已删除。"
+   },
+   "rule_off": {
+    "text": "规则已关闭。"
+   },
+   "severity": {
+    "text": "{{severity}}"
+   },
+   "someone_after_failures": {
+    "text": "有人从 {{address}} 登录成功，此前失败了 {{count}} 次"
+   },
+   "ssh_key_accepted": {
+    "text": "这个账号接受密钥 {{fingerprint}}（{{type}}）。"
+   },
+   "ssh_key_first_seen": {
+    "text": "第一次看到 {{user}} 的 SSH 密钥"
+   },
+   "ssh_key_maybe_older": {
+    "text": "上次审计没有读全这个账号的密钥，所以这个密钥可能早就存在。"
+   },
+   "ssh_key_new": {
+    "text": "{{user}} 有新的 SSH 密钥"
+   },
+   "too_old": {
+    "text": "数据是 {{hours}} 小时前采集的，这项检查只接受 {{limit}} 小时以内的数据。"
+   },
+   "updates_kind_unknown": {
+    "text": "不知道哪些更新修复了安全漏洞"
+   },
+   "updates_kind_unknown_why": {
+    "text": "不知道哪些更新修复了安全漏洞：{{reason}}"
+   },
+   "updates_missing": {
+    "text": "缺少更新的数量。"
+   },
+   "updates_not_marked": {
+    "text": "有 {{count}} 个待安装的更新，不知道它们是否修复了安全漏洞。"
+   },
+   "updates_unread": {
+    "text": "无法读取已保存的更新数量。"
+   },
+   "updates_when_unknown": {
+    "text": "不知道主机上次什么时候检查过更新。"
+   },
+   "usage_since": {
+    "text": "连续 {{minutes}} 分钟不低于 {{limit}}%，截至 {{time}}。"
+   },
+   "vulnerabilities_in": {
+    "text": "{{package}} 有漏洞"
+   },
+   "vulnerabilities_new": {
+    "text": "{{count}} 个软件包有新的漏洞"
+   },
+   "vulnerabilities_off": {
+    "text": "不再把这台主机的软件包和已知漏洞比对。"
+   },
+   "vulnerability_gone": {
+    "text": "软件包不再有这样的漏洞，或已标记为预期内。"
+   },
+   "vulnerability_new": {
+    "text": "{{package}} 有新的漏洞"
+   },
+   "vulnerability_repair": {
+    "text": "更新这个软件包即可修复。"
+   },
+   "was_severity": {
+    "text": "之前的严重程度是{{severity}}。"
+   }
+  },
+  "warning": {
+   "authorized_keys_file_uncertain": {
+    "text": "不能确定每个连接适用哪个 Match：列出的文件里可能有实际用不到的"
+   },
+   "config_missing": {
+    "text": "这台主机上没有 sshd_config"
+   },
+   "include_cycle": {
+    "text": "文件包含了它自己，没有再次读取"
+   },
+   "include_too_deep": {
+    "text": "Include 嵌套超过 16 层"
+   },
+   "malformed_line": {
+    "text": "引号没有闭合"
+   },
+   "missing": {
+    "text": "被包含，但没有读取"
+   },
+   "missing_value": {
+    "text": "这个关键字没有值"
+   },
+   "network": {
+    "text": "没有搜索：在网络文件系统或 FUSE 上"
+   },
+   "not_a_certificate": {
+    "text": "无法读取其中的证书"
+   },
+   "not_understood": {
+    "text": "at 任务的格式未知，没有显示它的命令"
+   },
+   "owner_unknown": {
+    "text": "这个 agent 不上报文件的所有者"
+   },
+   "path_too_long": {
+    "text": "没有读取"
+   },
+   "private_key": {
+    "text": "没有解析：里面有私钥"
+   },
+   "sshd_missing": {
+    "text": "没有安装 sshd"
+   },
+   "too_many_key_files": {
+    "text": "authorized_keys 文件超过 16 个，其余的没有读取"
+   },
+   "too_many_remotes": {
+    "text": "没有列出全部远程仓库"
+   },
+   "unknown_keyword": {
+    "text": "不是已知的 sshd_config 关键字"
+   }
+  }
+ }
+}

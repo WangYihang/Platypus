@@ -256,6 +256,16 @@ func (p *packer) keys(l layout, kek string) error {
 	return nil
 }
 
+// keepsOut reports whether rel, a path in the data directory, is not among the
+// files of a backup.
+func (l layout) keepsOut(rel string, leftOut []string) bool {
+	if slices.Contains(leftOut, filepath.ToSlash(rel)) {
+		return true
+	}
+	top := !strings.ContainsRune(rel, filepath.Separator)
+	return top && (l.own(rel) || slices.Contains(keyFiles, rel))
+}
+
 // walk calls add with each file of the data directory that is in a backup, and
 // its name there.
 func (l layout) walk(leftOut []string, add func(name, path string) error) error {
@@ -271,7 +281,7 @@ func (l layout) walk(leftOut []string, add func(name, path string) error) error 
 		if relErr != nil || rel == "." {
 			return errors.Join(err, relErr)
 		}
-		if slices.Contains(leftOut, filepath.ToSlash(rel)) || l.elsewhere(rel) {
+		if l.keepsOut(rel, leftOut) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -285,13 +295,6 @@ func (l layout) walk(leftOut []string, add func(name, path string) error) error 
 		}
 		return add(filesPrefix+filepath.ToSlash(rel), path)
 	})
-}
-
-// elsewhere says whether a path in the data directory is in a backup as
-// something else than a file, or not at all.
-func (l layout) elsewhere(rel string) bool {
-	top := !strings.ContainsRune(rel, filepath.Separator)
-	return top && (l.own(rel) || slices.Contains(keyFiles, rel))
 }
 
 // file adds a file, or what a link to a file points to. One that is gone is
