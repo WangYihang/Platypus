@@ -9,13 +9,14 @@ interface Props {
     doc: AccessDocument;
     levels: AccessLevels;
     held: ReadonlySet<string>;
+    describe: (permission: string) => string;
     projectNames: ReadonlyMap<string, string>;
 }
 
 // Summary says in words what a new role or token can do.
-export default function Summary({ doc, levels, held, projectNames }: Props) {
+export default function Summary({ doc, levels, held, describe, projectNames }: Props) {
     const t = useT();
-    const lines = [...where(t, doc, projectNames), ...what(t, doc, levels, held)];
+    const lines = [...where(t, doc, projectNames), ...what(t, doc, levels, held), ...oneByOne(doc, levels, describe)];
     if (doc.kind === "token") {
         lines.push(t("access:summary.account"));
         lines.push(t("access:summary.ends", { date: dayIn(doc.expires_in_days ?? 90) }));
@@ -49,6 +50,13 @@ function what(t: T, doc: AccessDocument, levels: AccessLevels, held: ReadonlySet
     });
     return [...rows, doc.permissions.includes("hosts:exec") ? t("access:summary.exec") : t("access:summary.noExec")];
 }
+
+/** The permissions of no row, among them the strongest: a pasted document
+ *  must not have them unseen. hosts:exec has a line of its own. */
+const oneByOne = (doc: AccessDocument, levels: AccessLevels, describe: (permission: string) => string) =>
+    [...levels.one_by_one, ...levels.server]
+        .filter((p) => p !== "hosts:exec" && doc.permissions.includes(p))
+        .map((p) => `${describe(p)} (${p})`);
 
 /** The date in some days, as the user writes dates. */
 export function dayIn(days: number): string {

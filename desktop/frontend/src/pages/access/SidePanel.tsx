@@ -62,7 +62,7 @@ function About({ target, doc, data, title, check, changed }: Props & { changed: 
     return (
         doc && (
             <Card header={doc.name || title}>
-                <Summary doc={doc} levels={levels} held={held} projectNames={projectNames} />
+                <Summary doc={doc} levels={levels} held={held} describe={describe} projectNames={projectNames} />
             </Card>
         )
     );
