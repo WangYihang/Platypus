@@ -197,6 +197,49 @@ func TestHostRepo_Approve_ClearsConflict(t *testing.T) {
 	f.assertVictimUntouched(t)
 }
 
+// An agent installed again after its host was removed gets the machine id once
+// it is approved as a host of its own; from a host that was only archived, whose
+// agent may come back, it does not.
+func TestHostRepo_Upsert_IdentityOfARemovedHost(t *testing.T) {
+	for name, end := range map[string]func(f *conflictFixture) error{
+		"removed": func(f *conflictFixture) error {
+			return f.db.Hosts().Remove(f.ctx, f.victim.ID, f.admin.ID, "", time.Now())
+		},
+		"archived": func(f *conflictFixture) error {
+			return f.db.Hosts().Archive(f.ctx, f.victim.ID, f.admin.ID, "", time.Now())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newConflictFixture(t)
+			seedCert(t, f.db, f.proj.ID, "agent-victim", 1)
+			if err := end(f); err != nil {
+				t.Fatal(err)
+			}
+			again := func() *storage.Host {
+				return f.enroll(t, "agent-new", "m-victim", "m-victim", storage.HostApprovalPending)
+			}
+			again()
+			// Until an admin decides, it may still replace the old host.
+			h := again()
+			if h.MachineID != "" || h.ConflictHostID != f.victim.ID {
+				t.Fatalf("waiting: %+v", h)
+			}
+			if err := f.db.Hosts().Approve(f.ctx, h.ID, f.admin.ID, "", time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			h = again()
+			old, err := f.db.Hosts().GetByID(f.ctx, f.victim.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if removed := name == "removed"; (h.MachineID == "m-victim") != removed || (h.Fingerprint == "m-victim") != removed ||
+				h.FingerprintFallback == removed || (old.MachineID == "") != removed || old.ArchivedAt == nil {
+				t.Errorf("new %q %q, old %q %q", h.MachineID, h.Fingerprint, old.MachineID, old.Fingerprint)
+			}
+		})
+	}
+}
+
 func seedCert(t *testing.T, db *storage.DB, projectID, agentID string, serial int64) {
 	t.Helper()
 	tx, err := db.Begin()
