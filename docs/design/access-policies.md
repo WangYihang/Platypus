@@ -1,7 +1,7 @@
 # Roles and tokens as JSON, tokens for chosen projects (#625, #626)
 
-**Status: proposed.** Part of #609. It leaves room for access to chosen hosts
-by tag (#612). Nothing is built. Drawings, in Chinese, at 1440 and 390 px:
+**Status: decided, being built.** Part of #609. It leaves room for access to chosen hosts
+by tag (#612). Drawings, in Chinese, at 1440 and 390 px:
 branch `claude/609-access-shots`.
 
 **In short.** One small JSON document describes a role or a token. The form
@@ -140,11 +140,10 @@ that forgets the limit would be open. So `Principal` gets
 `Limits *TokenLimits`, filled by one function from the stored token, and
 `Authorize` refuses a token whose limits are nil.
 
-**A limited token** is also refused for:
-
-- every server permission and server-wide list: `admin:*`, `projects:create`,
-  `projects:delete`. The check of the document says so already;
-- the account of its owner: password, sessions, other tokens (question 4).
+**A limited token** is also refused for every server permission and
+server-wide list: `admin:*`, `projects:create`, `projects:delete`. The check of
+the document says so already. The account of its owner is closed to every
+token, limited or not: password, sessions, tokens (403, `session_required`).
 
 **Addresses** (step 3) belong to the question "is this token good here?", so
 they are checked in `TokenVerifier.Verify`, which gets the client address as a
@@ -182,18 +181,15 @@ list.
 
 ### Lockout
 
-| Case | Today | Proposed |
-|---|---|---|
-| `admin` loses an `admin:*` permission | Refused by the database | Keep |
-| The last admin of a project is removed or gets another role | Refused | Keep |
-| A **role** loses `projects:settings` and a project has no other admin | **Allowed** | Refuse, in the same transaction |
-| The last global admin is deleted or gets another role | **Allowed**; no way back in the UI | Refuse, in the same transaction |
-| Somebody takes `admin:roles` from their own role | Allowed | Allowed after a clear warning: a global admin can repair it |
+A refused change changes nothing, and the check is in its transaction.
 
-A throwaway test showed both gaps with a role that is edited and a global
-admin who is demoted; deleting the last global admin is from reading the code
-(`DeleteKeepProjectAdmins` guards projects only). Pasting makes the first one
-easier to hit, so both fixes belong to step 1.
+| Change | Answer |
+|---|---|
+| `admin` loses an `admin:*` permission | Refused |
+| The last admin of a project is removed, deleted or gets another role | Refused |
+| A role loses `projects:settings` and a project has no other admin | Refused |
+| The last global admin is deleted or gets another role | Refused |
+| Somebody takes `admin:roles` from their own role | Allowed after a clear warning: a global admin can repair it |
 
 ## 4. Form and JSON view
 
@@ -256,8 +252,7 @@ Sizes: S is one small pull request, M a normal one, L several.
 | AWS | Deny, conditions, several policies for one user | L | No, see section 1 |
 
 **First version: step 1.** Tokens for chosen projects, the form with levels,
-the JSON view for roles and tokens, editing a token, the lockout fixes. Two
-pull requests: server, then UI. Each later step is useful alone:
+the JSON view for roles and tokens, editing a token. Server first, then UI. Each later step is useful alone:
 
 1. **Step 1 (L).** As above.
 2. **Templates and link (S).** The link only fills the form and never names
@@ -265,8 +260,8 @@ pull requests: server, then UI. Each later step is useful alone:
    a link filled it.
 3. **Addresses (S to M).** Behind a proxy that is not in `--trusted-proxy`, every
    client has the proxy's address, so the form shows the address that the
-   server sees now. `last_used_ip` has to work first: the verifier always
-   stores an empty one (`authn/verifier.go:98`).
+   server sees now. The verifier gets the address and stores it as
+   `last_used_ip`, too.
 4. **Used and refused (M).** One row for each token and permission with the last
    use, the last refusal and a count, collected in memory and written once a
    minute. The activity log is no source: it leaves out reads over REST.
@@ -297,7 +292,6 @@ Tests of step 1:
   empty lists; fuzzed. Document to rows and back gives the same document.
 - `check` and saving agree for each kind of caller; a pasted role with one
   permission too many changes nothing.
-- Both lockout fixes, also with two changes at the same time.
 - UI: document to form and back; axe and 390 px.
 
 | Threat | Answer |
@@ -314,30 +308,17 @@ A limited token with `hosts:exec` still has the agent's account on every host of
 its projects (R-2). A preview link made with a token works for 5 minutes from
 any address.
 
-## Questions for the owner
+## Decisions
 
-1. **Only "allow", no "forbid"?** Example: somebody should do all an operator
-   does, but delete no files. You copy the operator role and remove one line; you
-   do not write "forbid deleting". *Recommendation: yes, only allow.*
-2. **Must one choose the projects of a new token?** Example: you make a token
-   for a backup script. Either the form starts with "all projects", as today,
-   or it asks and you pick "Web". *Recommendation: it asks, nothing is
-   chosen; "all" stays possible.*
-3. **Where does the limit to tagged hosts belong (#612)?** Example: Li may work
-   only on the web servers. Either you make a role "Web operator", or you add
-   Li as Operator and choose "only hosts with the tag web" there.
-   *Recommendation: where the person is added. Tags belong to a project, and
-   a project's admin cannot make roles. The JSON field fits both.*
-4. **May a token change your account?** Today even a read-only token can end
-   your sessions and revoke your other tokens (tested). *Recommendation: no, for
-   limited tokens at once and for all others from the next release, with a
-   line in the changelog. This is the only right that existing tokens would
-   lose.*
-5. **What comes after the first version?** Example: templates help people who
-   make their first token; address ranges help if a token is stolen.
-   *Recommendation: templates and link, addresses, used permissions, new
-   secret.*
-6. **How long do the old and the new secret both work?** Example: a script runs
-   once a night. With 1 hour it may fail; with 24 hours you have a day to
-   change it. *Recommendation: 24 hours, up to 7 days to choose, and a button
-   to end the old one now.*
+1. **Only "allow", no "forbid".** An operator who may delete no files gets a
+   copy of the operator role without that line.
+2. **The form asks for the projects of a new token**, and nothing is chosen in
+   advance. "All" stays possible.
+3. **The limit to tagged hosts belongs where a person is added** (#612): Li is
+   Operator, only on hosts with the tag web. A project's admin cannot make
+   roles. The JSON keeps its field `hosts`.
+4. **No token changes the account of its owner**, whatever its kind and age.
+5. **After the first version**: templates and link, addresses, used
+   permissions, new secret, hosts by tag.
+6. **An old and a new secret both work for 24 hours**, up to 7 days to choose,
+   with a button to end the old one now.
