@@ -15,7 +15,8 @@
         "host_health": "Host health",
         "service_failed": "Failed service",
         "backup_problem": "Backup problem",
-        "file_changed": "Watched file changed"
+        "file_changed": "Watched file changed",
+        "machine_changed": "Different machine"
     },
     "when": {
         "ssh_key_added": "An account accepts an SSH key it did not accept before.",
@@ -31,7 +32,8 @@
         "host_health": "The collection of hardware finds a new problem on a host, of {{severity}}, such as a RAID without a disk. Each thing has its own alert, which ends when the thing is well again or somebody marks it as expected.",
         "service_failed": "A service or timed job on a Linux host fails (high) or restarts by itself 3 times within 15 minutes (medium), of {{severity}}. Each has its own alert, which ends when it runs again or somebody marks it as expected.",
         "backup_problem": "A backup check of the project finds that a backup is missing, too old or empty (high), or much smaller than before (medium), of {{severity}}. Also at the first look of a new check. Each check has one alert on a host, which ends when the backup is good again or somebody marks it as expected.",
-        "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone."
+        "file_changed": "A watched file changes on a host, of {{severity}}, and no package delivers it like that. The alert ends when the change is accepted or undone.",
+        "machine_changed": "A host reports other hardware than before, such as after its disk was moved to another server. The alert has no hardware ID or serial number."
     },
     "usageWhen": {
         "disk_one": "A disk of a host is {{limit}}% used or more for a minute. The alert ends below {{end}}%.",

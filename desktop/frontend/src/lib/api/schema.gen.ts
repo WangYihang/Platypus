@@ -437,7 +437,7 @@ export interface AlertRuleCreateRequest {
      * which resolves its active alerts.
      */
     enabled?: boolean;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     name?: string;
     /** Params and Scope are replaced as a whole. */
     params?: Params;
@@ -472,7 +472,7 @@ export interface AlertRuleFields {
 }
 
 export interface AlertRulePreviewRequest {
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     params?: Params;
     scope?: AlertScope;
 }
@@ -493,7 +493,7 @@ export interface AlertRuleView {
     default_name?: boolean;
     enabled: boolean;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     /**
      * LastAlertAtMs is when its latest alert was last seen; absent
      * without one.
@@ -557,7 +557,7 @@ export interface AlertView {
     /** The host's name when the alert opened. */
     hostname: string;
     id: string;
-    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed";
+    kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "oom_kill" | "item_new" | "file_changed" | "machine_changed";
     last_seen_at_ms: number;
     opened_at_ms: number;
     project_id: string;
@@ -3051,7 +3051,14 @@ export interface HostFacet {
 
 export interface HostFacets {
     machine_type: HostFacet[];
+    /**
+     * Machines is how many machines the hosts run on, as far as they are known
+     * by their hardware; a container counts for none. SharedMachine is how many
+     * hosts are on a machine that has several.
+     */
+    machines: number;
     os: HostFacet[];
+    shared_machine: number;
     status: HostFacet[];
     tag: HostFacet[];
 }
@@ -3162,6 +3169,15 @@ export interface HostLogForwarding {
 export interface HostLogsResponse {
     entries: Entry[];
     forwarding: HostLogForwarding;
+}
+
+export interface HostMachineView {
+    /** Clone: the machine id is that of a host on another machine. */
+    clone?: boolean;
+    hardware_id?: string;
+    hidden?: boolean;
+    missing?: "container" | "no_permission" | "none" | "not_reported";
+    serial_number?: string;
 }
 
 export interface HostMetrics {
@@ -3315,11 +3331,11 @@ export interface HostResponse {
     build_date?: string;
     build_version?: string;
     chassis_type?: string;
-    conflict_field?: "machine_id" | "fingerprint";
+    conflict_field?: "machine_id" | "fingerprint" | "hardware_id" | "serial_number";
     /**
      * Identity conflict: set on a host whose agent reported the machine
-     * id or fingerprint (conflict_field) of another host
-     * (conflict_host_id) bound to a different agent. Approve makes it a
+     * id, fingerprint, hardware ID or serial number (conflict_field) of
+     * another host (conflict_host_id) bound to a different agent. Approve makes it a
      * new host; POST .../replace lets it take that host over. A host
      * that is approved already has it only while the other is offline.
      */
@@ -3358,6 +3374,11 @@ export interface HostResponse {
      * most about two minutes old.
      */
     latency_ms?: number;
+    /**
+     * Machine is what tells the machine that the host runs on. Single host
+     * only, not in the list.
+     */
+    machine?: HostMachineView;
     machine_id?: string;
     /**
      * MachineIDHolder is the host that has the machine id which the agent of
@@ -4419,6 +4440,22 @@ export interface MachineAddress {
     address: string;
     first_seen_unix: number;
     last_seen_unix: number;
+}
+
+export interface MachineHardware {
+    /**
+     * Why uuid and serial are empty: "container" (the values would be those of
+     * the machine below), "no_permission" or "none".
+     */
+    missing?: string;
+    model?: string;
+    serial?: string;
+    /** SMBIOS UUID, or the IOPlatformUUID of a Mac. */
+    uuid?: string;
+    /** The vendor and model that the serial number belongs to. */
+    vendor?: string;
+    /** The agent sees that this is a virtual machine. */
+    virtual?: boolean;
 }
 
 export interface MarkNetworkMachineRequest {
@@ -6387,6 +6424,8 @@ export interface SysInfoResponse {
      * nvidia-smi when it's on PATH.
      */
     gpus?: GPUInfo[];
+    /** What tells the machine below the system. Set by the agent itself. */
+    hardware?: MachineHardware;
     hostname?: string;
     interfaces?: NetworkInterface[];
     kernel_version?: string;

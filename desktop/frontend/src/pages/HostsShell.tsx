@@ -1,21 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
-import { Outlet, useLocation } from "react-router-dom";
+import { Link, Outlet, useLocation } from "react-router-dom";
 
 import EnrollmentWaitBanner from "@/components/EnrollmentWaitBanner";
 import PageShell from "@/components/PageShell";
 import { Badge } from "@/components/ui/badge";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { projectHref } from "@/layout/nav";
+import { hostsHref, projectHref } from "@/layout/nav";
 import SubNav from "@/layout/SubNav";
 import { useRouteHost } from "@/layout/useRouteHost";
-import { getHostSummary } from "@/lib/api";
-import { useHostFilters } from "@/lib/queries/hosts";
+import { type HostFilterValues, getHostSummary } from "@/lib/api";
+import { counted } from "@/lib/nouns";
+import { DECIDED, useHostFilters } from "@/lib/queries/hosts";
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 
 import EnrollAgentButton from "./fleet/enroll/EnrollAgentButton";
 import EnrollAgentWizard from "./fleet/enroll/EnrollAgentWizard";
 import { useT } from "@/i18n";
+
+const decided = (f: HostFilterValues) => f.status.filter((s) => DECIDED.includes(s.value)).reduce((n, s) => n + s.count, 0);
 
 // HostsShell is the frame of /hosts/*: the heading with the sub-tabs, the
 // enroll wizard (opened by ?enroll=1) and the banner that waits for an
@@ -60,6 +63,18 @@ export default function HostsShell() {
                             {t("hosts:online", { n: counts.online })}
                         </Badge>
                         {counts.offline > 0 && <Badge dot>{t("hosts:offline", { n: counts.offline })}</Badge>}
+                        {!!filters?.shared_machine && (
+                            <Link
+                                className="text-sm text-text-secondary underline underline-offset-2 hover:text-text-primary"
+                                to={hostsHref(project.slug, { machine: "shared" })}
+                                title={t("hosts:machines.hint")}
+                            >
+                                {t("hosts:machines.count", {
+                                    hosts: counted(t, "host", decided(filters), decided(filters)),
+                                    machines: counted(t, "machine", filters.machines, filters.machines),
+                                })}
+                            </Link>
+                        )}
                     </>
                 )
             }

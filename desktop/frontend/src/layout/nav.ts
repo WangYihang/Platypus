@@ -193,7 +193,7 @@ export function inspectionRunHref(slug: string, runID: string, query: readonly [
 // enroll dialog open.
 export function hostsHref(
     slug: string,
-    query: { status?: "online" | "offline"; agent?: "outdated"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
+    query: { status?: "online" | "offline"; agent?: "outdated"; machine?: "shared"; sort?: "last_seen"; desc?: "true"; enroll?: "1" } = {},
 ): string {
     const search = new URLSearchParams(query).toString();
     return projectHref(slug, search ? `hosts?${search}` : "hosts");

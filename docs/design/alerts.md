@@ -72,6 +72,7 @@ are.
 | `backup_problem` (#585) | A backup check finds that a backup is missing, too old, empty or much smaller, of at least severity S, one alert for each check and host, also at its first look | S (medium) | the problem's | **yes** |
 | `oom_kill` (#450, later) | The kernel of a host ends a process for lack of memory | none | medium | **yes** |
 | `item_new` (#453, later) | A collection finds an autostart entry, a container, a port or a program that is new on a host. More than 10 of a kind in one collection are one alert | items (all but program) | medium | no |
+| `machine_changed` (#634, later) | A host reports other hardware than before ([design](machine-identity.md)) | none | medium | no |
 
 - **Why some are off.** A host with SSH open to the internet sees failed
   logins all day, so `login_failures` would always be open there. Laptops
@@ -105,7 +106,7 @@ for the other two.
   the host returns or a later result no longer has the finding.
   Acknowledging one keeps it quiet until then. If a finding gets more
   severe, the alert opens again.
-- **Events** (`ssh_key_added`, the two login kinds, `item_new`) cannot be undone, so
+- **Events** (`ssh_key_added`, the two login kinds, `item_new`, `machine_changed`) cannot be undone, so
   they never resolve by themselves. Acknowledging closes them. Removing the
   key does not: an intruder may remove it too.
 - **Deduplication.** `active_key` holds the subject while the alert is

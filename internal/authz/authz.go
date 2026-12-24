@@ -528,16 +528,7 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		return a.globalAllows(ctx, p)
 	}
 	if res.Server {
-		if err := a.serverAllows(ctx, p, action); err != nil {
-			return err
-		}
-		if p.Token && res.Account == p.UserID {
-			return denyAccount()
-		}
-		if p.Token && res.Session {
-			return denySecondFactor()
-		}
-		return a.holdsServerGrants(ctx, p, res)
+		return a.serverResourceAllows(ctx, p, action, res)
 	}
 	if res.ProjectID == "" {
 		return deny(ErrForbidden, "%s needs a project", action)
@@ -549,6 +540,20 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		return err
 	}
 	return a.holdsGrants(ctx, p, res.ProjectID, res.Grants)
+}
+
+// serverResourceAllows is the rule of a resource with Server set.
+func (a *Authorizer) serverResourceAllows(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if err := a.serverAllows(ctx, p, action); err != nil {
+		return err
+	}
+	if p.Token && res.Account == p.UserID {
+		return denyAccount()
+	}
+	if p.Token && res.Session {
+		return denySecondFactor()
+	}
+	return a.holdsServerGrants(ctx, p, res)
 }
 
 // serverAllows is the rule of server permissions: a global admin passes,
@@ -917,6 +922,18 @@ func (a *Authorizer) Projects(ctx context.Context, p *Principal) ([]*storage.Pro
 	return slices.DeleteFunc(projects, func(pr *storage.Project) bool { return !p.reaches(pr.ID) }), nil
 }
 
+// sees is projectAllows as a yes or no, for a project that p is in.
+func (a *Authorizer) sees(ctx context.Context, p *Principal, action Action, projectID string) (bool, error) {
+	if action == Authenticated || p.IsGlobalAdmin() {
+		return true, nil
+	}
+	err := a.projectAllows(ctx, p, action, projectID)
+	if _, denied := errors.AsType[*Denied](err); denied {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // VisibleProjects returns the ids of the projects on which p may
 // perform action, for operations that span projects (a list, a host
 // looked up by name). Same rules as Authorize.
@@ -945,17 +962,12 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	}
 	out := make([]string, 0, len(projects))
 	for _, pr := range projects {
-		if action == Authenticated || p.IsGlobalAdmin() {
-			out = append(out, pr.ID)
-			continue
-		}
-		err := a.projectAllows(ctx, p, action, pr.ID)
-		switch {
-		case err == nil:
-			out = append(out, pr.ID)
-		case errors.Is(err, ErrForbidden), errors.Is(err, ErrNotFound):
-		default:
+		sees, err := a.sees(ctx, p, action, pr.ID)
+		if err != nil {
 			return nil, err
+		}
+		if sees {
+			out = append(out, pr.ID)
 		}
 	}
 	if len(out) > 0 {

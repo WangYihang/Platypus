@@ -1746,7 +1746,7 @@ type ListAlertsQuery struct {
 	State string `url:"state"`
 	// only these severities, separated by commas: critical, high, medium, low, info
 	Severity string `url:"severity"`
-	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed
+	// only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string `url:"kind"`
 	// only alerts about this host
 	HostID string `url:"host_id"`
@@ -2491,7 +2491,7 @@ func (c *Client) ListHostTransfers(ctx context.Context, pid string, hid string, 
 type ListHostsQuery struct {
 	// Tag filter, key or key=value (repeatable; all must match)
 	Tag []string `url:"tag"`
-	// Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform
+	// Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform; with inventory:secrets also of the hardware ID and serial number
 	Q string `url:"q"`
 	// online, offline, pending or rejected (repeatable)
 	Status []string `url:"status"`
@@ -2502,6 +2502,9 @@ type ListHostsQuery struct {
 	// outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag
 	// One of: outdated
 	Agent string `url:"agent"`
+	// shared keeps the hosts whose machine has several hosts, at most one of them online
+	// One of: shared
+	Machine string `url:"machine"`
 	// Keep the hosts at this place: an id of hosts/places, or no_address or unknown
 	Place string `url:"place"`
 	// Order by this column (default hostname)

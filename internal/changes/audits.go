@@ -208,9 +208,10 @@ func hardwareItem(key Key, p *hardware.Part) Item {
 	case p.Memory != nil:
 		return Item{Type: "memory", Title: "Memory", Fields: []Field{{Name: "size", Value: halfGiB(p.Memory.TotalBytes)}, {Name: "swap", Value: halfGiB(p.Memory.SwapBytes)}}}
 	case p.System != nil:
+		// Not its serial number: storage tells of another machine itself.
 		s := p.System
 		return Item{Type: "system", Title: "Machine", Fields: slices.Concat(knownField("model", strings.TrimSpace(s.Vendor+" "+s.Product)),
-			knownField("firmware", s.BIOSVersion), []Field{private("serial", s.Serial)})}
+			knownField("firmware", s.BIOSVersion))}
 	case p.DIMM != nil:
 		d := p.DIMM
 		return Item{Type: "dimm", Key: joinKey(d.Bank, d.Locator), Title: "Memory slot " + cmp.Or(d.Locator, d.Bank), Place: d.Locator, Fields: []Field{

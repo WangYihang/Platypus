@@ -193,6 +193,25 @@ message SysInfoResponse {
   // Absent on agents built before #406; the server treats those as
   // "legacy" (see internal/plugincompat).
   AgentSupport agent_support = 150;
+
+  // What tells the machine below the system. Set by the agent itself.
+  MachineHardware hardware = 160;
+}
+
+// MachineHardware are the values by which a server recognises a machine that
+// was installed again (#634), as the firmware has them. It is only a claim.
+message MachineHardware {
+  // SMBIOS UUID, or the IOPlatformUUID of a Mac.
+  string uuid   = 1;
+  string serial = 2;
+  // The vendor and model that the serial number belongs to.
+  string vendor = 3;
+  string model  = 4;
+  // The agent sees that this is a virtual machine.
+  bool virtual  = 5;
+  // Why uuid and serial are empty: "container" (the values would be those of
+  // the machine below), "no_permission" or "none".
+  string missing = 6;
 }
 
 // AgentSupport is what an agent advertises about its plugin runtime,

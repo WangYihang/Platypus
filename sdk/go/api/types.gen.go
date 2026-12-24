@@ -392,7 +392,7 @@ type AlertRuleCreateRequest struct {
 	// Enabled turns the rule on, for what happens from now on, or off,
 	// which resolves its active alerts.
 	Enabled *bool `json:"enabled,omitzero"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string  `json:"kind"`
 	Name *string `json:"name,omitzero"`
 	// Params and Scope are replaced as a whole.
@@ -422,7 +422,7 @@ type AlertRuleFields struct {
 }
 
 type AlertRulePreviewRequest struct {
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind   string      `json:"kind"`
 	Params *Params     `json:"params,omitzero"`
 	Scope  *AlertScope `json:"scope,omitzero"`
@@ -442,7 +442,7 @@ type AlertRuleView struct {
 	DefaultName bool   `json:"default_name,omitzero"`
 	Enabled     bool   `json:"enabled"`
 	ID          string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind string `json:"kind"`
 	// LastAlertAtMs is when its latest alert was last seen; absent
 	// without one.
@@ -502,7 +502,7 @@ type AlertView struct {
 	// The host's name when the alert opened.
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
-	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed
+	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed
 	Kind           string `json:"kind"`
 	LastSeenAtMs   int64  `json:"last_seen_at_ms"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
@@ -2930,9 +2930,14 @@ type HostFacet struct {
 
 type HostFacets struct {
 	MachineType []HostFacet `json:"machine_type"`
-	OS          []HostFacet `json:"os"`
-	Status      []HostFacet `json:"status"`
-	Tag         []HostFacet `json:"tag"`
+	// Machines is how many machines the hosts run on, as far as they are known
+	// by their hardware; a container counts for none. SharedMachine is how many
+	// hosts are on a machine that has several.
+	Machines      int64       `json:"machines"`
+	OS            []HostFacet `json:"os"`
+	SharedMachine int64       `json:"shared_machine"`
+	Status        []HostFacet `json:"status"`
+	Tag           []HostFacet `json:"tag"`
 }
 
 type HostFact struct {
@@ -3037,6 +3042,16 @@ type HostLogForwarding struct {
 type HostLogsResponse struct {
 	Entries    []Entry           `json:"entries"`
 	Forwarding HostLogForwarding `json:"forwarding"`
+}
+
+type HostMachineView struct {
+	// Clone: the machine id is that of a host on another machine.
+	Clone      bool   `json:"clone,omitzero"`
+	HardwareID string `json:"hardware_id,omitzero"`
+	Hidden     bool   `json:"hidden,omitzero"`
+	// One of: container, no_permission, none, not_reported
+	Missing      string `json:"missing,omitzero"`
+	SerialNumber string `json:"serial_number,omitzero"`
 }
 
 type HostMetrics struct {
@@ -3187,11 +3202,11 @@ type HostResponse struct {
 	BuildDate      string `json:"build_date,omitzero"`
 	BuildVersion   string `json:"build_version,omitzero"`
 	ChassisType    string `json:"chassis_type,omitzero"`
-	// One of: machine_id, fingerprint
+	// One of: machine_id, fingerprint, hardware_id, serial_number
 	ConflictField string `json:"conflict_field,omitzero"`
 	// Identity conflict: set on a host whose agent reported the machine
-	// id or fingerprint (conflict_field) of another host
-	// (conflict_host_id) bound to a different agent. Approve makes it a
+	// id, fingerprint, hardware ID or serial number (conflict_field) of
+	// another host (conflict_host_id) bound to a different agent. Approve makes it a
 	// new host; POST .../replace lets it take that host over. A host
 	// that is approved already has it only while the other is offline.
 	ConflictHostID string `json:"conflict_host_id,omitzero"`
@@ -3220,8 +3235,11 @@ type HostResponse struct {
 	// milliseconds, measured on the link with every heartbeat. Absent
 	// while the host is offline or not measured yet. In the list it is at
 	// most about two minutes old.
-	LatencyMs int64  `json:"latency_ms,omitzero"`
-	MachineID string `json:"machine_id,omitzero"`
+	LatencyMs int64 `json:"latency_ms,omitzero"`
+	// Machine is what tells the machine that the host runs on. Single host
+	// only, not in the list.
+	Machine   *HostMachineView `json:"machine,omitzero"`
+	MachineID string           `json:"machine_id,omitzero"`
 	// MachineIDHolder is the host that has the machine id which the agent of
 	// this one reported. Then machine_id is absent here.
 	MachineIDHolder string `json:"machine_id_holder,omitzero"`
@@ -4220,6 +4238,20 @@ type MachineAddress struct {
 	Address       string `json:"address"`
 	FirstSeenUnix int64  `json:"first_seen_unix"`
 	LastSeenUnix  int64  `json:"last_seen_unix"`
+}
+
+type MachineHardware struct {
+	// Why uuid and serial are empty: "container" (the values would be those of
+	// the machine below), "no_permission" or "none".
+	Missing string `json:"missing,omitzero"`
+	Model   string `json:"model,omitzero"`
+	Serial  string `json:"serial,omitzero"`
+	// SMBIOS UUID, or the IOPlatformUUID of a Mac.
+	UUID string `json:"uuid,omitzero"`
+	// The vendor and model that the serial number belongs to.
+	Vendor string `json:"vendor,omitzero"`
+	// The agent sees that this is a virtual machine.
+	Virtual bool `json:"virtual,omitzero"`
 }
 
 type MarkNetworkMachineRequest struct {
@@ -6095,7 +6127,9 @@ type SysInfoResponse struct {
 	// Graphics adapters. Static fields populated via /sys or WMI on all
 	// platforms; runtime stats (utilization, VRAM used) come from
 	// nvidia-smi when it's on PATH.
-	GPUs          []GPUInfo          `json:"gpus,omitzero"`
+	GPUs []GPUInfo `json:"gpus,omitzero"`
+	// What tells the machine below the system. Set by the agent itself.
+	Hardware      *MachineHardware   `json:"hardware,omitzero"`
 	Hostname      string             `json:"hostname,omitzero"`
 	Interfaces    []NetworkInterface `json:"interfaces,omitzero"`
 	KernelVersion string             `json:"kernel_version,omitzero"`

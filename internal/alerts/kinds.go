@@ -123,6 +123,10 @@ var Kinds = []Kind{
 		Title: "Watched file changed", Severity: storage.SeverityHigh, Enabled: true,
 		Params: Params{MinSeverity: storage.SeverityHigh},
 	},
+	{
+		Name: storage.AlertMachineChanged, Reads: authz.InventoryRead,
+		Title: "Different machine", Severity: storage.SeverityMedium,
+	},
 }
 
 // KindOf returns the kind called name, nil when there is none.

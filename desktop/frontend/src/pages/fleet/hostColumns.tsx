@@ -200,6 +200,14 @@ export function hostColumns({
             filter: { more: true, options: options(values?.machine_type, machineType) },
         },
         {
+            id: "machine",
+            header: t("hosts:columns.machine"),
+            hidden: true,
+            className: secondary,
+            cell: (h) => [h.product_vendor, h.product_name].filter(Boolean).join(" ") || "—",
+            filter: { more: true, chip: t("hosts:columns.machineShort"), options: [{ value: "shared", label: t("hosts:machines.shared"), count: values?.shared_machine }] },
+        },
+        {
             id: "security",
             header: t("hosts:columns.security"),
             hidden: true,

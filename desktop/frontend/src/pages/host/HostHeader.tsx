@@ -87,12 +87,9 @@ export default function HostHeader({ host, access, live, view }: Props) {
                         </span>
                     )}
                     {host.approval_status === "rejected" && <Badge tone="danger">{t("host:header.rejected")}</Badge>}
-                    {host.fingerprint_fallback && (
-                        <Badge
-                            tone="warning"
-                            title={t(host.machine_id_holder ? "host:header.sharedIdHint" : "host:header.weakIdentityHint")}
-                        >
-                            {t(host.machine_id_holder ? "host:header.sharedId" : "host:header.weakIdentity")}
+                    {host.machine_id_holder && !host.machine?.clone && (
+                        <Badge tone="warning" title={t("host:header.sharedIdHint")}>
+                            {t("host:header.sharedId")}
                         </Badge>
                     )}
                 </div>

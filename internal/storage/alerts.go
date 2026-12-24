@@ -28,6 +28,7 @@ const (
 	AlertHostHealth         = "host_health"
 	AlertOomKill            = "oom_kill"
 	AlertItemNew            = "item_new"
+	AlertMachineChanged     = "machine_changed"
 	AlertFileChanged        = "file_changed"
 	AlertServiceFailed      = "service_failed"
 	AlertBackupProblem      = "backup_problem"
@@ -35,7 +36,7 @@ const (
 
 // alertEventKinds is the SQL list of the kinds whose alerts are about
 // something that happened and cannot end: acknowledging finishes them.
-const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `'`
+const alertEventKinds = `'` + AlertSSHKeyAdded + `', '` + AlertLoginAfterFailures + `', '` + AlertLoginFailures + `', '` + AlertItemNew + `', '` + AlertMachineChanged + `'`
 
 // States of an alert.
 const (
@@ -55,6 +56,8 @@ const (
 	AlertSourceSecurityScan = "security_scan"
 	AlertSourceOomKills     = "oom_kills"
 	AlertSourceFiles        = InventoryKindFileIntegrity
+	// AlertSourceMachine: a host runs on another machine (noteOtherMachine).
+	AlertSourceMachine = "machine"
 )
 
 // ErrAlertSourceMoved: another server has evaluated the source since it

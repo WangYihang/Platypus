@@ -196,3 +196,16 @@ func TestWhatWorksIsNoRefusal(t *testing.T) {
 		}
 	}
 }
+
+// A search of the hosts also looks at serial numbers if it may; that it may
+// not is no refusal.
+func TestSearchingHostsLacksNothing(t *testing.T) {
+	s := newAccessServer(t)
+	token := s.token(t, s.root.ID, "hosts:read")
+	if w := s.do(http.MethodGet, "/api/v1/projects/"+s.here.id+"/hosts?q=x", token, ""); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body)
+	}
+	if used, refused := s.uses(t, token); len(refused) != 0 || !slices.Equal(used, []string{"hosts:read"}) {
+		t.Errorf("used %v, refused %v", used, refused)
+	}
+}

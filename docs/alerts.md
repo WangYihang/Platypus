@@ -7,7 +7,7 @@ many failed ones, a failing disk. You find them under *Alerts*, and they can be
 
 ## Rules
 
-A rule says what opens an alert. Every project has these twelve, under *Alerts → Rules*:
+A rule says what opens an alert. Every project has these thirteen, under *Alerts → Rules*:
 
 | Rule | Opens an alert when | Severity | On |
 |---|---|---|---|
@@ -23,8 +23,10 @@ A rule says what opens an alert. Every project has these twelve, under *Alerts �
 | Out of memory (`oom_kill`) | the kernel of a Linux host [ends a process](hosts.md#usage) for lack of memory | medium | yes |
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
+| Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
 
-Four are off, because on many hosts they would alert every day.
+Five are off: four because on many hosts they would alert every day, and *Different machine* because VMs that are
+moved or restored can change their hardware on purpose.
 
 **High usage** (`usage_high`) can also watch the memory, the CPU, or how much of the time programs
 waited for memory. Add a rule for each. The last one tells best whether a host has too little memory;
@@ -41,6 +43,8 @@ does not end by itself.
 
 **Watched file changed** (`file_changed`) ends when the change is accepted or undone. It names the file, not
 its content.
+
+**Different machine** (`machine_changed`) names the host, not its hardware ID or serial number. It does not end by itself.
 
 **Host health, failed services and backups** open one alert for each thing. It ends when the thing is well again, or when
 somebody marks the problem as expected under *Inventory → Problems*.

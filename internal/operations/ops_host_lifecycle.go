@@ -88,6 +88,9 @@ func (s *Service) listPendingHosts(ctx context.Context, _ *Call, req *ProjectReq
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list pending approvals", Err: err}
 	}
+	if err := s.dropClones(ctx, hosts, time.Now()); err != nil {
+		return nil, err
+	}
 	return &HostRows{Hosts: hosts}, nil
 }
 

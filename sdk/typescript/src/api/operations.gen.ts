@@ -3354,7 +3354,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;
@@ -3798,7 +3798,7 @@ export interface ListHostTransfersQuery {
 export interface ListHostsQuery {
     /** Tag filter, key or key=value (repeatable; all must match) */
     tag?: string[];
-    /** Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform */
+    /** Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform; with inventory:secrets also of the hardware ID and serial number */
     q?: string;
     /** online, offline, pending or rejected (repeatable) */
     status?: string[];
@@ -3808,6 +3808,8 @@ export interface ListHostsQuery {
     machine_type?: string[];
     /** outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag */
     agent?: "outdated" | (string & {});
+    /** shared keeps the hosts whose machine has several hosts, at most one of them online */
+    machine?: "shared" | (string & {});
     /** Keep the hosts at this place: an id of hosts/places, or no_address or unknown */
     place?: string;
     /** Order by this column (default hostname) */

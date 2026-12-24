@@ -146,6 +146,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   answers the new `second_factor_required`; an older desktop app then says that
   the password is wrong, so upgrade it first. See
   [hardening](docs/hardening.md#a-second-factor).
+- (agents, inventory, alerts) **Hosts on one machine are recognised by its hardware**
+  (#634): agents report the UUID in the firmware and the serial number when they
+  enroll and connect. A host whose system was installed again can replace the old one,
+  also while it waits for approval. A clone on other hardware is not taken
+  for it any more. It is only a hint: approval stays as it is, and a person decides.
+  A host that moves to another machine gets an entry in the timeline, and there is an
+  alert rule for it, off by default. Seeing and searching the values takes
+  `inventory:secrets`. See
+  [how a machine is recognised](docs/agent-link.md#how-a-machine-is-recognised).
 
 ### Changed (v2.1.0)
 
