@@ -105,7 +105,7 @@ func (f *fixture) callInventory(name string, c *Caller, h *storage.Host) error {
 	case "list_host_container_images":
 		_, err = f.svc.ListHostContainerImages.Do(ctx, c, &ContainerImageListRequest{HostTarget: target})
 	case "refresh_host_containers":
-		_, err = f.svc.RefreshHostContainers.Do(ctx, c, &RefreshRequest{HostTarget: target})
+		_, err = f.svc.RefreshHostContainers.Do(ctx, c, &ContainersRefreshRequest{HostTarget: target})
 	case "get_host_credential_files":
 		_, err = f.svc.GetHostCredentialFiles.Do(ctx, c, &HostAuditRequest{HostTarget: target})
 	case "list_host_credential_files":
@@ -378,12 +378,15 @@ func TestInventoryRefreshRespectsPolicyAndAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, do := range map[string]func() error{
-		"env":         func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
-		"history":     func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
-		"ssh":         func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
-		"logins":      func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
-		"autostart":   func() error { _, err := svc.RefreshHostAutostart.Do(ctx, op, target); return err },
-		"containers":  func() error { _, err := svc.RefreshHostContainers.Do(ctx, op, target); return err },
+		"env":       func() error { _, err := svc.RefreshHostEnvironment.Do(ctx, op, target); return err },
+		"history":   func() error { _, err := svc.RefreshCommandHistory.Do(ctx, op, target); return err },
+		"ssh":       func() error { _, err := svc.RefreshHostSSHAudit.Do(ctx, op, target); return err },
+		"logins":    func() error { _, err := svc.RefreshAuthEvents.Do(ctx, op, target); return err },
+		"autostart": func() error { _, err := svc.RefreshHostAutostart.Do(ctx, op, target); return err },
+		"containers": func() error {
+			_, err := svc.RefreshHostContainers.Do(ctx, op, &ContainersRefreshRequest{HostTarget: target.HostTarget})
+			return err
+		},
 		"hardware":    func() error { _, err := svc.RefreshHostHardware.Do(ctx, op, target); return err },
 		"devtools":    func() error { _, err := svc.RefreshHostDeveloperTools.Do(ctx, op, target); return err },
 		"git":         func() error { _, err := svc.RefreshHostGitRepositories.Do(ctx, op, target); return err },

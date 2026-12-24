@@ -146,10 +146,12 @@ type Hooks struct {
 // Service holds every registered operation. Construct it with New;
 // adapters call the exported Op fields.
 type Service struct {
-	db          *storage.DB
-	links       *core.AgentLinkService
-	authz       *authz.Authorizer
-	limiter     Limiter
+	db      *storage.DB
+	links   *core.AgentLinkService
+	authz   *authz.Authorizer
+	limiter Limiter
+	// logReads says which reads of a container's log have an activity row.
+	logReads    partReads
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -310,7 +312,11 @@ type Service struct {
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
-	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
+	RefreshHostContainers   *Op[ContainersRefreshRequest, ContainersRefreshed]
+	StartContainer          *Op[ContainerActionRequest, ContainerActionResult]
+	StopContainer           *Op[ContainerActionRequest, ContainerActionResult]
+	RestartContainer        *Op[ContainerActionRequest, ContainerActionResult]
+	ContainerLogs           *Op[ContainerLogsRequest, ContainerLogs]
 
 	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
 	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]

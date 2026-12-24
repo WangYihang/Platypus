@@ -141,6 +141,7 @@ func (s *Service) registerInventory() {
 	s.registerAuthEvents()
 	s.registerAutostart()
 	s.registerContainers()
+	s.registerContainerActions()
 	s.registerCredentialFiles()
 	s.registerNetworkSecurity()
 	s.registerPackageAudit()

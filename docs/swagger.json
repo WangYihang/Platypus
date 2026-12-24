@@ -10338,6 +10338,12 @@
                         "name": "hid",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "A page that was opened asks: no row in the activity log",
+                        "name": "opened",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -10367,6 +10373,388 @@
                     },
                     "429": {
                         "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/logs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing\nis stored. To follow the log, ask again with the time of the last line as since and\nreplace the lines from that time on. A line is cut at 8 KiB, and all together have\nat most 2 MiB. Escape sequences and control characters are removed. A masked\ninventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate\nlimited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Last lines of a container's log",
+                "operationId": "container_logs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "How many lines at most (default 200, max 5000)",
+                        "name": "lines",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Only lines from this time on, RFC 3339",
+                        "name": "since",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogs"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id, lines or since",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing files:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "no answer within 30 seconds",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/restart": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Restarts a container of Docker or Podman and collects the host's containers again.\nWhat depends on it is not restarted. Needs hosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Restart a container",
+                "operationId": "restart_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/start": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Starts a container of Docker or Podman and collects the host's containers again. Needs\nhosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Start a container",
+                "operationId": "start_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/stop": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stops a container of Docker or Podman and collects the host's containers again. One\nmade with --rm is deleted when it stops: then nothing is done and the answer is\nwould_delete, unless delete is true. Needs hosts:exec. Rate limited.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "inventory"
+                ],
+                "summary": "Stop a container",
+                "operationId": "stop_container",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Full ID of a container of the host's inventory",
+                        "name": "cid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Stop it even if that deletes it",
+                        "name": "delete",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid id",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing hosts:exec",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host or container, or the host is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "it would be deleted (would_delete), or a container of Kubernetes",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "the runtime refused, or sys-process is missing (plugin_not_installed)",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "504": {
+                        "description": "not done after 2 minutes",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21767,6 +22155,7 @@
                 "build_changed",
                 "manifest_not_signed",
                 "plugin_not_installed",
+                "would_delete",
                 "upload_position",
                 "no_space"
             ],
@@ -21801,7 +22190,8 @@
                 "CodeUnsupported": "The agent is too old for this, or its system cannot do it.",
                 "CodeUnsupportedPlugin": "No agent can run this plugin (missing).",
                 "CodeUploadPosition": "The upload is at another place (upload).",
-                "CodeUpstream": "The agent or another service failed or reported an error."
+                "CodeUpstream": "The agent or another service failed or reported an error.",
+                "CodeWouldDelete": "A stop would delete this container. Send it again with delete."
             },
             "x-enum-descriptions": [
                 "The server failed. Its log says why.",
@@ -21833,6 +22223,7 @@
                 "The marketplace now gives other files than those approved (build_sha256).",
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
+                "A stop would delete this container. Send it again with delete.",
                 "The upload is at another place (upload).",
                 "The host's disk has no room for it."
             ],
@@ -21866,6 +22257,7 @@
                 "CodeBuildChanged",
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
+                "CodeWouldDelete",
                 "CodeUploadPosition",
                 "CodeNoSpace"
             ]
@@ -27272,6 +27664,71 @@
                     "type": "string"
                 },
                 "values_hidden_by_mcp": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerActionResult": {
+            "type": "object",
+            "required": [
+                "state"
+            ],
+            "properties": {
+                "state": {
+                    "description": "State is the container's, collected after the action. Empty when it is\ngone, or could not be collected.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerLogLine": {
+            "type": "object",
+            "required": [
+                "text",
+                "time"
+            ],
+            "properties": {
+                "cut": {
+                    "description": "Cut: it was longer.",
+                    "type": "boolean"
+                },
+                "stderr": {
+                    "description": "Stderr: it was written to standard error, which says nothing about how\nbad it is.",
+                    "type": "boolean"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "time": {
+                    "description": "Time is when the runtime got it, RFC 3339.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ContainerLogs": {
+            "type": "object",
+            "required": [
+                "incomplete",
+                "lines",
+                "masked_values",
+                "too_large"
+            ],
+            "properties": {
+                "incomplete": {
+                    "description": "Incomplete: the host was still sending after 30 seconds, so newer lines\nare missing.",
+                    "type": "boolean"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogLine"
+                    }
+                },
+                "masked_values": {
+                    "description": "MaskedValues is how many secrets the inventory policy masked.",
+                    "type": "integer"
+                },
+                "too_large": {
+                    "description": "TooLarge: older lines that were asked for are left out, as together\nthey are too large.",
                     "type": "boolean"
                 }
             }

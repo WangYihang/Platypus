@@ -328,6 +328,8 @@ func ghostOf(key, id string) string {
 	switch key {
 	case "certs/:serial":
 		return "999999"
+	case "containers/:cid":
+		return strings.Repeat("0", 64)
 	case "network-machines/:mac":
 		return "00:00:5e:00:53:ff"
 	case "hosts/:seq", "plugins/:plugin_id":

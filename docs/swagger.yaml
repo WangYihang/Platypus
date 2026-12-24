@@ -144,6 +144,7 @@ definitions:
     - build_changed
     - manifest_not_signed
     - plugin_not_installed
+    - would_delete
     - upload_position
     - no_space
     type: string
@@ -180,6 +181,7 @@ definitions:
       CodeUnsupportedPlugin: No agent can run this plugin (missing).
       CodeUploadPosition: The upload is at another place (upload).
       CodeUpstream: The agent or another service failed or reported an error.
+      CodeWouldDelete: A stop would delete this container. Send it again with delete.
     x-enum-descriptions:
     - The server failed. Its log says why.
     - The request is malformed or a value is not allowed.
@@ -210,6 +212,7 @@ definitions:
     - The marketplace now gives other files than those approved (build_sha256).
     - The plugin's signature does not cover plugin.yaml.
     - The host lacks the plugin that does this (plugin_id).
+    - A stop would delete this container. Send it again with delete.
     - The upload is at another place (upload).
     - The host's disk has no room for it.
     x-enum-varnames:
@@ -242,6 +245,7 @@ definitions:
     - CodeBuildChanged
     - CodeManifestNotSigned
     - CodePluginNotInstalled
+    - CodeWouldDelete
     - CodeUploadPosition
     - CodeNoSpace
   github_com_WangYihang_Platypus_internal_core_plugin.PluginRow:
@@ -4251,6 +4255,60 @@ definitions:
     - redaction
     - rows
     - section
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerActionResult:
+    properties:
+      state:
+        description: |-
+          State is the container's, collected after the action. Empty when it is
+          gone, or could not be collected.
+        type: string
+    required:
+    - state
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerLogLine:
+    properties:
+      cut:
+        description: 'Cut: it was longer.'
+        type: boolean
+      stderr:
+        description: |-
+          Stderr: it was written to standard error, which says nothing about how
+          bad it is.
+        type: boolean
+      text:
+        type: string
+      time:
+        description: Time is when the runtime got it, RFC 3339.
+        type: string
+    required:
+    - text
+    - time
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ContainerLogs:
+    properties:
+      incomplete:
+        description: |-
+          Incomplete: the host was still sending after 30 seconds, so newer lines
+          are missing.
+        type: boolean
+      lines:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogLine'
+        type: array
+      masked_values:
+        description: MaskedValues is how many secrets the inventory policy masked.
+        type: integer
+      too_large:
+        description: |-
+          TooLarge: older lines that were asked for are left out, as together
+          they are too large.
+        type: boolean
+    required:
+    - incomplete
+    - lines
+    - masked_values
+    - too_large
     type: object
   github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed:
     properties:
@@ -20968,6 +21026,271 @@ paths:
       summary: Host container inventory
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/logs:
+    get:
+      description: |-
+        Reads the last lines from the host now, oldest first, from Docker or Podman. Nothing
+        is stored. To follow the log, ask again with the time of the last line as since and
+        replace the lines from that time on. A line is cut at 8 KiB, and all together have
+        at most 2 MiB. Escape sequences and control characters are removed. A masked
+        inventory policy masks the secrets it recognizes; others stay. Needs files:read. Rate
+        limited.
+      operationId: container_logs
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: How many lines at most (default 200, max 5000)
+        in: query
+        name: lines
+        type: integer
+      - description: Only lines from this time on, RFC 3339
+        in: query
+        name: since
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerLogs'
+        "400":
+          description: invalid id, lines or since
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing files:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: no answer within 30 seconds
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Last lines of a container's log
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/restart:
+    post:
+      description: |-
+        Restarts a container of Docker or Podman and collects the host's containers again.
+        What depends on it is not restarted. Needs hosts:exec. Rate limited.
+      operationId: restart_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Restart a container
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/start:
+    post:
+      description: |-
+        Starts a container of Docker or Podman and collects the host's containers again. Needs
+        hosts:exec. Rate limited.
+      operationId: start_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Start a container
+      tags:
+      - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/containers/{cid}/stop:
+    post:
+      description: |-
+        Stops a container of Docker or Podman and collects the host's containers again. One
+        made with --rm is deleted when it stops: then nothing is done and the answer is
+        would_delete, unless delete is true. Needs hosts:exec. Rate limited.
+      operationId: stop_container
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: Full ID of a container of the host's inventory
+        in: path
+        name: cid
+        required: true
+        type: string
+      - description: Stop it even if that deletes it
+        in: query
+        name: delete
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ContainerActionResult'
+        "400":
+          description: invalid id
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such host or container, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it would be deleted (would_delete), or a container of Kubernetes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: the runtime refused, or sys-process is missing (plugin_not_installed)
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: not done after 2 minutes
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop a container
+      tags:
+      - inventory
   /api/v1/projects/{pid}/hosts/{hid}/containers/images:
     get:
       description: |-
@@ -21120,6 +21443,10 @@ paths:
         name: hid
         required: true
         type: string
+      - description: 'A page that was opened asks: no row in the activity log'
+        in: query
+        name: opened
+        type: boolean
       produces:
       - application/json
       responses:
