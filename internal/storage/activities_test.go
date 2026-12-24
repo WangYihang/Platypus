@@ -382,7 +382,7 @@ func TestActivities_KeepAnyText(t *testing.T) {
 }
 
 // An id from outside can be longer than an index of PostgreSQL takes. The row is
-// kept with its start.
+// kept with its start. So is one with a long header.
 func TestActivities_KeepLongIDs(t *testing.T) {
 	db := newTestDB(t)
 	raw := make([]byte, 4000) // random: PostgreSQL compresses other text
@@ -391,6 +391,7 @@ func TestActivities_KeepLongIDs(t *testing.T) {
 	pid := long
 	if err := db.Activities().Record(t.Context(), &storage.Activity{
 		ProjectID: &pid, ActorUser: long, Category: storage.CategoryAuth, Action: "x.y", TargetType: long, TargetID: long, SessionID: long,
+		ActorUA: long, RequestID: long,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -399,8 +400,8 @@ func TestActivities_KeepLongIDs(t *testing.T) {
 		t.Fatalf("%d rows, %v", len(rows), err)
 	}
 	r := rows[0]
-	for i, got := range []string{*r.ProjectID, r.ActorUser, r.TargetType, r.TargetID, r.SessionID} {
-		if got == "" || !strings.HasPrefix(long, got) {
+	for i, got := range []string{*r.ProjectID, r.ActorUser, r.TargetType, r.TargetID, r.SessionID, r.ActorUA, r.RequestID} {
+		if got == "" || len(got) > 1024 || !strings.HasPrefix(long, got) {
 			t.Errorf("id %d is %q", i, got)
 		}
 	}
