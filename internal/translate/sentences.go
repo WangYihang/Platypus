@@ -68,12 +68,23 @@ func (l Language) Sentences(sent string, parts sentence.Text) string {
 	return out.String()
 }
 
-// valueWord is a value that is a word itself.
+// times is how often, after an address.
+var times = regexp.MustCompile(` \((\d+)\)`)
+
+// valueWord is a value that is a word itself, a list or a detail.
 func (l Language) valueWord(name, value string) string {
-	if name == "finding" {
+	switch name {
+	case "finding":
 		if t := l.FindingTexts(value)["title"]; t != "" {
 			return t
 		}
+	case "detail":
+		text, _ := l.Detail(value)
+		return text
+	case "names", "hosts":
+		return strings.ReplaceAll(value, ", ", "、")
+	case "addresses":
+		return times.ReplaceAllString(strings.ReplaceAll(value, ", ", "、"), "（$1 次）")
 	}
 	return l.Word("value_"+name, value, value)
 }

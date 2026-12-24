@@ -176,8 +176,8 @@ A project can have 20 channels. **Messages name hosts, accounts, IP addresses an
 key fingerprints.** When messages do not arrive, a red note over the alerts tells everybody.
 
 Each channel has a language, English or Chinese, for all its messages, mails and tests too. A new one starts with the language you use
-the web UI in; one made through the API without a `language` is in English. Names, times in UTC and details that come from the host
-itself, such as the text of a disk's error, stay as they are. Webhook (JSON) is for programs and always in English.
+the web UI in; one made through the API without a `language` is in English. Names, times in UTC and text of programs on the host
+stay as they are. Webhook (JSON) is for programs and always in English.
 
 ### What is sent
 

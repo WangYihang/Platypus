@@ -42,7 +42,7 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] web-01：10 分钟内登录失败 64 次。失败最多的地址：203.0.113.9 (60), 203.0.113.12 (4)。
+[中] web-01：10 分钟内登录失败 64 次。失败最多的地址：203.0.113.9（60 次）、203.0.113.12（4 次）。
 [已结束] web-01：10 分钟内登录失败 64 次。规则已关闭。
 (查看告警)
 
@@ -85,12 +85,12 @@ Production：1 条新告警，1 条告警已结束
 ## alert host_health
 
 1 new alert, 1 alert is over in Production
-[high] web-01: A disk has sectors that cannot be read: sda. 12 sectors.
+[high] web-01: A disk has sectors that cannot be read: sda. sda WD40EFRX: 12 sectors cannot be read (4 before).
 [over] web-01: A disk has sectors that cannot be read: sda. The finding is gone.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：磁盘有无法读取的扇区：sda。12 sectors。
+[高] web-01：磁盘有无法读取的扇区：sda。sda WD40EFRX：12 个扇区无法读取（之前是 4 个）。
 [已结束] web-01：磁盘有无法读取的扇区：sda。这个问题已经不存在了。
 (查看告警)
 
@@ -102,31 +102,31 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：4 个新的故障。nginx, redis, cron，以及另外 1 个。
+[高] web-01：4 个新的故障。nginx、redis、cron，以及另外 1 个。
 [已结束] web-01：4 个新的故障。这些故障已经不存在，或已标记为预期内。
 (查看告警)
 
 ## alert backup_problem
 
 1 new alert, 1 alert is over in Production
-[high] web-01: Backup too old: restic. 3 days ago.
+[high] web-01: Backup too old: restic. The last change of the newest, /backup/db.gz, was at 2026-12-19 05:12 UTC, more than 26 hours ago.
 [over] web-01: Backup too old: restic. It was marked as expected.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：备份太旧：restic。3 days ago。
+[高] web-01：备份太旧：restic。最新的文件 /backup/db.gz 最后修改于 2026-12-19 05:12 UTC，已超过 26 小时。
 [已结束] web-01：备份太旧：restic。它被标记为预期内。
 (查看告警)
 
 ## alert vulnerability_new
 
 1 new alert, 1 alert is over in Production
-[high] web-01: New vulnerability in openssl. An update of the package repairs it.
+[high] web-01: New vulnerability in openssl. CVE-2026-28390, CVE-2026-28391.
 [over] web-01: New vulnerability in openssl. The package has no such vulnerability any more, or it is expected.
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[高] web-01：openssl 有新的漏洞。更新这个软件包即可修复。
+[高] web-01：openssl 有新的漏洞。CVE-2026-28390、CVE-2026-28391。
 [已结束] web-01：openssl 有新的漏洞。软件包不再有这样的漏洞，或已标记为预期内。
 (查看告警)
 
@@ -186,7 +186,7 @@ Production：1 条新告警，1 条告警已结束
 (Open alerts)
 
 Production：1 条新告警，1 条告警已结束
-[中] Nightly cleanup：40 台主机中有 2 台失败。web-03, db-01
+[中] Nightly cleanup：40 台主机中有 2 台失败。web-03、db-01
 [已结束] Nightly cleanup：40 台主机中有 2 台失败。最近一次运行没有失败。
 (查看告警)
 

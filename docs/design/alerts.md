@@ -425,6 +425,18 @@ Otherwise a role without the activity log could have it sent to itself.
 and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), where
 `data` is the JSON of the fields as they were when it happened.
 
+## Language of a channel
+
+Each channel has a language, English or Chinese (#644); JSON is always English. An
+alert is stored once, in English and as codes with values
+(`internal/sentence`), and put into the language of the channel when a message is
+sent. Details of problems have no codes in the database: their closed list of forms is in
+`internal/translate/details.go`, and text of programs stays as it is.
+
+![1440 wide: the form of a new channel in Chinese, with the language of its messages](alert-language/desktop.webp)
+
+![390 wide: the same form](alert-language/phone.webp)
+
 ## Permissions, audit, API
 
 | Who | May |

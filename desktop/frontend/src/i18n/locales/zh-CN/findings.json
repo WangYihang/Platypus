@@ -1552,6 +1552,9 @@
         "vulnerability_gone": {
             "text": "软件包不再有这样的漏洞，或已标记为预期内。"
         },
+        "vulnerability_ids": {
+            "text": "{{names}}。"
+        },
         "vulnerability_new": {
             "text": "{{package}} 有新的漏洞"
         },

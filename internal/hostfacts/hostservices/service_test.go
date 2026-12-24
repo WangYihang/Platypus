@@ -2,12 +2,14 @@ package hostservices
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // collected are the items of an answer in testdata.
@@ -54,6 +56,9 @@ func TestFailedServices(t *testing.T) {
 				t.Errorf("%s: %+v", name, p)
 			}
 			got = append(got, p.Detail)
+			if chinese, known := translate.Chinese.Detail(p.Detail); !known {
+				t.Errorf("internal/translate/details.go lacks a form of %q: %q", p.Detail, chinese)
+			}
 		}
 		if !slices.Equal(got, want) {
 			t.Errorf("%s:\n%s", name, strings.Join(got, "\n"))
@@ -80,6 +85,16 @@ func TestReason(t *testing.T) {
 	} {
 		if got := s.reason(); got != want {
 			t.Errorf("%+v: %q, want %q", s, got, want)
+		}
+	}
+}
+
+func TestReasonsInChinese(t *testing.T) {
+	reasons := append(slices.Collect(maps.Values(results)), slices.Collect(maps.Values(exitCodes))...)
+	reasons = append(reasons, "x.service: exec-condition, after 2 automatic restarts", "x.service: automatic restarts in the last 15 minutes: 4")
+	for _, reason := range reasons {
+		if chinese, known := translate.Chinese.Detail(reason); !known {
+			t.Errorf("internal/translate/details.go lacks a form of %q: %q", reason, chinese)
 		}
 	}
 }

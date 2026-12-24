@@ -1552,6 +1552,9 @@
         "vulnerability_gone": {
             "text": "The package has no such vulnerability any more, or it is expected."
         },
+        "vulnerability_ids": {
+            "text": "{{names}}."
+        },
         "vulnerability_new": {
             "text": "New vulnerability in {{package}}"
         },

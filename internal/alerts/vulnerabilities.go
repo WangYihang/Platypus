@@ -84,7 +84,7 @@ func (r *rule) newVulnerable(base *vulnerabilitiesBaseline, found []storage.Host
 		ids[v.Package] = append(ids[v.Package], v.ID)
 	}
 	for name, f := range now {
-		f.detail = sentence.Of("problem_detail", "%s.", "detail", strings.Join(ids[name], ", "))
+		f.detail = sentence.Of("vulnerability_ids", "%s.", "names", strings.Join(ids[name], ", "))
 		if more := len(ids[name]) - 3; more > 0 {
 			f.detail = sentence.Of("and_more", "%s and %d more.", "names", strings.Join(ids[name][:3], ", "), "more", more)
 		}

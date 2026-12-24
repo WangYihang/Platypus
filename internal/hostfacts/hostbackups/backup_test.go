@@ -8,6 +8,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hostfacts/hostservices"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 var now = time.Date(2026, 6, 10, 8, 0, 0, 0, time.UTC).Unix()
@@ -81,6 +82,7 @@ func TestJudgeFiles(t *testing.T) {
 	} {
 		b := New(c.check, now).OfFiles(c.found, c.history)
 		b.Judge(c.old)
+		inChinese(t, b)
 		got := b.State
 		switch b.State {
 		case StateProblem:
@@ -94,6 +96,14 @@ func TestJudgeFiles(t *testing.T) {
 		if c.old != nil && b.SinceUnix != 5 {
 			t.Errorf("%s: since %d", name, b.SinceUnix)
 		}
+	}
+}
+
+func inChinese(t *testing.T, b *Backup) {
+	t.Helper()
+	detail := strings.TrimSuffix(b.Detail, ".")
+	if chinese, known := translate.Chinese.Detail(detail); !known && detail != "" && detail != "was small" {
+		t.Errorf("internal/translate/details.go lacks a form of %q: %q", detail, chinese)
 	}
 }
 
@@ -125,6 +135,7 @@ func TestJudgeUnits(t *testing.T) {
 	} {
 		b := New(&storage.BackupCheck{ID: "c", Unit: "b.service", Tag: c.tag, MaxAgeSec: 26 * hour}, now).OfUnit(c.unit)
 		b.Judge(c.old)
+		inChinese(t, b)
 		got := b.State
 		if b.Problem != "" {
 			got = b.Problem
