@@ -133,7 +133,7 @@ func copyDatabase(ctx context.Context, l layout, db *storage.DB) (path string, c
 	if l.database == "" {
 		return "", func() {}, nil
 	}
-	if err := enoughSpace(l.database); err != nil {
+	if err := EnoughSpace(l.database, 1); err != nil {
 		return "", nil, err
 	}
 	removeOldWork(filepath.Dir(l.database))
@@ -160,7 +160,8 @@ func removeOldWork(dir string) {
 	}
 }
 
-func enoughSpace(database string) error {
+// EnoughSpace checks that copies of the database fit beside it.
+func EnoughSpace(database string, copies uint64) error {
 	st, err := os.Stat(database)
 	if err != nil {
 		return err
@@ -169,8 +170,8 @@ func enoughSpace(database string) error {
 	if err != nil {
 		return nil //nolint:nilerr // not known: the copy itself fails then
 	}
-	if need := uint64(st.Size()); usage.Free < need { //nolint:gosec // G115: a size
-		return fmt.Errorf("%s has %d MB free, and the copy of the database needs up to %d MB", filepath.Dir(database), usage.Free>>20, need>>20)
+	if need := copies * uint64(st.Size()); usage.Free < need { //nolint:gosec // G115: a size
+		return fmt.Errorf("%s has %d MB free, and up to %d MB are needed for copies of the database", filepath.Dir(database), usage.Free>>20, need>>20)
 	}
 	return nil
 }

@@ -1,0 +1,108 @@
+package server
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/WangYihang/Platypus/internal/releases"
+	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/utils/config"
+	"github.com/WangYihang/Platypus/pkg/version"
+)
+
+func TestUpgradeCheck(t *testing.T) {
+	pub, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func(key, v string) { releases.PublicKey, version.Version = key, v }(releases.PublicKey, version.Version)
+	releases.PublicKey, version.Version = base64.StdEncoding.EncodeToString(pub), "v2.1.0"
+	schema, err := storage.ExpectedSchemaVersion()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	const program = "the new program"
+	digest := "sha256:" + strings.Repeat("0a", 32)
+	files := map[string][]byte{
+		"platypus-server_" + runtime.GOOS + "_" + runtime.GOARCH: []byte(program),
+		releases.ChecksumsAsset:                                  fmt.Appendf(nil, "%x  platypus-server_%s_%s\n", sha256.Sum256([]byte(program)), runtime.GOOS, runtime.GOARCH),
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name, sig := strings.CutSuffix(path.Base(r.URL.Path), releases.SignatureSuffix)
+		if data := files[name]; data == nil {
+			http.NotFound(w, r)
+		} else if sig {
+			_, _ = w.Write(ed25519.Sign(priv, data))
+		} else {
+			_, _ = w.Write(data)
+		}
+	}))
+	defer srv.Close()
+
+	cfg := &config.Options{DataDir: t.TempDir(), ReleaseURL: srv.URL}
+	db, err := storage.Open(cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	manifests := filepath.Join(cfg.ReleasesDir(), "manifest")
+	if err := os.MkdirAll(manifests, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(manifests, "stable.json"), []byte(`{"version":"main-9daf17f9"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, c := range []struct {
+		to               string
+		schema, requires int64
+		want, wantErr    string
+	}{
+		{"v2.2.0", schema + 2, schema, "back=plain\n", ""},
+		{"v2.2.0", schema + 2, schema + 1, "back=backup\n", ""},
+		{"v2.2.0", schema - 1, 1, "", "newer build"},
+		{"v2.3.0", schema, schema, "", "is of v2.2.0"},
+		{"v2.1.0", schema, schema, "", "already"},
+		{"v2.0.0", schema, schema, "", "older than this server"},
+		{"latest", schema, schema, "", "not a version"},
+	} {
+		r := releases.Release{Version: "v2.2.0", Schema: c.schema, SchemaRequires: c.requires, SecureFrom: "v2.0.0", Images: map[string]string{"server": digest}}
+		if files[releases.ReleaseAsset], err = json.Marshal(r); err != nil {
+			t.Fatal(err)
+		}
+		var out, say bytes.Buffer
+		saved := filepath.Join(t.TempDir(), "platypus-server")
+		err := upgradeCheck(t.Context(), cfg, upgradeCheckCmd{To: c.to, Save: saved}, &out, &say)
+		if c.wantErr != "" {
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) || out.Len() > 0 {
+				t.Errorf("%s: %v, want %q; wrote %q", c.to, err, c.wantErr, &out)
+			}
+			continue
+		}
+		if got := out.String(); err != nil || !strings.Contains(got, c.want) || !strings.Contains(got, "from=v2.1.0\nto=v2.2.0\nimage="+digest+"\n") {
+			t.Errorf("%v\n%s", err, got)
+		}
+		if !strings.Contains(say.String(), "main-9daf17f9") {
+			t.Errorf("does not name the agents that win:\n%s", &say)
+		}
+		if raw, err := os.ReadFile(saved); string(raw) != program {
+			t.Errorf("saved %q, %v", raw, err)
+		}
+	}
+	if got, err := wayBack(schemas{1, 1}, &releases.Release{Schema: 2, SchemaRequires: 2}, false); got != "dump" || err != nil {
+		t.Errorf("PostgreSQL: %q, %v", got, err)
+	}
+}
