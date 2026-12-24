@@ -181,8 +181,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   [backing up and restoring](docs/backup.md).
 - (server, web) **Back up the server in the web UI** (#642), under *Admin →
   Server status*: the server makes the encrypted file in the background, and a global
-  admin downloads it within 24 hours. It asks for the password of the account, and no access
-  token can do it. SQLite only. It does not replace a backup every night. See
+  admin downloads it within 24 hours. It asks for the password of the account and a code of the second
+  factor, and no access token can do it. SQLite only. It does not replace a backup every night. See
   [the guide](docs/backup.md#in-the-web-ui).
 - (server, web) **Restore a backup when you set up a new server** (#643): choose
   *Restore a backup instead* in place of creating the first admin. It needs the secret from
@@ -235,6 +235,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
+- (security, breaking for scripts) **An access token cannot make an administrator any
+  more**, nor set the password of one or add an `admin:` permission to a global role that
+  somebody has. The answer is 403, `session_required`. Ordinary users are managed with a
+  token as before. In a script use the new commands on the server,
+  `platypus-server user make-admin NAME` and `platypus-server user set-password NAME`, with
+  `--password-file`. See
+  [administrators from a script](docs/hardening.md#administrators-from-a-script).
+- (security) **Making or taking over an administrator asks who you are again**: the
+  password of your account and, if you have one, a code of the second factor. So does a
+  backup in the web UI. A client that calls the API with a session gets 403,
+  `confirmation_required`, and sends `account_password` and `code`. See
+  [permissions](docs/permissions.md).
 - (sdk) The Python client has 21 calls of its own, the same as the Go client:
   `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
   the results of a task as they come, and copies files of any size, which go on

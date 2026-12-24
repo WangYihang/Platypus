@@ -10,7 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
-import { type ServerBackupJob, deleteServerBackup, getServerBackupFile, linkServerBackup } from "@/lib/api";
+import { type ServerBackupFile, type ServerBackupJob, deleteServerBackup, getServerBackupFile, linkServerBackup } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { palette } from "@/layout/theme";
 import { qk } from "@/lib/queryKeys";
@@ -26,13 +26,29 @@ const IDLE_POLL_MS = 15_000;
 // file for a day.
 export default function WebBackup({ guide }: { guide: ReactElement }) {
     const t = useT();
-    const client = useQueryClient();
-    const key = qk.serverBackupFile();
     const { data: file, error, refetch } = useQuery({
-        queryKey: key,
+        queryKey: qk.serverBackupFile(),
         queryFn: getServerBackupFile,
         refetchInterval: (q) => (q.state.data?.job?.state === "running" ? RUNNING_POLL_MS : IDLE_POLL_MS),
     });
+    if (!file) return <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />;
+    if (!file.supported) return <p className="text-sm text-text-secondary"><Trans k="admin:backup.web.usePgDump" parts={{ guide }} /></p>;
+    return (
+        <div className="flex flex-col gap-3" data-testid="web-backup">
+            <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />
+            {file.job && <JobState job={file.job} />}
+            <p className="text-sm text-text-secondary">
+                <Trans k="admin:backup.web.intro" values={{ hours: file.keep_hours }} parts={{ guide }} />
+            </p>
+            <Actions file={file} />
+        </div>
+    );
+}
+
+function Actions({ file }: { file: ServerBackupFile }) {
+    const t = useT();
+    const client = useQueryClient();
+    const key = qk.serverBackupFile();
     const [dialog, setDialog] = useState<"start" | "delete">();
     const close = () => setDialog(undefined);
     // The browser saves the file, shows how far it is and can go on after a break.
@@ -46,39 +62,30 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
             toast.success(t("admin:backup.web.downloading"));
         },
     });
-
-    if (!file) return <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />;
-    if (!file.supported) return <p className="text-sm text-text-secondary"><Trans k="admin:backup.web.postgres" parts={{ guide }} /></p>;
     const { job } = file;
     const running = job?.state === "running";
-    const madeAt = job?.state === "done" && clockTime(job.ended_at);
+    const done = job?.state === "done";
+    const made = done && clockTime(job.ended_at);
 
     return (
-        <div className="flex flex-col gap-3" data-testid="web-backup">
-            <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />
-            {job && <JobState job={job} />}
-            <p className="text-sm text-text-secondary">
-                <Trans k="admin:backup.web.intro" values={{ hours: file.keep_hours }} parts={{ guide }} />
-            </p>
+        <>
             <div className="flex flex-wrap items-center gap-2">
-                {job?.state === "done" && (
+                {done && (
                     <Button loading={download.isPending} onClick={() => download.mutate()}>
                         {t("admin:backup.web.download")}
                     </Button>
                 )}
                 {!running && (
-                    <Button variant={job?.state === "done" ? "outline" : "default"} onClick={() => setDialog("start")}>
-                        {t(job?.state === "done" ? "admin:backup.web.makeNew" : "admin:backup.web.make")}
+                    <Button variant={done ? "outline" : "default"} onClick={() => setDialog("start")}>
+                        {t(done ? "admin:backup.web.makeNew" : "admin:backup.web.make")}
                     </Button>
                 )}
-                {(running || job?.state === "done") && (
+                {(running || done) && (
                     <Button variant="outline" onClick={() => setDialog("delete")}>
                         {t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
                     </Button>
                 )}
-                {madeAt && (
-                    <span className="text-xs text-text-muted">{t("admin:backup.web.replaces", { time: madeAt })}</span>
-                )}
+                {made && <span className="text-xs text-text-muted">{t("admin:backup.web.replaces", { time: made })}</span>}
             </div>
             <InlineError error={download.error} />
             {dialog === "start" && (
@@ -91,19 +98,31 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
                     }}
                 />
             )}
-            <ConfirmDialog
+            <DeleteDialog
+                running={running}
                 open={dialog === "delete"}
-                onOpenChange={close}
-                title={t(running ? "admin:backup.web.stopTitle" : "admin:backup.web.deleteTitle")}
-                description={t(running ? "admin:backup.web.stopText" : "admin:backup.web.deleteText")}
-                confirmLabel={t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
-                destructive
+                onClose={close}
                 onConfirm={async () => {
                     await deleteServerBackup();
                     await client.invalidateQueries({ queryKey: key });
                 }}
             />
-        </div>
+        </>
+    );
+}
+
+function DeleteDialog({ running, open, onClose, onConfirm }: { running: boolean; open: boolean; onClose: () => void; onConfirm: () => Promise<void> }) {
+    const t = useT();
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={onClose}
+            title={t(running ? "admin:backup.web.stopTitle" : "admin:backup.web.deleteTitle")}
+            description={t(running ? "admin:backup.web.stopText" : "admin:backup.web.deleteText")}
+            confirmLabel={t(running ? "admin:backup.web.stop" : "admin:backup.web.delete")}
+            destructive
+            onConfirm={onConfirm}
+        />
     );
 }
 

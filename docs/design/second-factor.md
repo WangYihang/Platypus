@@ -181,9 +181,30 @@ these operations take a browser session, as making a token does (403
 `session_required`). This follows #609, where tokens no longer change the
 account.
 
-**Asking for the code again.** Only for what changes the second factor itself:
-another phone, turning it off, new recovery codes. Not before terminals,
-deleting or making a token. Who has stolen a signed-in browser can already run
+**Asking for the code again.** For what changes the second factor itself:
+another phone, turning it off, new recovery codes. And, with the password of
+the account, for what would give the thief of a session more than the session:
+
+| Asked before | Because |
+|---|---|
+| Making and downloading a backup of the server (#642) | The file has every secret |
+| Giving somebody the role `admin`, or a global role with an `admin:` permission | It stays when the session ends |
+| Setting the password or removing the second factor of such a user | The same, with their account |
+| Adding an `admin:` permission to a global role that somebody has | The same, for all of them |
+
+One check does it for all (`operations/confirm.go`): the password first, so that
+a wrong one uses up no code, then the code of who has a second factor. The
+password has the same limits as for changing it. The page sends the request
+without either; the server answers 403 `confirmation_required`, the page asks,
+and sends it again. The storage decides in the transaction of the change whether
+it makes an administrator, so a role that changes in the same moment does not
+slip through. A code works once: making a backup and downloading it within 30
+seconds takes two.
+
+A token cannot do any of this (`session_required`). A script uses
+`platypus-server user make-admin` and `set-password` on the server.
+
+It is not asked before terminals, deleting or making a token. Who has stolen a signed-in browser can already run
 commands on the hosts, and one more question at a few buttons does not change
 that; it only teaches people to type codes without thinking ([decision 3](#decisions)).
 
@@ -240,7 +261,7 @@ so.
 | `PUT /account/second-factor` | `secret`, `code` from the app, and the password or a current code. Turns it on or changes the phone; answers the recovery codes |
 | `POST /account/second-factor/recovery-codes` | `code`. New ones |
 | `POST /account/second-factor/remove` | `code` |
-| `DELETE /users/{id}/second-factor` | For administrators |
+| `POST /users/{id}/second-factor/remove` | For administrators. Of another administrator with `account_password` and `code` |
 | `GET /admin/second-factor` | How many administrators and users there are, and how many have none |
 
 New error codes: `second_factor_required` (401),
@@ -282,6 +303,7 @@ service may draw it.
 | Guessing codes with the right password | The lock, for each user over all addresses and replicas; the user is told |
 | A code read over the shoulder or from the network | Works once |
 | Changing the phone with a stolen session | Needs a current code. For a first phone, the password |
+| Making oneself an administrator with a stolen session | Needs the password and a code |
 | Talking an administrator into removing it | The dialog says to check who is asking; the activity log has it |
 | A copy of the database | See [Storage](#storage) |
 
@@ -342,8 +364,9 @@ service may draw it.
    setting on when they are ready.
 2. **A requirement applies at once.** Before saving, the page says how many
    people it sends to the setup.
-3. **A code is asked for again only to change the second factor itself**, not
-   before other dangerous things: who sits at an open browser can already run
+3. **A code is asked for again** to change the second factor itself, to back up
+   the server, and to make or take over an administrator. Not before other
+   dangerous things: who sits at an open browser can already run
    commands on the hosts.
 4. **No "do not ask again on this computer"** in the first version. It is easy
    to add.

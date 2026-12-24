@@ -221,12 +221,7 @@ func Run(cfg *config.Options) {
 	})
 	recordRestored(restores)
 
-	reason := "signal"
-	select {
-	case <-sigCtx.Done():
-	case <-restores.Confirmed():
-		reason = "restore"
-	}
+	reason := waitForEnd(sigCtx, restores)
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
@@ -256,11 +251,16 @@ func Run(cfg *config.Options) {
 	activity.GetRecorder().CloseWithin(shutdownCtx) // writes server.stop and what else is waiting
 	stopRun()
 	log.Success("Server stopped cleanly")
-	if restores.Restoring() {
-		finishRestore(cfg, db, restores)
-		if sigCtx.Err() == nil {
-			startAgain(env)
-		}
+	finishRestore(sigCtx, db, restores, env)
+}
+
+// waitForEnd returns why the server has to stop.
+func waitForEnd(signaled context.Context, restores *backup.Incoming) string {
+	select {
+	case <-signaled.Done():
+		return "signal"
+	case <-restores.Confirmed():
+		return "restore"
 	}
 }
 

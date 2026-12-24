@@ -60,9 +60,9 @@ func (s *Service) confirmAdministrator(ctx context.Context, c *Call, p Proof, in
 }
 
 const (
-	insteadOfRole     = "sign in, or run platypus-server user make-admin NAME on the server"
-	insteadOfPassword = "sign in, or run platypus-server user set-password NAME on the server"
-	insteadOfEdit     = "somebody on this server has the role, so sign in to add admin permissions"
+	insteadOfRole  = "sign in, or run platypus-server user make-admin NAME on the server"
+	insteadOfReset = "sign in, or run platypus-server user set-password NAME on the server"
+	insteadOfEdit  = "somebody on this server has the role, so sign in to add admin permissions"
 )
 
 var errUnconfirmed = errors.New("operations: this makes an administrator")

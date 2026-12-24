@@ -206,21 +206,26 @@ func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
 	if err := writeRole(ctx, tx, role, before.Permissions); err != nil {
 		return err
 	}
-	if e.Held != nil {
-		var held bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = ?)`, e.Slug).Scan(&held); err != nil {
-			return err
-		}
-		if held {
-			if err := e.Held(&before, role); err != nil {
-				return err
-			}
-		}
+	if err := e.askHeld(ctx, tx, &before, role); err != nil {
+		return err
 	}
 	if e.DryRun {
 		return nil
 	}
 	return tx.Commit()
+}
+
+// askHeld calls Held if a user has the role.
+func (e *RoleEdit) askHeld(ctx context.Context, tx *sql.Tx, before, after *Role) error {
+	if e.Held == nil {
+		return nil
+	}
+	var held bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE role = ?)`, e.Slug).Scan(&held)
+	if err != nil || !held {
+		return err
+	}
+	return e.Held(before, after)
 }
 
 func roleInTx(ctx context.Context, tx *sql.Tx, slug string) (*Role, error) {

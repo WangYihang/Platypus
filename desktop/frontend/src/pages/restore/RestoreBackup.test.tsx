@@ -50,9 +50,14 @@ class NewServer {
             case "DELETE ":
                 return new Response(null, { status: 204 });
         }
-        if (this.state.about && this.state.state === "uploading" && this.state.received === this.state.size) Object.assign(this.state, this.checked);
+        this.checkWhole();
         return Response.json(this.state);
     };
+
+    private checkWhole() {
+        const { about: unlocked, state, received, size } = this.state;
+        if (unlocked && state === "uploading" && received === size) Object.assign(this.state, this.checked);
+    }
 
     private async part(offset: number, body: Blob) {
         expect(offset).toBe(this.state.received);

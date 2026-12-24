@@ -5,9 +5,9 @@ import * as path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { confirmIdentity } from "../fixtures/auth";
 import { launch } from "../fixtures/agent";
 import { agentTrustEnv, bootstrapAdmin, getInstallTrust, issuePAT, listProjectHosts, listProjects, loginAPI, waitForBackend } from "../fixtures/api";
+import { confirmIdentity } from "../fixtures/auth";
 import { spawnBackend } from "../fixtures/backend";
 import { ADMIN_PASSWORD, ADMIN_USERNAME, BACKEND_HOST, STACK, backendPort, makeTmpdir, serverURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";

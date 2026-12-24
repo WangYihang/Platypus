@@ -10,7 +10,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/utils/config"
 )
 
 // recordRestored tells the activity log of the restored database where it is
@@ -24,8 +23,12 @@ func recordRestored(restores *backup.Incoming) {
 }
 
 // finishRestore replaces the data of the stopped server with the backup that
-// was uploaded. If that fails, the old data stays.
-func finishRestore(cfg *config.Options, db *storage.DB, restores *backup.Incoming) {
+// was uploaded, if there is one, and starts it again unless it was told to
+// stop meanwhile. If the restore fails, the old data stays.
+func finishRestore(signaled context.Context, db *storage.DB, restores *backup.Incoming, env []string) {
+	if !restores.Restoring() {
+		return
+	}
 	ctx := context.Background()
 	// An admin may have been created in the moment of the confirmation.
 	n, err := db.Users().Count(ctx)
@@ -34,6 +37,9 @@ func finishRestore(cfg *config.Options, db *storage.DB, restores *backup.Incomin
 	}
 	if err := restores.Finish(ctx, errors.Join(err, db.Close())); err != nil {
 		log.Error("restore: %v", err)
+	}
+	if signaled.Err() == nil {
+		startAgain(env)
 	}
 }
 

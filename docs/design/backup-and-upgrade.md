@@ -72,7 +72,7 @@ After a complete backup the command stores the time in the database. *Admin → 
 
 [#642](https://github.com/WangYihang/Platypus/issues/642): the same code, run in the background by the server.
 
-- **Who:** a global admin with a browser session, and the password of the account again before making and before downloading. It is no permission that a role can get.
+- **Who:** a global admin with a browser session, and the password of the account again before making and before downloading, with a code of the [second factor](second-factor.md) if there is one. It is no permission that a role can get.
 - **One file** at a time in `.backup-web` in the data directory, mode 0600, for 24 hours. No backup contains that folder. At least 64 MB of the disk stay free for the server. What a stopped server left half done is deleted when it starts.
 - **The password** of the file is only in the memory of the job: not in its state on disk, the log or the activity log. So a job cannot go on after a restart; the page says so.
 - **Download:** the browser must save gigabytes and go on after a break, so it needs an address without a header. The address has a random key that stands for the session: it ends with the session or the role, also in the middle, and five minutes after its last use. The activity log has the link, and the address of its first download and of each one from another address.
@@ -208,8 +208,13 @@ Few and exact tests in Go: a backup taken during writes and restored; each refus
 
 **For the web UI (#642, #643)** also look at these:
 
-- **The second factor (#610).** Making and downloading a backup ask for the password of the account. After the merge both must use the one check of the person that #610 brings, with the code.
 - **The rule for the password** of a new backup is `backup.CheckNewPassword`, for the command and the page. Do not let a merge bring back a copy.
-- **The key of the server.** With systemd, Kubernetes and Compose from a checkout, a restore in the web UI needs the KEK of the backup put in place first. It could seal the data again with the key of the new server instead: the CA keys, link keys, project secrets, alert channels and bulk tasks. The price is small. File integrity and inventory changes start from a new baseline, and a broken disk is reported anew, without its "expected" mark, for its name is a digest made with the KEK.
+- **systemd.** The restore and the upgrade ran with systemd in a container only. The owner tries both on a real machine with the first test version of v2.1.0.
 
 Not tried yet, so look at them with the first release: `release.sh` with real images for both processors and the upload of `release.json`; arm64; a real S3 bucket; several replicas; the look for the newest version from inside a container.
+
+## Later
+
+Not for v2.1.0:
+
+- **Restore without the old key.** With systemd, Kubernetes and Compose from a checkout, a restore in the web UI needs the KEK of the backup put in place first. It could seal the data again with the key of the new server instead: the CA keys, link keys, project secrets, alert channels, bulk tasks and the secrets of the second factor. The price is small. File integrity and inventory changes start from a new baseline, and a broken disk is reported anew, without its "expected" mark, for its name is a digest made with the KEK.

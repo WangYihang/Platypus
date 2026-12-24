@@ -330,7 +330,7 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	takeover := req.Password != nil && admin
 	if takeover {
-		if err := s.confirmAdministrator(ctx, c, req.Proof, insteadOfPassword); err != nil {
+		if err := s.confirmAdministrator(ctx, c, req.Proof, insteadOfReset); err != nil {
 			return nil, err
 		}
 	}

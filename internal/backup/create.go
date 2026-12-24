@@ -271,8 +271,7 @@ func (l layout) walk(leftOut []string, add func(name, path string) error) error 
 		if relErr != nil || rel == "." {
 			return errors.Join(err, relErr)
 		}
-		top := !strings.ContainsRune(rel, filepath.Separator)
-		if slices.Contains(leftOut, filepath.ToSlash(rel)) || top && (l.own(rel) || slices.Contains(keyFiles, rel)) {
+		if slices.Contains(leftOut, filepath.ToSlash(rel)) || l.elsewhere(rel) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -286,6 +285,13 @@ func (l layout) walk(leftOut []string, add func(name, path string) error) error 
 		}
 		return add(filesPrefix+filepath.ToSlash(rel), path)
 	})
+}
+
+// elsewhere says whether a path in the data directory is in a backup as
+// something else than a file, or not at all.
+func (l layout) elsewhere(rel string) bool {
+	top := !strings.ContainsRune(rel, filepath.Separator)
+	return top && (l.own(rel) || slices.Contains(keyFiles, rel))
 }
 
 // file adds a file, or what a link to a file points to. One that is gone is

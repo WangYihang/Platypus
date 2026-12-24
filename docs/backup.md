@@ -85,10 +85,11 @@ read it.
 A server administrator can also make a backup under *Admin → Server status*, for
 example before a change, or to move to another machine:
 
-1. **Back up now** asks for a password for the file, of at least 12 characters, and for the
-   password of your account.
+1. **Back up now** asks for a password for the file, of at least 12 characters, and then for the
+   password of your account, with a code if you have a [second factor](hardening.md#a-second-factor).
 2. The server makes the backup in the background, one at a time. You can leave the page.
-3. **Download** asks for the password of your account again. A browser can go on with a
+3. **Download** asks for the password of your account again, and for the next code of the
+   app: each works once. A browser can go on with a
    download that broke off, as long as you are signed in and begin again within five minutes.
 
 The server deletes the file after 24 hours, or when you do. Until then it lies in the folder

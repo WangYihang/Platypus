@@ -117,6 +117,7 @@ the tests.
 | SRV-9 | Secrets do not appear in logs, errors, traces, exports or the activity log. | A test looks for planted secrets in answers, logs, traces, the activity log and the database, `internal/server/access/secrets_test.go`. |
 | SRV-10 | One user, or somebody without an account, cannot stop the server for others. | Limits for the size of a body and the time to send it, `api/body_limit.go:55-90` ([limits](../api.md#limits)). Without a session they are smaller, `internal/server/access/body_test.go`. See R-17 |
 | SRV-11 | With a second factor, the password alone gives no session, and codes cannot be guessed or used twice. Where it is required, a session without one can only set it up. | The code is checked, counted and used up in one write transaction, `operations/second_factor_check.go`; refused at sign-in and in `authz`, `api/rbac.go` (`admit`), `authz/authz.go` (`mustSetUp`). See [the design](second-factor.md) and R-21 |
+| SRV-12 | Somebody with a stolen session or token of an administrator cannot make another administrator, take one over or get the backup of the server. | The password and a code are asked again, `operations/confirm.go`; the transaction of the change decides whether it is needed; tokens are refused, `internal/server/access/confirm_test.go`. See [the design](second-factor.md#sessions-tokens-and-other-ways-in) |
 
 ### Web UI (A1, A2, A4)
 
