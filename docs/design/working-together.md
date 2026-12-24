@@ -1,6 +1,6 @@
 # Working together: alerts (#655) and hosts (#656)
 
-**Status: proposed, nothing is built.** At 3 a.m. five people get the same message: one takes the alert, the others see
+**Status: the part about hosts (#656) is built, the part about alerts (#655) is proposed.** At 3 a.m. five people get the same message: one takes the alert, the others see
 it and go on sleeping. Before somebody restarts nginx on web-01, they see that a colleague has a terminal open there.
 
 | Drawing | 1440 | 390 |
@@ -73,13 +73,13 @@ the alert, and after an intrusion it also stops the extra hourly collection, jus
 
 - A small table `host_work` (host, user, kind, server, start) gets a row when a terminal, desktop, transfer or command
   begins and loses it at the end. All servers of one database read the same rows.
-- It is cleaned like the tunnels: at the start of a server, and by the leader when a server is dead. Each server also
-  compares its own rows with what it has open, once a minute.
+- It is cleaned like the tunnels: at the start of a server, and by the leader when a server is dead. A delete
+  that fails is tried again every 10 seconds until the row is gone.
 - Tunnels, tasks and uploads in parts are read from their own tables. `file_transfers` is not used: after a server is
   killed its rows can say "running" for ever.
 
 **How old it may be.** A question reads it when it opens. The host page reads it every 15 seconds while it is visible.
-What a dead server left is gone within about 20 seconds, a delete that failed within about a minute.
+What a dead server left is gone within about 20 seconds, a delete that failed soon after the database answers again.
 
 **Who sees whom.** Whoever has `activity:read` on the host. The activity log already tells them who opened a
 terminal there, so nobody learns more than today. They see the person, the kind and the start, never commands, file
@@ -91,9 +91,9 @@ there is no section and no line in the question, not even a number.
 - Before: stop or restart of a service or container, removal of a container, installing updates, update or stop of the
   agent, archiving or removing a host. For several hosts it is one line with the number of hosts and people.
 - It informs and never blocks. If it cannot be read, the question says so and still works.
-- Your own work is on the page, marked 您, and not in the question.
+- Your own work is on the page, marked 你, and not in the question.
 
-**Room for sharing a terminal (#619).** A terminal's row carries the terminal's own id and the server that holds it. That
+**Room for sharing a terminal (#619).** A terminal's row says which server holds it. With the terminal's own id, which it gets then, that
 is what "look on" needs later: a button on the row, and the way between servers that exists. Nothing of it is built now.
 
 ## 3. Permissions, API, MCP, CLI, SDK
@@ -107,12 +107,12 @@ No new permission.
 | See who works on a host | `activity:read` (viewers, operators, admins) |
 
 - **API:** `POST /alerts/take {ids, take_over}` and `/alerts/release {ids}`, up to 200 as with acknowledge; comments
-  under `/alerts/{id}/comments`; `GET /host_work?host_id=a,b` for the page and every question. The SDK is generated from it.
+  under `/alerts/{id}/comments`; `GET /host_work?host_id=` for the page and a question about one host, without `host_id` for a question about several. The SDK is generated from it.
 - **MCP:** `get_alert` shows person and comments by itself. One new read-only tool, `list_host_work`, so that an AI client
   can look before it restarts something. Its alert tools stay read-only.
 - **CLI:** `alert take` with `--release` and `--take-over`; `alert show` prints person and comments.
 - **Activity log:** `alert.take`, `alert.release`, `alert.comment`, `alert.comment.delete`. Pages follow by `alerts_changed`.
-- **Database:** one migration that only adds: two columns on `alerts`, the tables `alert_comments` and `host_work`.
+- **Database:** two migrations that only add: 138 the table `host_work`, 139 two columns on `alerts` and the table `alert_comments`.
 
 ## 4. Not in the first version
 

@@ -1318,6 +1318,7 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
         else of.unexpect(params);
         return route.fulfill({ status: 204 });
     });
+    await page.route(/\/api\/v1\/projects\/[^/]+\/host_work(\?|$)/, (route) => reply(route, { work: [], truncated: false }));
     await page.route(/\/api\/v1\/projects\/[^/]+\/vulnerabilities(\/|\?|$)/, (route) => {
         const { pathname, searchParams } = new URL(route.request().url());
         return reply(route, pathname.endsWith("/hosts") ? vulnerabilities.hosts(searchParams) : vulnerabilities.list(searchParams));

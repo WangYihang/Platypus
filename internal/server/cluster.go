@@ -107,17 +107,25 @@ func (cl *Cluster) closeAuditTails(ctx context.Context, db *storage.DB) (int64, 
 	return db.Sessions().StampReclaimableAuditRowsClosed(ctx, cl.node.ReplicaID(), cl.node.LiveSince())
 }
 
-// forgetTunnels deletes the rows of the tunnels a previous run held, as
+// heldRows are rows that live as long as the server that wrote them.
+type heldRows interface {
+	DeleteHeld(ctx context.Context) (int64, error)
+	DeleteReclaimable(ctx context.Context, liveSince time.Time) (int64, error)
+}
+
+// forgetHeld deletes the tunnels and the host work of a previous run, as
 // closeAuditTails chooses them.
-func (cl *Cluster) forgetTunnels(ctx context.Context, db *storage.DB) {
-	var err error
-	if cl.node == nil {
-		_, err = db.Tunnels().DeleteHeld(ctx)
-	} else {
-		_, err = db.Tunnels().DeleteReclaimable(ctx, cl.node.LiveSince())
-	}
-	if err != nil {
-		log.L.Warn("historical_tunnels_not_deleted", "error", err.Error())
+func (cl *Cluster) forgetHeld(ctx context.Context, db *storage.DB) {
+	for what, rows := range map[string]heldRows{"tunnels": db.Tunnels(), "host_work": db.HostWork()} {
+		var err error
+		if cl.node == nil {
+			_, err = rows.DeleteHeld(ctx)
+		} else {
+			_, err = rows.DeleteReclaimable(ctx, cl.node.LiveSince())
+		}
+		if err != nil {
+			log.L.Warn("historical_rows_not_deleted", "table", what, "error", err.Error())
+		}
 	}
 }
 

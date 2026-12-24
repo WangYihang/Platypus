@@ -195,7 +195,7 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c, storage.WorkTerminal)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

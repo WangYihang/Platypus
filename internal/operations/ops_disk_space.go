@@ -289,7 +289,7 @@ func (s *Service) searchHostDiskSpace(ctx context.Context, c *Call, req *SearchD
 		return nil, Errorf(apierror.CodeInvalidArgument, "mountpoint is required")
 	}
 	c.setMeta("mountpoint", TruncateForAudit(req.Mountpoint, 256))
-	ctx, stop := s.newHostAccess(c).WatchAccess(ctx)
+	ctx, stop := s.newHostAccess(c, "").WatchAccess(ctx)
 	defer stop()
 	start := s.now()
 	reply, err := s.askDiskSpace(ctx, c, req.Mountpoint, req.OnProgress)

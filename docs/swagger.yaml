@@ -6802,6 +6802,74 @@ definitions:
     - state
     - unknown
     type: object
+  github_com_WangYihang_Platypus_internal_operations.HostWorkItem:
+    properties:
+      automatic:
+        description: |-
+          Automatic: a schedule or a new host began the task, not a person. The user
+          is then the one who set it up.
+        type: boolean
+      host_id:
+        type: string
+      id:
+        description: ID tells the entries apart.
+        type: string
+      kind:
+        enum:
+        - terminal
+        - desktop
+        - download
+        - upload
+        - command
+        - tunnel
+        - task
+        type: string
+      mine:
+        type: boolean
+      started_at_ms:
+        type: integer
+      task_id:
+        description: TaskID is there only for who may open the task.
+        type: string
+      task_kind:
+        description: TaskKind is what a task does.
+        enum:
+        - exec
+        - connect_check
+        - agent_upgrade
+        - plugin_install
+        - plugin_upgrade
+        - package_check
+        - package_install
+        type: string
+      user_id:
+        type: string
+      username:
+        description: Username is empty for a user that was deleted.
+        type: string
+    required:
+    - automatic
+    - host_id
+    - id
+    - kind
+    - mine
+    - started_at_ms
+    - user_id
+    - username
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostWorkList:
+    properties:
+      truncated:
+        description: 'Truncated: there is more than the list has.'
+        type: boolean
+      work:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkItem'
+        type: array
+    required:
+    - truncated
+    - work
+    type: object
   github_com_WangYihang_Platypus_internal_operations.HostsByTagResult:
     properties:
       host_ids:
@@ -24180,6 +24248,46 @@ paths:
       x-permissions:
       - hosts:enroll
       x-web-ui: true
+  /api/v1/projects/{pid}/host_work:
+    get:
+      description: |-
+        Open terminals, desktops and tunnels, running transfers and tasks, and commands
+        that run for more than 2 seconds, the longest first, at most 500. Look before you
+        restart something. It never says which command, file or port. Needs activity:read.
+      operationId: list_host_work
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Only on this host
+        in: query
+        name: host_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostWorkList'
+        "403":
+          description: missing activity:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Who works on the hosts now
+      tags:
+      - hosts
+      x-permissions:
+      - activity:read
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-

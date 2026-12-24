@@ -116,6 +116,7 @@ activity:export
 	GET /api/v1/projects/:pid/activities/export
 activity:read
 	GET /api/v1/projects/:pid/activities
+	GET /api/v1/projects/:pid/host_work
 admin:roles
 	GET /api/v1/admin/permissions
 	GET /api/v1/admin/roles

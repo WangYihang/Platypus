@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.3.0)
+
+- (hosts) **Who works on a host now** (#656): the page of a host shows open terminals, desktops and
+  tunnels, running transfers, tasks and commands, and who began them. The question before a restart,
+  a stop, updates or the removal of a host names the others. Needs `activity:read`. API:
+  `GET /api/v1/projects/{pid}/host_work`; MCP: `list_host_work`. See
+  [the guide](docs/hosts.md#who-works-on-a-host). Migration 000138.
+
 ### Added (v2.2.0)
 
 - (alerts) **Alert channels in English or Chinese**: each channel has a language
