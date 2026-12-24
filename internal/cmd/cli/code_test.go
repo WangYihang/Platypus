@@ -37,6 +37,18 @@ func TestCodeFor(t *testing.T) {
 	}
 }
 
+// A Cyrillic "a" looks like the Latin one.
+func TestCodeForShowsTheDifference(t *testing.T) {
+	for server, want := range map[string]string{
+		"https://pl\u0430typus.example.com:8443": "talking to xn--pltypus-3fg.example.com:8443,",
+		"https://[2001:db8::1]:8443":             "talking to [2001:db8::1]:8443,",
+	} {
+		if _, err := codeFor("platypus.example.com/ABC", server); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", server, err)
+		}
+	}
+}
+
 // A server that looks like the user's own must not see the code of that one.
 func TestACodeForAnotherServerIsNotSent(t *testing.T) {
 	home(t)

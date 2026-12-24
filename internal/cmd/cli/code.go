@@ -37,7 +37,12 @@ func codeFor(line, server string) (string, error) {
 		return "", err
 	}
 	if of := line[:i]; hostKey(of, u.Scheme) != hostKey(u.Host, u.Scheme) {
-		return "", usagef("this code is for %s, but you are talking to %s, so it was not sent. If the first is the server that you want, use its address in the command; if you do not know why they differ, somebody may be after your access", of, u.Host)
+		// xn--…, as a letter of another alphabet can look like the right one.
+		typed, err := idna.Punycode.ToASCII(u.Host)
+		if err != nil {
+			return "", err
+		}
+		return "", usagef("this code is for %s, but you are talking to %s, so it was not sent. If the first is the server that you want, use its address in the command; if you do not know why they differ, somebody may be after your access", of, typed)
 	}
 	if line[i+1:] == "" {
 		return "", usagef("no code")
