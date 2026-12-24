@@ -20,7 +20,7 @@ func TestCompletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosts := apiServer(t, 200, `{"hosts":[{"hostname":"web-1"},{"hostname":"$(reboot)"},{"hostname":"-x;id"},{"hostname":"db"},{"hostname":"数据库"}]}`)
+	hosts := apiServer(t, 200, `{"hosts":[{"hostname":"web-1"},{"hostname":"$(reboot)"},{"hostname":"-x;id"},{"hostname":"--all"},{"hostname":"db"},{"hostname":"数据库"}]}`)
 	if _, err := store.SignIn("work", profile.Profile{Server: hosts}, "pat_x"); err != nil {
 		t.Fatal(err)
 	}

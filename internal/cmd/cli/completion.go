@@ -43,9 +43,13 @@ const completeCommand = "__complete"
 // completeWait: a shell waits for the answer.
 const completeWait = 3 * time.Second
 
-// harmless is a word that no shell reads as anything else. Some come from
-// hosts, and the shell puts them on the command line as they are.
-var harmless = regexp.MustCompile(`^[\pL\pN_][\pL\pN_.@-]*$|^--?[a-zA-Z0-9-]+$`)
+// harmless is a name that no shell reads as anything else, and we not as a
+// flag. Hosts choose theirs, and the shell puts it on the command line as it is.
+var harmless = regexp.MustCompile(`^[\pL\pN_][\pL\pN_.@-]*$`)
+
+func harmlessOnly(names []string) []string {
+	return slices.DeleteFunc(names, func(name string) bool { return !harmless.MatchString(name) })
+}
 
 func (rc *runContext) complete(root *kong.Node, words []string) int {
 	if len(words) == 0 {
@@ -55,7 +59,7 @@ func (rc *runContext) complete(root *kong.Node, words []string) int {
 	defer cancel()
 	current := strings.TrimSuffix(words[len(words)-1], ".")
 	for _, word := range candidates(ctx, root, words[:len(words)-1], current) {
-		if strings.HasPrefix(word, current) && harmless.MatchString(word) {
+		if strings.HasPrefix(word, current) {
 			_, _ = fmt.Fprintln(rc.out, word)
 		}
 	}
@@ -162,13 +166,13 @@ func valuesOf(ctx context.Context, conn *connection, v *kong.Value) []string {
 	case "":
 		return nil
 	case "host":
-		return hostNames(ctx, conn)
+		return harmlessOnly(hostNames(ctx, conn))
 	case "profile":
 		store, err := profile.Open()
 		if err != nil {
 			return nil
 		}
-		return store.Names()
+		return harmlessOnly(store.Names())
 	default:
 		return strings.Split(what, ",")
 	}
