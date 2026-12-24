@@ -115,8 +115,21 @@ host, add `--raw`:
 platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz
 ```
 
-The host needs an agent of this version for that. On Windows, `--raw` does not
+The host needs an agent of this version for that. From a Windows host, `--raw` does not
 translate the characters of older programs.
+
+**In Windows PowerShell 5**, `>` and `|` turn the output of any program into
+text of another encoding, so the file is damaged. Have `cmd` write it:
+
+```powershell
+cmd /c 'platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz'
+```
+
+It also reads text in the code page of the console, so letters of other
+alphabets come out wrong in a variable or behind a `|`. This line before the command
+sets that right:
+`[Console]::OutputEncoding = [Text.UTF8Encoding]::new()`. And it passes a `"` within
+an argument on only as `\"`.
 
 ## Copy files
 
@@ -138,7 +151,8 @@ platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
 - The copy of a program can be run, too. Other permissions, owners and times are
   not copied.
 - To a host, a link to a file is copied as that file, and a link to a directory
-  is left out. From a host, links that lead out of the directory are left out.
+  is left out. From a host, links that lead out of the directory are left out,
+  and on Windows files with names that it does not have, such as `a:b` or `aux.txt`.
 - `cp` does not copy from host to host.
 
 A file name with a colon needs a slash in front, such as `./a:b`.

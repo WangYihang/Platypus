@@ -104,7 +104,17 @@ web-2 | offline, nothing was sent
 platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz
 ```
 
-这需要主机上的 agent 也是这个版本。在 Windows 上，`--raw` 不会转换旧程序使用的字符编码。
+这需要主机上的 agent 也是这个版本。对于 Windows 主机，`--raw` 不会转换旧程序使用的字符编码。
+
+**在 Windows PowerShell 5 中**，`>` 和 `|` 会把任何程序的输出转成另一种编码的文本，文件因此损坏。请让
+`cmd` 来写文件：
+
+```powershell
+cmd /c 'platypus-cli exec --raw web-1 -- tar -cz /etc/nginx > nginx.tar.gz'
+```
+
+它还按控制台的代码页读取文本，所以中文等文字存入变量或经过 `|` 后会变成乱码。先执行这一行即可：
+`[Console]::OutputEncoding = [Text.UTF8Encoding]::new()`。另外，参数里的 `"` 要写成 `\"` 才能传过去。
 
 ## 复制文件
 
@@ -121,7 +131,8 @@ platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
 - 复制单个文件时，连接中断后会接着传，传完后才以它的名称出现。从主机复制目录是一次传完的：
   如果中断，请再运行一次命令。
 - 可以运行的程序，复制后仍然可以运行。其他权限、所有者和时间不会复制。
-- 复制到主机时，指向文件的链接会复制成文件，指向目录的链接会跳过。从主机复制时，指向目录之外的链接会跳过。
+- 复制到主机时，指向文件的链接会复制成文件，指向目录的链接会跳过。从主机复制时，指向目录之外的链接会跳过；
+  在 Windows 上，还会跳过名称不被允许的文件，例如 `a:b` 或 `aux.txt`。
 - `cp` 不能从一台主机复制到另一台主机。
 
 文件名里有冒号时，前面要有斜线，例如 `./a:b`。
