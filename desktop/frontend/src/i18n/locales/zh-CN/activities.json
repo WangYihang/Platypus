@@ -23,7 +23,9 @@
         "client": "客户端",
         "session": "会话",
         "requestId": "请求 ID",
-        "meta": "元数据"
+        "meta": "元数据",
+        "command": "命令",
+        "commandShortened": "这里只显示命令的一部分。查看完整命令需要 {{permission}} 权限。"
     },
     "column": {
         "action": "操作",

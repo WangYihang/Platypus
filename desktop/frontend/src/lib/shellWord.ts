@@ -15,6 +15,13 @@ export const shellQuoted = (s: string) => `'${s.replace(/'/g, "'\\''")}'`;
  *  plugins/shared/shell. */
 export function withWord(text: string, place: string, value = ""): string {
     if (!value || hasControlChar(value)) return text;
-    const word = /^[\w/.+:@-]+$/.test(value) ? value : shellQuoted(value);
+    const word = shellWord(value);
     return text.replaceAll(place, () => word);
 }
+
+const shellWord = (s: string) => (/^[\w/.+:@-]+$/.test(s) ? s : shellQuoted(s));
+
+/** A program and its arguments as a line for a POSIX shell. Without any the
+ *  program may itself be a line, which stays as it is. */
+export const shellLine = (program: string, args: string[]) =>
+    args.length ? [program, ...args].map(shellWord).join(" ") : program;
