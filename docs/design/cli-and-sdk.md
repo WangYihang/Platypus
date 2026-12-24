@@ -172,7 +172,8 @@ client, and what is missing is added there. Three small changes:
 3. **`exec` for programs**: output byte by byte when asked for. Base64 in the server's answer is
    not enough: the agent hands the output to its `sys-process` plugin as text, so a byte that is
    no UTF-8 is lost on the host already, in bulk tasks too. It takes a field in the protocol, a new
-   version of the plugin, and an answer for older agents. Until then `cp` is the way for such data.
+   version of the plugin, and an answer for older agents. It comes after the CLI (step D2). Until then
+   the help of `exec` and the guide say that output is text, and point to `cp` for everything else.
 
 **`terminal`.** The local terminal goes to raw mode and is restored on every way out. The size is sent first and on
 each change. The close codes 4001 to 4004 and 1012 get the texts of the web UI; the
@@ -193,6 +194,9 @@ the same file, so the CLI keeps no state. An unpacked archive never leaves its t
 Host to host is not offered.
 
 ## 3. The clients
+
+**This section may change:** [a small library in front](client-front-door.md) is proposed, with 21 calls in place of 312.
+Steps E to M wait for the answer.
 
 ### Generators, tried on the real description
 
@@ -336,7 +340,7 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | B | Python: codes from the description, prepared description from `api_types`, the shared cases | S | A |
 | C | Server: code for signing in, and the page *Account → Command line* | M | – |
 | D | Server: end of a terminal with its exit code, its description, test for routes without one | S | – |
-| D2 | Agent, plugin and server: `exec` byte by byte | M | – |
+| D2 | Agent, plugin and server: `exec` byte by byte | M | after the CLI, F to K |
 | E | Server: downloads that go on as one transfer | M | – |
 | F | CLI: `forward` and `plugin install` use `sdk/go`, one error output, exit codes | S | A, **#594 step 9b** |
 | G | CLI: profiles, key store, `login`, `project`, `host`, `alert`, `problem`, `--json`, completion | L, in two merges | F, C for the browser |
