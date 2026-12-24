@@ -21,6 +21,33 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   is approved, with the right of whoever saved the script last. The result is on the page of
   the host, and a failure opens an alert. API: `new_hosts` of a script,
   `GET /hosts/{host_id}/new_host_runs`. See [the guide](docs/scripts.md#new-hosts).
+- (server, ui) **Remote desktop in the browser** (#645): the page of a host has
+  *Remote desktop*, for a VNC desktop that already runs there. The agent connects to
+  it on the host itself, so its port needs no opening. Off by default: an
+  administrator turns it on under *Admin → Settings → Remote desktop*, and a project
+  turns it on and lists the ports under *Settings → Remote desktop*. The new
+  permission `desktops:open` belongs to administrators only. The clipboard has a
+  switch of its own, off. The activity log has who opened which desktop and for how
+  long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+- (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
+  texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
+  pointer, a ring at each click and the keys at the lower edge. What was typed takes
+  `recordings:read-input`. A desktop whose recording cannot begin does not open. While
+  recording is turned off for the server it does, and the page says that it is not
+  recorded. A recording has no limit of size or time. New API paths under a recording: `desktop`,
+  `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
+- (server) **An open terminal or desktop keeps you signed in** (#645): it counts as use of
+  the web UI, also in a tab in the background. 30 days after you signed in the sign-in
+  still ends.
+- (server, ui) **A terminal says truly whether it is recorded** (#645). If the recording
+  cannot begin, the terminal opens, says so, and the activity log has a row
+  `shell.unrecorded`. If the server cannot write for a while, it tries again; what is
+  lost then has a mark in the player and a note in the details of the recording.
+- (ui) **The player of terminal recordings shows the keys** (#645) at the lower edge, for
+  who has `recordings:read-input`: words, shortcuts and pasted texts. They can be hidden.
+  They are there in full screen too.
+  Playing a recording with that permission is now in the activity log as
+  `recording.input_read`, as the download is.
 - (containers) **A terminal in a container** of Docker or Podman, beside its log:
   `bash`, or else `sh`, with the permission, recording and activity log of a
   terminal on the host, and a clear message when the container has no shell.

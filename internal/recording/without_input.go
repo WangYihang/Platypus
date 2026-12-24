@@ -62,13 +62,13 @@ func (w *withoutInput) next() error {
 
 func (w *withoutInput) Close() error { return w.cast.Close() }
 
-// isShown says whether line starts as an event of output or of a new size,
-// [seconds, "o", or [seconds, "r",.
+// isShown says whether line starts as an event of output, of a new size, or of
+// a gap: [seconds, "o", and so on.
 func isShown(line []byte) bool {
 	seconds, event, ok := bytes.Cut(line, []byte(","))
 	if !ok || !bytes.HasPrefix(seconds, []byte("[")) {
 		return false
 	}
 	event = bytes.TrimLeft(event, " \t")
-	return bytes.HasPrefix(event, []byte(`"o"`)) || bytes.HasPrefix(event, []byte(`"r"`))
+	return bytes.HasPrefix(event, []byte(`"o"`)) || bytes.HasPrefix(event, []byte(`"r"`)) || bytes.HasPrefix(event, []byte(`"m"`))
 }

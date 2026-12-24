@@ -222,7 +222,7 @@ In `internal`, besides `agent`:
   `server/sysplugins`, `plugincompat`, `pluginindex`, `resumable`, `releases`, `bundled`
 - logs and metrics: `log`, `logfwd`, `logingest`, `metrics`, `telemetry`, `ops`
 - the rest: `settings`, `backup` (of the server), `utils`, `apierror`, `httpgzip`, `llm`, `shellquote`,
-  `ipinfo`, `geoplace`, `recording`, `zmodem`, `website` (its address)
+  `ipinfo`, `geoplace`, `recording`, `desktoprec` (recordings of desktops), `rfb` (the protocol of VNC), `zmodem`, `website` (its address)
 
 `.golangci.yml` says which of these may not import each other. Only the agent
 imports `internal/agent`; the server does so in tests, to run a real one.

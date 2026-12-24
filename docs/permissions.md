@@ -58,7 +58,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
-| `recordings:read` | List, play and download terminal recordings, as the screen showed them | ✓ | ✓ | ✓ |
+| `recordings:read` | List and play recordings of terminals and [desktops](remote-desktop.md#the-recording), as the screen showed them, and download those of terminals | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
 | `hosts:exec` | Open terminals, also [in containers](inventory/software.md#container-terminal), run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
@@ -72,7 +72,8 @@ role lost [reading files](#reading-files), and only Admin has
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | ✓ | ✓ |
-| `recordings:read-input` | With `recordings:read`, download recordings [with what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
+| `recordings:read-input` | With `recordings:read`, see in recordings [what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
+| `desktops:open` | Open the [remote desktop](remote-desktop.md) of any host of the project, with mouse and keyboard; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
@@ -82,7 +83,7 @@ role lost [reading files](#reading-files), and only Admin has
 | `plugins:read` | List a host's plugins, their logs, its plugin compatibility | | | ✓ |
 | `plugins:manage` | **Install** (one host, from files, or in bulk), upgrade, remove, enable and disable plugins; read every bulk install and upgrade of the project, whoever started it, cancel and retry it; refresh the marketplace index | | | ✓ |
 | `inventory:policy` | Change the inventory policy and [which files are watched](inventory/changes.md#file-integrity), and the [backup checks](inventory/health.md#backups) | | | ✓ |
-| `projects:settings` | Change the project's settings and members, also the switch and the targets of port forwarding (every member may see them); see and end the tunnels of others | | | ✓ |
+| `projects:settings` | Change the project's settings and members, also the switches of remote desktop and port forwarding, with their ports and targets (every member may see them); see and end the tunnels of others | | | ✓ |
 | `projects:secrets` | The project's secrets | | | ✓ |
 | `projects:pki` | The project CA, issued certificates (revoke), the CRL | | | ✓ |
 | `projects:create` | Create projects (server permission) | | | ✓ |

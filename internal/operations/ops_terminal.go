@@ -50,19 +50,48 @@ type Terminal struct {
 	Shells []string
 	// Container is where the shell runs; nil is the host itself.
 	Container *storage.Container
-	sess      *link.Session
-	links     *core.AgentLinkService
-	caller    Caller
-	opened    time.Time
+	hostLink
+	caller Caller
+	opened time.Time
 	// shell is the command that actually started, set by the handler
 	// so the shell.close row records it; empty until then.
 	shell string
+	// recording is its id, once it began.
+	recording string
 	*hostAccess
 }
 
 // Started records the shell the agent actually started, for the
 // shell.close audit row.
 func (t *Terminal) Started(shell string) { t.shell = shell }
+
+// Recorded notes the recording for the shell.close row: its id, or "" if
+// recording is off. A recording that cannot begin does not end the terminal, so
+// that has a row of its own.
+func (t *Terminal) Recorded(id string, err error) {
+	t.recording = id
+	if err == nil {
+		return
+	}
+	in := t.row("shell.unrecorded")
+	in.Outcome, in.Error = storage.OutcomeError, "the recording cannot be written"
+	activity.Record(in)
+}
+
+// row is a row of the activity log about this terminal.
+func (t *Terminal) row(action string) activity.Input {
+	in := activity.Input{
+		ProjectID:  &t.Host.ProjectID,
+		Category:   storage.CategorySession,
+		Action:     action,
+		TargetType: "agent",
+		TargetID:   t.Host.AgentID,
+		Outcome:    storage.OutcomeSuccess,
+		At:         time.Now().UTC(),
+	}
+	setActor(&in, &t.caller)
+	return in
+}
 
 // OpenShell opens the agent's process stream (a PTY running req), which
 // ends with ctx. A terminal opens no other stream.
@@ -77,21 +106,27 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 	return t.sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
 }
 
+// hostLink is the link to an agent that a terminal or a desktop runs on.
+type hostLink struct {
+	links   *core.AgentLinkService
+	sess    *link.Session
+	agentID string
+}
+
 // Moving reports whether the host's agent link is being handed over
-// by a draining server, so a terminal it cut is told the
-// connection moved.
-func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
+// by a draining server, so what it cut is told the connection moved.
+func (l *hostLink) Moving() bool { return l.links.Moving(l.agentID) }
 
 // displacedWait is how long Displaced waits for another replica's word:
 // the broken stream may arrive before it.
 const displacedWait = time.Second
 
-// Displaced reports whether the agent link this terminal ran on ended
-// because the agent connected again. Call it once the stream broke.
-func (t *Terminal) Displaced() bool {
+// Displaced reports whether the agent link ended because the agent connected
+// again. Call it once the stream broke.
+func (l *hostLink) Displaced() bool {
 	deadline := time.Now().Add(displacedWait)
-	for !t.links.WasDisplaced(t.Host.AgentID, t.sess.LinkSessionID()) {
-		if !t.sess.Remote() || time.Now().After(deadline) {
+	for !l.links.WasDisplaced(l.agentID, l.sess.LinkSessionID()) {
+		if !l.sess.Remote() || time.Now().After(deadline) {
 			return false
 		}
 		time.Sleep(displacedWait / 20)
@@ -105,20 +140,11 @@ func (t *Terminal) Displaced() bool {
 // operation's own.
 func (t *Terminal) Closed(runErr error) {
 	dur := time.Since(t.opened).Milliseconds()
-	pid := t.Host.ProjectID
-	in := activity.Input{
-		ProjectID:  &pid,
-		Category:   storage.CategorySession,
-		Action:     "shell.close",
-		TargetType: "agent",
-		TargetID:   t.Host.AgentID,
-		Outcome:    storage.OutcomeSuccess,
-		DurationMs: &dur,
-		At:         time.Now().UTC(),
-	}
-	meta := map[string]string{}
+	in := t.row("shell.close")
+	in.DurationMs = &dur
+	meta := map[string]any{}
 	if t.shell != "" {
-		meta["shell"] = t.shell
+		meta["shell"], meta["recorded"], meta["recording_id"] = t.shell, t.recording != "", t.recording
 	}
 	if ct := t.Container; ct != nil {
 		meta["container"], meta["container_id"], meta["image"], meta["runtime"] = ct.Name, ct.ID, ct.Image, ct.Runtime
@@ -126,7 +152,6 @@ func (t *Terminal) Closed(runErr error) {
 	if len(meta) > 0 {
 		in.Meta = meta
 	}
-	setActor(&in, &t.caller)
 	if runErr != nil && !errors.Is(runErr, context.Canceled) && !errors.Is(runErr, io.EOF) {
 		in.Outcome = storage.OutcomeError
 		in.Error = runErr.Error()
@@ -170,7 +195,7 @@ func (s *Service) openTerminal(ctx context.Context, c *Call, req *TerminalReques
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, Container: container, sess: sess, links: s.links, caller: *c.Caller, opened: time.Now(), hostAccess: s.newHostAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, Container: container, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newUsedAccess(c)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

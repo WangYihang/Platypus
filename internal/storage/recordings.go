@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -16,11 +17,18 @@ const (
 	RecordingStatusFailed    = "failed"
 )
 
+// What was recorded.
+const (
+	RecordingOfTerminal = "terminal"
+	RecordingOfDesktop  = "desktop"
+)
+
 // TerminalRecording is one row in terminal_recordings. The actual
-// .cast bytes live on disk; FilePath is relative to the configured
-// recordings dir.
+// bytes live on disk; FilePath is relative to the configured
+// recordings dir. Of a desktop, Cols and Rows are its size at the start.
 type TerminalRecording struct {
 	ID           string
+	Kind         string // RecordingOf...
 	ProjectID    string
 	HostID       string
 	AgentID      string
@@ -55,6 +63,7 @@ type RecordingFilter struct {
 	UserID    string
 	AgentID   string
 	Status    string
+	Kind      string
 	// Q is a case-insensitive substring of the title, shell, host or
 	// agent id, of the host's hostname or alias, or of the operator's name.
 	Q string
@@ -72,7 +81,7 @@ type RecordingsRepo struct {
 	replicaID string
 }
 
-const recordingColumns = "id, project_id, host_id, agent_id, user_id, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
+const recordingColumns = "id, kind, project_id, host_id, agent_id, user_id, cols, rows, shell, title, file_path, size_bytes, duration_ms, frame_count, status, error_message, started_at, ended_at, summary"
 
 func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording, error) {
 	var (
@@ -81,7 +90,7 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 		summary sql.NullString
 	)
 	if err := scanner.Scan(
-		&r.ID, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID,
+		&r.ID, &r.Kind, &r.ProjectID, &r.HostID, &r.AgentID, &r.UserID,
 		&r.Cols, &r.Rows, &r.Shell, &r.Title, &r.FilePath,
 		&r.SizeBytes, &r.DurationMs, &r.FrameCount,
 		&r.Status, &r.ErrorMessage, &r.StartedAt, &endedAt, &summary,
@@ -101,13 +110,13 @@ func scanRecording(scanner interface{ Scan(...any) error }) (*TerminalRecording,
 func (r *RecordingsRepo) Create(ctx context.Context, rec *TerminalRecording) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO terminal_recordings (
-			id, project_id, host_id, agent_id, user_id,
+			id, kind, project_id, host_id, agent_id, user_id,
 			cols, rows, shell, title, file_path,
 			size_bytes, duration_ms, frame_count, status, error_message,
 			started_at, ended_at, replica_id
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)
 	`,
-		rec.ID, rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID,
+		rec.ID, cmp.Or(rec.Kind, RecordingOfTerminal), rec.ProjectID, rec.HostID, rec.AgentID, rec.UserID,
 		rec.Cols, rec.Rows, rec.Shell, rec.Title, rec.FilePath,
 		rec.SizeBytes, rec.DurationMs, rec.FrameCount, rec.Status, rec.ErrorMessage,
 		rec.StartedAt.UTC(), nullIfEmpty(r.replicaID),
@@ -139,6 +148,14 @@ func (r *RecordingsRepo) Finish(ctx context.Context, id, status string, sizeByte
 		       error_message = ?, ended_at = ?
 		 WHERE id = ?
 	`, status, sizeBytes, durationMs, frameCount, errMsg, at.UTC(), id)
+	return err
+}
+
+// Measured sets how large and how long the recording is that a crash cut off.
+func (r *RecordingsRepo) Measured(ctx context.Context, id string, sizeBytes, durationMs, frameCount int64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE terminal_recordings SET size_bytes = ?, duration_ms = ?, frame_count = ? WHERE id = ?
+	`, sizeBytes, durationMs, frameCount, id)
 	return err
 }
 
@@ -321,6 +338,10 @@ func buildRecordingWhere(f RecordingFilter) ([]string, []any) {
 	if f.Status != "" {
 		conds = append(conds, "status = ?")
 		args = append(args, f.Status)
+	}
+	if f.Kind != "" {
+		conds = append(conds, "kind = ?")
+		args = append(args, f.Kind)
 	}
 	if q := strings.TrimSpace(f.Q); q != "" {
 		conds = append(conds, recordingSearch)

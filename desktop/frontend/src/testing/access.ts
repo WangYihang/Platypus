@@ -22,6 +22,7 @@ const ADMIN: Permission[] = [
     "admin:settings",
     "admin:users",
     "alerts:manage",
+    "desktops:open",
     "hosts:annotate",
     "hosts:enroll",
     "hosts:manage",

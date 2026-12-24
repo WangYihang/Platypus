@@ -7,6 +7,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -20,7 +23,9 @@ import (
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
@@ -38,6 +43,7 @@ type terminalTestEnv struct {
 	srv     *httptest.Server
 	fixture *agentRouteFixture
 	pings   atomic.Int32 // that the browser of dialTerminalV2 got
+	svc     *core.AgentLinkService
 }
 
 // setupTerminalV2Test serves the terminal route with a fake agent that answers
@@ -123,7 +129,7 @@ func setupTerminalV2TestExit(t *testing.T, agentID, ackErr string, code int32) *
 	RegisterV2TerminalRoute(r, svc, fixture.RBAC, nil)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
-	return &terminalTestEnv{srv: srv, fixture: fixture}
+	return &terminalTestEnv{srv: srv, fixture: fixture, svc: svc}
 }
 
 func TestTerminalV2_StdoutBridge(t *testing.T) {
@@ -425,6 +431,61 @@ func TestTerminalV2_AnnouncesStartedShell(t *testing.T) {
 	}
 }
 
+// The browser is told whether the terminal is recorded, and the activity log has
+// it. A recording that cannot begin does not end the terminal.
+func TestTerminalV2_SaysWhetherItIsRecorded(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := objstore.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for want, manager := range map[string]func(*storage.DB) *recording.Manager{
+		"5on":  func(db *storage.DB) *recording.Manager { return recording.New(db, t.TempDir(), true) },
+		"5off": func(db *storage.DB) *recording.Manager { return recording.New(db, t.TempDir(), false) },
+		"5failed": func(db *storage.DB) *recording.Manager {
+			return recording.NewWithStore(db, store, "", filepath.Join(file, "spool"), true)
+		},
+	} {
+		env := setupTerminalV2Test(t, "agent-term-recorded")
+		db := env.fixture.DB
+		r := gin.New()
+		RegisterV2TerminalRoute(r, env.svc, env.fixture.RBAC, manager(db))
+		srv := httptest.NewServer(r)
+		t.Cleanup(srv.Close)
+		env.srv = srv
+		rec := activity.New(db)
+		activity.SetRecorder(rec)
+		t.Cleanup(func() { rec.Close(); activity.SetRecorder(nil) })
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		c := dialTerminalV2(t, ctx, env, "")
+		var frames []string
+		for {
+			_, data, err := c.Read(ctx)
+			if err != nil {
+				break
+			}
+			frames = append(frames, string(data))
+		}
+		if len(frames) < 3 || frames[0][0] != '4' || frames[1] != want || frames[2] != "0hello from v2\n" {
+			t.Errorf("%s: %q", want, frames)
+		}
+		var rows []*storage.Activity
+		for range 100 { // the handler writes the last one after the close
+			if rows, _, _ = db.Activities().List(ctx, storage.ActivityFilter{Actions: []string{"shell.close", "shell.unrecorded"}}); len(rows) > 0 && rows[0].Action == "shell.close" {
+				break
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		if len(rows) == 0 || !strings.Contains(rows[0].Meta, `"recorded":`+strconv.FormatBool(want == "5on")) || (len(rows) == 2) != (want == "5failed") {
+			t.Errorf("%s: rows %+v", want, rows)
+		}
+	}
+}
+
 // The shell's exit code reaches the client, after all output, and is no
 // failure in the activity log.
 func TestTerminalV2_ExitCode(t *testing.T) {
@@ -570,8 +631,10 @@ func newTerminalOnLink(t *testing.T, agentID string, recheck time.Duration) *ter
 	t.Cleanup(cancel)
 	env := &terminalTestEnv{srv: srv, fixture: fixture}
 	c := dialTerminalV2(t, ctx, env, "")
-	if _, _, err := c.Read(ctx); err != nil { // the shell started
-		t.Fatal(err)
+	for range 2 { // which shell started, and whether it is recorded
+		if _, _, err := c.Read(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return &terminalOnLink{svc: svc, sess: agentSess, fix: fixture, cut: cut, dr: dr, ws: c, ctx: ctx, env: env}
 }

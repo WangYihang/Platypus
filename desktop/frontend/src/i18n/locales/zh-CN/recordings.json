@@ -5,8 +5,8 @@
     "search": "搜索标题、shell、主机或操作者",
     "empty": {
         "title": "还没有录像",
-        "off": "终端录像已关闭，新开的终端不会录像。",
-        "description": "从这个项目打开的每个终端都会录像，显示在这里，格式与 asciinema 兼容。"
+        "off": "录像已关闭：新开的终端和远程桌面都不会录像。",
+        "description": "从这个项目打开的每个终端和远程桌面都会录像，显示在这里。"
     },
     "rename": {
         "title": "重命名录像",
@@ -16,26 +16,27 @@
     },
     "delete": {
         "title": "删除录像？",
-        "description": "会删除磁盘上的 .cast 文件和对应的审计记录，无法撤销。"
+        "description": "会删除这份录像及其文件，无法撤销。"
     },
     "userOnHost": "{{user}} 在 <host>{{host}}</host>",
     "downloadCast": "下载 .cast",
     "downloadWithInput": "下载（含输入内容）",
     "summary": "摘要",
-    "terminal": "终端大小",
+    "terminal": "大小",
     "column": {
-        "shell": "Shell",
+        "shell": "Shell 或端口",
         "recording": "录像",
         "operator": "操作者",
-        "duration": "时长"
+        "duration": "时长",
+        "kind": "类型"
     },
     "recording": "录像",
     "preview": "预览录像",
     "noPreview": "无法预览",
     "policy": {
-        "off": "终端录像已关闭",
+        "off": "录像已关闭",
         "limited": "录像只保留一段时间",
-        "offWhy": "新的终端会话不会录像，已有的录像仍可以查看。",
+        "offWhy": "新开的终端和远程桌面不会录像。已有的录像仍可以查看。",
         "retention_other": "开始时间超过 {{count}} 天的录像会自动删除。"
     },
     "session": "终端会话",
@@ -44,5 +45,28 @@
         "recording": "录制中",
         "failed": "失败"
     },
-    "play": "预览"
+    "play": "预览",
+    "kind": {
+        "terminal": "终端",
+        "desktop": "远程桌面"
+    },
+    "playback": {
+        "play": "播放",
+        "pause": "暂停",
+        "position": "播放位置",
+        "speed": "速度",
+        "skipPauses": "跳过停顿",
+        "showKeys": "显示按键",
+        "screen": "桌面录像",
+        "pasted": "粘贴",
+        "longPaste_other": "{{count}} 字节",
+        "keysHidden": "输入的内容已隐藏：查看需要 recordings:read-input 权限。",
+        "fullScreen": "全屏",
+        "thinned": "画面变化太多，这一段每 5 秒只有一张画面",
+        "gap": "这一段没有画面：服务端当时无法写入",
+        "incomplete": "标出的时间段里，画面不完整或者缺失。",
+        "terminalGap": "这里缺了一段：服务端当时无法写入",
+        "terminalIncomplete": "时间轴上有标记的地方缺了一段内容：服务端当时无法写入。",
+        "broken": "这份录像的文件已损坏。"
+    }
 }

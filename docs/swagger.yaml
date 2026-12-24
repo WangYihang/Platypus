@@ -8419,6 +8419,11 @@ definitions:
         type: string
       id:
         type: string
+      kind:
+        enum:
+        - terminal
+        - desktop
+        type: string
       project_id:
         type: string
       rows:
@@ -8452,6 +8457,7 @@ definitions:
     - frame_count
     - host_id
     - id
+    - kind
     - project_id
     - rows
     - size_bytes
@@ -12906,6 +12912,48 @@ definitions:
     required:
     - code
     - error
+    type: object
+  internal_api.desktopPolicyRequest:
+    properties:
+      clipboard:
+        type: boolean
+      enabled:
+        type: boolean
+      ports:
+        example:
+        - vnc:5900
+        items:
+          type: string
+        type: array
+    required:
+    - clipboard
+    - enabled
+    - ports
+    type: object
+  internal_api.desktopPolicyResponse:
+    properties:
+      clipboard:
+        type: boolean
+      enabled:
+        type: boolean
+      ports:
+        items:
+          type: string
+        type: array
+      recorded:
+        description: |-
+          Recorded: a desktop that is opened now is recorded with all input. It is not
+          if a server admin has turned recording off.
+        type: boolean
+      server_enabled:
+        description: ServerEnabled is the switch of the server; both must be on.
+        type: boolean
+    required:
+    - clipboard
+    - enabled
+    - ports
+    - recorded
+    - server_enabled
     type: object
   internal_api.diskSpaceEvent:
     properties:
@@ -19388,6 +19436,82 @@ paths:
       x-permissions:
       - hosts:read
       x-web-ui: true
+  /api/v1/projects/{pid}/agents/{agent_id}/desktop/ws:
+    get:
+      description: |-
+        A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
+        the host itself. A program sends its token in the Authorization header; a browser
+        cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+        Both switches must be on, and the project must list the port. Whoever opens it
+        signs in at the desktop as with any VNC viewer; the server never learns the password.
+        Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+        4002 the agent connected again, 4003 the connection to the host was lost, 4004
+        the access ended. The reason says more.
+        Desktops are in the activity log. Needs desktops:open.
+      operationId: open_desktop
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      - description: The protocol
+        enum:
+        - vnc
+        in: query
+        name: protocol
+        required: true
+        type: string
+        x-example: vnc
+      - description: The port on the host
+        in: query
+        name: port
+        required: true
+        type: integer
+        x-example: 5900
+      - description: 'What the user was told about the recording: another value than
+          it is ends the desktop'
+        in: query
+        name: recorded
+        type: boolean
+      responses:
+        "200":
+          description: 'never: it answers 101 and becomes the WebSocket'
+        "400":
+          description: not a WebSocket, or no such protocol
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing desktops:open
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such agent in the project, or it is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: remote desktop is off, the port is not allowed, or too many
+            are open
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "501":
+          description: the agent is too old, or was started with --no-forwarding
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Open the desktop of a host
+      tags:
+      - desktops
+      x-permissions:
+      - desktops:open
   /api/v1/projects/{pid}/agents/{agent_id}/exec:
     post:
       consumes:
@@ -23666,6 +23790,89 @@ paths:
       - pki
       x-permissions:
       - projects:pki
+  /api/v1/projects/{pid}/desktop_policy:
+    get:
+      description: |-
+        The switch, whether the clipboard is carried, and the desktops of the hosts that
+        may be opened, as protocol and port.
+      operationId: get_desktop_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.desktopPolicyResponse'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Read the remote desktop settings of a project
+      tags:
+      - desktops
+      x-permissions:
+      - projects:read
+    put:
+      consumes:
+      - application/json
+      description: |-
+        Replaces all of them, also for open desktops: one that is not allowed any more
+        ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+        projects:settings.
+      operationId: set_desktop_policy
+      parameters:
+      - description: Project id
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Switch, clipboard and desktops
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.desktopPolicyRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.desktopPolicyResponse'
+        "400":
+          description: a desktop cannot be read
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: missing projects:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change the remote desktop settings of a project
+      tags:
+      - desktops
+      x-example:
+        clipboard: true
+        enabled: true
+        ports:
+        - vnc:5900
+      x-permissions:
+      - projects:settings
   /api/v1/projects/{pid}/dispatch:
     post:
       consumes:
@@ -33088,6 +33295,13 @@ paths:
         in: query
         name: status
         type: string
+      - description: Only of terminals or of desktops
+        enum:
+        - terminal
+        - desktop
+        in: query
+        name: kind
+        type: string
       - description: Text in the title, shell, host or agent
         in: query
         name: q
@@ -33133,7 +33347,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: List the recordings of terminals
+      summary: List the recordings of terminals and desktops
       tags:
       - recordings
       x-permissions:
@@ -33384,6 +33598,180 @@ paths:
       x-permissions:
       - recordings:read
       - recordings:read-input
+  /api/v1/projects/{pid}/recordings/{id}/desktop:
+    get:
+      description: |-
+        What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+        Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+        desktop_input. Needs recordings:read.
+      operationId: open_desktop_recording
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/octet-stream
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: the range
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "416":
+          description: the range is not in the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Download the recording of a desktop
+      tags:
+      - recordings
+      x-permissions:
+      - recordings:read
+  /api/v1/projects/{pid}/recordings/{id}/desktop_input:
+    get:
+      description: |-
+        As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+        X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+        [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+        Each call is in the activity log. Needs recordings:read and recordings:read-input.
+      operationId: open_desktop_recording_input
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read or recordings:read-input
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get what was typed in the recording of a desktop
+      tags:
+      - recordings
+      x-permissions:
+      - recordings:read
+      - recordings:read-input
+  /api/v1/projects/{pid}/recordings/{id}/desktop_pointer:
+    get:
+      description: |-
+        A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+        bits of the buttons that are down]. Needs recordings:read.
+      operationId: open_desktop_recording_pointer
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+        x-example: 0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the pointer in the recording of a desktop
+      tags:
+      - recordings
+      x-permissions:
+      - recordings:read
   /api/v1/projects/{pid}/recordings/{id}/download_url:
     get:
       description: |-
@@ -35845,7 +36233,10 @@ tags:
 - description: Port forwarding through a host.
   name: tunnels
   x-title: Tunnels
-- description: Recorded terminals.
+- description: 'Remote desktops: who may open which, and opening one.'
+  name: desktops
+  x-title: Remote desktops
+- description: Recorded terminals and desktops.
   name: recordings
   x-title: Recordings
 - description: What the server knows of the software, accounts, network and settings

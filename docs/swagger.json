@@ -4695,6 +4695,102 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/desktop/ws": {
+            "get": {
+                "description": "A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of\nthe host itself. A program sends its token in the Authorization header; a browser\ncannot, and sends it as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"desktop\".\nBoth switches must be on, and the project must list the port. Whoever opens it\nsigns in at the desktop as with any VNC viewer; the server never learns the password.\nClose codes: 1012 the server restarts, 4001 the desktop ended or did not answer,\n4002 the agent connected again, 4003 the connection to the host was lost, 4004\nthe access ended. The reason says more.\nDesktops are in the activity log. Needs desktops:open.",
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Open the desktop of a host",
+                "operationId": "open_desktop",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "vnc"
+                        ],
+                        "type": "string",
+                        "x-example": "vnc",
+                        "description": "The protocol",
+                        "name": "protocol",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "x-example": 5900,
+                        "description": "The port on the host",
+                        "name": "port",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "What the user was told about the recording: another value than it is ends the desktop",
+                        "name": "recorded",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or no such protocol",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing desktops:open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "remote desktop is off, the port is not allowed, or too many are open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "the agent is too old, or was started with --no-forwarding",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "desktops:open"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/exec": {
             "post": {
                 "description": "Runs one command and waits for it. Answers 200 when the agent answered:\nexit_code is that of the command, and error says why one could not be\nstarted. The output is text: a byte that is none is lost, unless raw asks for\nall of them. The host sends at most 900 KiB of stdout and 100 KiB of stderr;\nmore is left out, and stdout_truncated or stderr_truncated is true. timeout_ms is\n30000 by default and at most 300000. Needs hosts:exec.",
@@ -10162,6 +10258,125 @@
                 ],
                 "x-permissions": [
                     "projects:pki"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/desktop_policy": {
+            "get": {
+                "description": "The switch, whether the clipboard is carried, and the desktops of the hosts that\nmay be opened, as protocol and port.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Read the remote desktop settings of a project",
+                "operationId": "get_desktop_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "projects:read"
+                ]
+            },
+            "put": {
+                "description": "Replaces all of them, also for open desktops: one that is not allowed any more\nends. A desktop is named by protocol and port, such as vnc:5900. Needs\nprojects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Change the remote desktop settings of a project",
+                "operationId": "set_desktop_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Switch, clipboard and desktops",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "a desktop cannot be read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-example": {
+                    "clipboard": true,
+                    "enabled": true,
+                    "ports": [
+                        "vnc:5900"
+                    ]
+                },
+                "x-permissions": [
+                    "projects:settings"
                 ]
             }
         },
@@ -23570,7 +23785,7 @@
                 "tags": [
                     "recordings"
                 ],
-                "summary": "List the recordings of terminals",
+                "summary": "List the recordings of terminals and desktops",
                 "operationId": "list_recordings",
                 "parameters": [
                     {
@@ -23603,6 +23818,16 @@
                         "type": "string",
                         "description": "Only with this status",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "terminal",
+                            "desktop"
+                        ],
+                        "type": "string",
+                        "description": "Only of terminals or of desktops",
+                        "name": "kind",
                         "in": "query"
                     },
                     {
@@ -24034,6 +24259,253 @@
                 "x-permissions": [
                     "recordings:read",
                     "recordings:read-input"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop": {
+            "get": {
+                "description": "What the desktop showed, as messages of VNC in packed blocks with an index at the end.\nTakes a Range header. What was typed is not in it, beyond what the screen shows: see\ndesktop_input. Needs recordings:read.",
+                "produces": [
+                    "application/octet-stream",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Download the recording of a desktop",
+                "operationId": "open_desktop_recording",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "the range",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "416": {
+                        "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "recordings:read"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop_input": {
+            "get": {
+                "description": "As desktop_pointer, and also: [ms, who, \"down\", key, text], where key is the number of an\nX11 keysym and the text is left out if the key writes none; [ms, who, \"up\", key]; and\n[ms, who, \"paste\", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.\nEach call is in the activity log. Needs recordings:read and recordings:read-input.",
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get what was typed in the recording of a desktop",
+                "operationId": "open_desktop_recording_input",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read or recordings:read-input",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "recordings:read",
+                    "recordings:read-input"
+                ]
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop_pointer": {
+            "get": {
+                "description": "A line of JSON for each event: [ms, who, \"move\", x, y] or [ms, who, \"buttons\", x, y,\nbits of the buttons that are down]. Needs recordings:read.",
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get the pointer in the recording of a desktop",
+                "operationId": "open_desktop_recording_pointer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "0b9d6f4e-8c3a-4f27-b1d5-6e7a9c2f8d10",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "recordings:read"
                 ]
             }
         },
@@ -38719,6 +39191,7 @@
                 "frame_count",
                 "host_id",
                 "id",
+                "kind",
                 "project_id",
                 "rows",
                 "size_bytes",
@@ -38755,6 +39228,13 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "desktop"
+                    ]
                 },
                 "project_id": {
                     "type": "string"
@@ -44649,6 +45129,63 @@
                 }
             }
         },
+        "internal_api.desktopPolicyRequest": {
+            "type": "object",
+            "required": [
+                "clipboard",
+                "enabled",
+                "ports"
+            ],
+            "properties": {
+                "clipboard": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "example": [
+                        "vnc:5900"
+                    ]
+                }
+            }
+        },
+        "internal_api.desktopPolicyResponse": {
+            "type": "object",
+            "required": [
+                "clipboard",
+                "enabled",
+                "ports",
+                "recorded",
+                "server_enabled"
+            ],
+            "properties": {
+                "clipboard": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "recorded": {
+                    "description": "Recorded: a desktop that is opened now is recorded with all input. It is not\nif a server admin has turned recording off.",
+                    "type": "boolean"
+                },
+                "server_enabled": {
+                    "description": "ServerEnabled is the switch of the server; both must be on.",
+                    "type": "boolean"
+                }
+            }
+        },
         "internal_api.diskSpaceEvent": {
             "type": "object",
             "properties": {
@@ -49527,7 +50064,12 @@
             "x-title": "Tunnels"
         },
         {
-            "description": "Recorded terminals.",
+            "description": "Remote desktops: who may open which, and opening one.",
+            "name": "desktops",
+            "x-title": "Remote desktops"
+        },
+        {
+            "description": "Recorded terminals and desktops.",
             "name": "recordings",
             "x-title": "Recordings"
         },

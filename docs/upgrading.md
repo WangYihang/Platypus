@@ -192,13 +192,14 @@ without a sign-in.
 **Alert channels** stay English until you choose Chinese in the channel. The Feishu bot of the
 server stays Chinese; [`--notify-language`](configuration.md) set to `en-US` makes it English.
 
-**The database**: migrations 000127 and 000128 add columns, a table and indexes and change no data
-that is there. Several replicas can be updated one after the other. Set the language of a channel
-and scripts for new hosts only when all of them are upgraded.
+**The database**: migrations 000127 to 000130 add columns, a table and indexes, and the permission
+`desktops:open` to the role Admin and to roles that may do everything it may; other data stays as it is. Several replicas can be updated one after the other. Set the language of a channel
+and scripts for new hosts, and turn on remote desktop, only when all of them are upgraded.
 
 **Back to v2.1.0**: start the old version on the same database, SQLite or PostgreSQL. Nothing is
 lost. Until the next upgrade the old version sends all channels English messages and runs no
-scripts on new hosts; hosts that you approve meanwhile get them after that upgrade.
+scripts on new hosts; hosts that you approve meanwhile get them after that upgrade. It opens no
+desktops, and lists recordings of desktops as terminals that it cannot play.
 
 ## From v2.0.0 to v2.1.0
 

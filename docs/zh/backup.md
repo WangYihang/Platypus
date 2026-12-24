@@ -26,7 +26,7 @@ platypus-server restore platypus.tar.gz.age
 
 **里面没有：**
 
-- 终端录像，因为可能很大：加上 `--recordings` 就会包含；
+- 终端和远程桌面的录像，因为可能很大：加上 `--recordings` 就会包含；
 - 服务端会重新下载或生成的内容：来自 GitHub 的 agent 程序、地理位置数据、下载的已知漏洞数据；
 - PostgreSQL 数据库和 S3 存储桶里的对象：[见下文](#postgresql-和-s3)。
 

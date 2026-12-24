@@ -30,6 +30,9 @@ export interface ShellEntry {
     // started, which for the default may be a fallback.
     shell: string;
     startedShell?: string;
+    // What the server says of the recording: "on", "off" or "failed". A server
+    // before v2.2.0 says nothing.
+    recording?: string;
 }
 
 export interface OpenShellInput {
@@ -59,6 +62,7 @@ interface TerminalsState {
     // The directory a shell is to go to, which it then forgets.
     takeInitialDir: (id: string) => string | undefined;
     setStartedShell: (id: string, shell: string) => void;
+    setRecording: (id: string, recording: string) => void;
 }
 
 let counter = 0;
@@ -117,6 +121,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
         if (entry && !entry.container) rememberShell(entry.host.id, entry.shell);
         patch(set, id, { startedShell });
     },
+    setRecording: (id, recording) => patch(set, id, { recording }),
 }));
 
 function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void, id: string, change: Partial<ShellEntry>) {

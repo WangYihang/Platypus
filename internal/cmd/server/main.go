@@ -45,8 +45,11 @@
 // @tag.name        tunnels
 // @tag.description Port forwarding through a host.
 // @tag.x-title     Tunnels
+// @tag.name        desktops
+// @tag.description Remote desktops: who may open which, and opening one.
+// @tag.x-title     Remote desktops
 // @tag.name        recordings
-// @tag.description Recorded terminals.
+// @tag.description Recorded terminals and desktops.
 // @tag.x-title     Recordings
 // @tag.name        inventory
 // @tag.description What the server knows of the software, accounts, network and settings of a host, and how it changed.

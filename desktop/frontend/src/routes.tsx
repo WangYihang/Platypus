@@ -68,6 +68,7 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
+const RemoteDesktopSettings = page(() => import("./pages/settings/RemoteDesktopSettings"), "desktop");
 const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
 const Preferences = page(() => import("./pages/Preferences"), "notifications", "preferences");
 const Account = page(() => import("./pages/Account"), "account");
@@ -278,6 +279,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "members", ...ProjectMembers },
                                     { path: "collection", ...CollectionSettings },
                                     { path: "port-forwarding", ...PortForwardingSettings },
+                                    { path: "remote-desktop", ...RemoteDesktopSettings },
                                 ],
                             },
                             ...Object.entries(MOVED_PAGES).map(([from, to]) => ({

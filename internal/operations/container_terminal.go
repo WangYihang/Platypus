@@ -23,7 +23,8 @@ const containerShellScript = `for s in "$@"; do p=$(command -v "$s" 2>/dev/null)
 
 // containerGuardScript waits for the end of its input and then ends the shell
 // $1 and its session, which the runtimes leave running when their client is
-// gone. The others go first, so that the shell still reaps them. As on a host,
+// gone. The others go first, so that the shell still reaps them, and twice, as
+// one can start another before its turn. As on a host,
 // what ignores the hangup (nohup) goes on, and all of it after a normal exit.
 const containerGuardScript = `exec 2>/dev/null
 read -r _
@@ -45,6 +46,7 @@ others() {
 others "$1" HUP
 sleep 1
 kill -HUP "$1" && sleep 1
+others "$1" KILL
 others "$1" KILL
 kill -KILL "$1"`
 

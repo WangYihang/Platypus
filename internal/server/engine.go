@@ -446,6 +446,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV2FileArchiveRoutes(rest, fileTransfers)
 	api.RegisterV2TerminalRoute(rest, agentLinkSvc, rbac, recMgr, api.WithTerminalTransfers(fileTransfers))
 	api.RegisterV1TunnelRoutes(rest, rbac, tunnels)
+	api.RegisterV1DesktopRoutes(rest, rbac, operations.NewDesktops(db, agentLinkSvc, settingsReg, tunnels, recMgr))
 	api.RegisterV1RelayRoutes(rest, rbac, settingsReg)
 	api.RegisterV1TransferRoutes(rest, api.TransferRoutesDeps{
 		DB:      db,

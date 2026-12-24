@@ -1,0 +1,109 @@
+import type { Page } from "@playwright/test";
+
+import { loginAsAdmin } from "../fixtures/auth";
+import { BASELINE_HOST_ID, backendURL } from "../fixtures/env";
+import { expect, test } from "../fixtures/test";
+import { FakeVNC } from "../fixtures/vnc";
+
+// Remote desktop (#645), from the switches to a picture and keys, with a VNC
+// server on the machine of the agent.
+
+const vnc = new FakeVNC();
+let port: number;
+
+async function serverSwitch(value: boolean, setting = "desktops.enabled") {
+    const r = await fetch(`${backendURL}/api/v1/admin/settings/${setting}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
+        body: JSON.stringify({ value }),
+    });
+    expect(r.ok).toBe(true);
+}
+
+test.beforeAll(async () => {
+    port = await vnc.listen();
+});
+test.afterAll(async () => {
+    await serverSwitch(false);
+    await serverSwitch(true, "recordings.enabled");
+    vnc.close();
+});
+
+async function turnOn(page: Page) {
+    await page.goto("/projects/default/settings/remote-desktop");
+    await expect(page.getByText("Remote desktop is off on this server")).toBeVisible();
+    await serverSwitch(true);
+    await page.reload();
+    await page.getByRole("switch", { name: "Allow remote desktop" }).click();
+    await expect(page.getByRole("switch", { name: "Allow remote desktop" })).toBeChecked();
+    await page.getByRole("textbox", { name: "Protocol and port" }).fill(`vnc:${port}`);
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const list = page.getByRole("list", { name: "Desktops of the hosts" });
+    await expect(list).toContainText(`vnc:${port}`);
+    await page.getByRole("button", { name: "Remove vnc:5900" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await expect(list).not.toContainText("vnc:5900");
+}
+
+/** The color in the middle of the picture. */
+const color = (page: Page) =>
+    page.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
+        [...canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.slice(0, 3)],
+    );
+
+// The recording shows the picture, the pointer with its click, and the keys.
+async function playsBack(page: Page) {
+    await page.goto("/projects/default/activity/recordings?kind=desktop");
+    await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+    const position = page.getByRole("slider", { name: "Position" });
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    await position.press("End");
+    const keys = page.getByTestId("key-strip");
+    await expect(keys).toContainText("hi");
+    await expect(page.getByTestId("pointer-mark")).toBeVisible();
+    await page.getByRole("checkbox", { name: "Show keys" }).click();
+    await expect(keys).toBeHidden();
+    await position.press("Home");
+    await page.getByRole("checkbox", { name: "Skip pauses" }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(page.getByTestId("click-ring")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible(); // it has ended
+}
+
+test("a desktop is shown, takes keys, and ends when it is turned off", async ({ page }) => {
+    await loginAsAdmin(page);
+    await turnOn(page);
+
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    await expect(page.getByText("This is recorded")).toContainText("passwords too");
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await page.getByLabel("Password").fill("anything");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    const desktop = page.getByRole("application", { name: /^Desktop of / });
+    await expect(desktop).toBeVisible();
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+
+    await page.keyboard.type("hi");
+    await page.getByRole("textbox", { name: "Type text" }).fill("你");
+    await page.getByRole("textbox", { name: "Type text" }).press("Enter");
+    await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60]);
+
+    await desktop.click({ position: { x: 5, y: 5 } }); // beside the picture, which is not wide
+    const box = (await desktop.locator("canvas").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    await expect(desktop).toBeHidden();
+    await playsBack(page);
+
+    await serverSwitch(false, "recordings.enabled");
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    await expect(page.getByText("This is not recorded")).toBeVisible();
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await page.getByLabel("Password").fill("anything");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(desktop).toBeVisible();
+    await expect(page.getByText("Not recorded", { exact: true })).toBeVisible();
+    await serverSwitch(false);
+    await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
+    await expect(desktop).toBeHidden();
+});

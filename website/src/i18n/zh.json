@@ -152,7 +152,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "58990cd0629d98b0",
+    "hash": "24e4c01b8d995721",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
@@ -176,7 +176,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
-    "hash": "ed8f248b1d7ad9c0",
+    "hash": "b24ba1ac0a7da0fe",
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
@@ -240,7 +240,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
-    "hash": "3260e87b36722b37",
+    "hash": "6c7b8a3a75a1c8fa",
     "date": "2026-12-24"
   },
   "docs/zh/observability.md": {
@@ -252,7 +252,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
-    "hash": "25e453227822f539",
+    "hash": "bca370e16bd0c431",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -272,7 +272,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "a4943ca604107a42",
+    "hash": "2b82e855374f7f57",
+    "date": "2026-12-24"
+  },
+  "docs/zh/remote-desktop.md": {
+    "hash": "908c7186492be163",
     "date": "2026-12-24"
   },
   "docs/zh/scripts.md": {
@@ -284,7 +288,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
-    "hash": "44d919e983007512",
+    "hash": "27433a00f4df6f06",
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {
@@ -292,11 +296,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "fd72ac4a65d30368",
+    "hash": "972366e6918a8dac",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "e64334b2072a428b",
+    "hash": "54cfa855563c28ea",
     "date": "2026-12-24"
   }
 }

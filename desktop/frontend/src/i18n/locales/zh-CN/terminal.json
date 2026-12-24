@@ -44,7 +44,8 @@
         "confirm": "关闭终端"
     },
     "recorded": "这个会话会录像，包括你输入的所有内容",
-    "notRecorded": "这个会话不录像",
+    "notRecorded": "这个会话不录像：录像功能已关闭",
+    "recordingFailed": "这个会话没有录像：服务端无法写入录像",
     "transfer": {
         "title": "文件传输",
         "choose": "选择文件…",

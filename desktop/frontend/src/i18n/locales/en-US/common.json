@@ -486,6 +486,7 @@
         "recordings:read": "List terminal recordings, read and download them.",
         "recordings:read-input": "Read what was typed in recorded sessions, also passwords.",
         "recordings:manage": "Rename and delete terminal recordings.",
+        "desktops:open": "Open the remote desktop of hosts, with mouse and keyboard.",
         "tunnels:open": "Forward ports through hosts to the targets the project allows.",
         "admin:roles": "Create, edit, and delete RBAC roles.",
         "enrollment:revoke": "Revoke agent enrollment tokens before they are redeemed.",
@@ -715,5 +716,7 @@
             "newPhone": "If your phone is gone, set up the new one.",
             "open": "Open sign-in settings"
         }
-    }
+    },
+    "removeNamed": "Remove {{name}}",
+    "serverSettings": "Server settings"
 }

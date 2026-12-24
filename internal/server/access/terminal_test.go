@@ -27,7 +27,8 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 		"old secret ended": func(_, _, token string) string {
 			return "/api/v1/account/pat/" + token + "/old_secret"
 		},
-		"keeps it": nil,
+		"signed out": func(_, _, _ string) string { return "" },
+		"keeps it":   nil,
 	}
 	for name, loss := range losses {
 		t.Run(name, func(t *testing.T) {
@@ -68,17 +69,31 @@ func TestTerminalEndsWithTheAccess(t *testing.T) {
 				t.Fatalf("the terminal did not open: %v", err)
 			}
 			if loss == nil {
+				members, err := s.db.AuthTokens().ListSessionsForUser(ctx, "u-member")
+				must(t, err)
+				soon := time.Now().Add(time.Hour)
+				must(t, s.db.AuthTokens().TouchLastUsed(ctx, members[0].TokenID, "", "", &soon, time.Now()))
 				short, cancel := context.WithTimeout(ctx, 40*time.Second) // two checks at least
 				defer cancel()
-				if _, _, err := ws.Read(short); short.Err() == nil {
+				for err == nil {
+					_, _, err = ws.Read(short)
+				}
+				if short.Err() == nil {
 					t.Fatalf("closed although the access is still there: %v", err)
+				}
+				if members, err = s.db.AuthTokens().ListSessionsForUser(ctx, "u-member"); err != nil || time.Until(members[0].IdleExpiresAt) < 23*time.Hour {
+					t.Errorf("the open terminal did not count as a use of the sign-in: %+v, %v", members[0], err)
 				}
 				return
 			}
 			if pat.TokenID != "" {
 				s.do(http.MethodPost, "/api/v1/account/pat/"+pat.TokenID+"/secret", root, "")
 			}
-			if w := s.do(http.MethodDelete, loss(s.here.id, "u-member", pat.TokenID), root, ""); w.Code != http.StatusNoContent {
+			if name == "signed out" {
+				if w := s.do(http.MethodPost, "/api/v1/auth/logout", session, ""); w.Code >= 300 {
+					t.Fatal(w.Code, w.Body)
+				}
+			} else if w := s.do(http.MethodDelete, loss(s.here.id, "u-member", pat.TokenID), root, ""); w.Code != http.StatusNoContent {
 				t.Fatal(w.Code, w.Body)
 			}
 			for err == nil {

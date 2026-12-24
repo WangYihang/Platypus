@@ -2226,6 +2226,23 @@ type DeniedJSON struct {
 	Permission string `json:"permission,omitzero"`
 }
 
+type DesktopPolicyRequest struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+}
+
+type DesktopPolicyResponse struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+	// Recorded: a desktop that is opened now is recorded with all input. It is not
+	// if a server admin has turned recording off.
+	Recorded bool `json:"recorded"`
+	// ServerEnabled is the switch of the server; both must be on.
+	ServerEnabled bool `json:"server_enabled"`
+}
+
 type DirState struct {
 	GID    int64  `json:"gid,omitzero"`
 	Mode   int64  `json:"mode"`
@@ -5564,11 +5581,13 @@ type RecordingView struct {
 	HostHostname string `json:"host_hostname,omitzero"`
 	HostID       string `json:"host_id"`
 	ID           string `json:"id"`
-	ProjectID    string `json:"project_id"`
-	Rows         int64  `json:"rows"`
-	Shell        string `json:"shell,omitzero"`
-	SizeBytes    int64  `json:"size_bytes"`
-	StartedAt    string `json:"started_at"`
+	// One of: terminal, desktop
+	Kind      string `json:"kind"`
+	ProjectID string `json:"project_id"`
+	Rows      int64  `json:"rows"`
+	Shell     string `json:"shell,omitzero"`
+	SizeBytes int64  `json:"size_bytes"`
+	StartedAt string `json:"started_at"`
 	// One of: recording, completed, failed
 	Status string `json:"status"`
 	// Summary is the LLM-generated one-liner, absent when the project

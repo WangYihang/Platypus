@@ -13,10 +13,11 @@ import (
 )
 
 // containerShellWait is how long a runtime has to start a shell.
-const containerShellWait = 30 * time.Second
+var containerShellWait = 30 * time.Second
 
-// The line before a container's shell: its process ID there and its path.
-var containerShellLine = regexp.MustCompile(`(?m)^` + operations.ContainerShellMark + `(\d+) (.+?)\r?\n`)
+// The line before a container's shell: its process ID there and its path. The
+// container writes it, and not every text can be stored with the recording.
+var containerShellLine = regexp.MustCompile(`(?m)^` + operations.ContainerShellMark + `(\d{1,10}) ([^\pC\x{FFFD}]{1,256})\r?\n`)
 
 // maxContainerPreface is how much a runtime may print before that line.
 const maxContainerPreface = 64 << 10
@@ -45,8 +46,11 @@ func openContainerShell(ctx context.Context, term *operations.Terminal, cols, ro
 		err  error
 	}
 	opened := make(chan opening, 1)
+	streams, end := context.WithCancel(context.WithoutCancel(ctx))
+	never := time.AfterFunc(2*containerShellWait, end)
 	go func() {
-		c, path, err := startContainerShell(context.WithoutCancel(ctx), term, cols, rows)
+		c, path, err := startContainerShell(streams, term, cols, rows)
+		never.Stop()
 		opened <- opening{c, path, err}
 	}()
 	late := time.NewTimer(containerShellWait)
@@ -57,7 +61,7 @@ func openContainerShell(ctx context.Context, term *operations.Terminal, cols, ro
 		if o.err != nil {
 			return nil, "", o.err
 		}
-		context.AfterFunc(ctx, func() { link.EndStream(o.guard); link.EndStream(o.shell) })
+		context.AfterFunc(ctx, end)
 		return o.containerShell, o.path, nil
 	case <-late.C:
 		err = &shellOpenError{operations.ContainerDidNotAnswer}

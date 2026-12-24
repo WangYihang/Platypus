@@ -966,6 +966,15 @@ export class Operations {
     }
 
     /**
+     * Read the remote desktop settings of a project
+     * The switch, whether the clipboard is carried, and the desktops of the hosts that
+     * may be opened, as protocol and port.
+     */
+    getDesktopPolicy(pid: string): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`);
+    }
+
+    /**
      * Get an enrollment token and its use
      * events are the attempts to enroll with it. Needs hosts:enroll.
      */
@@ -2074,7 +2083,7 @@ export class Operations {
     }
 
     /**
-     * List the recordings of terminals
+     * List the recordings of terminals and desktops
      * total counts all that match. recording_enabled and retention_days tell how
      * the server records now. Needs recordings:read.
      */
@@ -2291,6 +2300,54 @@ export class Operations {
      */
     newSecondFactor(): Promise<t.NewSecondFactor> {
         return this.#http.json("POST", `/api/v1/account/second-factor/new`);
+    }
+
+    /**
+     * Open the desktop of a host
+     * A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
+     * the host itself. A program sends its token in the Authorization header; a browser
+     * cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+     * Both switches must be on, and the project must list the port. Whoever opens it
+     * signs in at the desktop as with any VNC viewer; the server never learns the password.
+     * Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+     * 4002 the agent connected again, 4003 the connection to the host was lost, 4004
+     * the access ended. The reason says more.
+     * Desktops are in the activity log. Needs desktops:open.
+     * @param protocol The protocol
+     * @param port The port on the host
+     */
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port, ...query } });
+    }
+
+    /**
+     * Download the recording of a desktop
+     * What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+     * Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+     * desktop_input. Needs recordings:read.
+     */
+    openDesktopRecording(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop`);
+    }
+
+    /**
+     * Get what was typed in the recording of a desktop
+     * As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+     * X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+     * [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+     * Each call is in the activity log. Needs recordings:read and recordings:read-input.
+     */
+    openDesktopRecordingInput(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_input`);
+    }
+
+    /**
+     * Get the pointer in the recording of a desktop
+     * A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+     * bits of the buttons that are down]. Needs recordings:read.
+     */
+    openDesktopRecordingPointer(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_pointer`);
     }
 
     /**
@@ -2889,6 +2946,16 @@ export class Operations {
      */
     securityScan(pid: string, hid: string, body?: t.RescanRequest): Promise<t.ScanResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/security-scan`, { body });
+    }
+
+    /**
+     * Change the remote desktop settings of a project
+     * Replaces all of them, also for open desktops: one that is not allowed any more
+     * ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+     * projects:settings.
+     */
+    setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`, { body });
     }
 
     /**
@@ -4308,6 +4375,8 @@ export interface ListRecordingsQuery {
     agent_id?: string;
     /** Only with this status */
     status?: string;
+    /** Only of terminals or of desktops */
+    kind?: "terminal" | "desktop" | (string & {});
     /** Text in the title, shell, host or agent */
     q?: string;
     /** Order by this column (default: newest first) */
@@ -4458,6 +4527,12 @@ export interface ListWatchedFilesQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What openDesktop can be asked for. */
+export interface OpenDesktopQuery {
+    /** What the user was told about the recording: another value than it is ends the desktop */
+    recorded?: boolean;
 }
 
 /** What pluginLogs can be asked for. */

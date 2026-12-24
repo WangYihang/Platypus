@@ -36,6 +36,9 @@ const (
 	// path, UTF-8), sent once before any output so the UI can show
 	// which shell of the fallback chain is running.
 	termOpcodeShell byte = '4'
+	// termOpcodeRecording is server→browser, once after the shell: "on",
+	// "off" as recording is turned off, or "failed" as it cannot begin.
+	termOpcodeRecording byte = '5'
 )
 
 // Close of a terminal whose shell could not start: a private
@@ -251,11 +254,22 @@ func closeIfLinkLost(ctx context.Context, ws *websocket.Conn, term *operations.T
 	if _, ok := errors.AsType[*linkLostError](runErr); !ok {
 		return
 	}
-	reason := term.EndReason(ctx)
+	closeLinkLost(ctx, ws, term)
+}
+
+// overLink is a terminal or a desktop.
+type overLink interface {
+	EndReason(ctx context.Context) string
+	Moving() bool
+	Displaced() bool
+}
+
+func closeLinkLost(ctx context.Context, ws *websocket.Conn, on overLink) {
+	reason := on.EndReason(ctx)
 	switch {
 	case reason != "":
 		closeAccessEnded(ws, reason)
-	case term.Displaced():
+	case on.Displaced():
 		_ = ws.Close(websocket.StatusCode(agentReconnectedCloseCode), agentReconnectedReason)
 	default:
 		_ = ws.Close(websocket.StatusCode(linkLostCloseCode), linkLostReason)
@@ -319,11 +333,11 @@ func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State
 	}
 }
 
-// closeIfMoved closes a terminal cut by a drain, here (the grace
+// closeIfMoved closes what was cut by a drain, here (the grace
 // ended) or on the replica holding the agent's link (it is moving),
 // with the reason the Web UI shows as "connection moved, reopen".
-func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal) {
-	if dr.IsExpired() || term.Moving() {
+func closeIfMoved(ws *websocket.Conn, dr *drain.State, on overLink) {
+	if dr.IsExpired() || on.Moving() {
 		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	}
 }
@@ -337,7 +351,6 @@ func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal
 // without a close frame. That reading ends when the caller closes ws or
 // ctx ends. The shell's stream, and a file transfer, end with shellCtx.
 func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *operations.Terminal, recMgr *recording.Manager, recMeta recording.BeginInput, caller *operations.Caller, transfers *FileArchiveDeps) error {
-	agentID := term.Host.AgentID
 	firstType, firstData, err := ws.Read(ctx)
 	if err != nil {
 		return err
@@ -358,12 +371,6 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 		return err
 	}
 	defer func() { _ = stream.Close() }()
-	// Tell the browser which shell started (no pump runs yet, so this
-	// write needs no lock).
-	if err := ws.Write(ctx, websocket.MessageBinary, append([]byte{termOpcodeShell}, shell...)); err != nil {
-		return err
-	}
-
 	// Record the shell that actually started, for the .cast metadata
 	// and the shell.close audit row.
 	recMeta.Shell = shell
@@ -372,8 +379,16 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 	// Begin recording AFTER the agent acknowledges the PTY open — a
 	// rejected open should not leave an empty .cast on disk. When the
 	// manager is disabled Begin returns a no-op session.
-	recSess := beginTerminalRecording(recMgr, recMeta, agentID)
+	recSess, recorded := beginTerminalRecording(recMgr, recMeta, term)
 	defer recSess.Finish(context.Background(), "") // nil-safe
+
+	// Tell the browser which shell started and whether it is recorded (no pump
+	// runs yet, so these writes need no lock).
+	for _, frame := range []string{string(termOpcodeShell) + shell, string(termOpcodeRecording) + recorded} {
+		if err := ws.Write(ctx, websocket.MessageBinary, []byte(frame)); err != nil {
+			return err
+		}
+	}
 
 	bridge := newTerminalBridge(ctx, shellCtx, ws, stream, term, caller, transfers, recSess)
 
@@ -390,24 +405,30 @@ func runV2Terminal(ctx, shellCtx context.Context, ws *websocket.Conn, term *oper
 	return bridge.run(stream)
 }
 
-// beginTerminalRecording opens a recording session for the terminal.
-// It returns nil when recording is disabled (recMgr == nil); a Begin
-// failure is logged and Begin's result is returned as is. The
+// beginTerminalRecording begins to record the terminal, and says what the
+// browser is told (termOpcodeRecording). The terminal opens in any case. The
 // *recording.Session methods are nil-safe.
-func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginInput, agentID string) *recording.Session {
+func beginTerminalRecording(recMgr *recording.Manager, recMeta recording.BeginInput, term *operations.Terminal) (*recording.Session, string) {
 	if recMgr == nil {
-		return nil
+		return nil, "off"
 	}
 	// Use a context detached from the request so the row finalisation
 	// can run after the WS has closed.
 	recSess, err := recMgr.Begin(context.Background(), recMeta)
 	if err != nil {
 		log.L.Warn("recording_begin_failed",
-			"agent_id", agentID,
+			"agent_id", term.Host.AgentID,
 			"error", err.Error(),
 		)
 	}
-	return recSess
+	term.Recorded(recSess.ID(), err)
+	switch {
+	case err != nil:
+		return nil, "failed"
+	case recSess.ID() == "":
+		return nil, "off"
+	}
+	return recSess, "on"
 }
 
 // pumpTerminalInput is the WS → stream pump: it forwards browser

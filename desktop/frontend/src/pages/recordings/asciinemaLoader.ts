@@ -13,6 +13,14 @@ interface PlayerOptions {
     fit?: "width" | "height" | "both" | "false" | false | undefined;
     terminalFontSize?: string;
     terminalLineHeight?: number;
+    /** Seconds, and a text for the mark on the time line. */
+    markers?: [number, string][];
+}
+
+export interface AsciinemaPlayer {
+    dispose?: () => void;
+    /** Seconds of the recording. */
+    getCurrentTime: () => number | undefined;
 }
 
 export interface AsciinemaPlayerAPI {
@@ -20,7 +28,7 @@ export interface AsciinemaPlayerAPI {
         src: string | { url: string } | { data: string | Response | unknown[] },
         target: HTMLElement,
         opts?: PlayerOptions,
-    ): { dispose?: () => void };
+    ): AsciinemaPlayer;
 }
 
 let loadPromise: Promise<AsciinemaPlayerAPI> | null = null;

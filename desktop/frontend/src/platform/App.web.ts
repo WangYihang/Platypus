@@ -656,6 +656,7 @@ const OP_RESIZE = 0x31; // '1'
 const OP_TRANSFER = 0x32; // '2'
 const OP_FILE_DATA = 0x33; // '3'
 const OP_SHELL = 0x34; // '4'
+const OP_RECORDING = 0x35; // '5'
 
 interface Term {
     ws: WebSocket;
@@ -716,6 +717,9 @@ export async function OpenTerminal(projectID: string, sessionHash: string, shell
                 break;
             case OP_SHELL:
                 emitEvent(`terminal:shell:${termID}`, new TextDecoder().decode(payload));
+                break;
+            case OP_RECORDING:
+                emitEvent(`terminal:recording:${termID}`, new TextDecoder().decode(payload));
                 break;
             case OP_TRANSFER:
                 emitEvent(`terminal:transfer:${termID}`, JSON.parse(new TextDecoder().decode(payload)), sendTransfer);

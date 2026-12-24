@@ -195,6 +195,21 @@ describe("<TerminalDock>", () => {
         expect(await screen.findByText("No open sessions")).toBeInTheDocument();
     });
 
+    it.each([
+        ["on", "This session is recorded, with all you type"],
+        ["off", "This session is not recorded: recording is turned off"],
+        ["failed", "This session is not recorded: the server cannot write the recording"],
+        [undefined, "This session is recorded, with all you type"], // an older server: the setting
+    ])("says whether the session is recorded: %s", async (recording, text) => {
+        renderDock();
+        open();
+        await waitFor(() => expect(events.has("terminal:recording:t1")).toBe(true));
+        expect(screen.queryByText(/This session is/)).toBeNull();
+        await started("t1", "/bin/bash");
+        if (recording) act(() => events.get("terminal:recording:t1")?.(recording));
+        expect(await screen.findByText(text)).toBeInTheDocument();
+    });
+
     it("numbers the terminals of a host and never twice the same", async () => {
         renderDock();
         open();

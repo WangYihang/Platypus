@@ -46,6 +46,8 @@ type Deps struct {
 	// Tunnels are the open tunnels of this replica. Nil disables port
 	// forwarding.
 	Tunnels *Tunnels
+	// Desktops are the open desktops of this replica. Nil disables them.
+	Desktops *Desktops
 	// HostJobs cancels an archived host's background jobs. Nil skips
 	// that step of archive_host.
 	HostJobs HostJobCanceller
@@ -94,6 +96,9 @@ type Deps struct {
 	// longer valid, or may no longer be used from ip. Nil keeps the caller
 	// as they were.
 	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
+	// KeepSignedIn counts an open terminal or desktop as a use of the sign-in
+	// of p. Nil does not.
+	KeepSignedIn func(ctx context.Context, p *authz.Principal) error
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -181,6 +186,7 @@ type Service struct {
 	cancels     TransferCanceler
 	uploads     *FileUploads
 	tunnels     *Tunnels
+	desktops    *Desktops
 	jobs        HostJobCanceller
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
@@ -209,6 +215,7 @@ type Service struct {
 	setupLimiter     Limiter
 	firstRefusal     func(kind, ip string) bool
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
+	keepSignedIn     func(context.Context, *authz.Principal) error
 
 	secondFactorRequired func(context.Context, *user.User) (bool, error)
 	accessRecheck        time.Duration
@@ -504,24 +511,30 @@ type Service struct {
 	Dispatch         *Op[DispatchRequest, DispatchResult]
 	OpenTerminal     *Op[TerminalRequest, Terminal]
 
-	OpenTunnel      *Op[OpenTunnelRequest, NewTunnel]
-	ConnectTunnel   *Op[ConnectTunnelRequest, Tunnel]
-	ListTunnels     *Op[ProjectRequest, TunnelList]
-	EndTunnel       *Op[TunnelRequest, Done]
-	GetTunnelPolicy *Op[ProjectRequest, TunnelPolicyView]
-	SetTunnelPolicy *Op[SetTunnelPolicyRequest, TunnelPolicyView]
+	OpenDesktop      *Op[DesktopRequest, Desktop]
+	GetDesktopPolicy *Op[ProjectRequest, DesktopPolicyView]
+	SetDesktopPolicy *Op[SetDesktopPolicyRequest, DesktopPolicyView]
+	OpenTunnel       *Op[OpenTunnelRequest, NewTunnel]
+	ConnectTunnel    *Op[ConnectTunnelRequest, Tunnel]
+	ListTunnels      *Op[ProjectRequest, TunnelList]
+	EndTunnel        *Op[TunnelRequest, Done]
+	GetTunnelPolicy  *Op[ProjectRequest, TunnelPolicyView]
+	SetTunnelPolicy  *Op[SetTunnelPolicyRequest, TunnelPolicyView]
 
 	GetRelayPolicy *Op[ProjectRequest, RelayPolicy]
 	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
 	SetHostRelay   *Op[SetHostRelayRequest, Done]
 
-	ListRecordings             *Op[ListRecordingsRequest, RecordingPage]
-	GetRecording               *Op[RecordingRequest, RecordingView]
-	OpenRecordingCast          *Op[RecordingRequest, RecordingCast]
-	OpenRecordingCastWithInput *Op[RecordingRequest, RecordingCastWithInput]
-	RecordingDownloadURL       *Op[RecordingRequest, RecordingURL]
-	UpdateRecording            *Op[UpdateRecordingRequest, RecordingView]
-	DeleteRecording            *Op[RecordingRequest, Done]
+	ListRecordings              *Op[ListRecordingsRequest, RecordingPage]
+	GetRecording                *Op[RecordingRequest, RecordingView]
+	OpenRecordingCast           *Op[RecordingRequest, RecordingCast]
+	OpenRecordingCastWithInput  *Op[RecordingRequest, RecordingFile]
+	OpenDesktopRecording        *Op[RecordingRequest, RecordingFile]
+	OpenDesktopRecordingPointer *Op[RecordingRequest, DesktopRecordingInput]
+	OpenDesktopRecordingInput   *Op[RecordingRequest, DesktopRecordingInput]
+	RecordingDownloadURL        *Op[RecordingRequest, RecordingURL]
+	UpdateRecording             *Op[UpdateRecordingRequest, RecordingView]
+	DeleteRecording             *Op[RecordingRequest, Done]
 
 	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
 	Bootstrap         *Op[BootstrapRequest, NewSession]
@@ -649,12 +662,12 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, desktops: d.Desktops, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
+		refresh:              d.Refresh, keepSignedIn: d.KeepSignedIn, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
@@ -715,6 +728,7 @@ func New(d Deps) *Service {
 	s.registerServerBackups()
 	s.registerRestore()
 	s.registerTerminal()
+	s.registerDesktops()
 	s.registerTunnels()
 	s.registerRelay()
 	s.registerRecordings()

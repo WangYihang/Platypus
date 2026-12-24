@@ -24,6 +24,21 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ## What is new since v2.1.0
 
+### Remote desktop
+
+- [The desktop of a host in the browser](remote-desktop.md), over VNC, for a desktop that
+  already runs there. An administrator turns it on, for the server and for each project. It was
+  not tried with macOS and Windows yet.
+- Every desktop is recorded with all input, unless recording is turned off for the server. The
+  player shows the pointer, the clicks and the keys.
+
+### Terminals
+
+- The player of [terminal recordings](terminal.md#recordings) shows the keys, for those who may see
+  what was typed.
+- A terminal says whether it is really recorded, also when the recording cannot be written.
+- An open terminal or desktop keeps you signed in, for up to 30 days after you signed in.
+
 ### Help and the API
 
 - **Help**, in the user menu, has the guides of the

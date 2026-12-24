@@ -31,6 +31,7 @@ var lastingWrites = [][2]string{
 	{"POST /api/v1/projects/p-here/pat-tokens", `{"ttl_seconds":600}`},
 	{"POST /api/v1/projects/p-here/install-artifacts", `{"server_endpoint":"localhost:443"}`},
 	{"PUT /api/v1/projects/p-here/tunnel_policy", `{"enabled":true,"targets":[]}`},
+	{"PUT /api/v1/projects/p-here/desktop_policy", `{"enabled":true,"clipboard":true,"ports":["vnc:5901"]}`},
 	{"POST /api/v1/projects/p-here/alert_channels", `{"kind":"json","name":"NEW","settings":{"url":"https://hook.example/x"}}`},
 	{"PATCH /api/v1/projects/p-here/alert_channels/CHANNEL", `{"name":"NEW 2"}`},
 	{"POST /api/v1/projects/p-here/alert_rules", `{"kind":"host_offline","name":"NEW"}`},

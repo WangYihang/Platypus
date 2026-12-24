@@ -444,6 +444,17 @@ func (r *AuthTokenRepo) TouchLastUsed(ctx context.Context, tokenID, ip, ua strin
 	return err
 }
 
+// KeepSignedIn moves the idle end of a session that is in use to idle, at most
+// once in ten minutes. It wakes none that was revoked or has ended.
+func (r *AuthTokenRepo) KeepSignedIn(ctx context.Context, tokenID string, idle, at time.Time) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE auth_tokens SET idle_expires_at = ?, last_used_at = ?
+		 WHERE token_id = ? AND kind = 'user_session' AND revoked_at IS NULL
+		   AND expires_at > ? AND idle_expires_at > ? AND idle_expires_at < ?`,
+		idle.UTC(), at.UTC(), tokenID, at.UTC(), at.UTC(), idle.Add(-10*time.Minute).UTC())
+	return err
+}
+
 // SetMCPClient records the AI client that connected with a personal
 // access token. With onlyFirst it is kept only while the token has none:
 // for a name that is a guess.

@@ -19,7 +19,7 @@ vi.mock("@/lib/api", async (orig) => ({
     getRecordingDownloadURL: vi.fn(),
 }));
 
-const rec = { id: "r1", project_id: "p1", host_id: "h1", title: "Session", status: "completed", size_bytes: 9, duration_ms: 1000, started_at: "2026-12-01T00:00:00Z" } as TerminalRecording;
+const rec = { id: "r1", project_id: "p1", host_id: "h1", kind: "terminal", title: "Session", status: "completed", size_bytes: 9, duration_ms: 1000, started_at: "2026-12-01T00:00:00Z" } as TerminalRecording;
 
 beforeEach(() => {
     vi.clearAllMocks();

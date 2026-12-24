@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { useCurrentProject } from "@/layout/ProjectShell";
 import {
     type ListRecordingsResponse,
+    type RecordingKind,
     type RecordingStatus,
     type TerminalRecording,
     deleteRecording,
@@ -36,7 +37,7 @@ import { useT } from "@/i18n";
 
 const NEWEST = { id: "started_at", desc: true };
 
-// RecordingsPage is the project's recorded terminal sessions. A recording
+// RecordingsPage is the project's recorded terminals and desktops. A recording
 // opens a still of it beneath its row, and plays in PreviewOverlay.
 export default function RecordingsPage() {
     const t = useT();
@@ -80,6 +81,7 @@ export default function RecordingsPage() {
     const query = {
         q: q.trim(),
         status: filters.status[0] as RecordingStatus | undefined,
+        kind: filters.kind[0] as RecordingKind | undefined,
         hostId: filters.host_id[0],
         sort: sort.id,
         desc: sort.desc,

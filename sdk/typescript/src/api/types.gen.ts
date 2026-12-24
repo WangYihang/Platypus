@@ -2349,6 +2349,25 @@ export interface DeniedJSON {
     permission?: string;
 }
 
+export interface DesktopPolicyRequest {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+}
+
+export interface DesktopPolicyResponse {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+    /**
+     * Recorded: a desktop that is opened now is recorded with all input. It is not
+     * if a server admin has turned recording off.
+     */
+    recorded: boolean;
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
+}
+
 export interface DirState {
     gid?: number;
     mode: number;
@@ -5853,6 +5872,7 @@ export interface RecordingView {
     host_hostname?: string;
     host_id: string;
     id: string;
+    kind: "terminal" | "desktop" | (string & {});
     project_id: string;
     rows: number;
     shell?: string;

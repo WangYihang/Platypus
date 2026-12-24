@@ -13,7 +13,7 @@ import { hostName } from "@/lib/hostName";
 import { STATUS_TONE, formatDuration } from "./format";
 import { type T } from "@/i18n";
 
-export const RECORDING_FILTERS = ["status", "host_id"] as const;
+export const RECORDING_FILTERS = ["kind", "status", "host_id"] as const;
 
 const secondary = "text-text-secondary";
 
@@ -45,6 +45,13 @@ export const recordingColumns = (t: T, {
                 {rec.title || rec.shell || t("recordings:session")}
             </span>
         ),
+    },
+    {
+        id: "kind",
+        header: t("recordings:column.kind"),
+        className: secondary,
+        cell: (rec) => t(`recordings:kind.${rec.kind}`),
+        filter: { single: true, options: (["terminal", "desktop"] as const).map((value) => ({ value, label: t(`recordings:kind.${value}`) })) },
     },
     {
         id: "status",
@@ -91,8 +98,10 @@ export const recordingColumns = (t: T, {
                         <Play /> {t("recordings:play")}
                     </Button>
                     <IconButton label={t("common:actions.rename")} icon={<Pencil />} onClick={() => onRename(rec)} />
-                    <IconButton label={t("common:actions.download")} icon={<Download />} disabled={live} onClick={() => onDownload(rec)} />
-                    {onDownloadWithInput && (
+                    {rec.kind === "terminal" && (
+                        <IconButton label={t("common:actions.download")} icon={<Download />} disabled={live} onClick={() => onDownload(rec)} />
+                    )}
+                    {rec.kind === "terminal" && onDownloadWithInput && (
                         <IconButton label={t("recordings:downloadWithInput")} icon={<Keyboard />} disabled={live} onClick={() => onDownloadWithInput(rec)} />
                     )}
                     <IconButton label={t("common:actions.delete")} icon={<Trash2 />} onClick={() => onDelete(rec)} />

@@ -59,6 +59,8 @@ type hostAccess struct {
 	timeout, unknownFor time.Duration
 	// now, if set, asks for a check before the next is due.
 	now <-chan struct{}
+	// used, if set, is told of each yes while the handle is in use.
+	used func(context.Context)
 }
 
 // newHostAccess is the access call c was just granted on its host.
@@ -67,6 +69,22 @@ func (s *Service) newHostAccess(c *Call) *hostAccess {
 	return &hostAccess{every: s.recheckEvery(), check: func(ctx context.Context) error {
 		return s.mayStillUse(ctx, &caller, action, &host)
 	}}
+}
+
+// newUsedAccess is one that counts as a use of the caller's sign-in while it is
+// watched: that of a terminal or a desktop, where somebody works.
+func (s *Service) newUsedAccess(c *Call) *hostAccess {
+	a, p := s.newHostAccess(c), c.Caller.Principal
+	if s.keepSignedIn != nil && c.Caller.Grant == nil {
+		a.used = func(ctx context.Context) {
+			ctx, cancel := context.WithTimeout(ctx, accessRecheckTimeout)
+			defer cancel()
+			if err := s.keepSignedIn(ctx, &p); err != nil && ctx.Err() == nil {
+				log.L.WarnContext(ctx, "access.keep_signed_in_failed", "error", err.Error())
+			}
+		}
+	}
+	return a
 }
 
 func (s *Service) recheckEvery() time.Duration {
@@ -142,6 +160,9 @@ func (a *hostAccess) WatchAccess(parent context.Context) (ctx context.Context, s
 				return
 			case err == nil:
 				expiry.Reset(unknownFor - time.Since(asked))
+				if a.used != nil {
+					a.used(ctx)
+				}
 			case errors.Is(err, ErrAccessEnded):
 				cancel(err)
 			case errors.As(err, &no):

@@ -36,7 +36,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `files:read` | 列出、读取、预览和下载主机上的文件，包括通过 MCP 和 [`sz`](terminal.md#用-rz-和-sz-传文件)；查看[是什么占用了磁盘空间](hosts.md#磁盘空间)；查看[容器的日志](inventory/software.md#container-logs)；查看传输列表 | | ✓ | ✓ |
 | `activity:read` | 查看项目的活动日志，[较长的命令只显示一部分](#活动日志里的命令) | ✓ | ✓ | ✓ |
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
-| `recordings:read` | 列出、播放和下载终端录像，内容是屏幕上显示过的 | ✓ | ✓ | ✓ |
+| `recordings:read` | 列出和播放终端和[远程桌面](remote-desktop.md#录像)的录像，内容是屏幕上显示过的；下载终端录像 | ✓ | ✓ | ✓ |
 | `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务、备份和[已知漏洞](inventory/software.md#已知漏洞)；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
 | `hosts:exec` | 打开终端，包括[容器里的终端](inventory/software.md#container-terminal)，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
@@ -50,7 +50,8 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
 | `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | ✓ | ✓ |
-| `recordings:read-input` | 和 `recordings:read` 一起，下载[包含输入内容](terminal.md#输入的内容)的录像，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | | ✓ |
+| `recordings:read-input` | 和 `recordings:read` 一起，查看录像里[输入的内容](terminal.md#输入的内容)，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | | ✓ |
+| `desktops:open` | 打开项目里任何主机的[远程桌面](remote-desktop.md)，并用鼠标和键盘操作；升级时，你自己创建的角色只有在拥有 Admin 的其他所有权限时才会得到它；令牌必须写明这个权限范围，[旧令牌](#旧令牌)除外 | | | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期内 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复、替换和移除主机，停止 agent | | | ✓ |
@@ -60,7 +61,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `plugins:read` | 列出主机上的插件，查看插件的日志和兼容情况 | | | ✓ |
 | `plugins:manage` | **安装**（单台主机、从文件或批量）、升级、删除、启用和停用插件；查看项目里所有的批量安装和升级（不管是谁启动的），并取消和重试；刷新插件市场的索引 | | | ✓ |
 | `inventory:policy` | 修改主机资产的策略，以及[监控哪些文件](inventory/changes.md#文件完整性)和[备份检查](inventory/health.md#备份) | | | ✓ |
-| `projects:settings` | 修改项目的设置和成员，也包括端口转发的开关和目标（所有成员都能查看）；查看和结束其他人的隧道 | | | ✓ |
+| `projects:settings` | 修改项目的设置和成员，也包括远程桌面和端口转发的开关，以及允许的端口和目标（所有成员都能查看）；查看和结束其他人的隧道 | | | ✓ |
 | `projects:secrets` | 项目的机密信息 | | | ✓ |
 | `projects:pki` | 项目 CA、已签发的证书（可吊销）、CRL | | | ✓ |
 | `projects:create` | 创建项目（服务端权限） | | | ✓ |
