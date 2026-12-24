@@ -53,7 +53,6 @@ vars:
   OSV_SCANNER_VERSION: '{{.OSV_SCANNER_VERSION | default "v2.7.1"}}'
   GOVULNCHECK: golang.org/x/vuln/cmd/govulncheck@v1.11.0
   PYTHON: '{{.PYTHON | default "python3"}}'
-  # Same version as the swaggo/swag library in go.mod.
   SWAG: '{{.SWAG | default (printf "%s github.com/swaggo/swag/cmd/swag@v1.16.6" .GO_RUN_TOOL)}}'
   # A field without omitempty is always in an answer, so it is required.
   # What a request may leave out has omitempty, and what can be null has

@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"github.com/swaggo/swag"
 )
 
 type swaggerSpec struct {
@@ -19,12 +17,8 @@ type swaggerSpec struct {
 
 func loadSpec(t *testing.T) swaggerSpec {
 	t.Helper()
-	raw, err := swag.ReadDoc()
-	if err != nil {
-		t.Fatalf("read swagger.json: %v", err)
-	}
 	var spec swaggerSpec
-	if err := json.Unmarshal([]byte(raw), &spec); err != nil {
+	if err := json.Unmarshal(SwaggerJSON, &spec); err != nil {
 		t.Fatalf("parse swagger.json: %v", err)
 	}
 	return spec

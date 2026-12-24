@@ -41,10 +41,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
-
-	// Registers the API description that the swagger UI handler in
-	// internal/api looks up by name.
-	_ "github.com/WangYihang/Platypus/docs"
 )
 
 // openPluginCatalog returns the marketplace catalog and the client that

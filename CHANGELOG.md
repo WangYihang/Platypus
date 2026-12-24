@@ -18,6 +18,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
   UI has it too, for the version of the server (#663).
 
+### Removed (v2.2.0)
+
+- (api) **The Swagger UI of the server.** `/swagger/index.html` leads to the API
+  reference under *Help*, which needs a sign-in; it has a `curl` command for each
+  route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
+  server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

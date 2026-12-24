@@ -8,7 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// ContentSecurityPolicy is the policy of every response but the swagger UI.
+// ContentSecurityPolicy is the policy of every response.
 // Only the server's own scripts run, so markup in a file name or a plugin's
 // output cannot. The web UI needs:
 //
@@ -32,17 +32,6 @@ const ContentSecurityPolicy = "default-src 'self'; " +
 	"form-action 'self'; " +
 	"frame-ancestors 'none'"
 
-// swaggerContentSecurityPolicy loosens the policy for /swagger/: the
-// generated swagger UI page starts itself with an inline script.
-const swaggerContentSecurityPolicy = "default-src 'self'; " +
-	"script-src 'self' 'unsafe-inline'; " +
-	"style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' data:; " +
-	"object-src 'none'; " +
-	"base-uri 'none'; " +
-	"form-action 'self'; " +
-	"frame-ancestors 'none'"
-
 // SecurityHeaders sets the browser hardening headers on every
 // response: the content security policy, no framing (CSP
 // frame-ancestors and X-Frame-Options for older browsers), no MIME
@@ -50,11 +39,7 @@ const swaggerContentSecurityPolicy = "default-src 'self'; " +
 func SecurityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
-		csp := ContentSecurityPolicy
-		if strings.HasPrefix(c.Request.URL.Path, "/swagger/") {
-			csp = swaggerContentSecurityPolicy
-		}
-		h.Set("Content-Security-Policy", csp)
+		h.Set("Content-Security-Policy", ContentSecurityPolicy)
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
