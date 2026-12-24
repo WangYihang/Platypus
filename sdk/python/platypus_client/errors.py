@@ -33,6 +33,7 @@ class ApiError(PlatypusError):
 
 class InvalidArgument(ApiError): code = "invalid_argument"
 class Unauthenticated(ApiError): code = "unauthenticated"
+class SessionRequired(ApiError): code = "session_required"
 class NotFound(ApiError): code = "not_found"
 class Offline(ApiError): code = "offline"
 class Canceled(ApiError): code = "canceled"
