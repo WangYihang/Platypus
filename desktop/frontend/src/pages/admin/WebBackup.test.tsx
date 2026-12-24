@@ -50,12 +50,11 @@ describe("WebBackup", () => {
         await waitFor(() => expect(container.textContent).toBe(""));
     });
 
-    it("starts a backup once both passwords are there", async () => {
+    it("starts a backup once its password is there twice", async () => {
         show(file());
         fireEvent.click(await screen.findByRole("button", { name: "Back up now" }));
         type(/^Password for the backup/, "elevenchars");
         type(/^Repeat/, "elevenchars");
-        type(/^Password of your account/, "mine");
         expect(button("Back up")).toHaveProperty("disabled", true);
         type(/^Password for the backup/, "twelve chars");
         type(/^Repeat/, "twelve char!");
@@ -70,11 +69,11 @@ describe("WebBackup", () => {
         vi.mocked(startServerBackup).mockResolvedValue(file({}));
         fireEvent.click(button("Back up"));
         await screen.findByText(/Copying the database/);
-        expect(startServerBackup).toHaveBeenLastCalledWith({ account_password: "mine", password: "twelve chars", recordings: false });
+        expect(startServerBackup).toHaveBeenLastCalledWith({ password: "twelve chars", recordings: false });
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("downloads by a link that it gets for the password", async () => {
+    it("downloads by a link", async () => {
         const opened: string[] = [];
         vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
             opened.push(this.href);
@@ -82,9 +81,6 @@ describe("WebBackup", () => {
         vi.mocked(linkServerBackup).mockResolvedValue("https://p.example/download/k");
         show(file({ state: "done" }));
         fireEvent.click(await screen.findByRole("button", { name: "Download" }));
-        type(/^Password of your account/, "mine");
-        fireEvent.submit(screen.getByRole("dialog").querySelector("form")!);
         await waitFor(() => expect(opened).toEqual(["https://p.example/download/k"]));
-        expect(linkServerBackup).toHaveBeenCalledWith("mine");
     });
 });

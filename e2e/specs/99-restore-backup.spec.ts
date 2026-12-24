@@ -5,6 +5,7 @@ import * as path from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import { confirmIdentity } from "../fixtures/auth";
 import { launch } from "../fixtures/agent";
 import { agentTrustEnv, bootstrapAdmin, getInstallTrust, issuePAT, listProjectHosts, listProjects, loginAPI, waitForBackend } from "../fixtures/api";
 import { spawnBackend } from "../fixtures/backend";
@@ -49,13 +50,12 @@ async function makeBackup(page: Page, to: string) {
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/^Password for the backup/).fill(PASSWORD);
     await dialog.getByLabel(/^Repeat the password/).fill(PASSWORD);
-    await dialog.getByLabel(/^Password of your account/).fill(ADMIN_PASSWORD);
     await dialog.getByRole("button", { name: "Back up", exact: true }).click();
+    await confirmIdentity(page);
     await expect(page.getByText(/The backup is ready/)).toBeVisible();
     await page.getByRole("button", { name: "Download" }).click();
-    await dialog.getByLabel(/^Password of your account/).fill(ADMIN_PASSWORD);
     const download = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "Download" }).click();
+    await confirmIdentity(page);
     await (await download).saveAs(to);
 }
 

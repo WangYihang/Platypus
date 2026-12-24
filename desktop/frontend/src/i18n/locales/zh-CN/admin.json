@@ -175,11 +175,8 @@
                 "recordingsHint": "录像可能很大。",
                 "submit": "开始备份"
             },
-            "downloadForm": {
-                "title": "下载备份",
-                "description": "文件里有属于这个服务端的一切。请放在安全的地方，不要和密码放在一起。",
-                "busy": "下载已经开始。"
-            }
+            "downloading": "下载已经开始。",
+            "keepSafe": "文件里有属于这个服务端的一切：请放在安全的地方，不要和密码放在一起。"
         }
     },
     "publishers": {

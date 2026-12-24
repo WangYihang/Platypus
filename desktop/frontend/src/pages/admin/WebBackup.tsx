@@ -1,5 +1,6 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactElement, useState } from "react";
+import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
@@ -9,13 +10,13 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
-import { type ServerBackupJob, deleteServerBackup, getServerBackupFile } from "@/lib/api";
+import { type ServerBackupJob, deleteServerBackup, getServerBackupFile, linkServerBackup } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { palette } from "@/layout/theme";
 import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
 
-import { DownloadBackupDialog, StartBackupDialog } from "./ServerBackupDialogs";
+import StartBackupDialog from "./StartBackupDialog";
 
 const RUNNING_POLL_MS = 1_000;
 // Another administrator may start one.
@@ -32,8 +33,19 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
         queryFn: getServerBackupFile,
         refetchInterval: (q) => (q.state.data?.job?.state === "running" ? RUNNING_POLL_MS : IDLE_POLL_MS),
     });
-    const [dialog, setDialog] = useState<"start" | "download" | "delete">();
+    const [dialog, setDialog] = useState<"start" | "delete">();
     const close = () => setDialog(undefined);
+    // The browser saves the file, shows how far it is and can go on after a break.
+    const download = useMutation({
+        mutationFn: linkServerBackup,
+        onSuccess: (link) => {
+            const a = document.createElement("a");
+            a.href = link;
+            a.download = "";
+            a.click();
+            toast.success(t("admin:backup.web.downloading"));
+        },
+    });
 
     if (!file) return <InlineError error={error} what={t("admin:backup.web.loadFailed")} onRetry={refetch} />;
     if (!file.supported) return <p className="text-sm text-text-secondary"><Trans k="admin:backup.web.postgres" parts={{ guide }} /></p>;
@@ -49,7 +61,11 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
                 <Trans k="admin:backup.web.intro" values={{ hours: file.keep_hours }} parts={{ guide }} />
             </p>
             <div className="flex flex-wrap items-center gap-2">
-                {job?.state === "done" && <Button onClick={() => setDialog("download")}>{t("admin:backup.web.download")}</Button>}
+                {job?.state === "done" && (
+                    <Button loading={download.isPending} onClick={() => download.mutate()}>
+                        {t("admin:backup.web.download")}
+                    </Button>
+                )}
                 {!running && (
                     <Button variant={job?.state === "done" ? "outline" : "default"} onClick={() => setDialog("start")}>
                         {t(job?.state === "done" ? "admin:backup.web.makeNew" : "admin:backup.web.make")}
@@ -64,6 +80,7 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
                     <span className="text-xs text-text-muted">{t("admin:backup.web.replaces", { time: madeAt })}</span>
                 )}
             </div>
+            <InlineError error={download.error} />
             {dialog === "start" && (
                 <StartBackupDialog
                     minPassword={file.min_password}
@@ -74,7 +91,6 @@ export default function WebBackup({ guide }: { guide: ReactElement }) {
                     }}
                 />
             )}
-            {dialog === "download" && <DownloadBackupDialog onClose={close} />}
             <ConfirmDialog
                 open={dialog === "delete"}
                 onOpenChange={close}
@@ -111,6 +127,7 @@ function JobState({ job }: { job: ServerBackupJob }) {
                         parts={{ time: <RelativeTime value={job.ended_at} />, expires: <RelativeTime value={job.expires_at} /> }}
                     />
                     {job.recordings && ` ${t("admin:backup.web.withRecordings")}`}
+                    {` ${t("admin:backup.web.keepSafe")}`}
                 </Alert>
             );
         case "interrupted":

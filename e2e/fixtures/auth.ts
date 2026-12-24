@@ -65,6 +65,17 @@ export async function loginAsMember(page: Page, role: "viewer" | "operator"): Pr
     await expect(page).toHaveURL(/\/projects/, { timeout: 15_000 });
 }
 
+// confirmIdentity answers the dialog that asks for the password once more.
+export async function confirmIdentity(page: Page, password = ADMIN_PASSWORD, code?: string): Promise<void> {
+    const dialog = page.getByTestId("confirm-identity");
+    await dialog.getByLabel("Password of your account").fill(password);
+    await dialog.getByRole("button", { name: "Confirm" }).click();
+    if (code) {
+        await dialog.getByLabel("Code", { exact: true }).fill(code);
+        await dialog.getByRole("button", { name: "Confirm" }).click();
+    }
+}
+
 // openBaselineHost navigates to the baseline agent's host page.
 //
 // Prefer this over clicking `tbody tr` .first() in the fleet table:

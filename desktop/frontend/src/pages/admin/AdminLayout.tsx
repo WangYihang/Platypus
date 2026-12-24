@@ -1,3 +1,4 @@
+import ConfirmIdentity from "@/components/ConfirmIdentity";
 import GatedOutlet from "@/layout/GatedOutlet";
 import SubNav from "@/layout/SubNav";
 
@@ -12,6 +13,7 @@ export default function AdminLayout() {
             <div className="min-h-0 flex-1 overflow-auto">
                 <GatedOutlet />
             </div>
+            <ConfirmIdentity />
         </div>
     );
 }

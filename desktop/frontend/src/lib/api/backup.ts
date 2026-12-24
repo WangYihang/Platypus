@@ -1,7 +1,6 @@
-import { t } from "@/i18n";
-
 import { ApiError } from "../apiError";
-import { authFetch, authJSON, getSession, refusedCredential } from "../auth";
+import { authFetch, authJSON, getSession } from "../auth";
+import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
 // When the server was last backed up, and whether that is too long ago.
@@ -25,18 +24,16 @@ export async function getServerBackupFile(): Promise<ServerBackupFile | null> {
     });
 }
 
-/** post sends the password of the account along; a wrong one is an InvalidCredentialsError. */
-async function post<T>(path: string, body: object): Promise<T> {
-    return authJSON<T>(path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-    }).catch(refusedCredential(403, t("common:errors.wrongCurrentPassword")));
-}
+const post = <T>(path: string, body: object) =>
+    withProof((proof) =>
+        authJSON<T>(path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...body, ...proof }),
+        }),
+    );
 
-export async function startServerBackup(body: api.StartBackupRequest): Promise<ServerBackupFile> {
-    return post<ServerBackupFile>(FILE, body);
-}
+export const startServerBackup = (body: { password: string; recordings: boolean }) => post<ServerBackupFile>(FILE, body);
 
 /** Stops it while it runs. */
 export async function deleteServerBackup(): Promise<void> {
@@ -44,7 +41,7 @@ export async function deleteServerBackup(): Promise<void> {
 }
 
 /** The address of the file. It works for a few minutes, or as long as it is used. */
-export async function linkServerBackup(accountPassword: string): Promise<string> {
-    const { path } = await post<api.BackupLinkJSON>(`${FILE}/link`, { account_password: accountPassword });
+export async function linkServerBackup(): Promise<string> {
+    const { path } = await post<api.BackupLinkJSON>(`${FILE}/link`, {});
     return (getSession()?.serverURL ?? "") + path;
 }

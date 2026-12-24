@@ -176,11 +176,8 @@
                 "recordingsHint": "They can be large.",
                 "submit": "Back up"
             },
-            "downloadForm": {
-                "title": "Download the backup",
-                "description": "The file has everything that belongs to this server. Keep it in a safe place, and not beside its password.",
-                "busy": "The download has started."
-            }
+            "downloading": "The download has started.",
+            "keepSafe": "Keep the file in a safe place, and not beside its password: it has everything that belongs to this server."
         }
     },
     "publishers": {

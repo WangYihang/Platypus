@@ -1,4 +1,5 @@
 import { authFetch, authJSON } from "../auth";
+import { withProof } from "../proof";
 import type * as api from "./schema.gen";
 
 // The second factor at sign-in: the user's own, and what administrators do
@@ -35,7 +36,7 @@ export async function turnOffSecondFactor(code: string): Promise<void> {
 
 /** For somebody who lost the phone and the recovery codes. */
 export async function removeSecondFactorOf(userID: string): Promise<void> {
-    await authFetch(`/api/v1/users/${userID}/second-factor`, { method: "DELETE" });
+    await withProof((proof) => authFetch(`/api/v1/users/${userID}/second-factor/remove`, json("POST", proof ?? {})));
 }
 
 /** How many users have none. */

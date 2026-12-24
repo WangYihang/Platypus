@@ -13,8 +13,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
-	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -132,7 +132,7 @@ func TestChangingUsersChecksProjectRoles(t *testing.T) {
 		)
 		e.check(t, cases)
 		for _, caller := range callers {
-			if h := e.passwordHash(t, "u-lead-"+caller); h != "x" {
+			if h := e.passwordHash(t, "u-lead-"+caller); h != storagetest.PasswordHash() {
 				t.Fatalf("%s: a refused change was written", caller)
 			}
 		}

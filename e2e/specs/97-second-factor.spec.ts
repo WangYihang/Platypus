@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { postJSON } from "../fixtures/api";
-import { fillLogin } from "../fixtures/auth";
+import { confirmIdentity, fillLogin, loginAsAdmin } from "../fixtures/auth";
 import { ADMIN_PASSWORD, backendURL, baseURL } from "../fixtures/env";
 import { expect, test } from "../fixtures/test";
 import { appCode } from "../fixtures/totp";
@@ -11,6 +11,23 @@ import { appCode } from "../fixtures/totp";
 async function newUser(role: string): Promise<string> {
     const username = `factor-${role}-${Date.now().toString(36)}`;
     await postJSON(`${backendURL}/api/v1/users`, { username, password: ADMIN_PASSWORD, role }, process.env.PLATYPUS_E2E_ADMIN_TOKEN!);
+    return username;
+}
+
+/** A new administrator, whom no token may make. */
+async function newAdmin(page: Page): Promise<string> {
+    const username = `factor-admin-${Date.now().toString(36)}`;
+    await loginAsAdmin(page);
+    await page.goto(`${baseURL}/admin/users`);
+    await page.getByRole("button", { name: "New user" }).click();
+    await page.getByLabel("Username", { exact: true }).fill(username);
+    await page.getByLabel("Initial password").fill(ADMIN_PASSWORD);
+    await page.getByRole("combobox", { name: "Global role" }).click();
+    await page.getByRole("option", { name: "Admin", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await confirmIdentity(page);
+    await expect(page.getByText(`Created ${username}`)).toBeVisible();
+    await signOut(page);
     return username;
 }
 
@@ -66,7 +83,7 @@ test("sign in with a code of the app, then with a recovery code", async ({ page 
 });
 
 test("requiring it leads others to the setup, and an administrator helps after a lost phone", async ({ page }) => {
-    const [admin, viewer] = [await newUser("admin"), await newUser("viewer")];
+    const [admin, viewer] = [await newAdmin(page), await newUser("viewer")];
     const setting = page.getByTestId("setting-auth.require_second_factor");
     const require = async (who: string) => {
         await setting.getByRole("combobox").click();
@@ -111,6 +128,12 @@ test("requiring it leads others to the setup, and an administrator helps after a
     await expect(page.getByText(`First make sure that it is really ${viewer} who asks`)).toBeVisible();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(row).toBeHidden();
+    // To make another administrator takes the password and a code.
+    await page.goto(`${baseURL}/admin/users`);
+    await page.getByRole("combobox", { name: `Role of ${viewer}` }).click();
+    await page.getByRole("option", { name: "Admin", exact: true }).click();
+    await confirmIdentity(page, ADMIN_PASSWORD, codes[1]);
+    await expect(page.getByText(`Updated ${viewer} role`)).toBeVisible();
     // One's own takes a code.
     await expect(page.getByRole("row").filter({ hasText: admin }).getByRole("button", { name: "Remove second factor" })).toHaveCount(0);
 
