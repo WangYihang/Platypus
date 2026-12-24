@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "a511715cd1793b7b",
   "docs/zh/quickstart.md": "44d6644f6e9b111a",
-  "website/data/changelog.yaml#zh": "50ce48aa9bf018a5",
+  "website/data/changelog.yaml#zh": "46eb0bce6949da57",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -132,16 +132,16 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "14867f3bc3ca3bd9",
-    "date": "2026-12-23"
+    "hash": "2617d97c0d1d66a9",
+    "date": "2026-12-24"
   },
   "docs/zh/alert-webhook.md": {
-    "hash": "d132cb2898b57a99",
-    "date": "2026-12-23"
+    "hash": "1b848e920b3aaae0",
+    "date": "2026-12-24"
   },
   "docs/zh/alerts.md": {
-    "hash": "0db352f2b4a84a45",
-    "date": "2026-12-23"
+    "hash": "7947fa93e436651d",
+    "date": "2026-12-24"
   },
   "docs/zh/api.md": {
     "hash": "7c5e4606f2b86642",
@@ -156,20 +156,20 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "9de0879c468702cb",
-    "date": "2026-12-23"
+    "hash": "8baf67b7dba0b7c8",
+    "date": "2026-12-24"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "4869eb31084b5ac2",
-    "date": "2026-12-23"
+    "hash": "597438d4120d807c",
+    "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
     "hash": "3ab976047e1decef",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "167e1629db03e04b",
-    "date": "2026-12-23"
+    "hash": "b10c1d9dcd3c5835",
+    "date": "2026-12-24"
   },
   "docs/zh/host-report.md": {
     "hash": "50eae2c8f716cd33",
@@ -180,8 +180,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/hosts.md": {
-    "hash": "76beb73f649ed455",
-    "date": "2026-12-23"
+    "hash": "01c7e74040a9811b",
+    "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
     "hash": "7f1ec2de5bfad75e",
@@ -232,8 +232,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "92ee84d5664ffbfe",
-    "date": "2026-12-23"
+    "hash": "08d901320ba0eece",
+    "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
     "hash": "1e8efb06d8e9b2e2",
@@ -256,11 +256,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/upgrading.md": {
-    "hash": "5f9e716f348f5fa3",
+    "hash": "6ca6463976016cbf",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "597175360164edd4",
+    "hash": "fa5826ed3f493deb",
     "date": "2026-12-24"
   }
 }

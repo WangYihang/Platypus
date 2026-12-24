@@ -137,10 +137,18 @@
 | `enrollment_token.created` | 有人创建注册令牌或安装命令 |
 | `inspection.ended` | [巡检](inspections.md)的一次运行完成或被放弃。可以在巡检里设置：没有新的失败就不通知 |
 
-- 消息里写明是谁做的，但没有命令、输出、令牌或 IP 地址。含有 `@` 的用户名会省略，因为它可能是邮箱地址。
+- 消息里写明是谁做的，但没有命令、输出、令牌；除非你[打开了附带主机信息](#附带主机信息)，也没有 IP 地址。含有 `@` 的用户名会省略，因为它可能是邮箱地址。
 - 被拒绝或失败的操作只记在活动日志里。个人访问令牌也是这样，因为它们不属于任何项目。
 - 一次给很多主机安装插件，算作一个 `bulk_task.ended`。
 - 选择事件还需要 `activity:read` 权限；`enrollment_token.created` 需要 `hosts:enroll`，`inspection.ended` 需要 `inventory:read`。
+
+### 附带主机信息
+
+消息里只有主机的 id、名称和 URL。在 *Webhook（JSON）* 渠道里打开*附带主机信息*后，还会发送它的 IP 地址、MAC 地址、标签、操作系统、硬件和
+agent 版本，时机是主机上线、离线、等待批准或被批准。这样其他系统就能自动登记新主机：[怎么设置](alert-webhook.md#设置)、
+[全部字段](alert-webhook.md#主机信息)。
+
+这个选项默认关闭。打开它还需要 `hosts:read` 权限。
 
 ### 种类
 
@@ -154,7 +162,7 @@
 | Discord | 频道的 webhook URL |
 | ntfy、Gotify、Bark | [手机推送](#手机推送) |
 | [邮件](#邮件) | 最多 10 个收件人；邮件服务器由运维人员设置 |
-| JSON | 你自己的服务：[使用 webhook](alert-webhook.md)，以及[消息的格式](alert-webhook.md#消息的格式) |
+| Webhook（JSON） | 你自己的服务的 URL：[使用 webhook](alert-webhook.md)，以及[消息的格式](alert-webhook.md#消息的格式) |
 
 URL、令牌和密钥等设置加密保存，谁也不能再读出来。
 
@@ -246,7 +254,7 @@ PLATYPUS_ALERT_CHANNEL_PROXY=slack=http://user:password@proxy.example.com:3128
 | `--allow-internal-address` 里的主机名，例如 `chat.example.com`，不能用通配符 | 通过代理 |
 | `--allow-internal-address` 里的地址 | 直接连接 |
 
-所以，**互联网上的 JSON 接收方要写进 `--allow-internal-address`**，否则会被拒绝。代理出故障时，服务端会稍后重试，从不直接发送。
+所以，**互联网上的 webhook 接收方要写进 `--allow-internal-address`**，否则会被拒绝。代理出故障时，服务端会稍后重试，从不直接发送。
 没有设置代理时，这里的主机名不起作用，请改填地址。
 
 **如果代理会解开 TLS，而服务端又信任它的证书颁发机构，它就能看到消息内容和 URL 里的机密信息。**

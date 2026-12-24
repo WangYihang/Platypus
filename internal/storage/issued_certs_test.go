@@ -167,6 +167,65 @@ func TestIssuedCerts_RevokeKey(t *testing.T) {
 	}
 }
 
+// A replica whose clock is ahead issued the certificate: the host is removed all
+// the same, and the certificate is revoked at its issued_at.
+func TestHostRepo_Remove_CertificateIssuedLater(t *testing.T) {
+	f := newIssuedCertFixture(t)
+	h := mustUpsertHost(t, f.db, &storage.HostIdentity{ProjectID: f.proj.ID, AgentID: "agent-a", MachineID: "m1", Hostname: "h1"})
+	f.insert(t, 1, "agent-a", "key-a")
+	if err := f.db.Hosts().Remove(f.ctx, h.ID, f.admin.ID, "", time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.db.IssuedCerts().Get(f.ctx, f.proj.ID, 1)
+	if err != nil || c.RevokedAt == nil || !c.RevokedAt.Equal(c.IssuedAt) {
+		t.Fatalf("certificate %+v, %v", c, err)
+	}
+}
+
+// The agent renews its certificate while its host is removed: the new one is
+// revoked too.
+func TestHostRepo_Remove_DuringARenewal(t *testing.T) {
+	if !storage.OnPostgres() {
+		t.Skip("SQLite has one writer at a time")
+	}
+	f := newIssuedCertFixture(t)
+	h := mustUpsertHost(t, f.db, &storage.HostIdentity{ProjectID: f.proj.ID, AgentID: "agent-a", MachineID: "m1", Hostname: "h1"})
+	f.insert(t, 1, "agent-a", "key-a")
+	tx, err := f.db.BeginTx(f.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	now := time.Now().UTC()
+	if err := errors.Join(f.db.IssuedCerts().LockActiveTx(f.ctx, tx, f.proj.ID, 1, "agent-a"),
+		f.db.IssuedCerts().InsertTx(f.ctx, tx, &storage.IssuedCert{
+			Serial: 2, ProjectID: f.proj.ID, AgentID: "agent-a", CertPEM: "c", PubKeyPEM: "key-a",
+			IssuedAt: now, NotBefore: now, NotAfter: now.Add(time.Hour), IssuedReason: "rotation",
+		})); err != nil {
+		t.Fatal(err)
+	}
+	removed := make(chan error, 1)
+	go func() { removed <- f.db.Hosts().Remove(f.ctx, h.ID, f.admin.ID, "", time.Now()) }()
+	for waiting := 0; waiting == 0; time.Sleep(5 * time.Millisecond) {
+		select {
+		case err := <-removed:
+			t.Fatalf("did not wait for the renewal: %v", err)
+		default:
+		}
+		if err := f.db.QueryRowContext(f.ctx, `
+			SELECT COUNT(*) FROM pg_stat_activity
+			 WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(tx.Commit(), <-removed); err != nil {
+		t.Fatal(err)
+	}
+	if !f.revoked(t, 1) || !f.revoked(t, 2) {
+		t.Errorf("revoked: %v, the renewed one: %v", f.revoked(t, 1), f.revoked(t, 2))
+	}
+}
+
 // A row without a recorded key revokes alone.
 func TestIssuedCerts_RevokeKey_NoKey(t *testing.T) {
 	f := newIssuedCertFixture(t)

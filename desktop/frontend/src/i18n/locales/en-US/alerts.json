@@ -88,7 +88,14 @@
         "ntfy": "ntfy (phone push)",
         "gotify": "Gotify (phone push)",
         "bark": "Bark (iPhone push)",
-        "json": "JSON"
+        "json": "Webhook (JSON)"
+    },
+    "example": {
+        "title": "Example of a message",
+        "about": "Message about",
+        "alerts": "An alert opens",
+        "host_events": "A host goes online",
+        "more": "A test has <code>\"event\": \"test\"</code> and no alerts, hosts or events. The <guide>guide</guide> has all fields, how to check the signature, and a program that receives messages."
     },
     "setting": {
         "url": "URL",
@@ -100,7 +107,8 @@
         "topic": "Topic",
         "accessToken": "Access token",
         "applicationToken": "Application token",
-        "deviceKey": "Device key"
+        "deviceKey": "Device key",
+        "hostDetails": "Include details of the host"
     },
     "hint": {
         "stored": "It is stored encrypted and not shown again.",
@@ -119,7 +127,8 @@
         "gotifyUrl": "The Gotify server. It is stored encrypted; later only its host is shown.",
         "barkUrl": "The Bark server of the app. It is stored encrypted; later only its host is shown.",
         "jsonUrl": "Gets a POST with JSON. It is stored encrypted; later only its host is shown.",
-        "jsonKey": "Optional. Lets the receiver check that a message is from this server."
+        "jsonKey": "Optional. Lets the receiver check that a message is from this server.",
+        "hostDetails": "Sends the IP addresses, MAC address, tags, operating system, hardware and agent version of a host that goes online or offline, waits for approval or is approved."
     },
     "help": {
         "telegramBot": "Send /newbot to @BotFather in Telegram. It answers with the token of the new bot.",
@@ -155,7 +164,7 @@
     },
     "channel": {
         "saved": "Channel saved",
-        "added": "Channel added. Choose it in the rules that should send alerts to it",
+        "added": "Channel added. Send it a test, and choose it in the rules that should send alerts to it",
         "edit": "Edit channel",
         "add": "Add channel",
         "trust": "Messages name hosts, accounts, IP addresses and key fingerprints. The receiver should be one you trust with these.",
@@ -209,7 +218,7 @@
     "test": {
         "do": "Send test",
         "doFor": "Send test to {{name}}",
-        "arrived": "“{{name}}” took the test message",
+        "arrived": "“{{name}}” took the test message. It has no alerts or hosts",
         "notArrived": "The test message did not arrive: {{error}}",
         "notSent": "Could not send a test message: {{error}}"
     },

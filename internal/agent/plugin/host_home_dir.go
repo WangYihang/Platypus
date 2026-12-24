@@ -23,10 +23,10 @@ type homeDirJSON struct {
 	Home string `json:"home"`
 }
 
-// pluginHomeDir resolves the agent user's home directory. Shared by
+// HomeDir resolves the agent user's home directory. Shared by
 // host_home_dir and the fs.write `~/` allowlist expansion so both
 // always agree on the target directory.
-func pluginHomeDir() (string, error) {
+func HomeDir() (string, error) {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		return filepath.Clean(home), nil
 	}
@@ -45,7 +45,7 @@ func (pctx *pluginCtx) hostHomeDir(_ context.Context, p *extism.CurrentPlugin, s
 		returnEnvelope(p, stack, denied("sysinfo"))
 		return
 	}
-	home, err := pluginHomeDir()
+	home, err := HomeDir()
 	if err != nil {
 		returnEnvelope(p, stack, failed("home_dir: "+err.Error()))
 		return

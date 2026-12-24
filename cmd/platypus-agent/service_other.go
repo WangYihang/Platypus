@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"io"
 
 	"github.com/WangYihang/Platypus/pkg/options"
 )
@@ -13,3 +14,8 @@ func manageService(*options.Options) error {
 }
 
 func runAsService(*options.Options) bool { return false }
+
+func isServiceProgram(string) bool { return false }
+
+// closeLogs is for Windows: elsewhere an open file can be deleted.
+func closeLogs(io.Writer) {}

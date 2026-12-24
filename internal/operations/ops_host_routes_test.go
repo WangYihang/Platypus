@@ -27,6 +27,7 @@ var hostOps = []string{
 	"get_control_proof", "topology", "link_traffic", "host_metrics", "upgrade_summary",
 	"rotate_control_proof", "bulk_exec", "bulk_sysinfo", "bulk_plugin_call",
 	"approve_host", "reject_host", "archive_host", "restore_host", "replace_host",
+	"stop_agent", "remove_host",
 	"upgrade_agent", "start_upgrade_batch", "get_upgrade_batch",
 }
 
@@ -77,6 +78,10 @@ func (f *fixture) callHostOp(name string, c *Caller, h *storage.Host) error {
 		_, err = f.svc.ArchiveHost.Do(ctx, c, decision)
 	case "restore_host":
 		_, err = f.svc.RestoreHost.Do(ctx, c, decision)
+	case "stop_agent":
+		_, err = f.svc.StopAgent.Do(ctx, c, decision)
+	case "remove_host":
+		_, err = f.svc.RemoveHost.Do(ctx, c, decision)
 	case "replace_host":
 		// Not conflicting: authorized callers get a conflict error.
 		_, err = f.svc.ReplaceHost.Do(ctx, c, &ReplaceHostRequest{HostTarget: byID, ReplaceHostID: f.hostA.ID})
@@ -178,6 +183,9 @@ func TestHostOperationsCrossProject(t *testing.T) {
 		if _, err := op.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound || err.Error() != "host not found" {
 			t.Errorf("%s host of B under A: %v, want host not found", name, err)
 		}
+	}
+	if _, err := f.svc.RemoveHost.Do(ctx, admin, &HostDecisionRequest{HostTarget: foreign}); KindOf(err) != apierror.CodeNotFound {
+		t.Errorf("remove host of B under A: %v, want not found", err)
 	}
 	if _, err := f.svc.ReplaceHost.Do(ctx, admin, &ReplaceHostRequest{HostTarget: foreign, ReplaceHostID: f.hostA.ID}); KindOf(err) != apierror.CodeNotFound {
 		t.Errorf("replace with a host of B under A: %v, want not found", err)
@@ -385,6 +393,27 @@ func TestListProcesses_TotalIsMoreOnlyWhenCut(t *testing.T) {
 		if got.TotalCount != tc.total || got.Raw.TotalCount != tc.total || got.Truncated != cut {
 			t.Errorf("%s: total %d (raw %d), truncated %v; want %d, %v",
 				tc.name, got.TotalCount, got.Raw.TotalCount, got.Truncated, tc.total, cut)
+		}
+	}
+}
+
+// A process list that failed is an error with what the agent said, not a host
+// without processes. The plugin does not say that it lacks a permission.
+func TestListProcessesFailedOnTheHost(t *testing.T) {
+	f := newFixture(t)
+	for _, tc := range []struct {
+		said, want string
+		kind       apierror.Code
+	}{
+		{"plugin_not_installed: com.platypus.sys-procs", "plugin_not_installed: com.platypus.sys-procs", apierror.CodePluginNotInstalled},
+		{"", "the host listed no processes; its process list plugin may lack a permission", apierror.CodeUpstream},
+	} {
+		f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ProcessList{ProcessList: &v2pb.ProcessListResponse{Error: tc.said}}}
+		}, f.hostA.AgentID)})
+		got, err := f.svc.ListProcesses.Do(context.Background(), f.callers["viewer"], &ListProcessesRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+		if KindOf(err) != tc.kind || err.Error() != tc.want {
+			t.Errorf("%+v, %v; want %q", got, err, tc.want)
 		}
 	}
 }

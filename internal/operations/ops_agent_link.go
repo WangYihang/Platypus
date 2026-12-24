@@ -196,8 +196,17 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	}
 	agentID, projectID := l.agent.AgentID, l.agent.ProjectID
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
+	if !collect(func() { l.reconcile(sess, host, fn) }) {
+		return
+	}
+	// On Linux only the sys-info plugin knows the machine id, and a new host
+	// has the plugin only now.
+	if host == nil || host.MachineID == "" {
+		if !l.s.refreshing.take(ctx, func() { host = l.refreshHost() }) || !l.admitted(sess, host) {
+			return
+		}
+	}
 	if collect(func() {
-		l.reconcile(sess, host, fn)
 		hooks := NewHostHooks(l.s.db, l.s.links)
 		hooks.WriteControlProof(agentID, projectID)
 		hooks.InstallCronReboot(agentID, projectID)

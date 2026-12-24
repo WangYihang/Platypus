@@ -100,6 +100,7 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		CsrPem:          csrPEM,
 		Hostname:        opts.Hostname,
 		MachineId:       opts.MachineID,
+		TokenMachineId:  MachineID(),
 		BuildVersion:    opts.BuildVersion,
 		BuildCommit:     opts.BuildCommit,
 		BuildDate:       opts.BuildDate,

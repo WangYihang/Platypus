@@ -36,7 +36,7 @@ func adminSettingsTestSetup(t *testing.T) (*gin.Engine, *storage.DB, *settings.R
 }
 
 func TestAdminSettings_ListReturnsAllDescriptors(t *testing.T) {
-	r, db, _ := adminSettingsTestSetup(t)
+	r, db, reg := adminSettingsTestSetup(t)
 	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
 	tok := mintBearerForUserID(t, db, admin.ID, user.RoleAdmin)
 
@@ -50,8 +50,17 @@ func TestAdminSettings_ListReturnsAllDescriptors(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if len(body.Settings) != 40 {
-		t.Fatalf("len=%d want=40 body=%s", len(body.Settings), w.Body.String())
+	all, err := reg.DescribeAll(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) == 0 || len(body.Settings) != len(all) {
+		t.Fatalf("%d settings listed, %d registered", len(body.Settings), len(all))
+	}
+	for i, d := range all {
+		if body.Settings[i].Key != d.Key {
+			t.Errorf("setting %d is %s, want %s", i, body.Settings[i].Key, d.Key)
+		}
 	}
 }
 

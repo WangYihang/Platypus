@@ -747,7 +747,7 @@ func (pctx *pluginCtx) fsReadAllowed(resolved string) bool {
 // directory cannot widen the allowlist.
 func (pctx *pluginCtx) fsReadAllowedEntry(resolved, allowed string) bool {
 	if pluginbundle.IsHomeRelativePath(allowed) || allowed == "~" {
-		home, err := pluginHomeDir()
+		home, err := HomeDir()
 		if err != nil {
 			return false
 		}

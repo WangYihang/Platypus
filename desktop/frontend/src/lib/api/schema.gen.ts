@@ -118,6 +118,23 @@ export interface Address {
     last_seen_unix: number;
 }
 
+export interface AgentLeftover {
+    message?: string;
+    path: string;
+    /**
+     * Reason: not_ours, the agent did not make it; program, the agent's
+     * program, which somebody else put there; restart, Windows deletes it at
+     * its next restart; failed, with why in message.
+     */
+    reason: "not_ours" | "program" | "restart" | "failed";
+}
+
+export interface AgentSupervisor {
+    kind: "container" | "systemd" | "systemd_user" | "launchd";
+    /** Name is the unit or job, if it is known. */
+    name?: string;
+}
+
 export interface AgentSupport {
     /**
      * Protocol features that are not host functions, e.g.
@@ -162,7 +179,9 @@ export interface AlertChannelCreateRequest {
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
-     * and the bot's signing secret. telegram has bot_token, chat_id and
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. In a
      * change "" removes one, and those that are absent stay.
@@ -206,7 +225,9 @@ export interface AlertChannelFields {
     /**
      * Settings depend on the kind. All but telegram and email have url;
      * json, feishu and dingtalk may have signing_key: the key of the HMAC,
-     * and the bot's signing secret. telegram has bot_token, chat_id and
+     * and the bot's signing secret. json may have host_details, "true" for
+     * messages with the addresses, tags and system of their hosts, which also
+     * needs hosts:read. telegram has bot_token, chat_id and
      * optionally topic_id, ntfy topic and optionally token, gotify token,
      * bark device_key, and email recipients, separated by commas. In a
      * change "" removes one, and those that are absent stay.
@@ -3862,6 +3883,12 @@ export interface InventoryKindStatus {
     last_success_unix: number;
     last_trigger?: "connect" | "manual" | "schedule" | "alert";
     /**
+     * MissingPermissions are the capabilities that the plugin asks for and
+     * was not granted on this host. It reads nothing there and does not
+     * always say so, so what was collected is not complete.
+     */
+    missing_permissions?: string[];
+    /**
      * NextRunUnix is when the scheduler next collects this kind while
      * the host stays online; 0 when it is not scheduled (scheduling
      * off, kind off by policy, collector held back, no backup check applies).
@@ -5107,6 +5134,19 @@ export interface Remote {
     url: string;
 }
 
+export interface RemovedHost {
+    /**
+     * Agent: removed, it deleted its files; offline, too_old and no_answer:
+     * its files may still be on the host, but the server refuses it.
+     */
+    agent: "removed" | "offline" | "too_old" | "no_answer";
+    /** Left is what it did not delete, LeftMore how much there is besides. */
+    left: AgentLeftover[];
+    left_more?: number;
+    /** Supervisor still has to be told not to start the agent. */
+    supervisor?: AgentSupervisor;
+}
+
 export interface ReplaceHostRequest {
     reason?: string;
     replace_host_id: string;
@@ -5929,11 +5969,25 @@ export interface StartUpgradeBatchRequest {
     target_version?: string;
 }
 
+export interface StoppedAgent {
+    run_as?: string;
+    /** StartCommand is run on the host, by the user RunAs. */
+    start_command: string;
+}
+
 export interface StorageHostRef {
     alias: string;
     hostname: string;
     id: string;
     last_seen_at: string;
+}
+
+export interface SupervisedJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    supervisor: AgentSupervisor;
 }
 
 export interface SysInfoResponse {

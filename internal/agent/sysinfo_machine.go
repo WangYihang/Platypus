@@ -33,7 +33,7 @@ func collectMachineSnapshot(info *hostinfo.InfoStat) machineSnapshot {
 	s := machineSnapshot{}
 	readChassisInto(&s)
 
-	runtimeName, isContainer := detectContainer("/")
+	runtimeName, isContainer := DetectContainer("/")
 	virtRaw := ""
 	if info != nil {
 		virtRaw = strings.ToLower(info.VirtualizationSystem)
@@ -58,9 +58,9 @@ func collectMachineSnapshot(info *hostinfo.InfoStat) machineSnapshot {
 	return s
 }
 
-// detectContainer returns the container runtime by the marks that it leaves on
+// DetectContainer returns the container runtime by the marks that it leaves on
 // Linux; elsewhere always false. root is "/" except in tests.
-func detectContainer(root string) (string, bool) {
+func DetectContainer(root string) (string, bool) {
 	if runtime.GOOS != "linux" {
 		return "", false
 	}

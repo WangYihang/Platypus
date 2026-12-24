@@ -87,9 +87,13 @@ type EnrollRequest struct {
 	BiosVersion   string `protobuf:"bytes,45,opt,name=bios_version,json=biosVersion,proto3" json:"bios_version,omitempty"`
 	// Plugin-runtime support advertisement (#406); same value the agent
 	// later returns on every SysInfo refresh. Absent = legacy agent.
-	AgentSupport  *AgentSupport `protobuf:"bytes,50,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AgentSupport *AgentSupport `protobuf:"bytes,50,opt,name=agent_support,json=agentSupport,proto3" json:"agent_support,omitempty"`
+	// The machine id, only for a token that is restricted to one machine.
+	// Agents leave machine_id empty: a server marks a host that reports the
+	// one of another host as a conflict, and clones would wait for approval.
+	TokenMachineId string `protobuf:"bytes,51,opt,name=token_machine_id,json=tokenMachineId,proto3" json:"token_machine_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *EnrollRequest) Reset() {
@@ -325,6 +329,13 @@ func (x *EnrollRequest) GetAgentSupport() *AgentSupport {
 	return nil
 }
 
+func (x *EnrollRequest) GetTokenMachineId() string {
+	if x != nil {
+		return x.TokenMachineId
+	}
+	return ""
+}
+
 type EnrollResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// PEM-encoded agent leaf certificate, signed by the project CA.
@@ -414,7 +425,7 @@ var File_enroll_proto protoreflect.FileDescriptor
 
 const file_enroll_proto_rawDesc = "" +
 	"\n" +
-	"\fenroll.proto\x12\vplatypus.v2\x1a\x0esys_info.proto\"\xce\a\n" +
+	"\fenroll.proto\x12\vplatypus.v2\x1a\x0esys_info.proto\"\xf8\a\n" +
 	"\rEnrollRequest\x12\x10\n" +
 	"\x03pat\x18\x01 \x01(\tR\x03pat\x12\x17\n" +
 	"\acsr_pem\x18\x02 \x01(\fR\x06csrPem\x12\x1a\n" +
@@ -449,7 +460,8 @@ const file_enroll_proto_rawDesc = "" +
 	"\vbios_vendor\x18, \x01(\tR\n" +
 	"biosVendor\x12!\n" +
 	"\fbios_version\x18- \x01(\tR\vbiosVersion\x12>\n" +
-	"\ragent_support\x182 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\"\xa8\x01\n" +
+	"\ragent_support\x182 \x01(\v2\x19.platypus.v2.AgentSupportR\fagentSupport\x12(\n" +
+	"\x10token_machine_id\x183 \x01(\tR\x0etokenMachineId\"\xa8\x01\n" +
 	"\x0eEnrollResponse\x12\x19\n" +
 	"\bcert_pem\x18\x01 \x01(\fR\acertPem\x12\x15\n" +
 	"\x06ca_pem\x18\x02 \x01(\fR\x05caPem\x12\x19\n" +

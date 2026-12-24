@@ -314,6 +314,25 @@ func identityTaken(ctx context.Context, tx *sql.Tx, column, projectID, value, id
 	return n > 0, err
 }
 
+// claimIdentity is identityTaken for host, which takes the value from an archived
+// host whose agent has no valid certificate left (Remove): that one cannot come
+// back. While host is in conflict the other keeps it, as host may replace it.
+func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *Host) (taken bool, err error) {
+	if host.ConflictHostID == "" {
+		// Both at once: it has them from the same agent.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE hosts
+			   SET machine_id = NULL, fingerprint_fallback = 1, fingerprint = 'fp-removed-' || id
+			 WHERE project_id = ? AND ? IN (machine_id, fingerprint) AND id <> ? AND archived_at IS NOT NULL
+			   AND NOT EXISTS (SELECT 1 FROM issued_certs c
+			        WHERE c.project_id = hosts.project_id AND c.agent_id = hosts.agent_id AND c.revoked_at IS NULL)`,
+			host.ProjectID, value, host.ID); err != nil {
+			return false, err
+		}
+	}
+	return identityTaken(ctx, tx, column, host.ProjectID, value, host.ID)
+}
+
 // updateOwnHost merges ident into existing, the row of the same agent.
 func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostIdentity) (*Host, error) {
 	// For optional rich fields we take the new value when non-zero but
@@ -325,7 +344,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 	merged.OS = coalesceString(ident.OS, existing.OS)
 	merged.LastSeenAt = ident.SeenAt.UTC()
 	if ident.MachineID != "" && ident.MachineID != existing.MachineID {
-		taken, err := identityTaken(ctx, tx, "machine_id", existing.ProjectID, ident.MachineID, existing.ID)
+		taken, err := claimIdentity(ctx, tx, "machine_id", ident.MachineID, existing)
 		if err != nil {
 			return nil, err
 		}
@@ -334,7 +353,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		}
 	}
 	if ident.Fingerprint != existing.Fingerprint {
-		taken, err := identityTaken(ctx, tx, "fingerprint", existing.ProjectID, ident.Fingerprint, existing.ID)
+		taken, err := claimIdentity(ctx, tx, "fingerprint", ident.Fingerprint, existing)
 		if err != nil {
 			return nil, err
 		}
@@ -653,7 +672,20 @@ func (r *HostRepo) ListByProject(ctx context.Context, projectID string) ([]*Host
 func (r *HostRepo) ListByProjectTagged(ctx context.Context, projectID string, tags []TagFilter) ([]*Host, error) {
 	where, tagArgs := tagFilterSQL(tags)
 	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NULL` + where + ` ORDER BY hostname ASC` //nolint:gosec // G202: tagFilterSQL emits constant fragments with ? placeholders; tag values bound via tagArgs
-	rows, err := r.db.QueryContext(ctx, q, append([]any{projectID}, tagArgs...)...)
+	return r.query(ctx, q, append([]any{projectID}, tagArgs...)...)
+}
+
+// ByIDs returns the hosts with these ids that exist, in no order.
+func (r *HostRepo) ByIDs(ctx context.Context, ids []string) ([]*Host, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	in, args := inList(ids)
+	return r.query(ctx, `SELECT `+hostAllCols+` FROM hosts WHERE id IN (`+in+`)`, args...) //nolint:gosec // G202: placeholders only
+}
+
+func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, error) {
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1175,6 +1207,34 @@ func (r *HostRepo) Archive(ctx context.Context, id, byUser, reason string, at ti
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Remove archives a host and revokes every certificate of its agent, in one
+// transaction. A host that is archived already only loses the certificates.
+func (r *HostRepo) Remove(ctx context.Context, id, byUser, reason string, at time.Time) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	h, err := scanHostSingle(tx.QueryRowContext(ctx, `SELECT `+hostAllCols+` FROM hosts WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE hosts
+		   SET archived_at = ?, archived_by_user = ?, archived_reason = ?
+		 WHERE id = ? AND archived_at IS NULL`,
+		at.UTC(), nullIfEmpty(byUser), nullIfEmpty(reason), id); err != nil {
+		return err
+	}
+	if _, err := revokeAgentCerts(ctx, tx, h.ProjectID, h.AgentID, byUser, "host removed", at.UTC()); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Restore brings an archived host back into the fleet list, clearing

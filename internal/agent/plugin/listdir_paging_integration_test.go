@@ -64,6 +64,13 @@ func TestListdir_LegacyPlainPathReturnsFirstPage(t *testing.T) {
 // echo example tests. Honours CARGO_TARGET_DIR.
 func sourceSysFilesRead(t *testing.T) *plugin.Registry {
 	t.Helper()
+	return sourceSysFilesReadIn(t, 0)
+}
+
+// sourceSysFilesReadIn gives the plugin that much memory, or what its
+// manifest says for 0.
+func sourceSysFilesReadIn(t *testing.T, memoryMB int) *plugin.Registry {
+	t.Helper()
 	src := filepath.Join("..", "..", "..", "examples", "plugins", "system", "sys-files-read")
 	targetDir := filepath.Join(src, "target")
 	if d := os.Getenv("CARGO_TARGET_DIR"); d != "" {
@@ -80,6 +87,13 @@ func sourceSysFilesRead(t *testing.T) *plugin.Registry {
 	m := regexp.MustCompile(`(?m)^version:\s*(\S+)`).FindSubmatch(manifest)
 	if m == nil {
 		t.Fatal("no version in plugin.yaml")
+	}
+	if memoryMB != 0 {
+		limit := regexp.MustCompile(`max_memory_mb: \d+`)
+		if !limit.Match(manifest) {
+			t.Fatal("no max_memory_mb in plugin.yaml")
+		}
+		manifest = limit.ReplaceAll(manifest, fmt.Appendf(nil, "max_memory_mb: %d", memoryMB))
 	}
 	return installSysFilesReadBytes(t, string(m[1]), wasm, manifest)
 }

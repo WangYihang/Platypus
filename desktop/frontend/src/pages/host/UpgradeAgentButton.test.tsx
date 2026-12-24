@@ -61,6 +61,16 @@ describe("<BuildVersionValue>", () => {
         expect(screen.getByText(/up to date/i)).toBeInTheDocument();
     });
 
+    it.each([
+        ["v0.0.2", "0.0.2"],
+        ["0.0.2", "v0.0.2"],
+        ["v0.0.3", "v0.0.2"],
+    ])("does not call %s outdated when the latest is %s", (version, latest) => {
+        renderInClient(<BuildVersionValue version={version} latest={latest} />);
+        expect(screen.getByText("up to date")).toBeInTheDocument();
+        expect(screen.queryByText(/outdated/)).toBeNull();
+    });
+
     it("renders an outdated pill citing latest when versions differ", () => {
         renderInClient(<BuildVersionValue version="1.5.0" latest="1.6.0" />);
         const pill = screen.getByText(/outdated/i);

@@ -171,6 +171,7 @@ tasks:
                  variants (object store, multi-replica and rolling-upgrade
                  tests) need PLATYPUS_TEST_S3_URL or a MinIO container the
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
+        go-merge, go-nightly  the two parts of `go`, see test:merge
         desktop  go test -race over desktop/internal
         ts       vitest over desktop/frontend
         python   the Python client (sdk/python), with a server and an agent built
@@ -181,7 +182,7 @@ tasks:
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go desktop ts python s3 postgres
+      ALL: rust go go-merge go-nightly desktop ts python s3 postgres
       SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
@@ -191,9 +192,60 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   test:quick:
-    desc: 'The tests for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
+    desc: 'Tier 1, for the change at hand, in one to three minutes; says what it did not run  [-- <commit>]'
     cmds:
       - scripts/test-quick.sh {{.CLI_ARGS}}
+
+  # The tiers and what is in each: "Which tests run when" in CONTRIBUTING.md.
+  test:merge:
+    desc: 'Tier 2, before a merge: all that protects behaviour, under 10 minutes on each of two machines  [-- server web]'
+    vars:
+      ALL: server web
+      SCOPES: '{{.ARGS | default "server web"}}'
+      BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
+    preconditions: *scopes
+    cmds:
+      - for: { var: ALL }
+        task: '_merge:{{.ITEM}}'
+        if: '{{has .ITEM (splitList " " .SCOPES)}}'
+
+  test:nightly:
+    desc: 'Tier 3, every night and before a release: large data, this machine, every platform, fuzzing'
+    # Playwright and its Chromium, for the languages of the website.
+    deps: [e2e:deps]
+    cmds:
+      - scripts/test-nightly.sh
+
+  _merge:server:
+    internal: true
+    preconditions:
+      - sh: docker info >/dev/null 2>&1 || { [ -n "${PLATYPUS_TEST_POSTGRES_URL:-}" ] && [ -n "${PLATYPUS_TEST_S3_URL:-}" ]; }
+        msg: 'needs docker, or PLATYPUS_TEST_POSTGRES_URL and PLATYPUS_TEST_S3_URL'
+    cmds:
+      - task: plugins:changes
+        vars: { CLI_ARGS: '' }
+      - task: _lint:go
+      - task: _lint:desktop
+      - task: _lint:complexity
+      # One 32-bit system and one of each other kind; the night has all.
+      - task: build:targets
+        vars: { ARGS: 'linux/386 windows/amd64 darwin/arm64 freebsd/amd64' }
+      - task: _test:rust
+      - task: _test:desktop
+      - task: _test:go-merge
+      - task: _lint:python
+      - task: _test:python
+      - cd website && pnpm install --frozen-lockfile && pnpm test
+      - task: _lint:docs
+
+  _merge:web:
+    internal: true
+    cmds:
+      - task: _lint:ts
+      - task: _test:ts
+      - task: _desktop:bundle
+      - task: e2e:run
+        vars: { CLI_ARGS: '' }
 
   lint:
     desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
@@ -1091,6 +1143,25 @@ tasks:
   _test:go:
     internal: true
     cmds:
+      - task: _go:prepare
+      - task: _go:merge
+      - task: _go:nightly
+
+  _test:go-merge:
+    internal: true
+    cmds:
+      - task: _go:prepare
+      - task: _go:merge
+
+  _test:go-nightly:
+    internal: true
+    cmds:
+      - task: _go:prepare
+      - task: _go:nightly
+
+  _go:prepare:
+    internal: true
+    cmds:
       # Some integration tests load the plugin wasm built from source and
       # would otherwise test a stale build (or skip).
       - task: _build:rust
@@ -1107,25 +1178,36 @@ tasks:
       # rolling-upgrade done-when tests (#438).
       - cmd: 'echo "WARNING: PLATYPUS_SKIP_S3=1 - the S3 tests (object store, multi-replica, rolling upgrade) are NOT running" >&2'
         if: '[ "${PLATYPUS_SKIP_S3:-}" = 1 ] && [ -z "${PLATYPUS_TEST_S3_URL:-}" ]'
-      - task: _go:suite
 
-  # The largest tests of internal/agent/plugin run beside everything else.
-  # In turn with the others, one core worked for minutes after the rest was
-  # done. What one part skips, the other runs.
-  _go:suite:
+  # Which Go tests wait for the night. Those of LARGE and TRANSFERS move a lot
+  # of data through a plugin and run without the race detector, which made them
+  # take minutes; smaller tests take the same paths with it. Those of MACHINE
+  # collect all there is on this computer. No test is in none of the runs.
+  _go:merge:
     internal: true
-    vars:
-      LARGE: ^(TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory|TestInventoryChanges_RealCollectors|TestFiles(Read|Write)_LargerThanPluginMemory)$
+    vars: &go-tests
+      TRANSFERS: TestFilesRead_LargerThanPluginMemory|TestFilesWrite_LargerThanPluginMemory
+      LARGE: TestArchive_FolderOfManyPages|TestNewestFiles_LargeDirectory
+      MACHINE: TestInventoryChanges_RealCollectors|TestSysPkgAuditLinux_CollectedByServer
     deps:
       - task: _go:tests
-        vars: { SELECT: "-p 3 -skip '{{.LARGE}}'" }
+        vars: { SELECT: "{{.RACE}} {{.GO_COVER}} -skip '^({{.TRANSFERS}}|{{.LARGE}}|{{.MACHINE}})$'" }
       - task: _go:tests
-        vars: { SELECT: "-p 1 -run '{{.LARGE}}'", PACKAGES: ./internal/agent/plugin }
+        vars: { SELECT: "-run '^({{.TRANSFERS}})$'", PACKAGES: ./internal/agent/plugin }
+
+  _go:nightly:
+    internal: true
+    vars: *go-tests
+    deps:
+      - task: _go:tests
+        vars: { SELECT: "-run '^({{.LARGE}})$'", PACKAGES: ./internal/agent/plugin }
+      - task: _go:tests
+        vars: { SELECT: "{{.RACE}} -run '^({{.MACHINE}})$'", PACKAGES: ./internal/agent/plugin }
 
   _go:tests:
     internal: true
     cmds:
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
+      - '{{.GO}} test -count=1 -timeout=1800s {{.SELECT}} {{.PACKAGES | default "./..."}}'
 
   # `go test ./...` already runs the S3 variants (and fails without an
   # S3 service unless PLATYPUS_SKIP_S3=1); this scope runs only them.

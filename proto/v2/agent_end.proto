@@ -1,0 +1,54 @@
+syntax = "proto3";
+package platypus.v2;
+option go_package = "github.com/WangYihang/Platypus/pkg/proto/v2;v2pb";
+
+// AgentEndRequest is the StreamHeader.metadata of STREAM_TYPE_AGENT_END
+// (#608). It names no path: what is deleted is a list in the agent.
+message AgentEndRequest {
+  enum Action {
+    ACTION_UNSPECIFIED = 0;
+    // The agent ends and stays stopped, also after a reboot. Its files stay.
+    ACTION_STOP        = 1;
+    // The agent deletes what it made on the host, and ends.
+    ACTION_REMOVE      = 2;
+  }
+  Action action = 1;
+  // The host's id: the control proof of another agent of the same user stays.
+  string host_id = 2;
+}
+
+// AgentEndReply is the one answer, sent when the work is done. The agent ends
+// once the server closes the stream, or shortly after.
+message AgentEndReply {
+  // Empty when it was done. Otherwise the agent goes on running, and nothing
+  // was changed: "unsupported_type" (from StreamReject: the agent is too old),
+  // "malformed_metadata", "busy" (an upgrade is running), "supervised" (stop
+  // only: supervisor would start it again) or "failed".
+  string          error   = 1;
+  string          message = 2;
+  // What starts the agent again after it ended, if the agent cannot change it.
+  AgentSupervisor supervisor = 3;
+  // Stop: the command that starts the agent again, to be run on the host by
+  // the user run_as.
+  string          start_command = 4;
+  string          run_as        = 5;
+  // Remove: what is still there, at most 50 of it. left_more counts the rest.
+  repeated AgentLeftover left      = 6;
+  uint32                 left_more = 7;
+}
+
+message AgentSupervisor {
+  // "container", "systemd", "systemd_user" or "launchd".
+  string kind = 1;
+  // The unit or job, if it is known.
+  string name = 2;
+}
+
+message AgentLeftover {
+  string path   = 1;
+  // "not_ours" (the agent did not make it), "program" (the agent's program,
+  // put there by somebody else), "restart" (Windows deletes it at its next
+  // restart) or "failed", with why in message.
+  string reason  = 2;
+  string message = 3;
+}

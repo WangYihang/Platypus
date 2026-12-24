@@ -58,7 +58,7 @@ func TestChassisCategory(t *testing.T) {
 	}
 }
 
-// TestDetectContainer drives detectContainer against a synthetic
+// TestDetectContainer drives DetectContainer against a synthetic
 // filesystem root in t.TempDir() so we don't depend on the test
 // host actually being in a container. Linux-only: the function is
 // a no-op on other platforms.
@@ -72,9 +72,9 @@ func TestDetectContainer(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, ".dockerenv"), nil, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		name, ok := detectContainer(root)
+		name, ok := DetectContainer(root)
 		if !ok || name != "docker" {
-			t.Fatalf("detectContainer = %q, %v; want (\"docker\", true)", name, ok)
+			t.Fatalf("DetectContainer = %q, %v; want (\"docker\", true)", name, ok)
 		}
 	})
 
@@ -87,17 +87,17 @@ func TestDetectContainer(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "proc/1/cgroup"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		name, ok := detectContainer(root)
+		name, ok := DetectContainer(root)
 		if !ok || name != "kubepods" {
-			t.Fatalf("detectContainer = %q, %v; want (\"kubepods\", true)", name, ok)
+			t.Fatalf("DetectContainer = %q, %v; want (\"kubepods\", true)", name, ok)
 		}
 	})
 
 	t.Run("no markers", func(t *testing.T) {
 		root := t.TempDir()
-		name, ok := detectContainer(root)
+		name, ok := DetectContainer(root)
 		if ok || name != "" {
-			t.Fatalf("detectContainer on empty root = %q, %v; want (\"\", false)", name, ok)
+			t.Fatalf("DetectContainer on empty root = %q, %v; want (\"\", false)", name, ok)
 		}
 	})
 }

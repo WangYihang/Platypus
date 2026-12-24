@@ -148,7 +148,7 @@ When a renewal fails, it tries again, and logs an error when less than 3 days
 are left. An expired certificate cannot be renewed: a host that was offline
 longer must be [enrolled again](#recovering-an-agent-whose-certificate-expired).
 
-When you revoke a certificate, or reject or archive a host, its connection is
+When you revoke a certificate, or reject, archive or [remove](#stopping-an-agent-or-removing-a-host) a host, its connection is
 closed at once. All certificates of the same agent and key are revoked with it.
 
 ### Agents enrolled by v2.0.0-rc.1
@@ -188,7 +188,11 @@ with a token that approves by itself, and shows the conflict. With
   old agent are revoked.
 - **Reject**.
 
-A token can be bound to a machine id. That prevents mistakes, not attacks.
+An enrollment token can be restricted to one machine, by the content of its
+`/etc/machine-id`. An agent on another machine is refused, and so is one that
+sends no id because it is older than this check or its host has none; its log
+says why. That prevents mistakes, not attacks. The id is used for this check
+only: a cloned machine does not become a conflict by it.
 
 ### Online or offline
 
@@ -197,6 +201,67 @@ minute. It is offline at once when the connection closes, and within a minute
 when the agent goes silent. [Notifications](notifications.md) and the offline
 [alert](alerts.md) go by the last minute only, so a short reconnect, as after
 an upgrade, is not announced.
+
+## Stopping an agent or removing a host
+
+With `hosts:manage`, in the **⋯** menu of a host's page, or with
+`POST …/hosts/:hid/stop` and `…/remove`:
+
+| | Host is online | Host is offline |
+|---|---|---|
+| **Stop agent** | The agent ends. It stays stopped, also after a reboot | not possible |
+| **Remove host** | The agent deletes its files and ends. Its certificate is revoked, the host is archived | The certificate is revoked, the host is archived. **The files stay on the host** |
+| **Archive host** | not offered | The host leaves the lists. If the agent comes back, so does the host |
+
+Both close the host's terminals, transfers and forwarded ports, and are in the
+activity log.
+
+**A stopped agent** is started on the host only. The page shows the command:
+for an agent of the install command it deletes the file `stopped` in the data
+directory and starts the agent, for a service it is
+`systemctl enable --now` or `Start-Service`. A new install command does it too.
+While the file `stopped` is there, the service fails to start.
+
+**What the agent deletes**: its program, identity, settings, plugins and logs in
+its data directory; its job in `/etc/cron.d`; `~/.platypus/proof.json`; and its
+service on Windows, or the [systemd unit above](#as-a-systemd-service). If
+somebody changed the unit, it is turned off and stays. A changed job stays as it
+is, so delete its line yourself. What belongs to another agent on the host
+stays too. It goes by a
+list in its own code, follows no links, and deletes a directory only when
+nothing else is in it. The web UI names everything it left:
+
+- a file that is not the agent's, and with it the directories around it;
+- the program, if it is not in the agent's own directory: a package, an image
+  or a person put it there;
+- on Windows the program that is running. Windows deletes it at its next
+  restart.
+
+**In a container**, as the service of a normal user that may not change it, or
+run by another program such as supervisord, something else would start the agent
+again. Then *Stop* is refused and says what to stop instead, and *Remove* says
+what else to delete. A container that
+starts again with a token that can still be used enrolls as a new host, which
+waits for approval unless the token approves by itself: revoke the token.
+
+**When the agent did not delete its files**, because the host was offline or its
+agent is older than this function, the server refuses the agent from then on,
+and an agent that is refused exits. Delete the files on the host, as the user
+that the agent ran as:
+
+```sh
+systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus-agent; rm -rf ~/.platypus/agent ~/.platypus/proof.json /etc/cron.d/platypus-agent /etc/systemd/system/platypus-agent.service
+```
+
+With `--data-dir`, delete that directory instead. If you install the agent there
+again, you need not delete them: a new install command enrolls the host anew.
+Only on Windows without administrator rights, delete the data directory first.
+For the commands on Windows, see [As a Windows service](#as-a-windows-service).
+
+**With several agents on one host**, this command also stops every other agent
+of the same user: start those again. If a second agent runs the program of the
+first with its own `--data-dir`, removing the first deletes that program: give
+each agent its own copy.
 
 ## Running behind a TLS-terminating proxy
 

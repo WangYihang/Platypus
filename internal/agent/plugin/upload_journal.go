@@ -129,6 +129,17 @@ func (r *Registry) uploads() []*upload {
 	return out
 }
 
+// DropUploads deletes the part files of all unfinished uploads, and returns
+// those that it could not delete.
+func (r *Registry) DropUploads() (left []string) {
+	for _, u := range r.uploads() {
+		if err := r.dropUpload(u); err != nil {
+			left = append(left, u.PartFile)
+		}
+	}
+	return left
+}
+
 // dropUpload deletes the part file, if it is still the agent's own, and
 // then the entry. The entry stays when the part file cannot be deleted.
 func (r *Registry) dropUpload(u *upload) error {

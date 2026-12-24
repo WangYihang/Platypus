@@ -12,12 +12,12 @@ func TestPluginHomeDirUsesEnvironmentHome(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	got, err := pluginHomeDir()
+	got, err := HomeDir()
 	if err != nil {
-		t.Fatalf("pluginHomeDir: %v", err)
+		t.Fatalf("HomeDir: %v", err)
 	}
 	if got != filepath.Clean(home) {
-		t.Fatalf("pluginHomeDir = %q; want %q", got, home)
+		t.Fatalf("HomeDir = %q; want %q", got, home)
 	}
 }
 

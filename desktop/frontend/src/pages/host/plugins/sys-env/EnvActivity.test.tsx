@@ -48,6 +48,41 @@ describe("<EnvActivity>", () => {
         vi.mocked(getInventoryStatus).mockRejectedValue(new ApiError(404, "not found"));
     });
 
+    it("does not call it complete when the plugin lacks a permission", async () => {
+        vi.mocked(getHostEnvironment).mockResolvedValue({
+            host_id: "hid-1",
+            project_id: "p1",
+            policy_mode: "full",
+            redaction: "none",
+            collected_at_unix: 1700000000,
+            snapshot: { collected_at_unix: 1700000000, truncated: false, process_count: 0, file_count: 0, variable_count: 0, processes: [], files: [] },
+        });
+        vi.mocked(getInventoryStatus).mockResolvedValue({
+            host_id: "hid-1",
+            online: true,
+            schedule_interval_seconds: 0,
+            policy_mode: "full",
+            kinds: [
+                {
+                    kind: "environment",
+                    plugin_id: "com.platypus.sys-env-linux",
+                    interval_seconds: 0,
+                    auto_collect: true,
+                    last_attempt_unix: 1700000000,
+                    last_success_unix: 1700000000,
+                    consecutive_failures: 0,
+                    next_run_unix: 0,
+                    missing_permissions: ["fs.read"],
+                },
+            ],
+        });
+        renderActivity();
+        expect(await screen.findByText("The plugin lacks a permission")).toBeInTheDocument();
+        expect(screen.getByText(/com\.platypus\.sys-env-linux is not allowed on this host: Filesystem read \(fs\.read\)/)).toBeInTheDocument();
+        expect(screen.getByText("incomplete")).toBeInTheDocument();
+        expect(screen.queryByText("complete")).toBeNull();
+    });
+
     it("renders processes, variables and environment files", async () => {
         vi.mocked(getHostEnvironment).mockResolvedValue({
             host_id: "hid-1",

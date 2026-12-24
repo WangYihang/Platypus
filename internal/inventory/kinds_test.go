@@ -31,8 +31,11 @@ func TestRegistry_Complete(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(Kinds, []string{storage.InventoryKindEnv, storage.InventoryKindHistory, storage.InventoryKindSSHAudit, storage.InventoryKindAuthEvents, storage.InventoryKindAutostart, storage.InventoryKindContainers, storage.InventoryKindCredentialFiles, storage.InventoryKindNetworkSecurity, storage.InventoryKindPackageAudit, storage.InventoryKindHardware, storage.InventoryKindDeveloperTools, storage.InventoryKindGitRepositories, storage.InventoryKindFileIntegrity, storage.InventoryKindNeighbours, storage.InventoryKindServices, storage.InventoryKindBackups}) {
-		t.Fatalf("Kinds = %v", Kinds)
+	// The other way round too: a kind with a switch is collected. The
+	// metrics have a loop of their own.
+	registered := slices.Sorted(slices.Values(append(slices.Clone(Kinds), storage.PolicyKindMetrics)))
+	if switches := slices.Sorted(slices.Values(policyKinds)); !slices.Equal(registered, switches) {
+		t.Fatalf("Kinds = %v, switches for %v", registered, switches)
 	}
 	if PluginFor("nope", "linux") != "" {
 		t.Fatal("unknown kind has a plugin")

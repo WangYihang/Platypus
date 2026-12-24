@@ -83,7 +83,7 @@
         "tokenTtlExample": "3600（1 小时）",
         "tokenUses": "默认 1 次。",
         "machine": "限定机器",
-        "machineHint": "可选。填入主机上 <code>/etc/machine-id</code> 的内容，这个注册令牌就只能用于那台主机。适合长期有效的令牌：就算被盗，也不能用在别的机器上。短期、只用一次的令牌可以不填。",
+        "machineHint": "可选。填入主机上 <code>/etc/machine-id</code> 的内容（其他系统填主机页面上显示的机器 ID），其他主机上的 agent 会被拒绝。这可以防止用错，但挡不住偷到令牌的人。",
         "machineExample": "machine-id（可选）",
         "installHint": "一条 `curl ... | sh` 命令，每次获取都会生成一个新的注册令牌。默认只能用一次；批量安装时可以调大使用次数，重复使用同一个链接。"
     },

@@ -161,11 +161,7 @@ func (s *Service) archiveHost(ctx context.Context, c *Call, req *HostDecisionReq
 	if err := s.decide(ctx, c, req, "archive", s.db.Hosts().Archive); err != nil {
 		return nil, err
 	}
-	if s.jobs != nil {
-		if _, err := s.jobs.CancelForHost(ctx, c.Host.ID, resumable.ReasonHostArchived); err != nil {
-			log.Warn("hosts: archive %s: cancel jobs: %v", c.Host.ID, err)
-		}
-	}
+	s.cancelHostJobs(ctx, c.Host, resumable.ReasonHostArchived)
 	s.endHostLinks(c.Host)
 	return &Done{}, nil
 }

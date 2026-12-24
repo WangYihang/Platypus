@@ -57,6 +57,11 @@ describe("navigation", () => {
         expect(isHostID("8f0c")).toBe(true);
     });
 
+    it("finds the channels by webhook", () => {
+        const found = allPages(PROJECT_NAV).filter((p) => p.keywords?.includes("webhook"));
+        expect(found.map((p) => p.path)).toEqual(["alerts/channels"]);
+    });
+
     it("lists every page once", () => {
         const paths = allPages(PROJECT_NAV).map((p) => p.path);
         expect(new Set(paths).size).toBe(paths.length);

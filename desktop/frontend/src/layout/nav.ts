@@ -76,7 +76,7 @@ export const PROJECT_NAV = named([
         children: [
             { path: "alerts", label: "layout:nav.alerts", count: "alerts" },
             { path: "alerts/rules", label: "layout:nav.rules", keywords: "alert rules" },
-            { path: "alerts/channels", label: "layout:nav.channels", needs: ["alerts:manage"], keywords: "slack feishu lark notifications send" },
+            { path: "alerts/channels", label: "layout:nav.channels", needs: ["alerts:manage"], keywords: "slack feishu lark webhook notifications send" },
         ],
     },
     {

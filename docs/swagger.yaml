@@ -1645,6 +1645,42 @@ definitions:
     - outcome
     - project_id
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AgentLeftover:
+    properties:
+      message:
+        type: string
+      path:
+        type: string
+      reason:
+        description: |-
+          Reason: not_ours, the agent did not make it; program, the agent's
+          program, which somebody else put there; restart, Windows deletes it at
+          its next restart; failed, with why in message.
+        enum:
+        - not_ours
+        - program
+        - restart
+        - failed
+        type: string
+    required:
+    - path
+    - reason
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AgentSupervisor:
+    properties:
+      kind:
+        enum:
+        - container
+        - systemd
+        - systemd_user
+        - launchd
+        type: string
+      name:
+        description: Name is the unit or job, if it is known.
+        type: string
+    required:
+    - kind
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertChannelDeliveriesPage:
     properties:
       deliveries:
@@ -1731,7 +1767,9 @@ definitions:
         description: |-
           Settings depend on the kind. All but telegram and email have url;
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
-          and the bot's signing secret. telegram has bot_token, chat_id and
+          and the bot's signing secret. json may have host_details, "true" for
+          messages with the addresses, tags and system of their hosts, which also
+          needs hosts:read. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
@@ -6298,6 +6336,14 @@ definitions:
         - schedule
         - alert
         type: string
+      missing_permissions:
+        description: |-
+          MissingPermissions are the capabilities that the plugin asks for and
+          was not granted on this host. It reads nothing there and does not
+          always say so, so what was collected is not complete.
+        items:
+          type: string
+        type: array
       next_run_unix:
         description: |-
           NextRunUnix is when the scheduler next collects this kind while
@@ -7086,6 +7132,33 @@ definitions:
         type: array
     required:
     - recorded
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.RemovedHost:
+    properties:
+      agent:
+        description: |-
+          Agent: removed, it deleted its files; offline, too_old and no_answer:
+          its files may still be on the host, but the server refuses it.
+        enum:
+        - removed
+        - offline
+        - too_old
+        - no_answer
+        type: string
+      left:
+        description: Left is what it did not delete, LeftMore how much there is besides.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentLeftover'
+        type: array
+      left_more:
+        type: integer
+      supervisor:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor'
+        description: Supervisor still has to be told not to start the agent.
+    required:
+    - agent
+    - left
     type: object
   github_com_WangYihang_Platypus_internal_operations.ReportCommand:
     properties:
@@ -8084,6 +8157,16 @@ definitions:
       target_version:
         description: TargetVersion / Channel as for one agent.
         type: string
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.StoppedAgent:
+    properties:
+      run_as:
+        type: string
+      start_command:
+        description: StartCommand is run on the host, by the user RunAs.
+        type: string
+    required:
+    - start_command
     type: object
   github_com_WangYihang_Platypus_internal_operations.TimelineConnection:
     properties:
@@ -10105,334 +10188,6 @@ definitions:
     - low
     - medium
     type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport:
-    properties:
-      features:
-        description: |-
-          Protocol features that are not host functions, e.g.
-          "plugin_continuation" (the #404 continuation field on typed RPCs).
-        items:
-          type: string
-        type: array
-      host_functions:
-        description: |-
-          Names of the host functions the agent registers in the wasm
-          import namespace "platypus" (e.g. "host_fs_listdir_page"). Derived
-          from the agent's registration table, never hand-maintained.
-        items:
-          type: string
-        type: array
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition:
-    properties:
-      device:
-        type: string
-      fstype:
-        type: string
-      label:
-        description: The volume's name, which only Windows reports.
-        type: string
-      mountpoint:
-        type: string
-      total_bytes:
-        type: integer
-      used_bytes:
-        type: integer
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo:
-    properties:
-      bus_id:
-        description: PCI bus id where applicable
-        type: string
-      driver:
-        description: driver module name, e.g. "nvidia", "amdgpu"
-        type: string
-      driver_version:
-        type: string
-      index:
-        description: vendor-local ordinal (nvidia-smi index)
-        type: integer
-      model:
-        description: brand / product name
-        type: string
-      utilization_pct:
-        description: 0 = unknown
-        type: number
-      uuid:
-        description: vendor-provided uuid if any
-        type: string
-      vendor:
-        description: '"NVIDIA" | "AMD" | "Intel" | "Apple" | ...'
-        type: string
-      vram_total_bytes:
-        description: 0 = unknown
-        type: integer
-      vram_used_bytes:
-        description: 0 = unknown
-        type: integer
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface:
-    properties:
-      addrs:
-        items:
-          type: string
-        type: array
-      flags:
-        type: string
-      is_loopback:
-        type: boolean
-      is_up:
-        type: boolean
-      mac:
-        type: string
-      mtu:
-        type: integer
-      name:
-        type: string
-      outside:
-        description: |-
-          Others on the network can see it: a card, something on top of one (a
-          bridge, bond or VLAN), or what the default route goes through. Not the
-          bridges and pairs that only connect containers inside the host.
-        type: boolean
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo:
-    properties:
-      cmdline:
-        type: string
-      cpu_percent:
-        type: number
-      created_at_unix:
-        type: integer
-      mem_percent:
-        type: number
-      name:
-        type: string
-      num_threads:
-        type: integer
-      pid:
-        type: integer
-      ppid:
-        type: integer
-      rss_bytes:
-        type: integer
-      status:
-        description: gopsutil Status() string, e.g. "S", "R"
-        type: string
-      user:
-        type: string
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse:
-    properties:
-      error:
-        type: string
-      processes:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo'
-        type: array
-      total_count:
-        description: |-
-          Total process count before top_n slicing; useful for the UI to
-          show "30 of 412 processes".
-        type: integer
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse:
-    properties:
-      agent_support:
-        allOf:
-        - $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport'
-        description: |-
-          What this agent binary can run (#406). Set by the agent itself,
-          not by the sys-info plugin, and set even when `error` is: the
-          server needs it to decide which plugin versions it may push, and
-          a missing sys-info plugin is one of the things it then fixes.
-          Absent on agents built before #406; the server treats those as
-          "legacy" (see internal/plugincompat).
-      arch:
-        type: string
-      bios_vendor:
-        type: string
-      bios_version:
-        type: string
-      boot_time_unix:
-        description: Uptime / boot.
-        type: integer
-      build_commit:
-        description: short git SHA, from pkg/version.Commit
-        type: string
-      build_date:
-        description: RFC3339, from pkg/version.Date
-        type: string
-      build_version:
-        description: |-
-          Agent build identity, mirrors EnrollRequest fields. Sent on
-          every SysInfo refresh so the host row stays in sync across
-          self-upgrades / manual binary swaps.
-        type: string
-      chassis_type:
-        description: |-
-          Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. "10"
-          (Notebook), "23" (Rack Mount). Empty when unavailable.
-        type: string
-      container_runtime:
-        description: |-
-          Container runtime when machine_type=="container": "docker" |
-          "kubepods" | "containerd" | "lxc" | "podman" | "wsl" | "".
-        type: string
-      cpu_mhz:
-        type: number
-      cpu_model:
-        description: brand string of CPU 0
-        type: string
-      cpu_percent:
-        type: number
-      current_user:
-        description: Identity.
-        type: string
-      default_gateway:
-        description: Networking (rich).
-        type: string
-      disk_total:
-        type: integer
-      disk_used:
-        type: integer
-      disks:
-        description: Disks (rich).
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition'
-        type: array
-      error:
-        type: string
-      gpus:
-        description: |-
-          Graphics adapters. Static fields populated via /sys or WMI on all
-          platforms; runtime stats (utilization, VRAM used) come from
-          nvidia-smi when it's on PATH.
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo'
-        type: array
-      hostname:
-        type: string
-      interfaces:
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface'
-        type: array
-      kernel_version:
-        type: string
-      load1:
-        description: Load (Linux/macOS). Zero on Windows.
-        type: number
-      load5:
-        type: number
-      load15:
-        type: number
-      machine_id:
-        type: string
-      machine_type:
-        description: |-
-          Coarse classification of what the agent runs on. One of:
-          "container" | "vm" | "bare_metal" | "laptop" | "desktop" | "unknown".
-          Derived agent-side from container markers (cgroup, /.dockerenv),
-          gopsutil's VirtualizationSystem, and the SMBIOS chassis type.
-        type: string
-      mem_available:
-        description: Memory breakdown.
-        type: integer
-      mem_free:
-        type: integer
-      mem_total:
-        type: integer
-      mem_used:
-        type: integer
-      network_interfaces:
-        additionalProperties:
-          type: string
-        description: |-
-          Deprecated: prefer `interfaces`. Kept for wire compat: keyed by
-          interface name, value is a comma-separated CIDR list.
-        type: object
-      num_cpu:
-        description: Hardware.
-        type: integer
-      num_cpu_physical:
-        description: physical core count (0 if unknown)
-        type: integer
-      os:
-        type: string
-      platform:
-        description: Platform identification.
-        type: string
-      platform_family:
-        description: '"debian", "rhel", "bsd", ...'
-        type: string
-      platform_version:
-        description: '"22.04", "14.1", "10.0.19045", ...'
-        type: string
-      primary_ip:
-        description: source IP chosen for an outbound route
-        type: string
-      primary_mac:
-        type: string
-      process_count:
-        description: Process / user session count.
-        type: integer
-      product_name:
-        description: e.g. "PowerEdge R740", "MacBookPro18,1"
-        type: string
-      product_vendor:
-        description: e.g. "Dell Inc.", "Apple Inc."
-        type: string
-      protocol_version:
-        description: mirrors EnrollRequest.protocol_version
-        type: integer
-      public_ip:
-        description: legacy single-family probe; kept for older agents
-        type: string
-      public_ipv4:
-        description: |-
-          Dual-stack public-IP probes. Each is the agent's apparent address
-          as observed by an external resolver over the corresponding
-          transport, so both can be populated when the host has working v4
-          and v6 egress (different addresses, different geo). Empty when the
-          family has no usable egress or the probe failed within the tight
-          timeout. New agents fill these instead of public_ip; the server
-          backfills public_ip as a copy of whichever is set so older clients
-          still get something.
-        type: string
-      public_ipv6:
-        type: string
-      sampled_at_unix:
-        description: When the snapshot was captured, agent-side wall clock.
-        type: integer
-      swap_total:
-        type: integer
-      swap_used:
-        type: integer
-      timezone:
-        description: IANA tz name, e.g. "Asia/Shanghai"
-        type: string
-      uptime_seconds:
-        type: integer
-      users:
-        description: Logged-in users.
-        items:
-          $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.UserSession'
-        type: array
-      virtualization:
-        description: '"kvm", "docker", "wsl", "" (bare metal)'
-        type: string
-    type: object
-  github_com_WangYihang_Platypus_pkg_proto_v2.UserSession:
-    properties:
-      host:
-        type: string
-      started_at:
-        type: integer
-      terminal:
-        type: string
-      user:
-        type: string
-    type: object
   internal_api.AlertAcknowledgeRequest:
     properties:
       ids:
@@ -10489,7 +10244,9 @@ definitions:
         description: |-
           Settings depend on the kind. All but telegram and email have url;
           json, feishu and dingtalk may have signing_key: the key of the HMAC,
-          and the bot's signing secret. telegram has bot_token, chat_id and
+          and the bot's signing secret. json may have host_details, "true" for
+          messages with the addresses, tags and system of their hosts, which also
+          needs hosts:read. telegram has bot_token, chat_id and
           optionally topic_id, ntfy topic and optionally token, gotify token,
           bark device_key, and email recipients, separated by commas. In a
           change "" removes one, and those that are absent stay.
@@ -13470,6 +13227,22 @@ definitions:
     required:
     - key
     type: object
+  internal_api.supervisedJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      supervisor:
+        $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor'
+    required:
+    - code
+    - error
+    - supervisor
+    type: object
   internal_api.systemPluginInfo:
     properties:
       arch_targets:
@@ -14167,6 +13940,334 @@ definitions:
         type: string
     required:
     - ticket
+    type: object
+  v2pb.AgentSupport:
+    properties:
+      features:
+        description: |-
+          Protocol features that are not host functions, e.g.
+          "plugin_continuation" (the #404 continuation field on typed RPCs).
+        items:
+          type: string
+        type: array
+      host_functions:
+        description: |-
+          Names of the host functions the agent registers in the wasm
+          import namespace "platypus" (e.g. "host_fs_listdir_page"). Derived
+          from the agent's registration table, never hand-maintained.
+        items:
+          type: string
+        type: array
+    type: object
+  v2pb.DiskPartition:
+    properties:
+      device:
+        type: string
+      fstype:
+        type: string
+      label:
+        description: The volume's name, which only Windows reports.
+        type: string
+      mountpoint:
+        type: string
+      total_bytes:
+        type: integer
+      used_bytes:
+        type: integer
+    type: object
+  v2pb.GPUInfo:
+    properties:
+      bus_id:
+        description: PCI bus id where applicable
+        type: string
+      driver:
+        description: driver module name, e.g. "nvidia", "amdgpu"
+        type: string
+      driver_version:
+        type: string
+      index:
+        description: vendor-local ordinal (nvidia-smi index)
+        type: integer
+      model:
+        description: brand / product name
+        type: string
+      utilization_pct:
+        description: 0 = unknown
+        type: number
+      uuid:
+        description: vendor-provided uuid if any
+        type: string
+      vendor:
+        description: '"NVIDIA" | "AMD" | "Intel" | "Apple" | ...'
+        type: string
+      vram_total_bytes:
+        description: 0 = unknown
+        type: integer
+      vram_used_bytes:
+        description: 0 = unknown
+        type: integer
+    type: object
+  v2pb.NetworkInterface:
+    properties:
+      addrs:
+        items:
+          type: string
+        type: array
+      flags:
+        type: string
+      is_loopback:
+        type: boolean
+      is_up:
+        type: boolean
+      mac:
+        type: string
+      mtu:
+        type: integer
+      name:
+        type: string
+      outside:
+        description: |-
+          Others on the network can see it: a card, something on top of one (a
+          bridge, bond or VLAN), or what the default route goes through. Not the
+          bridges and pairs that only connect containers inside the host.
+        type: boolean
+    type: object
+  v2pb.ProcessInfo:
+    properties:
+      cmdline:
+        type: string
+      cpu_percent:
+        type: number
+      created_at_unix:
+        type: integer
+      mem_percent:
+        type: number
+      name:
+        type: string
+      num_threads:
+        type: integer
+      pid:
+        type: integer
+      ppid:
+        type: integer
+      rss_bytes:
+        type: integer
+      status:
+        description: gopsutil Status() string, e.g. "S", "R"
+        type: string
+      user:
+        type: string
+    type: object
+  v2pb.ProcessListResponse:
+    properties:
+      error:
+        type: string
+      processes:
+        items:
+          $ref: '#/definitions/v2pb.ProcessInfo'
+        type: array
+      total_count:
+        description: |-
+          Total process count before top_n slicing; useful for the UI to
+          show "30 of 412 processes".
+        type: integer
+    type: object
+  v2pb.SysInfoResponse:
+    properties:
+      agent_support:
+        allOf:
+        - $ref: '#/definitions/v2pb.AgentSupport'
+        description: |-
+          What this agent binary can run (#406). Set by the agent itself,
+          not by the sys-info plugin, and set even when `error` is: the
+          server needs it to decide which plugin versions it may push, and
+          a missing sys-info plugin is one of the things it then fixes.
+          Absent on agents built before #406; the server treats those as
+          "legacy" (see internal/plugincompat).
+      arch:
+        type: string
+      bios_vendor:
+        type: string
+      bios_version:
+        type: string
+      boot_time_unix:
+        description: Uptime / boot.
+        type: integer
+      build_commit:
+        description: short git SHA, from pkg/version.Commit
+        type: string
+      build_date:
+        description: RFC3339, from pkg/version.Date
+        type: string
+      build_version:
+        description: |-
+          Agent build identity, mirrors EnrollRequest fields. Sent on
+          every SysInfo refresh so the host row stays in sync across
+          self-upgrades / manual binary swaps.
+        type: string
+      chassis_type:
+        description: |-
+          Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. "10"
+          (Notebook), "23" (Rack Mount). Empty when unavailable.
+        type: string
+      container_runtime:
+        description: |-
+          Container runtime when machine_type=="container": "docker" |
+          "kubepods" | "containerd" | "lxc" | "podman" | "wsl" | "".
+        type: string
+      cpu_mhz:
+        type: number
+      cpu_model:
+        description: brand string of CPU 0
+        type: string
+      cpu_percent:
+        type: number
+      current_user:
+        description: Identity.
+        type: string
+      default_gateway:
+        description: Networking (rich).
+        type: string
+      disk_total:
+        type: integer
+      disk_used:
+        type: integer
+      disks:
+        description: Disks (rich).
+        items:
+          $ref: '#/definitions/v2pb.DiskPartition'
+        type: array
+      error:
+        type: string
+      gpus:
+        description: |-
+          Graphics adapters. Static fields populated via /sys or WMI on all
+          platforms; runtime stats (utilization, VRAM used) come from
+          nvidia-smi when it's on PATH.
+        items:
+          $ref: '#/definitions/v2pb.GPUInfo'
+        type: array
+      hostname:
+        type: string
+      interfaces:
+        items:
+          $ref: '#/definitions/v2pb.NetworkInterface'
+        type: array
+      kernel_version:
+        type: string
+      load1:
+        description: Load (Linux/macOS). Zero on Windows.
+        type: number
+      load5:
+        type: number
+      load15:
+        type: number
+      machine_id:
+        type: string
+      machine_type:
+        description: |-
+          Coarse classification of what the agent runs on. One of:
+          "container" | "vm" | "bare_metal" | "laptop" | "desktop" | "unknown".
+          Derived agent-side from container markers (cgroup, /.dockerenv),
+          gopsutil's VirtualizationSystem, and the SMBIOS chassis type.
+        type: string
+      mem_available:
+        description: Memory breakdown.
+        type: integer
+      mem_free:
+        type: integer
+      mem_total:
+        type: integer
+      mem_used:
+        type: integer
+      network_interfaces:
+        additionalProperties:
+          type: string
+        description: |-
+          Deprecated: prefer `interfaces`. Kept for wire compat: keyed by
+          interface name, value is a comma-separated CIDR list.
+        type: object
+      num_cpu:
+        description: Hardware.
+        type: integer
+      num_cpu_physical:
+        description: physical core count (0 if unknown)
+        type: integer
+      os:
+        type: string
+      platform:
+        description: Platform identification.
+        type: string
+      platform_family:
+        description: '"debian", "rhel", "bsd", ...'
+        type: string
+      platform_version:
+        description: '"22.04", "14.1", "10.0.19045", ...'
+        type: string
+      primary_ip:
+        description: source IP chosen for an outbound route
+        type: string
+      primary_mac:
+        type: string
+      process_count:
+        description: Process / user session count.
+        type: integer
+      product_name:
+        description: e.g. "PowerEdge R740", "MacBookPro18,1"
+        type: string
+      product_vendor:
+        description: e.g. "Dell Inc.", "Apple Inc."
+        type: string
+      protocol_version:
+        description: mirrors EnrollRequest.protocol_version
+        type: integer
+      public_ip:
+        description: legacy single-family probe; kept for older agents
+        type: string
+      public_ipv4:
+        description: |-
+          Dual-stack public-IP probes. Each is the agent's apparent address
+          as observed by an external resolver over the corresponding
+          transport, so both can be populated when the host has working v4
+          and v6 egress (different addresses, different geo). Empty when the
+          family has no usable egress or the probe failed within the tight
+          timeout. New agents fill these instead of public_ip; the server
+          backfills public_ip as a copy of whichever is set so older clients
+          still get something.
+        type: string
+      public_ipv6:
+        type: string
+      sampled_at_unix:
+        description: When the snapshot was captured, agent-side wall clock.
+        type: integer
+      swap_total:
+        type: integer
+      swap_used:
+        type: integer
+      timezone:
+        description: IANA tz name, e.g. "Asia/Shanghai"
+        type: string
+      uptime_seconds:
+        type: integer
+      users:
+        description: Logged-in users.
+        items:
+          $ref: '#/definitions/v2pb.UserSession'
+        type: array
+      virtualization:
+        description: '"kvm", "docker", "wsl", "" (bare metal)'
+        type: string
+    type: object
+  v2pb.UserSession:
+    properties:
+      host:
+        type: string
+      started_at:
+        type: integer
+      terminal:
+        type: string
+      user:
+        type: string
     type: object
 info:
   contact: {}
@@ -16362,8 +16463,9 @@ paths:
     get:
       description: |-
         Listed as a transfer, unless it is a request with a Range header for one
-        range, which is answered 206. In place of the bearer token it takes exp
-        and preview_token of fs_preview_token. Needs files:read.
+        range, which is answered 206. Both are in the activity log; further ranges
+        of the same file share an entry for 5 minutes. In place of the bearer token
+        it takes exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
       - description: Project ID
@@ -17707,7 +17809,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse'
+            $ref: '#/definitions/v2pb.SysInfoResponse'
         "403":
           description: missing hosts:read
           schema:
@@ -23099,7 +23201,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse'
+            $ref: '#/definitions/v2pb.ProcessListResponse'
         "403":
           description: missing hosts:read
           schema:
@@ -23166,6 +23268,56 @@ paths:
       security:
       - BearerAuth: []
       summary: Reject a host
+      tags:
+      - hosts
+  /api/v1/projects/{pid}/hosts/{hid}/remove:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent deletes what it made on the host and ends. Its certificates are
+        revoked and the host is archived, also when the agent is offline or too old
+        to clean up: agent says so. left names what is still on the host. The host's
+        history stays. Needs hosts:manage.
+      operationId: remove_host
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: A reason for the activity log
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.approvalDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.RemovedHost'
+        "403":
+          description: missing hosts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the agent is being upgraded; nothing was changed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Remove a host and its agent
       tags:
       - hosts
   /api/v1/projects/{pid}/hosts/{hid}/replace:
@@ -24070,6 +24222,64 @@ paths:
       summary: Host SSH keys
       tags:
       - inventory
+  /api/v1/projects/{pid}/hosts/{hid}/stop:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The agent ends and does not start by itself again, also after a reboot.
+        Its files stay. The answer has the command that starts it, to be run
+        on the host. An agent that something else on the host would start again,
+        such as a container, is not stopped (409, with supervisor). Needs hosts:manage.
+      operationId: stop_agent
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Host ID
+        in: path
+        name: hid
+        required: true
+        type: string
+      - description: A reason for the activity log
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.approvalDecisionRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.StoppedAgent'
+        "403":
+          description: missing hosts:manage
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or host, or the host is offline
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: it would be started again, is too old, or is being upgraded
+          schema:
+            $ref: '#/definitions/internal_api.supervisedJSON'
+        "502":
+          description: the agent failed
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "504":
+          description: the agent did not answer; it may have ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Stop the agent of a host
+      tags:
+      - hosts
   /api/v1/projects/{pid}/hosts/{hid}/sysinfo:
     get:
       description: |-
@@ -24094,7 +24304,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse'
+            $ref: '#/definitions/v2pb.SysInfoResponse'
         "403":
           description: missing hosts:read
           schema:

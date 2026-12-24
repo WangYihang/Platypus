@@ -154,6 +154,7 @@ Marking does not stop an AI client from following such text (R-5).
 | AGT-1 | A compromised host acts only as itself: not on other hosts, other projects or as a user. | An agent may open streams for its own logs, measurements and certificate only, `operations/ops_agent_link.go:436-456`; `authz/authz.go:597-613` |
 | AGT-2 | What a host sends cannot crash the server or fill it. | Frames are at most 1 MiB, `link/framing.go:20-26`; an agent has at most 8 streams of its own open, `operations/ops_agent_link.go:231-245`; log limits for each agent, `logingest/hub.go:34-56`. The parsers are fuzzed, `link/fuzz_test.go` |
 | AGT-3 | Other users of a host cannot read the agent's key. | Directory 0700, files 0600, `agent/identity.go:62-91` |
+| AGT-4 | Whoever makes an agent end can delete nothing on the host but the agent, and is known. Newer than the commit above, so without line numbers. | It takes `hosts:manage`; the server sends stop or remove and no path, `proto/v2/agent_end.proto`. The agent deletes by a list of its own, follows no links and removes only empty directories, `agent/ending/files.go`. Each time is in the activity log, `operations/ops_host_end.go`. No AI tool and no plugin has it |
 
 ### Port forwarding (A1, A2, A4)
 
@@ -221,7 +222,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 |---|---|---|
 | R-1 | A compromised server controls all of its hosts. | Keep the UI and API off the internet. Run agents without root where that is enough. |
 | R-2 | `hosts:exec` is the agent's account, and `files:read` its files. | Give them for few projects. |
-| R-3 | Root on a host gets around the plugin sandbox and can lie about the host. | Treat what a host reports as its own claim. |
+| R-3 | Root on a host gets around the plugin sandbox and can lie about the host. | Treat what a host reports as its own claim. The command that starts a stopped agent and its user come from the agent too: read it before you run it. |
 | R-4 | Bulk output, recordings and what is collected are stored unencrypted. Recordings hold what was typed, passwords included, and every built-in role may play them. Bulk tasks, recordings, reports, alerts, login events and the activity log are kept for ever by default (`settings/keys.go:79-161`). | Set the retention settings, or turn recording off. Protect backups like the hosts' credentials. |
 | R-5 | Text from a host can mislead an AI client, and what the client reads goes to its model provider. The server cannot ask a person to confirm. | Give narrow tokens. Leave `--mcp-allow-exec` off. |
 | R-6 | Command history is not masked unless the policy says so. | Set the [inventory policy](../host-inventory.md) to `masked` or `disabled`. |
