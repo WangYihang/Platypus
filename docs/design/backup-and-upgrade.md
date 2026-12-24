@@ -106,7 +106,7 @@ A container cannot write its own secret. So `platypus-server restore --print-kek
 
 [#643](https://github.com/WangYihang/Platypus/issues/643): the same code, in the web UI of a server without accounts.
 
-- **Who:** whoever has the bootstrap secret. The server checks it before it takes a byte, and gives a key for this one upload. It counts the accounts again before it moves anything.
+- **Who:** whoever has the bootstrap secret. The server checks it before it takes a byte, and gives a key for this one upload. It counts the accounts again before it moves anything. Wrong secrets and keys get one row for each address in ten minutes in the activity log, and after 60 the answer is to wait; the right secret, 256 random bits, never waits.
 - **The upload** comes in parts of 8 MiB, so that time limits and proxies do not matter and a broken connection goes on where it was. It lies in `.backup-restore`, mode 0600, and ends an hour after the last part. A new upload replaces the old one.
 - **A hostile file:** limits for the work of the password, the size of the manifest, and the bytes on the disk, where each file counts at least 4 KiB. The unpacked database is opened and migrated as a trial, for an hour at most, before the page says that it is good.
 - **Starting again:** the server closes the database, moves the data and runs its own program again in the same process, so that Docker, systemd and a terminal need nothing. If the restore fails, it moves the old data back and starts with that.

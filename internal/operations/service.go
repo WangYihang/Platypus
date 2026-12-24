@@ -96,6 +96,8 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// SetupRefusals limits refused attempts to set the server up. Nil disables it.
+	SetupRefusals SetupRefusals
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -183,6 +185,7 @@ type Service struct {
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
 	passwordThrottle LoginThrottle
+	setupRefusals    SetupRefusals
 	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
 	accessRecheck    time.Duration
 	enrollment       *enrollment.Service
@@ -580,7 +583,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, setupRefusals: d.SetupRefusals,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,

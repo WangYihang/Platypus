@@ -169,8 +169,7 @@ func (s *Service) maySetUp(ctx context.Context, c *Call, secret string) error {
 		return err
 	}
 	if subtle.ConstantTimeCompare([]byte(secret), []byte(s.bootstrapSecret)) != 1 {
-		c.setOutcome(storage.OutcomeDenied, "invalid secret")
-		return Errorf(apierror.CodeUnauthenticated, "invalid secret")
+		return s.refuseSetup(c, apierror.CodeUnauthenticated, "invalid secret")
 	}
 	if s.restores != nil && s.restores.Restoring() {
 		return Errorf(apierror.CodeConflict, "%s", backup.ErrRestoring)
@@ -184,19 +183,43 @@ func (s *Service) notSetUp(ctx context.Context, c *Call) error {
 		return &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
 	if n > 0 {
-		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
-		return Errorf(apierror.CodeConflict, "already bootstrapped")
+		return s.refuseSetup(c, apierror.CodeConflict, "already bootstrapped")
 	}
 	return nil
+}
+
+// SetupRefusals counts, by address, the refused attempts to set the server up.
+// Refused reports whether this is the first audited one for a while, and how
+// long to wait after too many.
+type SetupRefusals interface {
+	Refused(ip string, audited bool) (first bool, wait time.Duration)
+}
+
+// refuseSetup answers a wrong secret or key. Anybody can send one, so an address
+// gets one activity row for a while. The right one is random and long, and never
+// has to wait: others may have the same address.
+func (s *Service) refuseSetup(c *Call, kind apierror.Code, why string) error {
+	c.setOutcome(storage.OutcomeDenied, why)
+	if s.setupRefusals == nil {
+		return Errorf(kind, "%s", why)
+	}
+	first, wait := s.setupRefusals.Refused(c.Caller.IP, c.Spec.Audit != nil)
+	if !first {
+		c.skipAudit()
+	}
+	if wait > 0 {
+		return &Error{Kind: apierror.CodeRateLimited, Msg: "too many refused attempts — wait a moment and try again", RetryAfter: wait}
+	}
+	return Errorf(kind, "%s", why)
 }
 
 // bootstrap creates the first admin, only while there is no user and
 // only for the server's bootstrap secret, and signs it in.
 func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest) (*NewSession, error) {
-	c.setMeta("username", req.Username)
 	if err := s.maySetUp(ctx, c, req.Secret); err != nil {
 		return nil, err
 	}
+	c.setMeta("username", req.Username)
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())

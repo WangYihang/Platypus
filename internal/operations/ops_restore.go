@@ -73,7 +73,7 @@ func (s *Service) startRestore(ctx context.Context, c *Call, req *StartRestoreRe
 	c.setMeta("bytes", req.Size)
 	key, err := s.restores.Start(req.Size)
 	if err != nil {
-		return nil, restoreError(c, err)
+		return nil, s.restoreError(c, err)
 	}
 	return &RestoreKey{Key: key}, nil
 }
@@ -82,22 +82,21 @@ func (s *Service) startRestore(ctx context.Context, c *Call, req *StartRestoreRe
 // replaced, and returns how the upload is then.
 func (s *Service) withRestore(ctx context.Context, c *Call, key string, do func() error) (*backup.IncomingStatus, error) {
 	if s.restores == nil {
-		return nil, restoreError(c, backup.ErrNoIncoming)
+		return nil, s.restoreError(c, backup.ErrNoIncoming)
 	}
 	// The key first: without it the answer is the same on every server.
 	if _, err := s.restores.Status(key); err != nil {
-		c.skipAudit() // anybody may ask, and the start of each upload has a row
-		return nil, restoreError(c, err)
+		return nil, s.restoreError(c, err)
 	}
 	if err := s.notSetUp(ctx, c); err != nil {
 		return nil, err
 	}
 	if err := do(); err != nil {
-		return nil, restoreError(c, err)
+		return nil, s.restoreError(c, err)
 	}
 	st, err := s.restores.Status(key)
 	if err != nil {
-		return nil, restoreError(c, err)
+		return nil, s.restoreError(c, err)
 	}
 	return st, nil
 }
@@ -124,23 +123,19 @@ func (s *Service) confirmRestore(ctx context.Context, c *Call, req *RestoreReque
 
 func (s *Service) cancelRestore(_ context.Context, c *Call, req *RestoreRequest) (*Done, error) {
 	if s.restores == nil {
-		return nil, restoreError(c, backup.ErrNoIncoming)
+		return nil, s.restoreError(c, backup.ErrNoIncoming)
 	}
 	if err := s.restores.Cancel(req.Key); err != nil {
-		if errors.Is(err, backup.ErrNoIncoming) {
-			c.skipAudit()
-		}
-		return nil, restoreError(c, err)
+		return nil, s.restoreError(c, err)
 	}
 	return &Done{}, nil
 }
 
-func restoreError(c *Call, err error) error {
+func (s *Service) restoreError(c *Call, err error) error {
 	_, moved := errors.AsType[*backup.PositionError](err)
 	switch {
 	case errors.Is(err, backup.ErrNoIncoming):
-		c.setOutcome(storage.OutcomeDenied, err.Error())
-		return Errorf(apierror.CodeNotFound, "%s", err)
+		return s.refuseSetup(c, apierror.CodeNotFound, err.Error())
 	case moved:
 		return Errorf(apierror.CodeUploadPosition, "%s", err)
 	case errors.Is(err, backup.ErrRestoring), errors.Is(err, backup.ErrNotReady):

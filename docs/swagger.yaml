@@ -15502,6 +15502,10 @@ paths:
           description: there is a user already
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       summary: Create the first administrator
       tags:
       - auth
@@ -29385,6 +29389,10 @@ paths:
           description: the server restores it already
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       summary: Cancel the restore of a backup
       tags:
       - auth
@@ -29405,6 +29413,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Get how far the restore of a backup is
@@ -29445,6 +29457,10 @@ paths:
             a backup
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "507":
           description: the disk has no room for it
           schema:
@@ -29474,6 +29490,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
           description: the backup is not ready, or the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Restore the uploaded backup and start the server again
@@ -29521,6 +29541,10 @@ paths:
             account
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
         "507":
           description: the disk is full
           schema:
@@ -29563,6 +29587,10 @@ paths:
         "409":
           description: the first part is missing, the password is known, or the server
             has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: too many refused attempts; Retry-After says how long to wait
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Give the password of an uploaded backup

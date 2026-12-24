@@ -1468,6 +1468,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -21476,6 +21482,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 },
                 "x-web-ui": true
@@ -21529,6 +21541,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "507": {
                         "description": "the disk has no room for it",
                         "schema": {
@@ -21563,6 +21581,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 },
                 "x-web-ui": true
@@ -21594,6 +21618,12 @@
                     },
                     "409": {
                         "description": "the backup is not ready, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21659,6 +21689,12 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
                     "507": {
                         "description": "the disk is full",
                         "schema": {
@@ -21715,6 +21751,12 @@
                     },
                     "409": {
                         "description": "the first part is missing, the password is known, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many refused attempts; Retry-After says how long to wait",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

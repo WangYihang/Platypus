@@ -33,7 +33,8 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	login := newLoginThrottle()
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
-		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
+		SetupRefusals: newSetupRefusals(),
+		Hooks:         operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
 	}
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
 }
@@ -155,6 +156,7 @@ func (h *AuthHandler) PublicInfo(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body"
 // @Failure     401 {object} errorJSON "wrong secret"
 // @Failure     409 {object} errorJSON "there is a user already"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/auth/bootstrap [post]
 func (h *AuthHandler) Bootstrap(c *gin.Context) {
 	var req bootstrapRequest

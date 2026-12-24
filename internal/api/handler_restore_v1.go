@@ -101,6 +101,7 @@ func restoreKey(c *gin.Context) *operations.RestoreRequest {
 // @Failure     401 {object} errorJSON "wrong secret"
 // @Failure     409 {object} errorJSON "the server has an account, uses PostgreSQL, or is restoring a backup"
 // @Failure     507 {object} errorJSON "the disk has no room for it"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore [post]
 func (h *restoreHandler) Start(c *gin.Context) {
 	var body startRestoreRequest
@@ -128,6 +129,7 @@ func (h *restoreHandler) Start(c *gin.Context) {
 // @Success     200 {object} restoreJSON
 // @Failure     404 {object} errorJSON "the upload has ended"
 // @Failure     409 {object} errorJSON "the server has an account"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore [get]
 func (h *restoreHandler) Get(c *gin.Context) {
 	st, err := h.ops.GetRestore.Do(c.Request.Context(), publicCaller(c), restoreKey(c))
@@ -152,6 +154,7 @@ func (h *restoreHandler) Get(c *gin.Context) {
 // @Failure     404 {object} errorJSON "the upload has ended"
 // @Failure     409 {object} errorJSON "another part is next (upload_position), or the server has an account"
 // @Failure     507 {object} errorJSON "the disk is full"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore/part [put]
 func (h *restoreHandler) Part(c *gin.Context) {
 	offset, err := strconv.ParseInt(c.Query("offset"), 10, 64)
@@ -190,6 +193,7 @@ func (h *restoreHandler) Part(c *gin.Context) {
 // @Failure     400 {object} errorJSON "not JSON"
 // @Failure     404 {object} errorJSON "the upload has ended"
 // @Failure     409 {object} errorJSON "the first part is missing, the password is known, or the server has an account"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore/unlock [post]
 func (h *restoreHandler) Unlock(c *gin.Context) {
 	var body unlockRestoreRequest
@@ -215,6 +219,7 @@ func (h *restoreHandler) Unlock(c *gin.Context) {
 // @Success     200 {object} restoreJSON
 // @Failure     404 {object} errorJSON "the upload has ended"
 // @Failure     409 {object} errorJSON "the backup is not ready, or the server has an account"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore/confirm [post]
 func (h *restoreHandler) Confirm(c *gin.Context) {
 	st, err := h.ops.ConfirmRestore.Do(c.Request.Context(), publicCaller(c), restoreKey(c))
@@ -232,6 +237,7 @@ func (h *restoreHandler) Confirm(c *gin.Context) {
 // @Success     204
 // @Failure     404 {object} errorJSON "the upload has ended"
 // @Failure     409 {object} errorJSON "the server restores it already"
+// @Failure     429 {object} errorJSON "too many refused attempts; Retry-After says how long to wait"
 // @Router      /api/v1/setup/restore [delete]
 func (h *restoreHandler) Cancel(c *gin.Context) {
 	_, err := h.ops.CancelRestore.Do(c.Request.Context(), publicCaller(c), restoreKey(c))
