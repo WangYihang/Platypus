@@ -4,6 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
 import limits from "./vite/sizeLimits.json" with { type: "json" };
+import { novncWithoutH264 } from "./vite/novnc.ts";
 import { sizeLimits } from "./vite/sizeLimits.ts";
 
 // The desktop window and the browser run the same code. Only the folder
@@ -13,7 +14,7 @@ export default defineConfig(({ mode }) => {
     return {
         // The limits are for what is shipped, not for the development build
         // that the browser tests serve (e2e/playwright.config.ts).
-        plugins: [react(), tailwindcss(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
+        plugins: [react(), tailwindcss(), novncWithoutH264(), process.env.NODE_ENV !== "development" && sizeLimits(limits)],
         resolve: {
             alias: { "@": path.resolve(import.meta.dirname, "src") },
         },

@@ -45,8 +45,7 @@ type Terminal struct {
 	// caller named a shell, otherwise the host's per-OS fallback chain
 	// (bash then sh, and so on). OpenShell tries them in order.
 	Shells []string
-	sess   *link.Session
-	links  *core.AgentLinkService
+	hostLink
 	caller Caller
 	opened time.Time
 	// shell is the command that actually started, set by the handler
@@ -72,21 +71,27 @@ func (t *Terminal) OpenShell(ctx context.Context, req *v2pb.ProcessOpenRequest) 
 	return t.sess.OpenContext(ctx, v2pb.StreamType_STREAM_TYPE_PROCESS_OPEN, meta, "terminal-"+t.Host.AgentID)
 }
 
+// hostLink is the link to an agent that a terminal or a desktop runs on.
+type hostLink struct {
+	links   *core.AgentLinkService
+	sess    *link.Session
+	agentID string
+}
+
 // Moving reports whether the host's agent link is being handed over
-// by a draining server, so a terminal it cut is told the
-// connection moved.
-func (t *Terminal) Moving() bool { return t.links.Moving(t.Host.AgentID) }
+// by a draining server, so what it cut is told the connection moved.
+func (l *hostLink) Moving() bool { return l.links.Moving(l.agentID) }
 
 // displacedWait is how long Displaced waits for another replica's word:
 // the broken stream may arrive before it.
 const displacedWait = time.Second
 
-// Displaced reports whether the agent link this terminal ran on ended
-// because the agent connected again. Call it once the stream broke.
-func (t *Terminal) Displaced() bool {
+// Displaced reports whether the agent link ended because the agent connected
+// again. Call it once the stream broke.
+func (l *hostLink) Displaced() bool {
 	deadline := time.Now().Add(displacedWait)
-	for !t.links.WasDisplaced(t.Host.AgentID, t.sess.LinkSessionID()) {
-		if !t.sess.Remote() || time.Now().After(deadline) {
+	for !l.links.WasDisplaced(l.agentID, l.sess.LinkSessionID()) {
+		if !l.sess.Remote() || time.Now().After(deadline) {
 			return false
 		}
 		time.Sleep(displacedWait / 20)
@@ -149,7 +154,7 @@ func (s *Service) openTerminal(_ context.Context, c *Call, req *TerminalRequest)
 	// or the head of the per-OS default chain. The handler records the
 	// shell that actually started (which may be a fallback) on close.
 	c.setMeta("shell", shells[0])
-	return &Terminal{Host: c.Host, Shells: shells, sess: sess, links: s.links, caller: *c.Caller, opened: time.Now(), hostAccess: s.newHostAccess(c)}, nil
+	return &Terminal{Host: c.Host, Shells: shells, hostLink: hostLink{s.links, sess, agentID}, caller: *c.Caller, opened: time.Now(), hostAccess: s.newHostAccess(c)}, nil
 }
 
 // resolveShells turns a caller-named shell (or "") and the host's OS

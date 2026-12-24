@@ -93,6 +93,8 @@ const (
 	KeyTunnelsIdleMinutes           = "tunnels.idle_minutes"
 	KeyTunnelsMaxHours              = "tunnels.max_hours"
 
+	KeyDesktopsEnabled = "desktops.enabled"
+
 	KeyRelayEnabled = "relay.enabled"
 
 	// Known vulnerabilities of installed packages.
@@ -157,6 +159,7 @@ const (
 	// Port forwarding is off until an admin turns it on. A tunnel in use
 	// has no longest life; 0 = no limit in each of the numbers.
 	DefaultTunnelsEnabled               = false
+	DefaultDesktopsEnabled              = false
 	DefaultRelayEnabled                 = false
 	DefaultTunnelsMaxPerUser            = 5
 	DefaultTunnelsMaxPerHost            = 10

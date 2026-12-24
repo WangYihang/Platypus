@@ -247,11 +247,22 @@ func closeIfLinkLost(ctx context.Context, ws *websocket.Conn, term *operations.T
 	if _, ok := errors.AsType[*linkLostError](runErr); !ok {
 		return
 	}
-	reason := term.EndReason(ctx)
+	closeLinkLost(ctx, ws, term)
+}
+
+// overLink is a terminal or a desktop.
+type overLink interface {
+	EndReason(ctx context.Context) string
+	Moving() bool
+	Displaced() bool
+}
+
+func closeLinkLost(ctx context.Context, ws *websocket.Conn, on overLink) {
+	reason := on.EndReason(ctx)
 	switch {
 	case reason != "":
 		closeAccessEnded(ws, reason)
-	case term.Displaced():
+	case on.Displaced():
 		_ = ws.Close(websocket.StatusCode(agentReconnectedCloseCode), agentReconnectedReason)
 	default:
 		_ = ws.Close(websocket.StatusCode(linkLostCloseCode), linkLostReason)
@@ -306,11 +317,11 @@ func closeOnDrainExpiry(ctx context.Context, ws *websocket.Conn, dr *drain.State
 	}
 }
 
-// closeIfMoved closes a terminal cut by a drain, here (the grace
+// closeIfMoved closes what was cut by a drain, here (the grace
 // ended) or on the replica holding the agent's link (it is moving),
 // with the reason the Web UI shows as "connection moved, reopen".
-func closeIfMoved(ws *websocket.Conn, dr *drain.State, term *operations.Terminal) {
-	if dr.IsExpired() || term.Moving() {
+func closeIfMoved(ws *websocket.Conn, dr *drain.State, on overLink) {
+	if dr.IsExpired() || on.Moving() {
 		_ = ws.Close(websocket.StatusCode(drain.CloseCode), drain.CloseReason)
 	}
 }

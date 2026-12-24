@@ -258,6 +258,7 @@
             "metrics": "metrics",
             "tunnels": "Port forwarding",
             "vulnerabilities": "Known vulnerabilities",
+            "desktops": "Remote desktop",
             "relay": "Hosts behind hosts",
             "backup": "Backup",
             "updates": "New versions"
@@ -311,6 +312,7 @@
             "metrics.interval_minutes": "Interval (minutes)",
             "metrics.minutes_retention_days": "Detailed usage retention (days)",
             "metrics.hours_retention_days": "Hourly usage retention (days)",
+            "desktops.enabled": "Remote desktop",
             "relay.enabled": "Reach hosts through other hosts",
             "tunnels.enabled": "Port forwarding",
             "tunnels.max_per_user": "Tunnels per user",
@@ -360,6 +362,7 @@
             "metrics.interval_minutes": "Record the CPU, memory, disk and network usage of each host this often, 60 at most. 0 = record nothing.",
             "metrics.minutes_retention_days": "After this many days only one average and maximum an hour is kept. 0 = keep everything forever.",
             "metrics.hours_retention_days": "Delete hourly usage older than this many days. 0 = keep forever.",
+            "desktops.enabled": "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
             "relay.enabled": "Lets hosts of projects that turn it on carry the connections of hosts that cannot reach the server. Turning it off cuts those hosts off.",
             "tunnels.enabled": "Lets projects that turn it on forward ports through their hosts, to the targets each project allows. Turning it off ends every open tunnel.",
             "tunnels.max_per_user": "How many tunnels a user may have open. 0 = no limit.",

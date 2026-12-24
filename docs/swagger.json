@@ -4355,6 +4355,89 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/desktop/ws": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of\nthe host itself. A program sends its token in the Authorization header; a browser\ncannot, and sends it as the subprotocol \"Bearer.\u003ctoken\u003e\" next to \"desktop\".\nBoth switches must be on, and the project must list the port. Whoever opens it\nsigns in at the desktop as with any VNC viewer; the server never learns the password.\nClose codes: 1012 the server restarts, 4001 the desktop ended or did not answer,\n4002 the agent connected again, 4003 the connection to the host was lost, 4004\nthe access ended. The reason says more.\nDesktops are in the activity log. Needs desktops:open.",
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Open the desktop of a host",
+                "operationId": "open_desktop",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "vnc"
+                        ],
+                        "type": "string",
+                        "description": "The protocol",
+                        "name": "protocol",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "The port on the host",
+                        "name": "port",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "never: it answers 101 and becomes the WebSocket"
+                    },
+                    "400": {
+                        "description": "not a WebSocket, or no such protocol",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing desktops:open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such agent in the project, or it is offline",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "remote desktop is off, the port is not allowed, or too many are open",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "501": {
+                        "description": "the agent is too old, or was started with --no-forwarding",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/exec": {
             "post": {
                 "security": [
@@ -9194,6 +9277,110 @@
                     },
                     "503": {
                         "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/desktop_policy": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The switch, whether the clipboard is carried, and the desktops of the hosts that\nmay be opened, as protocol and port.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Read the remote desktop settings of a project",
+                "operationId": "get_desktop_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Replaces all of them, also for open desktops: one that is not allowed any more\nends. A desktop is named by protocol and port, such as vnc:5900. Needs\nprojects:settings.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "desktops"
+                ],
+                "summary": "Change the remote desktop settings of a project",
+                "operationId": "set_desktop_policy",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project id",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "Switch, clipboard and desktops",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.desktopPolicyResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "a desktop cannot be read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing projects:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -42097,6 +42284,55 @@
                 },
                 "permission": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.desktopPolicyRequest": {
+            "type": "object",
+            "required": [
+                "clipboard",
+                "enabled",
+                "ports"
+            ],
+            "properties": {
+                "clipboard": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.desktopPolicyResponse": {
+            "type": "object",
+            "required": [
+                "clipboard",
+                "enabled",
+                "ports",
+                "server_enabled"
+            ],
+            "properties": {
+                "clipboard": {
+                    "type": "boolean"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "ports": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server_enabled": {
+                    "description": "ServerEnabled is the switch of the server; both must be on.",
+                    "type": "boolean"
                 }
             }
         },

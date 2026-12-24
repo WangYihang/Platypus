@@ -1232,6 +1232,13 @@ func (c *Client) GetControlProof(ctx context.Context, pid string, hid string) (*
 	return call[HostControlProofResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/control-proof"})
 }
 
+// GetDesktopPolicy: Read the remote desktop settings of a project
+// The switch, whether the clipboard is carried, and the desktops of the hosts that
+// may be opened, as protocol and port.
+func (c *Client) GetDesktopPolicy(ctx context.Context, pid string) (*DesktopPolicyResponse, error) {
+	return call[DesktopPolicyResponse](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy"})
+}
+
 // GetEnrollmentTokenAnswer is the answer of GetEnrollmentToken.
 type GetEnrollmentTokenAnswer struct {
 	Events []ActivityView           `json:"events,omitzero"`
@@ -3375,6 +3382,22 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 	return call[NewSecondFactor](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/new"})
 }
 
+// OpenDesktop: Open the desktop of a host
+// A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
+// the host itself. A program sends its token in the Authorization header; a browser
+// cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+// Both switches must be on, and the project must list the port. Whoever opens it
+// signs in at the desktop as with any VNC viewer; the server never learns the password.
+// Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+// 4002 the agent connected again, 4003 the connection to the host was lost, 4004
+// the access ended. The reason says more.
+// Desktops are in the activity log. Needs desktops:open.
+// protocol: The protocol
+// port: The port on the host
+func (c *Client) OpenDesktop(ctx context.Context, pid string, agentID string, protocol string, port int64) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/desktop/ws", query: query(nil, "protocol", protocol, "port", port)})
+}
+
 // OpenRecordingCast: Download a recording
 // An asciinema v2 file with what the terminal showed. What was typed is not in it:
 // see cast_with_input. Always the whole file, a Range header changes nothing.
@@ -4024,6 +4047,14 @@ func (c *Client) SecondFactorCoverage(ctx context.Context) (*SecondFactorCoverag
 // hosts:scan.
 func (c *Client) SecurityScan(ctx context.Context, pid string, hid string, body *RescanRequest) (*ScanResponse, error) {
 	return call[ScanResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/security-scan", body: body})
+}
+
+// SetDesktopPolicy: Change the remote desktop settings of a project
+// Replaces all of them, also for open desktops: one that is not allowed any more
+// ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+// projects:settings.
+func (c *Client) SetDesktopPolicy(ctx context.Context, pid string, body *DesktopPolicyRequest) (*DesktopPolicyResponse, error) {
+	return call[DesktopPolicyResponse](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/desktop_policy", body: body})
 }
 
 // SetHostInventoryPolicy: Set the inventory policy of a host

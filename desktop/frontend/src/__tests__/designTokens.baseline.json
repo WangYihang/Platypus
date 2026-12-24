@@ -31,7 +31,7 @@
         "pages/recordings/RecordingThumbnail.tsx": 1
     },
     "rawClipboard": {
-        "lib/clipboard.ts": 1
+        "lib/clipboard.ts": 3
     },
     "rawField": {
         "components/ui/input.tsx": 1,

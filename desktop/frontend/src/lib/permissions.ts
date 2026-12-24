@@ -11,6 +11,7 @@ export type Permission =
     | "admin:users"
     | "alerts:ack"
     | "alerts:manage"
+    | "desktops:open"
     | "files:delete"
     | "files:read"
     | "files:write"

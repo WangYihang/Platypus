@@ -144,6 +144,10 @@ network you trust.
   [cloud's metadata address](port-forwarding.md#what-to-know-before), and with
   it the credentials of cloud machines: list only what is needed. An agent
   started with `--no-forwarding` never forwards.
+- [Remote desktop](remote-desktop.md) is off. Once it is on for the server and a
+  project, only administrators can open desktops, until you give another role
+  `desktops:open`. A desktop may be the open session of somebody else. Leave
+  *Send the clipboard* off where text must not leave the hosts.
 - [Hosts behind other hosts](hosts-behind-hosts.md) is off. Once it is on for the
   server and a project, every host of the project listens on port 7420: open it
   between the hosts only. An agent started with `--no-relay` never connects others.

@@ -142,6 +142,8 @@ const (
 
 	// TunnelsOpen forwards ports through a host.
 	TunnelsOpen Action = "tunnels:open"
+	// DesktopsOpen shows a host's desktop, with mouse and keyboard.
+	DesktopsOpen Action = "desktops:open"
 )
 
 // Account, enrollment and agent actions. HostsEnroll

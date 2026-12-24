@@ -362,6 +362,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "A tunnel ends after this time, also in use. 0 = no limit.",
 	},
 	{
+		Key:         KeyDesktopsEnabled,
+		Type:        typeBool,
+		Section:     "desktops",
+		Label:       "Remote desktop",
+		Description: "Lets projects that turn it on show the desktops of their hosts in the browser. Turning it off ends every open desktop.",
+	},
+	{
 		Key:         KeyVulnerabilitiesEnabled,
 		Type:        typeBool,
 		Section:     "vulnerabilities",
@@ -475,6 +482,7 @@ var boolDefaults = map[string]bool{
 	KeyNewVersionNotice:              DefaultNewVersionNotice,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
+	KeyDesktopsEnabled:               DefaultDesktopsEnabled,
 	KeyRelayEnabled:                  DefaultRelayEnabled,
 	KeyVulnerabilitiesEnabled:        DefaultVulnerabilitiesEnabled,
 	KeyVulnerabilitiesDownload:       DefaultVulnerabilitiesDownload,

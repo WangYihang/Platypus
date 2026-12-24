@@ -1,0 +1,76 @@
+{
+    "policy": {
+        "title": "远程桌面",
+        "switch": "允许远程桌面",
+        "what": "有权限的成员可以在浏览器里看到主机的桌面，并用鼠标和键盘操作。关闭后，本项目所有打开的桌面都会结束。",
+        "clipboard": "传送剪贴板",
+        "clipboardWhat": "在主机上复制的文字会传到查看者的电脑，查看者粘贴的文字会传到主机。不传送文件。",
+        "who": "谁可以打开桌面",
+        "whoText": "角色带有 desktops:open 权限的每个成员：在有人把它加到其他角色之前，只有管理员。谁打开了哪个桌面都会记入活动日志。",
+        "serverOff": "这个服务端没有开启远程桌面，所以谁都不能打开桌面。服务端的管理员可以开启。",
+        "on": "远程桌面已开启",
+        "off": "远程桌面已关闭",
+        "saved": "已保存",
+        "turnOff": "关闭远程桌面？",
+        "turnOffText": "本项目所有打开的桌面会立即结束。主机上正在运行的程序不受影响。",
+        "turnOffButton": "关闭"
+    },
+    "ports": {
+        "title": "主机的桌面",
+        "what": "主机上可以有桌面的端口。agent 在主机本机上连接这些端口，所以桌面不需要对网络开放。",
+        "label": "协议和端口",
+        "hint": "vnc:5900 是 VNC 常用的端口；主机的第二个桌面是 vnc:5901。",
+        "none": "还没有允许任何桌面，所以无法打开。",
+        "added": "已添加 {{name}}",
+        "duplicate": "{{name}} 已经在列表中。",
+        "removeTitle": "移除 {{name}}？",
+        "removeText": "这个端口上打开的桌面会立即结束。",
+        "removed": "已移除 {{name}}"
+    },
+    "open": {
+        "title": "远程桌面",
+        "what": "显示这台主机上已经在运行的桌面，例如 TigerVNC、x11vnc 或 macOS 的屏幕共享。Platypus 不会启动或安装桌面。",
+        "which": "桌面",
+        "port": "VNC，端口 {{port}}",
+        "connect": "连接",
+        "projectOff": "本项目没有开启远程桌面。项目管理员可以在项目设置中开启。",
+        "noPorts": "本项目还没有允许任何桌面。项目管理员可以在项目设置中添加。",
+        "agent": "这台主机的 agent 不连接端口：版本太旧，或者启动时用了 --no-forwarding。管理员可以升级 agent；是否使用 --no-forwarding 由管理这台主机的人决定。",
+        "settings": "项目设置",
+        "connecting": "正在连接…"
+    },
+    "signIn": {
+        "title": "登录桌面",
+        "text": "这里要填桌面自己的密码，不是 Platypus 的密码。密码不会保存，也不会原样发给服务端。",
+        "username": "用户名",
+        "password": "密码",
+        "submit": "登录"
+    },
+    "bar": {
+        "disconnect": "断开",
+        "fullScreen": "全屏",
+        "ctrlAltDel": "Ctrl+Alt+Del",
+        "paste": "粘贴",
+        "pasteFailed": "浏览器没有提供剪贴板的内容：请允许此页面读取剪贴板。",
+        "type": "输入文字",
+        "typeHint": "使用输入法时在这里输入，按回车发送",
+        "quality": "画质",
+        "sharp": "清晰",
+        "balanced": "均衡",
+        "slow": "适合慢速网络",
+        "screen": "{{host}} 的桌面"
+    },
+    "end": {
+        "access_ended": "桌面已结束：你已退出登录，或者不再有权限打开它。",
+        "turned_off": "桌面已结束：远程桌面被关闭，或者不再允许这个端口。",
+        "ended": "桌面已结束：主机已被删除。",
+        "link_lost": "与主机的连接已断开。",
+        "agent_reconnected": "主机的 agent 重新连接，桌面因此结束。请重新连接。",
+        "connection_moved": "服务端正在重启，桌面因此结束。请稍后重新连接。",
+        "desktop_closed": "主机结束了这个桌面。",
+        "desktop_unreachable": "主机的这个端口上没有桌面响应：{{text}}",
+        "desktop_failed": "无法显示这个桌面：{{text}}",
+        "desktop_refused": "桌面拒绝了登录：{{text}}",
+        "cut": "与服务端的连接断开了，或者服务端没有打开桌面。每个用户最多同时打开 10 个桌面。"
+    }
+}

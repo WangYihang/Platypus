@@ -206,6 +206,8 @@ hosts:enroll
 	POST /api/v1/projects/:pid/pat-tokens
 	DELETE /api/v1/projects/:pid/pat-tokens/:tid
 	GET /api/v1/projects/:pid/pat-tokens/:tid
+desktops:open
+	GET /api/v1/projects/:pid/agents/:agent_id/desktop/ws
 hosts:exec
 	POST /api/v1/projects/:pid/agents/:agent_id/exec
 	GET /api/v1/projects/:pid/agents/:agent_id/terminal/ws
@@ -414,6 +416,7 @@ projects:pki
 projects:read
 	GET /api/v1/projects/:pid
 	GET /api/v1/projects/:pid/members
+	GET /api/v1/projects/:pid/desktop_policy
 	GET /api/v1/projects/:pid/relay_policy
 	GET /api/v1/projects/:pid/roles
 	GET /api/v1/projects/:pid/tunnel_policy
@@ -430,6 +433,7 @@ projects:settings
 	DELETE /api/v1/projects/:pid/members/:uid
 	PUT /api/v1/projects/:pid/hosts/:hid/relay
 	PUT /api/v1/projects/:pid/relay_policy
+	PUT /api/v1/projects/:pid/desktop_policy
 	PUT /api/v1/projects/:pid/tunnel_policy
 recordings:manage
 	DELETE /api/v1/projects/:pid/recordings/:id

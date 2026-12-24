@@ -347,6 +347,7 @@
         "recordings:read": "查看和下载终端录像",
         "recordings:read-input": "查看录像里输入过的内容，包括密码",
         "recordings:manage": "重命名和删除终端录像",
+        "desktops:open": "打开主机的远程桌面，并用鼠标和键盘操作",
         "tunnels:open": "通过主机把端口转发到项目允许的目标",
         "admin:roles": "创建、编辑和删除角色",
         "enrollment:revoke": "吊销尚未使用的注册令牌",
@@ -561,5 +562,7 @@
             "newPhone": "如果手机丢了，请设置新手机。",
             "open": "打开登录设置"
         }
-    }
+    },
+    "removeNamed": "移除 {{name}}",
+    "serverSettings": "服务端设置"
 }

@@ -29,6 +29,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^7.0.24",
+    "@novnc/novnc": "1.7.0",
     "@radix-ui/react-slot": "^1.5.4",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-query-devtools": "^5.108.9",

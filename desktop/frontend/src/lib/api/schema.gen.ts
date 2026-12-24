@@ -2335,6 +2335,20 @@ export interface DeniedJSON {
     permission?: string;
 }
 
+export interface DesktopPolicyRequest {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+}
+
+export interface DesktopPolicyResponse {
+    clipboard: boolean;
+    enabled: boolean;
+    ports: string[];
+    /** ServerEnabled is the switch of the server; both must be on. */
+    server_enabled: boolean;
+}
+
 export interface DirState {
     gid?: number;
     mode: number;

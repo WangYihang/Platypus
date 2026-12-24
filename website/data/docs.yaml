@@ -14,7 +14,7 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, scripts.md, terminal.md, transfers.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, api.md]
+    pages: [hosts.md, scripts.md, terminal.md, transfers.md, remote-desktop.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, api.md]
   - title: Host inventory
     zh: 主机资产
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
@@ -39,6 +39,7 @@ related:
   performance.md: [observability.md#server-metrics, configuration.md, deploy-kubernetes.md#several-replicas]
   terminal.md: [transfers.md, port-forwarding.md, hosts.md#run-a-command, permissions.md]
   transfers.md: [terminal.md#sending-files-with-rz-and-sz, hosts.md#disk-space, permissions.md#reading-files]
+  remote-desktop.md: [port-forwarding.md, terminal.md, hardening.md, permissions.md]
   port-forwarding.md: [terminal.md, inventory/network.md#network, api.md#tokens]
   hosts-behind-hosts.md: [port-forwarding.md, performance.md, hardening.md]
   host-report.md: [host-timeline.md, inspections.md, permissions.md]

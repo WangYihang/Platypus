@@ -13,3 +13,14 @@ export async function copyText(text: string, successMessage = t("common:copy.don
         toast.error(t("common:copy.failed", { error: humanizeError(e) }));
     }
 }
+
+// writeText copies without a word, for what happens by itself. A browser may
+// refuse it, for example without focus.
+export async function writeText(text: string): Promise<void> {
+    await navigator.clipboard?.writeText(text).catch(() => {});
+}
+
+// readText may ask the user first, and fails if they do not allow it.
+export function readText(): Promise<string> {
+    return navigator.clipboard.readText();
+}

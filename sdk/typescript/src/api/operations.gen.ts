@@ -961,6 +961,15 @@ export class Operations {
     }
 
     /**
+     * Read the remote desktop settings of a project
+     * The switch, whether the clipboard is carried, and the desktops of the hosts that
+     * may be opened, as protocol and port.
+     */
+    getDesktopPolicy(pid: string): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`);
+    }
+
+    /**
      * Get an enrollment token and its use
      * events are the attempts to enroll with it. Needs hosts:enroll.
      */
@@ -2281,6 +2290,24 @@ export class Operations {
     }
 
     /**
+     * Open the desktop of a host
+     * A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
+     * the host itself. A program sends its token in the Authorization header; a browser
+     * cannot, and sends it as the subprotocol "Bearer.<token>" next to "desktop".
+     * Both switches must be on, and the project must list the port. Whoever opens it
+     * signs in at the desktop as with any VNC viewer; the server never learns the password.
+     * Close codes: 1012 the server restarts, 4001 the desktop ended or did not answer,
+     * 4002 the agent connected again, 4003 the connection to the host was lost, 4004
+     * the access ended. The reason says more.
+     * Desktops are in the activity log. Needs desktops:open.
+     * @param protocol The protocol
+     * @param port The port on the host
+     */
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port } });
+    }
+
+    /**
      * Download a recording
      * An asciinema v2 file with what the terminal showed. What was typed is not in it:
      * see cast_with_input. Always the whole file, a Range header changes nothing.
@@ -2866,6 +2893,16 @@ export class Operations {
      */
     securityScan(pid: string, hid: string, body?: t.RescanRequest): Promise<t.ScanResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/security-scan`, { body });
+    }
+
+    /**
+     * Change the remote desktop settings of a project
+     * Replaces all of them, also for open desktops: one that is not allowed any more
+     * ends. A desktop is named by protocol and port, such as vnc:5900. Needs
+     * projects:settings.
+     */
+    setDesktopPolicy(pid: string, body: t.DesktopPolicyRequest): Promise<t.DesktopPolicyResponse> {
+        return this.#http.json("PUT", `/api/v1/projects/${encodeURIComponent(pid)}/desktop_policy`, { body });
     }
 
     /**

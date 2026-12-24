@@ -172,7 +172,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
-    "hash": "ed8f248b1d7ad9c0",
+    "hash": "7e612e488280b66a",
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
@@ -244,7 +244,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "f86235f5a4d8867d",
+    "hash": "262ec4b15cedac21",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -265,6 +265,10 @@
   },
   "docs/zh/port-forwarding.md": {
     "hash": "a4943ca604107a42",
+    "date": "2026-12-24"
+  },
+  "docs/zh/remote-desktop.md": {
+    "hash": "1d6e20239c870b54",
     "date": "2026-12-24"
   },
   "docs/zh/scripts.md": {

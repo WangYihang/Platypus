@@ -5,6 +5,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.2.0)
+
+- (server, ui) **Remote desktop in the browser** (#645): the page of a host has
+  *Remote desktop*, for a VNC desktop that already runs there. The agent connects to
+  it on the host itself, so its port needs no opening. Off by default: an
+  administrator turns it on under *Admin → Settings → Remote desktop*, and a project
+  turns it on and lists the ports under *Settings → Remote desktop*. The new
+  permission `desktops:open` belongs to administrators only. The clipboard has a
+  switch of its own, off. The activity log has who opened which desktop and for how
+  long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

@@ -10,6 +10,7 @@ interface Texts {
     backups: typeof import("./locales/en-US/backups.json");
     collected: typeof import("./locales/en-US/collected.json");
     common: typeof import("./locales/en-US/common.json");
+    desktop: typeof import("./locales/en-US/desktop.json");
     diskSpace: typeof import("./locales/en-US/diskSpace.json");
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");

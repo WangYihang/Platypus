@@ -2213,6 +2213,20 @@ type DeniedJSON struct {
 	Permission string `json:"permission,omitzero"`
 }
 
+type DesktopPolicyRequest struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+}
+
+type DesktopPolicyResponse struct {
+	Clipboard bool     `json:"clipboard"`
+	Enabled   bool     `json:"enabled"`
+	Ports     []string `json:"ports"`
+	// ServerEnabled is the switch of the server; both must be on.
+	ServerEnabled bool `json:"server_enabled"`
+}
+
 type DirState struct {
 	GID    int64  `json:"gid,omitzero"`
 	Mode   int64  `json:"mode"`

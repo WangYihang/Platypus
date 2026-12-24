@@ -303,15 +303,15 @@ func RegisterV1TunnelRoutes(engine *gin.Engine, rbac *RBAC, ts *operations.Tunne
 	engine.GET("/api/v1/tunnels/:id/ws", h.connect)
 }
 
-// RecheckTunnels has the open tunnels checked at once when somebody's
-// sign-in or role ends, or a setting of port forwarding changes.
+// RecheckTunnels has the open tunnels and desktops checked at once when
+// somebody's sign-in or role ends, or one of their settings changes.
 func RecheckTunnels(ts *operations.Tunnels, v *TokenVerifier, reg *settings.Registry) {
 	recheck := func(string) { ts.Recheck() }
 	v.OnInvalidate(recheck)
 	v.OnInvalidateUser(recheck)
 	v.OnInvalidateRole(recheck)
 	reg.OnChange(func(key string) {
-		if settings.IsTunnelKey(key) || key == settings.KeyAuthRequireSecondFactor {
+		if settings.IsTunnelKey(key) || settings.IsDesktopKey(key) || key == settings.KeyAuthRequireSecondFactor {
 			ts.Recheck()
 		}
 	})
