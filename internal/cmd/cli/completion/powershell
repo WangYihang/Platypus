@@ -4,7 +4,14 @@ Register-ArgumentCompleter -Native -CommandName platypus-cli -ScriptBlock {
     param($word, $ast, $cursor)
     $words = @($ast.CommandElements | Select-Object -Skip 1 | ForEach-Object { "$_" })
     if ($word -ne '' -and $words.Count -gt 0) { $words = @($words | Select-Object -SkipLast 1) }
-    platypus-cli __complete @words "$word." 2>$null | ForEach-Object {
-        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+    # Names are in UTF-8, which Windows PowerShell does not expect.
+    $encoding = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new() } catch { } # no console
+    try {
+        platypus-cli __complete @words "$word." 2>$null | ForEach-Object {
+            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+        }
+    } finally {
+        try { [Console]::OutputEncoding = $encoding } catch { }
     }
 }
