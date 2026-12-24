@@ -37,7 +37,7 @@ const at = groups.findIndex((g) => g === group), [prev, next] = group ? [groups[
         {guide("sdk.md") && <li><a href={guide("sdk.md")}>{w.sdk}</a></li>}
         <li><a href={`${REPOSITORY}/blob/${v.tag ?? "main"}/docs/swagger.yaml`}>{w.file}</a></li>
       </ul>
-      <p>{w.variables} {w.others}</p>
+      <p>{w.variables}{lang === ZH ? "" : " "}{w.others}</p>
       <ul class="groups">
         {groups.map((g) => <li><a href={referenceUrl(v, g.id)} lang="en">{g.title}</a> <span class="type">{w.count(g.operations.length)}</span><p lang="en">{g.description}</p></li>)}
       </ul>
