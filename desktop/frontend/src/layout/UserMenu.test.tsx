@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
@@ -11,6 +11,7 @@ vi.mock("../lib/auth", () => ({
 
 import { setLanguage } from "@/i18n";
 import type { Permission } from "@/lib/permissions";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 const as = vi.hoisted(() => ({ role: "operator" as string | Permission[] }));
 vi.mock("@/lib/useAccess", async () => {
     const { accessAs } = await import("@/testing/access");
@@ -26,7 +27,7 @@ const operatorUser = {
 };
 
 function renderInRouter(ui: React.ReactElement) {
-    return render(<MemoryRouter>{ui}</MemoryRouter>);
+    return renderWithQueryClient(<MemoryRouter>{ui}</MemoryRouter>);
 }
 
 // The menu has Account, Preferences and sign-out for every role, and Admin for those
@@ -52,20 +53,26 @@ describe("<UserMenu>", () => {
 
     it("links to the project in the language of the UI, without a referrer", async () => {
         const user = userEvent.setup();
+        const asked = vi.fn(async () => Response.json({ version: "v2.1.3" }));
+        vi.stubGlobal("fetch", asked);
         await setLanguage("zh-CN");
         renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" />);
 
         await user.click(screen.getByRole("button", { name: /用户菜单/ }));
 
+        // The docs of the version that the server runs.
+        await waitFor(() => expect(screen.getByRole("link", { name: "文档" })).toHaveAttribute("href", expect.stringContaining("/v2.1/")));
+        expect(asked).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/\/api\/v1\/version$/));
         const links = screen.getAllByRole("link").filter((a) => a.getAttribute("target") === "_blank");
         expect(links.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("rel")])).toEqual([
-            ["文档", "https://platypus.execve.workers.dev/zh/docs/install/", "noreferrer"],
+            ["文档", "https://platypus.execve.workers.dev/zh/docs/v2.1/install/", "noreferrer"],
             ["官网", "https://platypus.execve.workers.dev/zh/", "noreferrer"],
             ["GitHub", "https://github.com/WangYihang/Platypus", "noreferrer"],
             ["反馈问题", "https://github.com/WangYihang/Platypus/issues/new/choose", "noreferrer"],
         ]);
         await setLanguage("en-US");
-        expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/docs/install/");
+        expect(await screen.findByRole("link", { name: "Documentation" })).toHaveAttribute("href", "https://platypus.execve.workers.dev/docs/v2.1/install/");
+        vi.unstubAllGlobals();
     });
 
     it.each([

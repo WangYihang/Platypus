@@ -4,10 +4,10 @@ import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
+import GuideLink from "@/components/GuideLink";
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
 import Mono from "../../components/Mono";
 import Toolbar from "../../components/Toolbar";
-import { MCP_DOCS_URL } from "../../lib/docsLinks";
 import { qk } from "../../lib/queryKeys";
 import { FIXED_TABLE } from "../../lib/useTableState";
 import RelativeTime from "@/components/RelativeTime";
@@ -55,9 +55,7 @@ export default function AccountTokensTab() {
                     k="account:tokens.intro"
                     parts={{
                         mono: <Mono />,
-                        // The content comes from the text.
-                        // oxlint-disable-next-line jsx-a11y/anchor-has-content
-                        guide: <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer" />,
+                        guide: <GuideLink guide="mcp" />,
                     }}
                 />
             </p>

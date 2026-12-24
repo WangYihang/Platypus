@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { CircleAlert, CloudDownload, Store } from "lucide-react";
 import { toast } from "sonner";
 
+import GuideLink from "@/components/GuideLink";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -17,7 +18,6 @@ import {
     searchPlugins,
     turnOnOfficialDirectory,
 } from "../lib/api/marketplace";
-import { MARKETPLACE_DOCS_URL } from "../lib/docsLinks";
 import { humanizeError } from "../lib/humanizeError";
 import { useAccess } from "../lib/useAccess";
 import { TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
@@ -150,9 +150,7 @@ function NoPlugins({ configured, official_available, status, onTurnOn, turningOn
                 }
                 action={
                     <Button asChild size="sm" variant="outline">
-                        <a href={MARKETPLACE_DOCS_URL} target="_blank" rel="noopener noreferrer">
-                            {t("plugins:market.off.docs")}
-                        </a>
+                        <GuideLink guide="marketplace" className="no-underline">{t("plugins:market.off.docs")}</GuideLink>
                     </Button>
                 }
             />

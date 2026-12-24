@@ -1,13 +1,16 @@
 # What of docs/ the website publishes, in the order of the sidebar. A file that
 # is not listed stays on GitHub, and links to it go there. When a file leaves the
 # list, its old addresses go into public/_redirects.
+# From v2.1 on a minor version has one entry, with the tag of its newest release:
+# "- { id: v2.1, path: docs/v2.1, tag: v2.1.3, label: 2.1.3 }". The web UI of each
+# of them links to this path, so it stays. scripts/set-release.sh writes the entry.
 versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
   - { id: v2.0.0, path: docs/v2.0.0, tag: v2.0.0, label: 2.0.0 }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
 # The pages of a release come from its tag and do not change. What turned out to
 # be wrong in them is corrected here: a notice at the top of each page in
-# "pages", in both languages, that leads to a section of the main branch.
+# "pages" that leads to a section of the main branch.
 corrections:
   - version: v2.0.0
     pages: [upgrading.md, install.md, quickstart.md]

@@ -137,9 +137,11 @@ a version cannot be made again.
     `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
-    GitHub Actions; when the build fails, the website stays as it was. Add the
-    version to `versions` in `website/data/docs.yaml` before the commit if the
-    website should keep its docs. Then bring all of it back to `dev`:
+    GitHub Actions; when the build fails, the website stays as it was. Step 6 has
+    written the version to `versions` in `website/data/docs.yaml`: the web UI of
+    the release links to these docs, in both languages. Open one from its user
+    menu. After a repair of an older version, `main` needs this line too: change
+    `tag` and `label` of its minor version. Then bring all of it back to `dev`:
 
     ```bash
     git switch dev && git pull && git merge main && git push origin dev

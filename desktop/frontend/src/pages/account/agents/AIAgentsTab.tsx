@@ -4,6 +4,7 @@ import { Bot, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
+import GuideLink from "@/components/GuideLink";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DataTable from "@/components/DataTable";
@@ -15,7 +16,6 @@ import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useShell } from "@/layout/ProjectShell";
 import { type AccountPAT, getMCPInfo, listAccountPATs, revokeAccountPAT } from "@/lib/api";
-import { MCP_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
 import { FIXED_TABLE } from "@/lib/useTableState";
 
@@ -57,8 +57,7 @@ export default function AIAgentsTab() {
             <p className="max-w-180 text-sm text-text-secondary">
                 <Trans
                     k="account:agents.intro"
-                    // oxlint-disable-next-line jsx-a11y/anchor-has-content
-                    parts={{ guide: <a href={MCP_DOCS_URL} target="_blank" rel="noopener noreferrer" /> }}
+                    parts={{ guide: <GuideLink guide="mcp" /> }}
                 />
             </p>
             <InlineError error={info.error} what={t("account:agents.server.failed")} onRetry={info.refetch} />

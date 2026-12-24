@@ -66,7 +66,7 @@ for (const f of living) {
     if (!published.has(f)) wrong.push(`docs/zh/${f}: docs/${f} is not in website/data/docs.yaml, so the website shows neither`);
 }
 if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
-const old = living.filter(outdatedSince);
+const old = living.filter((f) => outdatedSince(f));
 console.log(`zh: ${site.length} texts of the site follow their English, ${living.length - old.length} of ${guides.length} guides do`);
 for (const f of old) console.log(`  docs/zh/${f} is older than docs/${f}: translated from the version of ${outdatedSince(f)}`);
 for (const f of gone) console.log(`  docs/zh/${f}: docs/${f} is gone, delete the translation or move it with the English`);

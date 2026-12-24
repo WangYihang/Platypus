@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 
 import Card from "@/components/Card";
 import DataList from "@/components/DataList";
+import GuideLink from "@/components/GuideLink";
 import InlineError from "@/components/InlineError";
 import RelativeTime from "@/components/RelativeTime";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { getServerBackup } from "@/lib/api";
-import { BACKUP_DOCS_URL } from "@/lib/docsLinks";
 import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 
@@ -23,7 +23,7 @@ const POLL_MS = 5_000;
 export default function ServerBackupCard() {
     const t = useT();
     const { data, error, refetch } = useQuery({ queryKey: qk.serverBackup(), queryFn: getServerBackup, refetchInterval: POLL_MS });
-    const guide = <a href={BACKUP_DOCS_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />;
+    const guide = <GuideLink guide="backup" />;
     return (
         <Card header={t("admin:backup.title")}>
             <InlineError error={error} what={t("admin:backup.failed")} onRetry={refetch} />

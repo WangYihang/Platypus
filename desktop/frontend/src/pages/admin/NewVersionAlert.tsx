@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import GuideLink from "@/components/GuideLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { getNewVersion, hideNewVersion } from "@/lib/api";
-import { UPGRADE_DOCS_URL } from "@/lib/docsLinks";
+import { GITHUB_URL } from "@/lib/docsLinks";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
@@ -22,7 +23,6 @@ export default function NewVersionAlert() {
         onError: (e) => toast.error(t("admin:newVersion.hideFailed", { error: humanizeError(e) })),
     });
     if (!data?.version) return null;
-    const link = (href: string) => <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />;
     return (
         <Alert
             tone={data.security ? "danger" : "info"}
@@ -37,8 +37,8 @@ export default function NewVersionAlert() {
             <Trans
                 k="admin:newVersion.links"
                 parts={{
-                    news: link(`https://github.com/WangYihang/Platypus/releases/tag/${data.version}`),
-                    guide: link(UPGRADE_DOCS_URL),
+                    news: <a href={`${GITHUB_URL}/releases/tag/${data.version}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />,
+                    guide: <GuideLink guide="upgrade" version={data.version} />,
                 }}
             />
         </Alert>
