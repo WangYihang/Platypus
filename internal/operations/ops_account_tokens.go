@@ -147,6 +147,9 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	if req.Name == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
+	if err := nameFits("name", req.Name); err != nil {
+		return nil, err
+	}
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}

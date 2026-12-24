@@ -186,11 +186,12 @@ func (s *Service) listResumableJobs(ctx context.Context, c *Call, req *ListResum
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list jobs", Err: err}
 	}
-	return &ResumableJobs{Jobs: jobs}, nil
+	return &ResumableJobs{Jobs: jobs}, s.shortenJobs(ctx, c, jobs...)
 }
 
-func (s *Service) getResumableJob(_ context.Context, c *Call, _ *ResumableJobRequest) (*ResumableJob, error) {
-	return &ResumableJob{Job: c.Object.(*storage.ResumableJob)}, nil
+func (s *Service) getResumableJob(ctx context.Context, c *Call, _ *ResumableJobRequest) (*ResumableJob, error) {
+	job := c.Object.(*storage.ResumableJob)
+	return &ResumableJob{Job: job}, s.shortenJobs(ctx, c, job)
 }
 
 // needRunner returns the configured runner.
@@ -301,7 +302,7 @@ func (s *Service) cancelResumableJob(ctx context.Context, c *Call, _ *ResumableJ
 	if fresh, err := s.db.ResumableJobs().Get(ctx, job.ID); err == nil {
 		job = fresh
 	}
-	return &ResumableJob{Job: job}, nil
+	return &ResumableJob{Job: job}, s.shortenJobs(ctx, c, job)
 }
 
 func (s *Service) listResumableSchedules(ctx context.Context, c *Call, req *ListResumableSchedulesRequest) (*ResumableSchedules, error) {
@@ -309,7 +310,7 @@ func (s *Service) listResumableSchedules(ctx context.Context, c *Call, req *List
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list schedules", Err: err}
 	}
-	return &ResumableSchedules{Schedules: list}, nil
+	return &ResumableSchedules{Schedules: list}, s.shortenSchedules(ctx, c, list)
 }
 
 func validateSchedule(req *CreateResumableScheduleRequest) error {

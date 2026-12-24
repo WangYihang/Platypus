@@ -337,7 +337,7 @@
         "noMatch": "No {{what}} match",
         "nothingFits": "Nothing fits the current search and filters.",
         "clearFilters": "Clear filters",
-        "offlineSince": "Offline, last seen {{time}}.",
+        "offlineSince": "Offline, last seen <time/>.",
         "offline": "Offline.",
         "dataFrom": "Showing data from {{time}}.",
         "lastReported": "Showing what the host last reported.",

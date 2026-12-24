@@ -166,10 +166,12 @@ To zoom the map or topology in the overview, use the buttons, Ctrl or Cmd with t
 
 *Files* opens on the drives. Network drives that a user has mapped are not there, because
 the agent runs as SYSTEM. A volume without a letter is in its folder, and under *Disks*.
+Junctions and such folders open like links.
 Pages leave out what Windows does not have, such as `rwxr-xr-x`, sudoers and the load.
 
 The agent runs [as a Windows service](agent-link.md#as-a-windows-service) when an administrator installs it.
 *Updates & trust* shows the [updates that are missing](inventory/software.md#updates-of-windows).
+[File integrity](inventory/changes.md#file-integrity) does not cover Windows.
 
 ### Security checks on Windows
 
@@ -240,6 +242,9 @@ Type a command line. It runs in `sh -c`, on Windows in `cmd /c`; untick that to 
 **Run** works.
 
 Of what a host prints, the first 16 KiB are kept, and the same of its errors.
+
+Windows programs write in the code page of the system or in UTF-8, and the agent tells which by the bytes. With one
+or two Chinese characters in all of the output it can be wrong: `echo 一` shows `һ`. Write more text, or UTF-8.
 
 ### Bulk tasks
 

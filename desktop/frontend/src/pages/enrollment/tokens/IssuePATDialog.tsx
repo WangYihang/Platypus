@@ -8,6 +8,7 @@ import {
 import { formatSeconds } from "../../../lib/time";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 
 import { PATFormValues, patSchema } from "../schemas";
 import FormDialog from "@/components/FormDialog";
@@ -64,7 +65,7 @@ export default function IssuePATDialog({
                     label={t("enrollment:form.note")}
                     description={t("enrollment:form.noteHint")}
                 >
-                    {(field) => <Input autoFocus placeholder={t("enrollment:form.noteExample")} {...field} />}
+                    {(field) => <Input autoFocus maxLength={NAME_MAX} placeholder={t("enrollment:form.noteExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}

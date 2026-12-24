@@ -211,6 +211,9 @@ func (s *Service) getUser(ctx context.Context, _ *Call, req *UserRequest) (*User
 }
 
 func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserRequest) (*UserRow, error) {
+	if err := nameFits("user name", strings.TrimSpace(req.Username)); err != nil {
+		return nil, err
+	}
 	role, err := s.assignableRole(ctx, req.Role, false)
 	if err != nil {
 		return nil, err

@@ -2,15 +2,15 @@
   "website/src/i18n/landing.zh.yaml": "cc39e933744cc4a8",
   "website/src/i18n/features.zh.yaml": "6f155d462bcbb311",
   "website/src/i18n/download.zh.yaml": "5ffe0e8ba6d3bfff",
-  "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
+  "website/src/i18n/quickstart.zh.yaml": "d6cd8c159823153b",
   "website/src/i18n/try.zh.yaml": "a276ce0108e0f142",
   "website/src/i18n/sponsor.zh.yaml": "17e24b75d34c173d",
   "website/src/i18n/plugins.zh.yaml": "0ba1810ef92d0096",
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "3047a4240d6f1073",
-  "docs/zh/quickstart.md": "cd20bdca7d2ea7e1",
-  "website/data/changelog.yaml#zh": "f272a3c7fb962d38",
+  "docs/zh/quickstart.md": "4213a153905bb371",
+  "website/data/changelog.yaml#zh": "3245bbc3155b6584",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -144,11 +144,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "700ecf4b4ee8d9af",
+    "hash": "8c6f5041518753fa",
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "4601a67688c9ca4f",
+    "hash": "d2a2716b2f937b5c",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
@@ -180,11 +180,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/host-timeline.md": {
-    "hash": "da2fd39e5c71e197",
-    "date": "2026-12-23"
+    "hash": "2d1bd5739164087d",
+    "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "265426c40f8ef783",
+    "hash": "159f941302745802",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -196,8 +196,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/changes.md": {
-    "hash": "8118c18c12f8c544",
-    "date": "2026-12-23"
+    "hash": "eec515ca64c63c43",
+    "date": "2026-12-24"
   },
   "docs/zh/inventory/environment.md": {
     "hash": "f04f210f3314f119",
@@ -216,8 +216,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/mcp.md": {
-    "hash": "f9d40e5b9fd6ee81",
-    "date": "2026-12-23"
+    "hash": "cb43423a975b57c7",
+    "date": "2026-12-24"
   },
   "docs/zh/notifications.md": {
     "hash": "e6178a19bfc12fe0",
@@ -236,7 +236,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "03a44d7798fc91f0",
+    "hash": "639f6c1711a18e45",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
@@ -260,11 +260,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "b28567aa14240dff",
+    "hash": "d42536bba94c6b6f",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "196a38abf02f4769",
+    "hash": "d97c6080ab207003",
     "date": "2026-12-24"
   }
 }

@@ -120,8 +120,9 @@ func (s *Service) projectFilter(ctx context.Context, c *Call, f storage.Activity
 	pid := c.Resource.ProjectID
 	f.ProjectID = &pid
 	f.IncludeGlobal = includeGlobal
-	if !includeGlobal {
-		return f, nil
+	var err error
+	if f.FullCommands, err = s.seesCommands(ctx, c); err != nil || !includeGlobal {
+		return f, err
 	}
 	all, err := s.authz.SeesAllGlobalActivity(ctx, &c.Caller.Principal)
 	if err != nil {
@@ -141,8 +142,13 @@ func (s *Service) listActivities(ctx context.Context, c *Call, req *ListActiviti
 	return s.activityPage(ctx, f, req.IncludeTotal)
 }
 
-func (s *Service) listAllActivities(ctx context.Context, _ *Call, req *ListAllActivitiesRequest) (*ActivityPage, error) {
-	return s.activityPage(ctx, req.Filter, req.IncludeTotal)
+func (s *Service) listAllActivities(ctx context.Context, c *Call, req *ListAllActivitiesRequest) (*ActivityPage, error) {
+	f := req.Filter
+	var err error
+	if f.FullCommands, err = s.seesCommands(ctx, c); err != nil {
+		return nil, err
+	}
+	return s.activityPage(ctx, f, req.IncludeTotal)
 }
 
 // nameActors sets the ActorName of rows: the username of a user and of the
@@ -224,7 +230,12 @@ func (s *Service) exportActivities(ctx context.Context, c *Call, req *ExportActi
 }
 
 func (s *Service) exportAllActivities(ctx context.Context, c *Call, req *ExportAllActivitiesRequest) (*ActivityExport, error) {
-	return s.export(ctx, c, req.Filter, req.Format, "")
+	f := req.Filter
+	var err error
+	if f.FullCommands, err = s.seesCommands(ctx, c); err != nil {
+		return nil, err
+	}
+	return s.export(ctx, c, f, req.Format, "")
 }
 
 // export validates the format, describes the export on the call's
@@ -249,9 +260,13 @@ func (s *Service) export(ctx context.Context, c *Call, f storage.ActivityFilter,
 		"actor":       f.ActorUser,
 		"outcome":     f.Outcome,
 		"session_id":  f.SessionID,
-		"search":      f.Search,
 	} {
 		c.setMeta(k, v)
+	}
+	if f.FullCommands && f.Search != "" {
+		c.setMeta("searched", true) // for what may be only in a complete command
+	} else {
+		c.setMeta("search", f.Search)
 	}
 	if err := s.findActor(ctx, &f); err != nil {
 		return nil, err

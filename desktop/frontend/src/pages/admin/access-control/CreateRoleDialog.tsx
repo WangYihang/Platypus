@@ -8,6 +8,7 @@ import {
     createRBACRole,
 } from "../../../lib/api";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { Textarea } from "@/components/ui/textarea";
 
 import PermissionMatrix from "./PermissionMatrix";
@@ -65,11 +66,12 @@ export default function CreateRoleDialog({ open, onOpenChange, permissions }: Pr
         >
             <div className="grid grid-cols-2 gap-3">
                 <Field label={t("common:labels.slug")}>
-                    <Input value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="oncall" /* i18n-ignore: an example of a slug */ autoFocus />
+                    <Input value={slug} maxLength={NAME_MAX} onChange={(e) => setSlug(e.target.value)} placeholder="oncall" /* i18n-ignore: an example of a slug */ autoFocus />
                 </Field>
                 <Field label={t("common:labels.name")}>
                     <Input
                         value={name}
+                        maxLength={NAME_MAX}
                         onChange={(e) => setName(e.target.value)}
                         placeholder={t("admin:access.role.example")}
                     />

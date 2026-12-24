@@ -1,10 +1,12 @@
 {
     "projects": {
-        "subtitle": "Pick a project to inspect its fleet and activity",
+        "subtitle": "Projects on {{server}}",
         "none": "No projects yet",
         "noneOfYours": "You have no projects yet",
-        "howToCreate": "Use New project in the project menu at the top to create one. Each project scopes its own hosts, sessions, and access.",
+        "howToCreate": "Use New project to create one. Each project scopes its own hosts, sessions, and access.",
         "askAdmin": "Ask a project's admin or a server admin to add you, and give them your user name: <strong>{{user}}</strong>",
+        "hosts_one": "{{count}} host, {{online}} online",
+        "hosts_other": "{{count}} hosts, {{online}} online",
         "created": "created {{time}}"
     },
     "enroll": "Enroll agent",

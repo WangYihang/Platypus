@@ -190,12 +190,11 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	// Every origin is bounded: one bulk call may hold up to
 	// MaxBulkAgents replies in memory.
 	timeout, _ := clampExecTimeout(req.TimeoutMs)
-	c.setMeta("command", TruncateForAudit(req.Command, 256))
-	c.setMeta("args", truncateArgsForAudit(req.Args, 16, 64))
+	c.setCommand(req.Command, req.Args)
 	if req.Shell {
 		c.setMeta("shell", true)
 	}
-	c.setMeta("cwd", req.Cwd)
+	c.setMeta("cwd", TruncateForAudit(req.Cwd, maxFolderBytes))
 	c.setMeta("agents", len(req.Agents))
 	c.setMeta("timeout_ms", timeout)
 	if s.links == nil {

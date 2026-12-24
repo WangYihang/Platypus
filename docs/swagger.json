@@ -292,7 +292,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Same filters as the project listing, plus scope.",
+                "description": "Same filters as the project listing, plus scope. full_command needs\ninventory:history among the scopes of a token.",
                 "produces": [
                     "application/json"
                 ],
@@ -434,7 +434,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export.",
+                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export. full_command is empty without\ninventory:history.",
                 "produces": [
                     "application/x-ndjson",
                     "text/csv",
@@ -2608,7 +2608,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first. Repeated reads may be coalesced into one row with\ncount, first_at and last_at.",
+                "description": "Newest first. Repeated reads may be coalesced into one row with\ncount, first_at and last_at. A long command is shortened in meta;\nfull_command has all of it, and q finds it there, for callers with\ninventory:history in the project.",
                 "produces": [
                     "application/json"
                 ],
@@ -2757,7 +2757,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export.",
+                "description": "Newest first, all that match. The export is itself an entry of the\nactivity log. Needs activity:export. full_command is empty without\ninventory:history.",
                 "produces": [
                     "application/x-ndjson",
                     "text/csv",
@@ -19980,7 +19980,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Optional agent_id narrows to that agent's schedules plus the\nproject-wide ones.",
+                "description": "Optional agent_id narrows to that agent's schedules plus the\nproject-wide ones. Without inventory:history the request of a schedule\nthat runs a command is shortened.",
                 "produces": [
                     "application/json"
                 ],
@@ -20138,7 +20138,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first, without results. Optional filters: agent_id, host_id,\nplugin_id, method, state; limit defaults to 50 (max 500).",
+                "description": "Newest first, without results. Optional filters: agent_id, host_id,\nplugin_id, method, state; limit defaults to 50 (max 500). Without\ninventory:history the request of a job that runs a command is shortened.",
                 "produces": [
                     "application/json"
                 ],
@@ -20290,6 +20290,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Without inventory:history the request of a job that runs a command is\nshortened.",
                 "produces": [
                     "application/json"
                 ],
@@ -25507,6 +25508,13 @@
                 },
                 "first_at": {
                     "type": "string"
+                },
+                "full_command": {
+                    "description": "FullCommand is the complete command when Meta has it shortened, up to\n64 KiB. Without inventory:history FullCommandHidden is set instead.",
+                    "type": "string"
+                },
+                "full_command_hidden": {
+                    "type": "boolean"
                 },
                 "id": {
                     "type": "integer"
@@ -39609,6 +39617,10 @@
                 "created_by": {
                     "type": "string"
                 },
+                "host_count": {
+                    "description": "HostCount and OnlineCount are the project's approved hosts and those of\nthem online. Only in the list of projects, and only where the caller\nhas hosts:read.",
+                    "type": "integer"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -39625,6 +39637,9 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "online_count": {
+                    "type": "integer"
                 },
                 "signs_server_certificate": {
                     "description": "SignsServerCertificate is true for the project whose CA signs the\nserver's own TLS certificate. It cannot be deleted.",

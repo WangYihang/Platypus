@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { type RoleChoice, createUser, listProjects } from "@/lib/api";
+import { NAME_MAX } from "@/lib/names";
 import { qk } from "@/lib/queryKeys";
 
 import ProjectRow, { NEW_ROW, type ProjectRole } from "./ProjectRow";
@@ -69,7 +70,7 @@ export default function NewUserDialog({ roles, onClose }: { roles: readonly Role
                 onSubmit={form.handleSubmit(create)}
             >
                 <FormRow control={form.control} name="username" label={t("common:labels.username")}>
-                    {(field) => <Input autoFocus {...field} />}
+                    {(field) => <Input autoFocus maxLength={NAME_MAX} {...field} />}
                 </FormRow>
                 <FormRow control={form.control} name="password" label={t("admin:users.new.password")} description={t("common:password.hint")}>
                     {(field) => <Input type="password" {...field} />}

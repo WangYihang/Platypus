@@ -36,11 +36,57 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a day** for the list of releases; it sends nothing about itself. The setting
   `updates.notice` or `--release-url off` switches it off. See
   [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
+- (ui) The menu behind your initials links to the documentation, the website, GitHub
+  and the form to report a problem. **Admin** is there as well, for those who may open it.
+- (ui, server) The projects page names the server and has **New project**, and each project
+  shows how many hosts it has and how many are online. The list of projects of the API has
+  them as `host_count` and `online_count`, where you have `hosts:read`.
+
+### Changed
+
+- (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
+  *Manage all…* in the server switcher, on a phone from the menu behind your initials.
+  A click on a server there opens its projects.
+- (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
+  your initials.
+- (security) **The activity log keeps complete commands**, up to 64 KiB each,
+  and shows them to those with `inventory:history`: operators and admins. It
+  kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone
+  else still sees, now with a sign when arguments are left out. The new field is
+  `full_command`, also the last column of a CSV export. The search finds what is only in a
+  complete command for the same people. Commands from before the upgrade stay
+  short. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log).
+- (security) Resumable jobs and schedules that run a command show it to those
+  without `inventory:history` as the activity log does, and without the values of its
+  environment variables. They showed all of it to everyone with `hosts:read`.
+- (server) The entry of an export of the activity log no longer has what was
+  searched for if the search went through complete commands, only that there was a
+  search.
 
 ### Fixed
 
+- (server) **A server restored from an older copy takes its hosts back.** It refused
+  every host whose agent had renewed its certificate since the copy was made (about every
+  60 days), so the agent had to be installed again. Hosts that were added after the
+  copy still need that.
+- (server) New names of users, projects, roles and access tokens have 255 characters at
+  most, with a clear message. Very long ones were an internal error on PostgreSQL.
+- (server) An install link whose download failed no longer leaves an enrollment
+  token that nobody has.
+- (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
+  and a NUL character in a request no longer end in an internal error.
+- (agents) **Windows**: junctions and folders with a volume open in *Files*, and
+  the loopback interface no longer has an MTU of 18446744073709551615.
+- (inventory) **Windows**: *File integrity* is no longer collected there. It gave
+  a warning for each of the paths of Linux.
+- (web) The notice of an offline host goes on counting how long ago it was seen.
+- (server) The activity log keeps at most 1,024 bytes of the browser or program name
+  and of the request id that a client sends.
 - (server) Refused sign-ins no longer fill the activity log. The same goes for refused
   first setups and install links, and for long names in the log of the server.
+- (web) Public addresses have the flag of their country again. With the current ip2region
+  file almost only those in China had one.
+- (web) The badge "Weak identity" is now "No machine ID", and says what that means.
 
 ## v2.0.0-rc.3 (2026-12-24)
 
@@ -112,6 +158,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) An open host page shows the new version of the agent within seconds
   after an upgrade. It kept the old one, with "outdated", until it was loaded
   again.
+- (hosts) The notice on the page of an offline host goes on counting since when
+  it is offline. It stayed at, for example, "30s ago" beside a header that said
+  "1m 46s ago".
 - (terminal) What you type or paste right after opening a terminal arrives. The
   first characters were lost until the connection was there, more of them the
   farther away the server is, and the rest of the command ran.

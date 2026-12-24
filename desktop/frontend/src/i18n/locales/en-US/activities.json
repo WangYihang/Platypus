@@ -23,7 +23,9 @@
         "client": "Client",
         "session": "Session",
         "requestId": "Request ID",
-        "meta": "Meta"
+        "meta": "Meta",
+        "command": "Command",
+        "commandShortened": "The command is shortened here. To see all of it, you need the permission {{permission}}."
     },
     "column": {
         "action": "Action",

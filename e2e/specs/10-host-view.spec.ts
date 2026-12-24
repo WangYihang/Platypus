@@ -6,7 +6,7 @@ test.describe("host view", () => {
         page,
     }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/hosts(?:\?.*)?$/);
 

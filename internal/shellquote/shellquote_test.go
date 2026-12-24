@@ -50,3 +50,9 @@ func TestShellsReadTheValues(t *testing.T) {
 		})
 	}
 }
+
+func TestLine(t *testing.T) {
+	if got, want := Line([]string{"sh", "-c", "a | b", "", "--x=/y"}), "sh -c 'a | b' '' --x=/y"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

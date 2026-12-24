@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { usePageTitle } from "@/lib/pageTitle";
 import { t, useT } from "@/i18n";
+import { NAME_MAX } from "@/lib/names";
 import { toast } from "sonner";
 import { humanizeError } from "../lib/humanizeError";
 import { useForm } from "react-hook-form";
@@ -332,7 +333,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                         <FormItem>
                                             <FormLabel>{t("login:bootstrap.adminUsername")}</FormLabel>
                                             <FormControl>
-                                                <Input {...field} />
+                                                <Input maxLength={NAME_MAX} {...field} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

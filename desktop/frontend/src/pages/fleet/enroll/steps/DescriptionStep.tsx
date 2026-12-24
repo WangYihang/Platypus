@@ -1,3 +1,4 @@
+import { NAME_MAX } from "@/lib/names";
 import { Input } from "@/components/ui/input";
 import { font, palette } from "../../../../layout/theme";
 import { useT } from "@/i18n";
@@ -18,6 +19,7 @@ export default function DescriptionStep({ description, onChange }: Props) {
                 autoFocus
                 placeholder={t("enrollment:form.noteExample")}
                 value={description}
+                maxLength={NAME_MAX}
                 onChange={(e) => onChange(e.target.value)}
             />
         </div>

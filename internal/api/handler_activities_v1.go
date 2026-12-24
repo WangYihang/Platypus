@@ -70,7 +70,9 @@ type listActivitiesResponse struct {
 //
 // @Summary     List a project's activity
 // @Description Newest first. Repeated reads may be coalesced into one row with
-// @Description count, first_at and last_at.
+// @Description count, first_at and last_at. A long command is shortened in meta;
+// @Description full_command has all of it, and q finds it there, for callers with
+// @Description inventory:history in the project.
 // @ID          list_activities
 // @Tags        activities
 // @Produce     json
@@ -113,7 +115,8 @@ func (h *ActivitiesHandler) ListProject(c *gin.Context) {
 // ListGlobal handles GET /api/v1/activities (global admins only).
 //
 // @Summary     List activity across all projects (global admin)
-// @Description Same filters as the project listing, plus scope.
+// @Description Same filters as the project listing, plus scope. full_command needs
+// @Description inventory:history among the scopes of a token.
 // @ID          list_all_activities
 // @Tags        activities
 // @Produce     json
@@ -182,7 +185,8 @@ func serveActivityPage(c *gin.Context, page *operations.ActivityPage, err error)
 //
 // @Summary     Export the activity of a project
 // @Description Newest first, all that match. The export is itself an entry of the
-// @Description activity log. Needs activity:export.
+// @Description activity log. Needs activity:export. full_command is empty without
+// @Description inventory:history.
 // @ID          export_activities
 // @Tags        activities
 // @Produce     application/x-ndjson,text/csv,json
@@ -225,7 +229,8 @@ func (h *ActivitiesHandler) ExportProject(c *gin.Context) {
 //
 // @Summary     Export the activity of the server
 // @Description Newest first, all that match. The export is itself an entry of the
-// @Description activity log. Needs activity:export.
+// @Description activity log. Needs activity:export. full_command is empty without
+// @Description inventory:history.
 // @ID          export_all_activities
 // @Tags        activities
 // @Produce     application/x-ndjson,text/csv,json
@@ -316,7 +321,7 @@ func streamCSV(c *gin.Context, exp *operations.ActivityExport) {
 		"actor_ua", "actor_token_id", "category", "action",
 		"target_type", "target_id", "target_label", "outcome", "error",
 		"duration_ms", "request_id", "session_id", "meta",
-		"count", "first_at", "last_at", "actor_name",
+		"count", "first_at", "last_at", "actor_name", "full_command",
 	}); err != nil {
 		return
 	}
@@ -360,7 +365,7 @@ func activityCSVRow(a *storage.Activity) []string {
 		strconv.FormatInt(v.Count, 10),
 		a.At.UTC().Format(time.RFC3339Nano),
 		v.LastAt.Format(time.RFC3339Nano),
-		a.ActorName,
+		a.ActorName, a.FullCommand,
 	}
 }
 

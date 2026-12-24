@@ -6,7 +6,7 @@ import * as path from "node:path";
 import sharp from "sharp";
 
 import { fakeAlerts } from "../fixtures/alerts";
-import { loginAsAdmin } from "../fixtures/auth";
+import { loginWithForm } from "../fixtures/auth";
 import { SCREENSHOT_DIR, ZH_SCREENSHOT_DIR } from "../fixtures/env";
 import { fakeFleet } from "../fixtures/fleet";
 import { expect, test } from "../fixtures/inventory";
@@ -24,7 +24,7 @@ const HOST = `${PROJECT}/hosts/host-web`;
 test.beforeEach(async ({ page }) => {
     await stopClock(page);
     await fakeFleet(page, { more: 20 });
-    await loginAsAdmin(page);
+    await loginWithForm(page, "https://platypus.example.com");
 });
 
 // shoot waits for `content` and for everything still loading around it.

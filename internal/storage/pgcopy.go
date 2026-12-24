@@ -363,7 +363,8 @@ func copyValue(v any, dataType string) any {
 // moves identity sequences past the copied ids and re-enables triggers.
 func finishCopy(ctx context.Context, tx *sql.Tx, tables []string) error {
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE activities SET search_vec = activities_search_vector(action, target_label, meta)`); err != nil {
+		`UPDATE activities SET search_vec = activities_search_vector(action, target_label, meta),
+			search_full = activities_search_full(action, target_label, meta, full_command)`); err != nil {
 		return fmt.Errorf("rebuild activity search index: %w", err)
 	}
 	idents, err := txStrings(ctx, tx, `SELECT table_name || ' ' || column_name FROM information_schema.columns

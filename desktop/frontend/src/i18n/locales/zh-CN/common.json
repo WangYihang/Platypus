@@ -207,7 +207,7 @@
         "noMatch": "没有符合条件的{{what}}",
         "nothingFits": "没有内容符合当前的搜索和筛选条件。",
         "clearFilters": "清除筛选条件",
-        "offlineSince": "离线，最近在线：{{time}}。",
+        "offlineSince": "离线，最近在线：<time/>。",
         "offline": "离线。",
         "dataFrom": "数据时间：{{time}}。",
         "lastReported": "显示的是主机最近一次上报的数据。",

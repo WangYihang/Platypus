@@ -11,7 +11,7 @@ test.describe("empty project", () => {
         await loginAsAdmin(page);
 
         // Click the Staging tile directly from the landing grid.
-        await page.getByRole("button", { name: /Staging created/i }).click();
+        await page.getByRole("button", { name: /Staging .*created/i }).click();
         await expect(page).toHaveURL(/\/projects\/staging\/overview$/);
 
         await page.getByRole("link", { name: /Hosts$/ }).click();

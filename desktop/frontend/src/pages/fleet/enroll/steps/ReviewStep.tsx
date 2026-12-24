@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { font, palette, space } from "../../../../layout/theme";
 
 import {
@@ -132,6 +133,7 @@ function SaveAsPreset({
             <Input
                 placeholder={t("enrollment:preset.name")}
                 value={name}
+                maxLength={NAME_MAX}
                 onChange={(e) => setName(e.target.value)}
                 disabled={saving}
                 data-testid="enroll-wizard-preset-name"

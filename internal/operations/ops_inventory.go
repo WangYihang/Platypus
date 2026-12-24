@@ -297,7 +297,7 @@ func collectErr(err error) error {
 	switch {
 	case errors.As(err, &nc):
 		return &Error{Kind: apierror.CodeOffline, Msg: "agent not connected", Err: err}
-	case errors.Is(err, inventory.ErrLinuxOnly):
+	case errors.Is(err, inventory.ErrLinuxOnly), errors.Is(err, inventory.ErrNotOnWindows):
 		return &Error{Kind: apierror.CodeUnsupported, Msg: err.Error(), Err: err}
 	case errors.Is(err, inventory.ErrNeedsAgentUpgrade):
 		return &Error{Kind: apierror.CodeNeedsAgentUpgrade, Msg: err.Error(), Err: err}

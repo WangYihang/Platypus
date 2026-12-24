@@ -293,7 +293,7 @@ func networkInterfaces() []*v2pb.NetworkInterface {
 			Mac:        ifi.HardwareAddr.String(),
 			Addrs:      cidrs,
 			Flags:      ifi.Flags.String(),
-			Mtu:        uint64(ifi.MTU),
+			Mtu:        uint64(max(ifi.MTU, 0)), // -1 on the loopback of Windows
 			IsUp:       ifi.Flags&net.FlagUp != 0,
 			IsLoopback: isLoop,
 			Outside:    !isLoop && neighbours.Outside(ifi.Name),

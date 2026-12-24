@@ -5,8 +5,7 @@ maintainer's machine with one command, `task release`; GitHub Actions is
 not needed for it ([what is different without](release-checklist.md#when-github-actions-does-not-run)),
 and no workflow holds the signing key. When the release is
 public, `desktop.yaml` adds the desktop packages to it; they are not signed
-and not in `checksums.txt`. v2.0.0 follows once the release candidates have
-been checked on real hosts.
+and not in `checksums.txt`.
 
 **To make a release, follow the [checklist](release-checklist.md).** This page
 explains what stands behind it.

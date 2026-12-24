@@ -9,8 +9,10 @@ import { loginAsAdmin } from "../fixtures/auth";
 // access every project regardless of explicit project membership.
 test.describe("members empty state", () => {
     test("explains that global admins have implicit access", async ({ page }) => {
+        // Other tests give the project members of their own.
+        await page.route(/\/api\/v1\/projects\/[^/]+\/members$/, (route) => route.fulfill({ json: { members: [] } }));
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Settings$/ }).click();
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page).toHaveURL(/\/members$/);

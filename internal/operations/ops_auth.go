@@ -205,6 +205,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 		return nil, err
 	}
 	c.setMeta("username", req.Username)
+	if err := nameFits("user name", req.Username); err != nil {
+		return nil, err
+	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())

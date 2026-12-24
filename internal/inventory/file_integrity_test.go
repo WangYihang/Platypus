@@ -467,3 +467,14 @@ func hashOf(text string) string {
 	sum := sha256.Sum256([]byte(text))
 	return hex.EncodeToString(sum[:])
 }
+
+func TestFileIntegrity_NothingIsWatchedOnWindows(t *testing.T) {
+	w := newFileWorld(t, nil)
+	w.host.OS = "windows"
+	if canAsk(storage.InventoryKindFileIntegrity, w.host.OS) {
+		t.Error("it is collected on a schedule")
+	}
+	if _, err := collectFiles(context.Background(), nil, w.db, w.host, w.now); !errors.Is(err, ErrNotOnWindows) {
+		t.Errorf("error %v, want %v", err, ErrNotOnWindows)
+	}
+}

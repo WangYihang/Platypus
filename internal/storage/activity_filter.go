@@ -3,6 +3,8 @@ package storage
 import (
 	"strings"
 	"unicode"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // activityWhere turns a filter (minus Limit and Cursor) into WHERE
@@ -31,7 +33,7 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 	w.eq("actor_token_id", f.ActorTokenID)
 	w.eq("target_type", f.TargetType)
 	w.eq("target_id", f.TargetID)
-	w.search(f.Search)
+	w.search(f.Search, f.FullCommands)
 	if !f.From.IsZero() {
 		w.add(`at >= ?`, f.From.UTC())
 	}
@@ -39,6 +41,16 @@ func activityWhere(f ActivityFilter, dialect string) ([]string, []any) {
 		w.add(`at <= ?`, f.To.UTC())
 	}
 	return w.where, w.args
+}
+
+// activityArgs has PostgreSQL plan a search for its words each time. A prepared
+// statement soon gets one plan for all words, which is slow for the rare ones.
+// The words stay arguments: traces and logs have the text of a statement.
+func activityArgs(f ActivityFilter, dialect string, args []any) []any {
+	if dialect != dialectPostgres || f.Search == "" {
+		return args
+	}
+	return append([]any{pgx.QueryExecModeExec}, args...)
 }
 
 type whereBuilder struct {
@@ -92,17 +104,30 @@ func (w *whereBuilder) project(pid *string, includeGlobal bool, globalActor stri
 // search keeps rows whose action, target_label or meta match. SQLite has the
 // FTS5 index activities_fts, PostgreSQL the column search_vec with a GIN index
 // and the same semantics (tsMatchQuery). A query without a word matches
-// nothing.
-func (w *whereBuilder) search(s string) {
+// nothing. With commands it looks in complete commands, too: rows that have one
+// are in a second index, with all their text.
+func (w *whereBuilder) search(s string, commands bool) {
 	if strings.TrimSpace(s) == "" {
 		return
 	}
 	if w.dialect == dialectPostgres {
 		if q := tsMatchQuery(s); q != "" {
-			w.add(`search_vec @@ to_tsquery('simple', lower(unaccent(?)))`, q)
+			const match = ` @@ to_tsquery('simple', lower(unaccent(?)))`
+			if commands {
+				// Not search_full in the OR itself: for a rare word the planner
+				// then reads all rows by time and uses neither index.
+				w.add(`(search_vec`+match+` OR id = ANY(ARRAY(SELECT id FROM activities WHERE search_full`+match+`)))`, q, q)
+				return
+			}
+			w.add(`search_vec`+match, q)
 			return
 		}
 	} else if q := ftsMatchQuery(s); q != "" {
+		if commands {
+			w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?
+				UNION SELECT rowid FROM activities_fts_full WHERE activities_fts_full MATCH ?)`, q, q)
+			return
+		}
 		w.add(`id IN (SELECT rowid FROM activities_fts WHERE activities_fts MATCH ?)`, q)
 		return
 	}

@@ -407,6 +407,10 @@ func auditRow(c *Call, err error) activity.Input {
 	if c.outcome != "" {
 		in.Outcome, in.Error = c.outcome, c.auditErr
 	}
+	if c.fullCommand != "" {
+		in.FullCommand, in.Error = c.fullCommand, TruncateForAudit(in.Error, shortTextBytes)
+		c.shortenAgentError()
+	}
 	if c.Caller.Origin != OriginREST {
 		c.setMeta("origin", string(c.Caller.Origin))
 		if c.Caller.Client != "" {

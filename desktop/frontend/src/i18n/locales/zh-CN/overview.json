@@ -1,10 +1,11 @@
 {
     "projects": {
-        "subtitle": "选择一个项目，查看它的主机和活动",
+        "subtitle": "{{server}} 上的项目",
         "none": "还没有项目",
         "noneOfYours": "你还没有加入任何项目",
-        "howToCreate": "在顶部的项目菜单里选“新建项目”。每个项目有自己的主机、会话和权限。",
+        "howToCreate": "点击“新建项目”来创建。每个项目有自己的主机、会话和权限。",
         "askAdmin": "找项目管理员或服务端管理员把你加进去，并告诉他们你的用户名：<strong>{{user}}</strong>",
+        "hosts_other": "{{count}} 台主机，{{online}} 台在线",
         "created": "创建时间：{{time}}"
     },
     "enroll": "添加主机",
