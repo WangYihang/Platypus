@@ -653,7 +653,20 @@ func (r *HostRepo) ListByProject(ctx context.Context, projectID string) ([]*Host
 func (r *HostRepo) ListByProjectTagged(ctx context.Context, projectID string, tags []TagFilter) ([]*Host, error) {
 	where, tagArgs := tagFilterSQL(tags)
 	q := `SELECT ` + hostAllCols + ` FROM hosts WHERE project_id = ? AND archived_at IS NULL` + where + ` ORDER BY hostname ASC` //nolint:gosec // G202: tagFilterSQL emits constant fragments with ? placeholders; tag values bound via tagArgs
-	rows, err := r.db.QueryContext(ctx, q, append([]any{projectID}, tagArgs...)...)
+	return r.query(ctx, q, append([]any{projectID}, tagArgs...)...)
+}
+
+// ByIDs returns the hosts with these ids that exist, in no order.
+func (r *HostRepo) ByIDs(ctx context.Context, ids []string) ([]*Host, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	in, args := inList(ids)
+	return r.query(ctx, `SELECT `+hostAllCols+` FROM hosts WHERE id IN (`+in+`)`, args...) //nolint:gosec // G202: placeholders only
+}
+
+func (r *HostRepo) query(ctx context.Context, q string, args ...any) ([]*Host, error) {
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
