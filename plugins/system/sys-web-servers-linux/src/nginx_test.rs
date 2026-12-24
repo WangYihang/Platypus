@@ -62,6 +62,7 @@ impl FixedCommands for Program {
 fn host() -> FakeHost {
     FakeHost::new(|p| allowed(include_str!("../plugin.yaml"), p))
         .file("/etc/nginx/nginx.conf", CONF)
+        .file("/proc/1/comm", "init\n")
         .file("/proc/7/comm", "nginx\n")
         .file("/proc/net/tcp", &format!("header\n{LISTEN}"))
         .file("/run/nginx.pid", "7\n")

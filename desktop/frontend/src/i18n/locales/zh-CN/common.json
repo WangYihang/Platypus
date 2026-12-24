@@ -403,6 +403,7 @@
         "conflictWith": "冲突：{{why}}。",
         "conflict": "冲突：别人已经改过它，刷新后再试。",
         "tooMany": "请求太频繁，稍后再试。",
+        "tooManyWait": "请求太频繁，请在 {{wait}}后再试。",
         "server": "服务端出错（{{status}}），稍后再试。",
         "request": "请求失败（{{status}}），请重试。",
         "forbiddenFor": "你的角色没有 {{permission}} 权限，可以找管理员开通。",

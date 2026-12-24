@@ -6752,6 +6752,77 @@
                 ]
             }
         },
+        "/api/v1/projects/{pid}/agents/{agent_id}/plugin_reports": {
+            "get": {
+                "description": "The enabled plugins with a method \"report\". It needs the permission to call\nplugins, as the report itself does, and not the one to see all plugins.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "plugins"
+                ],
+                "summary": "List the plugins of an agent that have a report",
+                "operationId": "plugin_reports",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "x-example": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "x-example": "a81bc81b-dead-4e5d-abff-90865d1e13b1",
+                        "description": "Agent ID",
+                        "name": "agent_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginReports"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "502": {
+                        "description": "Bad Gateway",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "Service Unavailable",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "x-permissions": [
+                    "rpc:invoke"
+                ]
+            }
+        },
         "/api/v1/projects/{pid}/agents/{agent_id}/plugins": {
             "get": {
                 "description": "Needs plugins:read.",
@@ -38744,6 +38815,20 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PluginReports": {
+            "type": "object",
+            "required": [
+                "plugins"
+            ],
+            "properties": {
+                "plugins": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportingPlugin"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PluginUpdate": {
             "type": "object",
             "required": [
@@ -40226,6 +40311,21 @@
                 "ReportLeftOut",
                 "ReportFailed"
             ]
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportingPlugin": {
+            "type": "object",
+            "required": [
+                "id",
+                "name"
+            ],
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
         },
         "github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery": {
             "type": "object",

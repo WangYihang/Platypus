@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -17,13 +19,17 @@ import (
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/internal/storage"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // The upgrade routes over one agent that runs com.example.x
 // 1.0.0 (reads /etc) and a marketplace whose 2.0.0 reads /home too.
 
-const upgradeTestPlugin = "com.example.x"
+const (
+	upgradeTestPlugin = "com.example.x"
+	ownTestPlugin     = "com.platypus.sys-own" // comes with the server, as 1.0.1
+)
 
 // upgradeManifest is pub's com.example.x@version reading paths.
 func upgradeManifest(pub testPublisher, version, paths string) []byte {
@@ -90,6 +96,7 @@ func newUpgradeRouteEnv(t *testing.T) *upgradeRouteEnv {
 			return row, ok && id == upgradeTestPlugin, nil
 		}), files)
 	e.h = h
+	e.a.fixture.RBAC.WithServer(nil, fstest.MapFS{ownTestPlugin + "/1.0.1/plugin.yaml": {}})
 	RegisterV1AgentPluginRoutes(r, h, e.a.fixture.RBAC)
 	RegisterV1MarketplaceRoutes(r, NewMarketplaceHandler(corepkg.New(e.a.fixture.DB.DB, "")), e.a.fixture.RBAC)
 	e.srv = httptest.NewServer(r)
@@ -219,6 +226,16 @@ func TestPluginUpgradeRoutes_Updates(t *testing.T) {
 	if p.PluginID != upgradeTestPlugin || p.PublisherKeyID != e.pub.KeyID || len(p.Installed) != 1 ||
 		p.Installed[0].Version != "1.0.0" || p.Installed[0].Hosts != 1 {
 		t.Fatalf("updates %s", raw)
+	}
+	if err := e.a.fixture.DB.HostPlugins().ReplaceReported(t.Context(), e.a.fixture.HostID(t), []storage.ReportedPlugin{
+		{PluginID: ownTestPlugin, Version: "1.0.0", PublisherKeyID: pluginbundle.SystemPublisherKeyID()},
+	}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	status, raw = e.do(t, http.MethodGet, "/api/v1/projects/"+e.project+"/plugins/updates", "")
+	if status != http.StatusOK || json.Unmarshal(raw, &got) != nil || len(got.Plugins) != 1 ||
+		got.Plugins[0].LatestVersion != "1.0.1" || got.Plugins[0].HostsBehind != 1 {
+		t.Fatalf("of the server %d: %s", status, raw)
 	}
 	if status, _ := e.do(t, http.MethodGet, "/api/v1/projects/"+e.project+"/plugins/updates?cursor=junk", ""); status != http.StatusBadRequest {
 		t.Fatalf("bad cursor %d", status)

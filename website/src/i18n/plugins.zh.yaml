@@ -10,13 +10,13 @@ kinds: { builtin: 内置, registry: 第三方, example: 示例 }
 none: 不需要权限
 list:
   title: 插件，Platypus
-  description: Platypus 自带的插件和插件市场里的插件，以及每个插件需要的权限。
+  description: Platypus 内置插件和插件市场中的插件，以及各插件所需的权限。
   h1: 插件
-  lead: agent 在主机上读取信息、执行操作，大多由插件完成。服务端自带 {functions} 项功能的插件，同一项功能在不同系统上往往用不同的插件，一共 {packages} 个。
-  examples: 另有 {n} 个示例，可以看看插件包是什么样的。
-  others: 另有 {n} 个第三方插件，都经过人工审核。
-  nobody: 目前还没有第三方发布的插件。
-  how: 以后怎样发布插件
+  lead: agent 在主机上读取信息和执行操作，主要由插件完成。服务端内置 {functions} 项功能的插件，同一功能在不同系统上通常使用不同的插件，共 {packages} 个。
+  examples: 另有 {n} 个示例，用于展示插件包的结构。
+  others: 另有 {n} 个第三方插件，均经过人工审核。
+  nobody: 目前尚无第三方发布的插件。
+  how: 插件发布流程
   search: 搜索插件
   placeholder: 按名称或用途搜索
   system: 操作系统
@@ -27,25 +27,25 @@ list:
   no_match: 没有符合条件的插件。
   clear: 清除筛选条件
   risk:
-    h: 风险等级是什么意思
-    p: 一个插件的风险等级，取它所需权限中最高的那一级，与网页界面里授予权限时显示的等级相同。它表示恶意插件拿到这项权限后能做什么。例如“查看磁盘用量”是高风险，因为它要运行命令：在 Linux 和 macOS 上是 df，在 Windows 上是 PowerShell。每个插件的页面都列出了它可以使用的命令和路径。
+    h: 风险等级说明
+    p: 插件的风险等级取其所需权限中的最高等级，与网页界面中授予权限时显示的等级一致，表示恶意插件获得该权限后可能进行的操作。例如，“查看磁盘用量”为高风险，因为需要运行命令：在 Linux 和 macOS 上是 df，在 Windows 上是 PowerShell。每个插件的页面都列出其可以使用的命令和路径。
   publish:
     h: 发布插件
     p:
-      - '目前还不接受提交。以后的流程是：构建插件并签名，然后提交一个 pull request，写明插件文件的地址和你的公钥。自动检查会核对校验和、验证签名，并列出插件需要的权限，每个版本还会由人审核。具体步骤见<a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">怎样发布插件</a>（英文）。在这之前，可以按<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）编写插件，再用文件安装。'
-      - 目前还没有官方插件市场。管理员设置插件索引的地址之前，服务端的插件市场是空的。
+      - '目前尚不接受提交。计划的流程为：构建插件并签名，然后提交 pull request，写明插件文件的地址和发布者的公钥。自动检查将核对校验和、验证签名并列出插件所需的权限，每个版本还需经过人工审核。具体步骤见<a href="{repository}/blob/main/docs/plugins/PUBLISHING.md">插件发布指南</a>（英文）。在此之前，可参照<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）编写插件，并通过文件安装。'
+      - 目前尚无官方插件市场。管理员设置插件索引的地址之前，服务端的插件市场为空。
 page:
   title: "{title}，Platypus 插件"
   all: 所有插件
   install: 安装
-  nothing: 不用安装。
-  nothing_on: 在 {systems} 上不用安装。
-  brings: 服务端自带这个插件，会把它装到所有适用的主机上。
-  optional: 在 {systems} 上，服务端自带这个插件，但不会自动安装，需要时在主机的 Plugins 页面里添加。
-  others: "<strong>这个插件由 {author} 编写，不是 Platypus 项目的作品。</strong>收录之前，有人查看过 {version} 版需要哪些权限，但这不代表代码没有问题。安装之前，请先看下面的权限。"
-  example: '<strong>这是一个示例。</strong>目前还没有官方插件市场。<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）说明了怎样构建它、用自己的密钥签名，以及用文件安装。'
-  may: 它可以做什么
-  may_nothing: 不能对主机做任何事：不能读写文件，不能运行命令，不能访问网络，只能响应调用。
+  nothing: 无需安装。
+  nothing_on: 在 {systems} 上无需安装。
+  brings: 服务端内置此插件，并自动安装到所有适用的主机。
+  optional: 在 {systems} 上，服务端内置此插件，但不自动安装，可在主机的“插件”页面中添加。
+  others: "<strong>此插件由 {author} 编写，不属于 Platypus 项目。</strong>收录前已人工查看 {version} 版所需的权限，但这不代表代码没有问题。安装前请查看下面的权限。"
+  example: '<strong>此插件为示例。</strong>目前尚无官方插件市场。<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）介绍构建、用自有密钥签名和通过文件安装的方法。'
+  may: 权限
+  may_nothing: 无法对主机执行任何操作：不能读写文件、运行命令或访问网络，只能响应调用。
   everything: 运行 agent 的用户能访问的所有内容：
   package: 包名
   version: 版本
@@ -55,10 +55,10 @@ page:
   source: 源代码
   on_github: 在 GitHub 上查看
   author: 作者的说明（英文）
-  from: 以上权限来自插件包里的清单文件。
-  granted: 对自带的插件，服务端会授予全部权限。
-  asked: 安装时，服务端会再次显示这份列表，agent 只允许插件使用你授予的权限。
-  scale: '风险等级表示恶意插件拿到这项权限后能做什么（<a href="/plugins/#risk">说明</a>）。发布者的签名同时覆盖代码和这份权限列表。'
+  from: 以上权限来自插件包中的清单文件。
+  granted: 对于内置插件，服务端授予全部权限。
+  asked: 安装时，服务端会再次显示此列表，agent 只允许插件使用已授予的权限。
+  scale: '风险等级表示恶意插件获得该权限后可能进行的操作（<a href="/plugins/#risk">说明</a>）。发布者的签名同时覆盖代码和此权限列表。'
   risk: 风险等级
   read: 了解更多
   guide: 文档

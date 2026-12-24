@@ -31,7 +31,9 @@ type ScriptRun struct {
 // whose RunScriptSchedules begins those that are due. The routes only
 // authenticate; the operations authorize.
 func RegisterV1ScriptRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, tasks *operations.BulkTasks) *operations.Service {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), BulkTasks: tasks})
+	deps := rbac.deps(links)
+	deps.BulkTasks = tasks
+	ops := operations.New(deps)
 	g := engine.Group("/api/v1/projects/:pid", rbac.RequireAuth())
 	g.GET("/scripts", listScripts(ops))
 	g.POST("/scripts", createScript(ops))

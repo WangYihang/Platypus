@@ -428,6 +428,7 @@ type Service struct {
 	ListPlugins     *Op[PluginsRequest, PluginList]
 	PluginLogs      *Op[PluginLogsRequest, PluginLogs]
 	PluginCompat    *Op[PluginsRequest, PluginCompat]
+	PluginReports   *Op[PluginsRequest, PluginReports]
 	UninstallPlugin *Op[UninstallPluginRequest, Done]
 	EnablePlugin    *Op[EnablePluginRequest, Done]
 	InstallPlugin   *Op[InstallPluginRequest, PluginInstallOutcome]

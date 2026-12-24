@@ -99,10 +99,9 @@ func restGrantCaller(c *gin.Context) *operations.Caller {
 // newRESTOperations builds the operation layer for a group of REST
 // routes.
 func newRESTOperations(rbac *RBAC, links *core.AgentLinkService, cancels operations.TransferCanceler) *operations.Service {
-	return operations.New(operations.Deps{
-		DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Cancels: cancels, Marketplace: marketplaceCache(rbac.storage),
-		Refresh: refreshPrincipal(rbac.verifier), KeepSignedIn: keepSignedIn(rbac.verifier), AccessRecheck: rbac.accessRecheck,
-	})
+	deps := rbac.deps(links)
+	deps.Cancels = cancels
+	return operations.New(deps)
 }
 
 // keepSignedIn is operations.Deps.KeepSignedIn over v.

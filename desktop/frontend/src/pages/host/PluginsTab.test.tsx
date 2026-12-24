@@ -54,6 +54,7 @@ import {
 import { pluginVersions } from "../../lib/api/marketplace";
 import { hostLogs } from "../../lib/api/hostLogs";
 import { listSystemPlugins } from "../../lib/api/system_plugins";
+import { ApiError } from "../../lib/apiError";
 import { MemoryRouter } from "react-router-dom";
 import PluginsTab from "./PluginsTab";
 
@@ -564,7 +565,7 @@ describe("<PluginsTab>", () => {
         const dialog = await screen.findByRole("dialog");
         expect(await within(dialog).findByText(command)).toBeInTheDocument();
         expect(mocked.installFromSystem).not.toHaveBeenCalled();
-        await user.click(within(dialog).getByRole("checkbox"));
+        expect(within(dialog).getByRole("checkbox")).toBeChecked();
         await user.click(within(dialog).getByRole("button", { name: /^install/i }));
         await waitFor(() =>
             expect(mocked.installFromSystem).toHaveBeenCalledWith(
@@ -572,6 +573,65 @@ describe("<PluginsTab>", () => {
             ),
         );
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    });
+
+    // One that somebody chose, installed without a permission.
+    const redis = "com.platypus.sys-redis";
+    const scopes = [{ family: "commands", commands: ["/usr/bin/redis-cli INFO"] }, { family: "fs.read", paths: ["/proc"] }];
+    const lacking = () => {
+        mocked.listPlugins.mockResolvedValue([
+            {
+                id: redis, name: "Redis", version: "1.0.0", author: "Platypus", enabled: true, install_unix: 0,
+                granted_capabilities: ["commands"], declared_scopes: scopes, publisher_key_id: "k", publisher_status: "system",
+            },
+        ]);
+        mocked.listSystemPlugins.mockResolvedValue([
+            { id: redis, name: "Redis", version: "1.0.0", optional: true, os_targets: ["linux"], capabilities: ["commands", "fs.read"], scopes },
+        ]);
+    };
+
+    it("says what an installed plugin was not granted, and grants it in the same dialog", async () => {
+        lacking();
+        const change = { publisher_changed: false, scopes, digest: "d1" };
+        mocked.installFromSystem
+            .mockRejectedValueOnce(new ApiError(409, JSON.stringify({ error: "x", code: "scope_change_needs_approval", scope_change: change })))
+            .mockResolvedValueOnce({ status: "installed", plugin_id: redis, version: "1.0.0", progress: [] });
+        const user = userEvent.setup();
+        renderTab();
+        expect(await screen.findByText("Not granted: Filesystem read")).toBeInTheDocument();
+        await user.click(await screen.findByRole("button", { name: "Permissions…" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByRole("checkbox", { name: "Run fixed commands" })).toBeChecked();
+        await user.click(within(dialog).getByRole("checkbox", { name: "Filesystem read" }));
+        await user.click(within(dialog).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(mocked.installFromSystem).toHaveBeenLastCalledWith(
+            "proj1", "agent-a1", expect.objectContaining({ grantedCapabilities: ["commands", "fs.read"], approve: { digest: "d1" } }),
+        );
+    });
+
+    it("approves no change that the dialog did not show", async () => {
+        lacking();
+        const change = { publisher_changed: false, scopes: [{ family: "fs.read", paths: ["/etc"] }], digest: "d1" };
+        mocked.installFromSystem.mockRejectedValueOnce(
+            new ApiError(409, JSON.stringify({ error: "x", code: "scope_change_needs_approval", scope_change: change })),
+        );
+        const user = userEvent.setup();
+        renderTab(true, "linux", [`/?install=${redis}`]);
+        await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalled());
+        expect(mocked.installFromSystem).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ["windows", redis, "Redis does not run on Windows."],
+        ["linux", "org.gone", "The server has no plugin org.gone."],
+    ])("says once why an address with an install leads nowhere: %s, %s", async (os, id, why) => {
+        toastMocks.error.mockClear();
+        lacking();
+        renderTab(true, os, [`/?install=${id}`]);
+        await waitFor(() => expect(toastMocks.error).toHaveBeenCalledExactlyOnceWith(why));
+        expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("hides the Available section when every system plugin is already installed", async () => {

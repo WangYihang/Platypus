@@ -19,7 +19,7 @@ func TestAlertRoutes(t *testing.T) {
 	db := e.fixture.DB
 	r := gin.New()
 	changed := 0
-	RegisterV1AlertRoutes(r, db, e.fixture.RBAC, func(string) { changed++ },
+	RegisterV1AlertRoutes(r, e.fixture.RBAC, func(string) { changed++ },
 		alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
 	e.srv = httptest.NewServer(r)
 	t.Cleanup(e.srv.Close)

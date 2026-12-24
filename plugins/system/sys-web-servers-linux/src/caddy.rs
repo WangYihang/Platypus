@@ -2,7 +2,7 @@
 //! `caddy validate`, which creates logs and a certificate authority.
 
 use crate::logs::{Format, Log};
-use crate::summary::{words, Found, Site};
+use crate::summary::{when_running, words, Found, Site};
 use collector::host::{read_file, stat_file, Host, HostError};
 use collector::text::clean;
 use report::{not_run, note, processes, read_note, FixedCommands};
@@ -16,7 +16,8 @@ const STORE: &str = "/var/lib/caddy/.local/share/caddy/certificates";
 pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
     let mut found = Found::default();
     found.server.server = "caddy";
-    found.server.running = processes(host).contains("caddy");
+    let processes = processes(host);
+    found.server.running = processes.runs(&["caddy"]);
     found.server.configuration = "not_tested";
     found.server.level = "warning";
     let version = match commands.command("caddy-version") {
@@ -29,8 +30,11 @@ pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
     };
     let version = version.split_whitespace().next().unwrap_or("");
     found.server.version = clean(version.trim_start_matches('v'), 32);
-    if found.server.running {
-        found.server.level = "ok";
+    found.server.level = when_running(found.server.running);
+    if found.server.running.is_none() {
+        found
+            .notes
+            .extend(processes.hidden.map(|why| note("caddy", why)));
     }
     let conf = configuration(host, commands, &mut found);
     sites(&conf, &mut found);
@@ -134,11 +138,15 @@ fn sites(conf: &Value, found: &mut Found) {
             let hosts: Vec<&str> = list(route, "match")
                 .flat_map(|m| texts(m, "host"))
                 .collect();
-            found.sites.push(Site {
+            let site = Site {
                 server: "caddy",
                 names: words(hosts.into_iter()),
                 addresses: addresses.clone(),
-            });
+            };
+            // A site without a name has a route for each of its directives.
+            if !found.sites.contains(&site) {
+                found.sites.push(site);
+            }
         }
     }
     for file in list(&conf["apps"]["tls"]["certificates"], "load_files") {
@@ -260,6 +268,16 @@ mod tests {
         );
         let all = format!("{found:?}");
         assert!(!all.contains("s3cr3t") && !all.contains("$2a$"), "{all}");
+    }
+
+    #[test]
+    fn a_site_of_several_routes_is_one() {
+        const CONF: &str = r#"{"apps":{"http":{"servers":{
+            "a":{"listen":[":9081"],"routes":[{"match":[{"path":["/down"]}]},{"handle":[]}]},
+            "b":{"listen":[":9082"],"routes":[{}]}}}}}"#;
+        let sites = find(&host(), &Caddy(0, CONF)).unwrap().sites;
+        let addresses: Vec<_> = sites.iter().flat_map(|s| &s.addresses).collect();
+        assert_eq!(addresses, [":9081", ":9082"]);
     }
 
     #[test]

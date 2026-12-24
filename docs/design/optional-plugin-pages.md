@@ -16,7 +16,7 @@ switched off and removed, and its answers are for the API only
 | A key with a list of objects | A table under that heading, a column for each key |
 | Any other key | A line with its name and value |
 | `…_unix`, `…_bytes`, `…_percent`, `…_seconds` | A date, a size, a share, a duration |
-| `level`: `ok`, `warning`, `critical` | A coloured dot |
+| `level`: `ok`, `warning`, `critical` | A coloured dot; any other word, such as `unknown`, is text |
 
 Keys and codes are English. The web UI has words in both languages for those of the plugins of this
 project (`pluginReport.json`); of others it shows the key in plain letters. Everything is
@@ -29,7 +29,7 @@ For this the agent now says which methods a plugin has (`methods` in the list of
 |---|---|
 | Only a method called `report` is offered | Plugins that exist need a new version for it |
 | The words of our plugins are in the web UI | A new column shows its English key until the server is upgraded |
-| No entry in the sidebar | One click more, under *Plugins* |
+| An entry in the side list of the host while the plugin is installed, also for who may call plugins but not see them | One more question to the agent when the page of a host opens |
 
 ## Proposal: pages of a plugin's own
 

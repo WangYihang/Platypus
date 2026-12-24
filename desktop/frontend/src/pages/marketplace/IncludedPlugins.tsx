@@ -8,11 +8,16 @@ import FormDialog from "@/components/FormDialog";
 import HostPicker from "@/components/HostPicker";
 import OptionSelect from "@/components/OptionSelect";
 import Section from "@/components/Section";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { hostHref } from "@/layout/nav";
 import { useShell } from "@/layout/ProjectShell";
+import type { Project } from "@/lib/api";
 import { type SystemPlugin, listSystemPlugins } from "@/lib/api/system_plugins";
+import { osName, runsOn } from "@/lib/os";
+import { useHost } from "@/lib/queries/hosts";
+import { useProjectsWhere } from "@/lib/useProjectsWhere";
 import PluginItem from "@/pages/host/PluginItem";
 
 // IncludedPlugins are those that come with the server and that not every host gets. They
@@ -20,6 +25,7 @@ import PluginItem from "@/pages/host/PluginItem";
 export default function IncludedPlugins({ query }: { query: string }) {
     const t = useT();
     const [picked, setPicked] = useState<SystemPlugin | null>(null);
+    const projects = useProjectsWhere(useShell().projects, "plugins:manage");
     const { data = [] } = useQuery({ queryKey: ["system-plugins"], queryFn: listSystemPlugins });
     const wanted = query.trim().toLowerCase();
     const plugins = data.filter((p) => p.optional && `${p.id} ${p.name} ${p.description ?? ""}`.toLowerCase().includes(wanted));
@@ -36,28 +42,29 @@ export default function IncludedPlugins({ query }: { query: string }) {
                         version={p.version}
                         description={p.description}
                         capabilities={p.capabilities}
-                        actions={
+                        actions={projects.length > 0 && (
                             <Button size="sm" variant="outline" onClick={() => setPicked(p)}>
                                 <Download />
                                 {t("plugins:included.install")}
                             </Button>
-                        }
+                        )}
                     />
                 ))}
             </ul>
-            {picked && <ChooseHost plugin={picked} onClose={() => setPicked(null)} />}
+            {picked && <ChooseHost projects={projects} plugin={picked} onClose={() => setPicked(null)} />}
         </Section>
     );
 }
 
 // ChooseHost leads to the plugins of a host, where the install is confirmed.
-function ChooseHost({ plugin, onClose }: { plugin: SystemPlugin; onClose: () => void }) {
+function ChooseHost({ projects, plugin, onClose }: { projects: Project[]; plugin: SystemPlugin; onClose: () => void }) {
     const t = useT();
     const navigate = useNavigate();
-    const { projects } = useShell();
     const [slug, setSlug] = useState(projects[0]?.slug ?? "");
     const [host, setHost] = useState("");
     const project = projects.find((p) => p.slug === slug);
+    const { data: chosen } = useHost(project?.id ?? "", host);
+    const fits = chosen && runsOn(plugin.os_targets, chosen.os ?? "");
     return (
         <FormDialog
             open
@@ -65,7 +72,7 @@ function ChooseHost({ plugin, onClose }: { plugin: SystemPlugin; onClose: () => 
             title={t("plugins:included.choose", { plugin: plugin.name })}
             description={t("plugins:included.next")}
             submitLabel={t("common:actions.continue")}
-            submitDisabled={!host}
+            submitDisabled={!fits}
             onSubmit={() => navigate(`${hostHref(slug, host, "plugins")}?install=${encodeURIComponent(plugin.id)}`)}
         >
             {projects.length > 1 && (
@@ -81,6 +88,9 @@ function ChooseHost({ plugin, onClose }: { plugin: SystemPlugin; onClose: () => 
                 </Field>
             )}
             {project && <HostPicker projectID={project.id} host={host} onChange={setHost} />}
+            {chosen && !fits && (
+                <Alert tone="warning">{t("plugins:included.otherSystem", { plugin: plugin.name, system: osName({ os: chosen.os }) })}</Alert>
+            )}
         </FormDialog>
     );
 }

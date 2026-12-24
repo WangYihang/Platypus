@@ -8059,6 +8059,15 @@ definitions:
     - pubkey
     - status
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PluginReports:
+    properties:
+      plugins:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportingPlugin'
+        type: array
+    required:
+    - plugins
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PluginUpdate:
     properties:
       behind_agent_ids:
@@ -9175,6 +9184,16 @@ definitions:
     - ReportNotPermitted
     - ReportLeftOut
     - ReportFailed
+  github_com_WangYihang_Platypus_internal_operations.ReportingPlugin:
+    properties:
+      id:
+        type: string
+      name:
+        type: string
+    required:
+    - id
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.RetriedAlertDelivery:
     properties:
       pending:
@@ -20882,6 +20901,55 @@ paths:
       - plugins
       x-permissions:
       - plugins:read
+  /api/v1/projects/{pid}/agents/{agent_id}/plugin_reports:
+    get:
+      description: |-
+        The enabled plugins with a method "report". It needs the permission to call
+        plugins, as the report itself does, and not the one to see all plugins.
+      operationId: plugin_reports
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+        x-example: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+      - description: Agent ID
+        in: path
+        name: agent_id
+        required: true
+        type: string
+        x-example: a81bc81b-dead-4e5d-abff-90865d1e13b1
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PluginReports'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List the plugins of an agent that have a report
+      tags:
+      - plugins
+      x-permissions:
+      - rpc:invoke
   /api/v1/projects/{pid}/agents/{agent_id}/plugins:
     get:
       description: Needs plugins:read.

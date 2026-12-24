@@ -14,7 +14,8 @@ import { hostName } from "@/lib/hostName";
 import { hostHref } from "@/layout/nav";
 import { type Host, getHost, getHostSysInfo, listHostSessions, listProjectActivities } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { useInstalledPluginIDs } from "@/lib/installedPlugins";
+import { useInstalledPluginIDs, usePluginReports } from "@/lib/installedPlugins";
+import type { Access } from "@/lib/permissions";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, hostOnline, hostPending } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
@@ -57,10 +58,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
 
     const liveSessions = sessions.filter((s) => !s.disconnected_at).length;
     const live = !!host?.agent_id && hostOnline(host);
-    // Without the permission to list the plugins nothing is marked, and a
-    // view that lacks one says so when it asks the host.
-    const canList = live && access.can("plugins:read");
-    const { ids: installed } = useInstalledPluginIDs(projectID, canList ? (host?.agent_id ?? "") : "");
+    const { installed, reports } = useHostPlugins(projectID, live ? host.agent_id : "", access);
     const { view, moved, source } = findView(segment);
     const scroll = useScrollPerView(segment);
     useEffect(() => prepareView(segment), [segment]);
@@ -80,6 +78,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
             active={shown}
             href={(key) => hostHref(project.slug, hostID, key)}
             installed={installed}
+            reports={reports}
             liveSessions={live ? liveSessions : 0}
             findings={host.security_severity_counts}
             pending={pending}
@@ -163,6 +162,15 @@ function useScrollPerView(view: string) {
             if (e.target === e.currentTarget) at.current[view] = e.currentTarget.scrollTop;
         },
     };
+}
+
+// useHostPlugins are the plugins of the agent, as far as the caller may see them. Without
+// the permission to list them nothing is marked, and a view that lacks one says so when it
+// asks the host.
+function useHostPlugins(projectID: string, agentID = "", { can }: Access) {
+    const { ids: installed } = useInstalledPluginIDs(projectID, can("plugins:read") ? agentID : "");
+    const { data: reports = [] } = usePluginReports(projectID, can("rpc:invoke") ? agentID : "");
+    return { installed, reports };
 }
 
 // useHostData is what the views share.
