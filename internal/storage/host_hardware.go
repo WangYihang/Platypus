@@ -119,6 +119,19 @@ func (r *HostRepo) HardwareTwin(ctx context.Context, h *Host, onlineSince time.T
 	return hardwareTwin(ctx, r.db, h, onlineSince)
 }
 
+// checkTwin returns ErrReplacedOnline if h is marked for its hardware and that
+// does not speak for target any more.
+func checkTwin(ctx context.Context, tx *sql.Tx, h, target *Host, onlineSince time.Time) error {
+	if !h.HardwareConflict() {
+		return nil
+	}
+	twin, err := hardwareTwin(ctx, tx, h, onlineSince)
+	if err == nil && (twin == nil || twin.ID != target.ID) {
+		err = ErrReplacedOnline
+	}
+	return err
+}
+
 // noteReinstalled marks h as conflicting with the host that it perhaps is,
 // installed again: the one with its hardware, else the one with the machine id
 // that its agent reports. machineIDHolder is that host's id, "" if h can have the

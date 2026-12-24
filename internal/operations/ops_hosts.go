@@ -303,12 +303,8 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 	if err != nil {
 		return nil, err
 	}
-	if opts.Query != "" && !c.Caller.MaskInventoryValues {
-		for _, p := range projects {
-			if err := s.mayInProject(ctx, c.Caller, authz.InventorySecrets, p); err == nil {
-				opts.HardwareIn = append(opts.HardwareIn, p)
-			}
-		}
+	if opts.Query != "" {
+		opts.HardwareIn = s.seesValuesIn(ctx, c.Caller, projects)
 	}
 	if opts.NeedsUpgrade {
 		latest := s.upg.cache.get(ctx, s.upg.Latest)
@@ -333,6 +329,16 @@ func (s *Service) listHosts(ctx context.Context, c *Call, req *ListHostsRequest)
 		return nil, err
 	}
 	return &ListHostsResult{Hosts: hosts, NextCursor: pg.NextCursor, Total: pg.Total}, nil
+}
+
+// seesValuesIn are those of projects in which caller may see serial numbers.
+func (s *Service) seesValuesIn(ctx context.Context, caller *Caller, projects []string) []string {
+	if caller.MaskInventoryValues {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(projects), func(p string) bool {
+		return s.mayInProject(ctx, caller, authz.InventorySecrets, p) != nil
+	})
 }
 
 // oldBuilds are the builds the projects' hosts run that trail

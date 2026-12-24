@@ -252,6 +252,23 @@ func (o *HostListOpts) resume(by hostSort) ([]any, error) {
 	return []any{v, v, v, key[3], key[3], key[4]}, nil
 }
 
+// hostQuerySQL finds o.Query in the hosts.
+func hostQuerySQL(o HostListOpts) (string, []any) {
+	var args []any
+	pat := "%" + escapeLike(strings.ToLower(o.Query)) + "%"
+	ors := make([]string, len(hostSearchCols))
+	for i, col := range hostSearchCols {
+		ors[i] = `LOWER(COALESCE(` + col + `, '')) LIKE ? ESCAPE '!'`
+		args = append(args, pat)
+	}
+	if len(o.HardwareIn) > 0 {
+		in, projects := inList(o.HardwareIn)
+		ors = append(ors, `(project_id IN (`+in+`) AND (LOWER(hardware_uuid) LIKE ? ESCAPE '!' OR LOWER(hardware_serial) LIKE ? ESCAPE '!'))`)
+		args = append(append(args, projects...), pat, pat)
+	}
+	return ` AND (` + strings.Join(ors, ` OR `) + `)`, args
+}
+
 // hostListWhere is the WHERE clause (without the keyword) of o's
 // filters and its args.
 func hostListWhere(o HostListOpts) (string, []any) {
@@ -267,18 +284,9 @@ func hostListWhere(o HostListOpts) (string, []any) {
 		b.WriteString(` AND 1 = 0`)
 	}
 	if o.Query != "" {
-		pat := "%" + escapeLike(strings.ToLower(o.Query)) + "%"
-		ors := make([]string, len(hostSearchCols))
-		for i, col := range hostSearchCols {
-			ors[i] = `LOWER(COALESCE(` + col + `, '')) LIKE ? ESCAPE '!'`
-			args = append(args, pat)
-		}
-		if len(o.HardwareIn) > 0 {
-			in, projects := inList(o.HardwareIn)
-			ors = append(ors, `(project_id IN (`+in+`) AND (LOWER(hardware_uuid) LIKE ? ESCAPE '!' OR LOWER(hardware_serial) LIKE ? ESCAPE '!'))`)
-			args = append(append(args, projects...), pat, pat)
-		}
-		b.WriteString(` AND (` + strings.Join(ors, ` OR `) + `)`)
+		where, queryArgs := hostQuerySQL(o)
+		b.WriteString(where)
+		args = append(args, queryArgs...)
 	}
 	if o.SharedMachine {
 		in, projects := inList(o.ProjectIDs)

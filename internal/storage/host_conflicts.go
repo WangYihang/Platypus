@@ -62,14 +62,8 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) 
 	if err != nil {
 		return nil, err
 	}
-	if hardwareConflict(pending.ConflictField) {
-		twin, err := hardwareTwin(ctx, tx, pending, req.OnlineSince)
-		if err != nil {
-			return nil, err
-		}
-		if twin == nil || twin.ID != target.ID {
-			return nil, ErrReplacedOnline
-		}
+	if err := checkTwin(ctx, tx, pending, target, req.OnlineSince); err != nil {
+		return nil, err
 	}
 	if pending.ApprovalStatus == HostApprovalApproved {
 		if err := handOver(ctx, tx, pending, target, req.OnlineSince); err != nil {

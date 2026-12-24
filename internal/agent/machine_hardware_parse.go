@@ -12,33 +12,36 @@ import (
 
 // parseSMBIOS reads the system structure (type 1) of an SMBIOS table.
 func parseSMBIOS(table []byte) *v2pb.MachineHardware {
-	hw := &v2pb.MachineHardware{}
 	for len(table) >= 4 {
 		kind, size := table[0], int(table[1])
 		if size < 4 || size > len(table) {
 			break
 		}
-		s := table[:size]
 		// The texts follow, each with a NUL, and one more NUL ends them.
 		end := bytes.Index(table[size:], []byte{0, 0})
 		if end < 0 {
 			break
 		}
 		texts := strings.Split(string(table[size:size+end]), "\x00")
-		text := func(at int) string {
-			if n := int(s[at]); n > 0 && n <= len(texts) {
-				return strings.TrimSpace(texts[n-1])
-			}
-			return ""
-		}
 		if kind == 1 && size >= 8 {
-			hw.Vendor, hw.Model, hw.Serial = text(4), text(5), text(7)
-			if size >= 24 {
-				hw.Uuid = smbiosUUID([16]byte(s[8:24]))
-			}
-			break
+			return smbiosSystem(table[:size], texts)
 		}
 		table = table[size+end+2:]
+	}
+	return &v2pb.MachineHardware{}
+}
+
+// smbiosSystem reads s, a system structure of 8 bytes or more.
+func smbiosSystem(s []byte, texts []string) *v2pb.MachineHardware {
+	text := func(at int) string {
+		if n := int(s[at]); n > 0 && n <= len(texts) {
+			return strings.TrimSpace(texts[n-1])
+		}
+		return ""
+	}
+	hw := &v2pb.MachineHardware{Vendor: text(4), Model: text(5), Serial: text(7)}
+	if len(s) >= 24 {
+		hw.Uuid = smbiosUUID([16]byte(s[8:24]))
 	}
 	return hw
 }
