@@ -11,11 +11,13 @@ const ago = (unix: number) => {
     return days >= 2 ? `${days} days` : now() - unix > 2 * HOUR ? `${Math.floor((now() - unix) / HOUR)} hours` : now() - unix > 120 ? `${Math.floor((now() - unix) / 60)} minutes` : "a few seconds";
 };
 
-function dockerList(c: Context, all: boolean, wanted: (x: Container) => boolean = () => true) {
-    const rows = c.host.containers
-        .filter((x) => wanted(x) && (all || x.state === "running"))
-        .map((x) => [c.host.containerID(x).slice(0, 12), x.image, `${ago(x.created)} ago`, x.state === "running" ? `Up ${ago(x.since)}` : `Exited (0) ${ago(x.since)} ago`, x.port && x.state === "running" ? `127.0.0.1:${x.port.host}->${x.port.container}/tcp` : "", x.name]);
-    c.out(columns([["CONTAINER ID", "IMAGE", "CREATED", "STATUS", "PORTS", "NAMES"], ...rows]));
+function dockerList(c: Context, all: boolean, wanted: (x: Container) => boolean = () => true, format?: string) {
+    const rows = c.host.containers.filter((x) => wanted(x) && (all || x.state === "running")).map((x) => ({
+        ID: c.host.containerID(x).slice(0, 12), Image: x.image, RunningFor: `${ago(x.created)} ago`, Status: x.state === "running" ? `Up ${ago(x.since)}` : `Exited (0) ${ago(x.since)} ago`,
+        Ports: x.port && x.state === "running" ? `127.0.0.1:${x.port.host}->${x.port.container}/tcp` : "", Names: x.name, State: x.state as string,
+    }));
+    if (format) return c.out(rows.map((row) => `${format.replace(/\{\{ *\.(\w+) *\}\}/g, (all, name: string) => row[name as keyof typeof row] ?? all).replaceAll("\\t", "\t")}\n`).join(""));
+    c.out(columns([["CONTAINER ID", "IMAGE", "CREATED", "STATUS", "PORTS", "NAMES"], ...rows.map((r) => [r.ID, r.Image, r.RunningFor, r.Status, r.Ports, r.Names])]));
 }
 
 async function dockerLogs(c: Context, args: string[]) {
@@ -83,7 +85,10 @@ const docker: Command = {
     run(c) {
         if (c.host.containers.length === 0) throw new Failure("command not found", 127);
         const [action, ...names] = c.args;
-        if (action === "ps") return dockerList(c, options(names, "a all q").has("a", "all"));
+        if (action === "ps") {
+            const { has, value } = options(names, "a all q format:");
+            return dockerList(c, has("a", "all"), undefined, value("format"));
+        }
         if (action === "logs") return dockerLogs(c, names);
         if (action === "compose") return compose(c, names);
         if (action === "images") {

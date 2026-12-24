@@ -1,7 +1,9 @@
+import { accessRoutes } from "./access";
 import { accountTokenRoutes } from "./account_tokens";
 import { activityRoutes, noted } from "./activities";
 import { adminRoutes } from "./admin";
 import { alertChannelRoutes } from "./alert_channels";
+import { alertMuteRoutes } from "./alert_mutes";
 import { alertRuleRoutes } from "./alert_rules";
 import { alertRoutes } from "./alerts";
 import { collecting } from "./audits";
@@ -11,6 +13,7 @@ import { bulkTaskRoutes } from "./bulk_tasks";
 import { changeRoutes } from "./changes";
 import { collectedRoutes } from "./collected";
 import { compareRoutes } from "./compare";
+import { containerRoutes } from "./containers";
 import { credentialRoutes } from "./credentials";
 import { developerRoutes } from "./developer_tools";
 import { diskSpaceRoutes } from "./disk_space";
@@ -33,6 +36,7 @@ import { projectRoutes } from "./project";
 import { projectSettingRoutes } from "./project_settings";
 import { recordingRoutes } from "./recordings";
 import { reportRoutes } from "./reports";
+import { scriptRoutes } from "./scripts";
 import { scanRoutes } from "./scans";
 import { sessionRoutes } from "./sessions";
 import { sshRoutes } from "./ssh";
@@ -44,5 +48,5 @@ import type { Routes } from "./server";
 
 /** The first route that fits answers, so a named one comes before one with a parameter. */
 export const routes: Routes = noted(collecting({
-    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...problemRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
+    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...containerRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...alertMuteRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...problemRoutes, ...accessRoutes, ...accountTokenRoutes, ...adminRoutes, ...bulkTaskRoutes, ...scriptRoutes, ...enrollmentRoutes, ...marketplaceRoutes, ...projectSettingRoutes, ...reportRoutes, ...tunnelRoutes,
 }));

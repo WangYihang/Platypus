@@ -54,6 +54,9 @@ const LIMIT = { before: "    client_max_body_size 8m;", after: "    client_max_b
 export const nginxConf = ({ name, domain, texts }: OnlineShop, changed: boolean) =>
     `server {\n    listen 443 ssl;\n    server_name ${domain};\n    ssl_certificate /etc/nginx/ssl/${name}.pem;\n    ssl_certificate_key /etc/nginx/ssl/${name}.key;\n${texts.comment ? `    # ${texts.comment}\n` : ""}${changed ? LIMIT.after : LIMIT.before}\n    location / {\n        proxy_pass http://127.0.0.1:3000;\n        proxy_set_header Host $host;\n    }\n}\n`;
 
+/** What the container says that prepares the database for a release. */
+const MIGRATED: [after: number, message: string][] = [[37, "connected to the database"], [38, "schema is at 118, 2 migrations to run"], [39, "119 add_delivery_note ... ok"], [41, "120 index_orders_by_customer ... ok"], [41, "done"]];
+
 function web(shop: OnlineShop, host: Host) {
     const { name, title, by, from, to, deployed } = shop;
     const [folder, config, owner] = [`/srv/${name}`, `${name}.conf`, by.account];
@@ -63,8 +66,8 @@ function web(shop: OnlineShop, host: Host) {
     const created = isNew ? deployed + 33 : deployed - 19 * DAY - 2117;
     const image = `${registryOf(shop)}/web:${isNew ? to : from}`;
     const since = Math.max(created, host.facts.bootedAt + 21) + 4;
-    host.run({ name, image, state: "running", created, since, program: { command: "node server.js --port 3000", user: owner, cpu: 31, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder });
-    host.run({ name: `${name}-migrate`, image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: owner, cpu: 0, memory: 0 }, folder });
+    host.run({ name, image, state: "running", created, since, program: { command: "node server.js --port 3000", user: owner, cpu: 31, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder, says: { start: `${name} web listens on :3000`, stop: "SIGTERM: closing 4 connections, bye" } });
+    host.run({ name: `${name}-migrate`, image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: owner, cpu: 0, memory: 0 }, folder, log: MIGRATED.map(([after, message]) => ({ at: created + after, unit: "", message, priority: 6 })) });
     plant(host.files, "/etc/nginx", { "nginx.conf": NGINX_CONF, "conf.d": { [config]: isNew ? withMeta({ at: shop.nginxChanged }, nginxConf(shop, true)) : nginxConf(shop, false) }, ssl: { [`${name}.pem`]: CERTIFICATE, [`${name}.key`]: withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
     plant(host.files, folder, withMeta({ owner, at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: ${name}\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, `NODE_ENV=production\nAPI_URL=http://${shop.api}:8080\nSESSION_SECRET=not-a-real-secret\n`) }));
     plantRepo(host, folder, { owner, at: deployed - 141 * DAY + 5113, fetched: deployed - 141 * DAY + 5113, remote: `git@git.example.com:${name}/deploy.git` });
@@ -79,7 +82,7 @@ function api(shop: OnlineShop, host: Host) {
     const created = deployedApi + 27;
     const image = (name: string) => `${registryOf(shop)}/${name}:${to}`;
     const run = (name: string, cpu: number, memory: number, port?: number) =>
-        host.run({ name, image: image(name), state: "running", created, since: Math.max(created, host.facts.bootedAt) + 6 + Math.floor(3 * hash(host.seed, memory * 10)), program: { command: `/app/${name}${port ? ` --listen :${port}` : ""}`, user: owner, cpu, memory: memory * GB, threads: 18 }, port: port ? { host: port, container: port } : undefined, folder: "/srv/api" });
+        host.run({ name, image: image(name), state: "running", created, since: Math.max(created, host.facts.bootedAt) + 6 + Math.floor(3 * hash(host.seed, memory * 10)), program: { command: `/app/${name}${port ? ` --listen :${port}` : ""}`, user: owner, cpu, memory: memory * GB, threads: 18 }, port: port ? { host: port, container: port } : undefined, folder: "/srv/api", says: { start: `${name} ${to} started${port ? `, listens on :${port}` : ""}`, stop: "SIGTERM: shutting down" } });
     run("orders", 24, 1.1, 8080);
     run("stock", 13, 0.8, 8081);
     run("worker", 28, 1.6);

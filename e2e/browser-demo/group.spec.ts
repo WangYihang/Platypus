@@ -66,7 +66,7 @@ test("fits a phone", async ({ page, demo }) => {
 });
 
 const PAGES = [
-    ...["centre", "plant", "commerce"].flatMap((p) => ["overview", "hosts", "alerts/list", "alerts/rules", "activity/events", "security", "inventory/problems", "inventory/backups", "inventory/machines", "settings/port-forwarding"].map((v) => `${p}/${v}`)),
+    ...["centre", "plant", "commerce"].flatMap((p) => ["overview", "hosts", "alerts/list", "alerts/rules", "alerts/mutes", "activity/events", "activity/scripts", "activity/scripts/script-1", "security", "inventory/problems", "inventory/backups", "inventory/machines", "settings/port-forwarding"].map((v) => `${p}/${v}`)),
     ...["oa-01/services", "fin-db-01/hardware", "backup-01/disk-space", "jump-01/logins", "ad-01/services"].map((v) => `centre/hosts/host-${v}`),
     ...["mes-01/package-audit", "files-01/backups", "line-02/logs", "qc-01/security", "gw-xc/info"].map((v) => `plant/hosts/host-${v}`),
     ...["web-02/containers", "web-02/package-audit", "db-01/usage", "edge-01/network-security", "mac-design/processes"].map((v) => `commerce/hosts/host-${v}`),

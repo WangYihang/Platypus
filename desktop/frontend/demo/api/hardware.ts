@@ -18,7 +18,7 @@ const GUEST = { gather_data_sampling: "Unknown: Dependent on hypervisor status",
 const METAL = { gather_data_sampling: "Mitigation: Microcode", mds: "Not affected", meltdown: "Not affected", mmio_stale_data: "Mitigation: Clear CPU buffers; SMT vulnerable", spec_store_bypass: "Mitigation: Speculative Store Bypass disabled via prctl", spectre_v1: GUEST.spectre_v1, spectre_v2: "Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; RSB filling; PBRSB-eIBRS: SW sequence" };
 const ARM = { meltdown: "Not affected", spec_store_bypass: "Mitigation: Speculative Store Bypass disabled via prctl", spectre_v1: "Mitigation: __user pointer sanitization", spectre_v2: "Mitigation: CSV2, BHB" };
 
-function vulnerabilities(h: Host): api.Vulnerability[] {
+function vulnerabilities(h: Host): api.HardwareVulnerability[] {
     const known: Record<string, string> = h.facts.system.arch === "arm64" ? ARM : h.facts.hardware ? METAL : { ...GUEST, mds: openToMDS(h) ? MDS : "Mitigation: Clear CPU buffers; SMT Host state unknown" };
     return Object.entries(known).map(([name, state]) => ({ name, state })).sort((a, b) => (a.name < b.name ? -1 : 1));
 }

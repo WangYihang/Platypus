@@ -121,6 +121,7 @@ async function call(agent: string, body: api.BulkPluginCallRequest): Promise<api
 export const pluginRoutes: Routes = {
     [`GET ${AGENT}/plugins`]: async (c) => ({ plugins: await installed(hostOf(c)) }),
     [`GET ${AGENT}/plugin_compat`]: (): api.PluginCompatJSON => ({ agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] }),
+    [`GET ${AGENT}/plugin_reports`]: (): api.PluginReports => ({ plugins: [] }),
     [`GET ${P}/plugins/updates`]: () => ({ updates: [] }),
     "GET /api/v1/system-plugins": (): api.SystemPluginsResponse => ({ plugins: [] }),
     [`POST ${P}/agents/bulk/plugin_call`]: async (c) => {

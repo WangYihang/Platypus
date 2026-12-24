@@ -14,11 +14,13 @@ const refreshed = new Map<string, number>();
 /** What is stored of a host is as new as its last word. */
 export const collectedAt = (h: Host) => Math.max(h.lastSeen() - 30 - (h.seed * 173) % 1500, refreshed.get(h.id) ?? 0);
 
+export const collectNow = (h: Host) => void refreshed.set(h.id, now());
+
 /** The same routes, of which those that collect again need the host, and move the time. */
 export function collecting(routes: Routes): Routes {
     const again = Object.entries(routes).filter(([route]) => route.startsWith(`POST ${HOST}/`) && route.endsWith("/refresh"));
     return { ...routes, ...Object.fromEntries(again.map(([route, answer]): [string, Routes[string]] => [route, (c) => {
-        refreshed.set(liveHost(c).id, now());
+        collectNow(liveHost(c));
         return answer(c);
     }])) };
 }

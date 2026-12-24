@@ -8,16 +8,17 @@ import type { ProjectData } from "../world/contract";
 import { hostsIn, perProject, projectOf } from "../world/world";
 import { USER } from "./about";
 import { type Hit, SCALE, hitsOf } from "./alert_hits";
-import { hasTag } from "./host_tags";
+import { inScope } from "./host_tags";
 import { STARTED } from "./project";
 import { type Call, P, type Routes, Refusal, notFound } from "./server";
 
 const NAMES: Record<AlertKind, string> = {
     ssh_key_added: "New SSH key", login_after_failures: "Login after failed attempts", finding_new: "New security finding", login_failures: "Many failed logins", host_offline: "Host offline", usage_high: "High usage",
     host_health: "Host health", service_failed: "Failed service", backup_problem: "Backup problem", oom_kill: "Out of memory", item_new: "New on a host", file_changed: "Watched file changed",
+    host_indirect: "Host connected through another", vulnerability_new: "New vulnerability", machine_changed: "Different machine", script_failed: "Scheduled script failed",
 };
 /** What Platypus leaves off until somebody wants it. */
-const STILL_OFF = new Set<AlertKind>(["item_new"]);
+const STILL_OFF = new Set<AlertKind>(["item_new", "host_indirect", "machine_changed"]);
 const TURNED_ON = new Set<AlertKind>(["login_failures", "host_offline", "usage_high"]);
 
 const channelOf = ({ channel }: ProjectData) => ({ id: "channel-phone", name: channel });
@@ -37,9 +38,7 @@ function rulesOf(project: ProjectData): api.AlertRuleView[] {
     const { name, tag } = project.busyRule;
     return [...rules, { ...rules.find((r) => r.kind === "usage_high")!, id: "rule-busy", name, builtin: false, default_name: false, params: { metric: "cpu", limit_percent: 85, high_min: 10 }, scope: { tag }, channels, active_from_ms: at, updated_at_ms: at }];
 }
-const rulesIn = perProject(rulesOf);
-
-const inScope = (h: Host, { tag, not_tag }: api.AlertScope) => (!tag || hasTag(h, tag)) && !(not_tag && hasTag(h, not_tag));
+export const rulesIn = perProject(rulesOf);
 
 export interface Raised extends Hit {
     host: Host;

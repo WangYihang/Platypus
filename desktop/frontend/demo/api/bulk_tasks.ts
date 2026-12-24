@@ -15,15 +15,25 @@ import { lets, page, valuesOf } from "./pages";
 import { P, type Routes, notFound } from "./server";
 
 type OnHost = api.BulkTaskHostResponse;
-type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of"> & { project_id: string; who: Person; hosts: OnHost[] };
+type Task = Pick<api.BulkTaskView, "id" | "kind" | "title" | "request" | "selector" | "created_at_ms" | "cancelled_at_ms" | "retry_of" | "script_id" | "scheduled"> & {
+    project_id: string;
+    who: Person;
+    hosts: OnHost[];
+    /** What it does on one host. */
+    work: Work;
+};
+export type Work = (h: Host, request: Record<string, unknown>, row: OnHost) => Promise<Partial<OnHost>>;
+type New = Pick<Task, "kind" | "title" | "request" | "selector" | "retry_of" | "script_id" | "scheduled" | "work"> & { project_id?: string };
 
 const tasks: Task[] = [];
 const encode = (text: string) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
 const latency = (h: Host) => h.facts.latency + 90 + Math.floor(hash(h.seed, 51) * 160);
 
-async function execute(h: Host, request: Record<string, unknown>): Promise<Partial<OnHost>> {
+export const tasksIn = (project = "") => tasks.filter((t) => t.project_id === project).sort((a, b) => b.created_at_ms - a.created_at_ms);
+
+export async function execute(h: Host, request: Record<string, unknown>): Promise<Partial<OnHost>> {
     let output = "";
-    const shell = openShell(h, { write: (text) => (output += text), columns: 0 });
+    const shell = openShell(h, { write: (text) => void (output += text), columns: 0 });
     const signal = AbortSignal.timeout(Number(request.timeout_ms) || 30_000);
     const code = await shell.run([request.command, ...((request.args as string[] | undefined) ?? [])].join(" "), signal);
     shell.end();
@@ -35,7 +45,7 @@ async function execute(h: Host, request: Record<string, unknown>): Promise<Parti
 const queued = (hosts: Host[]) => hosts.map((h, seq): OnHost => ({ seq, host_id: h.id, hostname: h.facts.name, agent_id: h.agentID, state: "queued" }));
 const hostOfRow = (row: OnHost) => fleet.find((h) => h.id === row.host_id)!;
 
-function add(who: Person, at: number, hosts: Host[], more: Pick<Task, "kind" | "title" | "request" | "selector" | "retry_of">): Task {
+function add(who: Person, at: number, hosts: Host[], more: New): Task {
     const task = { id: `task-${tasks.length + 1}`, project_id: hosts[0]?.project.id ?? "", who, created_at_ms: at, hosts: queued(hosts), ...more };
     tasks.unshift(task);
     return task;
@@ -48,35 +58,37 @@ async function run(task: Task, row: OnHost) {
     // It may have been cancelled in between.
     if (row.state !== "queued") return;
     Object.assign(row, { state: "running", started_at_ms: Date.now() });
-    const result = await execute(h, task.request ?? {});
+    const result = await task.work(h, task.request ?? {}, row);
     Object.assign(row, result, { finished_at_ms: Date.now() + latency(h) });
     changed();
 }
 
 /** One of before: what the command says is what it says now, for nothing it reads has changed since. */
-function before(who: Person, at: number, hosts: Host[], command: string, selector?: string) {
-    const task = add(who, at * 1000, hosts, { kind: "exec", title: command, request: { command, shell: true, timeout_ms: 30_000 }, selector });
+export function pastTask(who: Person, at: number, hosts: Host[], more: New) {
+    const task = add(who, at * 1000, hosts, more);
     for (const row of task.hosts) {
         const h = hostOfRow(row);
-        void execute(h, task.request!).then((result) => Object.assign(row, result, { started_at_ms: task.created_at_ms + 40 + row.seq * 3, finished_at_ms: task.created_at_ms + 40 + latency(h) }));
+        void task.work(h, task.request!, row).then((result) => Object.assign(row, result, { started_at_ms: task.created_at_ms + 40 + row.seq * 3, finished_at_ms: task.created_at_ms + 40 + latency(h) }));
     }
 }
 
 const upgraded = world.clock.at(27, "19:12:44") * 1000;
 for (const project of world.projects) {
     const hosts = hostsIn(project.id);
-    const upgrade = add(world.visitor, upgraded, hosts, { kind: "agent_upgrade", title: `${VERSION} (stable)`, request: { target_version: VERSION, channel: "stable" } });
+    const upgrade = add(world.visitor, upgraded, hosts, { kind: "agent_upgrade", title: `${VERSION} (stable)`, request: { target_version: VERSION, channel: "stable" }, work: execute });
     for (const row of upgrade.hosts) {
         const start = upgraded + 60 + Math.floor(row.seq / 4) * 9400;
         Object.assign(row, { state: "succeeded", upgrade: { phase: "", status: "exited", resolved_version: VERSION }, started_at_ms: start, finished_at_ms: start + 6100 + Math.floor(hash(row.seq, 52) * 5200) } satisfies Partial<OnHost>);
     }
-    for (const { who, at, command, tag } of project.tasks) before(who, at, hosts.filter((h) => (tag ? hasTag(h, tag) : h.linux)), command, tag && `tag:${tag}`);
+    for (const { who, at, command, tag } of project.tasks) {
+        pastTask(who, at, hosts.filter((h) => (tag ? hasTag(h, tag) : h.linux)), { kind: "exec", title: command, request: { command, shell: true, timeout_ms: 30_000 }, selector: tag && `tag:${tag}`, work: execute });
+    }
 }
 
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";
 const countBy = (rows: OnHost[], of: (r: OnHost) => string) => Object.fromEntries([...Map.groupBy(rows, of)].map(([k, all]) => [k, all.length]));
 
-function view({ who, hosts, ...task }: Task): api.BulkTaskView {
+export function viewOf({ who, hosts, work: _work, ...task }: Task): api.BulkTaskView {
     const finished = hosts.every(isDone);
     return {
         ...task, created_by: who.id, created_by_name: who.name, hosts: hosts.length, max_concurrency: 16, state: finished ? "finished" : "running",
@@ -99,22 +111,24 @@ function fits(row: OnHost, query: URLSearchParams): boolean {
     });
 }
 
-function start(agents: string[], more: Parameters<typeof add>[3]): api.BulkTaskView {
-    const task = add(world.visitor, Date.now(), agents.flatMap((id) => fleet.find((h) => h.agentID === id) ?? []), more);
+/** A new one, that begins at once. */
+export function addTask(who: Person, hosts: Host[], more: New): Task {
+    const task = add(who, Date.now(), hosts, more);
     void Promise.all(task.hosts.map((row) => run(task, row))).then(changed);
-    return view(task);
+    return task;
 }
+const start = (agents: string[], more: New) => viewOf(addTask(world.visitor, agents.flatMap((id) => fleet.find((h) => h.agentID === id) ?? []), more));
 
 export const bulkTaskRoutes: Routes = {
     [`POST ${P}/agents/bulk/exec`]: async (c) => {
         const { agent_ids: agents, selector, async: _, ...request } = await c.json<api.BulkExecRequest>();
-        return start(agents, { kind: "exec", title: [request.command, ...(request.args ?? [])].join(" "), request, selector });
+        return start(agents, { kind: "exec", title: [request.command, ...(request.args ?? [])].join(" "), request, selector, work: execute });
     },
     [`GET ${P}/bulk_tasks`]: ({ at, query }): api.BulkTasksResponse => {
-        const { items, next_cursor } = page(tasks.filter((t) => t.project_id === at.project).map(view).filter((t) => lets(query, "kind", t.kind) && (!query.has("active") || t.state === "running")), query);
+        const { items, next_cursor } = page(tasksIn(at.project).filter((t) => lets(query, "kind", t.kind) && lets(query, "script_id", t.script_id)).map(viewOf).filter((t) => !query.has("active") || t.state === "running"), query);
         return { tasks: items, next_cursor };
     },
-    [`GET ${P}/bulk_tasks/:task`]: ({ at }) => view(taskOf(at.task)),
+    [`GET ${P}/bulk_tasks/:task`]: ({ at }) => viewOf(taskOf(at.task)),
     [`GET ${P}/bulk_tasks/:task/hosts`]: ({ at, query }) => {
         const { items, next_cursor } = page(taskOf(at.task).hosts.filter((row) => fits(row, query)), query);
         return { hosts: items, next_cursor };
@@ -128,12 +142,12 @@ export const bulkTaskRoutes: Routes = {
         const task = taskOf(at.task);
         for (const row of task.hosts) if (row.state === "queued") row.state = "cancelled";
         task.cancelled_at_ms = Date.now();
-        return view(task);
+        return viewOf(task);
     },
     [`POST ${P}/bulk_tasks/:task/retry`]: async ({ at, json }) => {
-        const { kind, title, request, selector, id, hosts } = taskOf(at.task);
+        const { id, hosts, kind, title, request, selector, script_id, work } = taskOf(at.task);
         const { states } = await json<{ states?: string[] }>();
         const again = hosts.filter((row) => !states?.length || states.includes(row.state));
-        return start(again.map((r) => r.agent_id), { kind, title, request, selector, retry_of: id });
+        return start(again.map((r) => r.agent_id), { kind, title, request, selector, script_id, work, retry_of: id });
     },
 };

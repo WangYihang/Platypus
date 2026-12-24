@@ -3,6 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import { HOUR, now } from "../world/time";
 import { perProject } from "../world/world";
 import { USER } from "./about";
+import { mutedUntil } from "./alert_mutes";
 import { type Raised, raised } from "./alert_rules";
 import { lets, page } from "./pages";
 import { type Call, P, type Routes, notFound } from "./server";
@@ -48,11 +49,11 @@ export function current(project?: string): api.AlertView[] {
     const all = new Map(raised(project).map((r) => [`${r.rule.id} ${r.host.id} ${r.id}`, r]));
     for (const [key, r] of all) {
         const known = alerts.get(key);
-        if (!known || known.state === "resolved") alerts.set(key, open(r));
-        else Object.assign(known, { title: r.title, texts: r.texts });
+        const alert = !known || known.state === "resolved" ? open(r) : Object.assign(known, { title: r.title, texts: r.texts });
+        alerts.set(key, Object.assign(alert, { muted_until_ms: mutedUntil(r.host, r.rule) }));
     }
     for (const [key, alert] of alerts) {
-        if (alert.state !== "resolved" && !all.has(key)) Object.assign(alert, { state: "resolved", resolved_at_ms: now() * 1000 });
+        if (alert.state !== "resolved" && !all.has(key)) Object.assign(alert, { state: "resolved", resolved_at_ms: now() * 1000, muted_until_ms: undefined });
     }
     return [...alerts.values()].sort((a, b) => b.opened_at_ms - a.opened_at_ms);
 }

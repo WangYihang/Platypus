@@ -91,7 +91,7 @@ function facets(hosts: Host[]): api.HostFacets {
     const count = (values: string[]): api.HostFacet[] => [...Map.groupBy(values, (v) => v)].map(([value, all]) => ({ value, count: all.length })).sort((a, b) => (a.value < b.value ? -1 : 1));
     return {
         status: count(hosts.map((h) => (h.online ? "online" : "offline"))), os: count(hosts.map((h) => h.os)), machine_type: count(hosts.map(machineType)),
-        tag: count(hosts.flatMap((h) => h.tags.map(tagText))),
+        machines: hosts.length, shared_machine: 0, tag: count(hosts.flatMap((h) => h.tags.map(tagText))),
     };
 }
 

@@ -5,13 +5,14 @@ import type { World } from "../../world/contract";
 import { known, machine } from "../../world/machines";
 import { ENGLISH } from "../../world/systems/windows_texts";
 import { DAY, GB, HOUR, MINUTE, OPENED } from "../../world/time";
-import { NEW_VERSION, office } from "./events";
+import { NEW_VERSION, RESTARTED_WEB_02, office } from "./events";
 import { HOSTS } from "./hosts";
 import { nginxConf } from "../../world/parts/online_shop";
 import { fullDisk, halfRelease, passwordLogins } from "../../world/parts/stories";
 import { SHOP } from "./online_shop";
 import { ADA, BEN, CHLOE } from "./people";
 import { ROLES } from "./roles";
+import { SCRIPTS } from "./scripts";
 import { VISITS } from "./visits";
 
 const PEOPLE = [ADA, BEN, CHLOE];
@@ -41,6 +42,11 @@ export const shop: World = {
             { who: ADA, at: office.workday(6, "08:51:33"), command: "ls -l /run/reboot-required", tag: "env=prod" },
             { who: ADA, at: office.workday(3, "09:14:06"), command: "grep PasswordAuthentication /etc/ssh/sshd_config" },
             { who: BEN, at: office.workday(1, "13:27:51"), command: "docker ps", tag: "role=web" },
+        ],
+        scripts: SCRIPTS,
+        mutes: [
+            { who: BEN, made: RESTARTED_WEB_02 - 4 * MINUTE, from: RESTARTED_WEB_02 - 4 * MINUTE, to: RESTARTED_WEB_02 + 56 * MINUTE, ended: { who: BEN, at: RESTARTED_WEB_02 + 9 * MINUTE }, tag: "role=web", reason: "Restart of web-02 with the new kernel" },
+            { who: ADA, made: office.workday(1, "16:20:14"), from: office.at(-2, "19:00:00"), to: office.at(-2, "22:00:00"), tag: "env=office", reason: "New switch in the office" },
         ],
         reports: [{ who: BEN, at: office.workday(4, "14:36:12"), host: "web-01" }, { who: BEN, at: office.workday(4, "14:52:47"), host: "files-01" }],
         tunnel: { targets: [["db-01", 5432], ["metrics-01", 9090]], open: { who: BEN, through: "api-01" } },

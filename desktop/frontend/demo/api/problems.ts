@@ -13,7 +13,6 @@ import { hasTag } from "./host_tags";
 import { has, lets, page } from "./pages";
 import { type Call, P, type Routes } from "./server";
 
-type Kind = api.Problem["kind"];
 type Raw = Pick<api.Problem, "kind" | "problem" | "severity" | "item" | "name" | "detail" | "first_seen_unix">;
 
 const problemsOf = (h: Host): Raw[] => !h.linux ? [] : [
@@ -48,7 +47,7 @@ async function list({ at, query }: Call): Promise<api.Problems> {
     const down = query.get("desc") === "false" ? -1 : 1;
     const by: Record<string, (a: api.Problem, b: api.Problem) => number> = { first_seen: (a, b) => down * (b.first_seen_unix - a.first_seen_unix), host: (a, b) => -down * a.hostname.localeCompare(b.hostname) };
     const { items, next_cursor } = page(shown.sort(by[query.get("sort") ?? ""] ?? ((a, b) => -down * bySeverity(a, b))), query);
-    const kinds: Kind[] = ["hardware", "services", "backups"];
+    const kinds: api.ProblemCoverage["kind"][] = ["hardware", "services", "backups"];
     return {
         problems: items, next_cursor, hosts: new Set(shown.map((p) => p.host_id)).size, counts: countSeverities(shown), kinds: Object.fromEntries(kinds.map((k) => [k, open.filter((p) => p.kind === k).length])), all_kinds: kinds,
         coverage: kinds.map((kind) => ({ kind, checked: hosts.filter((h) => h.linux).length, failed: 0, never: 0 })), can_mark: true, expected: found.filter((p) => p.expected).length,

@@ -15,6 +15,7 @@ import { GROUP } from "./name";
 import { MALL } from "./online_shop";
 import { CHEN, LI, ZHAO, ZHOU } from "./people";
 import { PLANT_ROLES } from "./plant";
+import { DISK_SPACE, MALL_VERSION } from "./scripts";
 import { CENTRE_VISITS, COMMERCE_VISITS, PLANT_VISITS } from "./visits";
 
 const expected = known(CHEN);
@@ -38,6 +39,7 @@ const centre: ProjectData = {
         { who: CHEN, at: office.workday(2, "09:21:55"), command: "grep PasswordAuthentication /etc/ssh/sshd_config" },
     ],
     reports: [{ who: LI, at: office.workday(4, "15:08:31"), host: "fin-db-01" }],
+    scripts: [DISK_SPACE],
     tunnel: { targets: [["fin-db-01", 5432]] },
     archived: { name: "oa-old", ip: "10.10.1.10", like: "oa-01", reason: "已由 oa-01 替代" },
 };
@@ -56,7 +58,12 @@ const plant: ProjectData = {
         machine("10.20.8.112", { mac: "02:00:5e:00:53:70", madeUp: true, firstSeen: OPENED - DAY - 7 * HOUR - 1290, quiet: 5 * HOUR + 771 }), machine("192.168.10.1", { router: true, quiet: 12 }), expected("192.168.10.21", "宣城厂区控制器", 150, { quiet: 4 * MINUTE }),
     ],
     tasks: [{ who: CHEN, at: office.workday(3, "09:05:42"), command: "df -h", tag: "env=prod" }],
+    mutes: [
+        { who: ZHAO, made: office.workday(9, "11:48:27"), from: office.workday(9, "12:00:00"), to: office.workday(9, "14:00:00"), ended: { who: ZHAO, at: office.workday(9, "13:06:51") }, tag: "role=line", reason: "更换车间交换机" },
+        { who: ZHAO, made: office.workday(1, "16:42:05"), from: office.at(-2, "22:00:00"), to: office.at(-3, "02:00:00"), tag: "role=line", reason: "产线停机检修" },
+    ],
     reports: [{ who: LI, at: office.workday(4, "14:36:12"), host: "files-01" }],
+    scripts: [DISK_SPACE],
     tunnel: { targets: [["mes-01", 5432]], open: { who: ZHAO, through: "mes-01" } },
     awaited: { name: "line-03", arch: "amd64" },
 };
@@ -74,6 +81,7 @@ const commerce: ProjectData = {
     ],
     tasks: [{ who: LI, at: office.workday(1, "13:31:26"), command: "docker ps", tag: "role=web" }],
     reports: [{ who: LI, at: office.workday(4, "16:20:58"), host: "web-01" }],
+    scripts: [DISK_SPACE, MALL_VERSION],
     tunnel: { targets: [["db-01", 5432]], open: { who: LI, through: "api-01" } },
     awaited: { name: "web-03", arch: "amd64" },
 };

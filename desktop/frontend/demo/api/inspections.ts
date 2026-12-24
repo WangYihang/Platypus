@@ -12,6 +12,7 @@ import { type Found, textsOf } from "./findings";
 import { hardwareProblems } from "./hardware";
 import { networkSecurity } from "./network_security";
 import { has, lets, page } from "./pages";
+import { nextRun } from "./schedule";
 import { type Call, P, type Routes, notFound } from "./server";
 import { sshFindings } from "./ssh";
 
@@ -83,6 +84,7 @@ async function runAt(project: string, at: number, previous: Run | undefined, by?
 }
 
 const { at: clock, timezone } = world.clock;
+const WEEKLY: api.Schedule = { every: "week", weekday: "monday", at: "03:30", time_zone: timezone };
 const todayIs = () => new Date(clock(0, "12:00:00") * 1000).getUTCDay();
 
 /** The newest first: one each week, and those that the visitor starts. */
@@ -95,7 +97,7 @@ const runsIn = perProject(async ({ id }) => {
 });
 
 const view = async (project = ""): Promise<api.InspectionView> => ({
-    ...inspectionOf(project), project_id: project, only_new_failures: true, schedule: { every: "week", weekday: "monday", at: "03:30", time_zone: timezone }, next_run_at_ms: clock(-((8 - todayIs()) % 7 || 7), "03:30:00") * 1000, last_run: (await runsIn(project))[0]!.view, created_at_ms: (now() - 118 * DAY) * 1000,
+    ...inspectionOf(project), project_id: project, only_new_failures: true, schedule: WEEKLY, next_run_at_ms: nextRun(WEEKLY) * 1000, last_run: (await runsIn(project))[0]!.view, created_at_ms: (now() - 118 * DAY) * 1000,
     updated_at_ms: (now() - 118 * DAY) * 1000, updated_by: USER.id, updated_by_name: USER.username,
 });
 

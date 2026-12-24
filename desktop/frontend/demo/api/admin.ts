@@ -4,19 +4,21 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import { world } from "../world/current";
-import { iso } from "../world/time";
+import { MB, iso } from "../world/time";
 import { projectOf } from "../world/world";
 import { INDEX_KEY } from "./marketplace";
 import { PERMISSIONS, ROLES } from "./permissions";
+import { VERSION } from "./about";
+import { roleDocument, roleOf } from "./access";
 import { STARTED } from "./project";
-import { P, type Routes, notFound } from "./server";
+import { P, type Routes } from "./server";
 
 const role = ({ slug, name, description }: (typeof ROLES)[number]): api.RoleDTO => ({ slug, name, description, is_builtin: true, is_global: true, is_project: true, created_at: iso(STARTED), updated_at: iso(STARTED) });
 const choices = (): { roles: api.RoleChoice[] } => ({ roles: ROLES.map(({ slug, name, description }) => ({ slug, name, description, assignable: true })) });
 /** Somebody is an administrator of the server, the others only have a role in the project. */
 const everywhere = (r: string) => (r === "admin" ? r : "viewer");
 
-const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
+const users = (): api.UserListing[] => world.people.map((p) => ({ id: p.id, username: p.name, role: everywhere(p.role), second_factor: false, other_projects: 0, projects: world.projects.filter((x) => x.people.includes(p)).map(({ id, name }) => ({ id, name, role: p.role })) }));
 
 /** The visitor turned port forwarding on, and keeps recordings for a quarter. */
 const CHANGED: Record<string, unknown> = { "tunnels.enabled": true, "recordings.retention_days": 90 };
@@ -26,7 +28,16 @@ async function settings(): Promise<{ settings: api.SettingDescriptor[] }> {
     return { settings: all.map((s) => (s.key in CHANGED ? { ...s, db: CHANGED[s.key], effective: CHANGED[s.key], source: "db" } : { ...s, effective: s.default, source: "default" })) };
 }
 
+const without = (all: { role: string }[]): api.SecondFactorCount => ({ users: all.length, without: all.length });
+
 export const adminRoutes: Routes = {
+    "GET /api/v1/version": () => ({ version: VERSION, commit: "", date: "" }),
+    "GET /api/v1/admin/new-version": (): api.NewVersionJSON => ({ version: "", security: false }),
+    "GET /api/v1/admin/backup": (): api.ServerBackupJSON => ({ last_at: iso(world.clock.at(3, "17:42:10")), bytes: 61.4 * MB, overdue: false, warn_days: 7 }),
+    "GET /api/v1/admin/backup/file": (): api.BackupFileJSON => ({ supported: true, min_password: 12, keep_hours: 24, job: null }),
+    "GET /api/v1/admin/second-factor": (): api.SecondFactorCoverage => ({ everybody: without(users()), administrators: without(users().filter((u) => u.role === "admin")) }),
+    "GET /api/v1/account/second-factor": (): api.SecondFactorStatus => ({ enabled: false, recovery_codes_left: 0, required: false }),
+    [`GET ${P}/relay_policy`]: (): api.RelayPolicy => ({ server_enabled: false, enabled: false, never_hosts: [], refusing_hosts: [] }),
     "GET /api/v1/users": () => ({ users: users() }),
     "GET /api/v1/users/roles": choices,
     [`GET ${P}/roles`]: choices,
@@ -34,9 +45,8 @@ export const adminRoutes: Routes = {
     "GET /api/v1/admin/permissions": () => ({ permissions: PERMISSIONS }),
     "GET /api/v1/admin/roles": () => ({ roles: ROLES.map(role) }),
     "GET /api/v1/admin/roles/:role": ({ at }) => {
-        const found = ROLES.find((r) => r.slug === at.role);
-        if (!found) throw notFound("role");
-        return { ...role(found), permissions: found.permissions };
+        const found = roleOf(at.role);
+        return { ...role(found), permissions: found.permissions, document: roleDocument(found) } satisfies api.RoleDetail;
     },
     "GET /api/v1/admin/settings": settings,
     "GET /api/v1/plugins/publishers": (): { publishers: api.PluginPublisherView[] } => ({

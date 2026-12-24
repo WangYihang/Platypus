@@ -78,6 +78,17 @@ export interface BackupCheck {
     min_size: number;
 }
 
+export interface ScriptData {
+    who: Person;
+    at: number;
+    name: string;
+    text: string;
+    tag?: string;
+    schedule?: { every: "day"; at: string; time_zone: string };
+    /** Those that somebody began. */
+    runs?: { who: Person; at: number }[];
+}
+
 export interface ProjectData {
     id: string;
     name: string;
@@ -100,6 +111,9 @@ export interface ProjectData {
     machines: Machine[];
     /** Commands that ran on many hosts, the oldest first. */
     tasks: { who: Person; at: number; command: string; tag?: string }[];
+    /** Times without messages about alerts, for the hosts with a tag. */
+    mutes?: { who: Person; made: number; from: number; to: number; ended?: { who: Person; at: number }; tag: string; reason: string }[];
+    scripts: ScriptData[];
     tunnel: { targets: [host: string, port: number][]; open?: { who: Person; through: string } };
     /** Reports that somebody made before. */
     reports: { who: Person; at: number; host: string }[];

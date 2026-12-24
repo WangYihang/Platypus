@@ -43,6 +43,15 @@ const ACTIONS: Record<string, (c: Call, body: Record<string, unknown>) => What> 
     [`PATCH ${P}/alert_rules/:rule`]: (c, meta) => ({ category: "project", action: "alert_rule.update", target_type: "alert_rule", target_id: c.at.rule, meta }),
     [`POST ${P}/alert_rules`]: (_, meta) => ({ category: "project", action: "alert_rule.create", target_type: "alert_rule", meta }),
     [`DELETE ${P}/alert_rules/:rule`]: (c) => ({ category: "project", action: "alert_rule.delete", target_type: "alert_rule", target_id: c.at.rule }),
+    ...Object.fromEntries(["start", "stop", "restart"].map((action) => [`POST ${HOST}/containers/:container/${action}`, (c: Call): What => container(action, c)])),
+    [`GET ${HOST}/containers/:container/logs`]: (c) => container("logs", c),
+    [`POST ${P}/scripts`]: (_, { name }) => ({ category: "command", action: "script.create", target_type: "script", target_label: String(name) }),
+    [`PATCH ${P}/scripts/:script`]: (c, { name }) => ({ category: "command", action: "script.update", target_type: "script", target_id: c.at.script, target_label: String(name) }),
+    [`DELETE ${P}/scripts/:script`]: (c) => ({ category: "command", action: "script.delete", target_type: "script", target_id: c.at.script }),
+    [`POST ${P}/scripts/:script/run`]: (c) => ({ category: "command", action: "script.run", target_type: "script", target_id: c.at.script }),
+    [`POST ${P}/alert_mutes`]: (_, meta) => ({ category: "admin", action: "alert_mute.create", meta }),
+    [`PATCH ${P}/alert_mutes/:mute`]: (c, meta) => ({ category: "admin", action: "alert_mute.move_end", meta: { mute_id: c.at.mute, ...meta } }),
+    [`DELETE ${P}/alert_mutes/:mute`]: (c) => ({ category: "admin", action: "alert_mute.end", meta: { mute_id: c.at.mute } }),
     [`DELETE ${P}/recordings/:recording`]: (c) => ({ category: "session", action: "recording.delete", target_type: "recording", target_id: c.at.recording }),
     [`PATCH ${P}/recordings/:recording`]: (c) => ({ category: "session", action: "recording.update", target_type: "recording", target_id: c.at.recording }),
     [`POST ${HOST}/security-scan`]: (c) => ({ category: "agent", action: "security.scan", ...on(hostByID(c.at.host)!) }),
@@ -58,6 +67,12 @@ const ACTIONS: Record<string, (c: Call, body: Record<string, unknown>) => What> 
 
 function file(action: string, c: Call, name = "path"): What {
     return { category: "file", action, ...on(hostByID(c.at.host)!), meta: { path: c.query.get(name) } };
+}
+
+function container(action: string, c: Call): What {
+    const host = hostByID(c.at.host)!;
+    const name = host.containers.find((x) => host.containerID(x) === c.at.container)?.name;
+    return { category: action === "logs" ? "file" : "command", action: `container.${action}`, ...on(host), meta: { container: name } };
 }
 
 /** The same routes, of which those with an entry above leave one behind when they work. */

@@ -60,8 +60,9 @@ export interface Container {
     port?: { host: number; container: number };
     /** Where its compose file is. */
     folder: string;
-    /** What it wrote. */
+    /** What it wrote, and what it says when it begins and ends. */
     log?: LogLine[];
+    says?: { start: string; stop: string };
 }
 
 export interface Process extends Program {
@@ -379,6 +380,7 @@ export class Host {
     startContainer(container: Container) {
         if (container.state === "running") return;
         Object.assign(container, { state: "running", since: now(), pid: this.newPid(now(), container.program) });
+        this.containerSays(container, container.says?.start);
         changed();
     }
 
@@ -386,15 +388,20 @@ export class Host {
     replaceContainer(container: Container, image: string) {
         if (container.image !== image) {
             this.stopContainer(container);
-            Object.assign(container, { image, created: now() });
+            Object.assign(container, { image, created: now(), log: [] });
         }
         this.startContainer(container);
     }
 
     stopContainer(container: Container) {
         if (container.state !== "running") return;
+        this.containerSays(container, container.says?.stop);
         Object.assign(container, { state: "exited", since: now(), pid: undefined });
         changed();
+    }
+
+    private containerSays(container: Container, message?: string) {
+        if (message) container.log = [...(container.log ?? []), { at: now(), unit: "", message, priority: 6 }];
     }
 
     /** How busy the host is at a time, about 1 on average. */

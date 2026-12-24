@@ -17,7 +17,7 @@ async function make(h: Host, options: Options, who = world.visitor, at = now()):
     const { reportOn } = await import("./report_data");
     const data = await reportOn(h, options, who, at);
     const sections = data.sections.filter((s) => s.state === "included").map((s) => s.section);
-    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, commands: options.commands, values: options.values, created_at_ms: Math.round(at * 1000), created_by: who.id, created_by_name: who.name, can_delete: true, size_bytes: JSON.stringify(data).length };
+    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, section_ids: data.sections.filter((s) => s.state === "included").map((s) => s.section), commands: options.commands, values: options.values, created_at_ms: Math.round(at * 1000), created_by: who.id, created_by_name: who.name, can_delete: true, size_bytes: JSON.stringify(data).length };
     reports.unshift({ row, data });
     return row;
 }
