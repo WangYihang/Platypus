@@ -224,6 +224,7 @@ export interface HostResp {
     id: string;
     project_id: string;
     agent_id?: string;
+    machine_id?: string;
     hostname?: string;
     online: boolean;
 }

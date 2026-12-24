@@ -19,7 +19,7 @@ import { qk } from "@/lib/queryKeys";
 import { clockTime, hostLastSeen, hostOnline, hostPending } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 
-import { ApproveButton, PendingConflict, RejectButton } from "./fleet/HostConflict";
+import { ApproveButton, PendingConflict, Reinstalled, RejectButton } from "./fleet/HostConflict";
 import { useApprovalMutations } from "./fleet/useApprovalMutations";
 import { StartCommand } from "./host/AgentEnd";
 import { HostContextProvider } from "./host/HostContext";
@@ -180,7 +180,7 @@ function useHostData(projectID: string, hostID: string, online: boolean) {
 }
 
 // Banner says what is unusual about the host: it waits for approval, two
-// agents compete for it, or it is away and the page shows what it last
+// agents compete for it, it may be another host installed again, or it is away and the page shows what it last
 // reported.
 export function Banner({ host, live, canDecide }: { host: Host; live: boolean; canDecide: boolean }) {
     const { approveMu, rejectMu } = useApprovalMutations(host.project_id);
@@ -220,8 +220,13 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
             </Alert>
         );
     }
-    const duplicate = host.duplicate_agent && <DuplicateAgent />;
-    if (live) return duplicate || null;
+    const notes = (
+        <>
+            {host.duplicate_agent && <DuplicateAgent />}
+            {host.conflict_host_id && <Reinstalled host={host} canDecide={canDecide} />}
+        </>
+    );
+    if (live) return notes;
     if (host.archived_at) {
         return (
             <Alert className="border-border-strong">
@@ -237,7 +242,7 @@ export function Banner({ host, live, canDecide }: { host: Host; live: boolean; c
     }
     return (
         <>
-            {duplicate}
+            {notes}
             <Stopped host={host} />
             <StateView state="offline" lastSeen={hostLastSeen(host)} dataFrom={clockTime(host.last_seen_at)} />
         </>

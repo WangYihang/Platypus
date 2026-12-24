@@ -2,17 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReactNode } from "react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 vi.mock("../../lib/api", async (importOriginal) => {
     const real = await importOriginal<typeof import("../../lib/api")>();
-    return { ...real, getHost: vi.fn(), replaceHost: vi.fn() };
+    return { ...real, approveHost: vi.fn(), getHost: vi.fn(), replaceHost: vi.fn() };
 });
 
-import { getHost, replaceHost } from "../../lib/api";
+vi.mock("@/layout/ProjectShell", () => ({ useCurrentProject: () => ({ id: "p1", slug: "p1" }) }));
+
+import { approveHost, getHost, replaceHost } from "../../lib/api";
 import type { Host } from "../../lib/api";
-import { ApproveButton, PendingConflict } from "./HostConflict";
+import { ApproveButton, PendingConflict, Reinstalled } from "./HostConflict";
 
 // A pending host whose agent claims another host's machine id is shown
 // as a conflict, and Approve makes the admin choose: a new host, or
@@ -49,6 +51,16 @@ const victim: Host = {
 };
 
 function renderPending(h: Host, onApprove = vi.fn()) {
+    show(
+        <>
+            <PendingConflict host={h} />
+            <ApproveButton host={h} disabled={false} approving={false} onApprove={onApprove} data-testid="approve" />
+        </>,
+    );
+    return { onApprove };
+}
+
+function show(ui: ReactNode) {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
     });
@@ -59,14 +71,7 @@ function renderPending(h: Host, onApprove = vi.fn()) {
             </QueryClientProvider>
         );
     }
-    render(
-        <>
-            <PendingConflict host={h} />
-            <ApproveButton host={h} disabled={false} approving={false} onApprove={onApprove} data-testid="approve" />
-        </>,
-        { wrapper: Wrapper },
-    );
-    return { onApprove };
+    render(ui, { wrapper: Wrapper });
 }
 
 beforeEach(() => {
@@ -113,5 +118,35 @@ describe("host identity conflict", () => {
         expect(onApprove).toHaveBeenCalledTimes(1);
         expect(screen.queryByTestId("host-conflict-dialog")).not.toBeInTheDocument();
         expect(getHost).not.toHaveBeenCalled();
+    });
+});
+
+// A host that works already and has the machine id of one that is offline.
+describe("a host that was installed again", () => {
+    const working = host({ approval_status: "approved", online: true, conflict_host_id: "h-victim", conflict_field: "machine_id" });
+    const Where = () => <output>{useLocation().pathname}</output>;
+
+    it("replaces the old host and opens it", async () => {
+        const user = userEvent.setup();
+        show(<><Reinstalled host={working} canDecide /><Where /></>);
+        await user.click(await screen.findByRole("button", { name: "Choose…" }));
+        await user.click(screen.getByRole("button", { name: "Replace the old host" }));
+        await waitFor(() => expect(replaceHost).toHaveBeenCalledWith("p1", "h-new", "h-victim", ""));
+        await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("/hosts/h-victim"));
+    });
+
+    it("keeps both", async () => {
+        const user = userEvent.setup();
+        show(<Reinstalled host={working} canDecide />);
+        await user.click(await screen.findByRole("button", { name: "Choose…" }));
+        await user.click(screen.getByRole("button", { name: "Keep both" }));
+        await waitFor(() => expect(approveHost).toHaveBeenCalledWith("p1", "h-new", ""));
+        expect(replaceHost).not.toHaveBeenCalled();
+    });
+
+    it("offers no choice without the permission", async () => {
+        show(<Reinstalled host={working} canDecide={false} />);
+        expect(await screen.findByText(/Someone who manages hosts/)).toBeInTheDocument();
+        expect(screen.queryByRole("button")).not.toBeInTheDocument();
     });
 });
