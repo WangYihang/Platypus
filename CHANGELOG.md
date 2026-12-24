@@ -292,6 +292,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   itself, whether the session or token still works: access tokens, users, roles, members,
   second factors, passwords, projects, secrets, enrollment, settings, alert channels and
   rules, inspections, scripts, schedules and bulk tasks. Otherwise the answer is `401`.
+- (access) A change of members, users and roles, and the rest of that list, also reads the
+  caller's own right again with the write.
 - (access) A sign-in, and a change of one's own password, count only while the password they
   were checked with is still the present one.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It

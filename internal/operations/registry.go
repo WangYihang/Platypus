@@ -170,6 +170,14 @@ type Call struct {
 	// *storage.ResumableJobSchedule, *storage.TerminalRecording) or
 	// Scope.BulkTask (*storage.BulkTask).
 	Object any
+	// taskAction is what the bulk task of Scope.BulkTask needs.
+	taskAction authz.Action
+	// alsoNeeds, which Run adds to, is asked again with the operation's own
+	// right when it writes (checkWrites).
+	alsoNeeds []need
+	// rightsUsed, when Run sets it, says that the call has written and may
+	// finish, although that changed the caller's own rights.
+	rightsUsed bool
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
 	// fullCommand is set by keepCommand.

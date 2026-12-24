@@ -310,17 +310,7 @@ func (r *ProjectRepo) RemoveMember(ctx context.Context, projectID, userID string
 }
 
 func (r *ProjectRepo) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
-	var role string
-	err := r.db.QueryRowContext(ctx,
-		`SELECT role FROM project_members WHERE project_id = ? AND user_id = ?`,
-		projectID, userID).Scan(&role)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", ErrNotFound
-	}
-	if err != nil {
-		return "", err
-	}
-	return user.Role(role), nil
+	return memberRole(ctx, r.db, projectID, userID)
 }
 
 // RolesOfUser is userID's role in each project they are a member of, by

@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+
+	"github.com/WangYihang/Platypus/internal/user"
 )
 
 // ErrSignedOut refuses a write whose caller's session or token has ended.
@@ -79,4 +81,32 @@ func (w *WriteReader) HoldToken(ctx context.Context, tokenID string) error {
 		return ErrSignedOut
 	}
 	return err
+}
+
+// UserRole is the user's role on the server, or ErrNotFound.
+func (w *WriteReader) UserRole(ctx context.Context, userID string) (user.Role, error) {
+	return queryRole(ctx, w.tx, `SELECT role FROM users WHERE id = ?`, userID)
+}
+
+// MemberRole is ProjectRepo.MemberRole.
+func (w *WriteReader) MemberRole(ctx context.Context, projectID, userID string) (user.Role, error) {
+	return memberRole(ctx, w.tx, projectID, userID)
+}
+
+// HasPermission is RoleRepo.HasPermission.
+func (w *WriteReader) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
+	return hasPermission(ctx, w.tx, roleSlug, permSlug)
+}
+
+func memberRole(ctx context.Context, db queryRower, projectID, userID string) (user.Role, error) {
+	return queryRole(ctx, db, `SELECT role FROM project_members WHERE project_id = ? AND user_id = ?`, projectID, userID)
+}
+
+func queryRole(ctx context.Context, db queryRower, q string, args ...any) (user.Role, error) {
+	var role string
+	err := db.QueryRowContext(ctx, q, args...).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return user.Role(role), err
 }

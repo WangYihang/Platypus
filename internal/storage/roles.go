@@ -107,8 +107,12 @@ func (r *RoleRepo) Get(ctx context.Context, slug string) (*Role, error) {
 // Implemented as a single composite-key lookup against the role's
 // primary index.
 func (r *RoleRepo) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
+	return hasPermission(ctx, r.db, roleSlug, permSlug)
+}
+
+func hasPermission(ctx context.Context, db queryRower, roleSlug, permSlug string) (bool, error) {
 	var one int
-	err := r.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		SELECT 1 FROM role_permissions
 		 WHERE role_slug = ? AND perm_slug = ? LIMIT 1`,
 		roleSlug, permSlug,
