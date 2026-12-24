@@ -1,11 +1,12 @@
 #!/bin/sh
-# Install platypus-server from the official GitHub Release.
+# Install platypus-server, or platypus-cli, from the official GitHub Release.
 #
 #   curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 #   curl -fsSL …/install.sh | PLATYPUS_VERSION=v2.0.0-rc.2 sh       # a given release
 #   curl -fsSL …/install.sh | sh -s -- --service                     # then run it under systemd
+#   curl -fsSL …/install.sh | sh -s -- --cli                         # platypus-cli, for your own computer
 #
-# It downloads platypus-server_<os>_<arch> and checksums.txt, checks the
+# It downloads <program>_<os>_<arch> and checksums.txt, checks the
 # binary's sha256, and installs it to $PLATYPUS_INSTALL_DIR
 # (/usr/local/bin). When OpenSSL 3 is available it also verifies the
 # Ed25519 signature on checksums.txt with the project's release key,
@@ -31,13 +32,20 @@ RELEASE_PUBKEY="9Q+Z2fb0BhtANOLoWp/c9r1E4MDpmrgqGxRTby08Ngw="
 INSTALL_DIR="${PLATYPUS_INSTALL_DIR:-/usr/local/bin}"
 UNSIGNED=""
 SERVICE=0
+PROGRAM=platypus-server
 for arg in "$@"; do
   case "$arg" in
     --service) SERVICE=1 ;;
-    -h | --help) sed -n '2,25p' "$0"; exit 0 ;;
+    --cli) PROGRAM=platypus-cli ;;
+    -h | --help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "install.sh: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
+
+if [ "$SERVICE$PROGRAM" = 1platypus-cli ]; then
+  echo "install.sh: --service is for the server, not for --cli" >&2
+  exit 2
+fi
 
 say() { printf '%s\n' "$*" >&2; }
 die() { say "install.sh: $*"; exit 1; }
@@ -113,8 +121,8 @@ main() {
   trap 'rm -rf "$TMP"' EXIT
   resolve_version
   BASE="${PLATYPUS_DOWNLOAD_BASE:-https://github.com}/$REPO/releases/download/$VERSION"
-  ASSET="platypus-server_${OS}_${ARCH}"
-  say "platypus-server $VERSION for $OS/$ARCH"
+  ASSET="${PROGRAM}_${OS}_${ARCH}"
+  say "$PROGRAM $VERSION for $OS/$ARCH"
   fetch "$BASE/checksums.txt" "$TMP/checksums.txt"
   fetch "$BASE/$ASSET" "$TMP/$ASSET"
   verify_signature
@@ -128,11 +136,13 @@ main() {
   # install, not mv: the file must belong to whoever owns the install
   # (root under sudo), not to the user who downloaded it. The rename
   # then replaces a running binary in one step.
-  $SUDO install -m 0755 "$TMP/$ASSET" "$INSTALL_DIR/.platypus-server.new"
-  $SUDO mv -f "$INSTALL_DIR/.platypus-server.new" "$INSTALL_DIR/platypus-server"
-  say "installed $INSTALL_DIR/platypus-server ($("$INSTALL_DIR/platypus-server" --version))"
+  $SUDO install -m 0755 "$TMP/$ASSET" "$INSTALL_DIR/.$PROGRAM.new"
+  $SUDO mv -f "$INSTALL_DIR/.$PROGRAM.new" "$INSTALL_DIR/$PROGRAM"
+  say "installed $INSTALL_DIR/$PROGRAM ($("$INSTALL_DIR/$PROGRAM" --version))"
   if [ "$SERVICE" = 1 ]; then
     $SUDO "$INSTALL_DIR/platypus-server" install
+  elif [ "$PROGRAM" = platypus-cli ]; then
+    say "next: platypus-cli login https://<your server>"
   else
     say "next: run platypus-server (state goes to ./data), or sudo platypus-server install for a systemd service"
   fi
