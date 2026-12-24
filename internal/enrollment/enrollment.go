@@ -190,11 +190,15 @@ func (s *Service) WithSettings(sp SettingsProvider) *Service {
 	return s
 }
 
-// WithFirstRefusal records a refused install link only when first says that the
-// address was not refused in the same way for a while. nil records all.
+// WithFirstRefusal records a refused install link or token only when first says
+// that the address was not refused in the same way for a while. nil records all.
 func (s *Service) WithFirstRefusal(first func(kind, ip string) bool) *Service {
 	s.firstRefusal = first
 	return s
+}
+
+func (s *Service) isFirstRefusal(kind, ip string) bool {
+	return s.firstRefusal == nil || s.firstRefusal(kind, ip)
 }
 
 // IssueEnrollmentTokenResult is what Mint returns. PlaintextToken is the only
@@ -445,10 +449,13 @@ func (s *Service) maybeIssueCert(ctx context.Context, projectID, agentID string,
 	return certPEM, caPEM
 }
 
-// logRedemption writes every attempt to redeem a token to the activity log, so
-// that guessing token ids shows. "success" stays, "error" is a fault of the
-// server, any other outcome is "denied".
+// logRedemption writes the attempts to redeem a token to the activity log, so
+// that guessing token ids shows, a refusal once for each address in a while.
+// "success" stays, "error" is a fault of the server, any other outcome is
+// "denied".
 func (s *Service) logRedemption(ctx context.Context, tokenID string, rctx RedeemContext, agentID, outcome, errDetail string) {
+	// The agent, or who says to be one, chooses these.
+	tokenID, rctx.MachineID, rctx.Hostname = cut(tokenID), cut(rctx.MachineID), cut(rctx.Hostname)
 	action := "pat.redeem"
 	auditOutcome := storage.OutcomeDenied
 	switch outcome {
@@ -475,11 +482,16 @@ func (s *Service) logRedemption(ctx context.Context, tokenID string, rctx Redeem
 	// truly global (a scanning attempt that doesn't belong to any
 	// project).
 	var projectID *string
+	kind := action + " " + outcome
 	if tokenID != "" {
 		if tok, err := s.db.EnrollmentTokens().Get(ctx, tokenID); err == nil {
 			pid := tok.ProjectID
 			projectID = &pid
+			kind += " " + tokenID
 		}
+	}
+	if auditOutcome == storage.OutcomeDenied && !s.isFirstRefusal(kind, rctx.ClientIP) {
+		return
 	}
 
 	in := activity.Input{
@@ -503,15 +515,5 @@ func (s *Service) logRedemption(ctx context.Context, tokenID string, rctx Redeem
 	activity.RecordWithContext(ctx, in)
 }
 
-// bytesEqualCT is subtle.ConstantTimeCompare wrapped so tests can stub.
-// Used by install.go when verifying install-token secrets.
-func bytesEqualCT(a, b []byte) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	var v byte
-	for i := range a {
-		v |= a[i] ^ b[i]
-	}
-	return v == 0
-}
+// cut bounds a text of the activity log.
+func cut(s string) string { return fmt.Sprintf("%.255s", s) }
