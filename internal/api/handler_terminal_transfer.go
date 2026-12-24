@@ -311,7 +311,7 @@ func (b *terminalBridge) isPaused() bool {
 }
 
 // readProcessOutput passes the output of the agent's process on until it
-// exits. An end without that is a linkLostError.
+// exits, which is a shellExit. An end without that is a linkLostError.
 func readProcessOutput(stream io.Reader, output chan<- []byte, done <-chan struct{}) error {
 	for {
 		var f v2pb.ProcessFrame
@@ -325,7 +325,7 @@ func readProcessOutput(stream io.Reader, output chan<- []byte, done <-chan struc
 		case *v2pb.ProcessFrame_Stderr:
 			p = v.Stderr
 		case *v2pb.ProcessFrame_Exit:
-			return nil
+			return &shellExit{code: v.Exit.GetCode()}
 		}
 		select {
 		case output <- p:

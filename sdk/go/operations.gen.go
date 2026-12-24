@@ -3315,6 +3315,32 @@ func (c *Client) OpenRecordingCast(ctx context.Context, pid string, id string) (
 	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/cast"})
 }
 
+// OpenTerminalQuery is what OpenTerminal can be asked for.
+type OpenTerminalQuery struct {
+	// The shell, such as /bin/zsh; without it the usual one of the host
+	Shell string `url:"shell"`
+}
+
+// OpenTerminal: Open a terminal on a host
+// A WebSocket with a new shell on the host, which ends with the connection. A
+// program sends its token in the Authorization header; a browser cannot, and sends
+// it as the subprotocol "Bearer.<token>" next to "tty". Every message is binary:
+// one character for its kind, then the content.
+// To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
+// first and again when it changes; "0" is what the user types.
+// From the server: "4" is the shell that started, once; "0" is output. Ignore
+// other kinds: "2" and "3" are file transfers of the web UI.
+// When the shell exits, the WebSocket closes with code 1000 and the reason
+// "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
+// Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
+// agent connected again, 4003 the connection to the host was lost, 4004 the
+// access ended.
+// Terminals are in the activity log, and recorded if the server does that. Needs
+// hosts:exec.
+func (c *Client) OpenTerminal(ctx context.Context, pid string, agentID string, q *OpenTerminalQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/terminal/ws", query: query(q)})
+}
+
 // OpenTunnel: Open a tunnel
 // Forwards ports through a host. The answer has a code that connects the
 // tunnel once, within a minute, at /api/v1/tunnels/{id}/ws. Needs tunnels:open.

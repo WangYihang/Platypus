@@ -130,6 +130,9 @@ func (w *goWriter) typeOf(s *schema, sent bool) string {
 	}
 	switch s.Type {
 	case "string":
+		if isBytes(s) {
+			return "[]byte"
+		}
 		return "string"
 	case "boolean":
 		return "bool"
@@ -217,9 +220,12 @@ func (w *goWriter) behind(p *schema) *schema {
 
 func isStruct(s *schema) bool { return len(s.Properties) > 0 }
 
+// isBytes: encoding/json reads and writes base64 as []byte.
+func isBytes(s *schema) bool { return s.Type == "string" && s.Format == "base64" }
+
 // hasNil: a slice, a map or any value.
 func hasNil(s *schema) bool {
-	return s.Type == "array" || s.Type == "" || s.Type == "object" && !isStruct(s)
+	return isBytes(s) || s.Type == "array" || s.Type == "" || s.Type == "object" && !isStruct(s)
 }
 
 var (

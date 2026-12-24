@@ -15,7 +15,7 @@ import pytest
 import urllib3
 
 from platypus_client import Client
-from platypus_client.models import IssueAccountPATRequest
+from platypus_client.models import IssueAccountPATRequest, V2RPCExecBody
 
 T = TypeVar("T")
 ROOT = Path(__file__).resolve().parents[3]
@@ -111,7 +111,12 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
                     env=agent_env, stdout=out, stderr=out,
                 )
             )
-            wait("the agent", lambda: [h for h in client.list_hosts(project).hosts or [] if h.online], started[1], log)
+            # Online comes before its system plugins, which run the commands.
+            def runs_commands() -> bool:
+                hosts = [h for h in client.list_hosts(project).hosts or [] if h.online]
+                return bool(hosts) and not client.exec_(project, str(hosts[0].agent_id), V2RPCExecBody(command="true")).error
+
+            wait("the agent", runs_commands, started[1], log)
             yield Server(f"https://{where}", str(ca), token, project, client, session, signed_in)
         finally:
             for process in reversed(started):

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strconv"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -52,16 +54,26 @@ const (
 	// The terminal may not go on, for a reason of operations.Tunnel…: the user
 	// signed out or may use no shell here any more, or the project was deleted.
 	accessEndedCloseCode = 4004
+	// The shell ended by itself; its exit code follows. The WebSocket closes
+	// normally.
+	shellExitReason = "exit:"
 	// maxCloseReason is the WebSocket limit on a close reason (125
 	// bytes of control-frame payload less the 2-byte code).
 	maxCloseReason = 123
 )
+
+var errNoWebSocket = errors.New("not a WebSocket")
 
 // shellOpenError is the agent's refusal to start every shell of the
 // chain (a missing binary, a denied allowlist entry).
 type shellOpenError struct{ msg string }
 
 func (e *shellOpenError) Error() string { return "agent open error: " + e.msg }
+
+// shellExit is the end of a terminal whose shell exited, which is no failure.
+type shellExit struct{ code int32 }
+
+func (e *shellExit) Error() string { return shellExitReason + strconv.Itoa(int(e.code)) }
 
 // linkLostError is the end of the agent's stream without the shell's exit.
 type linkLostError struct{ err error }
@@ -76,10 +88,38 @@ type termResize struct {
 	Rows    uint32 `json:"rows"`
 }
 
-// NewV2TerminalHandler serves the terminal of the browser. open_terminal
+// NewV2TerminalHandler serves a host's terminal. open_terminal
 // authorizes the caller (hosts:exec) and finds the agent's link, here or on
 // another replica; the handler carries the bytes between xterm.js and the
 // agent's STREAM_TYPE_PROCESS_OPEN. With recMgr it records them.
+//
+// @Summary     Open a terminal on a host
+// @Description A WebSocket with a new shell on the host, which ends with the connection. A
+// @Description program sends its token in the Authorization header; a browser cannot, and sends
+// @Description it as the subprotocol "Bearer.<token>" next to "tty". Every message is binary:
+// @Description one character for its kind, then the content.
+// @Description To the server: "1" is the size as {"columns": 80, "rows": 24}, which has to come
+// @Description first and again when it changes; "0" is what the user types.
+// @Description From the server: "4" is the shell that started, once; "0" is output. Ignore
+// @Description other kinds: "2" and "3" are file transfers of the web UI.
+// @Description When the shell exits, the WebSocket closes with code 1000 and the reason
+// @Description "exit:" and the exit code, such as "exit:7"; -1 is a shell that a signal ended.
+// @Description Other ends: 1012 the server restarts, 4001 the shell did not start, 4002 the
+// @Description agent connected again, 4003 the connection to the host was lost, 4004 the
+// @Description access ended.
+// @Description Terminals are in the activity log, and recorded if the server does that. Needs
+// @Description hosts:exec.
+// @ID          open_terminal
+// @Tags        agents
+// @Param       pid path string true "Project ID"
+// @Param       agent_id path string true "Agent ID"
+// @Param       shell query string false "The shell, such as /bin/zsh; without it the usual one of the host"
+// @Success     200 "never: it answers 101 and becomes the WebSocket"
+// @Failure     400 {object} errorJSON "not a WebSocket, or a shell name that cannot be one"
+// @Failure     403 {object} deniedJSON "missing hosts:exec"
+// @Failure     404 {object} errorJSON "no such agent in the project, or it is offline"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/agents/{agent_id}/terminal/ws [get]
 func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, transfers *FileArchiveDeps) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		caller := restCaller(c)
@@ -92,6 +132,11 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			return
 		}
 		agentID := term.Host.AgentID
+		if !strings.EqualFold(c.GetHeader("Upgrade"), "websocket") {
+			badRequest(c, "this is a WebSocket")
+			term.Closed(errNoWebSocket)
+			return
+		}
 
 		// Origin policy lives in wsAcceptOptions: strict same-origin in
 		// production, InsecureSkipVerify only when PLATYPUS_DEV=1
@@ -137,12 +182,19 @@ func NewV2TerminalHandler(ops *operations.Service, recMgr *recording.Manager, tr
 			StartedAt: time.Now().UTC(),
 		}
 		runErr := runV2Terminal(ctx, shellCtx, ws, term, recMgr, recMeta, caller, transfers)
+		var exit *shellExit
+		if errors.As(runErr, &exit) {
+			runErr = nil
+		}
 		if runErr != nil && !errors.Is(runErr, context.Canceled) {
 			log.Debug("v2 terminal %s: %v", agentID, runErr)
 		}
 		if operations.AccessEnded(shellCtx) {
 			runErr = operations.ErrAccessEnded
 			closeAccessEnded(ws, operations.AccessEndReason(shellCtx))
+		}
+		if exit != nil {
+			_ = ws.Close(websocket.StatusNormalClosure, exit.Error())
 		}
 		closeIfMoved(ws, dr, term)
 		closeIfShellFailed(ws, runErr)

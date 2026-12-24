@@ -40,11 +40,8 @@ var internalRoutes = map[string]string{
 	"GET /v1/artifacts/:os/:arch/*ref":    "only agents and install scripts call it",
 	"GET /api/v1/install/:token":          "an install script, for a shell",
 	"GET /notify":                         "WebSocket of the web UI",
-	"GET " + terminalPath:                 "WebSocket of the web UI's terminal",
 	"POST /api/v1/auth/refresh":           "always 410: tells old clients that it is gone",
 }
-
-const terminalPath = "/api/v1/projects/:pid/agents/:agent_id/terminal/ws"
 
 // mountServer mounts every route the server has.
 func mountServer(t *testing.T) *gin.Engine {

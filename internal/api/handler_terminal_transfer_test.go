@@ -805,7 +805,8 @@ func TestTerminalBridge_PassesOutput(t *testing.T) {
 	}()
 	var out bytes.Buffer
 	b := &terminalBridge{ctx: t.Context(), deps: &FileArchiveDeps{}, toWS: func(_ byte, p []byte) error { out.Write(p); return nil }}
-	if err := b.run(pr); err != nil {
+	var exit *shellExit
+	if err := b.run(pr); !errors.As(err, &exit) {
 		t.Fatal(err)
 	}
 	if want := strings.Join(chunks, "") + "**\x18B"; out.String() != want {

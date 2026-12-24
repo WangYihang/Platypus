@@ -1148,11 +1148,11 @@ type BulkExecResult struct {
 	Error           string `json:"error,omitzero"`
 	ExitCode        int64  `json:"exit_code,omitzero"`
 	Ok              bool   `json:"ok"`
-	Stderr          string `json:"stderr,omitzero"`
+	Stderr          []byte `json:"stderr,omitzero"`
 	StderrBytes     int64  `json:"stderr_bytes,omitzero"`
 	StderrTruncated bool   `json:"stderr_truncated,omitzero"`
 	// Base64, as Go encodes []byte, each cut to 16 KiB.
-	Stdout string `json:"stdout,omitzero"`
+	Stdout []byte `json:"stdout,omitzero"`
 	// Size of the full output.
 	StdoutBytes     int64 `json:"stdout_bytes,omitzero"`
 	StdoutTruncated bool  `json:"stdout_truncated,omitzero"`
@@ -1225,7 +1225,7 @@ type BulkPluginCallRequest struct {
 	AgentIDs       []string `json:"agent_ids"`
 	MaxConcurrency *int64   `json:"max_concurrency,omitzero"`
 	Method         string   `json:"method"`
-	Payload        *string  `json:"payload,omitzero"`
+	Payload        []byte   `json:"payload,omitzero"`
 	PluginID       string   `json:"plugin_id"`
 	TimeoutMs      *int64   `json:"timeout_ms,omitzero"`
 }
@@ -1239,7 +1239,7 @@ type BulkPluginCallResult struct {
 	Error   string `json:"error,omitzero"`
 	Ok      bool   `json:"ok"`
 	// Base64.
-	Payload string `json:"payload,omitzero"`
+	Payload []byte `json:"payload,omitzero"`
 }
 
 type BulkPluginUpgradeRequest struct {

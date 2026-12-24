@@ -37,7 +37,7 @@ func TestGolang(t *testing.T) {
 			"raw": {}
 		}},
 		"a.Kind": {"type": "string", "enum": ["fs.read", "no_space"], "x-enum-descriptions": ["Reads.", ""]},
-		"a.Page": {"type": "object", "properties": {"next_cursor": {"type": "string"}}}
+		"a.Page": {"type": "object", "properties": {"next_cursor": {"type": "string"}, "raw_b64": {"type": "string", "format": "base64"}}}
 	},
 	"paths": {
 		"/p/{pid}/rows/{seq}": {
@@ -80,6 +80,7 @@ func TestGolang(t *testing.T) {
 		"\t// As seen.\n\t// One of: up, down\n\tState string `json:\"state,omitzero\"`\n",
 		"\tGone *int64 `json:\"gone\"`\n",
 		"\tCount int64 `json:\"count,omitzero\"`\n",
+		"\tRawB64 []byte `json:\"raw_b64,omitzero\"`\n",
 		"\t// Another one.\n\tOther *Row `json:\"other,omitzero\"`\n",
 		"\tKind Kind `json:\"kind,omitzero\"`\n",
 		"\tRaw json.RawMessage `json:\"raw,omitzero\"`\n",
