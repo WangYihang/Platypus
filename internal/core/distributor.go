@@ -156,7 +156,8 @@ func (d *Distributor) serveSigned(c *gin.Context, keyFmt, contentType, what stri
 	}
 	data, err := store.GetObject(ctx, fmt.Sprintf(keyFmt, channel))
 	if err != nil {
-		log.Error("distributor: fetch %s %s: %s", what, channel, err)
+		// Anybody can ask, for a name of any length.
+		log.Error("distributor: fetch %s %.200s: %.500s", what, channel, err)
 		storeError(c, err, apierror.CodeNotFound, what+" not found")
 		return
 	}

@@ -32,7 +32,7 @@ func NewAuthHandler(db *storage.DB, verifier *TokenVerifier, bootstrapSecret str
 	login := newLoginThrottle()
 	deps := operations.Deps{
 		DB: db, BootstrapSecret: bootstrapSecret, LoginThrottle: login, PasswordThrottle: newPasswordThrottle(login.gate),
-		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)},
+		Hooks: operations.Hooks{TokenRevoked: tokenRevokedHook(verifier)}, FirstRefusal: FirstRefusal(),
 	}
 	return &AuthHandler{deps: deps, ops: operations.New(deps)}
 }

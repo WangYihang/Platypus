@@ -53,6 +53,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (web) The notice of an offline host goes on counting how long ago it was seen.
 - (server) The activity log keeps at most 1,024 bytes of the browser or program name
   and of the request id that a client sends.
+- (server) Refused sign-ins no longer fill the activity log. The same goes for refused
+  first setups and install links, and for long names in the log of the server.
 - (web) Public addresses have the flag of their country again. With the current ip2region
   file almost only those in China had one.
 - (web) The badge "Weak identity" is now "No machine ID", and says what that means.

@@ -161,17 +161,17 @@ func (s *Service) authInfo(ctx context.Context, _ *Call, _ *AuthInfoRequest) (*A
 // bootstrap creates the first admin, only while there is no user and
 // only for the server's bootstrap secret, and signs it in.
 func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest) (*NewSession, error) {
-	c.setMeta("username", req.Username)
+	c.setMeta("username", TruncateForAudit(req.Username, maxUsernameRecorded))
 	n, err := s.db.Users().Count(ctx)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
 	if n > 0 {
-		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
+		s.refusedByAddress(c, "already bootstrapped")
 		return nil, Errorf(apierror.CodeConflict, "already bootstrapped")
 	}
 	if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(s.bootstrapSecret)) != 1 {
-		c.setOutcome(storage.OutcomeDenied, "invalid secret")
+		s.refusedByAddress(c, "invalid secret")
 		return nil, Errorf(apierror.CodeUnauthenticated, "invalid secret")
 	}
 	if err := nameFits("user name", req.Username); err != nil {
@@ -231,12 +231,12 @@ func errInvalidCredentials() error {
 // or bcrypt work.
 func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSession, error) {
 	ip := c.Caller.IP
-	c.setMeta("username", req.Username)
+	c.setMeta("username", TruncateForAudit(req.Username, maxUsernameRecorded))
 	end, retryAfter := beginAttempt(ctx, s.loginThrottle, ip, req.Username)
 	if end == nil {
 		c.setAction("user.login_blocked")
 		c.setMeta("client_ip", ip)
-		c.setOutcome(storage.OutcomeDenied, "rate limit exceeded")
+		s.refusedByAddress(c, "rate limit exceeded")
 		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many login attempts — wait a moment and try again", RetryAfter: retryAfter}
 	}
 	defer end(LoginUnchecked)
@@ -267,6 +267,18 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	c.setMeta("username", u.Username)
 	c.setMeta("method", "password")
 	return s.issueSession(ctx, c, u)
+}
+
+// maxUsernameRecorded bounds a name that nobody has checked, in bytes.
+const maxUsernameRecorded = 256
+
+// refusedByAddress records a refusal that anybody can cause, once for each
+// address and action in a while.
+func (s *Service) refusedByAddress(c *Call, why string) {
+	c.setOutcome(storage.OutcomeDenied, why)
+	if s.firstRefusal != nil && !s.firstRefusal(c.Spec.Name, c.Caller.IP) {
+		c.skipAudit()
+	}
 }
 
 // loginFailed records a refused password in the activity row.

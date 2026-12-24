@@ -95,6 +95,10 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// FirstRefusal says whether an address was not refused in this way for a
+	// while. Only then a refusal that anybody can cause gets an activity row.
+	// Nil records all.
+	FirstRefusal func(kind, ip string) bool
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -175,6 +179,7 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	firstRefusal     func(kind, ip string) bool
 	passwordThrottle LoginThrottle
 	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
 	accessRecheck    time.Duration
@@ -552,7 +557,7 @@ func New(d Deps) *Service {
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
-		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
+		refresh: d.Refresh, accessRecheck: d.AccessRecheck, firstRefusal: d.FirstRefusal,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
