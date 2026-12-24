@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -61,6 +62,9 @@ func beginAttempt(ctx context.Context, t LoginThrottle, ip, username string) (fu
 type AuthInfo struct {
 	Product           string `json:"product"`
 	AdminBootstrapped bool   `json:"admin_bootstrapped"`
+	// CanRestore is true while the server takes a backup instead of a first
+	// administrator.
+	CanRestore bool `json:"can_restore"`
 }
 
 // AuthInfoRequest asks for AuthInfo.
@@ -155,24 +159,43 @@ func (s *Service) authInfo(ctx context.Context, _ *Call, _ *AuthInfoRequest) (*A
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
 	}
-	return &AuthInfo{Product: "platypus", AdminBootstrapped: n > 0}, nil
+	return &AuthInfo{Product: "platypus", AdminBootstrapped: n > 0, CanRestore: n == 0 && s.restores != nil && s.restores.Supported()}, nil
+}
+
+// maySetUp allows what is only for a server without accounts, and only with
+// its bootstrap secret.
+func (s *Service) maySetUp(ctx context.Context, c *Call, secret string) error {
+	if err := s.notSetUp(ctx, c); err != nil {
+		return err
+	}
+	if subtle.ConstantTimeCompare([]byte(secret), []byte(s.bootstrapSecret)) != 1 {
+		c.setOutcome(storage.OutcomeDenied, "invalid secret")
+		return Errorf(apierror.CodeUnauthenticated, "invalid secret")
+	}
+	if s.restores != nil && s.restores.Restoring() {
+		return Errorf(apierror.CodeConflict, "%s", backup.ErrRestoring)
+	}
+	return nil
+}
+
+func (s *Service) notSetUp(ctx context.Context, c *Call) error {
+	n, err := s.db.Users().Count(ctx)
+	if err != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
+	}
+	if n > 0 {
+		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
+		return Errorf(apierror.CodeConflict, "already bootstrapped")
+	}
+	return nil
 }
 
 // bootstrap creates the first admin, only while there is no user and
 // only for the server's bootstrap secret, and signs it in.
 func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest) (*NewSession, error) {
 	c.setMeta("username", req.Username)
-	n, err := s.db.Users().Count(ctx)
-	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count users", Err: err}
-	}
-	if n > 0 {
-		c.setOutcome(storage.OutcomeDenied, "already bootstrapped")
-		return nil, Errorf(apierror.CodeConflict, "already bootstrapped")
-	}
-	if subtle.ConstantTimeCompare([]byte(req.Secret), []byte(s.bootstrapSecret)) != 1 {
-		c.setOutcome(storage.OutcomeDenied, "invalid secret")
-		return nil, Errorf(apierror.CodeUnauthenticated, "invalid secret")
+	if err := s.maySetUp(ctx, c, req.Secret); err != nil {
+		return nil, err
 	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
@@ -199,6 +222,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 			ID: uuid.NewString(), Name: "Default", Slug: "default",
 			CreatedAt: time.Now().UTC(), CreatedBy: u.ID,
 		})
+	}
+	if s.restores != nil {
+		s.restores.Discard()
 	}
 	if s.hooks.Bootstrapped != nil {
 		s.hooks.Bootstrapped()

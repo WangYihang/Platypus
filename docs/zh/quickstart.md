@@ -43,6 +43,7 @@ platypus-server
   写进日志时只有地址，没有密钥。
 
 打开链接，接受自签名证书，创建第一个管理员。管理员创建以后，这个密钥就失效了。
+如果是把已有的服务端搬到这里，请改为[从备份恢复](backup.md#在网页里恢复)。
 
 `platypus-server --version` 显示版本；`platypus-server config print` 显示当前生效的全部配置。
 

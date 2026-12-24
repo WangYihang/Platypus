@@ -7,6 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -43,6 +44,13 @@ func (h *AuthHandler) PasswordThrottle() operations.LoginThrottle { return h.dep
 // OnBootstrapped runs fn once bootstrap has created the first admin.
 func (h *AuthHandler) OnBootstrapped(fn func()) *AuthHandler {
 	h.deps.Hooks.Bootstrapped = fn
+	h.ops = operations.New(h.deps)
+	return h
+}
+
+// WithRestores lets a new server take a backup instead of a first admin.
+func (h *AuthHandler) WithRestores(in *backup.Incoming) *AuthHandler {
+	h.deps.Restores = in
 	h.ops = operations.New(h.deps)
 	return h
 }

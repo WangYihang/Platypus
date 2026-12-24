@@ -19,6 +19,7 @@ const exceptions: Record<string, string> = {
     BulkTaskRequest: "the request of a task as the server stores it: one of several",
     MarketplaceRefreshStatus: "described as any: it can also be the text never_synced",
     MarketplaceStatus: "holds a MarketplaceRefreshStatus",
+    RestoreUpload: "the file, server and key of an upload, for the UI alone",
     ScopeApproval: "what the UI passes on from its approval dialog",
     Page: "what the UI makes of every paged answer",
 };

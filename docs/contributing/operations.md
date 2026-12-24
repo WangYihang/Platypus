@@ -65,7 +65,9 @@ presets), the project PKI (`get_project_ca`, `init_project_ca`,
 settings (`list_settings`, `set_setting`, `reset_setting`, `get_server_backup`,
 `get_new_version`, `hide_new_version`), backups of the server from the web UI
 (`get_backup_job`, `start_backup`, `delete_backup`, `link_backup`,
-`open_backup_download`) and what
+`open_backup_download`), a backup that a new server restores (`start_restore`,
+`get_restore`, `upload_restore_part`, `unlock_restore`, `confirm_restore`,
+`cancel_restore`) and what
 agents themselves do (`enroll_agent`, `accept_agent_link`,
 `renew_agent_cert`).
 

@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -23,6 +24,12 @@ type RestoreOptions struct {
 	Password func() (string, error)
 	// Replace moves the data of a used server aside.
 	Replace bool
+	// WorkDir is where the backup is unpacked, "" for a new folder in the data
+	// directory. It must be on the disk of that.
+	WorkDir string
+	// Running is for a server that restores by itself: it stops before Apply,
+	// and never fills its own disk.
+	Running bool
 }
 
 // Restored is what a restore did.
@@ -36,9 +43,31 @@ type Restored struct {
 // must be stopped. It changes nothing there before the whole backup is
 // unpacked and checked.
 func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io.Reader) (*Restored, error) {
-	l := layoutOf(cfg)
-	if err := checkServer(ctx, cfg, l, opts.Replace); err != nil {
+	p, err := Prepare(ctx, cfg, opts, r)
+	if err != nil {
 		return nil, err
+	}
+	defer p.Discard()
+	return p.Apply(ctx)
+}
+
+// Prepared is a backup that is unpacked and checked, beside the data that it
+// will replace.
+type Prepared struct {
+	Manifest
+	cfg      *config.Options
+	opts     RestoreOptions
+	work     string
+	writeKEK bool
+}
+
+// Prepare unpacks and checks a backup. The caller ends it with Discard.
+func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io.Reader) (*Prepared, error) {
+	l := layoutOf(cfg)
+	if !opts.Running {
+		if err := checkServer(ctx, cfg, l, opts.Replace); err != nil {
+			return nil, err
+		}
 	}
 	b, err := newReader(&stopReader{ctx, r}, opts.Password)
 	if err != nil {
@@ -60,25 +89,45 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if l.database == "" && len(old) > 0 && !opts.Replace {
 		return nil, fmt.Errorf("the server has files already, such as %s: stop it, and use --replace to move them into a folder %s<time>", old[0], asidePrefix)
 	}
-	work, err := os.MkdirTemp(l.dataDir, workPrefix)
+	if opts.Running {
+		b.room = roomIn(l.dataDir)
+	}
+	work, err := os.MkdirTemp(cmp.Or(opts.WorkDir, l.dataDir), workPrefix)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = os.RemoveAll(work) }()
-	if err := b.unpack(work); err != nil {
+	p := &Prepared{Manifest: b.about, cfg: cfg, opts: opts, work: work, writeKEK: writeKEK}
+	if err := errors.Join(b.unpack(work), giveTo(l.dataDir, work)); err != nil {
+		p.Discard()
 		return nil, err
 	}
-	if err := giveTo(l.dataDir, work); err != nil {
+	return p, nil
+}
+
+// Discard deletes what was unpacked and not applied.
+func (p *Prepared) Discard() { _ = os.RemoveAll(p.work) }
+
+// Apply moves the data of the server aside and the backup into its place. If
+// that fails, it takes everything back.
+func (p *Prepared) Apply(ctx context.Context) (*Restored, error) {
+	l := layoutOf(p.cfg)
+	if p.opts.Running {
+		if err := checkServer(ctx, p.cfg, l, p.opts.Replace); err != nil {
+			return nil, err
+		}
+	}
+	old, err := inTheWay(l, p.Manifest)
+	if err != nil {
 		return nil, err
 	}
 	mv := &mover{suffix: asidePrefix + time.Now().UTC().Format("20060102-150405")}
-	if err := mv.swap(l, b.about, old, work, writeKEK); err != nil {
+	if err := mv.swap(l, p.Manifest, old, p.work, p.writeKEK); err != nil {
 		return nil, errors.Join(err, mv.undo())
 	}
 	for _, dir := range mv.aside {
 		_ = giveTo(l.dataDir, dir) // the restore is complete without it
 	}
-	return &Restored{Manifest: b.about, Aside: mv.aside}, nil
+	return &Restored{Manifest: p.Manifest, Aside: mv.aside}, nil
 }
 
 // KEK returns the key in an encrypted backup, for where the server has it: a
@@ -97,7 +146,7 @@ func KEK(r io.Reader, password func() (string, error)) (string, error) {
 			return "", fmt.Errorf("%w (%v)", ErrIncomplete, err)
 		}
 		if h.Name == keysPrefix+kekName {
-			raw, err := b.small()
+			raw, err := b.small(maxKEK)
 			return strings.TrimSpace(string(raw)), err
 		}
 	}
@@ -133,11 +182,11 @@ func checkManifest(cfg *config.Options, l layout, m Manifest, replace bool) (wri
 	}
 	switch {
 	case m.Format > format || m.Schema > known:
-		return false, fmt.Errorf("the backup is of %s, which is newer than this server (%s): use that version", m.Version, version.Version)
+		return false, refuse(ProblemNewer, "the backup is of %s, which is newer than this server (%s): use that version", m.Version, version.Version)
 	case m.Database && l.database == "":
-		return false, errors.New("the backup has a SQLite database, and this server uses PostgreSQL: restore it without --database-url, then see docs/database.md")
+		return false, refuse(ProblemPostgres, "the backup has a SQLite database, and this server uses PostgreSQL: restore it without --database-url, then see docs/database.md")
 	case !m.Database && l.database != "":
-		return false, errors.New("the backup is of a server with PostgreSQL: set --database-url, and restore the database with pg_restore")
+		return false, refuse(ProblemPostgres, "the backup is of a server with PostgreSQL: set --database-url, and restore the database with pg_restore")
 	}
 	return checkKEK(cfg, l, m, replace)
 }
@@ -149,16 +198,23 @@ func checkKEK(cfg *config.Options, l layout, m Manifest, replace bool) (write bo
 			return false, err
 		}
 	}
-	own := (cfg.Dev || cfg.CAKEKGenerate) && l.kekFile != ""
+	own := (cfg.Dev || cfg.CAKEKGenerate) && l.kekFile != "" && (mark == "" || hasKEK(l.kekFile, cfg.CAKEK))
 	switch {
 	case mark == m.KEK:
 		return false, nil
 	case !m.Keys:
-		return false, errors.New("the key of this server is not the one the backup needs, and the backup was made without keys")
+		return false, refuse(ProblemNoKeys, "the key of this server is not the one the backup needs, and the backup was made without keys")
 	case own && (mark == "" || replace):
 		return true, nil
 	}
-	return false, errors.New("the key of this server is not the one the backup needs: get that with `platypus-server restore --print-kek`, put it where this server has its key (secrets/ca.kek with Compose, /etc/platypus/ca.kek with systemd), and run this again")
+	return false, refuse(ProblemOtherKey, "the key of this server is not the one the backup needs: get that with `platypus-server restore --print-kek`, put it where this server has its key (secrets/ca.kek with Compose, /etc/platypus/ca.kek with systemd), and run this again")
+}
+
+// hasKEK reports whether the server has its key from this file, and not from
+// its environment, where a restore cannot replace it.
+func hasKEK(file, kek string) bool {
+	raw, err := os.ReadFile(file) //nolint:gosec // G304: of the configuration
+	return err == nil && strings.TrimSpace(string(raw)) == kek
 }
 
 // mover renames, and can take it back.

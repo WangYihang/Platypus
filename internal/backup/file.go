@@ -46,6 +46,9 @@ type NoSpaceError struct {
 }
 
 func (e *NoSpaceError) Error() string {
+	if e.Free == 0 {
+		return e.Dir + " has not enough room"
+	}
 	return fmt.Sprintf("%s has %d MB free, and up to %d MB are needed", e.Dir, e.Free>>20, e.Need>>20)
 }
 
@@ -67,6 +70,17 @@ func freeFor(dir string, need uint64) error {
 		return &NoSpaceError{Dir: dir, Free: usage.Free, Need: need}
 	}
 	return nil
+}
+
+// roomIn is how much of a disk a running server may fill: something has to stay
+// free for the server itself. 1 when there is nothing.
+func roomIn(dir string) int64 {
+	const keep = 64 << 20
+	usage, err := disk.Usage(dir)
+	if err != nil {
+		return 0 // not known: the writing itself fails then
+	}
+	return max(int64(usage.Free)-keep, 1) //nolint:gosec // G115: a size
 }
 
 func isNoSpace(err error) bool {

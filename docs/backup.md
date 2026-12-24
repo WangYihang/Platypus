@@ -144,6 +144,8 @@ If the server has data already, it refuses. With `--replace` it moves that data 
 `before-restore-<time>` in the data directory, for you to delete when
 everything works.
 
+A new server without accounts can also restore [in the web UI](#restore-in-the-web-ui).
+
 **Docker Compose, with [the one file](install.md#docker-compose)**, on a new machine or on the old one:
 
 ```bash
@@ -194,6 +196,33 @@ What happened after the backup is gone:
   remove them once more.
 
 So the newer the backup, the better.
+
+### Restore in the web UI
+
+A new server that has no accounts yet can take the backup in the browser, instead of
+creating the first admin:
+
+1. Switch the old server off, and leave it off: two servers with the same data take the
+   agents from each other.
+2. Install the new server, in the version that made the backup or a newer one. Open it and
+   choose **Restore a backup instead** where it asks for the first admin.
+3. Enter the secret from [`bootstrap.secret`](install.md), the file and its password. The
+   server takes no upload without that secret.
+4. The page shows the version, the date and the number of hosts in the backup. Nothing has
+   changed so far.
+5. **Restore and start again** puts the data in place, and the server starts with it. Then sign in with
+   an account of the old server.
+
+The file is sent in parts of 8 MiB, which a proxy must let through. When the connection breaks, the upload
+goes on by itself while the page stays open. The data directory needs free space for the
+file and for what is in it.
+
+If something is wrong with the file, the page says so and the new server stays as it was. If the restore
+fails at the end, the server starts again with its old data and a new `bootstrap.secret`.
+
+With systemd, Kubernetes or Compose from a checkout, the server cannot replace its own KEK. The page then
+shows the command that reads it from the backup: put the KEK in place as described above, start the
+server again and begin once more. PostgreSQL has no restore in the web UI.
 
 ## PostgreSQL and S3
 

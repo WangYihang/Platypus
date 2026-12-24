@@ -28,6 +28,7 @@ interface Props {
     onPassword: (v: string) => void;
     onBack: () => void;
     onSubmit: () => void;
+    onRestore: () => void;
 }
 
 export default function BootstrapStep({
@@ -42,6 +43,7 @@ export default function BootstrapStep({
     onPassword,
     onBack,
     onSubmit,
+    onRestore,
 }: Props) {
     const t = useT();
     return (
@@ -97,6 +99,9 @@ export default function BootstrapStep({
                     {t("onboarding:bootstrap.submit")}
                 </Button>
             </div>
+            <Button variant="link" size="sm" onClick={onRestore}>
+                {t("onboarding:restore.link")}
+            </Button>
         </div>
     );
 }

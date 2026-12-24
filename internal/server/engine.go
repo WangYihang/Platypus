@@ -162,7 +162,7 @@ func changesKey() changes.Key {
 	return key
 }
 
-func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
+func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc *pki.Service, settingsReg *settings.Registry, linkKeys *linkkey.Store, objects objstore.Store, cl *Cluster, restores *backup.Incoming) (*gin.Engine, *core.AgentLinkService, *recording.Manager) {
 	rest := api.CreateRESTfulAPIServer()
 	if err := api.SetTrustedProxies(rest, cfg.TrustedProxies); err != nil {
 		log.Error("--trusted-proxy: %v", err)
@@ -180,7 +180,8 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).
-		OnBootstrapped(func() { removeBootstrapSecret(cfg) })
+		OnBootstrapped(func() { removeBootstrapSecret(cfg) }).
+		WithRestores(restores)
 	cl.sharedLogins(authH, db)
 	backups := operations.NewServerBackups(backup.NewJobs(cfg, db))
 	// Every user-level revocation (admin password reset, role change,
@@ -275,6 +276,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	api.RegisterV1Routes(rest, auth)
 	api.RegisterV1AuthRoutes(rest, authH, usersH, rbac)
 	api.RegisterV1ServerBackupRoutes(rest, backups, authH.PasswordThrottle(), rbac)
+	api.RegisterV1RestoreRoutes(rest, authH)
 	api.RegisterV1ProjectsRoutes(rest, projectsH, rbac)
 	api.RegisterV1HostsRoutes(rest, hostsH, rbac)
 	hostLogsH := api.NewHostLogsHandler(db, logHub)

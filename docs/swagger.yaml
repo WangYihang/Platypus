@@ -3654,10 +3654,16 @@ definitions:
     properties:
       admin_bootstrapped:
         type: boolean
+      can_restore:
+        description: |-
+          CanRestore is true while the server takes a backup instead of a first
+          administrator.
+        type: boolean
       product:
         type: string
     required:
     - admin_bootstrapped
+    - can_restore
     - product
     type: object
   github_com_WangYihang_Platypus_internal_operations.AuthLogin:
@@ -13125,6 +13131,79 @@ definitions:
       per_check_timeout_ms:
         type: integer
     type: object
+  internal_api.restoreAboutJSON:
+    properties:
+      at:
+        type: string
+      hosts:
+        description: Hosts and Users are 0 until the state is ready.
+        type: integer
+      users:
+        type: integer
+      version:
+        type: string
+    required:
+    - at
+    - hosts
+    - users
+    - version
+    type: object
+  internal_api.restoreJSON:
+    properties:
+      about:
+        allOf:
+        - $ref: '#/definitions/internal_api.restoreAboutJSON'
+        description: About is null until the password was right.
+        x-nullable: true
+      error:
+        type: string
+      problem:
+        description: |-
+          Problem says what is wrong. After wrong_password the state stays, and
+          another password can be tried.
+        enum:
+        - wrong_password
+        - not_a_backup
+        - damaged
+        - newer_version
+        - other_key
+        - no_keys
+        - postgres
+        - no_accounts
+        - no_space
+        - failed
+        type: string
+      received:
+        type: integer
+      size:
+        type: integer
+      state:
+        enum:
+        - uploading
+        - checking
+        - ready
+        - restoring
+        - failed
+        type: string
+    required:
+    - about
+    - received
+    - size
+    - state
+    type: object
+  internal_api.restoreKeyJSON:
+    properties:
+      key:
+        description: Key goes with every other request about this upload, as the bearer
+          token.
+        type: string
+      part_size:
+        description: PartSize is how much of the file goes into one request.
+        type: integer
+    required:
+    - key
+    - part_size
+    type: object
   internal_api.roleChoice:
     properties:
       assignable:
@@ -13372,6 +13451,17 @@ definitions:
     required:
     - account_password
     - password
+    type: object
+  internal_api.startRestoreRequest:
+    properties:
+      secret:
+        type: string
+      size:
+        description: Size of the file in bytes.
+        type: integer
+    required:
+    - secret
+    - size
     type: object
   internal_api.supervisedJSON:
     properties:
@@ -13837,6 +13927,14 @@ definitions:
     properties:
       purge_state:
         type: boolean
+    type: object
+  internal_api.unlockRestoreRequest:
+    properties:
+      password:
+        description: Password of the backup, empty for one without.
+        type: string
+    required:
+    - password
     type: object
   internal_api.updateProjectRequest:
     properties:
@@ -29270,6 +29368,207 @@ paths:
       summary: End a tunnel
       tags:
       - tunnels
+  /api/v1/setup/restore:
+    delete:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: cancel_restore
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server restores it already
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Cancel the restore of a backup
+      tags:
+      - auth
+      x-web-ui: true
+    get:
+      description: Takes the key of start_restore as the bearer token.
+      operationId: get_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Get how far the restore of a backup is
+      tags:
+      - auth
+      x-web-ui: true
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Only while the server has no account, with its bootstrap secret, and only with
+        SQLite. It takes the place of an upload that was started before.
+      operationId: start_restore
+      parameters:
+      - description: The bootstrap secret and the size of the file
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.startRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreKeyJSON'
+        "400":
+          description: no secret or an empty file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: wrong secret
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the server has an account, uses PostgreSQL, or is restoring
+            a backup
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk has no room for it
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Start to restore a backup on a new server
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/confirm:
+    post:
+      description: |-
+        Only once the state is ready. The server answers, stops, and starts with the
+        data of the backup; what it had is moved into a folder. If that fails, it starts
+        as it was, and get_restore says why. Takes the key of start_restore as the bearer
+        token.
+      operationId: confirm_restore
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the backup is not ready, or the server has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Restore the uploaded backup and start the server again
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/part:
+    put:
+      consumes:
+      - application/octet-stream
+      description: |-
+        Every part but the last has part_size bytes. After a break, received of
+        get_restore says where to go on. Takes the key of start_restore as the bearer
+        token.
+      operationId: upload_restore_part
+      parameters:
+      - description: Where the part starts
+        in: query
+        name: offset
+        required: true
+        type: integer
+      - description: The bytes
+        in: body
+        name: body
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: no offset
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: another part is next (upload_position), or the server has an
+            account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "507":
+          description: the disk is full
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Upload the next part of a backup
+      tags:
+      - auth
+      x-web-ui: true
+  /api/v1/setup/restore/unlock:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        After the first part, so that a wrong password or a backup that this server
+        cannot restore is known before the rest is sent: see problem of the answer.
+        Takes the key of start_restore as the bearer token.
+      operationId: unlock_restore
+      parameters:
+      - description: The password of the backup
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.unlockRestoreRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.restoreJSON'
+        "400":
+          description: not JSON
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "404":
+          description: the upload has ended
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the first part is missing, the password is known, or the server
+            has an account
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Give the password of an uploaded backup
+      tags:
+      - auth
+      x-web-ui: true
   /api/v1/system-plugins:
     get:
       operationId: list_system_plugins

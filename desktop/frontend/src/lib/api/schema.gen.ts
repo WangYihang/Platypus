@@ -923,6 +923,11 @@ export interface AuthGapView {
 
 export interface AuthInfo {
     admin_bootstrapped: boolean;
+    /**
+     * CanRestore is true while the server takes a backup instead of a first
+     * administrator.
+     */
+    can_restore: boolean;
     product: string;
 }
 
@@ -5511,6 +5516,35 @@ export interface Restarts {
     seen_at_unix: number;
 }
 
+export interface RestoreAboutJSON {
+    at: string;
+    /** Hosts and Users are 0 until the state is ready. */
+    hosts: number;
+    users: number;
+    version: string;
+}
+
+export interface RestoreJSON {
+    /** About is null until the password was right. */
+    about: RestoreAboutJSON | null;
+    error?: string;
+    /**
+     * Problem says what is wrong. After wrong_password the state stays, and
+     * another password can be tried.
+     */
+    problem?: "wrong_password" | "not_a_backup" | "damaged" | "newer_version" | "other_key" | "no_keys" | "postgres" | "no_accounts" | "no_space" | "failed";
+    received: number;
+    size: number;
+    state: "uploading" | "checking" | "ready" | "restoring" | "failed";
+}
+
+export interface RestoreKeyJSON {
+    /** Key goes with every other request about this upload, as the bearer token. */
+    key: string;
+    /** PartSize is how much of the file goes into one request. */
+    part_size: number;
+}
+
 export interface ResumableJobResponse {
     agent_id: string;
     created_at_ms: number;
@@ -6016,6 +6050,12 @@ export interface StartBackupRequest {
     recordings?: boolean;
 }
 
+export interface StartRestoreRequest {
+    secret: string;
+    /** Size of the file in bytes. */
+    size: number;
+}
+
 export interface StartResumableJobRequest {
     agent_id: string;
     method: string;
@@ -6499,6 +6539,11 @@ export interface USB {
 
 export interface UninstallRequest {
     purge_state?: boolean;
+}
+
+export interface UnlockRestoreRequest {
+    /** Password of the backup, empty for one without. */
+    password: string;
 }
 
 export interface Unread {

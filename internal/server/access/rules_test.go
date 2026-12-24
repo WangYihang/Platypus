@@ -31,6 +31,12 @@ nothing
 	POST /api/v1/auth/refresh
 	POST /api/v1/auth/token
 	GET /api/v1/install/:token
+	DELETE /api/v1/setup/restore
+	GET /api/v1/setup/restore
+	POST /api/v1/setup/restore
+	POST /api/v1/setup/restore/confirm
+	PUT /api/v1/setup/restore/part
+	POST /api/v1/setup/restore/unlock
 	GET /api/v1/tunnels/:id/ws
 	GET /api/v1/version
 	GET /assets/*filepath

@@ -19,6 +19,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -90,7 +91,7 @@ func (s *accessServer) run(t *testing.T, dir string, cfg *config.Options) {
 	certs := pki.New(db)
 	cl := server.NewCluster(cfg, db)
 	cl.StartBus(ctx)
-	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl)
+	engine, links, _ := server.NewEngine(ctx, cfg, db, certs, settings.New(db, cfg), linkkey.New(db), objects, cl, backup.NewIncoming(cfg))
 	_, err = server.SetupObservability(ctx, cfg, db, engine, links, objects)
 	must(t, err)
 	s.engine, s.dir = engine, dir

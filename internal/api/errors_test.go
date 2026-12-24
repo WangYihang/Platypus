@@ -120,6 +120,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1TopologyRoutes(r, NewTopologyHandler(db), rbac)
 	RegisterV1IPInfoRoutes(r, NewIPInfoHandler(), rbac)
 	RegisterV1AdminSettingsRoutes(r, NewAdminSettingsHandler(reg), rbac)
+	RegisterV1RestoreRoutes(r, NewAuthHandler(db, rbac.verifier, "boot").WithRestores(backup.NewIncoming(&config.Options{DataDir: t.TempDir()})))
 	RegisterV1ServerBackupRoutes(r, operations.NewServerBackups(backup.NewJobs(&config.Options{DataDir: t.TempDir()}, db)), nil, rbac)
 	RegisterMCPInfoRoute(r, rbac, MCPOffer{})
 	return r, f

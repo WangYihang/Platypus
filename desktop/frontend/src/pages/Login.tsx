@@ -19,6 +19,7 @@ import { showAdminCreatedToast } from "../lib/bootstrapToast";
 import { defaultServerURL, getServer, listServers } from "../lib/servers";
 import { font, palette, space } from "../layout/theme";
 
+import RestoreBackup from "./restore/RestoreBackupPart";
 import { Button } from "@/components/ui/button";
 import {
     Form,
@@ -79,6 +80,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
     // pre-filled. Read once: the fragment is stripped on read.
     const [linkSecret] = useState(() => initialBootstrapSecret(Boolean(pinnedProfile)));
 
+    const [firstTab, setFirstTab] = useState(linkSecret ? "bootstrap" : "login");
+    const [restoring, setRestoring] = useState(false);
+
     const loginForm = useForm<LoginFormValues>({
         resolver: zodResolver(loginSchema),
         defaultValues: { url: defaultURL, username: "", password: "" },
@@ -119,6 +123,22 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
         } finally {
             setBusy(false);
         }
+    }
+
+    if (restoring) {
+        const url = pinnedProfile?.url ?? bootstrapForm.getValues("url");
+        const leaveTo = (tab: "login" | "bootstrap") => () => {
+            loginForm.setValue("url", url);
+            setFirstTab(tab);
+            setRestoring(false);
+        };
+        return (
+            <CenteredPage>
+                <Card>
+                    <RestoreBackup url={url} secret={bootstrapForm.getValues("secret")} onBack={leaveTo("bootstrap")} onSignIn={leaveTo("login")} />
+                </Card>
+            </CenteredPage>
+        );
     }
 
     return (
@@ -171,7 +191,7 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
             </div>
 
             <Card>
-                <Tabs defaultValue={linkSecret ? "bootstrap" : "login"} className="w-full">
+                <Tabs defaultValue={firstTab} className="w-full">
                     <TabsList className="mb-4 grid w-full grid-cols-2">
                         <TabsTrigger value="login">{t("login:tabs.login")}</TabsTrigger>
                         <TabsTrigger value="bootstrap">{t("login:tabs.bootstrap")}</TabsTrigger>
@@ -333,6 +353,9 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                                 />
                                 <Button type="submit" className="w-full" loading={busy}>
                                     {t("login:bootstrap.submit")}
+                                </Button>
+                                <Button type="button" variant="link" size="sm" className="w-full" onClick={() => setRestoring(true)}>
+                                    {t("onboarding:restore.link")}
                                 </Button>
                             </form>
                         </Form>

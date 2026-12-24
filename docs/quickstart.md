@@ -51,7 +51,8 @@ No flags are needed. On first start the server:
   form pre-filled; in logs only the address appears.
 
 Open the link, accept the self-signed certificate, and create the
-first admin. The secret stops working once an admin exists.
+first admin. The secret stops working once an admin exists. To move an
+existing server here, [restore its backup](backup.md#restore-in-the-web-ui) instead.
 
 `platypus-server --version` prints the version; `platypus-server
 config print` shows every effective setting.

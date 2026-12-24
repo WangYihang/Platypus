@@ -152,7 +152,7 @@ func TestAccountAndAuthRoutes_DenialsMatchMiddleware(t *testing.T) {
 		routeCase{role: "viewer", method: "DELETE", path: "/api/v1/auth/sessions/nope", status: 404, want: `{"error":"not found"}`},
 		routeCase{role: "viewer", method: "PATCH", path: "/api/v1/auth/password", body: `{"old_password":"wrong","new_password":"x"}`, status: 403,
 			want: `{"error":"current password is incorrect"}`},
-		routeCase{role: "", method: "GET", path: "/api/v1/auth/info", status: 200, want: `{"product":"platypus","admin_bootstrapped":true}`},
+		routeCase{role: "", method: "GET", path: "/api/v1/auth/info", status: 200, want: `{"product":"platypus","admin_bootstrapped":true,"can_restore":false}`},
 		routeCase{role: "", method: "POST", path: "/api/v1/auth/login", body: `{"username":"nobody","password":"x"}`, status: 401,
 			want: `{"error":"invalid credentials"}`},
 		routeCase{role: "", method: "POST", path: "/api/v1/auth/bootstrap", body: `{"secret":"boot-secret","username":"a","password":"b"}`, status: 409,

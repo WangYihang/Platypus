@@ -31,3 +31,21 @@ func (j *Jobs) SetNow(f func() time.Time) {
 	defer j.mu.Unlock()
 	j.now = f
 }
+
+// WaitChecked waits until the whole file is checked.
+func (in *Incoming) WaitChecked() {
+	in.mu.Lock()
+	u := in.cur
+	in.mu.Unlock()
+	u.busy.Wait()
+}
+
+// UnpackInto is Unpack that may write only room bytes.
+func UnpackInto(r io.Reader, password func() (string, error), dir string, room int64) error {
+	b, err := newReader(r, password)
+	if err != nil {
+		return err
+	}
+	b.room = room
+	return b.unpack(dir)
+}

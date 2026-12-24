@@ -32,6 +32,12 @@ var webUIOnly = map[string]string{
 	"start_backup":              "a backup, which asks for the password of the account",
 	"delete_backup":             "a backup, which asks for the password of the account",
 	"link_backup":               "a backup, which asks for the password of the account",
+	"start_restore":             "a backup on a new server, where nobody can sign in",
+	"get_restore":               "a backup on a new server, where nobody can sign in",
+	"upload_restore_part":       "a backup on a new server, where nobody can sign in",
+	"unlock_restore":            "a backup on a new server, where nobody can sign in",
+	"confirm_restore":           "a backup on a new server, where nobody can sign in",
+	"cancel_restore":            "a backup on a new server, where nobody can sign in",
 	"open_backup_download":      "a backup, which asks for the password of the account",
 	"lookup_ip":                 "a hint beside an address",
 

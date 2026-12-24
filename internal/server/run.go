@@ -14,6 +14,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/api"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/ingress"
@@ -35,6 +36,7 @@ const shutdownSlack = 10 * time.Second
 // Run runs the server until it is told to stop. cfg was checked. What
 // keeps the server from starting ends the process.
 func Run(cfg *config.Options) {
+	env := os.Environ() // before ConfigureKEK adds the key
 	// JSON to stdout, plus the rotating --log-file when one is set.
 	logFileErr := log.Init(cfg.LogFileConfig())
 	hostname, _ := os.Hostname()
@@ -162,7 +164,8 @@ func Run(cfg *config.Options) {
 	})
 
 	objects := openObjects(ctx, cfg)
-	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl)
+	restores := backup.NewIncoming(cfg)
+	rest, agentLinkSvc, recMgr := NewEngine(ctx, cfg, db, pkiSvc, settingsReg, linkKeys, objects, cl, restores)
 	if _, err := SetupObservability(ctx, cfg, db, rest, agentLinkSvc, objects, cl.dr.Check()); err != nil {
 		log.Error("observability: %v (set --metrics-listen to another address, or off to disable)", err)
 		os.Exit(1)
@@ -210,14 +213,20 @@ func Run(cfg *config.Options) {
 		"external": publicAddr,
 		"data_dir": cfg.DataDir,
 	})
+	recordRestored(restores)
 
-	<-sigCtx.Done()
+	reason := "signal"
+	select {
+	case <-sigCtx.Done():
+	case <-restores.Confirmed():
+		reason = "restore"
+	}
 	log.L.Info("shutdown_draining", "grace", cfg.ShutdownGrace.String(),
 		"hint", "/readyz answers 503; in-flight requests and streams get the grace to finish")
 
 	operations.RecordServerEvent(context.Background(), "server.stop", map[string]any{
 		"version": version.Version,
-		"reason":  "signal",
+		"reason":  reason,
 	})
 
 	// The drain: not ready at once, no new agent links, agent
@@ -236,6 +245,12 @@ func Run(cfg *config.Options) {
 	cl.Close(shutdownCtx)
 	stopRun()
 	log.Success("Server stopped cleanly")
+	if restores.Restoring() {
+		finishRestore(cfg, db, restores)
+		if sigCtx.Err() == nil {
+			startAgain(env)
+		}
+	}
 }
 
 // openStorage opens the database and finishes what a migration leaves to

@@ -29,10 +29,11 @@ import BootstrapStep from "./onboarding/BootstrapStep";
 import LoginStep from "./onboarding/LoginStep";
 import ProbeStep from "./onboarding/ProbeStep";
 import WelcomeStep from "./onboarding/WelcomeStep";
+import RestoreBackup from "./restore/RestoreBackupPart";
 import { ProgressPill } from "./onboarding/common";
 import { Button } from "@/components/ui/button";
 
-type Step = "welcome" | "probe" | "login" | "bootstrap";
+type Step = "welcome" | "probe" | "login" | "bootstrap" | "restore";
 
 // /onboarding — full-screen first-run wizard. Welcome → Your server
 // (URL + probe) → Log in OR First-time setup (chosen from probe response).
@@ -199,7 +200,12 @@ export default function Onboarding() {
                         onPassword={setBootstrapPassword}
                         onBack={() => setStep("probe")}
                         onSubmit={doBootstrap}
+                        onRestore={() => setStep("restore")}
                     />
+                )}
+
+                {step === "restore" && (
+                    <RestoreBackup url={url} secret={secret} onBack={() => setStep("bootstrap")} onSignIn={() => setStep("login")} />
                 )}
             </Card>
 

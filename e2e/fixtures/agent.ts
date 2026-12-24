@@ -104,7 +104,8 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     return handle;
 }
 
-function launch(args: string[], agentHome: string, env: Record<string, string>, label: string): AgentHandle {
+/** Starts an agent; the caller has its credentials. */
+export function launch(args: string[], agentHome: string, env: Record<string, string>, label: string): AgentHandle {
     const proc = spawn(AGENT_BINARY, args, {
         // Not a pipe unless it is read: see the baseline agent in
         // global-setup.

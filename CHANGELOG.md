@@ -20,6 +20,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   admin downloads it within 24 hours. It asks for the password of the account, and no access
   token can do it. SQLite only. It does not replace a backup every night. See
   [the guide](docs/backup.md#in-the-web-ui).
+- (server, web) **Restore a backup when you set up a new server** (#643): choose
+  *Restore a backup instead* in place of creating the first admin. It needs the secret from
+  `bootstrap.secret`, checks the whole file, and shows what is in it before it changes anything.
+  Then the server starts again with the data. SQLite only. See
+  [the guide](docs/backup.md#restore-in-the-web-ui).
 - (server) **Upgrade the server with one command** (#640), with Docker Compose or
   systemd: `scripts/upgrade.sh` checks the signature of the new release, backs up,
   starts it, and goes back by itself when it does not start. `--dry-run` says

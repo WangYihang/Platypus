@@ -498,6 +498,8 @@ export async function authJSONRevalidated<T>(path: string): Promise<T> {
 export interface PublicServerInfo {
     product: string;
     admin_bootstrapped: boolean;
+    /** A new server that can take a backup; missing on an older one. */
+    can_restore?: boolean;
 }
 
 export class ProbeError extends Error {

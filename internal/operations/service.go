@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
 	"github.com/WangYihang/Platypus/internal/logfwd"
@@ -113,6 +114,9 @@ type Deps struct {
 	// Backups makes backups of the server from the web UI. Nil makes those
 	// operations unavailable.
 	Backups *ServerBackups
+	// Restores takes a backup that a new server restores. Nil refuses those
+	// operations.
+	Restores *backup.Incoming
 }
 
 // Hooks are callbacks an operation runs after its change is stored and
@@ -187,6 +191,7 @@ type Service struct {
 	settings         *settings.Registry
 	agentLinks       AgentLinkDeps
 	backups          *ServerBackups
+	restores         *backup.Incoming
 	chain            []Interceptor
 	specs            []Spec
 	// now is the clock of certificate renewal and usage history.
@@ -549,6 +554,13 @@ type Service struct {
 	DeleteBackup       *Op[BackupJobRequest, Done]
 	LinkBackup         *Op[LinkBackupRequest, BackupLink]
 	OpenBackupDownload *Op[BackupDownloadRequest, BackupDownload]
+	// ops_restore.go.
+	StartRestore      *Op[StartRestoreRequest, RestoreKey]
+	GetRestore        *Op[RestoreRequest, backup.IncomingStatus]
+	UploadRestorePart *Op[RestorePartRequest, backup.IncomingStatus]
+	UnlockRestore     *Op[UnlockRestoreRequest, backup.IncomingStatus]
+	ConfirmRestore    *Op[RestoreRequest, backup.IncomingStatus]
+	CancelRestore     *Op[RestoreRequest, Done]
 	// ops_new_version.go.
 	GetNewVersion  *Op[SettingsRequest, NewVersion]
 	HideNewVersion *Op[HideNewVersionRequest, Done]
@@ -571,7 +583,7 @@ func New(d Deps) *Service {
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
-		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, now: time.Now,
+		settings: d.Settings, agentLinks: d.AgentLinks, backups: d.Backups, restores: d.Restores, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
 		refreshing: make(turns, maxConnectWork), collecting: make(turns, maxConnectWork),
 	}
@@ -624,6 +636,7 @@ func New(d Deps) *Service {
 	s.registerRoles()
 	s.registerSessions()
 	s.registerServerBackups()
+	s.registerRestore()
 	s.registerTerminal()
 	s.registerTunnels()
 	s.registerRecordings()

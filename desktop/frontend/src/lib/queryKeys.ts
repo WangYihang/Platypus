@@ -4,6 +4,8 @@
 import type { ListProjectFindingsOpts } from "./api";
 
 export const qk = {
+    // --- Before anyone signed in ----------------------------------
+    authInfo: (url: string) => ["authInfo", url] as const,
     // --- Hosts / sessions / processes -----------------------------
     hosts: (projectId: string) =>
         ["hosts", projectId] as const,

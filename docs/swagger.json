@@ -21447,6 +21447,282 @@
                 }
             }
         },
+        "/api/v1/setup/restore": {
+            "get": {
+                "description": "Takes the key of start_restore as the bearer token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Get how far the restore of a backup is",
+                "operationId": "get_restore",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "post": {
+                "description": "Only while the server has no account, with its bootstrap secret, and only with\nSQLite. It takes the place of an upload that was started before.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Start to restore a backup on a new server",
+                "operationId": "start_restore",
+                "parameters": [
+                    {
+                        "description": "The bootstrap secret and the size of the file",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.startRestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreKeyJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "no secret or an empty file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "401": {
+                        "description": "wrong secret",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server has an account, uses PostgreSQL, or is restoring a backup",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "the disk has no room for it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            },
+            "delete": {
+                "description": "Takes the key of start_restore as the bearer token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Cancel the restore of a backup",
+                "operationId": "cancel_restore",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the server restores it already",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/confirm": {
+            "post": {
+                "description": "Only once the state is ready. The server answers, stops, and starts with the\ndata of the backup; what it had is moved into a folder. If that fails, it starts\nas it was, and get_restore says why. Takes the key of start_restore as the bearer\ntoken.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Restore the uploaded backup and start the server again",
+                "operationId": "confirm_restore",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the backup is not ready, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/part": {
+            "put": {
+                "description": "Every part but the last has part_size bytes. After a break, received of\nget_restore says where to go on. Takes the key of start_restore as the bearer\ntoken.",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Upload the next part of a backup",
+                "operationId": "upload_restore_part",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "Where the part starts",
+                        "name": "offset",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "description": "The bytes",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "no offset",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "another part is next (upload_position), or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "507": {
+                        "description": "the disk is full",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
+        "/api/v1/setup/restore/unlock": {
+            "post": {
+                "description": "After the first part, so that a wrong password or a backup that this server\ncannot restore is known before the rest is sent: see problem of the answer.\nTakes the key of start_restore as the bearer token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "Give the password of an uploaded backup",
+                "operationId": "unlock_restore",
+                "parameters": [
+                    {
+                        "description": "The password of the backup",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.unlockRestoreRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.restoreJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "not JSON",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "the upload has ended",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the first part is missing, the password is known, or the server has an account",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                },
+                "x-web-ui": true
+            }
+        },
         "/api/v1/system-plugins": {
             "get": {
                 "security": [
@@ -26886,10 +27162,15 @@
             "type": "object",
             "required": [
                 "admin_bootstrapped",
+                "can_restore",
                 "product"
             ],
             "properties": {
                 "admin_bootstrapped": {
+                    "type": "boolean"
+                },
+                "can_restore": {
+                    "description": "CanRestore is true while the server takes a backup instead of a first\nadministrator.",
                     "type": "boolean"
                 },
                 "product": {
@@ -39457,6 +39738,102 @@
                 }
             }
         },
+        "internal_api.restoreAboutJSON": {
+            "type": "object",
+            "required": [
+                "at",
+                "hosts",
+                "users",
+                "version"
+            ],
+            "properties": {
+                "at": {
+                    "type": "string"
+                },
+                "hosts": {
+                    "description": "Hosts and Users are 0 until the state is ready.",
+                    "type": "integer"
+                },
+                "users": {
+                    "type": "integer"
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.restoreJSON": {
+            "type": "object",
+            "required": [
+                "about",
+                "received",
+                "size",
+                "state"
+            ],
+            "properties": {
+                "about": {
+                    "description": "About is null until the password was right.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.restoreAboutJSON"
+                        }
+                    ],
+                    "x-nullable": true
+                },
+                "error": {
+                    "type": "string"
+                },
+                "problem": {
+                    "description": "Problem says what is wrong. After wrong_password the state stays, and\nanother password can be tried.",
+                    "type": "string",
+                    "enum": [
+                        "wrong_password",
+                        "not_a_backup",
+                        "damaged",
+                        "newer_version",
+                        "other_key",
+                        "no_keys",
+                        "postgres",
+                        "no_accounts",
+                        "no_space",
+                        "failed"
+                    ]
+                },
+                "received": {
+                    "type": "integer"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "uploading",
+                        "checking",
+                        "ready",
+                        "restoring",
+                        "failed"
+                    ]
+                }
+            }
+        },
+        "internal_api.restoreKeyJSON": {
+            "type": "object",
+            "required": [
+                "key",
+                "part_size"
+            ],
+            "properties": {
+                "key": {
+                    "description": "Key goes with every other request about this upload, as the bearer token.",
+                    "type": "string"
+                },
+                "part_size": {
+                    "description": "PartSize is how much of the file goes into one request.",
+                    "type": "integer"
+                }
+            }
+        },
         "internal_api.roleChoice": {
             "type": "object",
             "required": [
@@ -39790,6 +40167,22 @@
                 },
                 "recordings": {
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.startRestoreRequest": {
+            "type": "object",
+            "required": [
+                "secret",
+                "size"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string"
+                },
+                "size": {
+                    "description": "Size of the file in bytes.",
+                    "type": "integer"
                 }
             }
         },
@@ -40438,6 +40831,18 @@
             "properties": {
                 "purge_state": {
                     "type": "boolean"
+                }
+            }
+        },
+        "internal_api.unlockRestoreRequest": {
+            "type": "object",
+            "required": [
+                "password"
+            ],
+            "properties": {
+                "password": {
+                    "description": "Password of the backup, empty for one without.",
+                    "type": "string"
                 }
             }
         },
