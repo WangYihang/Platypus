@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -129,9 +128,6 @@ func (m *Manager) RetentionDays() int {
 	}
 	return max(m.policy.RecordingRetentionDays(), 0)
 }
-
-// Store returns the object store finished casts live in.
-func (m *Manager) Store() objstore.Store { return m.objects }
 
 // BeginInput captures the input parameters for a new recording.
 // ProjectID, HostID, and StartedAt are required when recording is
@@ -420,15 +416,6 @@ func (m *Manager) Key(rec *storage.TerminalRecording) (string, error) {
 		return "", err
 	}
 	return key, nil
-}
-
-// Open streams a recording's cast from the store.
-func (m *Manager) Open(ctx context.Context, rec *storage.TerminalRecording) (io.ReadCloser, objstore.Info, error) {
-	key, err := m.Key(rec)
-	if err != nil {
-		return nil, objstore.Info{}, err
-	}
-	return m.objects.Get(ctx, key, nil)
 }
 
 // DeleteFile removes a recording's cast from the store. A missing

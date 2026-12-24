@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"time"
 
@@ -112,63 +113,96 @@ func (h *RecordingsHandler) Get(c *gin.Context) {
 	c.JSON(http.StatusOK, res)
 }
 
-// Download handles GET /projects/:pid/recordings/:id/cast. Streams the
-// raw asciinema v2 cast file with text/plain content-type — players
-// like asciinema-player consume it as a UTF-8 stream of newline-
-// delimited JSON. Browser-side <a download> works.
+// Download handles GET /projects/:pid/recordings/:id/cast.
 //
 // @Summary     Download a recording
-// @Description An asciinema v2 file. Takes a Range header. Needs recordings:read.
+// @Description An asciinema v2 file with what the terminal showed. What was typed is not in it:
+// @Description see cast_with_input. Always the whole file, a Range header changes nothing.
+// @Description Needs recordings:read.
 // @ID          open_recording_cast
 // @Tags        recordings
 // @Produce     application/x-asciicast,json
 // @Param       pid path string true "Project ID"
 // @Param       id path string true "Recording ID"
 // @Success     200 {file} file
-// @Success     206 {file} file "the range"
 // @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     503 {object} errorJSON "the server does not record"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/cast [get]
+func (h *RecordingsHandler) Download(c *gin.Context) {
+	req := recordingReq(c)
+	cast, err := h.ops.OpenRecordingCast.Do(c.Request.Context(), restCaller(c), &req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	defer func() { _ = cast.Body.Close() }()
+	castHeaders(c, cast.Filename)
+	c.Header("Cache-Control", "private, max-age=86400")
+	// The size without the input is not known before the end, so no ranges.
+	c.Header("Accept-Ranges", "none")
+	c.Status(http.StatusOK)
+	if _, err := io.Copy(c.Writer, cast.Body); err != nil {
+		breakResponse(c)
+	}
+}
+
+// DownloadWithInput handles GET /projects/:pid/recordings/:id/cast_with_input.
+//
+// @Summary     Download a recording with what was typed
+// @Description The complete asciinema v2 file, with input events ("i"). They can hold passwords
+// @Description that the terminal did not show. Takes a Range header. Each call is in the activity
+// @Description log. Needs recordings:read and recordings:read-input.
+// @ID          open_recording_cast_with_input
+// @Tags        recordings
+// @Produce     application/x-asciicast,json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {file} file
+// @Success     206 {file} file "the range"
+// @Failure     403 {object} deniedJSON "missing recordings:read or recordings:read-input"
 // @Failure     404 {object} errorJSON "no such project or recording"
 // @Failure     409 {object} errorJSON "still being recorded"
 // @Failure     410 {object} errorJSON "the file is gone"
 // @Failure     416 {object} errorJSON "the range is not in the file"
 // @Failure     503 {object} errorJSON "the server does not record"
 // @Security    BearerAuth
-// @Router      /api/v1/projects/{pid}/recordings/{id}/cast [get]
-func (h *RecordingsHandler) Download(c *gin.Context) {
+// @Router      /api/v1/projects/{pid}/recordings/{id}/cast_with_input [get]
+func (h *RecordingsHandler) DownloadWithInput(c *gin.Context) {
 	req := recordingReq(c)
-	ctx := c.Request.Context()
-	cast, err := h.ops.OpenRecordingCast.Do(ctx, restCaller(c), &req)
+	cast, err := h.ops.OpenRecordingCastWithInput.Do(c.Request.Context(), restCaller(c), &req)
 	if err != nil {
 		writeError(c, err)
 		return
 	}
-	filename := cast.Filename()
-	// Always an attachment: the player fetches the cast, which the
-	// header does not affect, and a browser opening the URL saves the
-	// file instead of rendering it. download=1 is still accepted.
+	defer func() { _ = cast.Body.Close() }()
+	castHeaders(c, cast.Filename)
+	c.Header("Cache-Control", "no-store")
+	http.ServeContent(c.Writer, c.Request, cast.Filename, cast.ModTime, cast.Body)
+}
+
+// castHeaders makes a browser that opens the address save the file. The
+// player fetches it, which the header does not affect.
+func castHeaders(c *gin.Context, filename string) {
 	c.Header("Content-Disposition", fileAttachment(filename))
-	// asciinema v2 is JSON Lines; advertise it as text. Players that
-	// fetch via Range still work because http.ServeContent honours it,
-	// and a range is one ranged read of the store.
 	c.Header("Content-Type", "application/x-asciicast; charset=utf-8")
-	c.Header("Cache-Control", "private, max-age=86400")
-	rs := cast.Reader(ctx)
-	defer func() { _ = rs.Close() }()
-	http.ServeContent(c.Writer, c.Request, filename, cast.Info.ModTime, rs)
 }
 
 // downloadURLResponse is the body of DownloadURL.
 type downloadURLResponse = operations.RecordingURL
 
-// DownloadURL handles GET /projects/:pid/recordings/:id/download_url.
-// With --objects-presign-ttl set and an S3 store it returns a
-// presigned URL the browser can navigate to (an attachment download
-// straight from the bucket, no CORS needed); otherwise 404, and the
-// client falls back to /cast?download=1.
+// DownloadURL handles GET /projects/:pid/recordings/:id/download_url. Without
+// --objects-presign-ttl and an S3 store it is a 404, and the client uses
+// cast_with_input.
 //
 // @Summary     Get a link to a recording in the object store
-// @Description The link needs no token and expires. It exists only on servers that are
-// @Description set up for it (option objects-presign-ttl). Needs recordings:read.
+// @Description The link is to the complete file, with what was typed. It needs no token and
+// @Description expires. It exists only on servers that are set up for it (option
+// @Description objects-presign-ttl). Each link is in the activity log. Needs recordings:read and
+// @Description recordings:read-input.
 // @ID          recording_download_url
 // @x-web-ui    true
 // @Tags        recordings
@@ -176,10 +210,11 @@ type downloadURLResponse = operations.RecordingURL
 // @Param       pid path string true "Project ID"
 // @Param       id path string true "Recording ID"
 // @Success     200 {object} operations.RecordingURL
-// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     403 {object} deniedJSON "missing recordings:read or recordings:read-input"
 // @Failure     404 {object} errorJSON "no such project or recording, or the server does not make such links"
 // @Failure     409 {object} errorJSON "still being recorded"
 // @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     503 {object} errorJSON "the server does not record"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/recordings/{id}/download_url [get]
 func (h *RecordingsHandler) DownloadURL(c *gin.Context) {
@@ -262,6 +297,7 @@ func (h *RecordingsHandler) Delete(c *gin.Context) {
 
 // RegisterV1RecordingRoutes mounts the per-project recording routes.
 // They carry authentication only: reads need recordings:read in :pid,
+// what was typed also recordings:read-input,
 // renaming and deleting recordings:manage, and the recording must
 // belong to :pid, which the operations check.
 func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *RBAC) {
@@ -274,6 +310,7 @@ func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *R
 		g.GET("", h.List)
 		g.GET("/:id", h.Get)
 		g.GET("/:id/cast", h.Download)
+		g.GET("/:id/cast_with_input", h.DownloadWithInput)
 		g.GET("/:id/download_url", h.DownloadURL)
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)

@@ -2240,10 +2240,22 @@ export class Operations {
 
     /**
      * Download a recording
-     * An asciinema v2 file. Takes a Range header. Needs recordings:read.
+     * An asciinema v2 file with what the terminal showed. What was typed is not in it:
+     * see cast_with_input. Always the whole file, a Range header changes nothing.
+     * Needs recordings:read.
      */
     openRecordingCast(pid: string, id: string): Promise<Answer> {
         return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/cast`);
+    }
+
+    /**
+     * Download a recording with what was typed
+     * The complete asciinema v2 file, with input events ("i"). They can hold passwords
+     * that the terminal did not show. Takes a Range header. Each call is in the activity
+     * log. Needs recordings:read and recordings:read-input.
+     */
+    openRecordingCastWithInput(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/cast_with_input`);
     }
 
     /**

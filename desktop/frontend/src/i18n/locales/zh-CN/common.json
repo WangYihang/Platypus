@@ -341,6 +341,7 @@
         "plugins:manage": "在主机上安装、删除、启用和停用插件",
         "rpc:invoke": "调用 agent 的任意 RPC（编程接口）",
         "recordings:read": "查看和下载终端录像",
+        "recordings:read-input": "查看录像里输入过的内容，包括密码",
         "recordings:manage": "重命名和删除终端录像",
         "tunnels:open": "通过主机把端口转发到项目允许的目标",
         "admin:roles": "创建、编辑和删除角色",

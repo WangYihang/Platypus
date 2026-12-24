@@ -23,7 +23,7 @@ import (
 
 var sessionOps = []string{
 	"list_sessions", "session_stats", "list_host_sessions", "dispatch", "open_terminal",
-	"list_recordings", "get_recording", "open_recording_cast", "recording_download_url",
+	"list_recordings", "get_recording", "open_recording_cast", "open_recording_cast_with_input", "recording_download_url",
 	"update_recording", "delete_recording",
 }
 
@@ -96,7 +96,12 @@ func (f *sessionFixture) call(name string, c *Caller, h *storage.Host) error {
 	case "get_recording":
 		_, err = f.svc.GetRecording.Do(ctx, c, &rec)
 	case "open_recording_cast":
-		_, err = f.svc.OpenRecordingCast.Do(ctx, c, &rec)
+		var cast *RecordingCast
+		if cast, err = f.svc.OpenRecordingCast.Do(ctx, c, &rec); err == nil {
+			_ = cast.Body.Close()
+		}
+	case "open_recording_cast_with_input":
+		_, err = f.svc.OpenRecordingCastWithInput.Do(ctx, c, &rec)
 	case "recording_download_url":
 		_, err = f.svc.RecordingDownloadURL.Do(ctx, c, &rec)
 	case "update_recording":
@@ -117,13 +122,14 @@ func presignOff(op string, err error) bool {
 }
 
 func TestSessionOperationsAuthorizationMatrix(t *testing.T) {
-	reads := []string{"list_sessions", "session_stats", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast", "recording_download_url"}
+	reads := []string{"list_sessions", "session_stats", "list_host_sessions", "list_recordings", "get_recording", "open_recording_cast"}
 	operator := append(slices.Clone(reads), "dispatch", "open_terminal", "update_recording", "delete_recording")
+	admin := append(slices.Clone(operator), "open_recording_cast_with_input", "recording_download_url")
 	want := map[string][]string{
 		"viewer":       reads,
 		"operator":     operator,
-		"admin":        operator,
-		"global-admin": operator,
+		"admin":        admin,
+		"global-admin": admin,
 		"non-member":   nil,
 	}
 	for role, ok := range want {
@@ -168,7 +174,8 @@ func TestSessionOperationsCustomRolePerPermission(t *testing.T) {
 			if op == "delete_recording" {
 				continue // checked last, it removes the recording
 			}
-			exp := specAction(f.svc, op) == perm
+			// What was typed takes two permissions, so one is never enough.
+			exp := specAction(f.svc, op) == perm && op != "open_recording_cast_with_input" && op != "recording_download_url"
 			if got := authorized(f.call(op, c, f.dbA)); got != exp {
 				t.Errorf("role with %s, %s: authorized=%v want %v", perm, op, got, exp)
 			}
@@ -186,13 +193,14 @@ func TestSessionOperationsCrossProject(t *testing.T) {
 	for _, role := range []string{"admin", "global-admin"} {
 		f := newSessionFixture(t)
 		for op, want := range map[string]string{
-			"get_recording":          "recording not found",
-			"open_recording_cast":    "recording not found",
-			"recording_download_url": "recording not found",
-			"update_recording":       "recording not found",
-			"delete_recording":       "recording not found",
-			"list_host_sessions":     "host not found",
-			"open_terminal":          "agent not in project",
+			"get_recording":                  "recording not found",
+			"open_recording_cast":            "recording not found",
+			"open_recording_cast_with_input": "recording not found",
+			"recording_download_url":         "recording not found",
+			"update_recording":               "recording not found",
+			"delete_recording":               "recording not found",
+			"list_host_sessions":             "host not found",
+			"open_terminal":                  "agent not in project",
 		} {
 			err := f.call(op, f.callers[role], f.dbB)
 			if !Refused(err) || err.Error() != want {
@@ -371,5 +379,32 @@ func TestSessionStatsAndSearch(t *testing.T) {
 	res, err := f.svc.ListSessions.Do(ctx, viewer, &ListSessionsRequest{Project: "A", Query: " OLD "})
 	if err != nil || len(res.Sessions) != 1 || res.Sessions[0].ID != "old" {
 		t.Fatalf("search by id: %+v %v", res, err)
+	}
+}
+
+// Each look at what was typed, and each refusal, is in the activity log; a
+// look at the screen, and a link that the server cannot make, are not.
+func TestRecordingInputActivity(t *testing.T) {
+	f := newSessionFixture(t)
+	rec := activity.New(f.db)
+	activity.SetRecorder(rec)
+	t.Cleanup(func() { activity.SetRecorder(nil) })
+	for _, op := range []string{"open_recording_cast", "recording_download_url", "open_recording_cast_with_input"} {
+		_ = f.call(op, f.callers["admin"], f.dbA)
+	}
+	_ = f.call("open_recording_cast_with_input", f.callers["operator"], f.dbA)
+	rec.Close()
+	rows, _, err := f.db.Activities().List(t.Context(), storage.ActivityFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range rows {
+		got = append(got, r.Action+" "+r.TargetID+" "+r.Outcome)
+	}
+	slices.Sort(got)
+	want := []string{"recording.input_read rec-A denied", "recording.input_read rec-A success"}
+	if !slices.Equal(got, want) {
+		t.Errorf("activity rows %q, want %q", got, want)
 	}
 }

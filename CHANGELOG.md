@@ -191,6 +191,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
+- (recordings, roles) **Typed input in recordings has a permission of its own**,
+  `recordings:read-input`. Admins of a project have it, and you can give it to other
+  roles and tokens; roles you made do not get it by themselves. Everybody with
+  `recordings:read` plays and downloads what the terminal showed. *Download with input*
+  gives the complete file and leaves `recording.input_read` in the activity log. In the
+  API, `.../cast` is the screen, always as a whole file without ranges, and
+  `.../cast_with_input` the complete file; `.../download_url` links to the complete
+  file and needs the new permission. This covers all recordings, and none is
+  changed. A terminal says that input is recorded. See
+  [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
 - (install) **`install.sh` and the download page take the highest final release.** A
   pre-release is taken only while there is no final one or, by `install.sh`, when
   `PLATYPUS_VERSION` names it. They took the newest release of either kind.

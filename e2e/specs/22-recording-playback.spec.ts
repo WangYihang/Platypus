@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { Page } from "@playwright/test";
 
 import { expect, test } from "../fixtures/test";
@@ -223,6 +225,12 @@ test.describe("recording playback", () => {
                 // baked into the recording and replay as a sudden
                 // "huge text" jump mid-stream.
                 expect(castBytes, "captured /cast body").not.toBeNull();
+                // The player gets the screen; the input is a download of its own.
+                const input = /^\[[\d.]+,\s*"i"/m;
+                expect(castBytes).not.toMatch(input);
+                const saved = page.waitForEvent("download");
+                await preview.getByRole("button", { name: "Download with input" }).click();
+                expect(readFileSync(await (await saved).path(), "utf8")).toMatch(input);
                 const resizeRe = /^\[\d+\.?\d*,\s*"r",\s*"(\d+)x(\d+)"\]/;
                 for (const line of (castBytes as unknown as string).split("\n")) {
                     const m = resizeRe.exec(line);

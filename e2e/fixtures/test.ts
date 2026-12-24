@@ -90,6 +90,11 @@ function isStopQuestion(m: Capture): boolean {
     return /status of 409/.test(m.text) && /\/containers\/[0-9a-f]+\/stop$/.test(m.location ?? "");
 }
 
+// Whether the recording has a link to its bucket; there is none on local disk.
+function isRecordingOnDisk(m: Capture): boolean {
+    return /status of 404/.test(m.text) && /\/recordings\/[^/]+\/download_url$/.test(m.location ?? "");
+}
+
 // Where an upload is, asked before the agent is back.
 function isUploadWaiting(m: Capture): boolean {
     return /status of 404/.test(m.text) && /\/fs\/uploads\/[^/]+$/.test(m.location ?? "");
@@ -110,7 +115,7 @@ function isEndedAgent(m: Capture): boolean {
 }
 
 function isIgnored(m: Capture): boolean {
-    return isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isRecordingOnDisk(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

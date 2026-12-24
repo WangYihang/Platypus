@@ -21114,7 +21114,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "An asciinema v2 file. Takes a Range header. Needs recordings:read.",
+                "description": "An asciinema v2 file with what the terminal showed. What was typed is not in it:\nsee cast_with_input. Always the whole file, a Range header changes nothing.\nNeeds recordings:read.",
                 "produces": [
                     "application/x-asciicast",
                     "application/json"
@@ -21147,6 +21147,79 @@
                             "type": "file"
                         }
                     },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/cast_with_input": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The complete asciinema v2 file, with input events (\"i\"). They can hold passwords\nthat the terminal did not show. Takes a Range header. Each call is in the activity\nlog. Needs recordings:read and recordings:read-input.",
+                "produces": [
+                    "application/x-asciicast",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Download a recording with what was typed",
+                "operationId": "open_recording_cast_with_input",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
                     "206": {
                         "description": "the range",
                         "schema": {
@@ -21154,7 +21227,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing recordings:read",
+                        "description": "missing recordings:read or recordings:read-input",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -21199,7 +21272,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The link needs no token and expires. It exists only on servers that are\nset up for it (option objects-presign-ttl). Needs recordings:read.",
+                "description": "The link is to the complete file, with what was typed. It needs no token and\nexpires. It exists only on servers that are set up for it (option\nobjects-presign-ttl). Each link is in the activity log. Needs recordings:read and\nrecordings:read-input.",
                 "produces": [
                     "application/json"
                 ],
@@ -21232,7 +21305,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing recordings:read",
+                        "description": "missing recordings:read or recordings:read-input",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -21251,6 +21324,12 @@
                     },
                     "410": {
                         "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

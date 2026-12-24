@@ -20,6 +20,7 @@
     },
     "userOnHost": "{{user}} 在 <host>{{host}}</host>",
     "downloadCast": "下载 .cast",
+    "downloadWithInput": "下载（含输入内容）",
     "summary": "摘要",
     "terminal": "终端大小",
     "column": {

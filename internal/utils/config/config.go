@@ -195,7 +195,7 @@ type Options struct {
 
 	ObjectsS3SecretAccessKeyFile string `name:"objects-s3-secret-access-key-file" env:"PLATYPUS_OBJECTS_S3_SECRET_ACCESS_KEY_FILE" placeholder:"PATH" help:"Read --objects-s3-secret-access-key from this file (trailing newline trimmed). Mutually exclusive with --objects-s3-secret-access-key."`
 
-	ObjectsPresignTTL time.Duration `name:"objects-presign-ttl" env:"PLATYPUS_OBJECTS_PRESIGN_TTL" default:"0s" placeholder:"DURATION" help:"With --objects-backend s3, the Download button of a recording fetches it from a presigned bucket URL valid this long (GET /api/v1/projects/:pid/recordings/:id/download_url), so the bytes do not pass through the server. The browser must be able to reach the bucket endpoint. 0 (the default) streams every download through the server. At most 168h."`
+	ObjectsPresignTTL time.Duration `name:"objects-presign-ttl" env:"PLATYPUS_OBJECTS_PRESIGN_TTL" default:"0s" placeholder:"DURATION" help:"With --objects-backend s3, the download of a recording with input fetches it from a presigned bucket URL valid this long (GET /api/v1/projects/:pid/recordings/:id/download_url), so the bytes do not pass through the server. The browser must be able to reach the bucket endpoint. Downloads without input, and with 0 (the default) all, pass through the server. At most 168h."`
 
 	// --- Multiple replicas ----------------------------------------------
 

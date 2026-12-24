@@ -47,7 +47,7 @@
         "description": "Its shell ends, and with it what runs in it. To keep it running, collapse the dock instead.",
         "confirm": "Close terminal"
     },
-    "recorded": "This session is recorded",
+    "recorded": "This session is recorded, with all you type",
     "notRecorded": "This session is not recorded",
     "transfer": {
         "title": "File transfer",
