@@ -42,11 +42,13 @@ type tunnelFixture struct {
 	drain *drain.State
 	// address is what the agent says it dialed for a target.
 	address func(target string) string
+	// patience is how long a tunnel may stay open before that is a failure.
+	patience time.Duration
 }
 
 func newTunnelFixture(t *testing.T, db *storage.DB) *tunnelFixture {
 	t.Helper()
-	f := &tunnelFixture{fixture: newFixtureOn(t, db), links: core.NewAgentLinkService(), reg: settings.New(db, nil), drain: drain.New()}
+	f := &tunnelFixture{fixture: newFixtureOn(t, db), links: core.NewAgentLinkService(), reg: settings.New(db, nil), drain: drain.New(), patience: time.Minute}
 	f.address = func(target string) string {
 		if strings.Contains(target, ".internal") {
 			return "192.0.2.1:80"
@@ -141,7 +143,13 @@ func (f *tunnelFixture) open(t *testing.T, caller string) *openTunnel {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Closing it ends whatever still waits for the tunnel or a connection in it.
+	watchdog := time.AfterFunc(f.patience, func() {
+		t.Errorf("the tunnel %s of %s is still open after %s", tn.row.ID, caller, f.patience)
+		_ = o.sess.Close()
+	})
 	t.Cleanup(func() {
+		watchdog.Stop()
 		_ = o.sess.Close()
 		<-done // it still writes to the database, which is closed next
 	})
@@ -475,7 +483,9 @@ func onFakeClock(t *testing.T, test func(t *testing.T, f *tunnelFixture)) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = db.Close() })
-		test(t, newTunnelFixture(t, db))
+		f := newTunnelFixture(t, db)
+		f.patience = 72 * time.Hour
+		test(t, f)
 	})
 }
 
@@ -601,6 +611,9 @@ func TestTunnel_TimeLimits(t *testing.T) {
 func TestTunnel_FollowsChanges(t *testing.T) {
 	f := newTunnelFixture(t, storagetest.OpenDB(t))
 	first, second := f.open(t, "operator"), f.open(t, "operator")
+	if first.row.CreatedAtMs == second.row.CreatedAtMs && second.row.ID < first.row.ID {
+		first, second = second, first // opened in the same millisecond: the ids decide
+	}
 	kept, gone := first.mustDial(t, "10.0.0.1"), first.mustDial(t, "db.internal") // by its name only
 	f.set(t, settings.KeyTunnelsMaxPerUser, 1)
 	f.policy(t, true, "10.0.0.0/8:80")
