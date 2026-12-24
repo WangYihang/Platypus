@@ -83,7 +83,7 @@ container, a debug container for images without a shell, MCP tools.
 
 A server and an agent as root with Docker 29.10 and Podman 4.9, with Debian and Alpine in the
 containers, and an agent of an ordinary user with rootless Podman 4.9: size and resizing, Ctrl-P, exit
-code, an image without a shell, a container that is stopped, paused or unknown. With jobs running,
-one of them with `nohup`: the client, the agent and the server killed, and the agent stopped; only that
-one was left. Closing 120 terminals, 24 at a time: the same. `sz` and `rz` with 5 MB each.
-Not tried: Podman 5.
+code, an image without a shell, a container that is stopped, paused or unknown. With jobs running:
+the client, the agent and the server killed, and the agent stopped; nothing was left. With a `nohup`
+job as well: the agent killed, and 120 terminals closed, 24 at a time; only that job was left.
+`sz` and `rz` with 5 MB each. Not tried: Podman 5.
