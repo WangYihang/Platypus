@@ -74,12 +74,15 @@ It needs v2.1.0 or later as the version that runs, and access to GitHub, or
 
 ### When an upgrade fails
 
-The script says which version runs in the end. In three cases it stops and leaves the rest
+The script says which version runs in the end. In four cases it stops and leaves the rest
 to you:
 
 - **The new version still runs but is not ready after 30 minutes.** It may be at a
   [long migration](#migrations-that-take-long), so it is not stopped. Follow its log:
   `docker compose logs -f platypus-server` or `journalctl -fu platypus-server`.
+- **The script was interrupted**, by Ctrl-C or a lost SSH connection. `docker compose ps` or
+  `systemctl status platypus-server` says whether a server runs. If not, put the old
+  version back as below. Over SSH, start the script in `tmux` or `screen`.
 - **Neither version starts.** The log says why. With PostgreSQL restore your
   dump into an empty database and start the old version.
 - **The restore fails**, for example because the disk is full. The backup is still there:
