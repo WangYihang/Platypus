@@ -1637,38 +1637,40 @@ type Code string
 
 // The values of Code. A newer server may send others.
 const (
-	CodeInternal                 Code = "internal"                    // The server failed. Its log says why.
-	CodeInvalidArgument          Code = "invalid_argument"            // The request is malformed or a value is not allowed.
-	CodeUnauthenticated          Code = "unauthenticated"             // No valid session or access token.
-	CodeForbidden                Code = "forbidden"                   // The role or the token does not allow this.
-	CodeNotFound                 Code = "not_found"                   // It does not exist, or the caller may not know that it does.
-	CodeOffline                  Code = "offline"                     // The host's agent is not connected.
-	CodeCanceled                 Code = "canceled"                    // Somebody canceled the transfer.
-	CodeRequestTimeout           Code = "request_timeout"             // The request body did not arrive in time.
-	CodeConflict                 Code = "conflict"                    // The current state does not allow this.
-	CodeGone                     Code = "gone"                        // It existed and was removed for good.
-	CodeTooLarge                 Code = "too_large"                   // The request is larger than the server accepts.
-	CodeRangeNotSatisfiable      Code = "range_not_satisfiable"       // The requested byte range is outside the file.
-	CodeRateLimited              Code = "rate_limited"                // Too many requests.
-	CodeUnsupported              Code = "unsupported"                 // The agent is too old for this, or its system cannot do it.
-	CodeUpstream                 Code = "upstream"                    // The agent or another service failed or reported an error.
-	CodeUnavailable              Code = "unavailable"                 // The server is too busy or is stopping.
-	CodeNotConfigured            Code = "not_configured"              // The server is not set up for this.
-	CodeTimeout                  Code = "timeout"                     // No answer in time.
-	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
-	CodeChangedMeanwhile         Code = "changed_meanwhile"           // Somebody saved it after it was read (If-Match).
-	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
-	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
-	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
-	CodeUnsupportedPlugin        Code = "unsupported_plugin"          // No agent can run this plugin (missing).
-	CodePublisherNotTrusted      Code = "publisher_not_trusted"       // The server does not trust the plugin's publisher (key_id).
-	CodePublisherKeyConflict     Code = "publisher_key_conflict"      // The server knows this key id with another key (key_id).
-	CodeScopeChangeNeedsApproval Code = "scope_change_needs_approval" // The plugin asks for more than before (scope_change).
-	CodeBuildChanged             Code = "build_changed"               // The marketplace now gives other files than those approved (build_sha256).
-	CodeManifestNotSigned        Code = "manifest_not_signed"         // The plugin's signature does not cover plugin.yaml.
-	CodePluginNotInstalled       Code = "plugin_not_installed"        // The host lacks the plugin that does this (plugin_id).
-	CodeUploadPosition           Code = "upload_position"             // The upload is at another place (upload).
-	CodeNoSpace                  Code = "no_space"                    // The host's disk has no room for it.
+	CodeInternal                  Code = "internal"                     // The server failed. Its log says why.
+	CodeInvalidArgument           Code = "invalid_argument"             // The request is malformed or a value is not allowed.
+	CodeUnauthenticated           Code = "unauthenticated"              // No valid session or access token.
+	CodeForbidden                 Code = "forbidden"                    // The role or the token does not allow this.
+	CodeNotFound                  Code = "not_found"                    // It does not exist, or the caller may not know that it does.
+	CodeOffline                   Code = "offline"                      // The host's agent is not connected.
+	CodeCanceled                  Code = "canceled"                     // Somebody canceled the transfer.
+	CodeRequestTimeout            Code = "request_timeout"              // The request body did not arrive in time.
+	CodeConflict                  Code = "conflict"                     // The current state does not allow this.
+	CodeGone                      Code = "gone"                         // It existed and was removed for good.
+	CodeTooLarge                  Code = "too_large"                    // The request is larger than the server accepts.
+	CodeRangeNotSatisfiable       Code = "range_not_satisfiable"        // The requested byte range is outside the file.
+	CodeRateLimited               Code = "rate_limited"                 // Too many requests.
+	CodeUnsupported               Code = "unsupported"                  // The agent is too old for this, or its system cannot do it.
+	CodeUpstream                  Code = "upstream"                     // The agent or another service failed or reported an error.
+	CodeUnavailable               Code = "unavailable"                  // The server is too busy or is stopping.
+	CodeNotConfigured             Code = "not_configured"               // The server is not set up for this.
+	CodeTimeout                   Code = "timeout"                      // No answer in time.
+	CodeSessionRequired           Code = "session_required"             // An access token cannot do this. Sign in with a password.
+	CodeChangedMeanwhile          Code = "changed_meanwhile"            // Somebody saved it after it was read (If-Match).
+	CodeAlreadyExists             Code = "already_exists"               // The name is taken.
+	CodeAlreadyRunning            Code = "already_running"              // Such a job is running already (active_job_id).
+	CodeNeedsAgentUpgrade         Code = "needs_agent_upgrade"          // The agent is too old for this plugin or job (missing).
+	CodeUnsupportedPlugin         Code = "unsupported_plugin"           // No agent can run this plugin (missing).
+	CodePublisherNotTrusted       Code = "publisher_not_trusted"        // The server does not trust the plugin's publisher (key_id).
+	CodePublisherKeyConflict      Code = "publisher_key_conflict"       // The server knows this key id with another key (key_id).
+	CodeScopeChangeNeedsApproval  Code = "scope_change_needs_approval"  // The plugin asks for more than before (scope_change).
+	CodeBuildChanged              Code = "build_changed"                // The marketplace now gives other files than those approved (build_sha256).
+	CodeManifestNotSigned         Code = "manifest_not_signed"          // The plugin's signature does not cover plugin.yaml.
+	CodePluginNotInstalled        Code = "plugin_not_installed"         // The host lacks the plugin that does this (plugin_id).
+	CodeUploadPosition            Code = "upload_position"              // The upload is at another place (upload).
+	CodeNoSpace                   Code = "no_space"                     // The host's disk has no room for it.
+	CodeSecondFactorRequired      Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
+	CodeSecondFactorSetupRequired Code = "second_factor_setup_required" // The user must set up a second factor before anything else.
 )
 
 type CommandHistoryResult struct {
@@ -4192,16 +4194,26 @@ type ListenerOwner struct {
 }
 
 type LoginRequest struct {
-	Password string `json:"password"`
-	Username string `json:"username"`
+	// Code is of the second factor, if the user has one: the six digits of the
+	// app, or a recovery code.
+	Code     *string `json:"code,omitzero"`
+	Password string  `json:"password"`
+	Username string  `json:"username"`
 }
 
 type LoginResponse struct {
-	ExpiresAt     string    `json:"expires_at"`
-	IdleExpiresAt string    `json:"idle_expires_at"`
-	SessionToken  string    `json:"session_token"`
-	TokenID       string    `json:"token_id"`
-	User          *UserBody `json:"user,omitzero"`
+	ExpiresAt     string `json:"expires_at"`
+	IdleExpiresAt string `json:"idle_expires_at"`
+	// MustSetUpSecondFactor: this session can only set up a second factor and
+	// sign out.
+	MustSetUpSecondFactor bool `json:"must_set_up_second_factor,omitzero"`
+	// RecoveryCodesLeft is set after signing in with a recovery code.
+	RecoveryCodesLeft int64     `json:"recovery_codes_left,omitzero"`
+	SessionToken      string    `json:"session_token"`
+	TokenID           string    `json:"token_id"`
+	User              *UserBody `json:"user,omitzero"`
+	// WrongCodes were given since the last sign-in with a right one.
+	WrongCodes int64 `json:"wrong_codes,omitzero"`
 }
 
 type MachineAddress struct {
@@ -4418,6 +4430,12 @@ type NetworksecuritySetting struct {
 	Name  string `json:"name"`
 	Path  string `json:"path"`
 	Value string `json:"value"`
+}
+
+type NewSecondFactor struct {
+	Secret string `json:"secret"`
+	// URI is what the QR code holds.
+	Uri string `json:"uri"`
 }
 
 type NewSecretRequest struct {
@@ -5112,6 +5130,10 @@ type RecordingView struct {
 	Username string `json:"username,omitzero"`
 }
 
+type RecoveryCodes struct {
+	RecoveryCodes []string `json:"recovery_codes"`
+}
+
 type Redaction string
 
 // The values of Redaction. A newer server may send others.
@@ -5729,6 +5751,49 @@ type ScopeChangeJSON struct {
 	Version     string      `json:"version"`
 }
 
+type SecondFactorCodeRequest struct {
+	// Code of the app, or a recovery code.
+	Code string `json:"code"`
+}
+
+type SecondFactorCount struct {
+	Users int64 `json:"users"`
+	// Without have no second factor.
+	Without int64 `json:"without"`
+}
+
+type SecondFactorCoverage struct {
+	Administrators SecondFactorCount `json:"administrators"`
+	Everybody      SecondFactorCount `json:"everybody"`
+}
+
+type SecondFactorJSON struct {
+	// ClockDifferenceSeconds is how far the phone is ahead, if the first code
+	// of a new app tells.
+	ClockDifferenceSeconds int64 `json:"clock_difference_seconds,omitzero"`
+	// Code says it for programs, and is stable.
+	Code Code `json:"code"`
+	// Error says what went wrong, for people. It may change.
+	Error string `json:"error"`
+	// Methods are the ways the user has: totp, recovery_code.
+	Methods []string `json:"methods"`
+	// Reason is missing, wrong, used (wait for the next code), locked
+	// (Retry-After) or new_code_wrong (the first code of a new app).
+	// One of: missing, wrong, used, locked, new_code_wrong
+	Reason string `json:"reason"`
+	// ServerTime is to compare the clock of the phone with.
+	ServerTime string `json:"server_time"`
+}
+
+type SecondFactorStatus struct {
+	// CreatedAt is when it was set up.
+	CreatedAt         string `json:"created_at,omitzero"`
+	Enabled           bool   `json:"enabled"`
+	RecoveryCodesLeft int64  `json:"recovery_codes_left"`
+	// Required: the server asks for one, so it cannot be turned off.
+	Required bool `json:"required"`
+}
+
 type Sentence struct {
 	Code   string            `json:"code"`
 	Values map[string]string `json:"values,omitzero"`
@@ -5882,6 +5947,16 @@ type SetInventoryPolicyRequest struct {
 	RedactPatterns []string `json:"redact_patterns,omitzero"`
 }
 
+type SetSecondFactorRequest struct {
+	// Code is what the new app shows.
+	Code string `json:"code"`
+	// CurrentCode, of the old app or a recovery code, is needed for another app.
+	CurrentCode *string `json:"current_code,omitzero"`
+	// Password is needed for the first app.
+	Password *string `json:"password,omitzero"`
+	Secret   string  `json:"secret"`
+}
+
 type SettingDescriptor struct {
 	DB          json.RawMessage `json:"db,omitzero"`
 	Default     json.RawMessage `json:"default"`
@@ -5889,11 +5964,13 @@ type SettingDescriptor struct {
 	Effective   json.RawMessage `json:"effective"`
 	Key         string          `json:"key"`
 	Label       string          `json:"label"`
-	Section     string          `json:"section"`
+	// Options are the values of a choice.
+	Options []string `json:"options,omitzero"`
+	Section string   `json:"section"`
 	// "db" | "yaml" | "default"
 	// One of: default, yaml, db
 	Source string `json:"source"`
-	// One of: duration_seconds, bool, string, int, string_list
+	// One of: duration_seconds, bool, string, int, string_list, choice
 	Type string          `json:"type"`
 	Yaml json.RawMessage `json:"yaml,omitzero"`
 }
@@ -6625,7 +6702,9 @@ type UserListing struct {
 	// Those the caller can see.
 	Projects []UserProject `json:"projects"`
 	Role     string        `json:"role"`
-	Username string        `json:"username"`
+	// SecondFactor says whether signing in takes a code too.
+	SecondFactor bool   `json:"second_factor"`
+	Username     string `json:"username"`
 }
 
 type UserProject struct {

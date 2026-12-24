@@ -1480,6 +1480,13 @@ func (c *Client) GetRole(ctx context.Context, slug string) (*RoleDetail, error) 
 	return call[RoleDetail](ctx, c, request{method: "GET", path: "/api/v1/admin/roles/" + url.PathEscape(slug)})
 }
 
+// GetSecondFactor: Get your second factor
+// Whether it is on, since when, how many recovery codes are left, and whether
+// the server requires it. Needs a browser session, not a token.
+func (c *Client) GetSecondFactor(ctx context.Context) (*SecondFactorStatus, error) {
+	return call[SecondFactorStatus](ctx, c, request{method: "GET", path: "/api/v1/account/second-factor"})
+}
+
 // GetSecurityScanQuery is what GetSecurityScan can be asked for.
 type GetSecurityScanQuery struct {
 	// ID of a scan of this host
@@ -3147,7 +3154,8 @@ func (c *Client) ListWatchedFiles(ctx context.Context, pid string, hid string, q
 
 // Login: Sign in with a password
 // Answers a session token for a person. Programs use a personal access token
-// instead.
+// instead. For a user with a second factor, the right password without
+// a right code answers second_factor_required: send all three again.
 func (c *Client) Login(ctx context.Context, body *LoginRequest) (*LoginResponse, error) {
 	return call[LoginResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/login", body: body})
 }
@@ -3183,6 +3191,20 @@ func (c *Client) MarketplaceVersions(ctx context.Context, id string) (*Marketpla
 // would have without this; one from before that ends now. Needs a signed-in session.
 func (c *Client) NewPATSecret(ctx context.Context, tid string, body *NewSecretRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/secret", body: body})
+}
+
+// NewRecoveryCodes: Make new recovery codes
+// The old ones stop working. Answers the new ones, only once. Needs a browser
+// session, not a token.
+func (c *Client) NewRecoveryCodes(ctx context.Context, body *SecondFactorCodeRequest) (*RecoveryCodes, error) {
+	return call[RecoveryCodes](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/recovery-codes", body: body})
+}
+
+// NewSecondFactor: Make a secret for an authenticator app
+// Stores nothing: send the secret back with a code of the app to turn the
+// second factor on. Needs a browser session, not a token.
+func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) {
+	return call[NewSecondFactor](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/new"})
 }
 
 // OpenRecordingCast: Download a recording
@@ -3431,6 +3453,14 @@ func (c *Client) RemoveProjectMember(ctx context.Context, pid string, uid string
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/members/" + url.PathEscape(uid)})
 }
 
+// RemoveSecondFactor: Remove the second factor of a user
+// For somebody who lost the phone. Signs them out everywhere; tokens stay. The
+// caller must hold every permission that the user has. Needs admin:users and a
+// signed-in session.
+func (c *Client) RemoveSecondFactor(ctx context.Context, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id) + "/second-factor"})
+}
+
 // ReplaceHostAnswer is the answer of ReplaceHost.
 type ReplaceHostAnswer struct {
 	Host          *HostResponse `json:"host,omitzero"`
@@ -3468,7 +3498,7 @@ func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQue
 
 // ResetSetting: Reset a server setting
 // The value of the configuration file or the default applies again. Needs
-// admin:settings.
+// admin:settings, and for auth.require_second_factor a signed-in session.
 func (c *Client) ResetSetting(ctx context.Context, key string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/admin/settings/" + url.PathEscape(key)})
 }
@@ -3701,6 +3731,13 @@ func (c *Client) SearchSSHKeys(ctx context.Context, pid string, q *SearchSSHKeys
 	return call[SSHKeySearchResult](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/ssh-keys/search", query: query(q)})
 }
 
+// SecondFactorCoverage: Count the users without a second factor
+// Of all users and of the administrators, as auth.require_second_factor means
+// them. Needs admin:settings.
+func (c *Client) SecondFactorCoverage(ctx context.Context) (*SecondFactorCoverage, error) {
+	return call[SecondFactorCoverage](ctx, c, request{method: "GET", path: "/api/v1/admin/second-factor"})
+}
+
 // SecurityScan: Scan a host for security problems
 // Runs the checks now, saves the result and answers it. Naming checks or
 // categories runs only those and keeps what the others found last. Needs
@@ -3737,13 +3774,20 @@ func (c *Client) SetInventoryPolicy(ctx context.Context, pid string, body *SetIn
 	return call[InventoryPolicyView](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/policy", body: body})
 }
 
+// SetSecondFactor: Turn your second factor on, or change the app
+// Signs out all other sessions of the caller; tokens stay. Answers new recovery
+// codes, only once. Needs a browser session, not a token.
+func (c *Client) SetSecondFactor(ctx context.Context, body *SetSecondFactorRequest) (*RecoveryCodes, error) {
+	return call[RecoveryCodes](ctx, c, request{method: "PUT", path: "/api/v1/account/second-factor", body: body})
+}
+
 // SetSettingBody is what SetSetting sends.
 type SetSettingBody struct {
 	Value any `json:"value,omitzero"`
 }
 
 // SetSetting: Change a server setting
-// Needs admin:settings.
+// Needs admin:settings, and for auth.require_second_factor a signed-in session.
 func (c *Client) SetSetting(ctx context.Context, key string, body *SetSettingBody) error {
 	return c.none(ctx, request{method: "PUT", path: "/api/v1/admin/settings/" + url.PathEscape(key), body: body})
 }
@@ -3810,6 +3854,12 @@ func (c *Client) Topology(ctx context.Context, pid string) (*TopologySnapshot, e
 // Needs admin:settings; recorded as plugin.publisher.trust.
 func (c *Client) TrustPluginPublisher(ctx context.Context, keyID string, body *TrustPublisherRequest) (*PluginPublisherView, error) {
 	return call[PluginPublisherView](ctx, c, request{method: "PUT", path: "/api/v1/plugins/publishers/" + url.PathEscape(keyID), body: body})
+}
+
+// TurnOffSecondFactor: Turn your second factor off
+// Refused while the server requires one. Needs a browser session, not a token.
+func (c *Client) TurnOffSecondFactor(ctx context.Context, body *SecondFactorCodeRequest) error {
+	return c.none(ctx, request{method: "POST", path: "/api/v1/account/second-factor/remove", body: body})
 }
 
 // UnexpectProblemQuery is what UnexpectProblem can be asked for.

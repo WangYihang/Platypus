@@ -251,10 +251,9 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			refuseToken(c, reason)
 			return
 		}
-		if p != nil {
-			SetPrincipal(c, p)
+		if p == nil || admit(c, p) {
+			c.Next()
 		}
-		c.Next()
 	}
 }
 

@@ -221,6 +221,7 @@ test("the pages of the server and of the user", async ({ page }) => {
         "/admin/plugin-publishers",
         "/admin/server",
         "/account",
+        "/account/sign-in",
         "/account/tokens",
         "/account/tokens/new",
         "/account/ai-agents",

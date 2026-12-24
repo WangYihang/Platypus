@@ -22,8 +22,9 @@ role's permissions under *Admin → Access control*.
   be deleted, and their role cannot lose that permission.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
-  account: password, sessions, tokens, role. That needs a browser session
-  (403, `session_required`). It can only end itself.
+  account (password, sessions, tokens, role), a second factor, or who must
+  have one. That needs a browser session (403, `session_required`). It can
+  only end itself.
 - A refused call answers 403 and names the missing permission
   (`{"error": "...", "code": "forbidden", "permission": "hosts:annotate"}`),
   unless the caller is not in the project at all.

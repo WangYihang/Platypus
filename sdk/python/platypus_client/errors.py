@@ -84,6 +84,8 @@ class Unavailable(ApiError): code = "unavailable"
 class NotConfigured(ApiError): code = "not_configured"
 class Timeout(ApiError): code = "timeout"
 class NoSpace(ApiError): code = "no_space"
+class SecondFactorRequired(ApiError): code = "second_factor_required"
+class SecondFactorSetupRequired(ApiError): code = "second_factor_setup_required"
 
 
 class Forbidden(ApiError):

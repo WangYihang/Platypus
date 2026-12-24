@@ -17,12 +17,19 @@ func RegisterV1AuthRoutes(engine *gin.Engine, auth *AuthHandler, users *UsersHan
 
 	authed := engine.Group("/api/v1/auth")
 	authed.Use(rbac.RequireAuth())
-	authed.POST("/logout", auth.Logout)
+	engine.POST("/api/v1/auth/logout", rbac.RequireAuthToSetUp(), auth.Logout)
 	authed.PATCH("/password", auth.ChangePassword)
 	authed.GET("/sessions", auth.ListSessions)
 	authed.DELETE("/sessions/:sid", auth.RevokeSession)
 
 	engine.POST("/api/v1/account/cli-codes", rbac.RequireAuth(), auth.IssueCLICode)
+	account := engine.Group("/api/v1/account/second-factor")
+	account.Use(rbac.RequireAuthToSetUp())
+	account.GET("", auth.GetSecondFactor)
+	account.PUT("", auth.SetSecondFactor)
+	account.POST("/new", auth.NewSecondFactor)
+	account.POST("/recovery-codes", auth.NewRecoveryCodes)
+	account.POST("/remove", auth.TurnOffSecondFactor)
 
 	RegisterV1UsersRoutes(engine, users, rbac)
 }

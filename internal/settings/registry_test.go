@@ -170,6 +170,9 @@ func TestRegistry_DescribeAll(t *testing.T) {
 		if _, twice := byKey[d.Key]; twice {
 			t.Errorf("%s is described twice", d.Key)
 		}
+		if (d.Type == "choice") != (len(d.Options) > 0) {
+			t.Errorf("%s of type %s has the options %v", d.Key, d.Type, d.Options)
+		}
 		if d.Type == "" || d.Section == "" || d.Label == "" || d.Description == "" || d.DefaultValue == nil {
 			t.Errorf("%s is not described in full: %+v", d.Key, d)
 		}

@@ -154,6 +154,12 @@ const (
 	// browser session: whoever finds a token must not be able to make
 	// another one, or to lock its owner out.
 	ChangeAccount Action = "account:change"
+	// ManageSecondFactor reads and changes the caller's own second factor.
+	// It takes a browser session, as ChangeAccount does. It and SignOut are
+	// all that a principal with MustSetUp may do.
+	ManageSecondFactor Action = "account:second_factor"
+	// SignOut ends the session or token that the call came with.
+	SignOut Action = "account:sign_out"
 	// HostsEnroll issues, lists and revokes a project's enrollment
 	// tokens and install links, and manages its enrollment presets.
 	HostsEnroll Action = "hosts:enroll"
@@ -220,6 +226,9 @@ type Principal struct {
 	// permission, the owner's global role).
 	Scopes    []string
 	ScopeMode ScopeMode
+	// MustSetUp marks a browser session of somebody who must have a second
+	// factor and has none: it may set one up and sign out, nothing else.
+	MustSetUp bool
 	// EnforceScopes limits the principal to Scopes for this call. Set
 	// with BindScopes from the token's ScopeMode and the surface the
 	// call came through; never set it by hand.
@@ -362,6 +371,9 @@ type Resource struct {
 	// Account is the user whose account a Server action changes. A token
 	// may not change its owner's this way either (ChangeAccount).
 	Account string
+	// Session marks a Server action that a token may not do, whatever its
+	// scopes: whoever finds one could else take away second factors.
+	Session bool
 	// Path is the file path the action reads, checked against a
 	// grant bound to one path.
 	Path string
@@ -391,9 +403,11 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
-	// ErrSessionRequired is the ErrForbidden of a token that would change
-	// its owner's account.
+	// ErrSessionRequired is the ErrForbidden of a token for what takes a
+	// browser session.
 	ErrSessionRequired = fmt.Errorf("%w: needs a browser session", ErrForbidden)
+	// ErrMustSetUp is an ErrForbidden for a principal with MustSetUp.
+	ErrMustSetUp = fmt.Errorf("%w: a second factor is required", ErrForbidden)
 )
 
 func denyAccount() error {
@@ -498,7 +512,7 @@ func (a *Authorizer) decide(ctx context.Context, p *Principal, action Action, re
 	if err := ownsPersonal(p, res); err != nil {
 		return err
 	}
-	if action == Authenticated || action == ChangeAccount {
+	if ownAction(action) {
 		return nil
 	}
 	return a.userAllows(ctx, p, action, res)
@@ -519,6 +533,9 @@ func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action
 		}
 		if p.Token && res.Account == p.UserID {
 			return denyAccount()
+		}
+		if p.Token && res.Session {
+			return denySecondFactor()
 		}
 		return a.holdsServerGrants(ctx, p, res)
 	}
@@ -733,8 +750,11 @@ func CheckScope(p *Principal, action Action) error {
 	if p.Token && p.Limits == nil {
 		return deny(ErrForbidden, "the limits of the token are not known")
 	}
-	if action == ChangeAccount && p.Token {
-		return denyAccount()
+	if err := mustSetUp(p, action); err != nil {
+		return err
+	}
+	if err := takesSession(p, action); err != nil {
+		return err
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -748,11 +768,49 @@ func CheckScope(p *Principal, action Action) error {
 	return nil
 }
 
+// takesSession refuses a token what only its signed-in owner may do.
+func takesSession(p *Principal, action Action) error {
+	if !p.Token && p.Grant == nil {
+		return nil
+	}
+	switch action {
+	case ChangeAccount:
+		return denyAccount()
+	case ManageSecondFactor:
+		return denySecondFactor()
+	}
+	return nil
+}
+
+func denySecondFactor() error {
+	return deny(ErrSessionRequired, "an access token cannot change second factors or who must have one: sign in to do this")
+}
+
+// MustSetUpText is what a principal with MustSetUp reads.
+const MustSetUpText = "this server requires a second factor: set one up on your account page first"
+
+// mustSetUp refuses everything but setting up and signing out to a principal
+// with MustSetUp.
+func mustSetUp(p *Principal, action Action) error {
+	if !p.MustSetUp || action == ManageSecondFactor || action == SignOut {
+		return nil
+	}
+	return deny(ErrMustSetUp, "%s", MustSetUpText)
+}
+
+// ownAction reports whether action needs no permission beyond being a
+// verified principal.
+func ownAction(action Action) bool {
+	switch action {
+	case Authenticated, ChangeAccount, ManageSecondFactor, SignOut:
+		return true
+	}
+	return false
+}
+
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
-func scoped(action Action) bool {
-	return action != Authenticated && action != Public && action != ChangeAccount
-}
+func scoped(action Action) bool { return action != Public && !ownAction(action) }
 
 // Can is Authorize as a yes/no answer for decisions that shape a
 // result rather than refuse it (e.g. whether inventory values are
@@ -874,6 +932,9 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	}
 	if p.Agent != nil {
 		return nil, nil
+	}
+	if err := mustSetUp(p, action); err != nil {
+		return nil, err
 	}
 	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil

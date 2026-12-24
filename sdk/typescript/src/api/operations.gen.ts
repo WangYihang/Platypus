@@ -1235,6 +1235,15 @@ export class Operations {
     }
 
     /**
+     * Get your second factor
+     * Whether it is on, since when, how many recovery codes are left, and whether
+     * the server requires it. Needs a browser session, not a token.
+     */
+    getSecondFactor(): Promise<t.SecondFactorStatus> {
+        return this.#http.json("GET", `/api/v1/account/second-factor`);
+    }
+
+    /**
      * Get a security scan of a host
      * The newest one unless scan_id names another. Needs hosts:read.
      */
@@ -2085,7 +2094,8 @@ export class Operations {
     /**
      * Sign in with a password
      * Answers a session token for a person. Programs use a personal access token
-     * instead.
+     * instead. For a user with a second factor, the right password without
+     * a right code answers second_factor_required: send all three again.
      */
     login(body: t.LoginRequest): Promise<t.LoginResponse> {
         return this.#http.json("POST", `/api/v1/auth/login`, { body });
@@ -2123,6 +2133,24 @@ export class Operations {
      */
     newPatSecret(tid: string, body?: t.NewSecretRequest): Promise<t.IssueAccountPATResponse> {
         return this.#http.json("POST", `/api/v1/account/pat/${encodeURIComponent(tid)}/secret`, { body });
+    }
+
+    /**
+     * Make new recovery codes
+     * The old ones stop working. Answers the new ones, only once. Needs a browser
+     * session, not a token.
+     */
+    newRecoveryCodes(body: t.SecondFactorCodeRequest): Promise<t.RecoveryCodes> {
+        return this.#http.json("POST", `/api/v1/account/second-factor/recovery-codes`, { body });
+    }
+
+    /**
+     * Make a secret for an authenticator app
+     * Stores nothing: send the secret back with a code of the app to turn the
+     * second factor on. Needs a browser session, not a token.
+     */
+    newSecondFactor(): Promise<t.NewSecondFactor> {
+        return this.#http.json("POST", `/api/v1/account/second-factor/new`);
     }
 
     /**
@@ -2399,6 +2427,16 @@ export class Operations {
     }
 
     /**
+     * Remove the second factor of a user
+     * For somebody who lost the phone. Signs them out everywhere; tokens stay. The
+     * caller must hold every permission that the user has. Needs admin:users and a
+     * signed-in session.
+     */
+    removeSecondFactor(id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/users/${encodeURIComponent(id)}/second-factor`);
+    }
+
+    /**
      * Let a new host take over an old one
      * For a host that is marked as conflicting with replace_host_id: its agent
      * takes over the id, name, tags and history of that host, the certificates
@@ -2424,7 +2462,7 @@ export class Operations {
     /**
      * Reset a server setting
      * The value of the configuration file or the default applies again. Needs
-     * admin:settings.
+     * admin:settings, and for auth.require_second_factor a signed-in session.
      */
     resetSetting(key: string): Promise<void> {
         return this.#http.none("DELETE", `/api/v1/admin/settings/${encodeURIComponent(key)}`);
@@ -2571,6 +2609,15 @@ export class Operations {
     }
 
     /**
+     * Count the users without a second factor
+     * Of all users and of the administrators, as auth.require_second_factor means
+     * them. Needs admin:settings.
+     */
+    secondFactorCoverage(): Promise<t.SecondFactorCoverage> {
+        return this.#http.json("GET", `/api/v1/admin/second-factor`);
+    }
+
+    /**
      * Scan a host for security problems
      * Runs the checks now, saves the result and answers it. Naming checks or
      * categories runs only those and keeps what the others found last. Needs
@@ -2617,8 +2664,17 @@ export class Operations {
     }
 
     /**
+     * Turn your second factor on, or change the app
+     * Signs out all other sessions of the caller; tokens stay. Answers new recovery
+     * codes, only once. Needs a browser session, not a token.
+     */
+    setSecondFactor(body: t.SetSecondFactorRequest): Promise<t.RecoveryCodes> {
+        return this.#http.json("PUT", `/api/v1/account/second-factor`, { body });
+    }
+
+    /**
      * Change a server setting
-     * Needs admin:settings.
+     * Needs admin:settings, and for auth.require_second_factor a signed-in session.
      */
     setSetting(key: string, body: { value?: unknown }): Promise<void> {
         return this.#http.none("PUT", `/api/v1/admin/settings/${encodeURIComponent(key)}`, { body });
@@ -2700,6 +2756,14 @@ export class Operations {
      */
     trustPluginPublisher(keyId: string, body: t.TrustPublisherRequest): Promise<t.PluginPublisherView> {
         return this.#http.json("PUT", `/api/v1/plugins/publishers/${encodeURIComponent(keyId)}`, { body });
+    }
+
+    /**
+     * Turn your second factor off
+     * Refused while the server requires one. Needs a browser session, not a token.
+     */
+    turnOffSecondFactor(body: t.SecondFactorCodeRequest): Promise<void> {
+        return this.#http.none("POST", `/api/v1/account/second-factor/remove`, { body });
     }
 
     /**

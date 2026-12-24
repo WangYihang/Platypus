@@ -226,14 +226,8 @@ func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleReques
 // applyRoleEdits applies the non-permission edits of req to role. A
 // builtin role keeps its name and slot affinity.
 func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
-	if req.Name != nil && strings.TrimSpace(*req.Name) != role.Name {
-		if role.IsBuiltin {
-			return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
-		}
-		role.Name = strings.TrimSpace(*req.Name)
-		if err := nameFits("name", role.Name); err != nil { // a longer one from before may stay
-			return err
-		}
+	if err := renameRole(role, req.Name); err != nil {
+		return err
 	}
 	if req.Description != nil {
 		role.Description = *req.Description
@@ -252,6 +246,18 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 		return Errorf(apierror.CodeInvalidArgument, "role must remain global or project")
 	}
 	return nil
+}
+
+// renameRole checks a name that changes; a longer one from before may stay.
+func renameRole(role *storage.Role, to *string) error {
+	if to == nil || strings.TrimSpace(*to) == role.Name {
+		return nil
+	}
+	if role.IsBuiltin {
+		return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
+	}
+	role.Name = strings.TrimSpace(*to)
+	return nameFits("name", role.Name)
 }
 
 func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleRequest) (*RoleRow, error) {

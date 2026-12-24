@@ -22,7 +22,9 @@ import (
 
 // authzPrincipal is the authz view of an authenticated principal.
 func authzPrincipal(p *Principal) authz.Principal {
-	out := authz.Principal{UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID}
+	out := authz.Principal{
+		UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID, MustSetUp: p.MustSetUp,
+	}
 	if p.Kind == PrincipalPATKind {
 		out.SetToken(p.TokenID, p.Scopes, p.ScopesEnforced, p.Projects)
 		out.Secret = p.Secret

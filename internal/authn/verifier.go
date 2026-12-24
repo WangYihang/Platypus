@@ -22,6 +22,9 @@ type TokenVerifier struct {
 	onInvalidate     []func(tokenID string)
 	onInvalidateUser []func(userID string)
 	onInvalidateRole []func(slug string)
+	// require says whom the server requires a second factor of; nil for
+	// nobody.
+	require func(context.Context) (string, error)
 }
 
 // NewTokenVerifier constructs a verifier sharing the storage handle
@@ -189,6 +192,9 @@ func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Veri
 	verified.Role, verified.Username = u.Role, u.Username
 	if kind == optoken.KindUserSession {
 		verified.Scopes = ceiling
+		if verified.MustSetUp, err = v.mustSetUp(ctx, u, ceiling); err != nil {
+			return false
+		}
 	}
 	return true
 }
@@ -203,6 +209,8 @@ func (v *TokenVerifier) refreshOwner(ctx context.Context, verified *optoken.Veri
 //	                      sessions when a password changes
 //	InvalidateUser(id)    password reset, role change, deleted user
 //	InvalidateRole(slug)  the permissions of a role
+//	InvalidateAllLocal()  whom the server requires a second factor of; each
+//	                      replica hears of the setting itself
 //
 // Each one also tells the listeners of OnInvalidate and OnInvalidateUser: the
 // /notify hub and the ticket store hold state by token or user too. Gates of a
@@ -322,6 +330,9 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	cur.Role, cur.Username = u.Role, u.Username
 	if pat == nil {
 		cur.Scopes = ceiling
+		if cur.MustSetUp, err = v.mustSetUp(ctx, u, ceiling); err != nil {
+			return nil, err
+		}
 	} else {
 		cur.Scopes, cur.ScopesEnforced, cur.Projects, cur.Addresses = pat.Scopes, pat.ScopesEnforced, pat.Projects, pat.Addresses
 	}

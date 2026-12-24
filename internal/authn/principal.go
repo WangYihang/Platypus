@@ -35,6 +35,9 @@ type Principal struct {
 	Projects storage.TokenProjects
 	// Addresses is where a token may be used from; empty for anywhere.
 	Addresses []string
+	// MustSetUp marks a session whose owner must have a second factor and
+	// has none (authz.Principal.MustSetUp).
+	MustSetUp bool
 	// ProjectID is empty for human users (their project access is
 	// computed via project_members) and for any future global
 	// scoped-token. A non-empty value would mean the token is
@@ -75,6 +78,7 @@ func PrincipalFromVerified(v *optoken.Verified) *Principal {
 		ScopesEnforced: v.ScopesEnforced,
 		Projects:       storage.TokenProjects{All: v.AllProjects, IDs: slices.Clone(v.ProjectIDs)},
 		Addresses:      slices.Clone(v.Addresses),
+		MustSetUp:      v.MustSetUp,
 	}
 	switch v.Kind {
 	case optoken.KindUserSession:

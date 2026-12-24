@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/website"
 )
@@ -16,8 +17,11 @@ import (
 // value, and whether that effective value came from the DB, YAML, or
 // hardcoded default.
 type SettingDescriptor struct {
-	Key          string `json:"key"`
-	Type         string `json:"type" enums:"duration_seconds,bool,string,int,string_list"`
+	Key  string `json:"key"`
+	Type string `json:"type" enums:"duration_seconds,bool,string,int,string_list,choice"`
+	// Options are the values of a choice.
+	Options []string `json:"options,omitempty"`
+
 	Section      string `json:"section"`
 	Label        string `json:"label"`
 	Description  string `json:"description"`
@@ -37,6 +41,7 @@ type descriptorMeta struct {
 	Section     string
 	Label       string
 	Description string
+	Options     []string // of a typeChoice
 }
 
 var allDescriptors = []descriptorMeta{
@@ -60,6 +65,14 @@ var allDescriptors = []descriptorMeta{
 		Section:     "auth",
 		Label:       "PAT default TTL",
 		Description: "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.",
+	},
+	{
+		Key:         KeyAuthRequireSecondFactor,
+		Type:        typeChoice,
+		Section:     "auth",
+		Label:       "Require a second factor",
+		Description: "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once.",
+		Options:     []string{secondfactor.RequireNobody, secondfactor.RequireAdministrators, secondfactor.RequireEverybody},
 	},
 	{
 		Key:         KeyDistributorChannel,
@@ -360,6 +373,7 @@ func (r *Registry) DescribeAll(ctx context.Context) ([]SettingDescriptor, error)
 			Type:        m.Type,
 			Section:     m.Section,
 			Label:       m.Label,
+			Options:     m.Options,
 			Description: m.Description,
 		}
 		d.DefaultValue = r.describeDefault(m)
@@ -446,6 +460,8 @@ func (r *Registry) describeDefault(m descriptorMeta) any {
 		return int64(DefaultRefreshTokenTTL.Seconds())
 	case KeyAuthPATDefaultTTL:
 		return int64(DefaultPATDefaultTTL.Seconds())
+	case KeyAuthRequireSecondFactor:
+		return secondfactor.RequireNobody
 	case KeyDistributorChannel:
 		return DefaultDistributorChannel
 	case KeyDistributorPresignedTTL:
@@ -485,7 +501,7 @@ func (r *Registry) describeDB(ctx context.Context, m descriptorMeta) any {
 		if json.Unmarshal([]byte(row.Value), &b) == nil {
 			return b
 		}
-	case typeString:
+	case typeString, typeChoice:
 		var s string
 		if json.Unmarshal([]byte(row.Value), &s) == nil {
 			return s
@@ -516,6 +532,10 @@ func (r *Registry) describeEffective(m descriptorMeta) any {
 		return int64(r.RefreshTokenTTL().Seconds())
 	case KeyAuthPATDefaultTTL:
 		return int64(r.PATDefaultTTL().Seconds())
+	case KeyAuthRequireSecondFactor:
+		if v, err := r.RequireSecondFactor(context.Background()); err == nil {
+			return v
+		}
 	case KeyDistributorChannel:
 		return r.DistributorChannel()
 	case KeyDistributorPresignedTTL:

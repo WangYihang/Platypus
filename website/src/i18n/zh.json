@@ -144,11 +144,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "5afc9045e814aaef",
+    "hash": "1af91a09339548b5",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
-    "hash": "3e03baa2c0de15e5",
+    "hash": "5e3dd340b31c87d6",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
@@ -164,11 +164,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "34cb1eb8e6c9c48e",
+    "hash": "5ac4412c13622d2b",
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
-    "hash": "9c3d8490eda2f8a4",
+    "hash": "9e21db2eb6f68792",
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
@@ -184,7 +184,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "265426c40f8ef783",
+    "hash": "159f941302745802",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -196,8 +196,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/changes.md": {
-    "hash": "8118c18c12f8c544",
-    "date": "2026-12-23"
+    "hash": "eec515ca64c63c43",
+    "date": "2026-12-24"
   },
   "docs/zh/inventory/environment.md": {
     "hash": "f04f210f3314f119",
@@ -236,7 +236,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "0a3d8a925a0c0894",
+    "hash": "e83fb56e8b4734e6",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
@@ -260,7 +260,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "ba694559354bf4c5",
+    "hash": "266cd1195cefe2a3",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {

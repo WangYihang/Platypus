@@ -15,6 +15,7 @@
     },
     "signedInAs": "Signed in as {{user}}",
     "identity": "Identity",
+    "signIn": "Sign-in",
     "tokens": {
         "title": "Tokens",
         "revoked": "Token revoked",
@@ -280,6 +281,69 @@
             "loopback": "This address works only on the computer the server runs on. To connect from another one, open this page under the address others use.",
             "http": "This address is not encrypted. The token and all that the agent reads can be read on the way.",
             "hosted": "Needs a server on the internet, on port 443 and with a trusted certificate: Anthropic's servers connect, not your computer."
+        }
+    },
+    "secondFactor": {
+        "title": "Second factor",
+        "what": "Signing in then takes a code from your phone as well as the password. Somebody who only knows the password cannot sign in.",
+        "setUp": "Set up",
+        "orRecoveryCode": "A recovery code works too.",
+        "setup": {
+            "password": "Enter your current password",
+            "passwordDone": "Password confirmed",
+            "passwordDoneNote": "You just signed in with it.",
+            "currentCode": "Enter a code of the old phone",
+            "add": "Add it to an authenticator app",
+            "apps": "For example Google Authenticator, Microsoft Authenticator, 1Password or Aegis.",
+            "firstCode": "Enter the 6 digits that the app shows",
+            "turnOn": "Turn on",
+            "turnOnNote": "Nothing is saved until the code is right. Turning it on signs you out on other devices; tokens stay.",
+            "change": "Change phone",
+            "changeNote": "The old phone works until the code of the new one is right. The change signs you out on other devices and makes new recovery codes; tokens stay."
+        },
+        "app": {
+            "open": "Open in an app on this phone",
+            "scan": "Scan the QR code with the app.",
+            "qrCode": "QR code for the authenticator app",
+            "typeKey": "Cannot scan it? Type this key into the app:",
+            "copyKey": "Copy key",
+            "otherPhone": "On another phone, scan the QR code:"
+        },
+        "phone": {
+            "title": "Authenticator app",
+            "note": "On since {{since}}. To change the phone, confirm with a code of the old one or a recovery code.",
+            "change": "Change phone"
+        },
+        "codes": {
+            "name": "Recovery codes",
+            "left_one": "{{count}} is left. New ones replace all old ones.",
+            "left_other": "{{count}} are left. New ones replace all old ones.",
+            "title": "Save your recovery codes",
+            "description": "If you lose your phone, sign in with one of these. Each works once.",
+            "where": "Keep them away from the phone, for example in a password manager or printed.",
+            "file": "Download as a file"
+        },
+        "newCodes": {
+            "title": "Make new recovery codes?",
+            "description": "The old ones stop working at once.",
+            "do": "Make new codes"
+        },
+        "tokens": {
+            "note": "Scripts and AI agents that use a token are never asked for a code. Look through your tokens.",
+            "show": "Show tokens"
+        },
+        "off": {
+            "name": "Turn off",
+            "note": "Signing in then takes only the password.",
+            "required": "This server requires a second factor, so you cannot turn it off.",
+            "title": "Turn off the second factor?",
+            "description": "Signing in then takes only the password. The recovery codes stop working.",
+            "do": "Turn off",
+            "done": "Second factor turned off"
+        },
+        "required": {
+            "title": "Set up a second factor first",
+            "why": "This server requires a second factor, and {{user}} has none yet. No other page opens before that."
         }
     }
 }

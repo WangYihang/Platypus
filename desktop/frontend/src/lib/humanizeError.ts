@@ -2,6 +2,7 @@
 // What it does not know keeps its own message, cleaned; never empty.
 
 import { ApiError, deniedPermission } from "./apiError";
+import { codeRefused, codeRefusedText } from "./codeRefused";
 import { t, translated } from "@/i18n";
 
 /** True if `e` looks like a fetch network failure (DNS, refused, offline). */
@@ -100,6 +101,7 @@ const BY_CODE: Record<string, (e: ApiError) => string> = {
 };
 
 function apiErrorText(e: ApiError): string {
+    if (codeRefused(e)) return codeRefusedText(e);
     const byCode = e.code ? BY_CODE[e.code] : undefined;
     if (byCode) return byCode(e);
     // In English the server's own text says more, such as which job it is.

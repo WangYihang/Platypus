@@ -59,10 +59,9 @@ func (a *Auth) socketPrincipal(c *gin.Context) (p *Principal, reason string) {
 }
 
 func wsAuthenticated(c *gin.Context, p *Principal) {
-	if p != nil {
-		SetPrincipal(c, p)
+	if p == nil || admit(c, p) {
+		c.Next()
 	}
-	c.Next()
 }
 
 const (

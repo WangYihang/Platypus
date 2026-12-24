@@ -21,6 +21,7 @@ const revokeAccountPAT = vi.fn().mockResolvedValue(undefined);
 vi.mock("../lib/api", () => ({
     listAccountPATs: (...args: unknown[]) => listAccountPATs(...args),
     revokeAccountPAT: (...args: unknown[]) => revokeAccountPAT(...args),
+    getSecondFactor: () => Promise.resolve({ enabled: false, recovery_codes_left: 0, required: false }),
 }));
 
 // Only for the AI agents tab.
@@ -47,11 +48,11 @@ describe("<Account>", () => {
         expect(screen.getByText(/^Account$/)).toBeInTheDocument();
     });
 
-    it("renders the tabs container with Identity / Password / Tokens", () => {
+    it("renders the tabs container with Identity / Sign-in / Tokens", () => {
         renderInRouter(<Account />);
         expect(screen.getByTestId("account-tabs")).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: /identity/i })).toBeInTheDocument();
-        expect(screen.getByRole("tab", { name: /password/i })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: /sign-in/i })).toBeInTheDocument();
         expect(screen.getByRole("tab", { name: /tokens/i })).toBeInTheDocument();
     });
 
@@ -64,10 +65,10 @@ describe("<Account>", () => {
         expect(screen.getByText("ada")).toBeInTheDocument();
     });
 
-    it("switching to Password tab reveals the change-password form", async () => {
+    it("switching to the Sign-in tab reveals the change-password form", async () => {
         const user = userEvent.setup();
         renderInRouter(<Account />);
-        await user.click(screen.getByRole("tab", { name: /password/i }));
+        await user.click(screen.getByRole("tab", { name: /sign-in/i }));
         expect(screen.getByLabelText(/current password/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/^new password$/i)).toBeInTheDocument();
         expect(screen.getByLabelText(/confirm new password/i)).toBeInTheDocument();
@@ -82,7 +83,7 @@ describe("<Account>", () => {
         mocked.mockClear();
         const user = userEvent.setup();
         renderInRouter(<Account />);
-        await user.click(screen.getByRole("tab", { name: /password/i }));
+        await user.click(screen.getByRole("tab", { name: /sign-in/i }));
         await user.type(screen.getByLabelText(/current password/i), "old-password");
         await user.type(screen.getByLabelText(/^new password$/i), "new-password-1");
         await user.type(screen.getByLabelText(/confirm new password/i), "new-password-1");

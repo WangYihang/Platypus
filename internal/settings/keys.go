@@ -33,6 +33,7 @@ const (
 	KeyAuthAccessTokenTTL         = "auth.access_token_ttl"  //nolint:gosec // G101: setting key, not a credential
 	KeyAuthRefreshTokenTTL        = "auth.refresh_token_ttl" //nolint:gosec // G101: setting key, not a credential
 	KeyAuthPATDefaultTTL          = "auth.pat_default_ttl"
+	KeyAuthRequireSecondFactor    = "auth.require_second_factor"
 	KeyDistributorChannel         = "distributor.channel"
 	KeyDistributorPresignedTTL    = "distributor.presigned_ttl"
 	KeyAuditRetentionDays         = "audit.retention_days"
@@ -200,4 +201,5 @@ const (
 	typeString          = "string"
 	typeInt             = "int"
 	typeStringList      = "string_list"
+	typeChoice          = "choice" // a string out of Options
 )

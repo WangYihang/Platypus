@@ -678,6 +678,275 @@
                 }
             }
         },
+        "/api/v1/account/second-factor": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Whether it is on, since when, how many recovery codes are left, and whether\nthe server requires it. Needs a browser session, not a token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Get your second factor",
+                "operationId": "get_second_factor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Signs out all other sessions of the caller; tokens stay. Answers new recovery\ncodes, only once. Needs a browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Turn your second factor on, or change the app",
+                "operationId": "set_second_factor",
+                "parameters": [
+                    {
+                        "description": "The secret, a code of the new app, and the password or a current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.setSecondFactorRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or the code of the new app is wrong",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the password or the current code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a server of an older version is still running",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes or passwords; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has no key-encryption key",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/new": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Stores nothing: send the secret back with a code of the app to turn the\nsecond factor on. Needs a browser session, not a token.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Make a secret for an authenticator app",
+                "operationId": "new_second_factor",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.NewSecondFactor"
+                        }
+                    },
+                    "403": {
+                        "description": "called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "a server of an older version is still running",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server has no key-encryption key",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/recovery-codes": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The old ones stop working. Answers the new ones, only once. Needs a browser\nsession, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Make new recovery codes",
+                "operationId": "new_recovery_codes",
+                "parameters": [
+                    {
+                        "description": "A current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.RecoveryCodes"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is no second factor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/second-factor/remove": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refused while the server requires one. Needs a browser session, not a token.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Turn your second factor off",
+                "operationId": "turn_off_second_factor",
+                "parameters": [
+                    {
+                        "description": "A current code",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "400": {
+                        "description": "invalid body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the code is wrong, or called with a token",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "there is none, or the server requires it",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "too many wrong codes; Retry-After says how long to wait",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/activities": {
             "get": {
                 "security": [
@@ -1351,6 +1620,38 @@
                 }
             }
         },
+        "/api/v1/admin/second-factor": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Of all users and of the administrators, as auth.require_second_factor means\nthem. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Count the users without a second factor",
+                "operationId": "second_factor_coverage",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/settings": {
             "get": {
                 "security": [
@@ -1404,7 +1705,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs admin:settings.",
+                "description": "Needs admin:settings, and for auth.require_second_factor a signed-in session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1448,13 +1749,19 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
                     },
                     "404": {
                         "description": "no such setting",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "auth.require_second_factor: the caller has no second factor",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -1473,7 +1780,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings.",
+                "description": "The value of the configuration file or the default applies again. Needs\nadmin:settings, and for auth.require_second_factor a signed-in session.",
                 "produces": [
                     "application/json"
                 ],
@@ -1496,7 +1803,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:settings",
+                        "description": "missing admin:settings, or not a session",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -1652,7 +1959,7 @@
         },
         "/api/v1/auth/login": {
             "post": {
-                "description": "Answers a session token for a person. Programs use a personal access token\ninstead.",
+                "description": "Answers a session token for a person. Programs use a personal access token\ninstead. For a user with a second factor, the right password without\na right code answers second_factor_required: send all three again.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1666,7 +1973,7 @@
                 "operationId": "login",
                 "parameters": [
                     {
-                        "description": "User name and password",
+                        "description": "User name, password and, with a second factor, the code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -1689,9 +1996,9 @@
                         }
                     },
                     "401": {
-                        "description": "wrong user name or password",
+                        "description": "wrong user name or password; or second_factor_required, with reason and methods",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
                     },
                     "429": {
@@ -22171,6 +22478,56 @@
                 }
             }
         },
+        "/api/v1/users/{id}/second-factor": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For somebody who lost the phone. Signs them out everywhere; tokens stay. The\ncaller must hold every permission that the user has. Needs admin:users and a\nsigned-in session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "users"
+                ],
+                "summary": "Remove the second factor of a user",
+                "operationId": "remove_second_factor",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "User ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "missing admin:users or a permission of the user, or not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the caller's own",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/version": {
             "get": {
                 "description": "Returns the server's build version, commit, and date. Public — no auth required. Strict subset of /api/v1/info; safe to expose to unauthenticated callers.",
@@ -22437,7 +22794,9 @@
                 "manifest_not_signed",
                 "plugin_not_installed",
                 "upload_position",
-                "no_space"
+                "no_space",
+                "second_factor_required",
+                "second_factor_setup_required"
             ],
             "x-enum-comments": {
                 "CodeAlreadyExists": "The name is taken.",
@@ -22463,6 +22822,8 @@
                 "CodeRateLimited": "Too many requests.",
                 "CodeRequestTimeout": "The request body did not arrive in time.",
                 "CodeScopeChangeNeedsApproval": "The plugin asks for more than before (scope_change).",
+                "CodeSecondFactorRequired": "The password is right; a code of the second factor is needed too (methods, reason).",
+                "CodeSecondFactorSetup": "The user must set up a second factor before anything else.",
                 "CodeSessionRequired": "An access token cannot do this. Sign in with a password.",
                 "CodeTimeout": "No answer in time.",
                 "CodeTooLarge": "The request is larger than the server accepts.",
@@ -22505,7 +22866,9 @@
                 "The plugin's signature does not cover plugin.yaml.",
                 "The host lacks the plugin that does this (plugin_id).",
                 "The upload is at another place (upload).",
-                "The host's disk has no room for it."
+                "The host's disk has no room for it.",
+                "The password is right; a code of the second factor is needed too (methods, reason).",
+                "The user must set up a second factor before anything else."
             ],
             "x-enum-varnames": [
                 "CodeInternal",
@@ -22539,7 +22902,9 @@
                 "CodeManifestNotSigned",
                 "CodePluginNotInstalled",
                 "CodeUploadPosition",
-                "CodeNoSpace"
+                "CodeNoSpace",
+                "CodeSecondFactorRequired",
+                "CodeSecondFactorSetup"
             ]
         },
         "github_com_WangYihang_Platypus_internal_core_plugin.PluginRow": {
@@ -32033,6 +32398,22 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.NewSecondFactor": {
+            "type": "object",
+            "required": [
+                "secret",
+                "uri"
+            ],
+            "properties": {
+                "secret": {
+                    "type": "string"
+                },
+                "uri": {
+                    "description": "URI is what the QR code holds.",
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.OomKill": {
             "type": "object",
             "required": [
@@ -32729,6 +33110,20 @@
                 },
                 "username": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.RecoveryCodes": {
+            "type": "object",
+            "required": [
+                "recovery_codes"
+            ],
+            "properties": {
+                "recovery_codes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             }
         },
@@ -33900,6 +34295,61 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorCount": {
+            "type": "object",
+            "required": [
+                "users",
+                "without"
+            ],
+            "properties": {
+                "users": {
+                    "type": "integer"
+                },
+                "without": {
+                    "description": "Without have no second factor.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorCoverage": {
+            "type": "object",
+            "required": [
+                "administrators",
+                "everybody"
+            ],
+            "properties": {
+                "administrators": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount"
+                },
+                "everybody": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.SecondFactorCount"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.SecondFactorStatus": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "recovery_codes_left",
+                "required"
+            ],
+            "properties": {
+                "created_at": {
+                    "description": "CreatedAt is when it was set up.",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "recovery_codes_left": {
+                    "type": "integer"
+                },
+                "required": {
+                    "description": "Required: the server asks for one, so it cannot be turned off.",
+                    "type": "boolean"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.ServiceUsage": {
             "type": "object",
             "required": [
@@ -34708,6 +35158,13 @@
                 "label": {
                     "type": "string"
                 },
+                "options": {
+                    "description": "Options are the values of a choice.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "section": {
                     "type": "string"
                 },
@@ -34727,7 +35184,8 @@
                         "bool",
                         "string",
                         "int",
-                        "string_list"
+                        "string_list",
+                        "choice"
                     ]
                 },
                 "yaml": {}
@@ -39331,6 +39789,10 @@
                 "username"
             ],
             "properties": {
+                "code": {
+                    "description": "Code is of the second factor, if the user has one: the six digits of the\napp, or a recovery code.",
+                    "type": "string"
+                },
                 "password": {
                     "type": "string"
                 },
@@ -39354,6 +39816,14 @@
                 "idle_expires_at": {
                     "type": "string"
                 },
+                "must_set_up_second_factor": {
+                    "description": "MustSetUpSecondFactor: this session can only set up a second factor and\nsign out.",
+                    "type": "boolean"
+                },
+                "recovery_codes_left": {
+                    "description": "RecoveryCodesLeft is set after signing in with a recovery code.",
+                    "type": "integer"
+                },
                 "session_token": {
                     "type": "string"
                 },
@@ -39362,6 +39832,10 @@
                 },
                 "user": {
                     "$ref": "#/definitions/internal_api.userBody"
+                },
+                "wrong_codes": {
+                    "description": "WrongCodes were given since the last sign-in with a right one.",
+                    "type": "integer"
                 }
             }
         },
@@ -40388,6 +40862,68 @@
                 }
             }
         },
+        "internal_api.secondFactorCodeRequest": {
+            "type": "object",
+            "required": [
+                "code"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code of the app, or a recovery code.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.secondFactorJSON": {
+            "type": "object",
+            "required": [
+                "code",
+                "error",
+                "methods",
+                "reason",
+                "server_time"
+            ],
+            "properties": {
+                "clock_difference_seconds": {
+                    "description": "ClockDifferenceSeconds is how far the phone is ahead, if the first code\nof a new app tells.",
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "methods": {
+                    "description": "Methods are the ways the user has: totp, recovery_code.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "reason": {
+                    "description": "Reason is missing, wrong, used (wait for the next code), locked\n(Retry-After) or new_code_wrong (the first code of a new app).",
+                    "type": "string",
+                    "enum": [
+                        "missing",
+                        "wrong",
+                        "used",
+                        "locked",
+                        "new_code_wrong"
+                    ]
+                },
+                "server_time": {
+                    "description": "ServerTime is to compare the clock of the phone with.",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.serverInfoResponse": {
             "type": "object",
             "required": [
@@ -40477,6 +41013,30 @@
                     "type": "string"
                 },
                 "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.setSecondFactorRequest": {
+            "type": "object",
+            "required": [
+                "code",
+                "secret"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code is what the new app shows.",
+                    "type": "string"
+                },
+                "current_code": {
+                    "description": "CurrentCode, of the old app or a recovery code, is needed for another app.",
+                    "type": "string"
+                },
+                "password": {
+                    "description": "Password is needed for the first app.",
+                    "type": "string"
+                },
+                "secret": {
                     "type": "string"
                 }
             }
@@ -41179,7 +41739,8 @@
             "type": "object",
             "properties": {
                 "password": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 8
                 },
                 "role": {
                     "type": "string"
@@ -41372,6 +41933,7 @@
                 "other_projects",
                 "projects",
                 "role",
+                "second_factor",
                 "username"
             ],
             "properties": {
@@ -41391,6 +41953,10 @@
                 },
                 "role": {
                     "type": "string"
+                },
+                "second_factor": {
+                    "description": "SecondFactor says whether signing in takes a code too.",
+                    "type": "boolean"
                 },
                 "username": {
                     "type": "string"

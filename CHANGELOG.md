@@ -137,6 +137,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   a document and what it would change, and `GET /api/v1/access/schema.json` helps an
   editor. The activity log now names the permissions that a change adds and
   removes.
+- (sign-in) **A second factor** (#610): signing in can take a code of an
+  authenticator app besides the password. Ten recovery codes help when the
+  phone is gone, then an administrator. The setting `auth.require_second_factor`
+  asks nobody (the default), administrators or everybody for it. Access tokens
+  work as before, but cannot remove a second factor or change that setting
+  (403, `session_required`). For a user who has one, `POST /auth/login` without `code`
+  answers the new `second_factor_required`; an older desktop app then says that
+  the password is wrong, so upgrade it first. See
+  [hardening](docs/hardening.md#a-second-factor).
 
 ### Changed (v2.1.0)
 

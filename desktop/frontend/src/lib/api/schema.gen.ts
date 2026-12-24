@@ -1771,7 +1771,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -4389,6 +4389,11 @@ export interface ListenerOwner {
 }
 
 export interface LoginRequest {
+    /**
+     * Code is of the second factor, if the user has one: the six digits of the
+     * app, or a recovery code.
+     */
+    code?: string;
     password: string;
     username: string;
 }
@@ -4396,9 +4401,18 @@ export interface LoginRequest {
 export interface LoginResponse {
     expires_at: string;
     idle_expires_at: string;
+    /**
+     * MustSetUpSecondFactor: this session can only set up a second factor and
+     * sign out.
+     */
+    must_set_up_second_factor?: boolean;
+    /** RecoveryCodesLeft is set after signing in with a recovery code. */
+    recovery_codes_left?: number;
     session_token: string;
     token_id: string;
     user?: UserBody;
+    /** WrongCodes were given since the last sign-in with a right one. */
+    wrong_codes?: number;
 }
 
 export interface MachineAddress {
@@ -4638,6 +4652,12 @@ export interface NetworksecuritySetting {
     name: string;
     path: string;
     value: string;
+}
+
+export interface NewSecondFactor {
+    secret: string;
+    /** URI is what the QR code holds. */
+    uri: string;
 }
 
 export interface NewSecretRequest {
@@ -5365,6 +5385,10 @@ export interface RecordingView {
     username?: string;
 }
 
+export interface RecoveryCodes {
+    recovery_codes: string[];
+}
+
 export type Redaction = "none" | "policy" | "all";
 
 export interface RefreshHistoryResult {
@@ -5995,6 +6019,52 @@ export interface ScopeChangeJSON {
     version: string;
 }
 
+export interface SecondFactorCodeRequest {
+    /** Code of the app, or a recovery code. */
+    code: string;
+}
+
+export interface SecondFactorCount {
+    users: number;
+    /** Without have no second factor. */
+    without: number;
+}
+
+export interface SecondFactorCoverage {
+    administrators: SecondFactorCount;
+    everybody: SecondFactorCount;
+}
+
+export interface SecondFactorJSON {
+    /**
+     * ClockDifferenceSeconds is how far the phone is ahead, if the first code
+     * of a new app tells.
+     */
+    clock_difference_seconds?: number;
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    /** Methods are the ways the user has: totp, recovery_code. */
+    methods: string[];
+    /**
+     * Reason is missing, wrong, used (wait for the next code), locked
+     * (Retry-After) or new_code_wrong (the first code of a new app).
+     */
+    reason: "missing" | "wrong" | "used" | "locked" | "new_code_wrong";
+    /** ServerTime is to compare the clock of the phone with. */
+    server_time: string;
+}
+
+export interface SecondFactorStatus {
+    /** CreatedAt is when it was set up. */
+    created_at?: string;
+    enabled: boolean;
+    recovery_codes_left: number;
+    /** Required: the server asks for one, so it cannot be turned off. */
+    required: boolean;
+}
+
 export interface Sentence {
     code: string;
     values?: Record<string, string>;
@@ -6158,6 +6228,16 @@ export interface SetInventoryPolicyRequest {
     redact_patterns?: string[];
 }
 
+export interface SetSecondFactorRequest {
+    /** Code is what the new app shows. */
+    code: string;
+    /** CurrentCode, of the old app or a recovery code, is needed for another app. */
+    current_code?: string;
+    /** Password is needed for the first app. */
+    password?: string;
+    secret: string;
+}
+
 export interface SettingDescriptor {
     db?: unknown;
     default: unknown;
@@ -6165,10 +6245,12 @@ export interface SettingDescriptor {
     effective: unknown;
     key: string;
     label: string;
+    /** Options are the values of a choice. */
+    options?: string[];
     section: string;
     /** "db" | "yaml" | "default" */
     source: "default" | "yaml" | "db";
-    type: "duration_seconds" | "bool" | "string" | "int" | "string_list";
+    type: "duration_seconds" | "bool" | "string" | "int" | "string_list" | "choice";
     yaml?: unknown;
 }
 
@@ -6942,6 +7024,8 @@ export interface UserListing {
     /** Those the caller can see. */
     projects: UserProject[];
     role: string;
+    /** SecondFactor says whether signing in takes a code too. */
+    second_factor: boolean;
     username: string;
 }
 

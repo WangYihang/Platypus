@@ -29,6 +29,8 @@ type Verified struct {
 	ProjectIDs  []string
 	// Addresses is where it may be used from; empty for anywhere.
 	Addresses []string
+	// MustSetUp: a user session whose owner must set up a second factor.
+	MustSetUp bool
 	// ProjectID is empty for user sessions; reserved for token kinds
 	// that bind to a project.
 	ProjectID string

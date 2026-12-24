@@ -7,7 +7,7 @@ import { backendURL } from "../fixtures/env";
 test("a wrong current password keeps the session and is said inline", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto("/account");
-    await page.getByRole("tab", { name: "Password" }).click();
+    await page.getByRole("tab", { name: "Sign-in" }).click();
     await page.getByLabel("Current password").fill("not-my-password");
     await page.getByLabel("New password", { exact: true }).fill("new-password-1");
     await page.getByLabel("Confirm new password").fill("new-password-1");

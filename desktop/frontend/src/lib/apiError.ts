@@ -4,7 +4,7 @@
 // in between, may answer without a code: then the status has to do.
 // Kept out of lib/auth and lib/api, which tests mock.
 
-import type { AgentSupervisor } from "./api/schema.gen";
+import type { AgentSupervisor, SecondFactorJSON } from "./api/schema.gen";
 import type { ScopeChange } from "./api/agents/plugins";
 import type { UploadStatus, UploadTarget } from "./upload-parts";
 
@@ -31,6 +31,10 @@ interface ErrorBody {
     upload?: UploadStatus;
     /** already_exists of an upload: the file that is there. */
     target?: UploadTarget;
+    /** second_factor_required, and any other refusal of a code. */
+    reason?: SecondFactorJSON["reason"];
+    server_time?: string;
+    clock_difference_seconds?: number;
 }
 
 export class ApiError extends Error {
@@ -39,6 +43,8 @@ export class ApiError extends Error {
     constructor(
         readonly status: number,
         text = "",
+        /** Seconds to wait before another try (Retry-After). */
+        readonly retryAfter?: number,
     ) {
         const body = parse(text);
         super(body.error || `HTTP ${status}`);
@@ -49,6 +55,11 @@ export class ApiError extends Error {
     get code(): string | undefined {
         return this.body.code;
     }
+}
+
+/** The error in an answer that is not ok. */
+export async function errorOf(r: Response): Promise<ApiError> {
+    return new ApiError(r.status, await r.text(), Number(r.headers?.get("Retry-After")) || undefined);
 }
 
 function parse(text: string): ErrorBody {

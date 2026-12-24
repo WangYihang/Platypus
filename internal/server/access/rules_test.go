@@ -17,7 +17,8 @@ const (
 // routes that need it. A new route fails TestEveryRouteHasARule until it
 // is here, and TestRoutesNeedTheirPermission checks that the line is true.
 // Permissions are those of docs/permissions.md. A caller needs all of
-// those in a line; after "everywhere", also the admin role on the server.
+// those in a line; after "everywhere", also the admin role on the server, and
+// after "a person" no access token will do.
 const routeRules = `
 nothing
 	GET /
@@ -78,6 +79,13 @@ a person
 	DELETE /api/v1/account/pat/:tid/old_secret
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
+	GET /api/v1/account/second-factor
+	PUT /api/v1/account/second-factor
+	POST /api/v1/account/second-factor/new
+	POST /api/v1/account/second-factor/recovery-codes
+	POST /api/v1/account/second-factor/remove
+a person admin:users
+	DELETE /api/v1/users/:id/second-factor
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -101,6 +109,7 @@ admin:roles
 	PATCH /api/v1/admin/roles/:slug
 	PUT /api/v1/admin/roles/:slug
 admin:settings
+	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key

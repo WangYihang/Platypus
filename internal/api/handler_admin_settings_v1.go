@@ -34,6 +34,7 @@ func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, 
 	{
 		grp.GET("", h.List)
 		grp.PUT("/:key", h.Update)
+		engine.GET("/api/v1/admin/second-factor", rbac.RequireAuth(), h.SecondFactorCoverage)
 		grp.DELETE("/:key", h.Reset)
 	}
 }
@@ -67,7 +68,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // audit row is emitted; callers see 204 No Content.
 //
 // @Summary     Change a server setting
-// @Description Needs admin:settings.
+// @Description Needs admin:settings, and for auth.require_second_factor a signed-in session.
 // @ID          set_setting
 // @Tags        settings
 // @Accept      json
@@ -76,8 +77,9 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // @Param       body body object{value=any} true "The new value, of the type of the setting"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or value"
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, or not a session"
 // @Failure     404 {object} errorJSON "no such setting"
+// @Failure     409 {object} errorJSON "auth.require_second_factor: the caller has no second factor"
 // @Failure     503 {object} errorJSON "not configured"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/settings/{key} [put]
@@ -113,19 +115,41 @@ func (h *AdminSettingsHandler) Update(c *gin.Context) {
 //
 // @Summary     Reset a server setting
 // @Description The value of the configuration file or the default applies again. Needs
-// @Description admin:settings.
+// @Description admin:settings, and for auth.require_second_factor a signed-in session.
 // @ID          reset_setting
 // @Tags        settings
 // @Produce     json
 // @Param       key path string true "Setting key"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Failure     403 {object} deniedJSON "missing admin:settings, or not a session"
 // @Failure     404 {object} errorJSON "no such setting"
 // @Failure     503 {object} errorJSON "not configured"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/settings/{key} [delete]
 func (h *AdminSettingsHandler) Reset(c *gin.Context) {
 	h.done(c, h.ops.ResetSetting, &operations.SetSettingRequest{Key: c.Param("key")})
+}
+
+// SecondFactorCoverage tells how many people requiring a second factor would
+// send to the setup page.
+//
+// @Summary     Count the users without a second factor
+// @Description Of all users and of the administrators, as auth.require_second_factor means
+// @Description them. Needs admin:settings.
+// @ID          second_factor_coverage
+// @Tags        settings
+// @Produce     json
+// @Success     200 {object} operations.SecondFactorCoverage
+// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/second-factor [get]
+func (h *AdminSettingsHandler) SecondFactorCoverage(c *gin.Context) {
+	res, err := h.ops.SecondFactorCoverage.Do(c.Request.Context(), restCaller(c), &operations.SettingsRequest{})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 // done runs a settings write: 204, or the error as {"error": msg}.
