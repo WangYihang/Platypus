@@ -137,7 +137,7 @@ describe("<TerminalDock>", () => {
         await userEvent.click(screen.getByRole("button", { name: /^Terminal/ }));
         expect(OpenTerminal).not.toHaveBeenCalled();
 
-        await userEvent.click(screen.getByRole("button", { name: "Open terminal on web-1" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Open terminal on web-1" }));
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
     });
 

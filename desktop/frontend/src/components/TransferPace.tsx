@@ -56,7 +56,7 @@ function PaceText({ pace: { speed, secondsLeft, stalled } }: { pace: Pace }) {
             className={cn("inline-block min-h-lh whitespace-nowrap tabular-nums", stalled && "text-warning")}
         >
             {stalled
-                ? t("transfers:stalled")
+                ? t("layout:transfers.stalled")
                 : [speed && formatBytesPerSec(speed), secondsLeft !== null && formatTimeLeft(secondsLeft)]
                       .filter(Boolean)
                       .join(" · ")}

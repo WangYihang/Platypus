@@ -1,4 +1,4 @@
-import { type ReactNode, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -26,7 +26,7 @@ import { HostContextProvider } from "./host/HostContext";
 import HostHeader from "./host/HostHeader";
 import HostSidebar from "./host/HostSidebar";
 import RequiresPlugins from "./host/RequiresPlugins";
-import { HOST_VIEW_COMPONENTS } from "./host/plugins/registry";
+import { HOST_VIEW_COMPONENTS, prepareView } from "./host/plugins/registry";
 import { type HostView as View, type HostViewKey, findView, viewPlugins } from "./host/views";
 import Trans from "@/i18n/Trans";
 import { useT } from "@/i18n";
@@ -63,6 +63,7 @@ export default function HostView({ projectID, hostID, view: segment }: Props) {
     const { ids: installed } = useInstalledPluginIDs(projectID, canList ? (host?.agent_id ?? "") : "");
     const { view, moved, source } = findView(segment);
     const scroll = useScrollPerView(segment);
+    useEffect(() => prepareView(segment), [segment]);
 
     if (!host) {
         return <StateView state="loading" what={t("host:this")} error={hostQuery.error} onRetry={hostQuery.refetch} />;

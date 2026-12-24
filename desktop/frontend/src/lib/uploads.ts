@@ -1,42 +1,15 @@
-// uploads.ts: what a row of the transfer lists says and offers about an
-// upload (docs/design/resumable-upload.md, "One entry, and the UI").
+// uploads.ts: what a row of the transfer lists offers for an upload
+// (docs/design/resumable-upload.md, "One entry, and the UI").
 
 import { getHost } from "./api/hosts";
 import { nth } from "./list";
 import { cancelTransfer, type TransferItem } from "./transfers";
 import { continueUpload } from "./upload-parts";
 import { uploadFile } from "./file-upload";
-import { type SenderState, senderOf, wasSentHere, whileUploading } from "./upload-senders";
+import { senderOf, whileUploading } from "./upload-senders";
 import { askReplace } from "./uploadQuestions";
 import { getActiveServerId } from "./servers";
 import { t } from "@/i18n";
-
-/**
- * Where an upload is. From "left" on nobody sends it: it waits for its
- * file, for nothing but the finish, or for another user.
- */
-export type UploadPhase = SenderState | "finishing" | "target-changed" | "left" | "left-complete" | "left-by-other";
-
-// No part for so long: no page is sending.
-const LEFT_MS = 60_000;
-
-/** Undefined for all that is no upload in parts, has ended, or is sent by
- *  another page. */
-export function uploadPhase(it: TransferItem, userId: string | undefined, now: Date): UploadPhase | undefined {
-    const u = it.upload;
-    if (it.status !== "running" || !u) return undefined;
-    if (u.state === "finishing") return "finishing";
-    if (u.state === "target_changed") return "target-changed";
-    const sender = senderOf(it.id);
-    if (sender) return sender.state;
-    if (!wasSentHere(it.id) && now.getTime() - Date.parse(u.last_active_at) < LEFT_MS) return undefined;
-    if (it.user_id !== userId) return "left-by-other";
-    return u.received < it.total_bytes ? "left" : "left-complete";
-}
-
-/** Whether nothing happens until somebody does something. */
-export const isLeft = (phase: UploadPhase | undefined) =>
-    phase === "left" || phase === "left-complete" || phase === "left-by-other";
 
 /** Whether it can be sent again from the start: a file by its full path. */
 export const canStartAgain = (it: TransferItem, userId: string | undefined) =>

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { TransferItem, TransferUpload } from "./transfers";
 import { asSender } from "./upload-senders";
-import { canStartAgain, uploadPhase } from "./uploads";
+import { uploadPhase } from "./uploadPhase";
+import { canStartAgain } from "./uploads";
 
 const now = new Date("2026-12-22T12:00:00Z");
 const row = (over: Partial<TransferItem> = {}, upload: Partial<TransferUpload> = {}) =>

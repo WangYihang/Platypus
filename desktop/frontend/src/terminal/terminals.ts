@@ -68,7 +68,7 @@ export const useTerminals = create<TerminalsState>((set, get) => ({
     openShell: ({ projectID, host, initialDir, shell = rememberedShell(host.id) }) => {
         const { shells, focus } = get();
         if (shells.length >= MAX_SHELLS) {
-            toast.warning(t("terminal:tooMany", { n: MAX_SHELLS }));
+            toast.warning(t("layout:terminal.tooMany", { n: MAX_SHELLS }));
             return;
         }
         const id = `shell-${++counter}`;
@@ -119,7 +119,7 @@ function patch(set: (f: (s: TerminalsState) => Partial<TerminalsState>) => void,
 // nothing when they can.
 export function whyNoTerminal(host: Host, access: Access): string | undefined {
     if (!access.can("hosts:exec")) return access.need("hosts:exec");
-    if (host.approval_status === "pending") return t("terminal:notApproved");
-    if (!hostOnline(host) || !host.agent_id) return t("terminal:hostOffline");
+    if (host.approval_status === "pending") return t("layout:terminal.notApproved");
+    if (!hostOnline(host) || !host.agent_id) return t("layout:terminal.hostOffline");
     return undefined;
 }

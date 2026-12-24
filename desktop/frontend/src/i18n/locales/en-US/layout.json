@@ -213,5 +213,20 @@
         "history": {
             "windows": "Only PowerShell keeps a history, without times. It leaves out lines with words such as password or token."
         }
+    },
+    "terminal": {
+        "title": "Terminal",
+        "blocked": "Unavailable while the host is offline",
+        "noSessions": "No open sessions",
+        "height": "Terminal height",
+        "tooMany": "Up to {{n}} terminals can be open. Close one to open another.",
+        "notApproved": "Approve the host first",
+        "hostOffline": "The host is offline"
+    },
+    "transfers": {
+        "title": "Transfers",
+        "stalled": "Stalled",
+        "timeLeft": "{{time}} left",
+        "phoneHint": "An upload stops while the phone is locked or shows another app, and goes on when you come back."
     }
 }

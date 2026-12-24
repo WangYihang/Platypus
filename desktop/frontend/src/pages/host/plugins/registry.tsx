@@ -2,10 +2,8 @@ import type { ComponentType } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import ConfigTab from "../ConfigTab";
-import FilesTab from "../FilesTab";
 import InfoTab from "../InfoTab";
 import LogsTab from "../logs/LogsTab";
-import PluginsTab from "../PluginsTab";
 import ProcessesTab from "../ProcessesTab";
 import ReportsTab from "../ReportsTab";
 import SecurityTab from "../SecurityTab";
@@ -42,7 +40,10 @@ const PluginReport = lazyPart(withTexts(() => import("../PluginReport"), "plugin
 const PortForwardingTab = lazyPart(withTexts(() => import("../PortForwardingTab"), "tunnels"));
 const UsageTab = lazyPart(withTexts(() => import("../UsageTab"), "host"));
 const ReachabilityView = lazyPart(withTexts(() => import("../ReachabilityView"), "hosts", "plugins", "tasks"));
-// A large view that few open: not part of every page of a host.
+// Large views that not every visit opens: not part of every page of a host.
+const loadFiles = withTexts(() => import("../FilesTab"), "files", "host", "transfers");
+const FilesTab = lazyPart(loadFiles);
+const PluginsTab = lazyPart(withTexts(() => import("../PluginsTab"), "host", "logs", "plugins"));
 const DiskSpaceView = lazyPart(withTexts(() => import("../diskspace/DiskSpaceView"), "diskSpace", "system"));
 const LinuxServices = lazyPart(withTexts(() => import("./sys-systemd-linux/ServicesView"), "findings", "host", "hosts", "inventory", "plugins", "problems", "security", "services", "system"));
 const BackupsView = lazyPart(withTexts(() => import("./sys-files-read/BackupsView"), "backups", "findings", "host", "hosts", "inventory", "plugins", "problems", "system"));
@@ -62,6 +63,12 @@ export interface PluginUIProps {
     // The view is the one on screen; the others stay mounted and must not
     // poll.
     active: boolean;
+}
+
+/** Asks for the file browser while the page still asks for the host. */
+export function prepareView(view: string) {
+    // A failure shows when the view does.
+    if (view === "files") loadFiles().catch(() => undefined);
 }
 
 /** The plugins of the host, or what one of them found. */

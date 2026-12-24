@@ -1,19 +1,16 @@
-import { ReactNode, Suspense, createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, Suspense, createContext, useContext, useEffect, useMemo, useState } from "react";
 import { ArrowDownToLine } from "lucide-react";
 
-import { font, palette, space } from "../layout/theme";
 import { getSession, onSessionChange } from "../lib/auth";
 import { createTransfersStore, type TransferItem } from "../lib/transfers";
-import { focusOr, lastUsed } from "@/lib/returnFocus";
-import { pressed, useShortcuts } from "@/lib/shortcuts";
 import { counted } from "@/lib/nouns";
-import { useMoving } from "./TransferControls";
+import { useMoving } from "@/lib/useMoving";
 import { TotalPace, TransferPaceProvider } from "./TransferPace";
 import { Button } from "./ui/button";
 import { lazyPart } from "./lazyPart";
-import { t } from "@/i18n";
+import { t, withTexts } from "@/i18n";
 
-const TransferRow = lazyPart(() => import("./TransferRow"));
+const TransfersPanel = lazyPart(withTexts(() => import("./TransfersPanel"), "transfers"));
 
 // TransfersDrawerContext is a tiny app-level toggle for the right-side
 // transfers drawer, so the Files toolbar and the status bar can both open
@@ -121,7 +118,7 @@ export function TransfersButton() {
             className="font-normal text-text-secondary"
         >
             <ArrowDownToLine className="size-3.5!" />
-            {activeCount > 0 ? counted(t, "transfer", activeCount) : t("transfers:title")}
+            {activeCount > 0 ? counted(t, "transfer", activeCount) : t("layout:transfers.title")}
             {activeCount > 0 && (
                 // Not part of the button's name, which would change every second.
                 <span aria-hidden className="min-w-16 text-right max-md:hidden">
@@ -132,95 +129,8 @@ export function TransfersButton() {
     );
 }
 
-// TransfersDrawer is a right-anchored side panel that lists every
-// transfer in the active workspace. It's a persistent surface in the
-// shell — the operator opens it once, leaves it open, and watches
-// progress while they continue working. Designed to slide over the
-// outlet rather than push it: pushing would reflow every page on
-// drawer open.
+// TransfersDrawer is the drawer while it is open.
 export function TransfersDrawer() {
-    const { open, setOpen, rows } = useTransfersDrawer();
-    const drawer = useRef<HTMLDivElement>(null);
-    const close = () => {
-        const inside = drawer.current?.contains(document.activeElement);
-        setOpen(false);
-        if (inside) focusOr(lastUsed(drawer.current));
-    };
-    // It lies over the page, which keeps the keyboard.
-    useShortcuts({ "general.closeTransfers": open && close });
-    if (!open) return null;
-    return (
-        <div
-            ref={drawer}
-            onKeyDown={(e) => {
-                if (!pressed(e, "general.closeTransfers") || e.defaultPrevented) return;
-                e.preventDefault();
-                close();
-            }}
-            data-testid="transfers-drawer"
-            role="dialog"
-            aria-label={t("transfers:drawer")}
-            className="w-105 max-md:w-full"
-            style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                background: palette.surface,
-                borderLeft: `1px solid ${palette.border}`,
-                display: "flex",
-                flexDirection: "column",
-                zIndex: 30,
-                boxShadow: "var(--shadow-2xl)",
-            }}
-        >
-            <div
-                style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    padding: `${space[3]} ${space[4]}`,
-                    borderBottom: `1px solid ${palette.border}`,
-                }}
-            >
-                <span
-                    style={{
-                        fontSize: font.size.sm,
-                        fontWeight: 600,
-                        color: palette.textPrimary,
-                    }}
-                >
-                    {t("transfers:title")}
-                </span>
-                <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={close}
-                    aria-label={t("transfers:closeDrawer")}
-                >
-                    {t("common:actions.close")}
-                </Button>
-            </div>
-            <div style={{ flex: 1, overflowY: "auto", padding: space[2] }}>
-                {rows.length === 0 ? (
-                    <div
-                        style={{
-                            padding: space[6],
-                            color: palette.textMuted,
-                            fontSize: font.size.xs,
-                            textAlign: "center",
-                        }}
-                    >
-                        {t("transfers:drawerEmpty")}
-                    </div>
-                ) : (
-                    <Suspense fallback={null}>
-                        {rows.map((it) => (
-                            <TransferRow key={it.id} item={it} />
-                        ))}
-                    </Suspense>
-                )}
-            </div>
-        </div>
-    );
+    const { open } = useTransfersDrawer();
+    return open && <Suspense fallback={null}><TransfersPanel /></Suspense>;
 }

@@ -211,5 +211,20 @@
         "history": {
             "windows": "只有 PowerShell 会保存历史，而且没有时间。含有 password、token 等词的命令不会保存。"
         }
+    },
+    "terminal": {
+        "title": "终端",
+        "blocked": "主机离线时不可用",
+        "noSessions": "没有打开的会话",
+        "height": "终端高度",
+        "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
+        "notApproved": "先批准这台主机",
+        "hostOffline": "主机离线"
+    },
+    "transfers": {
+        "title": "传输",
+        "stalled": "停滞",
+        "timeLeft": "剩余 {{time}}",
+        "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。"
     }
 }

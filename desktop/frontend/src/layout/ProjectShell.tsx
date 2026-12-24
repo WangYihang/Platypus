@@ -20,7 +20,7 @@ import TerminalDock from "../terminal/TerminalDock";
 import { TransfersDrawer, TransfersDrawerProvider } from "../components/TransfersDrawer";
 import { Project, listProjects } from "../lib/api";
 import { type SessionUser, getSessionUser, getSession } from "../lib/auth";
-import { startHostOnlineNotifications } from "../lib/hostNotifications";
+import { watchHostsOnline } from "../lib/watchHostsOnline";
 import { useLiveAlerts } from "../lib/queries/alerts";
 import { useLiveHosts } from "@/pages/fleet/fleetPolling";
 import { useEarlyHostList } from "../lib/queries/hosts";
@@ -109,7 +109,7 @@ export default function ProjectShell() {
 
     // Browser desktop notifications for host.online events while the
     // app is open (phase 1; background Web Push is tracked in #442).
-    useEffect(() => startHostOnlineNotifications(), []);
+    useEffect(() => watchHostsOnline(), []);
     const projectID = projects?.find((p) => p.slug === slug)?.id;
     useLiveBulkTasks(projectID);
     useLiveAlerts(projectID);

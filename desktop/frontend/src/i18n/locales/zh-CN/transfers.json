@@ -31,14 +31,10 @@
         "startAgain": "重新开始"
     },
     "notCancelled": "无法取消：{{error}}",
-    "stalled": "停滞",
-    "timeLeft": "剩余 {{time}}",
-    "title": "传输",
     "drawer": "文件传输",
     "closeDrawer": "关闭传输面板",
     "drawerEmpty": "还没有传输。下载和上传会显示在这里。",
     "morePaths": "{{path}}（另有 {{n}} 个）",
-    "phoneHint": "手机锁屏或切到其他应用时，上传会停下，回来后继续。",
     "replace": {
         "titleChanged": "{{name}} 在上传期间有改动，要替换吗？",
         "title": "替换 {{name}}？",

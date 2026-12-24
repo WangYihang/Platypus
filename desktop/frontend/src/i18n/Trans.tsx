@@ -1,5 +1,4 @@
-import type { ReactElement } from "react";
-import { Trans as I18nTrans } from "react-i18next";
+import { Fragment, type ReactElement, type ReactNode, cloneElement, createElement } from "react";
 
 import { type TextKey, useT } from ".";
 
@@ -10,8 +9,24 @@ interface Props {
     parts: Record<string, ReactElement>;
 }
 
-/** A text with elements in it. */
-export default function Trans({ k, values, parts }: Props) {
+/** A text with elements in it. That of react-i18next reads all of HTML, for
+ *  which it adds 4 kB to every page. */
+export default function Trans({ k, values = {}, parts }: Props) {
     const t = useT();
-    return <I18nTrans t={t as never} i18nKey={k as never} values={values} count={values?.count as number} components={parts} />;
+    // The values come after the tags are found: they may look like one.
+    const fill = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name] ?? ""));
+    const read = (text: string): ReactNode => {
+        const found = /<(\w+)(?:\/>|>(.*?)<\/\1>)/s.exec(text);
+        if (!found) return fill(text);
+        const [tag, name = "", inner] = found;
+        const part = parts[name];
+        return createElement(
+            Fragment,
+            null,
+            fill(text.slice(0, found.index)),
+            part ? (inner === undefined ? part : cloneElement(part, undefined, read(inner))) : tag,
+            read(text.slice(found.index + tag.length)),
+        );
+    };
+    return read(t(k, { ...values, skipInterpolation: 1 }));
 }

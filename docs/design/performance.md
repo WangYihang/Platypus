@@ -38,7 +38,10 @@ and with a processor four times slower than the measuring machine (#562):
 | Memory an hour of events adds | 10 MB | a tab stays open for days |
 
 The build of the web UI fails when the first load or a page grows past its
-limit in `desktop/frontend/vite/sizeLimits.json`.
+limit in `desktop/frontend/vite/sizeLimits.json`. A page is counted on top of
+the first load, so code that moves from there to a page saves nothing for who
+opens that page: look at both. What only an action needs (an open terminal, a
+question, a large view of a host) is loaded by it, with its texts.
 
 ## The measurement
 
