@@ -16,6 +16,7 @@ import {
     type InventoryKindStatus,
     type PluginHold,
 } from "../../../../lib/api";
+import { capabilityMeta } from "../../../../lib/capabilities";
 import { type InventoryKind, inventoryLabel } from "../../../../lib/inventoryKinds";
 import { qk } from "../../../../lib/queryKeys";
 import { fromNow } from "../../../../lib/time";
@@ -128,6 +129,7 @@ export default function CollectionStatus({
                     })}
                 </span>
             )}
+            <MissingPermissions status={st} />
             {!hideWarnings && st.warnings && st.warnings.length > 0 && <CollectionWarnings warnings={st.warnings} />}
         </div>
     );
@@ -149,6 +151,33 @@ function CollectionWarnings({ warnings }: { warnings: string[] }) {
     );
 }
 
+// MissingPermissions says what the plugin was not granted, as it does not say
+// itself that it could not read something.
+function MissingPermissions({ status }: { status: InventoryKindStatus }) {
+    const t = useT();
+    const missing = status.missing_permissions;
+    if (!missing?.length) return null;
+    return (
+        <Alert tone="warning" title={t("system:shared.notGranted.title")} action={<OpenPlugins />}>
+            {t("system:shared.notGranted.why", {
+                plugin: status.plugin_id,
+                missing: missing.map((family) => `${capabilityMeta(family).label} (${family})`).join(t("common:comma")),
+            })}
+        </Alert>
+    );
+}
+
+function OpenPlugins() {
+    const t = useT();
+    return (
+        <Button asChild size="sm" variant="outline">
+            <Link to="../plugins" relative="path">
+                {t("system:shared.noCollector.open")}
+            </Link>
+        </Button>
+    );
+}
+
 // MissingCollector says that nothing collects this kind on the host, and
 // that what is stored stays.
 function MissingCollector({ status, kind }: { status: InventoryKindStatus; kind: InventoryKind }) {
@@ -157,13 +186,7 @@ function MissingCollector({ status, kind }: { status: InventoryKindStatus; kind:
         <Alert
             tone="warning"
             title={t("system:shared.noCollector.title", { kind: inventoryLabel(kind) })}
-            action={
-                <Button asChild size="sm" variant="outline">
-                    <Link to="../plugins" relative="path">
-                        {t("system:shared.noCollector.open")}
-                    </Link>
-                </Button>
-            }
+            action={<OpenPlugins />}
         >
             <Trans
                 k="system:shared.noCollector.why"

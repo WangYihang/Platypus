@@ -77,6 +77,10 @@
             "gaps": "Not collected",
             "gapsBelow": "Not collected:"
         },
+        "notGranted": {
+            "title": "The plugin lacks a permission",
+            "why": "{{plugin}} is not allowed on this host: {{missing}}. What needs this is missing here, or old. Install the plugin again and grant it."
+        },
         "noCollector": {
             "title": "{{kind}}: nothing collects this here",
             "open": "Open Plugins",

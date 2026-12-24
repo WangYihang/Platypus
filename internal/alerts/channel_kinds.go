@@ -40,6 +40,9 @@ const (
 const (
 	settingURL        = "url"
 	settingSigningKey = "signing_key"
+	// SettingHostDetails is "true" when messages have what is known about
+	// their hosts (HostDetails).
+	SettingHostDetails = "host_details"
 )
 
 const maxSigningKey = 256
@@ -61,7 +64,7 @@ type channelKind struct {
 }
 
 var channelKinds = map[string]channelKind{
-	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
+	ChannelJSON:     {map[string]bool{settingURL: true, settingSigningKey: false, SettingHostDetails: false}, 30 * time.Second, checkURL(ChannelJSON), sendJSON},
 	ChannelSlack:    {map[string]bool{settingURL: true}, 30 * time.Second, checkURL(ChannelSlack), sendSlack},
 	ChannelFeishu:   {map[string]bool{settingURL: true, settingSigningKey: false}, 30 * time.Second, checkURL(ChannelFeishu), sendFeishu},
 	ChannelTelegram: {map[string]bool{settingBotToken: true, settingChatID: true, settingTopicID: false}, 30 * time.Second, checkTelegram, sendTelegram},
@@ -96,7 +99,10 @@ func (w *Channels) CheckNew(ctx context.Context, kind string, settings storage.C
 			return "", fmt.Errorf("%s is required", name)
 		}
 	}
-	return w.CheckChange(ctx, kind, settings)
+	target, err = w.CheckChange(ctx, kind, settings)
+	// The names that are stored say what a channel has.
+	maps.DeleteFunc(settings, func(_, value string) bool { return value == "" })
+	return target, err
 }
 
 // CheckChange is CheckNew for settings to change, of which "" removes one.
@@ -124,7 +130,7 @@ func checkURL(kind string) func(context.Context, *Channels, storage.ChannelSetti
 		if utf8.RuneCountInString(changed[settingSigningKey]) > maxSigningKey {
 			return "", fmt.Errorf("signing_key is longer than %d characters", maxSigningKey)
 		}
-		for name, s := range pushSettings {
+		for name, s := range settingFormats {
 			if v := changed[name]; v != "" && !s.valid.MatchString(v) {
 				return "", fmt.Errorf("%s must be %s", name, s.is)
 			}
@@ -146,6 +152,12 @@ const (
 )
 
 func sendJSON(ctx context.Context, w *Channels, settings storage.ChannelSettings, m message) error {
+	if settings[SettingHostDetails] != "" {
+		var err error
+		if m.details, err = w.hostDetails(ctx, m); err != nil {
+			return &notify.SendError{Reason: "the details of the hosts could not be read", Retry: true}
+		}
+	}
 	body, err := json.Marshal(m.json())
 	if err != nil {
 		return errUnwritten

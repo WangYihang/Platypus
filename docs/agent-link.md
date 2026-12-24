@@ -188,7 +188,11 @@ with a token that approves by itself, and shows the conflict. With
   old agent are revoked.
 - **Reject**.
 
-A token can be bound to a machine id. That prevents mistakes, not attacks.
+An enrollment token can be restricted to one machine, by the content of its
+`/etc/machine-id`. An agent on another machine is refused, and so is one that
+sends no id because it is older than this check or its host has none; its log
+says why. That prevents mistakes, not attacks. The id is used for this check
+only: a cloned machine does not become a conflict by it.
 
 ### Online or offline
 

@@ -24,7 +24,7 @@ import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
 import CollectNow from "../shared/CollectNow";
-import CollectionStatus from "../shared/CollectionStatus";
+import CollectionStatus, { useInventoryStatus } from "../shared/CollectionStatus";
 import { field } from "@/components/tableField";
 import { RedactionNotice } from "../shared/InventoryNotice";
 import { locale, type T, useT } from "@/i18n";
@@ -271,15 +271,18 @@ function VariablesTable({ vars = {}, q }: { vars?: Variables; q: string }) {
 
 function SnapshotSummary({ snapshot, ...ids }: { snapshot: HostEnvSnapshot; projectID: string; hostID: string }) {
     const t = useT();
+    const { data } = useInventoryStatus(ids.projectID, ids.hostID, true);
+    const notGranted = data?.kinds.some((k) => k.kind === "environment" && k.missing_permissions?.length);
     return (
         <Card
             header={
                 <span className="flex items-center gap-2">
                     <span>{t("collected:env.snapshot")}</span>
-                    {snapshot.truncated ? (
-                        <Badge tone="warning">{t("collected:env.truncated")}</Badge>
+                    {snapshot.truncated || notGranted ? (
+                        <Badge tone="warning">{t(notGranted ? "collected:env.incomplete" : "collected:env.truncated")}</Badge>
                     ) : (
-                        <Badge tone="success">{t("collected:env.complete")}</Badge>
+                        // Not before the status can say that a permission is missing.
+                        data && <Badge tone="success">{t("collected:env.complete")}</Badge>
                     )}
                 </span>
             }

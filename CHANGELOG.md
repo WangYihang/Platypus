@@ -630,7 +630,7 @@ What to do before you upgrade, and what is new, in short:
   login or until someone acknowledges the alert. The alert says so. It only
   reads what is read daily anyway; turn it off with the rule or with the
   collection policy of a project or host.
-- (docs) [Act on alerts with a webhook](docs/alert-webhook.md): a complete
+- (docs) [Collect more after an alert](docs/alert-webhook.md#collect-more-after-an-alert): a complete
   program that receives alerts and uses the API (#469).
 - (files) An upload can be continued after the page was reloaded: choose the
   file again, and only what is missing is sent (#565). Uploads can be paused,
@@ -677,6 +677,14 @@ What to do before you upgrade, and what is new, in short:
   limited per user, as collecting an inventory is (429). The checks include
   hardware, pending security updates and where packages come from. Migrations
   000095 and 000098. See [inspections](docs/inspections.md).
+- (alerts) **A webhook can send the details of a host**, so another system
+  can take in a host by itself when it comes online: IP addresses, MAC address,
+  tags, operating system, hardware and agent version, in `details` of a host
+  that goes online or offline, waits for approval or is approved. The switch
+  *Include details of the host* is off at first and needs `hosts:read`; in the
+  API it is the setting `host_details`. The kind *JSON* is now called *Webhook
+  (JSON)* in the web UI, still `json` in the API, and its dialog shows an example
+  of the messages. See [webhooks](docs/alert-webhook.md).
 - (alerts) Alert channels can also be told of other events (#549): a host
   waits for approval or is approved, a bulk task ends, a terminal is opened,
   a plugin is installed or upgraded, an enrollment token is created. Each is
@@ -805,6 +813,26 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (inventory) When a plugin was installed without a permission that it asks
+  for, for example through the API without `granted_capabilities`, the pages
+  with its data and the host report name the missing permission. The data
+  counted as complete, although the plugin could read nothing.
+  `inventory/status` has it as `missing_permissions`.
+- (hosts) A host page does not call an agent outdated when the release was
+  published without the leading "v" (it said "v0.0.2, outdated, latest
+  0.0.2"), or when the agent is newer than the release.
+- (hosts) An open host page shows the new version of the agent within seconds
+  after an upgrade. It kept the old one, with "outdated", until it was loaded
+  again.
+- (processes) The *Processes* page says what went wrong when a host cannot list
+  its processes, for example because the plugin failed or lacks a permission.
+  It said "No processes".
+- (enrollment) An enrollment token with *Restrict to machine* works: the agent
+  now sends its machine ID when it enrolls. Such a token refused every host.
+  An older agent, or one on another machine, is still refused, and its log
+  says why.
+- (hosts) A new Linux host shows its machine ID as soon as its system plugins
+  are installed, not only after its agent connected a second time (#621).
 - (agents) The install command for Linux, macOS and BSD works when `TMPDIR`
   contains spaces, backslashes or line breaks. The download failed, or the
   script said that the checksum of the agent was wrong.

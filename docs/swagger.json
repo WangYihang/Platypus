@@ -23720,7 +23720,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"
@@ -29780,6 +29780,13 @@
                         "alert"
                     ]
                 },
+                "missing_permissions": {
+                    "description": "MissingPermissions are the capabilities that the plugin asks for and\nwas not granted on this host. It reads nothing there and does not\nalways say so, so what was collected is not complete.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "next_run_unix": {
                     "description": "NextRunUnix is when the scheduler next collects this kind while\nthe host stays online; 0 when it is not scheduled (scheduling\noff, kind off by policy, collector held back, no backup check applies).",
                     "type": "integer"
@@ -35322,7 +35329,7 @@
                     "type": "string"
                 },
                 "settings": {
-                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
+                    "description": "Settings depend on the kind. All but telegram and email have url;\njson, feishu and dingtalk may have signing_key: the key of the HMAC,\nand the bot's signing secret. json may have host_details, \"true\" for\nmessages with the addresses, tags and system of their hosts, which also\nneeds hosts:read. telegram has bot_token, chat_id and\noptionally topic_id, ntfy topic and optionally token, gotify token,\nbark device_key, and email recipients, separated by commas. In a\nchange \"\" removes one, and those that are absent stay.",
                     "type": "object",
                     "additionalProperties": {
                         "type": "string"

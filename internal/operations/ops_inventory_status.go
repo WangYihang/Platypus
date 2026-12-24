@@ -3,12 +3,14 @@ package operations
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/inventory"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
@@ -61,6 +63,10 @@ type InventoryKindStatus struct {
 	// CollectorMissing: the last attempt found the collector missing or
 	// disabled on the agent, e.g. on an OS it does not support.
 	CollectorMissing bool `json:"collector_missing,omitempty"`
+	// MissingPermissions are the capabilities that the plugin asks for and
+	// was not granted on this host. It reads nothing there and does not
+	// always say so, so what was collected is not complete.
+	MissingPermissions []string `json:"missing_permissions,omitempty"`
 	// HeldBack is set when the server does not install the collector
 	// on this agent because the agent is too old to run it (#463).
 	HeldBack *PluginHold `json:"held_back,omitempty"`
@@ -99,6 +105,10 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load plugin install blocks", Err: err}
 	}
+	ungranted, err := s.ungranted(ctx, c.Host.ID)
+	if err != nil {
+		return nil, err
+	}
 	now := time.Now().UTC()
 	sooner, err := inventory.LoadSooner(ctx, s.db, now)
 	if err != nil {
@@ -112,6 +122,7 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 	}
 	for _, kind := range inventory.Kinds {
 		ks := kindStatus(c.Host, kind, pol, statuses[kind], inventory.Interval(schedule, kind), sooner, now.Unix())
+		ks.MissingPermissions = ungranted[ks.PluginID]
 		if b := held[ks.PluginID]; b != nil {
 			ks.HeldBack = pluginHold(b)
 			ks.NextRunUnix = 0
@@ -120,6 +131,24 @@ func (s *Service) getInventoryStatus(ctx context.Context, c *Call, _ *InventoryS
 			ks.NextRunUnix, ks.IntervalSeconds = 0, 0
 		}
 		out.Kinds = append(out.Kinds, ks)
+	}
+	return out, nil
+}
+
+// ungranted is what each plugin installed on the host asks for and was not
+// granted, by plugin id. "log" needs no grant.
+func (s *Service) ungranted(ctx context.Context, hostID string) (map[string][]string, error) {
+	installed, err := s.db.HostPlugins().ReportedByHost(ctx, hostID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load installed plugins", Err: err}
+	}
+	out := map[string][]string{}
+	for _, p := range installed {
+		for _, scope := range p.Scopes {
+			if scope.Family != string(pluginbundle.CapLog) && !slices.Contains(p.Granted, scope.Family) {
+				out[p.PluginID] = append(out[p.PluginID], scope.Family)
+			}
+		}
 	}
 	return out, nil
 }

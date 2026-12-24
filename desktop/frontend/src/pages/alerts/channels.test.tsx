@@ -36,6 +36,29 @@ describe("<AlertChannelDialog>", () => {
         expect(sentBody()).toEqual({ name: "Pager", host_events: true, events: [], settings: { signing_key: "" } });
     });
 
+    it("keeps the details of hosts on, and turns them off", async () => {
+        const channel: AlertChannel = { ...stored, settings: ["host_details", "signing_key", "url"] };
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);
+        const details = screen.getByRole("checkbox", { name: "Include details of the host" });
+        expect(details).toBeChecked();
+        await userEvent.click(details);
+        await userEvent.click(screen.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(send).toHaveBeenCalled());
+        expect(sentBody()).toMatchObject({ settings: { host_details: "" } });
+    });
+
+    it("shows the message that a webhook gets with these switches", async () => {
+        renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={stored} onClose={vi.fn()} onSaved={vi.fn()} />);
+        await userEvent.click(screen.getByRole("button", { name: "Example of a message" }));
+        const example = () => JSON.parse(screen.getByLabelText("Example of a message").textContent) as { event: string; hosts?: { details?: object }[] };
+        expect(example().hosts).toHaveLength(1);
+        expect(example().hosts?.[0]?.details).toBeUndefined();
+        await userEvent.click(screen.getByRole("checkbox", { name: "Include details of the host" }));
+        expect(example().hosts?.[0]?.details).toMatchObject({ primary_ip: "10.0.5.21" });
+        await userEvent.click(screen.getByRole("checkbox", { name: "Tell when a host goes online or offline" }));
+        expect(example().event).toBe("alerts");
+    });
+
     it("adds and removes other events", async () => {
         const channel: AlertChannel = { ...stored, events: ["host.pending", "host.approved"] };
         renderWithQueryClient(<AlertChannelDialog projectID="p1" channel={channel} onClose={vi.fn()} onSaved={vi.fn()} />);

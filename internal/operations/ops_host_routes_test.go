@@ -388,3 +388,24 @@ func TestListProcesses_TotalIsMoreOnlyWhenCut(t *testing.T) {
 		}
 	}
 }
+
+// A process list that failed is an error with what the agent said, not a host
+// without processes. The plugin does not say that it lacks a permission.
+func TestListProcessesFailedOnTheHost(t *testing.T) {
+	f := newFixture(t)
+	for _, tc := range []struct {
+		said, want string
+		kind       apierror.Code
+	}{
+		{"plugin_not_installed: com.platypus.sys-procs", "plugin_not_installed: com.platypus.sys-procs", apierror.CodePluginNotInstalled},
+		{"", "the host listed no processes; its process list plugin may lack a permission", apierror.CodeUpstream},
+	} {
+		f.svc = New(Deps{DB: f.db, Links: fakeAgents(t, func(string, *v2pb.RpcRequest) *v2pb.RpcResponse {
+			return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ProcessList{ProcessList: &v2pb.ProcessListResponse{Error: tc.said}}}
+		}, f.hostA.AgentID)})
+		got, err := f.svc.ListProcesses.Do(context.Background(), f.callers["viewer"], &ListProcessesRequest{HostTarget: HostTarget{Host: f.hostA.ID}})
+		if KindOf(err) != tc.kind || err.Error() != tc.want {
+			t.Errorf("%+v, %v; want %q", got, err, tc.want)
+		}
+	}
+}

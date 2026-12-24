@@ -212,6 +212,7 @@ makes two at a time, and a third one waits 10 seconds and then gets `503`.
 | `404` “agent not connected” | The host is offline. What is stored stays readable. |
 | Few processes or files; a user's history is missing | The agent does not run as root, or the file is not where the collector looks. See *Not collected* in the view. |
 | Incomplete | A [limit](#limits-and-scaling) was reached, or a process changed while it was read. Collect again. |
+| *The plugin lacks a permission* | The collector was installed without a permission that it asks for, for example through the API without `granted_capabilities`. Install it again and grant it. |
 | Values are masked | You do not have `inventory:secrets`, or the policy is `masked`. |
 
 ## API and AI clients
