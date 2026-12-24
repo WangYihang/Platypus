@@ -48,8 +48,17 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if err != nil {
 		return nil, err
 	}
+	b.withKEK = writeKEK
 	if err := os.MkdirAll(l.dataDir, 0o700); err != nil {
 		return nil, err
+	}
+	old, err := inTheWay(l, b.about)
+	if err != nil {
+		return nil, err
+	}
+	// With SQLite the database tells, see checkServer.
+	if l.database == "" && len(old) > 0 && !opts.Replace {
+		return nil, fmt.Errorf("the server has files already, such as %s: stop it, and use --replace to move them into a folder %s<time>", old[0], asidePrefix)
 	}
 	work, err := os.MkdirTemp(l.dataDir, workPrefix)
 	if err != nil {
@@ -63,7 +72,7 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 		return nil, err
 	}
 	mv := &mover{suffix: asidePrefix + time.Now().UTC().Format("20060102-150405")}
-	if err := mv.swap(l, b.about, work, writeKEK); err != nil {
+	if err := mv.swap(l, b.about, old, work, writeKEK); err != nil {
 		return nil, errors.Join(err, mv.undo())
 	}
 	for _, dir := range mv.aside {
@@ -194,8 +203,13 @@ func (v *mover) undo() error {
 }
 
 // swap moves what the server has aside and what is in work into its place.
-func (v *mover) swap(l layout, m Manifest, work string, writeKEK bool) error {
-	err := v.clear(l, m)
+func (v *mover) swap(l layout, m Manifest, old []string, work string, writeKEK bool) error {
+	var err error
+	for _, path := range old {
+		if err = v.putAside(path); err != nil {
+			break
+		}
+	}
 	if err == nil {
 		err = v.into(filepath.Join(work, filepath.FromSlash(filesPrefix)), l.dataDir)
 	}
@@ -208,12 +222,12 @@ func (v *mover) swap(l layout, m Manifest, work string, writeKEK bool) error {
 	return err
 }
 
-// clear moves the data of the server aside. Whatever the backup leaves out
-// stays as it is.
-func (v *mover) clear(l layout, m Manifest) error {
+// inTheWay is the data of the server that a restore moves aside. Whatever the
+// backup leaves out stays as it is.
+func inTheWay(l layout, m Manifest) ([]string, error) {
 	entries, err := os.ReadDir(l.dataDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var old []string
 	for _, e := range entries {
@@ -224,23 +238,14 @@ func (v *mover) clear(l layout, m Manifest) error {
 	if m.Database {
 		old = append(old, l.database, l.database+"-wal", l.database+"-shm")
 	}
-	for _, path := range old {
-		if err := v.putAside(path); err != nil {
-			return err
-		}
-	}
-	return nil
+	return old, nil
 }
 
 func (v *mover) keys(l layout, from string, writeKEK bool) error {
-	kek := filepath.Join(from, kekName)
 	if writeKEK {
-		if err := v.replaceKEK(kek, l.kekFile); err != nil {
+		if err := v.replaceKEK(filepath.Join(from, kekName), l.kekFile); err != nil {
 			return err
 		}
-	}
-	if err := os.Remove(kek); err != nil && !os.IsNotExist(err) {
-		return err
 	}
 	return v.into(from, l.dataDir)
 }

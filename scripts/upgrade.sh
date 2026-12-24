@@ -37,12 +37,22 @@ die() { say "upgrade.sh: $*"; exit 1; }
 
 # ---------- Docker Compose ----------
 
+label() { docker inspect -f "{{index .Config.Labels \"com.docker.compose.$1\"}}" "$CONTAINER"; }
 compose_prepare() {
   # In .env it is ours to set, and the shell would win over it.
   unset PLATYPUS_VERSION
   CONTAINER=$(docker compose ps -q "$SERVICE") || die "docker compose does not work here"
   [ -n "$CONTAINER" ] || die "$SERVICE does not run; start it first: docker compose up -d --wait"
-  image=$(docker compose config --images "$SERVICE")
+  # Else "up" would replace the server by another one, perhaps with an empty
+  # database: it was started with -f, or a setting was in the shell.
+  if [ "$(docker compose config --hash "$SERVICE" | awk '{ print $2 }')" != "$(label config-hash)" ]; then
+    die "the server that runs was started with other files or settings than those here.
+    Its files: $(label project.config_files)
+    With several: export COMPOSE_FILE=$(label project.config_files | tr , :)
+    Settings belong into .env. Then run: docker compose up -d --wait
+    See that the server is as before, and start this script again"
+  fi
+  image=$(docker inspect -f '{{.Config.Image}}' "$CONTAINER")
   image=${image%@*}
   REPOSITORY=${image%:*}
   OLD=${image##*:}
@@ -51,13 +61,15 @@ compose_prepare() {
   digest=$(docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$id" | sed -n "s|^$REPOSITORY@||p" | head -n 1)
   OLD="$OLD${digest:+@$digest}"
 }
+# The list also has the images of the services that this one depends on.
+compose_has() { docker compose config --images "$SERVICE" | grep -qxF "$1"; }
 # </dev/null: with `curl | sh` standard input is this script.
 compose_server() { docker compose exec -T "$SERVICE" platypus-server "$@" </dev/null; }
 compose_check() {
   PLAN=$(compose_server upgrade-check ${TO:+"$TO"}) || exit 1
   NEW="$(value to)@$(value image)"
   [ "$NEW" != "$(value to)@" ] || die "the release has no image"
-  [ "$(PLATYPUS_VERSION="$NEW" docker compose config --images "$SERVICE")" = "$REPOSITORY:$NEW" ] \
+  (export PLATYPUS_VERSION="$NEW" && compose_has "$REPOSITORY:$NEW") \
     || die "the Compose file has a fixed version. Change its line to
     image: $REPOSITORY:\${PLATYPUS_VERSION:-${OLD%@*}}"
 }
@@ -69,7 +81,7 @@ compose_switch() {
   { awk '!/^PLATYPUS_VERSION=/' .env; echo "PLATYPUS_VERSION=$version"; } >.env.new
   cat .env.new >.env # keeps the owner and the mode
   rm .env.new
-  [ "$(docker compose config --images "$SERVICE")" = "$REPOSITORY:$version" ] || die "PLATYPUS_VERSION=$version in .env has no effect"
+  compose_has "$REPOSITORY:$version" || die "PLATYPUS_VERSION=$version in .env has no effect"
 }
 compose_start() { docker compose up -d --wait "$SERVICE" >&2; }
 compose_starting() {
@@ -88,6 +100,9 @@ systemd_prepare() {
   systemctl -q is-active "$SERVICE" || die "$SERVICE does not run; start it first: systemctl start $SERVICE"
   BIN=$(systemctl show -p ExecStart --value "$SERVICE" | sed -n 's/^{ path=\([^ ;]*\).*/\1/p')
   [ -x "$BIN" ] || die "cannot find the program of $SERVICE"
+  # platypus.env or a drop-in can name another one, and this script does not know it.
+  tr '\0' '\n' <"/proc/$(systemctl show -p MainPID --value "$SERVICE")/environ" | grep -qx PLATYPUS_DATA_DIR=/var/lib/platypus \
+    || die "the data directory of $SERVICE is not /var/lib/platypus. Upgrade by hand: $GUIDE#single-binary"
 }
 # systemd-run, as it reads the settings in platypus.env like the service.
 systemd_server() {
@@ -153,6 +168,13 @@ go_back() {
   die "$(value to) did not start. $(value from) runs again, with the data of $TAKEN"
 }
 
+interrupted() {
+  trap '' HUP INT TERM
+  set +e # the terminal may be gone
+  die "interrupted. $(value to) may be set and starting, or $(value from) again.
+    Look at its log${BACKUP:+; the backup is $BACKUP}. To go back by hand: $GUIDE#when-an-upgrade-fails"
+}
+
 main() {
   for arg in "$@"; do
     case "$arg" in
@@ -172,6 +194,8 @@ main() {
   fi
 
   "${KIND}_prepare"
+  "${KIND}_server" --version >/dev/null 2>&1 \
+    || die "$SERVICE does not answer. If an upgrade was interrupted: $GUIDE#when-an-upgrade-fails"
   "${KIND}_server" upgrade-check --help >/dev/null 2>&1 \
     || die "$("${KIND}_server" --version) is too old for this script. Upgrade it by hand once: $GUIDE"
   "${KIND}_check"
@@ -193,6 +217,7 @@ main() {
     mv "$BACKUP.part" "$BACKUP"
   fi
   step "Starting $(value to)"
+  trap interrupted HUP INT TERM
   "${KIND}_switch" new
   "${KIND}_start" || go_back
 

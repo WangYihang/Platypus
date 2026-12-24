@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -16,6 +18,8 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/backup"
+	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/linkkey"
 	"github.com/WangYihang/Platypus/internal/storage"
 	_ "github.com/WangYihang/Platypus/internal/storage/storagetest" // databases from a migrated template
 	"github.com/WangYihang/Platypus/internal/utils/config"
@@ -161,6 +165,40 @@ func TestRestoreOnAUsedServer(t *testing.T) {
 	})
 }
 
+// Without a SQLite file nothing else shows that there is a server.
+func TestRestoreBesidePostgresNeedsReplace(t *testing.T) {
+	var out bytes.Buffer
+	tw := tar.NewWriter(&out)
+	mark, err := cryptobox.Mark(kekA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sums := ""
+	for _, e := range [][2]string{{"backup.json", `{"format":1,"schema":1,"kek":"` + mark + `"}`}, {"files/releases/a", "old"}} {
+		_ = tw.WriteHeader(&tar.Header{Name: e[0], Size: int64(len(e[1])), Mode: 0o600})
+		_, _ = io.WriteString(tw, e[1])
+		sums += fmt.Sprintf("%x  %s\n", sha256.Sum256([]byte(e[1])), e[0])
+	}
+	_ = tw.WriteHeader(&tar.Header{Name: "SHA256SUMS", Size: int64(len(sums)), Mode: 0o600})
+	_, _ = io.WriteString(tw, sums)
+	_ = tw.Close()
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	_, _ = zw.Write(out.Bytes())
+	_ = zw.Close()
+
+	cfg := &config.Options{DataDir: t.TempDir(), CAKEK: kekA, DatabaseURL: "postgres://db/x"}
+	write(t, filepath.Join(cfg.DataDir, "releases/a"), "new")
+	if err := restore(cfg, false, zipped.Bytes()); err == nil || !strings.Contains(err.Error(), "--replace") {
+		t.Errorf("%v", err)
+	}
+	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "new"})
+	if err := restore(cfg, true, zipped.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, cfg.DataDir), map[string]string{"releases/a": "old", "aside/releases/a": "new"})
+}
+
 func TestBackupWhileTheServerWrites(t *testing.T) {
 	src := newServer(t, kekA, nil)
 	db, err := storage.Open(src.DBPath())
@@ -194,6 +232,39 @@ func TestBackupWhileTheServerWrites(t *testing.T) {
 	}
 	if err := restore(src, true, data); err == nil || !strings.Contains(err.Error(), "the server is running") {
 		t.Errorf("restore under a running server: %v", err)
+	}
+}
+
+// With systemd's DynamicUser the data directory is a link.
+func TestBackupOfALinkedDataDirectory(t *testing.T) {
+	src := newServer(t, kekA, map[string]string{"plugin-artifacts/p.wasm": "wasm"})
+	link := filepath.Join(t.TempDir(), "platypus")
+	if err := os.Symlink(src.DataDir, link); err != nil {
+		t.Skip(err)
+	}
+	src.DataDir = link
+	dst := &config.Options{DataDir: t.TempDir(), CAKEK: kekA}
+	if err := restore(dst, false, create(t, src, backup.CreateOptions{Password: password})); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, files(t, dst.DataDir), map[string]string{"plugin-artifacts/p.wasm": "wasm"})
+}
+
+func TestCreateRefusesTheKeyOfAnotherServer(t *testing.T) {
+	cfg := newServer(t, kekA, nil)
+	db, err := storage.Open(cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(cryptobox.EnvVar, kekA)
+	if _, err := linkkey.New(db).Rotate(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	create(t, cfg, backup.CreateOptions{})
+	cfg.CAKEK = kekB
+	if _, err := backup.Create(context.Background(), cfg, backup.CreateOptions{}, io.Discard); err == nil || !strings.Contains(err.Error(), "does not open") {
+		t.Errorf("another key: %v", err)
 	}
 }
 
@@ -276,6 +347,21 @@ func TestRestoreRefusesForeignNames(t *testing.T) {
 		cfg := &config.Options{DataDir: t.TempDir()}
 		if err := restore(cfg, false, out.Bytes()); err == nil || !strings.Contains(err.Error(), "unexpected entry") {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// A server that has its key elsewhere never gets it beside the database, not
+// even while the restore runs.
+func TestUnpackLeavesTheKEKOut(t *testing.T) {
+	data := create(t, newServer(t, kekA, nil), backup.CreateOptions{Password: password})
+	for _, with := range []bool{true, false} {
+		dir := t.TempDir()
+		if err := backup.Unpack(bytes.NewReader(data), ask, dir, with); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "keys", "ca.kek")); (err == nil) != with {
+			t.Errorf("with the KEK %v: %v", with, err)
 		}
 	}
 }

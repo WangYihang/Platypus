@@ -15,7 +15,11 @@ cat >"$T/bin/docker" <<'STUB'
 version=${PLATYPUS_VERSION:-$(sed -n 's/^PLATYPUS_VERSION=//p' .env)}
 case "$*" in
   "compose config --services") echo platypus-server ;;
-  "compose config --images platypus-server") echo "repo/server:${FIXED:-$version}" ;;
+  "compose config --images platypus-server") echo "repo/server:${FIXED:-$version}"; echo postgres:17 ;;
+  "inspect -f {{.Config.Image}} container") echo "repo/server:$version" ;;
+  "compose config --hash platypus-server") echo "platypus-server ${HASH:-same}" ;;
+  "inspect -f {{index"*config-hash*) echo same ;;
+  "inspect -f {{index"*) echo /srv/a.yaml,/srv/b.yaml ;;
   "compose ps "*) echo container ;;
   "inspect -f {{.Image}} container") echo image ;;
   "image inspect "*) echo repo/server@sha256:old ;;
@@ -26,6 +30,7 @@ case "$*" in
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
   "compose up "*)
     echo "up $version" >>log
+    [ -z "${CTRL_C:-}" ] || kill -INT "$PPID"
     case "$version" in
       v2*) [ -z "${CONTRACT:-}" ] || touch changed; [ -z "${BROKEN:-}" ] ;;
       *) [ ! -e changed ] ;;
@@ -67,4 +72,6 @@ ARGS=--yes BROKEN=1 CONTRACT=1 BACK=dump expect "PostgreSQL is never restored" 1
 ARGS=--yes BROKEN=1 STATE="running 0" expect "a long migration is not stopped" 1 "backup,up v2@sha256:new" "$new"
 ARGS=--yes NO_BACKUP=1 expect "no backup, no upgrade" 1 "backup" "$same"
 ARGS=--yes FIXED=v1 expect "fixed version in the Compose file" 1 "" "$same"
+ARGS=--yes HASH=other expect "started with other files" 1 "" "$same"
+ARGS=--yes BROKEN=1 CTRL_C=1 expect "interrupted: says so, and stops" 1 "backup,up v2@sha256:new" "$new"
 exit "$failed"

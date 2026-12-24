@@ -56,10 +56,13 @@ Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手�
 
 ### 升级失败时
 
-脚本最后会说明正在运行的是哪个版本。有三种情况它会停下来，剩下的需要你处理：
+脚本最后会说明正在运行的是哪个版本。有四种情况它会停下来，剩下的需要你处理：
 
 - **新版本还在运行，但 30 分钟后仍未就绪。** 它可能在执行[耗时较长的迁移](#耗时较长的迁移)，所以脚本不会停止它。
   请查看日志：`docker compose logs -f platypus-server` 或 `journalctl -fu platypus-server`。
+- **脚本被中断**，例如按了 Ctrl-C，或者 SSH 连接断了。用 `docker compose ps` 或
+  `systemctl status platypus-server` 查看是否有服务端在运行。如果没有，按下文手动恢复旧版本。
+  通过 SSH 操作时，请在 `tmux` 或 `screen` 里运行脚本。
 - **两个版本都启动不了。** 原因在日志里。使用 PostgreSQL 时，把你导出的数据恢复到一个空数据库，再启动旧版本。
 - **恢复备份失败**，例如磁盘满了。备份文件还在：腾出空间，然后加上 `--replace` [恢复它](backup.md#恢复)。
 

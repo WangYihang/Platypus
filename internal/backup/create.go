@@ -52,6 +52,9 @@ func Create(ctx context.Context, cfg *config.Options, opts CreateOptions, w io.W
 		return nil, err
 	}
 	defer func() { _ = db.Close() }()
+	if err := checkKeyOpens(ctx, db, cfg.CAKEK); err != nil {
+		return nil, err
+	}
 	m, err := describe(ctx, cfg, db, opts)
 	if err != nil {
 		return nil, err
@@ -98,6 +101,22 @@ func checkCreate(cfg *config.Options, l layout, opts CreateOptions) error {
 		return errors.New("--without-database is for PostgreSQL; this server has SQLite")
 	case cfg.CAKEK == "":
 		return fmt.Errorf("there is no key at %s: name the server's own with --ca-kek-file, as without it the backup is worthless", l.kekFile)
+	}
+	return nil
+}
+
+// checkKeyOpens refuses a key that is not the one of this database: that
+// would only be found when the backup is needed.
+func checkKeyOpens(ctx context.Context, db *storage.DB, kek string) error {
+	keys, err := db.ServerLinkKeys().List(ctx)
+	if err != nil {
+		return fmt.Errorf("read the link key: %w", err)
+	}
+	if len(keys) == 0 { // the server never ran
+		return nil
+	}
+	if _, err := cryptobox.OpenWith(kek, keys[0].PrivKeyNonce, keys[0].PrivKeyCT); err != nil {
+		return errors.New("the key given here does not open this database, so the backup would be worthless: name the server's own with --ca-kek-file")
 	}
 	return nil
 }
@@ -220,8 +239,14 @@ func (p *packer) keys(l layout, kek string) error {
 }
 
 func (p *packer) dataDir(l layout, leftOut []string) error {
-	return filepath.WalkDir(l.dataDir, func(path string, d fs.DirEntry, err error) error {
-		rel, relErr := filepath.Rel(l.dataDir, path)
+	// WalkDir does not follow a link, and with systemd's DynamicUser the data
+	// directory is one.
+	root, err := filepath.EvalSymlinks(l.dataDir)
+	if err != nil {
+		return err
+	}
+	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		rel, relErr := filepath.Rel(root, path)
 		if relErr != nil || rel == "." {
 			return errors.Join(err, relErr)
 		}
