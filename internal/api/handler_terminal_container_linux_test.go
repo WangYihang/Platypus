@@ -7,9 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"os/signal"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -32,6 +37,7 @@ const shopWeb = "00000000000000000000000000000000000000000000000000000000000000a
 type fakeRuntime struct {
 	refuse string        // what it prints instead of starting a shell
 	ended  chan struct{} // closed when the shell has ended
+	dir    string
 }
 
 func (r *fakeRuntime) serve(t *testing.T, stream io.ReadWriteCloser, meta []byte) {
@@ -48,6 +54,7 @@ func (r *fakeRuntime) serve(t *testing.T, stream io.ReadWriteCloser, meta []byte
 	}
 	_ = link.WriteFrame(stream, &v2pb.ProcessOpenResponse{Pid: 1})
 	cmd := exec.Command(req.Args[at+1], req.Args[at+2:]...) //nolint:gosec // the server's own script
+	cmd.Dir = r.dir                                         // for nohup.out
 	if !req.Pty {
 		stdin, err := cmd.StdinPipe()
 		if err == nil {
@@ -99,7 +106,7 @@ func (r *fakeRuntime) serve(t *testing.T, stream io.ReadWriteCloser, meta []byte
 // open opens a terminal in shop-web and returns it with the fixture.
 func (r *fakeRuntime) open(t *testing.T) (*websocket.Conn, *agentRouteFixture) {
 	t.Helper()
-	r.ended = make(chan struct{})
+	r.ended, r.dir = make(chan struct{}), t.TempDir()
 	f := newAgentRouteFixture(t, "agent-container")
 	if err := f.DB.Containers().Save(t.Context(), &storage.HostSnapshot{HostID: f.HostID(t), ProjectID: f.ProjectID, ContentHash: "h", Payload: []byte("{}")},
 		[]*storage.Container{{Runtime: "docker", ID: shopWeb, Name: "shop-web", Image: "nginx:1.27", State: "running"}}, nil, nil); err != nil {
@@ -128,8 +135,13 @@ func typeInto(t *testing.T, ws *websocket.Conn, frame string) {
 	}
 }
 
-// Leaving ends the shell and what it started, also what ignores the hangup.
-func TestTerminalContainer_LeavesNothing(t *testing.T) {
+// Leaving ends the shell and what it started, also what outlives a hangup, but
+// not what nohup started, as on a host.
+func TestTerminalContainer_Leaving(t *testing.T) {
+	// Handled here, the hangup is not ignored in the shell, even if go test runs with nohup.
+	hangup := make(chan os.Signal, 1)
+	signal.Notify(hangup, syscall.SIGHUP)
+	defer signal.Stop(hangup)
 	r := &fakeRuntime{}
 	ws, f := r.open(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -138,7 +150,7 @@ func TestTerminalContainer_LeavesNothing(t *testing.T) {
 		t.Fatalf("first frame %q, %v", first, err)
 	}
 	// The terminal ends for a reader only when nobody has it open any more.
-	typeInto(t, ws, "0(trap '' HUP; exec sleep 300) & sleep 301 & echo rea''dy; sleep 302\r")
+	typeInto(t, ws, "0nohup sleep 300 & echo kept=$!; (trap : HUP; while :; do sleep 1; done) & echo rea''dy; sleep 302\r")
 	var out string
 	for !strings.Contains(out, "ready") {
 		_, data, err := ws.Read(ctx)
@@ -155,6 +167,13 @@ func TestTerminalContainer_LeavesNothing(t *testing.T) {
 	case <-r.ended:
 	case <-ctx.Done():
 		t.Fatal("something still runs in the container")
+	}
+	kept := regexp.MustCompile(`kept=(\d+)`).FindStringSubmatch(out)
+	if kept == nil {
+		t.Fatalf("no process ID in %q", out)
+	}
+	if pid, _ := strconv.Atoi(kept[1]); syscall.Kill(pid, syscall.SIGKILL) != nil {
+		t.Error("the job with nohup ended too")
 	}
 	var title string
 	if err := f.DB.QueryRowContext(t.Context(), `SELECT title FROM terminal_recordings`).Scan(&title); err != nil || title != "shop-web (nginx:1.27)" {

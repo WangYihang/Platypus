@@ -130,8 +130,8 @@ is a [terminal](../terminal.md) as on the host, with the same permission, `hosts
 like it. The recording and the [activity log](../permissions.md) name the container and its image.
 
 - **An image without a shell**, such as one that holds a single program, has no terminal. The page says so.
-- **Closing the terminal ends what runs in it**, also with `nohup`. After `exit`, a job with `nohup` goes
-  on. While a terminal is open, the container has one more small `sh` process, which sees to that.
+- **Closing the terminal ends what runs in it.** What you started with `nohup` goes on, as on a host.
+  While a terminal is open, the container has one more small `sh` process, which sees to that.
 - **Containers that another user runs with Podman without root** are not listed, so they have no
   terminal. Open one on the host, become that user and run `podman exec -it NAME sh`.
 

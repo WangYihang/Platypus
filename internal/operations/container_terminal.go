@@ -22,18 +22,24 @@ const ContainerShellMark = "platypus-shell "
 const containerShellScript = `for s in "$@"; do p=$(command -v "$s" 2>/dev/null) && echo "` + ContainerShellMark + `$$ $p" && exec "$s"; done; exit 127`
 
 // containerGuardScript waits for the end of its input and then ends the shell
-// $1 and all of its session, which the runtimes leave running when their client
-// is gone. The others go first, so that the shell still reaps them. After a
-// shell that exited by itself nothing is ended, as on a host.
+// $1 and its session, which the runtimes leave running when their client is
+// gone. The others go first, so that the shell still reaps them. As on a host,
+// what ignores the hangup (nohup) goes on, and all of it after a normal exit.
 const containerGuardScript = `exec 2>/dev/null
 read -r _
 kill -0 "$1" || exit 0
+ignores() {
+	while read -r k v; do
+		case $k$v in SigIgn:*[13579bdf]) return 0 ;; esac
+	done <"/proc/$1/status"
+	return 1
+}
 others() {
 	for p in /proc/[0-9]*; do
 		p=${p#/proc/}
 		[ "$p" != "$1" ] && read -r s <"/proc/$p/stat" || continue
 		set -- "$1" "$2" ${s##*) }
-		[ "$6" = "$1" ] && kill "-$2" "$p"
+		[ "$6" = "$1" ] && ! ignores "$p" && kill "-$2" "$p"
 	done
 }
 others "$1" HUP

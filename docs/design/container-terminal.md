@@ -33,7 +33,7 @@ with `sys-process`, as for any terminal:
 - **Detach keys**: the runtimes take Ctrl-P, which shells use for the last command. Podman can
   switch that off. Docker cannot; it gets Ctrl-\ Ctrl-^ Ctrl-\, so only Ctrl-\ waits for the next key.
 
-## Nothing stays behind
+## Only nohup stays behind
 
 `docker exec` and `podman exec` leave the shell running in the container when they are killed, and
 closing a terminal kills them. Tried with both.
@@ -47,11 +47,16 @@ closing a terminal kills them. Tried with both.
 The guard is a small `sh` in the container that waits for the end of its input. Then it ends the
 session of the shell: first a hangup, as when a terminal closes, a second later a kill.
 
-- After `exit` nothing is ended, as on a host: `nohup job & exit` leaves the job running. Closing
-  the tab ends it. What made a session of its own (`setsid`, a daemon) stays in both cases.
+- **What ignores the hangup goes on**, as on a host: that is what `nohup` is for. `SigIgn` in
+  `/proc/<id>/status` tells it from what only survives the hangup, which is killed. What
+  made a session of its own (`setsid`, a daemon) goes on too.
+- After `exit` nothing is ended, as on a host. On a host a plain `job &` also outlives a closed tab, as
+  the agent kills the shell before it can pass the hangup on; in a container it ends.
+- A container engine that was itself started with `nohup` hands the ignored hangup to some of its
+  shells, and their jobs then count as started with it.
 - If the page is left while the shell still starts, the server waits for it and then ends it.
 - The guard shows as one more `sh` in `docker top` while a terminal is open.
-- A job that ignored the hangup can stay as a dead entry (`Z`, no memory, no CPU) if the first
+- A job that had to be killed can stay as a dead entry (`Z`, no memory, no CPU) if the first
   process of the container does not clean up. `docker run --init` does.
 
 ## Otherwise a terminal
@@ -79,6 +84,6 @@ container, a debug container for images without a shell, MCP tools.
 A server and an agent as root with Docker 29.10 and Podman 4.9, with Debian and Alpine in the
 containers, and an agent of an ordinary user with rootless Podman 4.9: size and resizing, Ctrl-P, exit
 code, an image without a shell, a container that is stopped, paused or unknown. With jobs running,
-one of them ignoring the hangup: the client, the agent and the server killed, and the agent stopped;
-nothing was left in any container. Closing 120 terminals, 24 at a time: nothing left. Not tried: Podman 5, and
-`rz` and `sz` in a container.
+one of them with `nohup`: the client, the agent and the server killed, and the agent stopped; only that
+one was left. Closing 120 terminals, 24 at a time: the same. `sz` and `rz` with 5 MB each.
+Not tried: Podman 5.
