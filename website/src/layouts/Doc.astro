@@ -65,7 +65,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
       ))}
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
       {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
-      <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
+      <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title} data-code-label={t.codeLanguage}><Content /></div>
       {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
       <nav class="turn" aria-label={t.turn}>
         {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
@@ -76,6 +76,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
     {toc.length > 1 && <nav class="toc" aria-label={t.toc}><h2>{t.toc}</h2><ul>{toc.map((h) => <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul></nav>}
   </div>
   <script>
+    import { codeTabs } from "../lib/tabs.ts";
     if (matchMedia("(max-width: 900px)").matches) document.querySelector(".menu")!.removeAttribute("open");
     // The ways to install, one at a time. Without this they follow each other.
     const md = document.querySelector<HTMLElement>("[data-ways]");
@@ -113,6 +114,8 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
       follow();
       addEventListener("hashchange", follow);
     }
+    const text = document.querySelector<HTMLElement>("[data-code-label]")!;
+    codeTabs(text, text.dataset.codeLabel!);
     // Wide tables and code scroll in their own frame, also with the keyboard.
     for (const el of document.querySelectorAll<HTMLElement>(".md pre, .md table")) if (el.scrollWidth > el.clientWidth) el.tabIndex = 0;
   </script>

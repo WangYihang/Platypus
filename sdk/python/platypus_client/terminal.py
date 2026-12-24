@@ -1,7 +1,9 @@
 import codecs
 import json
 import re
+import threading
 from collections.abc import Iterator
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from websockets.exceptions import ConnectionClosed, InvalidStatus, WebSocketException
@@ -19,6 +21,28 @@ SHELL = b"4"
 
 CHUNK = 128 << 10  # less than the server takes in one message
 PING = 30.0  # seconds
+
+
+class _Connection(ClientConnection):
+    """Reads only once the request is sent. websockets reads in a thread from the
+    start, and OpenSSL can lose the request if the server's session tickets are
+    read at that moment."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self._may_read = threading.Event()
+        super().__init__(*args, **kwargs)
+
+    def recv_events(self) -> None:
+        self._may_read.wait()
+        super().recv_events()
+
+    def send_data(self) -> None:
+        super().send_data()
+        self._may_read.set()
+
+    def close_socket(self) -> None:
+        self._may_read.set()  # without a request too, or the thread never ends
+        super().close_socket()
 
 
 class Terminal:
@@ -125,6 +149,7 @@ def open_terminal(api: Api, project: str, agent: str, columns: int, rows: int, s
             open_timeout=transport.timeout,
             ping_interval=PING, ping_timeout=transport.timeout,
             close_timeout=1,  # the shell ends anyway
+            create_connection=_Connection,
             legacy=True,  # a connection, not something that connects again
         )
     except InvalidStatus as e:

@@ -40,6 +40,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the downloads. New alert rule `vulnerability_new`,
   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
   `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
+  same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its
@@ -319,6 +321,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
 - (ui) On a phone, the page of a bulk task shows the result of each host.
+- (ui) On a phone each security check can be run again, and long titles are whole in the
+  timeline and in dialogs. The menu of servers shows whole names and addresses.
+- (ui) In Chinese: the built-in roles, the facts in a comparison of hosts, the reasons for
+  a restart, and the checks named on the overview. The backup page says that a backup counts
+  once it is downloaded.
 
 ## v2.0.0 (2026-12-24)
 

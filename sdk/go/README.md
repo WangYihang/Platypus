@@ -1,8 +1,8 @@
 # Go client for Platypus
 
 For programs that use a [Platypus](https://github.com/WangYihang/Platypus) server
-of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
-first: tokens, error codes, limits and what stays stable are the same here.
+of version 2. **Start with the [guide](https://github.com/WangYihang/Platypus/blob/main/docs/sdk.md)**: a token, the first program, commands,
+files, errors and retries. This page has what is particular to Go.
 
 It needs Go 1.26 or newer. From version 2.1.0 on:
 
@@ -39,21 +39,10 @@ fmt.Print(result.Stdout)
 | `Alerts`, `Acknowledge`, `Problems` | What needs attention |
 | `API`, `ProjectID` | Every operation of the API, and the ID that most of them need |
 
-* **The server** comes from `PLATYPUS_SERVER`, `PLATYPUS_TOKEN`, `PLATYPUS_PROJECT` and `PLATYPUS_CA`, or from
-  `WithServer(address, token)`, which reads none of them. With only one project, it needs no name.
-* **Lists** are loops over all pages: `for host, err := range client.Hosts(ctx, filter)`.
-* **`Exec` on many hosts needs a filter.** `Filter{All: true}` is every host. A tag without its value, such as
-  `role=` from an empty variable, is an error.
-* **An exit code other than 0 is a result**, no error. A command that did not run is one, `ErrNotRun`. A command
-  may take 5 minutes. Its output is text: copy a file for bytes.
-* **Which one to take**: `Exec` for one command, `Terminal` when a program must answer questions or keep a
-  folder, and `platypus-cli terminal web-1` for a person.
-* **`Upload` and `Download` do not replace a file** without `Replace()`. The file appears once it is complete.
+* **Without the environment**: `New(WithServer(address, token), WithProject(…), WithCA(pem))` reads none of its variables.
+* **Every host** is `Filter{All: true}` for `Exec`. A tag without its value, such as `role=` from an empty variable, is an error.
+* **Output is text.** For bytes, copy a file.
 * **Time limits** come from the context.
-* **A server with its own certificate authority** needs `PLATYPUS_CA` or `WithCA(pem)`, the
-  authority's certificate and not only the server's own. The web UI offers it under
-  **AI agents**. There is no option that turns the check off: whoever is in
-  between could read the token. For the same reason `http://` works only for this computer.
 
 ### Every other operation
 
@@ -75,19 +64,18 @@ list, err := client.API().ListHostContainers(ctx, project, host.ID, nil)
 ### Errors
 
 A refusal or a failure of the server is a `*platypus.Error` with `Status`, `Code`, `Message`
-and, for `api.CodeForbidden`, `Permission`. Without an answer it is the error of `net/http`.
+and, when one is missing, `Permission`. Without an answer it is the error of `net/http`.
 
 ```go
-if api.IsCode(err, api.CodeOffline) { … }
-if errors.Is(err, platypus.ErrNotFound) { … } // no host has the name
+if errors.Is(err, platypus.ErrOffline) { … }
+if refused, ok := errors.AsType[*platypus.Error](err); ok && refused.Code == "rate_limited" { … }
 ```
 
-The client repeats a call up to 3 times (`api.WithRetries`) where that is safe: after
-`rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for
-if that is at most a minute; and a read that got no answer. It never repeats a
-change that may have happened, nor one whose body is a stream that cannot be read twice.
-`Upload` and `Download` go on where they were, for about two minutes without progress. If the
-file changed meanwhile, that is an error.
+`ErrNotFound` and `ErrForbidden` work like `ErrOffline`. `ErrNotFound` also means that no host or project has the name,
+`ErrAmbiguous` that several have it. A file that is there already is `fs.ErrExist`, on a host and on your computer.
+
+`api.WithRetries` changes how often a call is repeated where that is safe. One whose body is a stream that cannot be
+read twice is never repeated.
 
 ## Versions
 

@@ -50,6 +50,9 @@ func (w writer) head() []block {
 	return append([]block{para(w.presence()), para(w.origin())}, w.host()...)
 }
 
+// notKnown is what the agent says of a fact that it could not tell.
+const notKnown = "unknown"
+
 // host is what is known of the host itself.
 func (w writer) host() []block {
 	h := &w.r.Host
@@ -75,7 +78,11 @@ func (w writer) host() []block {
 		}
 	}
 	for _, f := range h.Facts {
-		add(w.t(f.Name), f.Value, plain)
+		value := f.Value
+		if value == notKnown {
+			value = w.t(notKnown)
+		}
+		add(w.t(f.Name), value, plain)
 	}
 	add(w.t("Started"), formatTime(h.BootTimeUnix), plain)
 	add(w.t("First seen"), formatTime(h.FirstSeenAtUnix), plain)

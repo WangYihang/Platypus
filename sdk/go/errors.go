@@ -7,15 +7,19 @@ import (
 )
 
 // Error is a refusal or a failure that the server answered with. Its Code is
-// one of the api.Code constants; api.IsCode asks for one. Without an answer,
-// a call returns the error of net/http.
+// text such as "rate_limited"; the package api has constants for all of them.
+// Without an answer, a call returns the error of net/http.
 type Error = api.Error
 
-// These are in the errors that the server does not know of; ask for them with
-// errors.Is.
+// Ask for these with errors.Is. A file that is there already is fs.ErrExist,
+// on a host and on this computer.
 var (
-	// ErrNotFound: no project or host has the name.
-	ErrNotFound = errors.New("not found")
+	// ErrNotFound: no project or host has the name, or the server has no such thing.
+	ErrNotFound = api.ErrNotFound
+	// ErrOffline: the host is not connected.
+	ErrOffline = api.ErrOffline
+	// ErrForbidden: the role or the token does not allow it. Error has the Permission.
+	ErrForbidden = api.ErrForbidden
 	// ErrAmbiguous: several have the name, or there are several projects and
 	// none was named. The error has their IDs.
 	ErrAmbiguous = errors.New("ambiguous")

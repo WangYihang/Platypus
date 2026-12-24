@@ -48,16 +48,18 @@ export const mapLinks = (text: string, change: (target: string) => string) =>
         )
         .join("");
 
-// A line break, also one inside a quote.
-const BREAK = String.raw`(?:\n *|(?<=^>.*)\n> ?)`;
-const HAN = String.raw`\p{Script=Han}`;
-const WIDE = String.raw`[\u3000-\u303f\uff00-\uffef]`;
-const BLOCK = String.raw`[\s#>|-]|\* |\d+\. |` + "```";
-// Bold text and links keep their marks. Only beside a character: "。**" needs its space to be bold.
-const BETWEEN = new RegExp(String.raw`(${HAN}(?:\*{1,2}|\]\([^)\s]*\))?|”)${BREAK}(?=(?:\*{1,2}|\[)?${HAN}|“)`, "gmu");
-const AFTER = new RegExp(`(${WIDE})${BREAK}(?!${BLOCK})`, "gmu");
-const BEFORE = new RegExp(String.raw`(\S)${BREAK}(?=${WIDE})`, "gmu");
-
-// A line break in Markdown shows as a space, which Chinese does not have
-// between its characters or beside its punctuation.
-export const joined = (text: string) => text.replace(BETWEEN, "$1").replace(AFTER, "$1").replace(BEFORE, "$1");
+/** Joins the lines of Chinese text. A line break in Markdown shows as a space, which
+ *  Chinese does not have between its characters or beside its punctuation. */
+export function joined(text: string): string {
+    // Only the builds call this. The patterns are in here so that no browser loads them:
+    // Safari before 16.4 cannot read the lookbehind.
+    const lineBreak = String.raw`(?:\n *|(?<=^>.*)\n> ?)`; // also one inside a quote
+    const han = String.raw`\p{Script=Han}`;
+    const wide = String.raw`[\u3000-\u303f\uff00-\uffef]`;
+    const block = String.raw`[\s#>|-]|\* |\d+\. |` + "```";
+    // Bold text and links keep their marks. Only beside a character: "。**" needs its space to be bold.
+    const between = String.raw`(${han}(?:\*{1,2}|\]\([^)\s]*\))?|”)${lineBreak}(?=(?:\*{1,2}|\[)?${han}|“)`;
+    const after = `(${wide})${lineBreak}(?!${block})`;
+    const before = String.raw`(\S)${lineBreak}(?=${wide})`;
+    return [between, after, before].reduce((t, pattern) => t.replace(new RegExp(pattern, "gmu"), "$1"), text);
+}

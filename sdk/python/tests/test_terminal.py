@@ -3,6 +3,7 @@ client has to."""
 
 import base64
 import json
+import socket
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -12,11 +13,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.client import ClientProtocol
+from websockets.exceptions import InvalidStatus
 from websockets.http11 import Request, Response
 from websockets.sync.server import ServerConnection, serve
 from websockets.typing import Subprotocol
+from websockets.uri import parse_uri
 
 from platypus_client import Client, Host, errors
+from platypus_client.terminal import _Connection
 
 from test_calls import host as host_of
 
@@ -150,3 +155,37 @@ def test_close() -> None:
             terminal.write("a")
         with pytest.raises(errors.ConnectionFailed):
             terminal.read()
+
+
+def test_reads_only_after_the_request() -> None:
+    """Fails too when websockets no longer calls what _Connection overrides."""
+    order: list[str] = []
+
+    class Recorded(socket.socket):
+        def sendall(self, *args: Any) -> None:
+            time.sleep(0.05)  # the thread that reads would be first
+            order.append("sent")
+            super().sendall(*args)
+
+        def recv(self, *args: Any) -> bytes:
+            order.append("read")
+            return super().recv(*args)
+
+    ours, theirs = socket.socketpair()
+    with theirs, Recorded(fileno=ours.detach()) as sock:
+        theirs.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")  # is there before the request
+        connection = _Connection(sock, ClientProtocol(parse_uri("ws://platypus.test/")))
+        with pytest.raises(InvalidStatus):
+            connection.handshake(timeout=5)
+        connection.close_socket()
+        connection.recv_events_thread.join(5)
+    assert order[:2] == ["sent", "read"]
+
+
+def test_closed_before_the_request() -> None:
+    ours, theirs = socket.socketpair()
+    with theirs:
+        connection = _Connection(ours, ClientProtocol(parse_uri("ws://platypus.test/")))
+        connection.close_socket()
+        connection.recv_events_thread.join(5)
+        assert not connection.recv_events_thread.is_alive()

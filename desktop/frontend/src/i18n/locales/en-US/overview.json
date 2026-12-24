@@ -148,6 +148,19 @@
         "cron": "cron",
         "network": "network",
         "audit": "audit",
-        "system": "system"
+        "system": "system",
+        "containers": "containers",
+        "integrity": "file integrity",
+        "autostart": "autostart",
+        "credential_files": "credential file",
+        "git_repositories": "Git repository",
+        "hardware": "hardware",
+        "network_security": "network security",
+        "package_audit": "update and source",
+        "cloud": "cloud credential",
+        "database": "database",
+        "env": "environment variable",
+        "shell": "shell",
+        "webapp": "web application"
     }
 }

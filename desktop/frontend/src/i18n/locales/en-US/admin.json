@@ -156,6 +156,7 @@
             "stopTitle": "Stop the backup?",
             "stopText": "What is written so far is deleted.",
             "ready": "The backup is ready: {{size}}",
+            "counts": "It counts as the last backup once you have downloaded it.",
             "readyMeta": "Made by {{user}}, <time/>. The server deletes it <expires/>.",
             "withRecordings": "With terminal recordings.",
             "download": "Download",
