@@ -15,6 +15,7 @@ import { formatBytes, formatUptimeSeconds } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { locale, useT } from "@/i18n";
 
+import NewVersionAlert from "./NewVersionAlert";
 import ServerBackupCard from "./ServerBackupCard";
 
 const POLL_MS = 1_000;
@@ -53,6 +54,7 @@ export default function AdminServer() {
             ) : (
                 <>
                     <InlineError error={query.error} what={t("admin:server.refreshFailed")} onRetry={query.refetch} />
+                    <NewVersionAlert />
                     <Metrics info={info} at={query.dataUpdatedAt} series={series} />
                     <ServerBackupCard />
                     <Card header={t("admin:server.build")}>

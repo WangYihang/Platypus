@@ -4455,6 +4455,13 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewVersionJSON {
+    /** Security: this server has a known security problem that is fixed. */
+    security: boolean;
+    /** Version is empty when there is nothing to tell. */
+    version: string;
+}
+
 export interface NewestFile {
     mtime_unix: number;
     path: string;

@@ -89,6 +89,21 @@ To put the old version back by hand, set `PLATYPUS_VERSION` in `.env` to it and 
 `docker compose up -d --wait`, or with systemd move `platypus-server.old` over
 `platypus-server` and restart the service.
 
+## Hearing of new versions
+
+When a new version is out, administrators see it in the status bar and in *Admin → Server
+status*, with links to what is new and to this guide. It says so when the version that runs
+has a known security problem that is fixed. An administrator can hide the notice of a
+version, which hides it for all of them until the next version.
+
+For this the server asks `api.github.com` once a day for the list of releases, and `github.com`
+for the signed `release.json` of a newer one. It sends nothing about itself; GitHub sees
+the address the request comes from. Release candidates are named only to servers that
+run one, and builds of `main` do not ask.
+
+To switch it off, turn off *Tell administrators about new versions* (`updates.notice`) in
+*Admin → Server settings*. `--release-url off` switches it off too, together with all downloads.
+
 ## What the server does on SIGTERM
 
 Every deployment stops the server with SIGTERM (systemd, `docker

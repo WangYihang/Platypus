@@ -12,6 +12,7 @@ export * from "./users";
 export * from "./settings";
 export * from "./server";
 export * from "./backup";
+export * from "./newVersion";
 export * from "./enrollment";
 export * from "./enrollment_presets";
 export * from "./account";

@@ -290,6 +290,11 @@ func (r *Registry) PluginsAllowUnknownPublishers() bool {
 	})
 }
 
+// NewVersionNotice reports whether administrators hear of new versions.
+func (r *Registry) NewVersionNotice() bool {
+	return r.getBool(KeyNewVersionNotice, func() bool { return DefaultNewVersionNotice })
+}
+
 // PluginsOfficialIndex reports whether the server uses the official plugin
 // directory.
 func (r *Registry) PluginsOfficialIndex() bool {

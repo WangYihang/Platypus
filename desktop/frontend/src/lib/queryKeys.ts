@@ -216,6 +216,7 @@ export const qk = {
     adminPermissions: () => ["adminPermissions"] as const,
     adminSettings: () => ["adminSettings"] as const,
     serverBackup: () => ["serverBackup"] as const,
+    newVersion: () => ["newVersion"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 

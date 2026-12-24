@@ -83,6 +83,13 @@ var allDescriptors = []descriptorMeta{
 		Description: "Delete audit entries older than this many days. 0 = keep forever.",
 	},
 	{
+		Key:         KeyNewVersionNotice,
+		Type:        typeBool,
+		Section:     "updates",
+		Label:       "Tell administrators about new versions",
+		Description: "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from.",
+	},
+	{
 		Key:         KeyBackupWarnDays,
 		Type:        typeInt,
 		Section:     "backup",
@@ -430,6 +437,7 @@ var boolDefaults = map[string]bool{
 	KeyEnrollmentRequireApproval:     DefaultEnrollmentRequireApproval,
 	KeyPluginsAllowUnknownPublishers: DefaultPluginsAllowUnknownPublishers,
 	KeyPluginsOfficialIndex:          DefaultPluginsOfficialIndex,
+	KeyNewVersionNotice:              DefaultNewVersionNotice,
 	KeyRecordingsEnabled:             DefaultRecordingsEnabled,
 	KeyTunnelsEnabled:                DefaultTunnelsEnabled,
 }

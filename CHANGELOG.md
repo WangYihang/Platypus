@@ -21,6 +21,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   what would happen. It needs v2.1.0 or later as the version that runs. See
   [upgrading](docs/upgrading.md#with-one-command). Releases have a signed
   `release.json` for it, with the digests of the images.
+- (server, web) **Administrators hear of new versions** (#639), and whether the
+  version that runs has a known security problem. **The server now asks GitHub once
+  a day** for the list of releases; it sends nothing about itself. The setting
+  `updates.notice` or `--release-url off` switches it off. See
+  [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
 - (agents, web) **Stop an agent, or remove a host with its agent** (#608), in
   the menu of the host's page, or with `POST …/hosts/:hid/stop` and
   `…/remove`. It takes `hosts:manage`. A stopped agent stays stopped after a

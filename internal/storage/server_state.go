@@ -10,7 +10,20 @@ import (
 )
 
 // Keys of server_state.
-const StateLastBackup = "last_backup"
+const (
+	StateLastBackup = "last_backup"
+	StateNewVersion = "new_version"
+	// StateHiddenVersion is the version whose notice an administrator hid.
+	StateHiddenVersion = "hidden_version"
+)
+
+// NewVersion is the value of StateNewVersion: what the last check found.
+type NewVersion struct {
+	CheckedAt time.Time `json:"checked_at"`
+	// Version is "" when none is newer.
+	Version    string `json:"version"`
+	SecureFrom string `json:"secure_from"`
+}
 
 // LastBackup is the value of StateLastBackup.
 type LastBackup struct {

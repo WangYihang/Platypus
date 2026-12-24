@@ -125,13 +125,16 @@ func Compare(a, b string) int {
 	return semver.Compare(va, vb)
 }
 
+// IsRelease reports whether v is a release or a release candidate: no dev
+// build, and no build of a branch.
+func IsRelease(v string) bool {
+	return Canonical(v) != "" && !strings.Contains(semver.Prerelease(Canonical(v)), "dev")
+}
+
 // OlderRelease reports whether v is a release from before current. Dev
 // builds and what is not a version have no place in that order: false.
 func OlderRelease(v, current string) bool {
-	if Canonical(v) == "" || strings.Contains(semver.Prerelease(Canonical(v)), "dev") {
-		return false
-	}
-	return Compare(v, current) < 0
+	return IsRelease(v) && Compare(v, current) < 0
 }
 
 // IsPrerelease reports whether v carries a pre-release suffix

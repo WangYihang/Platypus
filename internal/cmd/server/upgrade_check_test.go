@@ -102,6 +102,10 @@ func TestUpgradeCheck(t *testing.T) {
 			t.Errorf("saved %q, %v", raw, err)
 		}
 	}
+	version.Version = "main-9daf17f9"
+	if to, err := upgradeTarget(t.Context(), ""); err == nil {
+		t.Errorf("a build of main is sent to %s", to)
+	}
 	if got, err := wayBack(schemas{1, 1}, &releases.Release{Schema: 2, SchemaRequires: 2}, false); got != "dump" || err != nil {
 		t.Errorf("PostgreSQL: %q, %v", got, err)
 	}

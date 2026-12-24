@@ -21,6 +21,7 @@ vi.mock("@/lib/api", () => ({
         live_host_count: 15,
     }),
 }));
+vi.mock("./NewVersionAlert", () => ({ default: () => null }));
 vi.mock("./ServerBackupCard", () => ({ default: () => null }));
 vi.stubGlobal("__APP_COMMIT__", "abc1234");
 

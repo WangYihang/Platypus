@@ -119,6 +119,13 @@
         "webCommit": "Web UI commit",
         "ingress": "Ingress"
     },
+    "newVersion": {
+        "title": "{{version}} is out",
+        "security": "Upgrade soon: this server has a known security problem that is fixed in newer versions.",
+        "links": "<news>What is new</news> · <guide>How to upgrade the server</guide>",
+        "hide": "Hide for this version",
+        "hideFailed": "Could not hide the notice: {{error}}"
+    },
     "backup": {
         "title": "Backup",
         "failed": "Could not load the last backup",
@@ -206,7 +213,8 @@
             "uploads": "uploads",
             "metrics": "metrics",
             "tunnels": "Port forwarding",
-            "backup": "Backup"
+            "backup": "Backup",
+            "updates": "New versions"
         },
         "what": "settings",
         "label": {
@@ -251,7 +259,8 @@
             "tunnels.max_per_server": "Tunnels in all",
             "tunnels.connection_idle_minutes": "Idle connection ends after (minutes)",
             "tunnels.idle_minutes": "Unused tunnel ends after (minutes)",
-            "tunnels.max_hours": "Longest life of a tunnel (hours)"
+            "tunnels.max_hours": "Longest life of a tunnel (hours)",
+            "updates.notice": "Tell administrators about new versions"
         },
         "description": {
             "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
@@ -295,7 +304,8 @@
             "tunnels.max_per_server": "How many tunnels may be open on the server. 0 = no limit.",
             "tunnels.connection_idle_minutes": "A forwarded connection without a byte in either direction for this long ends. 0 = never.",
             "tunnels.idle_minutes": "A tunnel without a connection for this long ends. 0 = never.",
-            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit."
+            "tunnels.max_hours": "A tunnel ends after this time, also in use. 0 = no limit.",
+            "updates.notice": "The server asks GitHub once a day which versions of Platypus there are. It sends nothing about itself; GitHub sees the address the request comes from."
         }
     }
 }

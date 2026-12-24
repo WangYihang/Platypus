@@ -67,6 +67,10 @@ const (
 	// KeyBackupWarnDays: the web UI warns when the last backup of the server
 	// is older. 0 = never.
 	KeyBackupWarnDays = "backup.warn_days"
+
+	// KeyNewVersionNotice: ask GitHub once a day for a new version, and tell
+	// the administrators.
+	KeyNewVersionNotice = "updates.notice"
 	// Host report retention.
 	KeyReportRetentionDays = "reports.retention_days"
 	// KeyInspectionRetentionDays bounds how long the runs of inspections are
@@ -122,6 +126,8 @@ const (
 	DefaultAlertRetentionDays = 0
 
 	DefaultBackupWarnDays = 7
+
+	DefaultNewVersionNotice = true
 	// Host reports are kept until an admin sets a limit. 0 = keep
 	// forever.
 	DefaultReportRetentionDays = 0

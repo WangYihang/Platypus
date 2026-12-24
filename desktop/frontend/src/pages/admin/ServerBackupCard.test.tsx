@@ -6,7 +6,7 @@ import AdminNotices from "@/components/AdminNotices";
 import { getServerBackup } from "@/lib/api";
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 
-vi.mock("@/lib/api", () => ({ getServerBackup: vi.fn() }));
+vi.mock("@/lib/api", () => ({ getNewVersion: vi.fn().mockResolvedValue({ version: "", security: false }), getServerBackup: vi.fn() }));
 const can = vi.fn();
 vi.mock("@/lib/useAccess", () => ({ useAccess: () => ({ can }) }));
 

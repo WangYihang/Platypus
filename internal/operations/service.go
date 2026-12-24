@@ -539,8 +539,12 @@ type Service struct {
 
 	// ops_server_backup.go.
 	GetServerBackup *Op[SettingsRequest, ServerBackup]
-	SetSetting      *Op[SetSettingRequest, Done]
-	ResetSetting    *Op[SetSettingRequest, Done]
+	// ops_new_version.go.
+	GetNewVersion  *Op[SettingsRequest, NewVersion]
+	HideNewVersion *Op[HideNewVersionRequest, Done]
+
+	SetSetting   *Op[SetSettingRequest, Done]
+	ResetSetting *Op[SetSettingRequest, Done]
 
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]

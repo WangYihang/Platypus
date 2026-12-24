@@ -265,7 +265,9 @@
         "connecting": "正在连接 {{server}}",
         "connected": "已连接<to> {{server}}</to>",
         "answerTime": "服务端的响应时间",
-        "backupDue": "该备份服务端了"
+        "backupDue": "该备份服务端了",
+        "newVersion": "{{version}} 已发布",
+        "securityFix": "{{version}}：安全更新"
     },
     "missingPart": {
         "title": "页面的一部分无法加载",

@@ -66,6 +66,19 @@ Kubernetes 请用 [Helm](#kubernetes)，用 `docker run` 启动的容器请[手�
 要手动换回旧版本：把 `.env` 里的 `PLATYPUS_VERSION` 改成旧版本，然后运行 `docker compose up -d --wait`；
 使用 systemd 时，用 `platypus-server.old` 覆盖 `platypus-server`，再重启服务。
 
+## 新版本提醒
+
+有新版本时，管理员会在状态栏和 *管理 → 服务端状态* 里看到提醒，并有链接指向更新内容和本指南。
+如果正在运行的版本有已知的、已经修复的安全问题，提醒里会说明。管理员可以隐藏某个版本的提醒，
+这对所有管理员生效，直到下一个版本发布。
+
+为此，服务端每天向 `api.github.com` 查询一次版本列表；有新版本时，再从 `github.com` 下载它带签名的 `release.json`。
+请求里不包含这台服务端的任何信息，但 GitHub 会看到请求来自哪个地址。只有运行候选版本的服务端才会收到候选版本的提醒，
+`main` 分支的构建不会查询。
+
+要关闭提醒，请在 *管理 → 服务端设置* 里关掉*有新版本时提醒管理员*（`updates.notice`）。
+`--release-url off` 也会关闭它，同时关闭所有下载。
+
 ## 服务端收到 SIGTERM 后做什么
 
 每种部署方式都用 SIGTERM 停止服务端（systemd、`docker compose`、kubelet）。服务端不会立刻退出，而是先收尾：

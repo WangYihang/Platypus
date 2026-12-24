@@ -83,6 +83,9 @@ func upgradeCheck(ctx context.Context, cfg *config.Options, cmd upgradeCheckCmd,
 // upgradeTarget is the version to upgrade to, which is newer than this one.
 func upgradeTarget(ctx context.Context, to string) (string, error) {
 	if to == "" {
+		if !version.IsRelease(version.Version) {
+			return "", fmt.Errorf("this server is the build %s and no release: name the version to upgrade to", version.Version)
+		}
 		newest, err := releases.Newest(ctx, &http.Client{Timeout: 30 * time.Second}, version.Repo, version.Version)
 		if err != nil {
 			return "", fmt.Errorf("find the newest version: %w; or name a version", err)

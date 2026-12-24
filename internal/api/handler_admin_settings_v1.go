@@ -30,6 +30,8 @@ func NewAdminSettingsHandler(reg *settings.Registry) *AdminSettingsHandler {
 func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, rbac *RBAC) {
 	h.ops = operations.New(operations.Deps{DB: rbac.storage, Settings: h.reg})
 	engine.GET("/api/v1/admin/backup", rbac.RequireAuth(), h.ServerBackup)
+	engine.GET("/api/v1/admin/new-version", rbac.RequireAuth(), h.NewVersion)
+	engine.POST("/api/v1/admin/new-version/:version/hide", rbac.RequireAuth(), h.HideNewVersion)
 	grp := engine.Group("/api/v1/admin/settings")
 	grp.Use(rbac.RequireAuth())
 	{
