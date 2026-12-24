@@ -3,10 +3,11 @@
 
 import { countUntil } from "./search";
 
-/** A key that went down or up, or a text that was pasted. */
+/** A key that went down or up, one with its modifiers by name, or a text that was pasted. */
 export type KeyEvent =
     | { ms: number; kind: "down"; keysym: number; text?: string }
     | { ms: number; kind: "up"; keysym: number }
+    | { ms: number; kind: "press"; name: string }
     | { ms: number; kind: "paste"; text: string };
 
 export interface Caption {
@@ -56,7 +57,7 @@ const ALT_GR = new Set([0xfe03, 0xff7e]);
 const F1 = 0xffbe;
 
 /** The name of a key that writes no text. */
-function nameOf(keysym: number, text?: string): string {
+export function nameOf(keysym: number, text?: string): string {
     if (NAMES[keysym]) return NAMES[keysym];
     if (keysym >= F1 && keysym < F1 + 24) return `F${keysym - F1 + 1}`;
     return text?.toUpperCase() ?? `#${keysym.toString(16)}`;
@@ -109,6 +110,10 @@ export function captionsOf(events: Iterable<KeyEvent>): Caption[] {
     for (const e of events) {
         if (e.kind === "paste") {
             add(captions, "paste", shortened(e.text), e.ms);
+            continue;
+        }
+        if (e.kind === "press") {
+            add(captions, "key", e.name, e.ms);
             continue;
         }
         const modifier = MODIFIER_KEYS.get(e.keysym);

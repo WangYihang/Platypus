@@ -15,12 +15,18 @@ interface PlayerOptions {
     terminalLineHeight?: number;
 }
 
+export interface AsciinemaPlayer {
+    dispose?: () => void;
+    /** Seconds of the recording. */
+    getCurrentTime: () => number | undefined;
+}
+
 export interface AsciinemaPlayerAPI {
     create(
         src: string | { url: string } | { data: string | Response | unknown[] },
         target: HTMLElement,
         opts?: PlayerOptions,
-    ): { dispose?: () => void };
+    ): AsciinemaPlayer;
 }
 
 let loadPromise: Promise<AsciinemaPlayerAPI> | null = null;

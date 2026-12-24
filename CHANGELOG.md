@@ -21,6 +21,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `recordings:read-input`. A desktop that cannot be recorded does not open, so none does
   while recording is turned off. New API paths under a recording: `desktop`,
   `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
+- (ui) **The player of terminal recordings shows the keys** (#645) at the lower edge, for
+  who has `recordings:read-input`: words, shortcuts and pasted texts. They can be hidden.
+  Playing a recording with that permission is now in the activity log as
+  `recording.input_read`, as the download is.
 
 ### Added (v2.1.0)
 

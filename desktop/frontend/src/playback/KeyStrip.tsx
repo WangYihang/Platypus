@@ -6,10 +6,10 @@ import { cn } from "@/lib/cn";
 import type { Shown } from "./keys";
 
 /** KeyStrip shows what is typed at the lower edge of what plays. */
-export default function KeyStrip({ shown }: { shown: Shown[] }) {
+export default function KeyStrip({ shown, className }: { shown: Shown[]; className?: string }) {
     const t = useT();
     return (
-        <div data-testid="key-strip" className="pointer-events-none absolute inset-x-2 bottom-3 flex flex-wrap items-end justify-center gap-2">
+        <div data-testid="key-strip" className={cn("pointer-events-none absolute inset-x-2 bottom-3 flex flex-wrap items-end justify-center gap-2", className)}>
             {shown.map(({ id, kind, text, count, opacity }) => (
                 <span
                     key={id}

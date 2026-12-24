@@ -216,6 +216,10 @@ test.describe("recording playback", () => {
                     )
                     .not.toBe("--:--");
 
+                await expect(preview.getByTestId("key-strip")).toContainText("echo", { timeout: 20_000 });
+                await preview.getByRole("checkbox", { name: "Show keys" }).click();
+                await expect(preview.getByTestId("key-strip")).toHaveCount(0);
+
                 // Cast hygiene: no sub-floor resize events. Each
                 // event line starts with `[t, "r", "<cols>x<rows>"]`
                 // — match those and assert cols >= 40 and rows >= 10
@@ -225,7 +229,7 @@ test.describe("recording playback", () => {
                 // baked into the recording and replay as a sudden
                 // "huge text" jump mid-stream.
                 expect(castBytes, "captured /cast body").not.toBeNull();
-                // The player gets the screen; the input is a download of its own.
+                // The still gets the screen only; the player of an admin has the keys too.
                 const input = /^\[[\d.]+,\s*"i"/m;
                 expect(castBytes).not.toMatch(input);
                 const saved = page.waitForEvent("download");

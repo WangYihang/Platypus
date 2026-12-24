@@ -47,8 +47,9 @@ you can give it to other roles and tokens. It covers all recordings, old ones to
 
 Who has it sees **Download with input** beside the normal download. That file is
 complete: in asciinema's format, the lines with `"i"` are the input. The player on
-the page shows the screen only. Each download with input is in the activity log as
-`recording.input_read`, and so is one that was refused.
+the page shows them the keys at the lower edge while it plays; **Show keys** below it
+hides them. Each look at the input, played or downloaded, is in the activity log as
+`recording.input_read`, and so is one that was refused. All others see the screen only.
 
 In the API, `GET .../recordings/{id}/cast` is the screen, for everybody, and
 `GET .../recordings/{id}/cast_with_input` the complete file.
