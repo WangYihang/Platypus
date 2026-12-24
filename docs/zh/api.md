@@ -76,6 +76,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 * `files:*` 表示目前所有的文件权限。保存时会展开成具体的权限，所以升级不会让令牌多出权限。
 * 遇到服务端不认识的字段会报错，不会忽略。
 * 如果令牌的项目全部被删除，它在任何地方都不再有效。
+* 令牌失效后，它创建的定时计划仍会继续。[计划和任务](../plugins/RESUMABLE_JOBS.md#schedules)属于你本人，
+  计划每次启动任务时，按你自己的权限检查。计划列表会显示每个计划是谁创建的。
 
 `POST /api/v1/access/check` 会指出文档里的问题，以及保存后会有哪些变化，但不会保存。
 `GET /api/v1/access/schema.json` 是它的 JSON Schema，可以在编辑器里使用。

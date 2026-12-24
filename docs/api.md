@@ -92,6 +92,10 @@ send a document in place of the fields above; the page has the same under *JSON*
   when the token is saved, so an upgrade adds nothing to it.
 * A field the server does not know is an error, never ignored.
 * If every project of a token is deleted, it works nowhere.
+* Ending a token does not end what it scheduled. A
+  [schedule or job](plugins/RESUMABLE_JOBS.md#schedules) belongs to you, and each time a
+  schedule starts its jobs, your own permissions count. The list of schedules shows
+  who made each one.
 
 `POST /api/v1/access/check` says what is wrong with a document and what it would
 change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for

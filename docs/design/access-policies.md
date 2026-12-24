@@ -131,7 +131,8 @@ before the role is looked up; nothing else learns about it.
 | Lists over projects, host by name | `VisibleProjects` | It drops projects outside the limit |
 | `list_projects` | its own query | Use `authz.Projects`, as `VisibleProjects` does |
 | Port forwarding, terminals, transfers | the interceptor, then again every 15 s (`mayStillUse`) | – |
-| Bulk tasks, schedules | `storedCaller`, before each host or run | Load the limit |
+| Bulk tasks | `storedCaller`, before each host | Load the limit |
+| Schedules, resumable jobs | `storedCaller`, before a schedule starts its jobs | – They belong to the user who made them, as in the web UI: checked against the rights of that user, not those of the token |
 | Live events | `CanSeeProject` | – |
 
 **One constructor.** A token principal is put together in several places
@@ -285,7 +286,7 @@ Tests of step 1:
 
 - `internal/server/access` calls every route and MCP tool with a token for
   project A: nothing of project B, no server permission, no account call.
-- The same limit for a tunnel, a terminal, a bulk task, a schedule and live
+- The same limit for a tunnel, a terminal, a bulk task and live
   events; making the token smaller ends those that run.
 - A token principal without limits is refused.
 - Migration on SQLite and PostgreSQL: each of the three kinds of old token
