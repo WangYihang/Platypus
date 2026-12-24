@@ -50,7 +50,8 @@ gh auth status                              # "Logged in to github.com", scope r
    git diff
    ```
 
-   It stops when a Chinese page of the site does not follow its English.
+   It needs Linux: `sed` and `bash` of macOS are too different. It stops when a
+   Chinese page of the site does not follow its English.
 7. **Commit and tag, and push only the tag.** Nothing starts from it. `main`
    follows in step 11: its Compose file and pages name images that are not
    there yet. Until then merge nothing into `main`, or that push is refused.
