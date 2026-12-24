@@ -28,6 +28,20 @@ export class NotRun extends PlatypusError {
     override name = "NotRun";
 }
 
+/** A terminal ended, and not because its shell did. */
+export class TerminalError extends PlatypusError {
+    override name = "TerminalError";
+    /** Of the WebSocket: open_terminal in the API lists them. */
+    readonly code: number;
+    readonly reason: string;
+
+    constructor(code: number, reason: string) {
+        super(`the terminal ended: ${reason} (${code})`);
+        this.code = code;
+        this.reason = reason;
+    }
+}
+
 /** The server refused or failed. */
 export class ApiError extends PlatypusError {
     override name = "ApiError";

@@ -43,7 +43,9 @@ type options struct {
 
 // WithCA trusts only this certificate authority (PEM), for a server whose
 // certificate is not from a public one. It has no effect with WithTransport.
-func WithCA(pem []byte) Option { return func(o *options) { o.ca = pem } }
+func WithCA(pem []byte) Option {
+	return func(o *options) { o.ca = append([]byte{}, pem...) } // nil is an error too, not the public authorities
+}
 
 // WithRetries sets how often a call that is safe to repeat is repeated; 3
 // without it.

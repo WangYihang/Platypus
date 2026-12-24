@@ -265,8 +265,8 @@ a certificate authority nor wait longer than 5 minutes, and the server answers n
 the client must do (repeat, wait how long, which error). The tests of the
 three languages read the same file.
 
-Terminal, `cp` with folders and tunnels stay in the CLI. The Go library gets the terminal's socket and the upload in parts,
-because the CLI needs them.
+`cp` with folders, tunnels and a terminal for a person stay in the CLI. A terminal for a program is in all three
+libraries: [`host.terminal`](client-front-door.md).
 
 **The CLI** uses the Go library for everything, and `plugin_install_client.go` and most
 of `forward_client.go` go away. After step 9b of #594 it lives in `internal/cmd/cli`, one file for each command.

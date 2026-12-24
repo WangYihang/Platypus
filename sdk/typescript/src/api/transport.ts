@@ -72,18 +72,15 @@ export class Answer {
  * It follows no redirect: the token must not go there.
  */
 export function nodeTransport(address: URL, ca: string | undefined, timeout: number): Transport {
-    const { Agent, request } = address.protocol === "https:" ? https : http;
-    // Node 24 and newer use the proxy of the environment; older ones ignore it.
-    const proxy = isThisComputer(address.hostname) ? {} : { proxyEnv: process.env };
-    const agent = new Agent({ keepAlive: true, ca, ...proxy });
-    const base = address.pathname.replace(/\/+$/, "");
+    const { request } = address.protocol === "https:" ? https : http;
+    const agent = agentFor(address, ca);
     return ({ method, path, headers, body }) =>
         new Promise((resolve, reject) => {
             const sent = request(
                 {
                     host: address.hostname.replace(/^\[|\]$/g, ""),
                     port: address.port || undefined,
-                    path: base + path,
+                    path: pathBelow(address, path),
                     method,
                     headers: body === undefined ? headers : { ...headers, "Content-Length": Buffer.byteLength(body) },
                     agent,
@@ -100,6 +97,15 @@ export function nodeTransport(address: URL, ca: string | undefined, timeout: num
         });
 }
 
+export function agentFor(address: URL, ca: string | undefined): http.Agent {
+    const { Agent } = address.protocol === "https:" ? https : http;
+    // Node 22.21, 24.5 and newer use the proxy of the environment; older ones ignore it.
+    const proxy = isThisComputer(address.hostname) ? {} : { proxyEnv: process.env };
+    return new Agent({ keepAlive: true, ca, ...proxy });
+}
+
+export const pathBelow = (address: URL, path: string) => address.pathname.replace(/\/+$/, "") + path;
+
 /** The certificate is not trusted: trying again does not help. */
 export class Untrusted extends ConnectionFailed {}
 
@@ -108,4 +114,4 @@ export function isThisComputer(host: string): boolean {
 }
 
 // An AggregateError, from several addresses of one name, has no text.
-const messageOf = (e: unknown): string => (e instanceof Error ? e.message || ("code" in e ? String(e.code) : e.name) : String(e));
+export const messageOf = (e: unknown): string => (e instanceof Error ? e.message || ("code" in e ? String(e.code) : e.name) : String(e));

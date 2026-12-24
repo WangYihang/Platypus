@@ -7,10 +7,20 @@ settings:
 importers:
 
   .:
+    dependencies:
+      ws:
+        specifier: ^8.23.4
+        version: 8.23.4
     devDependencies:
       '@types/node':
         specifier: ^22.20.4
         version: 22.20.8
+      '@types/ws':
+        specifier: ^8.18.2
+        version: 8.18.2
+      '@xterm/xterm':
+        specifier: ^6.0.0
+        version: 6.0.0
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
@@ -19,6 +29,9 @@ packages:
 
   '@types/node@22.20.8':
     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
@@ -146,6 +159,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@xterm/xterm@6.0.0':
+    resolution: {integrity: sha512-TQwDdQGtwwDt+2cgKDLn0IRaSxYu1tSUjgKarSDkUM0ZNiSRXFpjxEsvc/Zgc5kq5omJ+V0a8/kIM2WD3sMOYg==}
+
   typescript@7.1.2:
     resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
@@ -154,11 +170,27 @@ packages:
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
+    engines: {node: '>=10.0.0'}
+    peerDependencies:
+      bufferutil: ^4.0.1
+      utf-8-validate: '>=5.0.2'
+    peerDependenciesMeta:
+      bufferutil:
+        optional: true
+      utf-8-validate:
+        optional: true
+
 snapshots:
 
   '@types/node@22.20.8':
     dependencies:
       undici-types: 6.21.0
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 22.20.8
 
   '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
@@ -223,6 +255,8 @@ snapshots:
   '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
+  '@xterm/xterm@6.0.0': {}
+
   typescript@7.1.2:
     optionalDependencies:
       '@typescript/typescript-aix-ppc64': 7.1.2
@@ -248,3 +282,5 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.1.2
 
   undici-types@6.21.0: {}
+
+  ws@8.23.4: {}

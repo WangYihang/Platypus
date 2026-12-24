@@ -141,7 +141,8 @@ At the top:
 - `examples`: two plugins to learn from
 - `sdk/python`, `sdk/go`, `sdk/typescript`: the clients, generated from
   `docs/swagger.json`; `sdk/cases.json` says what each does with an answer,
-  `sdk/calls.json` what each call sends and returns
+  `sdk/calls.json` what each call sends and returns,
+  `sdk/terminals.json` what goes through a terminal
 - `docs`: the guides and the API description
 - `website`: the official website, see [its design](docs/design/website.md)
 - `deploy`: Docker Compose, Helm, dashboards

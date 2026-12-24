@@ -35,7 +35,7 @@ fmt.Print(result.Stdout)
 | `host.Exec` | Runs a command and waits for it |
 | `host.Upload`, `Download` | Copy a file; `OnProgress` says how far it is |
 | `host.Files`, `ReadFile` | A directory; the contents of a small file |
-| `host.Terminal` | A shell in a terminal; `WithShell` chooses it |
+| `host.Terminal` | A shell for a program that answers questions; `WithShell` chooses it |
 | `Alerts`, `Acknowledge`, `Problems` | What needs attention |
 | `API`, `ProjectID` | Every operation of the API, and the ID that most of them need |
 
@@ -46,6 +46,8 @@ fmt.Print(result.Stdout)
   `role=` from an empty variable, is an error.
 * **An exit code other than 0 is a result**, no error. A command that did not run is one, `ErrNotRun`. A command
   may take 5 minutes. Its output is text: copy a file for bytes.
+* **Which one to take**: `Exec` for one command, `Terminal` when a program must answer questions or keep a
+  folder, and `platypus-cli terminal web-1` for a person.
 * **`Upload` and `Download` do not replace a file** without `Replace()`. The file appears once it is complete.
 * **Time limits** come from the context.
 * **A server with its own certificate authority** needs `PLATYPUS_CA` or `WithCA(pem)`, the
@@ -105,7 +107,7 @@ the server included, is under the LGPL 3.0.
 The files `api/*.gen.go` come from `docs/swagger.json` with `scripts/api_types`. They are in
 git, because Go fetches the module from there. The rest is written by hand.
 `sdk/cases.json` says what every client does with an answer, `sdk/calls.json` what each call sends and
-returns; the tests read them.
+returns, `sdk/terminals.json` what goes through a terminal; the tests read them.
 
 ```sh
 scripts/task gen -- swagger   # after a change of the API

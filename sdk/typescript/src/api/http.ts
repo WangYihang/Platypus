@@ -1,6 +1,7 @@
 import { clock } from "../clock.ts";
 import { ApiError, ConnectionFailed, fromAnswer, notPlatypus, PlatypusError } from "../errors.ts";
 import { type Answer, isThisComputer, type Request, type Transport, Untrusted } from "./transport.ts";
+import type { Open, Socket } from "./websocket.ts";
 
 export type { Answer } from "./transport.ts";
 
@@ -18,19 +19,20 @@ const LONGEST_PAUSE = 60;
 /** Sends the requests of the operations, and repeats what docs/api.md says may be tried again. */
 export class Http {
     readonly #transport: Transport;
+    readonly #open: Open | undefined;
     readonly #token: string;
     readonly #retries: number;
 
-    constructor(transport: Transport, token: string, retries: number) {
+    constructor(transport: Transport, open: Open | undefined, token: string, retries: number) {
         this.#transport = transport;
+        this.#open = open;
         this.#token = token;
         this.#retries = retries;
     }
 
     /** The answer if it is a success; its body is still to be read. */
     async send(method: string, path: string, sent: Sent = {}): Promise<Answer> {
-        const request = requestOf(method, path, sent);
-        request.headers.Authorization = `Bearer ${this.#token}`;
+        const request = this.#requestOf(method, path, sent);
         for (let attempt = 0; ; attempt++) {
             try {
                 const answer = await this.#transport(request);
@@ -42,6 +44,19 @@ export class Http {
                 await clock.sleep(pause);
             }
         }
+    }
+
+    /** Opens a WebSocket. It is not tried again. */
+    async open(path: string, query: object): Promise<Socket> {
+        if (!this.#open) throw new PlatypusError("a client with a transport of its own opens no terminal");
+        const request = this.#requestOf("GET", path, { query });
+        return this.#open(request.path, request.headers);
+    }
+
+    #requestOf(method: string, path: string, sent: Sent): Request {
+        const request = requestOf(method, path, sent);
+        request.headers.Authorization = `Bearer ${this.#token}`;
+        return request;
     }
 
     async json<T>(method: string, path: string, sent?: Sent): Promise<T> {

@@ -15,5 +15,6 @@ from .alerts import Alert, Problem
 from .client import Client
 from .hosts import File, Host
 from .tasks import Result, Task
+from .terminal import Terminal
 
-__all__ = ["Alert", "Client", "File", "Host", "Problem", "Result", "Task", "__version__", "errors", "models"]
+__all__ = ["Alert", "Client", "File", "Host", "Problem", "Result", "Task", "Terminal", "__version__", "errors", "models"]

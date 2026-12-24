@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -76,6 +77,42 @@ def test_tasks(server: Server, host: Host) -> None:
     again.cancel()
     assert len(list(again.results())) == 1
     assert again.id in [t.id for t in server.client.tasks()]
+
+
+def test_terminal(server: Server, host: Host) -> None:
+    def until(text: str) -> None:
+        output = ""
+        while text not in output:
+            more = terminal.read()
+            assert more, f"the shell ended: {output}"
+            output += more
+
+    with host.terminal(100, 30, shell="/bin/sh") as terminal:
+        assert terminal.shell == "/bin/sh"
+        terminal.write("PS1=; cd /tmp\r")
+        terminal.write("pwd; stty size; printf 'gr\\303\\274n\\n'\r")  # the same shell, so the same folder
+        until("/tmp\r\n30 100\r\ngrün\r\n")
+        terminal.resize(80, 24)
+        terminal.write("stty size\r")
+        until("24 80\r\n")
+        terminal.write("echo star''ted; sleep 60\r")
+        until("started\r\n")
+        terminal.write("\x03")
+        terminal.write("exit 7\r")
+        output = "".join(terminal)
+        assert terminal.exit_code == 7, output
+    with host.terminal(80, 24) as terminal:  # as in the README, with a program like sudo
+        terminal.write("""exec sh -c 'stty -echo; printf "pass""word: "; read x; echo "got $x"; exit 3'\r""")
+        until("password: ")
+        terminal.write("secret\r")
+        assert "got secret" in "".join(terminal) and terminal.exit_code == 3
+    with pytest.raises(errors.TerminalError) as e:
+        host.terminal(80, 24, shell="/no/such/shell")
+    assert e.value.code == 4001
+    with pytest.raises(errors.ConnectionFailed, match="certificate"):
+        untrusted = Client(server.address, server.token)
+        untrusted._project_id = server.client.project_id
+        replace(host, _client=untrusted).terminal(80, 24)
 
 
 def test_copies(host: Host, tmp_path: Path) -> None:  # the agent runs on this computer

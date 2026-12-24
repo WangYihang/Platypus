@@ -1,15 +1,18 @@
 // Needs a server with one agent on this computer: `task test -- python` starts
 // them and runs this. The agent sees the same files.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { WebSocket } from "ws";
+
 import { Answer, nodeTransport } from "../src/api/transport.ts";
-import { Client, type ClientOptions, ConnectionFailed, isCode, NotRun } from "../src/index.ts";
+import { Client, type ClientOptions, ConnectionFailed, isCode, NotRun, TerminalError } from "../src/index.ts";
 
 const { PLATYPUS_URL: address = "", PLATYPUS_SESSION: token, PLATYPUS_CA: caFile = "" } = process.env;
 const ca = address && readFileSync(caFile, "utf8");
@@ -62,6 +65,30 @@ server("tasks", async () => {
     await again.cancel();
     assert.equal((await Array.fromAsync(again.results())).length, 1);
     assert((await Array.fromAsync(client.tasks())).some((x) => x.id === again.id));
+});
+
+server("a terminal", async () => {
+    const host = await online();
+    const terminal = await host.terminal(100, 30, { shell: "/bin/sh" });
+    assert.equal(terminal.shell, "/bin/sh");
+    let output = "";
+    const until = async (text: string) => {
+        while (!output.includes(text)) output += (await terminal.read()) ?? assert.fail(`the shell ended: ${output}`);
+        output = "";
+    };
+    await terminal.write("PS1=; cd /tmp\r");
+    await terminal.write("pwd; stty size; printf 'gr\\303\\274n\\n'\r"); // the same shell, so the same folder
+    await until("/tmp\r\n30 100\r\ngrün\r\n");
+    await terminal.resize(80, 24);
+    await terminal.write("stty size\r");
+    await until("24 80\r\n");
+    await terminal.write("echo star''ted; sleep 60\r");
+    await until("started\r\n");
+    await terminal.write("\x03");
+    await terminal.write("exit 7\r");
+    for await (const text of terminal) output += text;
+    assert.equal(terminal.exitCode, 7, output);
+    await assert.rejects(host.terminal(80, 24, { shell: "/no/such/shell" }), TerminalError);
 });
 
 server("copies", async (t) => {
@@ -145,6 +172,27 @@ server("the command that installs the agent", async () => {
     const client = connect(), strict = await client.installCommand("linux");
     assert(strict.startsWith("curl ") && !strict.includes(" -k "), strict);
     assert((await client.installCommand("linux", { skipTlsVerify: true })).includes(" -k "));
+});
+
+server("the example with a terminal in a page", async (t) => {
+    const { name } = await online();
+    const example = spawn(process.execPath, ["--conditions=platypus-source", fileURLToPath(new URL("../examples/web-terminal.ts", import.meta.url)), name], {
+        env: { ...process.env, PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token }, stdio: ["ignore", "pipe", "inherit"],
+    });
+    t.after(() => example.kill());
+    const [line] = (await once(example.stdout, "data")) as [Buffer];
+    const { host, hash } = new URL(line.toString().trim());
+    assert.match(await (await fetch(`http://${host}/`)).text(), /xterm/);
+    const [refused] = (await once(new WebSocket(`ws://${host}`, "0".repeat(32)), "error")) as [Error];
+    assert.match(refused.message, /401/);
+    const page = new WebSocket(`ws://${host}`, hash.slice(1));
+    let output = "";
+    page.on("message", (data) => (output += data));
+    await once(page, "open");
+    page.send("echo early; exit 5\r"); // before the shell runs
+    const [, reason] = (await once(page, "close")) as [number, Buffer];
+    assert.equal(reason.toString(), "the shell ended with 5");
+    assert.match(output, /early\r\n/);
 });
 
 server("examples", async () => {

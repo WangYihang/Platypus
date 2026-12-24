@@ -4,6 +4,7 @@ import { NotRun, PlatypusError } from "./errors.ts";
 import { pages } from "./api/http.ts";
 import type * as t from "./api/types.gen.ts";
 import type { Result } from "./tasks.ts";
+import { Terminal } from "./terminal.ts";
 import { upload } from "./upload.ts";
 
 export type { CopyOptions } from "./download.ts";
@@ -69,6 +70,17 @@ export class Host {
             host: this.name, hostId: this.id, state: exitCode === 0 ? "succeeded" : "failed", ok: exitCode === 0, exitCode,
             stdout: r.stdout ?? "", stderr: r.stderr ?? "", truncated: false, error: "",
         };
+    }
+
+    /**
+     * Starts a shell in a terminal of this size, for a program that answers
+     * questions or stays in a directory. For one command take exec; a person takes
+     * platypus-cli terminal. It resolves once the shell runs, so nothing that is
+     * written gets lost. shell is a program such as /bin/zsh; without it the usual
+     * one of the host starts.
+     */
+    async terminal(columns: number, rows: number, { shell }: { shell?: string } = {}): Promise<Terminal> {
+        return Terminal.start(await this.#client.openTerminal(this.agentId, shell), columns, rows);
     }
 
     /** The entries of a directory. */

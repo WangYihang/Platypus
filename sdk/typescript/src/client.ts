@@ -1,9 +1,11 @@
+import { X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { type Alert, type AlertFilter, newAlert, newProblem, type Problem, type ProblemFilter } from "./alerts.ts";
 import { checkAddress, Http, pages } from "./api/http.ts";
 import { Operations } from "./api/operations.gen.ts";
 import { nodeTransport, type Transport } from "./api/transport.ts";
+import { nodeOpen, type Socket } from "./api/websocket.ts";
 import type * as t from "./api/types.gen.ts";
 import { Ambiguous, notFound, notPlatypus, PlatypusError } from "./errors.ts";
 import { check, checkForMany, describe, type Filter, type FilterForMany, values } from "./filter.ts";
@@ -25,7 +27,7 @@ export interface ClientOptions {
     timeout?: number;
     /** How often to repeat a call that is safe to repeat; 3 without it. */
     retries?: number;
-    /** Replaces how requests are sent. ca and timeout are then up to it. */
+    /** Replaces how requests are sent. ca and timeout are then up to it, and there are no terminals. */
     transport?: Transport;
 }
 
@@ -33,6 +35,7 @@ export interface ClientOptions {
 export class Client {
     /** Every operation of the REST API. */
     readonly api: Operations;
+    readonly #http: Http;
     readonly #address: URL;
     readonly #project: string;
     #projectId: Promise<string> | undefined;
@@ -48,6 +51,7 @@ export class Client {
     constructor(from: ClientOptions | Client = {}, project = "") {
         if (from instanceof Client) {
             this.api = from.api;
+            this.#http = from.#http;
             this.#address = from.#address;
             this.#project = project;
             return;
@@ -56,8 +60,17 @@ export class Client {
         if (!o.address || !o.token) throw new PlatypusError("no server: set PLATYPUS_SERVER and PLATYPUS_TOKEN, or give an address and a token");
         this.#address = checkAddress(o.address);
         this.#project = o.project ?? "";
-        const transport = o.transport ?? nodeTransport(this.#address, o.ca, o.timeout ?? 330);
-        this.api = new Operations(new Http(transport, o.token, o.retries ?? 3));
+        const { ca, timeout = 330, retries = 3 } = o;
+        if (ca !== undefined) checkCertificate(ca);
+        const open = o.transport ? undefined : nodeOpen(this.#address, ca, timeout);
+        this.#http = new Http(o.transport ?? nodeTransport(this.#address, ca, timeout), open, o.token, retries);
+        this.api = new Operations(this.#http);
+    }
+
+    /** @internal */
+    async openTerminal(agentId: string, shell: string | undefined): Promise<Socket> {
+        const [project, agent] = [await this.projectId(), agentId].map(encodeURIComponent);
+        return this.#http.open(`/api/v1/projects/${project}/agents/${agent}/terminal/ws`, { shell });
     }
 
     /** The names of the projects that the token sees. */
@@ -194,6 +207,15 @@ export class Client {
 function fromEnvironment(): ClientOptions {
     const { PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token, PLATYPUS_PROJECT: project, PLATYPUS_CA: ca } = process.env;
     return { address, token, project, ca: ca ? readFileSync(ca, "utf8") : undefined };
+}
+
+/** Node takes the public authorities if there is none in ca, and says nothing. */
+function checkCertificate(ca: string): void {
+    try {
+        new X509Certificate(ca);
+    } catch (e) {
+        throw new PlatypusError("the certificate authority (ca, or the file PLATYPUS_CA) has no certificate in the format PEM", { cause: e });
+    }
 }
 
 /** The options that are given: undefined does not hide the environment. */

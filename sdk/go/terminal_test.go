@@ -1,10 +1,14 @@
 package platypus
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -13,111 +17,213 @@ import (
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
-// terminalServer runs shell as the server's end of a terminal.
-func terminalServer(t *testing.T, shell func(ws *websocket.Conn, r *http.Request)) *Client {
-	t.Helper()
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/projects", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"projects": [{"id": "p1"}]}`)
-	})
-	mux.HandleFunc("/api/v1/projects/p1/agents/a1/terminal/ws", func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer pat_x" {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = io.WriteString(w, `{"code": "forbidden", "error": "no", "permission": "hosts:exec"}`)
+type (
+	// terminalCase is one of sdk/terminals.json, which every client has to pass.
+	terminalCase struct {
+		Name string `json:"name"`
+		Args struct {
+			Shell string `json:"shell"`
+		} `json:"args"`
+		Client []clientStep `json:"client"`
+		Server []serverStep `json:"server"`
+		Refuse *struct {
+			Status int             `json:"status"`
+			Body   json.RawMessage `json:"body"`
+		} `json:"refuse"`
+		Query    string  `json:"query"`
+		Output   string  `json:"output"`
+		Shell    string  `json:"shell"`
+		ExitCode int     `json:"exit_code"`
+		Error    *string `json:"error"`
+		Code     int     `json:"code"`
+		Reason   string  `json:"reason"`
+	}
+	clientStep struct {
+		Write  string `json:"write"`
+		Times  int    `json:"times"`
+		Resize []int  `json:"resize"`
+		Read   string `json:"read"`
+	}
+	serverStep struct {
+		Size      []int  `json:"size"`
+		Typed     string `json:"typed"`
+		Times     int    `json:"times"`
+		Cancel    int    `json:"cancel"`
+		Say       string `json:"say"`
+		SayBase64 string `json:"say_base64"`
+		Close     int    `json:"close"`
+		Reason    string `json:"reason"`
+		Break     bool   `json:"break"`
+	}
+)
+
+func TestTerminal(t *testing.T) {
+	data, err := os.ReadFile("../terminals.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []terminalCase
+	if err := json.Unmarshal(data, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		t.Run(c.Name, func(t *testing.T) {
+			output, err := c.run(t, testHost(c.serve(t)))
+			if output != c.Output {
+				t.Errorf("output = %q, want %q", output, c.Output)
+			}
+			if !c.isError(err) {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+}
+
+// serve is a server that does the steps of the case.
+func (c *terminalCase) serve(t *testing.T) *Client {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/projects/p1/agents/a1/terminal/ws" || r.Header.Get("Authorization") != "Bearer pat_x" {
+			_, _ = io.WriteString(w, `{"projects": [{"id": "p1"}]}`)
 			return
+		}
+		if c.Refuse != nil {
+			w.WriteHeader(c.Refuse.Status)
+			_, _ = w.Write(c.Refuse.Body)
+			return
+		}
+		if r.URL.RawQuery != c.Query {
+			t.Errorf("query = %q, want %q", r.URL.RawQuery, c.Query)
 		}
 		ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{Subprotocols: []string{"tty"}})
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		shell(ws, r)
-	})
-	s := httptest.NewServer(mux)
-	t.Cleanup(s.Close)
-	c, err := New(WithServer(s.URL, "pat_x"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return c
-}
-
-func TestTerminal(t *testing.T) {
-	var got []string
-	c := terminalServer(t, func(ws *websocket.Conn, r *http.Request) {
-		say := func(text string) { _ = ws.Write(r.Context(), websocket.MessageBinary, []byte(text)) }
-		for range 3 { // the size, what is typed, the new size
-			_, data, _ := ws.Read(r.Context())
-			got = append(got, string(data))
-			if len(got) == 1 {
-				say("4/bin/sh")
+		ws.SetReadLimit(512 << 10) // as the real one
+		for i, step := range c.Server {
+			if err := step.do(r, ws); err != nil {
+				t.Errorf("step %d of the server: %v", i, err)
+				_ = ws.CloseNow()
 			}
 		}
-		say("2of the web UI")
-		say("0hello")
-		say("0 world")
-		_ = ws.Close(websocket.StatusNormalClosure, "exit:7")
-	})
-	term, err := testHost(c).Terminal(t.Context(), 80, 24)
+	}))
+	t.Cleanup(s.Close)
+	client, err := New(WithServer(s.URL, "pat_x"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	return client
+}
+
+func (s *serverStep) do(r *http.Request, ws *websocket.Conn) error {
+	switch {
+	case s.Size != nil:
+		return expect(r, ws, fmt.Sprintf(`1{"columns":%d,"rows":%d}`, s.Size[0], s.Size[1]))
+	case s.Cancel != 0:
+		return expect(r, ws, fmt.Sprintf(`2{"type":"cancel","id":%d}`, s.Cancel))
+	case s.Typed != "":
+		return expect(r, ws, "0"+strings.Repeat(s.Typed, max(s.Times, 1)))
+	case s.Say != "":
+		return ws.Write(r.Context(), websocket.MessageBinary, []byte(s.Say))
+	case s.SayBase64 != "":
+		data, err := base64.StdEncoding.DecodeString(s.SayBase64)
+		return errors.Join(err, ws.Write(r.Context(), websocket.MessageBinary, data))
+	case s.Break:
+		return ws.CloseNow()
+	}
+	return ws.Close(websocket.StatusCode(s.Close), s.Reason)
+}
+
+// expect reads want, which may come in several messages of its kind.
+func expect(r *http.Request, ws *websocket.Conn, want string) error {
+	got := want[:1]
+	for len(got) < len(want) {
+		_, data, err := ws.Read(r.Context())
+		if err != nil {
+			return err
+		}
+		if len(data) == 0 || data[0] != want[0] {
+			return fmt.Errorf("got %.100q, want %.100q", data, want)
+		}
+		got += string(data[1:])
+	}
+	if got != want {
+		return fmt.Errorf("got %.100q, want %.100q", got, want)
+	}
+	return nil
+}
+
+func (c *terminalCase) run(t *testing.T, h *Host) (string, error) {
+	var opts []TerminalOption
+	if c.Args.Shell != "" {
+		opts = append(opts, WithShell(c.Args.Shell))
+	}
+	term, err := h.Terminal(t.Context(), 80, 24, opts...)
+	if err != nil {
+		return "", err
 	}
 	defer func() { _ = term.Close() }()
-	_, writeErr := term.Write([]byte("ls\n"))
-	if err := errors.Join(writeErr, term.Resize(100, 30)); err != nil {
-		t.Fatal(err)
+	if c.Shell != "" && term.Shell != c.Shell {
+		t.Errorf("shell = %q, want %q", term.Shell, c.Shell)
 	}
-	out, err := io.ReadAll(term)
-	if err != nil || string(out) != "hello world" || term.ExitCode != 7 || term.Shell != "/bin/sh" {
-		t.Errorf("output = %q, %v; terminal = %+v", out, err, term)
+	var output strings.Builder
+	for _, s := range c.Client {
+		if err := s.do(term, &output); err != nil {
+			return output.String(), err
+		}
 	}
-	if want := `1{"columns":80,"rows":24}|0ls` + "\n" + `|1{"columns":100,"rows":30}`; strings.Join(got, "|") != want {
-		t.Errorf("sent %q, want %q", got, want)
+	_, err = io.Copy(&output, term)
+	if err == nil && term.ExitCode != c.ExitCode {
+		t.Errorf("exit code = %d, want %d", term.ExitCode, c.ExitCode)
 	}
+	return output.String(), err
 }
 
-// sz and rz wait for an answer.
-func TestTerminal_Transfer(t *testing.T) {
-	var got []string
-	c := terminalServer(t, func(ws *websocket.Conn, r *http.Request) {
-		if shell := r.URL.Query().Get("shell"); shell != "/bin/zsh" {
-			t.Errorf("shell = %q", shell)
+func (s *clientStep) do(term *Terminal, output *strings.Builder) error {
+	switch {
+	case s.Write != "":
+		_, err := io.WriteString(term, strings.Repeat(s.Write, max(s.Times, 1)))
+		return err
+	case s.Resize != nil:
+		return term.Resize(s.Resize[0], s.Resize[1])
+	}
+	buf := make([]byte, 100)
+	for !strings.Contains(output.String(), s.Read) {
+		n, err := term.Read(buf)
+		output.Write(buf[:n])
+		if err != nil {
+			return err
 		}
-		for _, text := range []string{"4/bin/zsh", `2{"type":"offer","id":3,"name":"x"}`, `2{"type":"end"}`, "0after"} {
-			_ = ws.Write(r.Context(), websocket.MessageBinary, []byte(text))
-		}
-		for range 2 {
-			_, data, _ := ws.Read(r.Context())
-			got = append(got, string(data))
-		}
-		_ = ws.Close(websocket.StatusNormalClosure, "exit:0")
-	})
+	}
+	return nil
+}
+
+func (c *terminalCase) isError(err error) bool {
+	if c.Error == nil {
+		return err == nil
+	}
+	ended, isEnd := errors.AsType[*TerminalError](err)
+	refused, isRefusal := errors.AsType[*api.Error](err)
+	switch *c.Error {
+	case "ended":
+		return isEnd && ended.Code == c.Code && ended.Reason == c.Reason
+	case "connection":
+		return err != nil && !isEnd && !isRefusal
+	}
+	return isRefusal && refused.Status == c.Refuse.Status && string(refused.Code) == *c.Error
+}
+
+// Who watches is told of sz and rz, which the terminal cancels.
+func TestTerminal_OnTransfer(t *testing.T) {
+	c := terminalCase{Server: []serverStep{
+		{Size: []int{80, 24}}, {Say: "4sh"}, {Say: `2{"type":"pick","id":4}`}, {Cancel: 4}, {Close: 1000, Reason: "exit:0"},
+	}}
 	asked := 0
-	term, err := testHost(c).Terminal(t.Context(), 80, 24, WithShell("/bin/zsh"), OnTransfer(func() { asked++ }))
+	term, err := testHost(c.serve(t)).Terminal(t.Context(), 80, 24, OnTransfer(func() { asked++ }))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, err := io.ReadAll(term); err != nil || string(out) != "after" || asked != 1 || got[1] != `2{"type":"cancel","id":3}` {
-		t.Errorf("output = %q, %v; asked %d times; sent %q", out, err, asked, got)
-	}
-}
-
-func isEnd(err error, code int, reason string) bool {
-	e, ok := errors.AsType[*TerminalError](err)
-	return ok && e.Code == code && e.Reason == reason
-}
-
-// An end that is not that of the shell must not look like one.
-func TestTerminal_Ends(t *testing.T) {
-	c := terminalServer(t, func(ws *websocket.Conn, _ *http.Request) { _ = ws.Close(4001, "no shell") })
-	if _, err := testHost(c).Terminal(t.Context(), 80, 24); !isEnd(err, 4001, "no shell") {
-		t.Errorf("err = %v, want the reason", err)
-	}
-	other, err := New(WithServer(c.address, "pat_other"), WithProject("p1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := testHost(other).Terminal(t.Context(), 80, 24); !api.IsCode(err, api.CodeForbidden) {
-		t.Errorf("err = %v, want forbidden", err)
+	if _, err := io.ReadAll(term); err != nil || asked != 1 {
+		t.Errorf("asked %d times, %v", asked, err)
 	}
 }

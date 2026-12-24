@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from . import errors
 from .alerts import Alert, Problem
-from .api import Api
+from .api import Api, trust
 from .filters import Filter, Tags, values
 from .hosts import EXEC_TIMEOUT_MS, Host
 from .models import (
@@ -55,7 +55,7 @@ class Client:
         if not address or not token:
             raise ValueError("no server: set PLATYPUS_SERVER and PLATYPUS_TOKEN, or give an address and a token")
         if ca_file:
-            os.stat(ca_file)  # a wrong path shows here, not at the first call
+            trust(ca_file)  # a wrong file shows here, not at the first call
         self.api = Api(address, token, ca_file=ca_file, timeout=timeout, retries=retries)
         self._address, self._project, self._project_id = address, project, ""
 

@@ -13,7 +13,8 @@ export type { Alert, AlertFilter, Problem, ProblemFilter } from "./alerts.ts";
 export type { Filter, FilterForMany } from "./filter.ts";
 export type { CopyOptions, File, Host } from "./hosts.ts";
 export type { Result, Task } from "./tasks.ts";
-export { Ambiguous, ApiError, ConnectionFailed, FilterError, isCode, NotRun, PlatypusError } from "./errors.ts";
+export type { Terminal } from "./terminal.ts";
+export { Ambiguous, ApiError, ConnectionFailed, FilterError, isCode, NotRun, PlatypusError, TerminalError } from "./errors.ts";
 export { pages } from "./api/http.ts";
 export type { Answer, Request, Transport } from "./api/transport.ts";
 /** What the operations of client.api take and return. Their names may change in a minor version. */

@@ -119,6 +119,9 @@ test("from the environment", (t) => {
     assert.throws(() => new Client({ address: "https://other.test" }), /PLATYPUS_SERVER/, "the token must not go to another server");
     process.env.PLATYPUS_CA = "/no/such/file";
     assert.throws(() => new Client(), /ENOENT/);
+    process.env.PLATYPUS_CA = "/dev/null"; // the public authorities are not what was asked for
+    assert.throws(() => new Client(), /no certificate/);
+    assert.throws(() => new Client({ address: "https://platypus.test", token: "pat_x", ca: "" }), /no certificate/);
 });
 
 test("printing shows no token", () => {

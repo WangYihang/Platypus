@@ -14,7 +14,7 @@
 所有接口都写在 [swagger.yaml](../swagger.yaml) 里（也有 [JSON](../swagger.json) 版本）。运行中的服务端在
 `/swagger/index.html` 显示它。
 
-[Python](../../sdk/python/README.md)、[Go](../../sdk/go/README.md) 和 [TypeScript](../../sdk/typescript/README.md) 有现成的客户端：主机、命令、文件和告警有简短的调用，其余操作也支持分页和重试，并按错误代码区分错误。
+[Python](../../sdk/python/README.md)、[Go](../../sdk/go/README.md) 和 [TypeScript](../../sdk/typescript/README.md) 有现成的客户端：主机、命令、终端、文件和告警有简短的调用，其余操作也支持分页和重试，并按错误代码区分错误。
 
 如果要为其他语言生成客户端：每个接口都有一个 `operationId`，例如 `list_hosts`。它是这个操作的名称；如果有对应的 [MCP](mcp.md) 工具，
 两者名称相同。它和接口本身一样[保持不变](#哪些内容保持不变)。

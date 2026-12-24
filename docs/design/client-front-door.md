@@ -48,7 +48,15 @@ two of these have it: the first calls of the [API guide](../api.md#first-calls),
 plugins, users, settings. The first candidates for later are setting tags and the findings, which is one of
 today's Python examples. A call that is missing can come in any release; one that is there cannot go.
 
-**Only in Go**, as the CLI needs them: `host.Terminal` and `host.Dial`, which reaches a port through the host.
+**In all three since then**: `host.terminal(columns, rows)` with write, read, resize, close and the exit code, for a
+program that answers questions or keeps a folder. For one command there is `exec`, for a person `platypus-cli terminal`,
+so no library joins it to the keyboard. It returns once the shell runs: what is written cannot get lost before that.
+Python and TypeScript take a WebSocket library for it (`websockets`, `ws`), each without packages of its own, and as a
+plain dependency: an extra to install would be one more thing to know. A web page has no direct way, as the server
+answers no other origin and the token must not be there; the TypeScript library has an example with xterm.js that
+goes through a program of the user.
+
+**Only in Go**, as the CLI needs it: `host.Dial`, which reaches a port through the host.
 The CLI uses `API` for signing in, installing plugins and the details of an alert.
 
 **What building Go changed:**
@@ -351,7 +359,7 @@ places that name 2.0.0 for PyPI have to change: the client's README, the changel
 | TypeScript, with step L. **Done** | M | last |
 
 The CLI loses about as much as Go gains: names, pages, tasks and copies would be written there otherwise. The cases in
-`sdk/calls.json` have the behaviour of the 21 calls, so the three languages cannot drift apart.
+`sdk/calls.json` have the behaviour of the 21 calls, and those in `sdk/terminals.json` that of a terminal, so the three languages cannot drift apart.
 
 ## Questions
 

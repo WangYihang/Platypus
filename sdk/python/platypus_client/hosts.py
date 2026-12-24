@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from . import errors, models
 from .download import download
 from .tasks import Result
+from .terminal import Terminal, open_terminal
 from .upload import upload
 
 if TYPE_CHECKING:
@@ -74,6 +75,14 @@ class Host:
             host=self.name, host_id=self.id, state="failed" if r.exit_code else "succeeded",
             exit_code=r.exit_code or 0, stdout=r.stdout or "", stderr=r.stderr or "",
         )
+
+    def terminal(self, columns: int, rows: int, *, shell: str = "") -> Terminal:
+        """Starts a shell in a terminal of this size, for a program that answers
+        questions or stays in a directory. For one command take exec; a person
+        takes platypus-cli terminal. It returns once the shell runs, so nothing
+        that is written gets lost. shell is a program such as /bin/zsh; without it
+        the usual one of the host starts."""
+        return open_terminal(self._client.api, self._client.project_id, self.agent_id, columns, rows, shell)
 
     def files(self, dir: str) -> Iterator[File]:
         """The entries of a directory."""

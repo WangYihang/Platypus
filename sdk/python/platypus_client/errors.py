@@ -26,6 +26,15 @@ class NotRun(PlatypusError):
     """The host could not run the command."""
 
 
+class TerminalError(PlatypusError):
+    """A terminal ended, and not because its shell did. code and reason are those
+    of the WebSocket: open_terminal in the API lists them."""
+
+    def __init__(self, code: int, reason: str) -> None:
+        super().__init__(f"the terminal ended: {reason} ({code})")
+        self.code, self.reason = code, reason
+
+
 class ApiError(PlatypusError):
     """The server refused or failed. The classes below are for the codes; a
     code this version does not know is a plain ApiError: go by status."""

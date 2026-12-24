@@ -48,7 +48,9 @@ func WithProject(name string) Option { return func(o *options) { o.project = nam
 
 // WithCA trusts only this certificate authority (PEM), for a server whose
 // certificate is not from a public one.
-func WithCA(pem []byte) Option { return func(o *options) { o.ca = pem } }
+func WithCA(pem []byte) Option {
+	return func(o *options) { o.ca = append([]byte{}, pem...) } // nil is an error too, not the public authorities
+}
 
 // WithAPI passes on options for the requests, such as api.WithUserAgent.
 func WithAPI(opts ...api.Option) Option {

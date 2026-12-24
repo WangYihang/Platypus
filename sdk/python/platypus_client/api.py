@@ -2,12 +2,14 @@
 and the pages that docs/api.md describes."""
 
 import ipaddress
+import ssl
 import time
 from collections.abc import Callable, Iterator
 from typing import Any, ParamSpec, TypeVar
 from urllib.parse import urlsplit
 
 import urllib3
+from urllib3.util.ssl_ import create_urllib3_context
 
 from . import _generated, errors
 from ._generated.api.generated_api import GeneratedApi
@@ -62,6 +64,19 @@ def _is_this_computer(host: str) -> bool:
         return host == "localhost" or ipaddress.ip_address(host).is_loopback
     except ValueError:
         return False
+
+
+def trust(ca_file: str | None) -> ssl.SSLContext:
+    """What checks the server's certificate: this authority, or the public ones."""
+    context: ssl.SSLContext = create_urllib3_context()
+    if not ca_file:
+        context.load_default_certs()
+        return context
+    try:
+        context.load_verify_locations(ca_file)
+    except ssl.SSLError as e:
+        raise ValueError(f"{ca_file} has no certificate (PEM): {e}") from e
+    return context
 
 
 class _Transport(_generated.ApiClient):

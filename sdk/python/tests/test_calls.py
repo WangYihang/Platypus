@@ -2,6 +2,7 @@
 has to pass."""
 
 import json
+import os
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -128,6 +129,9 @@ def test_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PLATYPUS_PROJECT", "of-env")
     monkeypatch.setenv("PLATYPUS_CA", "/no/such/file")
     with pytest.raises(FileNotFoundError):
+        Client()
+    monkeypatch.setenv("PLATYPUS_CA", os.devnull)  # the public authorities are not what was asked for
+    with pytest.raises(ValueError, match="no certificate"):
         Client()
     monkeypatch.delenv("PLATYPUS_CA")
     c = Client()

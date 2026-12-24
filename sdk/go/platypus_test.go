@@ -39,6 +39,13 @@ func TestNew_Environment(t *testing.T) {
 	if _, err := New(); err == nil || !strings.Contains(err.Error(), "PLATYPUS_CA") {
 		t.Errorf("without the file of PLATYPUS_CA: %v", err)
 	}
+	setEnvironment(t, "https://env.test", "pat_env", "", os.DevNull)
+	if _, err := New(); err == nil || !strings.Contains(err.Error(), "no certificate") {
+		t.Errorf("with an empty PLATYPUS_CA: %v", err)
+	}
+	if _, err := New(WithServer("https://platypus.test", "pat_x"), WithCA(nil)); err == nil {
+		t.Error("WithCA(nil) took the public authorities")
+	}
 	if _, err := New(WithServer("http://platypus.test", "pat_x")); err == nil {
 		t.Error("accepted an address without TLS")
 	}
