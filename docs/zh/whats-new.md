@@ -34,7 +34,7 @@
 - [已知漏洞](inventory/software.md#已知漏洞)：哪些已安装的软件包有漏洞、有多严重、哪个版本修复了它。由管理员开启。
 - [主机报告](host-report.md)可以下载为 PDF，有中文和英文，需要注意的内容排在最前面。
 - 重新安装系统以后，Platypus 可以[根据硬件认出机器](agent-link.md#怎样识别同一台机器)，并提示替换旧主机（需要新版 agent）。
-- 在 RHEL 8 和 Rocky Linux 8 等同类系统上，以前可能缺少最近的 SSH 登录记录，现在不会了。
+- 在 RHEL 7、RHEL 8 和 CentOS 7、Rocky Linux 8 等同类系统上，以前可能缺少最近的 SSH 登录记录，现在不会了。
 
 ### 告警
 
