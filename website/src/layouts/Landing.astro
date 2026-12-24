@@ -15,7 +15,17 @@ import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
 
-const screens = ["project-overview", "hosts-globe", "host-terminal", "host-ssh", "host-usage", "bulk-task"];
+// Each with how near to go up to it, and what then shows of it: from x on, in %
+// of the way to the right (`narrow` on a phone, where less of it fits), and
+// below the topmost `top` %. So the edges are between the lines of text.
+const screens = [
+  { name: "project-overview", x: 0, top: 13, zoom: 1.25 },
+  { name: "hosts-globe", x: 100, narrow: 54, top: 12.6, zoom: 1.22 },
+  { name: "host-terminal", x: 0, top: 27, zoom: 1.37 },
+  { name: "host-ssh", x: 97, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "host-usage", x: 98, narrow: 49, top: 12.6, zoom: 1.2 },
+  { name: "bulk-task", x: 0, top: 12.6, zoom: 1.2 },
+];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
 const { contributors, sponsors } = readPeople();
@@ -41,7 +51,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((name) => picture(name, lang))} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
+  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} />
 
   <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 
