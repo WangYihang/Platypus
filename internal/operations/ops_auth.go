@@ -377,6 +377,9 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 }
 
 func (s *Service) listAuthSessions(ctx context.Context, c *Call, _ *AuthRequest) (*AuthSessions, error) {
+	if c.Caller.Limited() { // they are of the account, not of its projects
+		return nil, Errorf(apierror.CodeSessionRequired, "a token for chosen projects cannot list the sessions of its owner: sign in to do this")
+	}
 	sessions, err := s.db.AuthTokens().ListSessionsForUser(ctx, c.Caller.UserID)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}

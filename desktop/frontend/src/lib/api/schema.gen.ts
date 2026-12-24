@@ -12,6 +12,60 @@ export interface AcceptFileGroupRequest {
     state_hash: string;
 }
 
+export interface AccessCheckJSON {
+    /**
+     * Added and Removed are the permissions that change, for a new role or
+     * token all of them.
+     */
+    added: string[];
+    /**
+     * AddressesAdded and AddressesRemoved are where a token may be used
+     * from, or "anywhere".
+     */
+    addresses_added: string[];
+    addresses_removed: string[];
+    /**
+     * Document is what would be saved, with files:* and the like written
+     * out; absent while there are problems.
+     */
+    document?: Record<string, unknown>;
+    problems: DocProblem[];
+    /** ProjectsAdded and ProjectsRemoved are slugs, or "all". */
+    projects_added: string[];
+    projects_removed: string[];
+    removed: string[];
+    /**
+     * SeenAddress is where this request came from, as the server sees it:
+     * behind a proxy that it does not trust, the address of the proxy.
+     */
+    seen_address: string;
+    /**
+     * SeenRange is what to allow for it: an IPv6 address changes within its
+     * network.
+     */
+    seen_range: string;
+    warnings: DocProblem[];
+}
+
+export interface AccessLevel {
+    change: string[];
+    kind: string;
+    view: string[];
+}
+
+export interface AccessLevelsJSON {
+    levels: AccessLevel[];
+    /** OneByOne are permissions that no level gives. */
+    one_by_one: string[];
+    /**
+     * Server are permissions for the whole server: only a global role
+     * gives them, and no token for chosen projects has them.
+     */
+    server: string[];
+    /** Unused permissions are in older roles and allow nothing. */
+    unused: string[];
+}
+
 export interface Account {
     /** AuthorizedKeys counts the account's keys that were kept. */
     authorized_keys: number;
@@ -39,7 +93,54 @@ export interface Account {
     warnings?: SshauditWarning[];
 }
 
+export interface AccountPATDetail {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
+    expires_at: string;
+    last_used_at?: string;
+    last_used_ip?: string;
+    /**
+     * MCPClient is the AI client that last connected with the token over
+     * MCP: absent for an ordinary token, "" for one made for an AI agent
+     * that has not connected yet.
+     */
+    mcp_client?: string;
+    name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
+    /**
+     * PermissionUse is how the token used its permissions; only in the
+     * answer of GET.
+     */
+    permission_use?: PermissionUseJSON;
+    projects?: string[];
+    revoked: boolean;
+    revoked_at?: string;
+    scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
+    token_id: string;
+}
+
 export interface AccountPATListItem {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: the token works in every project of its owner; else
+     * only in Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     description?: string;
     expires_at: string;
@@ -52,9 +153,17 @@ export interface AccountPATListItem {
      */
     mcp_client?: string;
     name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
     revoked: boolean;
     revoked_at?: string;
     scopes: string[];
+    /**
+     * ScopesEnforced is false for an older token, whose scopes count over
+     * MCP only.
+     */
+    scopes_enforced: boolean;
     token_id: string;
 }
 
@@ -1662,7 +1771,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space";
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -2136,6 +2245,20 @@ export interface DispatchV2Request {
     timeout?: number;
 }
 
+export interface DocProblem {
+    /** Code says what, for programs; Value is what it is about. */
+    code: string;
+    /** Line is the line in the text, from 1; 0 if it has none. */
+    line?: number;
+    /** Message says it in English. */
+    message: string;
+    /** Path is where, as a JSON pointer: /permissions/3. */
+    path: string;
+    /** Suggestion is what was probably meant. */
+    suggestion?: string;
+    value?: string;
+}
+
 export interface Effective {
     settings: EffectiveSetting[] | null;
     /**
@@ -2268,9 +2391,19 @@ export interface ExchangeCLICodeRequest {
 }
 
 export interface ExchangeCLICodeResponse {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: it works in every project of its owner; else only in
+     * Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     expires_at: string;
     name: string;
+    /** OldSecret is there after a new secret, while the one before works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
     scopes: string[];
     /** pat_<id>.<secret> */
     token: string;
@@ -4006,9 +4139,19 @@ export interface IssueAccountPATRequest {
 }
 
 export interface IssueAccountPATResponse {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
+    /**
+     * AllProjects: it works in every project of its owner; else only in
+     * Projects, by their slugs.
+     */
+    all_projects: boolean;
     created_at: string;
     expires_at: string;
     name: string;
+    /** OldSecret is there after a new secret, while the one before works, too. */
+    old_secret?: OldSecretJSON;
+    projects?: string[];
     scopes: string[];
     /** pat_<id>.<secret> */
     token: string;
@@ -4497,6 +4640,19 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewSecretRequest {
+    /**
+     * ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+     * it the end stays.
+     */
+    expires_in_days?: number;
+    /**
+     * OldSecretSeconds is how long the secret of now works on: 86400 without
+     * it, 604800 at most, 0 to end it at once.
+     */
+    old_secret_seconds?: number;
+}
+
 export interface NewestFile {
     mtime_unix: number;
     path: string;
@@ -4507,6 +4663,13 @@ export interface Node {
     cpus?: string;
     id: number;
     total_bytes?: number;
+}
+
+export interface OldSecretJSON {
+    /** LastUsedAt is when it was last used since there is a new one. */
+    last_used_at?: string;
+    /** it works until then */
+    until: string;
 }
 
 export interface OomKill {
@@ -4662,6 +4825,28 @@ export interface PermissionDTO {
     description: string;
     resource: string;
     slug: string;
+}
+
+export interface PermissionUseItem {
+    permission: string;
+    /** Refused is how many calls failed for that. */
+    refused: number;
+    /**
+     * RefusedAt is when a call last failed because this permission was
+     * missing, in the token or in the role of its owner.
+     */
+    refused_at?: string;
+    used_at?: string;
+}
+
+export interface PermissionUseJSON {
+    /** Permissions has those that were used or refused since then. */
+    permissions: PermissionUseItem[];
+    /**
+     * Since is from when on this is known: nothing says what the token did
+     * before.
+     */
+    since: string;
 }
 
 export interface PluginCompatJSON {
@@ -5005,6 +5190,14 @@ export interface Problems {
     kinds: Record<string, number>;
     next_cursor?: string;
     problems: Problem[];
+}
+
+export interface ProblemsJSON {
+    /** Code says it for programs, and is stable. */
+    code: Code;
+    /** Error says what went wrong, for people. It may change. */
+    error: string;
+    problems?: DocProblem[];
 }
 
 export interface ProcessInfo {
@@ -5591,6 +5784,19 @@ export interface RoleDTO {
     updated_at: string;
 }
 
+export interface RoleDetail {
+    created_at: string;
+    description?: string;
+    document: Record<string, unknown>;
+    is_builtin: boolean;
+    is_global: boolean;
+    is_project: boolean;
+    name: string;
+    permissions?: string[];
+    slug: string;
+    updated_at: string;
+}
+
 export interface Runtime {
     /**
      * Message says why it could not be asked, or, with StatusOK, what it
@@ -5802,25 +6008,25 @@ export interface ServerInfoResponse {
     git_repo: string;
     /** Runtime stats — sampled per request. */
     goroutines: number;
-    host_count: number;
-    live_host_count: number;
-    live_session_count: number;
+    host_count?: number;
+    live_host_count?: number;
+    live_session_count?: number;
     mem_alloc_bytes: number;
     /** Network identity. */
     public_addr: string;
     /**
-     * Counts.
+     * Counts over all projects, absent for a token for chosen projects.
      *
      * SessionCount stays as the legacy "live agent count" alias for
      * backwards-compat with older clients; new fields are
      * LiveSessionCount / TotalSessionCount and HostCount /
      * LiveHostCount.
      */
-    session_count: number;
+    session_count?: number;
     /** Process lifetime. */
     started_at: string;
     started_at_unix: number;
-    total_session_count: number;
+    total_session_count?: number;
     /** Build metadata. */
     version: string;
 }

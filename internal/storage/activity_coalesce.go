@@ -77,11 +77,15 @@ func CoalescibleActions() []string {
 	return out
 }
 
+// ActionWrongAddress is a try with a valid token from an address where it may
+// not be used. A script may repeat it all day.
+const ActionWrongAddress = "pat.wrong_address"
+
 // coalescible reports whether e may fold into an earlier row: the
-// action is allow-listed and the call succeeded. Denied and failed
+// action is allow-listed and the call succeeded. Other denied and failed
 // calls are security signal and always keep their own row.
 func coalescible(e *Activity) bool {
-	return e.Outcome == OutcomeSuccess && IsCoalescibleAction(e.Action)
+	return e.Action == ActionWrongAddress || e.Outcome == OutcomeSuccess && IsCoalescibleAction(e.Action)
 }
 
 // coalesceKey hashes what makes two calls the same: who, where, what (with

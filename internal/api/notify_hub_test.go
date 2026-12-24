@@ -96,6 +96,7 @@ type notifyEnv struct {
 	r        *gin.Engine
 	auth     *Auth
 	hub      *NotifyHub
+	verifier *TokenVerifier
 	wsURL    string
 	admin    *user.User
 	alice    *user.User
@@ -125,6 +126,7 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	e.auth.SetOpaqueVerifier(verifier)
 	e.hub = NewNotifyHub(NotifyVisibility(db), verifier.Refresh)
 	e.hub.now = e.now
+	e.verifier = verifier
 	verifier.OnInvalidate(e.hub.ForgetToken)
 	users := NewUsersHandler(db).WithUserChangeHook(e.hub.ForgetUser)
 	authH := NewAuthHandler(db, verifier, e.auth.GetSecret())
@@ -172,12 +174,18 @@ func (e *notifyEnv) session(u *user.User) string {
 // with bearer when viaTicket.
 func (e *notifyEnv) dial(name, bearer string, viaTicket bool) *notifyClient {
 	e.t.Helper()
+	return e.dialFrom("", name, bearer, viaTicket)
+}
+
+// dialFrom is dial from the address client, by the header of a proxy.
+func (e *notifyEnv) dialFrom(client, name, bearer string, viaTicket bool) *notifyClient {
+	e.t.Helper()
 	before := e.hub.Len()
-	url, opts := e.wsURL, &websocket.DialOptions{}
+	url, opts := e.wsURL, &websocket.DialOptions{HTTPHeader: http.Header{"X-Forwarded-For": {client}}}
 	if viaTicket {
 		url += "?ticket=" + e.ticketFor(bearer)
 	} else {
-		opts.HTTPHeader = http.Header{"Authorization": {"Bearer " + bearer}}
+		opts.HTTPHeader.Set("Authorization", "Bearer "+bearer)
 	}
 	c, _, err := websocket.Dial(context.Background(), url, opts)
 	if err != nil {

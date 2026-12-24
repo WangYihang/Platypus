@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -190,7 +191,12 @@ func (s *dbTickets) IssueFor(p *Principal) string {
 	t := randomHex(32)
 	var principal string
 	if p != nil {
-		if b, err := json.Marshal(p); err == nil {
+		if b, err := json.Marshal(p); err == nil { //nolint:gosec // G117: Secret is the ID of a secret
+			if p.Kind == PrincipalPATKind {
+				// A server that does not know the limits cannot read
+				// this, instead of ignoring them.
+				b = optoken.MarkFor(p.Projects.All, p.Addresses).Put(b)
+			}
 			principal = string(b)
 		}
 	}
@@ -241,7 +247,7 @@ func (s *dbTickets) ConsumePrincipal(t string) (*Principal, bool) {
 		return nil, true
 	}
 	var p Principal
-	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+	if err := json.Unmarshal(optoken.Unmark([]byte(raw)), &p); err != nil {
 		return nil, false
 	}
 	return &p, true

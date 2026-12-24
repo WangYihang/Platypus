@@ -43,6 +43,9 @@ nothing
 	GET /v1/manifest/:channel
 	GET /v1/manifest/:channel/signature
 signed in
+	POST /api/v1/access/check
+	GET /api/v1/access/levels
+	GET /api/v1/access/schema.json
 	GET /api/v1/account/access
 	GET /api/v1/account/mcp
 	GET /api/v1/account/pat
@@ -70,6 +73,9 @@ a person
 	POST /api/v1/account/cli-codes
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
+	PUT /api/v1/account/pat/:tid
+	POST /api/v1/account/pat/:tid/secret
+	DELETE /api/v1/account/pat/:tid/old_secret
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
 everywhere activity:read
@@ -93,6 +99,7 @@ admin:roles
 	DELETE /api/v1/admin/roles/:slug
 	GET /api/v1/admin/roles/:slug
 	PATCH /api/v1/admin/roles/:slug
+	PUT /api/v1/admin/roles/:slug
 admin:settings
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key

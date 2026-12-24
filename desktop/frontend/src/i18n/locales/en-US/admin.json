@@ -9,7 +9,6 @@
         "role": {
             "created": "Role created",
             "new": "New role",
-            "newNote": "Slugs are stable identifiers stored in users.role and project_members.role. Use lowercase letters and hyphens.",
             "create": "Create role",
             "example": "On-call Operator",
             "global": "Assignable globally",
@@ -18,8 +17,6 @@
             "editBuiltin": "Edit builtin role: {{role}}",
             "edit": "Edit role: {{role}}",
             "editBuiltinNote": "Builtin role names and slot affinity are locked. The permission set can still be tuned.",
-            "editNote": "Name and permission set are editable.",
-            "openFailed": "Couldn't open role: {{error}}",
             "deleted": "Role deleted",
             "none": "No roles defined",
             "noneHint": "Builtin roles (viewer / operator / admin) ship with the server. Create custom roles to fit your team.",
@@ -33,7 +30,10 @@
             "type": "Type",
             "builtin": "builtin",
             "custom": "custom",
-            "deleteOne": "Delete {{role}}"
+            "deleteOne": "Delete {{role}}",
+            "newSubtitle": "A role is a list of what somebody can do.",
+            "where": "Can be given",
+            "slugNote": "For programs. Lowercase letters, digits and hyphens; it never changes."
         }
     },
     "users": {

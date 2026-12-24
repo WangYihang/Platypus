@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 
 import { renderWithQueryClient as render } from "@/testing/renderWithQueryClient";
 import userEvent from "@testing-library/user-event";
@@ -16,24 +16,11 @@ vi.mock("../lib/auth", () => ({
 }));
 
 const listAccountPATs = vi.fn().mockResolvedValue([]);
-const issueAccountPAT = vi.fn().mockResolvedValue({
-    token_id: "pat_new",
-    token: "pat_new.SECRETSECRETSECRET",
-    name: "ci-bot",
-    scopes: ["hosts:read"],
-    created_at: "2026-04-28T00:00:00Z",
-    expires_at: "2026-07-27T00:00:00Z",
-});
 const revokeAccountPAT = vi.fn().mockResolvedValue(undefined);
-const listMyPermissions = vi
-    .fn()
-    .mockResolvedValue(["hosts:read", "hosts:exec", "files:read"]);
 
 vi.mock("../lib/api", () => ({
     listAccountPATs: (...args: unknown[]) => listAccountPATs(...args),
-    issueAccountPAT: (...args: unknown[]) => issueAccountPAT(...args),
     revokeAccountPAT: (...args: unknown[]) => revokeAccountPAT(...args),
-    listMyPermissions: (...args: unknown[]) => listMyPermissions(...args),
 }));
 
 // Only for the AI agents tab.
@@ -121,23 +108,23 @@ describe("<Account>", () => {
         expect(screen.getByText(/no personal access tokens/i)).toBeInTheDocument();
     });
 
-    it("Tokens tab exposes an Issue button that opens a name + scopes form", async () => {
+    it("lists where a token works, and links to change it unless it is over", async () => {
         const user = userEvent.setup();
-        listAccountPATs.mockClear();
-        listAccountPATs.mockResolvedValueOnce([]);
-        listMyPermissions.mockClear();
-        listMyPermissions.mockResolvedValueOnce(["hosts:read", "hosts:exec"]);
+        const token = { scopes: ["hosts:read"], scopes_enforced: true, all_projects: false, created_at: "2026-04-28T00:00:00Z", expires_at: "2099-01-01T00:00:00Z", revoked: false };
+        listAccountPATs.mockResolvedValueOnce([
+            { ...token, token_id: "pat_a", name: "deploy", projects: ["web", "shop"] },
+            { ...token, token_id: "pat_b", name: "lost" },
+            { ...token, token_id: "pat_c", name: "old", all_projects: true, scopes_enforced: false, revoked: true },
+        ]);
         renderInRouter(<Account />);
         await user.click(screen.getByRole("tab", { name: /tokens/i }));
-        await user.click(screen.getByRole("button", { name: /issue token/i }));
-
-        // Modal is open and asks for a name.
-        expect(screen.getByLabelText(/name/i)).toBeInTheDocument();
-        // Scope checkboxes are sourced from listMyPermissions, fetched
-        // when the dialog opens.
-        await waitFor(() => {
-            expect(screen.getByLabelText("hosts:read")).toBeInTheDocument();
-        });
-        expect(screen.getByLabelText("hosts:exec")).toBeInTheDocument();
+        const row = async (name: string) => within((await screen.findByText(name)).closest("tr")!);
+        expect((await row("deploy")).getByText("web, shop")).toBeInTheDocument();
+        expect((await row("deploy")).getByRole("link", { name: "Edit deploy" })).toHaveAttribute("href", "/account/tokens/pat_a");
+        expect((await row("lost")).getByText("None")).toBeInTheDocument();
+        expect((await row("old")).getByText("All")).toBeInTheDocument();
+        expect((await row("old")).getByText(/only over MCP/)).toBeInTheDocument();
+        expect((await row("old")).queryByRole("link")).toBeNull();
+        expect(screen.getByRole("link", { name: /issue token/i })).toHaveAttribute("href", "/account/tokens/new");
     });
 });

@@ -1,5 +1,29 @@
 basePath: /
 definitions:
+  github_com_WangYihang_Platypus_internal_accessdoc.DocProblem:
+    properties:
+      code:
+        description: Code says what, for programs; Value is what it is about.
+        type: string
+      line:
+        description: Line is the line in the text, from 1; 0 if it has none.
+        type: integer
+      message:
+        description: Message says it in English.
+        type: string
+      path:
+        description: 'Path is where, as a JSON pointer: /permissions/3.'
+        type: string
+      suggestion:
+        description: Suggestion is what was probably meant.
+        type: string
+      value:
+        type: string
+    required:
+    - code
+    - message
+    - path
+    type: object
   github_com_WangYihang_Platypus_internal_alerts.Params:
     properties:
       failures:
@@ -134,6 +158,7 @@ definitions:
     - not_configured
     - timeout
     - session_required
+    - changed_meanwhile
     - already_exists
     - already_running
     - needs_agent_upgrade
@@ -153,6 +178,7 @@ definitions:
       CodeBuildChanged: The marketplace now gives other files than those approved
         (build_sha256).
       CodeCanceled: Somebody canceled the transfer.
+      CodeChangedMeanwhile: Somebody saved it after it was read (If-Match).
       CodeConflict: The current state does not allow this.
       CodeForbidden: The role or the token does not allow this.
       CodeGone: It existed and was removed for good.
@@ -200,6 +226,7 @@ definitions:
     - The server is not set up for this.
     - No answer in time.
     - An access token cannot do this. Sign in with a password.
+    - Somebody saved it after it was read (If-Match).
     - The name is taken.
     - Such a job is running already (active_job_id).
     - The agent is too old for this plugin or job (missing).
@@ -232,6 +259,7 @@ definitions:
     - CodeNotConfigured
     - CodeTimeout
     - CodeSessionRequired
+    - CodeChangedMeanwhile
     - CodeAlreadyExists
     - CodeAlreadyRunning
     - CodeNeedsAgentUpgrade
@@ -10837,8 +10865,205 @@ definitions:
     - method
     - plugin_id
     type: object
+  internal_api.accessCheckJSON:
+    properties:
+      added:
+        description: |-
+          Added and Removed are the permissions that change, for a new role or
+          token all of them.
+        items:
+          type: string
+        type: array
+      addresses_added:
+        description: |-
+          AddressesAdded and AddressesRemoved are where a token may be used
+          from, or "anywhere".
+        items:
+          type: string
+        type: array
+      addresses_removed:
+        items:
+          type: string
+        type: array
+      document:
+        description: |-
+          Document is what would be saved, with files:* and the like written
+          out; absent while there are problems.
+        type: object
+      problems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+      projects_added:
+        description: ProjectsAdded and ProjectsRemoved are slugs, or "all".
+        items:
+          type: string
+        type: array
+      projects_removed:
+        items:
+          type: string
+        type: array
+      removed:
+        items:
+          type: string
+        type: array
+      seen_address:
+        description: |-
+          SeenAddress is where this request came from, as the server sees it:
+          behind a proxy that it does not trust, the address of the proxy.
+        type: string
+      seen_range:
+        description: |-
+          SeenRange is what to allow for it: an IPv6 address changes within its
+          network.
+        type: string
+      warnings:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+    required:
+    - added
+    - addresses_added
+    - addresses_removed
+    - problems
+    - projects_added
+    - projects_removed
+    - removed
+    - seen_address
+    - seen_range
+    - warnings
+    type: object
+  internal_api.accessLevel:
+    properties:
+      change:
+        items:
+          type: string
+        type: array
+      kind:
+        type: string
+      view:
+        items:
+          type: string
+        type: array
+    required:
+    - change
+    - kind
+    - view
+    type: object
+  internal_api.accessLevelsJSON:
+    properties:
+      levels:
+        items:
+          $ref: '#/definitions/internal_api.accessLevel'
+        type: array
+      one_by_one:
+        description: OneByOne are permissions that no level gives.
+        items:
+          type: string
+        type: array
+      server:
+        description: |-
+          Server are permissions for the whole server: only a global role
+          gives them, and no token for chosen projects has them.
+        items:
+          type: string
+        type: array
+      unused:
+        description: Unused permissions are in older roles and allow nothing.
+        items:
+          type: string
+        type: array
+    required:
+    - levels
+    - one_by_one
+    - server
+    - unused
+    type: object
+  internal_api.accountPATDetail:
+    properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: the token works in every project of its owner; else
+          only in Projects, by their slugs.
+        type: boolean
+      created_at:
+        type: string
+      description:
+        type: string
+      document:
+        type: object
+      expires_at:
+        type: string
+      last_used_at:
+        type: string
+      last_used_ip:
+        type: string
+      mcp_client:
+        description: |-
+          MCPClient is the AI client that last connected with the token over
+          MCP: absent for an ordinary token, "" for one made for an AI agent
+          that has not connected yet.
+        type: string
+      name:
+        type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
+      permission_use:
+        allOf:
+        - $ref: '#/definitions/internal_api.permissionUseJSON'
+        description: |-
+          PermissionUse is how the token used its permissions; only in the
+          answer of GET.
+      projects:
+        items:
+          type: string
+        type: array
+      revoked:
+        type: boolean
+      revoked_at:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      scopes_enforced:
+        description: |-
+          ScopesEnforced is false for an older token, whose scopes count over
+          MCP only.
+        type: boolean
+      token_id:
+        type: string
+    required:
+    - all_projects
+    - created_at
+    - document
+    - expires_at
+    - name
+    - revoked
+    - scopes
+    - scopes_enforced
+    - token_id
+    type: object
   internal_api.accountPATListItem:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: the token works in every project of its owner; else
+          only in Projects, by their slugs.
+        type: boolean
       created_at:
         type: string
       description:
@@ -10857,6 +11082,15 @@ definitions:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
       revoked:
         type: boolean
       revoked_at:
@@ -10865,14 +11099,21 @@ definitions:
         items:
           type: string
         type: array
+      scopes_enforced:
+        description: |-
+          ScopesEnforced is false for an older token, whose scopes count over
+          MCP only.
+        type: boolean
       token_id:
         type: string
     required:
+    - all_projects
     - created_at
     - expires_at
     - name
     - revoked
     - scopes
+    - scopes_enforced
     - token_id
     type: object
   internal_api.activeJobJSON:
@@ -11479,12 +11720,31 @@ definitions:
     type: object
   internal_api.exchangeCLICodeResponse:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: it works in every project of its owner; else only in
+          Projects, by their slugs.
+        type: boolean
       created_at:
         type: string
       expires_at:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there after a new secret, while the one before works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
       scopes:
         items:
           type: string
@@ -11497,6 +11757,7 @@ definitions:
       username:
         type: string
     required:
+    - all_projects
     - created_at
     - expires_at
     - name
@@ -12243,12 +12504,31 @@ definitions:
     type: object
   internal_api.issueAccountPATResponse:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
+      all_projects:
+        description: |-
+          AllProjects: it works in every project of its owner; else only in
+          Projects, by their slugs.
+        type: boolean
       created_at:
         type: string
       expires_at:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there after a new secret, while the one before works,
+          too.
+      projects:
+        items:
+          type: string
+        type: array
       scopes:
         items:
           type: string
@@ -12259,6 +12539,7 @@ definitions:
       token_id:
         type: string
     required:
+    - all_projects
     - created_at
     - expires_at
     - name
@@ -12754,6 +13035,30 @@ definitions:
     - user_id
     - username
     type: object
+  internal_api.newSecretRequest:
+    properties:
+      expires_in_days:
+        description: |-
+          ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+          it the end stays.
+        type: integer
+      old_secret_seconds:
+        description: |-
+          OldSecretSeconds is how long the secret of now works on: 86400 without
+          it, 604800 at most, 0 to end it at once.
+        type: integer
+    type: object
+  internal_api.oldSecretJSON:
+    properties:
+      last_used_at:
+        description: LastUsedAt is when it was last used since there is a new one.
+        type: string
+      until:
+        description: it works until then
+        type: string
+    required:
+    - until
+    type: object
   internal_api.openTunnelRequest:
     properties:
       host:
@@ -12806,6 +13111,40 @@ definitions:
     - description
     - resource
     - slug
+    type: object
+  internal_api.permissionUseItem:
+    properties:
+      permission:
+        type: string
+      refused:
+        description: Refused is how many calls failed for that.
+        type: integer
+      refused_at:
+        description: |-
+          RefusedAt is when a call last failed because this permission was
+          missing, in the token or in the role of its owner.
+        type: string
+      used_at:
+        type: string
+    required:
+    - permission
+    - refused
+    type: object
+  internal_api.permissionUseJSON:
+    properties:
+      permissions:
+        description: Permissions has those that were used or refused since then.
+        items:
+          $ref: '#/definitions/internal_api.permissionUseItem'
+        type: array
+      since:
+        description: |-
+          Since is from when on this is known: nothing says what the token did
+          before.
+        type: string
+    required:
+    - permissions
+    - since
     type: object
   internal_api.pluginCompatJSON:
     properties:
@@ -12961,6 +13300,23 @@ definitions:
     - exp
     - token
     - url
+    type: object
+  internal_api.problemsJSON:
+    properties:
+      code:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code'
+        description: Code says it for programs, and is stable.
+      error:
+        description: Error says what went wrong, for people. It may change.
+        type: string
+      problems:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
+        type: array
+    required:
+    - code
+    - error
     type: object
   internal_api.projectResponse:
     properties:
@@ -13161,6 +13517,40 @@ definitions:
     - slug
     - updated_at
     type: object
+  internal_api.roleDetail:
+    properties:
+      created_at:
+        type: string
+      description:
+        type: string
+      document:
+        type: object
+      is_builtin:
+        type: boolean
+      is_global:
+        type: boolean
+      is_project:
+        type: boolean
+      name:
+        type: string
+      permissions:
+        items:
+          type: string
+        type: array
+      slug:
+        type: string
+      updated_at:
+        type: string
+    required:
+    - created_at
+    - document
+    - is_builtin
+    - is_global
+    - is_project
+    - name
+    - slug
+    - updated_at
+    type: object
   internal_api.scanRequestBody:
     properties:
       follow_symlinks:
@@ -13279,7 +13669,7 @@ definitions:
         type: string
       session_count:
         description: |-
-          Counts.
+          Counts over all projects, absent for a token for chosen projects.
 
           SessionCount stays as the legacy "live agent count" alias for
           backwards-compat with older clients; new fields are
@@ -13302,15 +13692,10 @@ definitions:
     - date
     - git_repo
     - goroutines
-    - host_count
-    - live_host_count
-    - live_session_count
     - mem_alloc_bytes
     - public_addr
-    - session_count
     - started_at
     - started_at_unix
-    - total_session_count
     - version
     type: object
   internal_api.setHostNoteBody:
@@ -14383,6 +14768,101 @@ info:
   title: Platypus API
   version: "1.0"
 paths:
+  /api/v1/access/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Changes nothing. The body is the document as somebody wrote it, also one with
+        mistakes. The answer is the one saving would give, with every problem and its
+        line. With role or token it is a change of that one. A role needs admin:roles, a
+        token a signed-in session.
+      operationId: check_access_document
+      parameters:
+      - description: What a new one must be
+        enum:
+        - role
+        - token
+        in: query
+        name: kind
+        type: string
+      - description: Slug of the role to change
+        in: query
+        name: role
+        type: string
+      - description: ID of the token to change
+        in: query
+        name: token
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.accessCheckJSON'
+        "400":
+          description: another kind
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: the caller could not save any such document
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such role, or no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the token is revoked or expired
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check the document of a role or a token
+      tags:
+      - account
+  /api/v1/access/levels:
+    get:
+      description: 'For a form: for each kind of thing, what View gives and what Change
+        adds.'
+      operationId: get_access_levels
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.accessLevelsJSON'
+      security:
+      - BearerAuth: []
+      summary: How the permissions are grouped
+      tags:
+      - account
+  /api/v1/access/schema.json:
+    get:
+      description: |-
+        For an editor: the fields of a role and of a token, and the permissions of this
+        server.
+      operationId: get_access_schema
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: object
+      security:
+      - BearerAuth: []
+      summary: JSON Schema of the documents
+      tags:
+      - account
   /api/v1/account/access:
     get:
       description: |-
@@ -14505,6 +14985,10 @@ paths:
         permissions the caller holds; without any it gets all of them. ttl_seconds
         is 90 days by default and at most a year. Needs a signed-in session: a
         token cannot create another one.
+
+        The body can also be a document of kind token, which can limit it to chosen
+        projects: see /api/v1/access/schema.json. A mistake in it is answered with
+        problems. A field that neither of the two has is refused.
       operationId: issue_pat
       parameters:
       - description: The token
@@ -14521,9 +15005,10 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueAccountPATResponse'
         "400":
-          description: no name, or ttl_seconds too short
+          description: no name, ttl_seconds too short, an unknown field, or problems
+            in the document
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.problemsJSON'
         "403":
           description: a scope the caller does not hold, or not a session
           schema:
@@ -14560,6 +15045,9 @@ paths:
       tags:
       - account
     get:
+      description: |-
+        Its document is what a change starts from; the ETag says which state of it.
+        permission_use says when it last used each permission, and which it lacked.
       operationId: get_pat
       parameters:
       - description: Token ID
@@ -14572,8 +15060,12 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
           schema:
-            $ref: '#/definitions/internal_api.accountPATListItem'
+            $ref: '#/definitions/internal_api.accountPATDetail'
         "404":
           description: no such token of the caller
           schema:
@@ -14581,6 +15073,143 @@ paths:
       security:
       - BearerAuth: []
       summary: Get one of your personal access tokens
+      tags:
+      - account
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The body is a document of kind token (/api/v1/access/schema.json), without
+        expires_in_days: the token keeps its secret and its end. What it has open is
+        checked again at once. Needs a signed-in session.
+      operationId: update_pat
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: ETag of the token the change was made from
+        in: header
+        name: If-Match
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
+          schema:
+            $ref: '#/definitions/internal_api.accountPATDetail'
+        "400":
+          description: problems in the document
+          schema:
+            $ref: '#/definitions/internal_api.problemsJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: changed_meanwhile, or the token is revoked or expired
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change one of your personal access tokens
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/old_secret:
+    delete:
+      description: |-
+        What was opened with it ends too. Also answers 204 when no old secret works.
+        Needs a signed-in session.
+      operationId: end_old_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End the old secret of a personal access token now
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/secret:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The answer has the token with its new secret, only this once. Its ID
+        and permissions stay, and its end without expires_in_days. The old secret works
+        for another day, or as long as old_secret_seconds says, but not longer than it
+        would have without this; one from before that ends now. Needs a signed-in session.
+      operationId: new_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: How long the old secret and the token work
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.newSecretRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.issueAccountPATResponse'
+        "400":
+          description: old_secret_seconds is not 0 to 604800, or expires_in_days not
+            1 to 365
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the token is revoked or expired, or an older one (scopes_enforced
+            is false) was to get a new end
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Give a personal access token a new secret
       tags:
       - account
   /api/v1/account/permissions:
@@ -14853,7 +15482,10 @@ paths:
     post:
       consumes:
       - application/json
-      description: The caller must hold every permission they put into it. Needs admin:roles.
+      description: |-
+        The caller must hold every permission they put into it. The body can also be a
+        document of kind role: see /api/v1/access/schema.json. A mistake in it is
+        answered with problems. Needs admin:roles.
       operationId: create_role
       parameters:
       - description: The role
@@ -14868,11 +15500,11 @@ paths:
         "201":
           description: Created
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "400":
-          description: invalid body or unknown permission
+          description: invalid body, unknown permission or problems in the document
           schema:
-            $ref: '#/definitions/internal_api.errorJSON'
+            $ref: '#/definitions/internal_api.problemsJSON'
         "403":
           description: missing admin:roles
           schema:
@@ -14919,7 +15551,9 @@ paths:
       tags:
       - roles
     get:
-      description: Needs admin:roles.
+      description: |-
+        Its document is what a change starts from; the ETag says which state of it.
+        Needs admin:roles.
       operationId: get_role
       parameters:
       - description: Role slug
@@ -14932,8 +15566,12 @@ paths:
       responses:
         "200":
           description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "403":
           description: missing admin:roles
           schema:
@@ -14972,7 +15610,7 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/internal_api.roleDTO'
+            $ref: '#/definitions/internal_api.roleDetail'
         "400":
           description: invalid body, unknown permission or not allowed for a built-in
             role
@@ -14993,6 +15631,62 @@ paths:
       security:
       - BearerAuth: []
       summary: Change a role
+      tags:
+      - roles
+    put:
+      consumes:
+      - application/json
+      description: |-
+        The body is a document of kind role (/api/v1/access/schema.json) with the slug
+        of this role. A built-in role keeps its name and where it can be given. Needs
+        admin:roles.
+      operationId: replace_role
+      parameters:
+      - description: Role slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      - description: ETag of the role the change was made from
+        in: header
+        name: If-Match
+        type: string
+      - description: The document
+        in: body
+        name: body
+        required: true
+        schema:
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              description: for If-Match
+              type: string
+          schema:
+            $ref: '#/definitions/internal_api.roleDetail'
+        "400":
+          description: problems in the document, or not allowed for a built-in role
+          schema:
+            $ref: '#/definitions/internal_api.problemsJSON'
+        "403":
+          description: missing admin:roles, or a permission the caller does not hold
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: changed_meanwhile, or a project would be left without an admin
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Replace a role
       tags:
       - roles
   /api/v1/admin/settings:
@@ -15305,6 +15999,10 @@ paths:
                   $ref: '#/definitions/internal_api.authSessionItem'
                 type: array
             type: object
+        "403":
+          description: a token for chosen projects
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: List where you are signed in
@@ -15381,7 +16079,8 @@ paths:
     get:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
-        host/session counts. Intended for 1 Hz status-bar polling.
+        host/session counts, which a token for chosen projects does not get. Intended
+        for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json

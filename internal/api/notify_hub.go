@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/log"
+	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
 // Event is one /notify frame: {"type": ..., "data": ...}.
@@ -70,6 +71,9 @@ type PrincipalRefresher func(ctx context.Context, p *Principal) (*Principal, boo
 // single-secret token, which names no user.
 const notifyPrincipalKey = "platypus.notify.principal"
 
+// notifyClientKey holds the address that the connection came from.
+const notifyClientKey = "platypus.notify.client"
+
 // Defaults for NotifyHub: how long a session check is reused, and how
 // often every socket is re-checked when no event is flowing.
 const (
@@ -90,7 +94,7 @@ type NotifyHub struct {
 
 	mu       sync.Mutex
 	sessions map[*melody.Session]bool // value: closed by us
-	checked  map[string]notifyCheck   // by token id
+	checked  map[string]notifyCheck   // by token id and secret
 
 	// onPublish hears every event Publish sends, so the cluster bus
 	// can deliver it to browsers connected to the other replicas.
@@ -169,7 +173,7 @@ func (h *NotifyHub) Len() int { return h.ws.Len() }
 func (h *NotifyHub) handle(c *gin.Context) {
 	var keys map[string]any
 	if p, ok := PrincipalFromContext(c); ok && p != nil {
-		keys = map[string]any{notifyPrincipalKey: p}
+		keys = map[string]any{notifyPrincipalKey: p, notifyClientKey: c.ClientIP()}
 	}
 	_ = h.ws.HandleRequestWithKeys(c.Writer, c.Request, keys)
 }
@@ -275,9 +279,8 @@ func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope Notify
 	if p == nil {
 		return scope.noProjectData
 	}
-	cur, ok := h.current(ctx, p)
-	if !ok {
-		h.closeSession(s)
+	cur := h.stillOpen(ctx, s, p)
+	if cur == nil {
 		return false
 	}
 	if scope.noProjectData {
@@ -291,12 +294,29 @@ func (h *NotifyHub) allowed(ctx context.Context, s *melody.Session, scope Notify
 	return can
 }
 
+// stillOpen returns the live principal of s, which connected as p. It closes s
+// and returns nil if the session is over, or if the token may no longer be used
+// from where s came from: two connections with one token may differ in that.
+func (h *NotifyHub) stillOpen(ctx context.Context, s *melody.Session, p *Principal) *Principal {
+	cur, ok := h.current(ctx, p)
+	if ok {
+		client, _ := s.Get(notifyClientKey)
+		from, _ := client.(string)
+		ok = optoken.AllowsFrom(cur.Addresses, from)
+	}
+	if !ok {
+		h.closeSession(s)
+		return nil
+	}
+	return cur
+}
+
 // current returns p's live principal, re-reading the session when the
 // cached check is older than the TTL.
 func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool) {
-	now := h.now()
+	now, key := h.now(), p.TokenID+" "+p.Secret
 	h.mu.Lock()
-	c, hit := h.checked[p.TokenID]
+	c, hit := h.checked[key]
 	h.mu.Unlock()
 	if hit && now.Sub(c.at) < h.ttl {
 		return c.p, c.ok
@@ -310,7 +330,7 @@ func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool
 		cur = nil
 	}
 	h.mu.Lock()
-	h.checked[p.TokenID] = notifyCheck{p: cur, ok: ok, at: now}
+	h.checked[key] = notifyCheck{p: cur, ok: ok, at: now}
 	h.mu.Unlock()
 	return cur, ok
 }
@@ -355,9 +375,7 @@ func (h *NotifyHub) recheck(match func(*Principal) bool) {
 		if p == nil || !match(p) {
 			continue
 		}
-		if _, ok := h.current(ctx, p); !ok {
-			h.closeSession(s)
-		}
+		h.stillOpen(ctx, s, p)
 	}
 }
 
@@ -395,9 +413,7 @@ func (h *NotifyHub) Run(ctx context.Context) {
 func (h *NotifyHub) sweep(ctx context.Context) {
 	for _, s := range h.openSessions() {
 		if p := notifySessionPrincipal(s); p != nil {
-			if _, ok := h.current(ctx, p); !ok {
-				h.closeSession(s)
-			}
+			h.stillOpen(ctx, s, p)
 		}
 	}
 }

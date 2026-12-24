@@ -86,8 +86,9 @@ type Deps struct {
 	BootstrapSecret string
 	// Refresh re-reads a signed-in caller for streams that outlive their
 	// authorization: an *authz.Denied once their session or token is no
-	// longer valid. Nil keeps the caller as they were.
-	Refresh func(context.Context, *authz.Principal) (*authz.Principal, error)
+	// longer valid, or may no longer be used from ip. Nil keeps the caller
+	// as they were.
+	Refresh func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error)
 	// AccessRecheck is how often such a stream is checked; 0 is the
 	// default.
 	AccessRecheck time.Duration
@@ -180,7 +181,7 @@ type Service struct {
 	loginThrottle    LoginThrottle
 	codes            authn.Codes
 	passwordThrottle LoginThrottle
-	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
+	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 	accessRecheck    time.Duration
 	enrollment       *enrollment.Service
 	pki              *pki.Service
@@ -487,8 +488,12 @@ type Service struct {
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
 	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
 	ListPATs          *Op[ListPATsRequest, PATs]
-	GetPAT            *Op[PATRequest, storage.PAT]
+	GetPAT            *Op[PATRequest, PATDetail]
 	RevokePAT         *Op[PATRequest, Done]
+	UpdatePAT         *Op[UpdatePATRequest, PATRow]
+	NewPATSecret      *Op[NewPATSecretRequest, NewPAT]
+	EndOldPATSecret   *Op[PATRequest, Done]
+	CheckAccess       *Op[CheckAccessRequest, AccessCheck]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
 	GetAccess         *Op[AccessRequest, Access]
 
@@ -619,6 +624,7 @@ func New(d Deps) *Service {
 	s.registerAuth()
 	s.registerAccountTokens()
 	s.registerCLICodes()
+	s.registerAccessDocuments()
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()

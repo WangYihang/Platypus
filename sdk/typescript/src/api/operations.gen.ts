@@ -287,6 +287,17 @@ export class Operations {
     }
 
     /**
+     * Check the document of a role or a token
+     * Changes nothing. The body is the document as somebody wrote it, also one with
+     * mistakes. The answer is the one saving would give, with every problem and its
+     * line. With role or token it is a change of that one. A role needs admin:roles, a
+     * token a signed-in session.
+     */
+    checkAccessDocument(body: Record<string, unknown>, query?: CheckAccessDocumentQuery): Promise<t.AccessCheckJSON> {
+        return this.#http.json("POST", `/api/v1/access/check`, { body, query });
+    }
+
+    /**
      * Compare the host's programs and libraries with their packages now
      * Has the package manager read every installed file, which can take over a
      * minute, and stores which programs and libraries differ, as items of the types
@@ -411,9 +422,11 @@ export class Operations {
 
     /**
      * Create a role
-     * The caller must hold every permission they put into it. Needs admin:roles.
+     * The caller must hold every permission they put into it. The body can also be a
+     * document of kind role: see /api/v1/access/schema.json. A mistake in it is
+     * answered with problems. Needs admin:roles.
      */
-    createRole(body: t.CreateRoleRequest): Promise<t.RoleDTO> {
+    createRole(body: t.CreateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("POST", `/api/v1/admin/roles`, { body });
     }
 
@@ -538,6 +551,15 @@ export class Operations {
      */
     enablePlugin(pid: string, agentId: string, pluginId: string, body: t.EnableRequest): Promise<{ enabled?: boolean; plugin_id?: string; status?: string }> {
         return this.#http.json("PATCH", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}`, { body });
+    }
+
+    /**
+     * End the old secret of a personal access token now
+     * What was opened with it ends too. Also answers 204 when no old secret works.
+     * Needs a signed-in session.
+     */
+    endOldPatSecret(tid: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/account/pat/${encodeURIComponent(tid)}/old_secret`);
     }
 
     /**
@@ -834,6 +856,23 @@ export class Operations {
      */
     getAccess(query?: GetAccessQuery): Promise<{ permissions?: t.PermissionAccess[] }> {
         return this.#http.json("GET", `/api/v1/account/access`, { query });
+    }
+
+    /**
+     * How the permissions are grouped
+     * For a form: for each kind of thing, what View gives and what Change adds.
+     */
+    getAccessLevels(): Promise<t.AccessLevelsJSON> {
+        return this.#http.json("GET", `/api/v1/access/levels`);
+    }
+
+    /**
+     * JSON Schema of the documents
+     * For an editor: the fields of a role and of a token, and the permissions of this
+     * server.
+     */
+    getAccessSchema(): Promise<Record<string, unknown>> {
+        return this.#http.json("GET", `/api/v1/access/schema.json`);
     }
 
     /** Get an alert */
@@ -1144,8 +1183,12 @@ export class Operations {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/inventory/status`);
     }
 
-    /** Get one of your personal access tokens */
-    getPat(tid: string): Promise<t.AccountPATListItem> {
+    /**
+     * Get one of your personal access tokens
+     * Its document is what a change starts from; the ETag says which state of it.
+     * permission_use says when it last used each permission, and which it lacked.
+     */
+    getPat(tid: string): Promise<t.AccountPATDetail> {
         return this.#http.json("GET", `/api/v1/account/pat/${encodeURIComponent(tid)}`);
     }
 
@@ -1184,9 +1227,10 @@ export class Operations {
 
     /**
      * Get a role with its permissions
+     * Its document is what a change starts from; the ETag says which state of it.
      * Needs admin:roles.
      */
-    getRole(slug: string): Promise<t.RoleDTO> {
+    getRole(slug: string): Promise<t.RoleDetail> {
         return this.#http.json("GET", `/api/v1/admin/roles/${encodeURIComponent(slug)}`);
     }
 
@@ -1200,7 +1244,7 @@ export class Operations {
 
     /**
      * Get server info
-     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.
+     * Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
      */
     getServerInfo(): Promise<t.ServerInfoResponse> {
         return this.#http.json("GET", `/api/v1/info`);
@@ -1346,6 +1390,10 @@ export class Operations {
      * permissions the caller holds; without any it gets all of them. ttl_seconds
      * is 90 days by default and at most a year. Needs a signed-in session: a
      * token cannot create another one.
+     *
+     * The body can also be a document of kind token, which can limit it to chosen
+     * projects: see /api/v1/access/schema.json. A mistake in it is answered with
+     * problems. A field that neither of the two has is refused.
      */
     issuePat(body: t.IssueAccountPATRequest): Promise<t.IssueAccountPATResponse> {
         return this.#http.json("POST", `/api/v1/account/pat`, { body });
@@ -2067,6 +2115,17 @@ export class Operations {
     }
 
     /**
+     * Give a personal access token a new secret
+     * The answer has the token with its new secret, only this once. Its ID
+     * and permissions stay, and its end without expires_in_days. The old secret works
+     * for another day, or as long as old_secret_seconds says, but not longer than it
+     * would have without this; one from before that ends now. Needs a signed-in session.
+     */
+    newPatSecret(tid: string, body?: t.NewSecretRequest): Promise<t.IssueAccountPATResponse> {
+        return this.#http.json("POST", `/api/v1/account/pat/${encodeURIComponent(tid)}/secret`, { body });
+    }
+
+    /**
      * Download a recording
      * An asciinema v2 file. Takes a Range header. Needs recordings:read.
      */
@@ -2350,6 +2409,16 @@ export class Operations {
      */
     replaceHost(pid: string, hid: string, body: t.ReplaceHostRequest): Promise<{ host?: t.HostResponse; removed_host_id?: string; status?: string }> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/replace`, { body });
+    }
+
+    /**
+     * Replace a role
+     * The body is a document of kind role (/api/v1/access/schema.json) with the slug
+     * of this role. A built-in role keeps its name and where it can be given. Needs
+     * admin:roles.
+     */
+    replaceRole(slug: string, body: Record<string, unknown>, query?: ReplaceRoleQuery): Promise<t.RoleDetail> {
+        return this.#http.json("PUT", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body, query, headers: ["If-Match"] });
     }
 
     /**
@@ -2703,6 +2772,16 @@ export class Operations {
     }
 
     /**
+     * Change one of your personal access tokens
+     * The body is a document of kind token (/api/v1/access/schema.json), without
+     * expires_in_days: the token keeps its secret and its end. What it has open is
+     * checked again at once. Needs a signed-in session.
+     */
+    updatePat(tid: string, body: Record<string, unknown>, query?: UpdatePatQuery): Promise<t.AccountPATDetail> {
+        return this.#http.json("PUT", `/api/v1/account/pat/${encodeURIComponent(tid)}`, { body, query, headers: ["If-Match"] });
+    }
+
+    /**
      * Change the settings of a project
      * ai_summaries_enabled sends terminal output to the AI service of the
      * server. log_forward_level says which log lines of the agents the server
@@ -2725,7 +2804,7 @@ export class Operations {
      * permissions, if given, replaces all of them. A built-in role keeps its
      * name and where it can be given. Needs admin:roles.
      */
-    updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDTO> {
+    updateRole(slug: string, body: t.UpdateRoleRequest): Promise<t.RoleDetail> {
         return this.#http.json("PATCH", `/api/v1/admin/roles/${encodeURIComponent(slug)}`, { body });
     }
 
@@ -2793,6 +2872,16 @@ export interface BulkTaskListQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What checkAccessDocument can be asked for. */
+export interface CheckAccessDocumentQuery {
+    /** What a new one must be */
+    kind?: "role" | "token" | (string & {});
+    /** Slug of the role to change */
+    role?: string;
+    /** ID of the token to change */
+    token?: string;
 }
 
 /** What compareHosts can be asked for. */
@@ -3953,6 +4042,12 @@ export interface PluginUpdatesQuery {
     cursor?: string;
 }
 
+/** What replaceRole can be asked for. */
+export interface ReplaceRoleQuery {
+    /** ETag of the role the change was made from */
+    "If-Match"?: string;
+}
+
 /** What revokeEnrollmentToken can be asked for. */
 export interface RevokeEnrollmentTokenQuery {
     /** Why, for the activity log */
@@ -4065,4 +4160,10 @@ export interface SearchSshKeysQuery {
 export interface UnexpectProblemQuery {
     /** Host of the mark */
     host_id?: string;
+}
+
+/** What updatePat can be asked for. */
+export interface UpdatePatQuery {
+    /** ETag of the token the change was made from */
+    "If-Match"?: string;
 }

@@ -23,7 +23,7 @@ import (
 var accessLosses = map[string]func(t *testing.T, f *agentRouteFixture){
 	"session revoked": func(t *testing.T, f *agentRouteFixture) {
 		ctx := context.Background()
-		p, _, err := f.RBAC.verifier.Verify(ctx, f.Token)
+		p, _, err := f.RBAC.verifier.Verify(ctx, f.Token, "192.0.2.1")
 		if err == nil {
 			err = f.DB.AuthTokens().Revoke(ctx, p.TokenID, p.UserID, "test", time.Now())
 		}

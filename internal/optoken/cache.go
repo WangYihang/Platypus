@@ -14,7 +14,8 @@ import (
 type Verified struct {
 	TokenID  string
 	Kind     Kind
-	Hash     []byte // sha256 of the secret half — for cache-hit secret check
+	Hash     []byte // as stored — for cache-hit secret check
+	Old      OldSecret
 	UserID   string
 	Username string // populated for user sessions; empty for token kinds that don't carry it
 	Role     user.Role
@@ -22,6 +23,12 @@ type Verified struct {
 	// ScopesEnforced: a personal access token whose scopes bind on
 	// every surface, not over MCP only (see storage.PAT).
 	ScopesEnforced bool
+	// AllProjects: a personal access token that works in every project of
+	// its owner; else only in those of ProjectIDs.
+	AllProjects bool
+	ProjectIDs  []string
+	// Addresses is where it may be used from; empty for anywhere.
+	Addresses []string
 	// ProjectID is empty for user sessions; reserved for token kinds
 	// that bind to a project.
 	ProjectID string
@@ -30,6 +37,17 @@ type Verified struct {
 	// IdleExpiresAt is the sliding-window expiry — populated for user
 	// sessions; zero value for kinds without an idle window.
 	IdleExpiresAt time.Time
+}
+
+// Limited says that the token works only in chosen projects.
+func (v *Verified) Limited() bool { return v.Kind == KindPAT && !v.AllProjects }
+
+// Mark is what is in front of its stored hash.
+func (v *Verified) Mark() Mark {
+	if v.Kind != KindPAT {
+		return unmarked
+	}
+	return MarkFor(v.AllProjects, v.Addresses)
 }
 
 // Cache is a bounded LRU cache by token id, safe for concurrent use. Its TTL
@@ -48,6 +66,7 @@ type cacheEntry struct {
 	id        string
 	val       *Verified
 	expiresAt time.Time
+	from      map[string]struct{} // see FirstFrom
 }
 
 // NewCache returns a cache with the given capacity and per-entry TTL.
@@ -114,6 +133,7 @@ func (c *Cache) put(id string, v *Verified) {
 		ent := el.Value.(*cacheEntry)
 		ent.val = v
 		ent.expiresAt = exp
+		ent.from = nil
 		c.order.MoveToFront(el)
 		return
 	}
@@ -123,6 +143,26 @@ func (c *Cache) put(id string, v *Verified) {
 	if c.order.Len() > c.cap {
 		c.removeElement(c.order.Back())
 	}
+}
+
+// FirstFrom says whether the entry of id has not been used from client yet, and
+// notes that it is now.
+func (c *Cache) FirstFrom(id, client string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	el, ok := c.items[id]
+	if !ok {
+		return false
+	}
+	ent := el.Value.(*cacheEntry)
+	if _, seen := ent.from[client]; seen {
+		return false
+	}
+	if ent.from == nil {
+		ent.from = map[string]struct{}{}
+	}
+	ent.from[client] = struct{}{}
+	return true
 }
 
 // Generation is for PutSince: take it before reading the database.

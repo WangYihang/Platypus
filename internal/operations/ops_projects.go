@@ -49,7 +49,7 @@ func (s *Service) registerProjects() {
 }
 
 func (s *Service) listProjects(ctx context.Context, c *Call, req *ListProjectsRequest) (*ListProjectsResult, error) {
-	rows, err := s.db.Projects().ListForUser(ctx, c.Caller.UserID, c.Caller.Role)
+	rows, err := s.authz.Projects(ctx, &c.Caller.Principal)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list projects", Err: err}
 	}

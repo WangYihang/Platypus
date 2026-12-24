@@ -34,16 +34,104 @@
         "never": "Never",
         "isRevoked": "revoked",
         "new": {
-            "title": "Issue personal access token",
-            "description": "The plaintext appears once after creation — copy it before closing the next dialog.",
+            "title": "New token",
+            "subtitle": "Scripts and programs use a token to act as you. It can never do more than you.",
             "example": "e.g. ci-runner",
-            "permissions": "your permissions",
-            "noPermissions": "Your role doesn't grant any permissions — there's nothing to scope a token to. Ask an admin to update your role.",
-            "days": "Expires in (days)"
+            "days": "Valid for (days)",
+            "where": "Projects it works in",
+            "all": "Every project I am in, also later ones",
+            "chosen": "Only chosen projects",
+            "search": "Search projects",
+            "notIn": "Not found, or you are not in it",
+            "noProjects": "You are in no project yet."
         },
         "issued": {
             "title": "Token issued",
-            "description": "It can never be retrieved again — issue a new one if you lose it."
+            "description": "It can never be retrieved again — issue a new one if you lose it.",
+            "renewed": "New secret",
+            "renewedNote": "Put it where the old one is used. You cannot see it again."
+        },
+        "edit": {
+            "title": "Token: {{name}}",
+            "subtitle": "Saving changes neither the secret nor the end: {{date}}.",
+            "one": "Edit {{name}}",
+            "saved": "Token changed",
+            "over": "This token is revoked or expired, so it cannot be changed.",
+            "soon": "This token ends <time/>. With a new secret you can also give it a later end.",
+            "soonOlder": "This token ends <time/>. Save its permissions once, then you can give it a later end with a new secret."
+        },
+        "projects": "Projects",
+        "everyProject": "All",
+        "noProject": "None",
+        "older": "Older token: its scopes count only over MCP.",
+        "template": {
+            "title": "Start from a template",
+            "note": "You can change everything after",
+            "read": "Read only",
+            "monitor": "Monitoring",
+            "deployFiles": "Deploy files",
+            "empty": "Empty",
+            "missing": "Without what your roles do not include: {{missing}}.",
+            "agents": "For Claude Code and other AI agents, <agents>connect an AI agent</agents> instead."
+        },
+        "link": {
+            "filled": "A link filled in this form",
+            "filledNote": "Go on only if you know who made the link. Check what the token will be able to do, and choose the projects yourself. Never give the token to somebody who asks you for it.",
+            "left": "The link also asks for permissions for the whole server: {{permissions}}. They are not ticked. Tick them yourself only if you really want the token to have them.",
+            "unreadable": "The link has something in it that this server does not know, so nothing was filled in.",
+            "copy": "Copy a link to this form",
+            "copyNote": "It fills in the form for others, without the projects. It has no secret."
+        },
+        "from": {
+            "title": "Where it can be used from",
+            "any": "Anywhere",
+            "some": "Only from these addresses",
+            "list": "Addresses and ranges, one per line",
+            "seen": "The server sees you at {{address}}. If that is a proxy, everyone behind it has the same address.",
+            "add": "Add {{range}}",
+            "only": "only from {{addresses}}"
+        },
+        "olderAll": "Older token: it can do all that you can.",
+        "use": {
+            "title": "What it uses",
+            "since": "Since {{date}}",
+            "never": "Never used",
+            "used": "Used <time/>",
+            "refused_one": "Refused once, <time/>",
+            "refused_other": "Refused {{count}} times, last <time/>",
+            "lacks": "The token does not have it",
+            "unused_one": "It never used {{count}} of its permissions.",
+            "unused_other": "It never used {{count}} of its permissions.",
+            "takeOff_one": "Take it off",
+            "takeOff_other": "Take them off",
+            "all": "Show all {{count}}",
+            "fewer": "Show fewer"
+        },
+        "secret": {
+            "title": "Secret",
+            "note": "Give the token a new secret now and then, or if somebody may have seen it.",
+            "new": "New secret",
+            "old": "The old secret works too. It ends <time/>.",
+            "used": "It was last used <time/>.",
+            "unused": "It was not used since the new one.",
+            "end": "End the old secret",
+            "newTitle": "Make a new secret?",
+            "newNote": "What the token can do stays the same.",
+            "newAgain": "What the token can do stays the same. The secret of now becomes the old one; the old one from before ends at once.",
+            "life": "How long the old secret still works",
+            "lives": {
+                "now": "It ends at once. Choose this if somebody has it.",
+                "day": "24 hours",
+                "days": "3 days",
+                "week": "7 days"
+            },
+            "endTitle": "End the old secret now?",
+            "endNote": "Programs that still use it get a 401 on their next request, and what they have open ends.",
+            "ended": "The old secret has ended",
+            "tokenEnds": "When the token ends",
+            "keepEnd": "As now: {{date}}",
+            "changeEnd": "Another end",
+            "olderEnd": "The token ends on {{date}} as before. It is an older token that can do more than its permissions say. Save them once, then you can choose another end here."
         }
     },
     "cli": {

@@ -180,7 +180,7 @@ func mintPATRow(t *testing.T, db *storage.DB, u *user.User, scopes []string, enf
 	}
 	now := time.Now().UTC()
 	if err := db.AuthTokens().CreatePAT(context.Background(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: u.ID, Name: "mcp-test", Scopes: scopes, ScopesEnforced: enforced,
+		TokenID: id, SecretHash: hash, UserID: u.ID, Name: "mcp-test", Scopes: scopes, ScopesEnforced: enforced, Projects: storage.TokenProjects{All: true},
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}); err != nil {
 		t.Fatal(err)

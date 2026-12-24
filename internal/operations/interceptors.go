@@ -106,7 +106,7 @@ func (s *Service) authorize(ctx context.Context, c *Call) error {
 	if sc.BulkTask != "" {
 		return s.authorizeBulkTask(ctx, c, sc)
 	}
-	if err := authz.CheckScope(p, action); err != nil {
+	if err := s.authz.CheckScope(p, action); err != nil {
 		return fromAuthz(err)
 	}
 	if sc.AllProjects && !sc.lookedUp() && !sc.Server && sc.Project == "" && !sc.Global {
@@ -306,7 +306,7 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 // mayInProject is nil when caller may do action in the project, within
 // the scopes of its token.
 func (s *Service) mayInProject(ctx context.Context, caller *Caller, action authz.Action, projectID string) error {
-	if err := authz.CheckScope(&caller.Principal, action); err != nil {
+	if err := s.authz.CheckScope(&caller.Principal, action); err != nil {
 		return err
 	}
 	return s.authz.Authorize(ctx, &caller.Principal, action, authz.Resource{ProjectID: projectID})

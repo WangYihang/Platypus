@@ -9,12 +9,6 @@ export type RBACPermission = api.PermissionDTO;
 
 export type RBACRoleSummary = Omit<api.RoleDTO, "permissions">;
 
-export type RBACRole = api.RoleDTO;
-
-export type CreateRBACRoleRequest = api.CreateRoleRequest;
-
-export type UpdateRBACRoleRequest = api.UpdateRoleRequest;
-
 export async function listRBACPermissions(): Promise<RBACPermission[]> {
     const j = await authJSON<{ permissions: RBACPermission[] }>(`/api/v1/admin/permissions`);
     return j.permissions ?? [];
@@ -32,29 +26,6 @@ export async function listRBACRoles(opts?: {
         `/api/v1/admin/roles${q ? `?${q}` : ""}`,
     );
     return j.roles ?? [];
-}
-
-export async function getRBACRole(slug: string): Promise<RBACRole> {
-    return authJSON<RBACRole>(`/api/v1/admin/roles/${encodeURIComponent(slug)}`);
-}
-
-export async function createRBACRole(req: CreateRBACRoleRequest): Promise<RBACRole> {
-    return authJSON<RBACRole>(`/api/v1/admin/roles`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req),
-    });
-}
-
-export async function updateRBACRole(
-    slug: string,
-    req: UpdateRBACRoleRequest,
-): Promise<RBACRole> {
-    return authJSON<RBACRole>(`/api/v1/admin/roles/${encodeURIComponent(slug)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(req),
-    });
 }
 
 export async function deleteRBACRole(slug: string): Promise<void> {

@@ -101,5 +101,5 @@ func (h *AuthHandler) ExchangeCLICode(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, exchangeCLICodeResponse{issueAccountPATResponse: newPATResponse(&res.NewPAT), Username: res.Username})
+	c.JSON(http.StatusCreated, exchangeCLICodeResponse{issueAccountPATResponse: toIssuedPAT(&res.NewPAT), Username: res.Username})
 }

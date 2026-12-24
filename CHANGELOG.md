@@ -95,6 +95,48 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server (#628).
 - (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
   is a [guide](docs/command-line.md) (#627).
+- (tokens) **An access token can be limited to chosen projects.** It sees nothing
+  of the others and has no permission for the whole server. A token can also be
+  changed now, without a new secret. Both are under *Account → Tokens*, and in the
+  API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
+  /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
+  everywhere, as before. A limited token also gets no list of your sessions and
+  no counts over all projects from `GET /api/v1/info`. During a rolling update, a
+  server of the version before refuses limited tokens. See
+  [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
+- (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
+  the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single
+  permissions, and beside it stands what the token can do, or what your change
+  adds and removes. *JSON* shows the same as text to copy, paste and edit, with
+  each mistake in its line.
+- (tokens) **An access token can be limited to addresses**, such as
+  `203.0.113.0/24`, in the form and as `addresses` in its document. From anywhere
+  else it is refused with 403. Behind a proxy, set `--trusted-proxy` first, or the
+  server sees only the address of the proxy. The list of tokens now shows
+  the address of the last use. During a rolling update, a server of the version
+  before refuses tokens with addresses. New addresses end what the token has open
+  from elsewhere, and a try from elsewhere is in the activity log as
+  `pat.wrong_address`.
+- (tokens) **The page of a token says when it last used each permission** and
+  which ones it lacked, and takes off those it never used. In the API it is
+  `permission_use` in `GET /api/v1/account/pat/{id}` (#626).
+- (tokens) **A token can get a new secret.** The old one works for another 24
+  hours, for up to 7 days or not at all, and can be ended at any time. The
+  token can get a new end with it. During a rolling update, a server of the
+  version before refuses the old one. Tokens that end within two weeks are
+  marked (#626).
+- (web) The pages of a role and a token ask before you leave them with changes,
+  or with a new secret on the screen.
+- (tokens, web) **Templates for a new token, and a link that fills in the form.**
+  *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
+  link to the form with the permissions ticked; the link never chooses
+  projects or permissions for the whole server and creates nothing, and the page says that a link filled it in. See
+  [a link that fills in the form](docs/api.md#a-link-that-fills-in-the-form).
+- (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
+  /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
+  a document and what it would change, and `GET /api/v1/access/schema.json` helps an
+  editor. The activity log now names the permissions that a change adds and
+  removes.
 
 ### Changed (v2.1.0)
 
@@ -105,6 +147,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `client.api`, no longer of `client`, and `wait_for_task` is gone: use
   `task.results()`. Uploads take bytes. It comes to PyPI with v2.1.0, not with
   v2.0.0 (#627).
+- (roles) **The slug of a new role has lowercase letters, digits and hyphens
+  only**, so that none looks like another one. Roles you have keep their slugs.
+- (api) **A request for a new token with a field the server does not know is
+  refused** with 400 and the names of the fields; they were ignored. Send only
+  those of the [API guide](docs/api.md). Without `scopes` a token still gets every
+  permission you have.
 
 ### Fixed (v2.1.0)
 
@@ -112,6 +160,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more
   (#629).
+- (roles) The description and other permissions of the built-in role *Admin* can be
+  changed. Every change was refused, as if it lost `admin:*`.
 
 ## v2.0.0-rc.3 (2026-12-24)
 

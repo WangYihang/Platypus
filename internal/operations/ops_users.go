@@ -173,7 +173,7 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 func (s *Service) listGlobalRoles(ctx context.Context, c *Call, _ *ListUsersRequest) (*AssignableRoles, error) {
 	yes := true
 	return s.assignableRoles(ctx, storage.RoleFilter{IsGlobal: &yes}, func(slug string) error {
-		return s.CreateUser.Check(ctx, c.Caller, &CreateUserRequest{Role: slug})
+		return s.CreateUser.Check(ctx, c.Caller.asking(), &CreateUserRequest{Role: slug})
 	})
 }
 

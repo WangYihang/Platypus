@@ -199,7 +199,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 	e := newRevocationEnv(t)
 	u := e.seedUser(t, user.RoleViewer)
 	tok := mintSessionForTest(t, e.db, u)
-	p, reason, err := e.verifier.Verify(testCtx(), tok)
+	p, reason, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil || reason != "success" {
 		t.Fatalf("verify: %v %s", err, reason)
 	}
@@ -228,7 +228,7 @@ func TestRevocation_DropsWSTickets(t *testing.T) {
 func TestRevocation_RolePermissionEdit(t *testing.T) {
 	e := newRevocationEnv(t)
 	tok := mintSessionForTest(t, e.db, e.seedUser(t, user.RoleViewer))
-	before, _, err := e.verifier.Verify(testCtx(), tok)
+	before, _, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestRevocation_RolePermissionEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	after, _, err := e.verifier.Verify(testCtx(), tok)
+	after, _, err := e.verifier.Verify(testCtx(), tok, "192.0.2.1")
 	if err != nil {
 		t.Fatal(err)
 	}

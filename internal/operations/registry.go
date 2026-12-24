@@ -212,6 +212,25 @@ func (c *Call) setMeta(k string, v any) {
 	c.Meta[k] = v
 }
 
+// setChange records which entries of a list a change added and removed, as
+// added and removed after prefix.
+func (c *Call) setChange(prefix string, before, after []string) {
+	added, removed := listChanges(before, after)
+	if len(added) > 0 {
+		c.setMeta(prefix+"added", added)
+	}
+	if len(removed) > 0 {
+		c.setMeta(prefix+"removed", removed)
+	}
+}
+
+// listChanges are the entries that only after, and only before has.
+func listChanges(before, after []string) (added, removed []string) {
+	added = slices.DeleteFunc(slices.Clone(after), func(s string) bool { return slices.Contains(before, s) })
+	removed = slices.DeleteFunc(slices.Clone(before), func(s string) bool { return slices.Contains(after, s) })
+	return added, removed
+}
+
 // setAction names the activity row's action.
 func (c *Call) setAction(a string) { c.action = a }
 

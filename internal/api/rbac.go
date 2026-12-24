@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/optoken"
@@ -100,13 +101,13 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 		abortUnauthorized(c, "unrecognized token format")
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1])
+	p, reason, err := r.verifier.Verify(c.Request.Context(), parts[1], c.ClientIP())
 	if err != nil {
 		writeError(c, &operations.Error{Kind: apierror.CodeInternal, Msg: "auth lookup", Err: err})
 		return false
 	}
 	if reason != "success" || p == nil {
-		abortUnauthorized(c, "invalid token")
+		refuseToken(c, reason)
 		return false
 	}
 	SetPrincipal(c, p)
@@ -155,6 +156,8 @@ func (r *RBAC) RequireAuthWS() gin.HandlerFunc {
 	}
 }
 
+// tryAuthenticateWS reports false when bearer is no valid token; otherwise the
+// request is served, or refused for its address.
 func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if r.verifier == nil {
 		return false
@@ -162,7 +165,11 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if _, _, isOpaque := optoken.DetectKind(bearer); !isOpaque {
 		return false
 	}
-	p, reason, err := r.verifier.Verify(c.Request.Context(), bearer)
+	p, reason, err := r.verifier.Verify(c.Request.Context(), bearer, c.ClientIP())
+	if reason == authn.WrongAddress {
+		refuseToken(c, reason)
+		return true
+	}
 	if err != nil || reason != "success" || p == nil {
 		return false
 	}
@@ -170,6 +177,17 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	c.Set(claimsCtxKey, claimsForPrincipal(p))
 	c.Next()
 	return true
+}
+
+// refuseToken answers a request whose token was not taken, for the reason of
+// TokenVerifier.Verify. Only whoever has the token learns that its address is
+// the problem.
+func refuseToken(c *gin.Context, reason string) {
+	if reason == authn.WrongAddress {
+		writeCode(c, apierror.CodeForbidden, "this access token may not be used from %s", c.ClientIP())
+		return
+	}
+	abortUnauthorized(c, "invalid token")
 }
 
 func abortUnauthorized(c *gin.Context, reason string) {

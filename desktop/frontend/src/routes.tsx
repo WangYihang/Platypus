@@ -64,6 +64,7 @@ const CollectionSettings = page(() => import("./pages/settings/CollectionSetting
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
 const Preferences = page(() => import("./pages/Preferences"), "preferences");
 const Account = page(() => import("./pages/Account"), "account");
+const TokenPage = page(() => import("./pages/account/tokens/TokenPage"), "access", "account");
 const ConnectAgentPage = page(() => import("./pages/account/agents/ConnectAgentPage"), "account");
 const AdminUsers = page(() => import("./pages/admin/AdminUsers"), "admin");
 const MarketplacePage = page(() => import("./pages/MarketplacePage"), "plugins");
@@ -71,6 +72,7 @@ const PluginDetailPage = page(() => import("./pages/marketplace/PluginDetailPage
 const AdminSettings = page(() => import("./pages/admin/AdminSettings"), "admin");
 const AdminPluginPublishers = page(() => import("./pages/admin/AdminPluginPublishers"), "admin", "plugins");
 const AdminAccessControl = page(() => import("./pages/admin/AdminAccessControl"), "admin");
+const RolePage = page(() => import("./pages/admin/access-control/RolePage"), "access", "admin");
 const AdminServer = page(() => import("./pages/admin/AdminServer"), "admin");
 const AdminLayout = page(() => import("./pages/admin/AdminLayout"));
 const Servers = page(() => import("./pages/Servers"), "onboarding");
@@ -158,12 +160,16 @@ export const routeTree: RouteObject[] = [
                             { index: true, element: <Redirect to="/admin/users" /> },
                             { path: "users", ...AdminUsers },
                             { path: "access-control", ...AdminAccessControl },
+                            { path: "access-control/new-role", ...RolePage },
+                            { path: "access-control/roles/:slug", ...RolePage },
                             { path: "settings", ...AdminSettings },
                             { path: "plugin-publishers", ...AdminPluginPublishers },
                             { path: "server", ...AdminServer },
                         ],
                     },
                     { path: "/account/:tab?", ...Account },
+                    { path: "/account/tokens/new", ...TokenPage },
+                    { path: "/account/tokens/:tokenID", ...TokenPage },
                     { path: "/account/ai-agents/connect", ...ConnectAgentPage },
                     { path: "/preferences", ...Preferences },
                     { path: "/marketplace", ...MarketplacePage },

@@ -58,6 +58,8 @@ type parameter struct {
 type response struct {
 	Description string  `json:"description"`
 	Schema      *schema `json:"schema"`
+	// Headers say nothing about the types.
+	Headers map[string]any `json:"headers"`
 }
 
 // schema is the part of a Swagger 2.0 schema that swag writes. A keyword that

@@ -9,7 +9,6 @@
         "role": {
             "created": "已创建角色",
             "new": "新建角色",
-            "newNote": "标识保存在 users.role 和 project_members.role 里，创建后不变。使用小写字母和连字符。",
             "create": "创建角色",
             "example": "值班人员",
             "global": "可以用作全局角色",
@@ -18,8 +17,6 @@
             "editBuiltin": "编辑内置角色：{{role}}",
             "edit": "编辑角色：{{role}}",
             "editBuiltinNote": "内置角色的名称和使用范围不能修改，权限可以调整。",
-            "editNote": "可以修改名称和权限。",
-            "openFailed": "无法打开角色：{{error}}",
             "deleted": "已删除角色",
             "none": "还没有角色",
             "noneHint": "服务端自带 viewer、operator、admin 三个内置角色，也可以按团队的需要新建。",
@@ -33,7 +30,10 @@
             "type": "类型",
             "builtin": "内置",
             "custom": "自定义",
-            "deleteOne": "删除 {{role}}"
+            "deleteOne": "删除 {{role}}",
+            "newSubtitle": "角色就是一份清单，写明可以做哪些事。",
+            "where": "可以用在哪里",
+            "slugNote": "给程序用。使用小写字母、数字和连字符，创建后不变。"
         }
     },
     "users": {

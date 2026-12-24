@@ -51,7 +51,10 @@ func (s *Service) issueCLICode(ctx context.Context, c *Call, req *IssuePATReques
 	if s.codes == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "signing in with a code is not configured")
 	}
-	if _, _, err := s.checkPAT(ctx, c, req); err != nil {
+	if req.Document != nil { // it would not be in the stored code, nor its limits
+		return nil, Errorf(apierror.CodeInvalidArgument, "a code cannot be for a document")
+	}
+	if _, _, err := s.newPAT(ctx, c, req); err != nil {
 		return nil, err
 	}
 	wanted, err := json.Marshal(req)
@@ -88,7 +91,7 @@ func (s *Service) exchangeCLICode(ctx context.Context, c *Call, req *ExchangeCLI
 	owner := &authz.Principal{UserID: session.UserID, TokenID: session.TokenID}
 	if s.refresh != nil {
 		var err error
-		if owner, err = s.refresh(ctx, owner); err != nil {
+		if owner, err = s.refresh(ctx, owner, c.Caller.IP); err != nil {
 			return nil, fromAuthz(err)
 		}
 	}

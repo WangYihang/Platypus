@@ -373,7 +373,7 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		if len(only) > 0 && !slices.Contains(only, k.Name) {
 			continue
 		}
-		ok, err := s.mayRead(ctx, c, k.Reads)
+		ok, err := s.allowed(ctx, c, k.Reads)
 		if err != nil {
 			return nil, err
 		}
@@ -382,18 +382,6 @@ func (s *Service) visibleAlertKinds(ctx context.Context, c *Call, only ...string
 		}
 	}
 	return kinds, nil
-}
-
-// mayRead says whether the caller holds action in the call's project.
-func (s *Service) mayRead(ctx context.Context, c *Call, action authz.Action) (bool, error) {
-	err := s.mayInProject(ctx, c.Caller, action, c.Resource.ProjectID)
-	if _, ok := errors.AsType[*authz.Denied](err); ok {
-		return false, nil
-	}
-	if err != nil {
-		return false, fromAuthz(err)
-	}
-	return true, nil
 }
 
 // alertKindVisible is the error of a call about an object of a kind the

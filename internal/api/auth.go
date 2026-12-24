@@ -16,7 +16,6 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/operations"
-	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -110,24 +109,22 @@ func (a *Auth) ConsumeWSTicketPrincipal(t string) (*Principal, bool) {
 	return a.wsTickets.ConsumePrincipal(t)
 }
 
-// bearerPrincipal validates a Bearer token the way Middleware does.
-// ok reports a valid token; p is its principal, nil for the legacy
-// single-secret token.
-func (a *Auth) bearerPrincipal(ctx context.Context, token string) (p *Principal, ok bool) {
+// bearerPrincipal validates the Bearer token of a request. The reason is that
+// of TokenVerifier.Verify, "success" for a valid one; p is its principal, nil
+// for the legacy single-secret token.
+func (a *Auth) bearerPrincipal(c *gin.Context, token string) (p *Principal, reason string) {
+	ctx := c.Request.Context()
 	if a.validateLegacy(ctx, token) {
-		return nil, true
+		return nil, "success"
 	}
 	if a.opaqueVerifier == nil {
-		return nil, false
+		return nil, "unrecognized"
 	}
-	if _, _, isOpaque := optoken.DetectKind(token); !isOpaque {
-		return nil, false
+	p, reason, err := a.opaqueVerifier.Verify(ctx, token, c.ClientIP())
+	if err != nil {
+		return nil, "error"
 	}
-	p, reason, err := a.opaqueVerifier.Verify(ctx, token)
-	if err != nil || reason != "success" || p == nil {
-		return nil, false
-	}
-	return p, true
+	return p, reason
 }
 
 // GetSecret returns the server secret (printed at startup for operator).
@@ -249,21 +246,15 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			return
 		}
 
-		if a.validateLegacy(c.Request.Context(), parts[1]) {
-			c.Next()
+		p, reason := a.bearerPrincipal(c, parts[1])
+		if reason != "success" {
+			refuseToken(c, reason)
 			return
 		}
-		if a.opaqueVerifier != nil {
-			if _, _, isOpaque := optoken.DetectKind(parts[1]); isOpaque {
-				p, reason, err := a.opaqueVerifier.Verify(c.Request.Context(), parts[1])
-				if err == nil && reason == "success" && p != nil {
-					SetPrincipal(c, p)
-					c.Next()
-					return
-				}
-			}
+		if p != nil {
+			SetPrincipal(c, p)
 		}
-		writeCode(c, apierror.CodeUnauthenticated, "invalid token")
+		c.Next()
 	}
 }
 

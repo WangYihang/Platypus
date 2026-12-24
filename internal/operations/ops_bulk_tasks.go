@@ -221,13 +221,12 @@ func (s *Service) visibleBulkKinds(ctx context.Context, c *Call, only []string) 
 		if len(only) > 0 && !slices.Contains(only, name) {
 			continue
 		}
-		err := s.mayInProject(ctx, c.Caller, kind.action, c.Resource.ProjectID)
-		var denied *authz.Denied
-		switch {
-		case err == nil:
+		ok, err := s.allowed(ctx, c, kind.action)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			kinds = append(kinds, name)
-		case !errors.As(err, &denied):
-			return nil, fromAuthz(err)
 		}
 	}
 	return kinds, nil

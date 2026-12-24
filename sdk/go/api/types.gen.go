@@ -17,6 +17,48 @@ type AcceptFileGroupRequest struct {
 	StateHash string  `json:"state_hash"`
 }
 
+type AccessCheckJSON struct {
+	// Added and Removed are the permissions that change, for a new role or
+	// token all of them.
+	Added []string `json:"added"`
+	// AddressesAdded and AddressesRemoved are where a token may be used
+	// from, or "anywhere".
+	AddressesAdded   []string `json:"addresses_added"`
+	AddressesRemoved []string `json:"addresses_removed"`
+	// Document is what would be saved, with files:* and the like written
+	// out; absent while there are problems.
+	Document map[string]any `json:"document,omitzero"`
+	Problems []DocProblem   `json:"problems"`
+	// ProjectsAdded and ProjectsRemoved are slugs, or "all".
+	ProjectsAdded   []string `json:"projects_added"`
+	ProjectsRemoved []string `json:"projects_removed"`
+	Removed         []string `json:"removed"`
+	// SeenAddress is where this request came from, as the server sees it:
+	// behind a proxy that it does not trust, the address of the proxy.
+	SeenAddress string `json:"seen_address"`
+	// SeenRange is what to allow for it: an IPv6 address changes within its
+	// network.
+	SeenRange string       `json:"seen_range"`
+	Warnings  []DocProblem `json:"warnings"`
+}
+
+type AccessLevel struct {
+	Change []string `json:"change"`
+	Kind   string   `json:"kind"`
+	View   []string `json:"view"`
+}
+
+type AccessLevelsJSON struct {
+	Levels []AccessLevel `json:"levels"`
+	// OneByOne are permissions that no level gives.
+	OneByOne []string `json:"one_by_one"`
+	// Server are permissions for the whole server: only a global role
+	// gives them, and no token for chosen projects has them.
+	Server []string `json:"server"`
+	// Unused permissions are in older roles and allow nothing.
+	Unused []string `json:"unused"`
+}
+
 type Account struct {
 	// AuthorizedKeys counts the account's keys that were kept.
 	AuthorizedKeys      int64          `json:"authorized_keys"`
@@ -42,7 +84,44 @@ type Account struct {
 	Warnings []SshauditWarning `json:"warnings,omitzero"`
 }
 
+type AccountPATDetail struct {
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// AllProjects: the token works in every project of its owner; else
+	// only in Projects, by their slugs.
+	AllProjects bool           `json:"all_projects"`
+	CreatedAt   string         `json:"created_at"`
+	Description string         `json:"description,omitzero"`
+	Document    map[string]any `json:"document"`
+	ExpiresAt   string         `json:"expires_at"`
+	LastUsedAt  string         `json:"last_used_at,omitzero"`
+	LastUsedIP  string         `json:"last_used_ip,omitzero"`
+	// MCPClient is the AI client that last connected with the token over
+	// MCP: absent for an ordinary token, "" for one made for an AI agent
+	// that has not connected yet.
+	MCPClient string `json:"mcp_client,omitzero"`
+	Name      string `json:"name"`
+	// OldSecret is there while the secret before the current one works, too.
+	OldSecret *OldSecretJSON `json:"old_secret,omitzero"`
+	// PermissionUse is how the token used its permissions; only in the
+	// answer of GET.
+	PermissionUse *PermissionUseJSON `json:"permission_use,omitzero"`
+	Projects      []string           `json:"projects,omitzero"`
+	Revoked       bool               `json:"revoked"`
+	RevokedAt     string             `json:"revoked_at,omitzero"`
+	Scopes        []string           `json:"scopes"`
+	// ScopesEnforced is false for an older token, whose scopes count over
+	// MCP only.
+	ScopesEnforced bool   `json:"scopes_enforced"`
+	TokenID        string `json:"token_id"`
+}
+
 type AccountPATListItem struct {
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// AllProjects: the token works in every project of its owner; else
+	// only in Projects, by their slugs.
+	AllProjects bool   `json:"all_projects"`
 	CreatedAt   string `json:"created_at"`
 	Description string `json:"description,omitzero"`
 	ExpiresAt   string `json:"expires_at"`
@@ -51,12 +130,18 @@ type AccountPATListItem struct {
 	// MCPClient is the AI client that last connected with the token over
 	// MCP: absent for an ordinary token, "" for one made for an AI agent
 	// that has not connected yet.
-	MCPClient string   `json:"mcp_client,omitzero"`
-	Name      string   `json:"name"`
-	Revoked   bool     `json:"revoked"`
-	RevokedAt string   `json:"revoked_at,omitzero"`
-	Scopes    []string `json:"scopes"`
-	TokenID   string   `json:"token_id"`
+	MCPClient string `json:"mcp_client,omitzero"`
+	Name      string `json:"name"`
+	// OldSecret is there while the secret before the current one works, too.
+	OldSecret *OldSecretJSON `json:"old_secret,omitzero"`
+	Projects  []string       `json:"projects,omitzero"`
+	Revoked   bool           `json:"revoked"`
+	RevokedAt string         `json:"revoked_at,omitzero"`
+	Scopes    []string       `json:"scopes"`
+	// ScopesEnforced is false for an older token, whose scopes count over
+	// MCP only.
+	ScopesEnforced bool   `json:"scopes_enforced"`
+	TokenID        string `json:"token_id"`
 }
 
 type AcknowledgedAlerts struct {
@@ -1571,6 +1656,7 @@ const (
 	CodeNotConfigured            Code = "not_configured"              // The server is not set up for this.
 	CodeTimeout                  Code = "timeout"                     // No answer in time.
 	CodeSessionRequired          Code = "session_required"            // An access token cannot do this. Sign in with a password.
+	CodeChangedMeanwhile         Code = "changed_meanwhile"           // Somebody saved it after it was read (If-Match).
 	CodeAlreadyExists            Code = "already_exists"              // The name is taken.
 	CodeAlreadyRunning           Code = "already_running"             // Such a job is running already (active_job_id).
 	CodeNeedsAgentUpgrade        Code = "needs_agent_upgrade"         // The agent is too old for this plugin or job (missing).
@@ -2055,6 +2141,20 @@ type DispatchV2Request struct {
 	Timeout *int64 `json:"timeout,omitzero"`
 }
 
+type DocProblem struct {
+	// Code says what, for programs; Value is what it is about.
+	Code string `json:"code"`
+	// Line is the line in the text, from 1; 0 if it has none.
+	Line int64 `json:"line,omitzero"`
+	// Message says it in English.
+	Message string `json:"message"`
+	// Path is where, as a JSON pointer: /permissions/3.
+	Path string `json:"path"`
+	// Suggestion is what was probably meant.
+	Suggestion string `json:"suggestion,omitzero"`
+	Value      string `json:"value,omitzero"`
+}
+
 type Effective struct {
 	Settings []EffectiveSetting `json:"settings"`
 	// sshd: printed by sshd -T. derived: worked out from the files, without
@@ -2189,10 +2289,18 @@ type ExchangeCLICodeRequest struct {
 }
 
 type ExchangeCLICodeResponse struct {
-	CreatedAt string   `json:"created_at"`
-	ExpiresAt string   `json:"expires_at"`
-	Name      string   `json:"name"`
-	Scopes    []string `json:"scopes"`
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// AllProjects: it works in every project of its owner; else only in
+	// Projects, by their slugs.
+	AllProjects bool   `json:"all_projects"`
+	CreatedAt   string `json:"created_at"`
+	ExpiresAt   string `json:"expires_at"`
+	Name        string `json:"name"`
+	// OldSecret is there after a new secret, while the one before works, too.
+	OldSecret *OldSecretJSON `json:"old_secret,omitzero"`
+	Projects  []string       `json:"projects,omitzero"`
+	Scopes    []string       `json:"scopes"`
 	// pat_<id>.<secret>
 	Token    string `json:"token"`
 	TokenID  string `json:"token_id"`
@@ -3848,10 +3956,18 @@ type IssueAccountPATRequest struct {
 }
 
 type IssueAccountPATResponse struct {
-	CreatedAt string   `json:"created_at"`
-	ExpiresAt string   `json:"expires_at"`
-	Name      string   `json:"name"`
-	Scopes    []string `json:"scopes"`
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string `json:"addresses,omitzero"`
+	// AllProjects: it works in every project of its owner; else only in
+	// Projects, by their slugs.
+	AllProjects bool   `json:"all_projects"`
+	CreatedAt   string `json:"created_at"`
+	ExpiresAt   string `json:"expires_at"`
+	Name        string `json:"name"`
+	// OldSecret is there after a new secret, while the one before works, too.
+	OldSecret *OldSecretJSON `json:"old_secret,omitzero"`
+	Projects  []string       `json:"projects,omitzero"`
+	Scopes    []string       `json:"scopes"`
 	// pat_<id>.<secret>
 	Token   string `json:"token"`
 	TokenID string `json:"token_id"`
@@ -4304,6 +4420,15 @@ type NetworksecuritySetting struct {
 	Value string `json:"value"`
 }
 
+type NewSecretRequest struct {
+	// ExpiresInDays gives the token a new end, 1 to 365 days from now. Without
+	// it the end stays.
+	ExpiresInDays *int64 `json:"expires_in_days,omitzero"`
+	// OldSecretSeconds is how long the secret of now works on: 86400 without
+	// it, 604800 at most, 0 to end it at once.
+	OldSecretSeconds *int64 `json:"old_secret_seconds,omitzero"`
+}
+
 type NewestFile struct {
 	MtimeUnix int64  `json:"mtime_unix"`
 	Path      string `json:"path"`
@@ -4314,6 +4439,13 @@ type Node struct {
 	CPUs       string `json:"cpus,omitzero"`
 	ID         int64  `json:"id"`
 	TotalBytes int64  `json:"total_bytes,omitzero"`
+}
+
+type OldSecretJSON struct {
+	// LastUsedAt is when it was last used since there is a new one.
+	LastUsedAt string `json:"last_used_at,omitzero"`
+	// it works until then
+	Until string `json:"until"`
 }
 
 type OomKill struct {
@@ -4475,6 +4607,24 @@ type PermissionDTO struct {
 	Description string `json:"description"`
 	Resource    string `json:"resource"`
 	Slug        string `json:"slug"`
+}
+
+type PermissionUseItem struct {
+	Permission string `json:"permission"`
+	// Refused is how many calls failed for that.
+	Refused int64 `json:"refused"`
+	// RefusedAt is when a call last failed because this permission was
+	// missing, in the token or in the role of its owner.
+	RefusedAt string `json:"refused_at,omitzero"`
+	UsedAt    string `json:"used_at,omitzero"`
+}
+
+type PermissionUseJSON struct {
+	// Permissions has those that were used or refused since then.
+	Permissions []PermissionUseItem `json:"permissions"`
+	// Since is from when on this is known: nothing says what the token did
+	// before.
+	Since string `json:"since"`
 }
 
 type PluginCompatJSON struct {
@@ -4801,6 +4951,14 @@ type Problems struct {
 }
 
 func (p *Problems) nextCursor() string { return p.NextCursor }
+
+type ProblemsJSON struct {
+	// Code says it for programs, and is stable.
+	Code Code `json:"code"`
+	// Error says what went wrong, for people. It may change.
+	Error    string       `json:"error"`
+	Problems []DocProblem `json:"problems,omitzero"`
+}
 
 type ProcessInfo struct {
 	Cmdline       string  `json:"cmdline,omitzero"`
@@ -5385,6 +5543,19 @@ type RoleDTO struct {
 	UpdatedAt   string   `json:"updated_at"`
 }
 
+type RoleDetail struct {
+	CreatedAt   string         `json:"created_at"`
+	Description string         `json:"description,omitzero"`
+	Document    map[string]any `json:"document"`
+	IsBuiltin   bool           `json:"is_builtin"`
+	IsGlobal    bool           `json:"is_global"`
+	IsProject   bool           `json:"is_project"`
+	Name        string         `json:"name"`
+	Permissions []string       `json:"permissions,omitzero"`
+	Slug        string         `json:"slug"`
+	UpdatedAt   string         `json:"updated_at"`
+}
+
 type Runtime struct {
 	// Message says why it could not be asked, or, with StatusOK, what it
 	// does not tell.
@@ -5571,23 +5742,23 @@ type ServerInfoResponse struct {
 	GitRepo    string  `json:"git_repo"`
 	// Runtime stats — sampled per request.
 	Goroutines       int64 `json:"goroutines"`
-	HostCount        int64 `json:"host_count"`
-	LiveHostCount    int64 `json:"live_host_count"`
-	LiveSessionCount int64 `json:"live_session_count"`
+	HostCount        int64 `json:"host_count,omitzero"`
+	LiveHostCount    int64 `json:"live_host_count,omitzero"`
+	LiveSessionCount int64 `json:"live_session_count,omitzero"`
 	MemAllocBytes    int64 `json:"mem_alloc_bytes"`
 	// Network identity.
 	PublicAddr string `json:"public_addr"`
-	// Counts.
+	// Counts over all projects, absent for a token for chosen projects.
 	//
 	// SessionCount stays as the legacy "live agent count" alias for
 	// backwards-compat with older clients; new fields are
 	// LiveSessionCount / TotalSessionCount and HostCount /
 	// LiveHostCount.
-	SessionCount int64 `json:"session_count"`
+	SessionCount int64 `json:"session_count,omitzero"`
 	// Process lifetime.
 	StartedAt         string `json:"started_at"`
 	StartedAtUnix     int64  `json:"started_at_unix"`
-	TotalSessionCount int64  `json:"total_session_count"`
+	TotalSessionCount int64  `json:"total_session_count,omitzero"`
 	// Build metadata.
 	Version string `json:"version"`
 }

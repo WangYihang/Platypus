@@ -339,6 +339,29 @@ func (c *Client) CancelTransfer(ctx context.Context, pid string, id string) erro
 	return c.none(ctx, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/transfers/" + url.PathEscape(id) + "/cancel"})
 }
 
+// CheckAccessDocumentQuery is what CheckAccessDocument can be asked for.
+type CheckAccessDocumentQuery struct {
+	// What a new one must be
+	// One of: role, token
+	Kind string `url:"kind"`
+	// Slug of the role to change
+	Role string `url:"role"`
+	// ID of the token to change
+	Token string `url:"token"`
+}
+
+// CheckAccessDocumentBody is what CheckAccessDocument sends.
+type CheckAccessDocumentBody map[string]any
+
+// CheckAccessDocument: Check the document of a role or a token
+// Changes nothing. The body is the document as somebody wrote it, also one with
+// mistakes. The answer is the one saving would give, with every problem and its
+// line. With role or token it is a change of that one. A role needs admin:roles, a
+// token a signed-in session.
+func (c *Client) CheckAccessDocument(ctx context.Context, q *CheckAccessDocumentQuery, body *CheckAccessDocumentBody) (*AccessCheckJSON, error) {
+	return call[AccessCheckJSON](ctx, c, request{method: "POST", path: "/api/v1/access/check", query: query(q), body: body})
+}
+
 // CheckHostPackageFiles: Compare the host's programs and libraries with their packages now
 // Has the package manager read every installed file, which can take over a
 // minute, and stores which programs and libraries differ, as items of the types
@@ -455,9 +478,11 @@ func (c *Client) CreateResumableSchedule(ctx context.Context, pid string, body *
 }
 
 // CreateRole: Create a role
-// The caller must hold every permission they put into it. Needs admin:roles.
-func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*RoleDTO, error) {
-	return call[RoleDTO](ctx, c, request{method: "POST", path: "/api/v1/admin/roles", body: body})
+// The caller must hold every permission they put into it. The body can also be a
+// document of kind role: see /api/v1/access/schema.json. A mistake in it is
+// answered with problems. Needs admin:roles.
+func (c *Client) CreateRole(ctx context.Context, body *CreateRoleRequest) (*RoleDetail, error) {
+	return call[RoleDetail](ctx, c, request{method: "POST", path: "/api/v1/admin/roles", body: body})
 }
 
 // CreateUser: Create a user
@@ -566,6 +591,13 @@ type EnablePluginAnswer struct {
 // A plugin that is off stays installed. Needs plugins:manage.
 func (c *Client) EnablePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *EnableRequest) (*EnablePluginAnswer, error) {
 	return call[EnablePluginAnswer](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID), body: body})
+}
+
+// EndOldPATSecret: End the old secret of a personal access token now
+// What was opened with it ends too. Also answers 204 when no old secret works.
+// Needs a signed-in session.
+func (c *Client) EndOldPATSecret(ctx context.Context, tid string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/old_secret"})
 }
 
 // EndTunnel: End a tunnel
@@ -1091,6 +1123,22 @@ func (c *Client) GetAccess(ctx context.Context, q *GetAccessQuery) (*GetAccessAn
 	return call[GetAccessAnswer](ctx, c, request{method: "GET", path: "/api/v1/account/access", query: query(q)})
 }
 
+// GetAccessLevels: How the permissions are grouped
+// For a form: for each kind of thing, what View gives and what Change adds.
+func (c *Client) GetAccessLevels(ctx context.Context) (*AccessLevelsJSON, error) {
+	return call[AccessLevelsJSON](ctx, c, request{method: "GET", path: "/api/v1/access/levels"})
+}
+
+// GetAccessSchemaAnswer is the answer of GetAccessSchema.
+type GetAccessSchemaAnswer map[string]any
+
+// GetAccessSchema: JSON Schema of the documents
+// For an editor: the fields of a role and of a token, and the permissions of this
+// server.
+func (c *Client) GetAccessSchema(ctx context.Context) (*GetAccessSchemaAnswer, error) {
+	return call[GetAccessSchemaAnswer](ctx, c, request{method: "GET", path: "/api/v1/access/schema.json"})
+}
+
 // GetAlert: Get an alert
 func (c *Client) GetAlert(ctx context.Context, pid string, id string) (*AlertView, error) {
 	return call[AlertView](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alerts/" + url.PathEscape(id)})
@@ -1394,8 +1442,10 @@ func (c *Client) GetInventoryStatus(ctx context.Context, pid string, hid string)
 }
 
 // GetPAT: Get one of your personal access tokens
-func (c *Client) GetPAT(ctx context.Context, tid string) (*AccountPATListItem, error) {
-	return call[AccountPATListItem](ctx, c, request{method: "GET", path: "/api/v1/account/pat/" + url.PathEscape(tid)})
+// Its document is what a change starts from; the ETag says which state of it.
+// permission_use says when it last used each permission, and which it lacked.
+func (c *Client) GetPAT(ctx context.Context, tid string) (*AccountPATDetail, error) {
+	return call[AccountPATDetail](ctx, c, request{method: "GET", path: "/api/v1/account/pat/" + url.PathEscape(tid)})
 }
 
 // GetProject: Get a project
@@ -1424,9 +1474,10 @@ func (c *Client) GetResumableJob(ctx context.Context, pid string, jid string) (*
 }
 
 // GetRole: Get a role with its permissions
+// Its document is what a change starts from; the ETag says which state of it.
 // Needs admin:roles.
-func (c *Client) GetRole(ctx context.Context, slug string) (*RoleDTO, error) {
-	return call[RoleDTO](ctx, c, request{method: "GET", path: "/api/v1/admin/roles/" + url.PathEscape(slug)})
+func (c *Client) GetRole(ctx context.Context, slug string) (*RoleDetail, error) {
+	return call[RoleDetail](ctx, c, request{method: "GET", path: "/api/v1/admin/roles/" + url.PathEscape(slug)})
 }
 
 // GetSecurityScanQuery is what GetSecurityScan can be asked for.
@@ -1442,7 +1493,7 @@ func (c *Client) GetSecurityScan(ctx context.Context, pid string, hid string, q 
 }
 
 // GetServerInfo: Get server info
-// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.
+// Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.
 func (c *Client) GetServerInfo(ctx context.Context) (*ServerInfoResponse, error) {
 	return call[ServerInfoResponse](ctx, c, request{method: "GET", path: "/api/v1/info"})
 }
@@ -1582,6 +1633,10 @@ func (c *Client) IssueInstallArtifact(ctx context.Context, pid string, body *Iss
 // permissions the caller holds; without any it gets all of them. ttl_seconds
 // is 90 days by default and at most a year. Needs a signed-in session: a
 // token cannot create another one.
+//
+// The body can also be a document of kind token, which can limit it to chosen
+// projects: see /api/v1/access/schema.json. A mistake in it is answered with
+// problems. A field that neither of the two has is refused.
 func (c *Client) IssuePAT(ctx context.Context, body *IssueAccountPATRequest) (*IssueAccountPATResponse, error) {
 	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat", body: body})
 }
@@ -3121,6 +3176,15 @@ func (c *Client) MarketplaceVersions(ctx context.Context, id string) (*Marketpla
 	return call[MarketplaceVersionsAnswer](ctx, c, request{method: "GET", path: "/api/v1/marketplace/plugins/" + url.PathEscape(id) + "/versions"})
 }
 
+// NewPATSecret: Give a personal access token a new secret
+// The answer has the token with its new secret, only this once. Its ID
+// and permissions stay, and its end without expires_in_days. The old secret works
+// for another day, or as long as old_secret_seconds says, but not longer than it
+// would have without this; one from before that ends now. Needs a signed-in session.
+func (c *Client) NewPATSecret(ctx context.Context, tid string, body *NewSecretRequest) (*IssueAccountPATResponse, error) {
+	return call[IssueAccountPATResponse](ctx, c, request{method: "POST", path: "/api/v1/account/pat/" + url.PathEscape(tid) + "/secret", body: body})
+}
+
 // OpenRecordingCast: Download a recording
 // An asciinema v2 file. Takes a Range header. Needs recordings:read.
 func (c *Client) OpenRecordingCast(ctx context.Context, pid string, id string) (*http.Response, error) {
@@ -3383,6 +3447,23 @@ type ReplaceHostAnswer struct {
 // once. To keep both, approve the host. Needs hosts:manage.
 func (c *Client) ReplaceHost(ctx context.Context, pid string, hid string, body *ReplaceHostRequest) (*ReplaceHostAnswer, error) {
 	return call[ReplaceHostAnswer](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/replace", body: body})
+}
+
+// ReplaceRoleQuery is what ReplaceRole can be asked for.
+type ReplaceRoleQuery struct {
+	// ETag of the role the change was made from
+	IfMatch string `header:"If-Match"`
+}
+
+// ReplaceRoleBody is what ReplaceRole sends.
+type ReplaceRoleBody map[string]any
+
+// ReplaceRole: Replace a role
+// The body is a document of kind role (/api/v1/access/schema.json) with the slug
+// of this role. A built-in role keeps its name and where it can be given. Needs
+// admin:roles.
+func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQuery, body *ReplaceRoleBody) (*RoleDetail, error) {
+	return call[RoleDetail](ctx, c, request{method: "PUT", path: "/api/v1/admin/roles/" + url.PathEscape(slug), query: query(q), header: header(q), body: body})
 }
 
 // ResetSetting: Reset a server setting
@@ -3798,6 +3879,23 @@ func (c *Client) UpdateInspection(ctx context.Context, pid string, id string, bo
 	return call[InspectionView](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inspections/" + url.PathEscape(id), body: body})
 }
 
+// UpdatePATQuery is what UpdatePAT can be asked for.
+type UpdatePATQuery struct {
+	// ETag of the token the change was made from
+	IfMatch string `header:"If-Match"`
+}
+
+// UpdatePATBody is what UpdatePAT sends.
+type UpdatePATBody map[string]any
+
+// UpdatePAT: Change one of your personal access tokens
+// The body is a document of kind token (/api/v1/access/schema.json), without
+// expires_in_days: the token keeps its secret and its end. What it has open is
+// checked again at once. Needs a signed-in session.
+func (c *Client) UpdatePAT(ctx context.Context, tid string, q *UpdatePATQuery, body *UpdatePATBody) (*AccountPATDetail, error) {
+	return call[AccountPATDetail](ctx, c, request{method: "PUT", path: "/api/v1/account/pat/" + url.PathEscape(tid), query: query(q), header: header(q), body: body})
+}
+
 // UpdateProject: Change the settings of a project
 // ai_summaries_enabled sends terminal output to the AI service of the
 // server. log_forward_level says which log lines of the agents the server
@@ -3815,8 +3913,8 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 // UpdateRole: Change a role
 // permissions, if given, replaces all of them. A built-in role keeps its
 // name and where it can be given. Needs admin:roles.
-func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDTO, error) {
-	return call[RoleDTO](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
+func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
+	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
 }
 
 // UpdateUser: Change the role or password of a user

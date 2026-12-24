@@ -271,8 +271,8 @@ func (s *Service) listBackupChecks(ctx context.Context, c *Call, _ *BackupChecks
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "count the hosts", Err: err}
 	}
 	out := &BackupChecks{Checks: make([]BackupCheckView, len(checks)), MaxChecks: storage.MaxBackupChecks}
-	if out.CanEdit, err = s.mayRead(ctx, c, authz.InventoryPolicy); err != nil {
-		return nil, err
+	if out.CanEdit, err = s.authz.Can(ctx, &c.Caller.Principal, authz.InventoryPolicy, c.Resource); err != nil {
+		return nil, fromAuthz(err)
 	}
 	for i, check := range checks {
 		view := BackupCheckView{BackupCheck: check, States: map[string]int{}}

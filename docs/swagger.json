@@ -8,6 +8,144 @@
     },
     "basePath": "/",
     "paths": {
+        "/api/v1/access/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Changes nothing. The body is the document as somebody wrote it, also one with\nmistakes. The answer is the one saving would give, with every problem and its\nline. With role or token it is a change of that one. A role needs admin:roles, a\ntoken a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Check the document of a role or a token",
+                "operationId": "check_access_document",
+                "parameters": [
+                    {
+                        "enum": [
+                            "role",
+                            "token"
+                        ],
+                        "type": "string",
+                        "description": "What a new one must be",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Slug of the role to change",
+                        "name": "role",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "ID of the token to change",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accessCheckJSON"
+                        }
+                    },
+                    "400": {
+                        "description": "another kind",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "the caller could not save any such document",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such role, or no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the token is revoked or expired",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/access/levels": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For a form: for each kind of thing, what View gives and what Change adds.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "How the permissions are grouped",
+                "operationId": "get_access_levels",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accessLevelsJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/access/schema.json": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "For an editor: the fields of a role and of a token, and the permissions of this\nserver.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "JSON Schema of the documents",
+                "operationId": "get_access_schema",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/access": {
             "get": {
                 "security": [
@@ -183,7 +321,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.",
+                "description": "The token is in the answer and is shown only this once. Its scopes must be\npermissions the caller holds; without any it gets all of them. ttl_seconds\nis 90 days by default and at most a year. Needs a signed-in session: a\ntoken cannot create another one.\n\nThe body can also be a document of kind token, which can limit it to chosen\nprojects: see /api/v1/access/schema.json. A mistake in it is answered with\nproblems. A field that neither of the two has is refused.",
                 "consumes": [
                     "application/json"
                 ],
@@ -214,9 +352,9 @@
                         }
                     },
                     "400": {
-                        "description": "no name, or ttl_seconds too short",
+                        "description": "no name, ttl_seconds too short, an unknown field, or problems in the document",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.problemsJSON"
                         }
                     },
                     "403": {
@@ -235,6 +373,7 @@
                         "BearerAuth": []
                     }
                 ],
+                "description": "Its document is what a change starts from; the ETag says which state of it.\npermission_use says when it last used each permission, and which it lacked.",
                 "produces": [
                     "application/json"
                 ],
@@ -256,11 +395,98 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.accountPATListItem"
+                            "$ref": "#/definitions/internal_api.accountPATDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
                         }
                     },
                     "404": {
                         "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The body is a document of kind token (/api/v1/access/schema.json), without\nexpires_in_days: the token keeps its secret and its end. What it has open is\nchecked again at once. Needs a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Change one of your personal access tokens",
+                "operationId": "update_pat",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag of the token the change was made from",
+                        "name": "If-Match",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.accountPATDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "problems in the document",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.problemsJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "changed_meanwhile, or the token is revoked or expired",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -299,6 +525,120 @@
                         "description": "not a session, nor this token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat/{tid}/old_secret": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What was opened with it ends too. Also answers 204 when no old secret works.\nNeeds a signed-in session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "End the old secret of a personal access token now",
+                "operationId": "end_old_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat/{tid}/secret": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The answer has the token with its new secret, only this once. Its ID\nand permissions stay, and its end without expires_in_days. The old secret works\nfor another day, or as long as old_secret_seconds says, but not longer than it\nwould have without this; one from before that ends now. Needs a signed-in session.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Give a personal access token a new secret",
+                "operationId": "new_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "How long the old secret and the token work",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newSecretRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueAccountPATResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
                 }
@@ -709,7 +1049,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission they put into it. Needs admin:roles.",
+                "description": "The caller must hold every permission they put into it. The body can also be a\ndocument of kind role: see /api/v1/access/schema.json. A mistake in it is\nanswered with problems. Needs admin:roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -736,13 +1076,13 @@
                     "201": {
                         "description": "Created",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
                         }
                     },
                     "400": {
-                        "description": "invalid body or unknown permission",
+                        "description": "invalid body, unknown permission or problems in the document",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.errorJSON"
+                            "$ref": "#/definitions/internal_api.problemsJSON"
                         }
                     },
                     "403": {
@@ -767,7 +1107,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Needs admin:roles.",
+                "description": "Its document is what a change starts from; the ETag says which state of it.\nNeeds admin:roles.",
                 "produces": [
                     "application/json"
                 ],
@@ -789,7 +1129,13 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
                         }
                     },
                     "403": {
@@ -800,6 +1146,87 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "roles"
+                ],
+                "summary": "Replace a role",
+                "operationId": "replace_role",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Role slug",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "ETag of the role the change was made from",
+                        "name": "If-Match",
+                        "in": "header"
+                    },
+                    {
+                        "description": "The document",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "object"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.roleDetail"
+                        },
+                        "headers": {
+                            "ETag": {
+                                "type": "string",
+                                "description": "for If-Match"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "problems in the document, or not allowed for a built-in role",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.problemsJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:roles, or a permission the caller does not hold",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "changed_meanwhile, or a project would be left without an admin",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -894,7 +1321,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/internal_api.roleDTO"
+                            "$ref": "#/definitions/internal_api.roleDetail"
                         }
                     },
                     "400": {
@@ -1384,6 +1811,12 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "a token for chosen projects",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 },
                 "x-web-ui": true
@@ -1494,7 +1927,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -21788,6 +22221,39 @@
         }
     },
     "definitions": {
+        "github_com_WangYihang_Platypus_internal_accessdoc.DocProblem": {
+            "type": "object",
+            "required": [
+                "code",
+                "message",
+                "path"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says what, for programs; Value is what it is about.",
+                    "type": "string"
+                },
+                "line": {
+                    "description": "Line is the line in the text, from 1; 0 if it has none.",
+                    "type": "integer"
+                },
+                "message": {
+                    "description": "Message says it in English.",
+                    "type": "string"
+                },
+                "path": {
+                    "description": "Path is where, as a JSON pointer: /permissions/3.",
+                    "type": "string"
+                },
+                "suggestion": {
+                    "description": "Suggestion is what was probably meant.",
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_alerts.Params": {
             "type": "object",
             "properties": {
@@ -21959,6 +22425,7 @@
                 "not_configured",
                 "timeout",
                 "session_required",
+                "changed_meanwhile",
                 "already_exists",
                 "already_running",
                 "needs_agent_upgrade",
@@ -21977,6 +22444,7 @@
                 "CodeAlreadyRunning": "Such a job is running already (active_job_id).",
                 "CodeBuildChanged": "The marketplace now gives other files than those approved (build_sha256).",
                 "CodeCanceled": "Somebody canceled the transfer.",
+                "CodeChangedMeanwhile": "Somebody saved it after it was read (If-Match).",
                 "CodeConflict": "The current state does not allow this.",
                 "CodeForbidden": "The role or the token does not allow this.",
                 "CodeGone": "It existed and was removed for good.",
@@ -22025,6 +22493,7 @@
                 "The server is not set up for this.",
                 "No answer in time.",
                 "An access token cannot do this. Sign in with a password.",
+                "Somebody saved it after it was read (If-Match).",
                 "The name is taken.",
                 "Such a job is running already (active_job_id).",
                 "The agent is too old for this plugin or job (missing).",
@@ -22058,6 +22527,7 @@
                 "CodeNotConfigured",
                 "CodeTimeout",
                 "CodeSessionRequired",
+                "CodeChangedMeanwhile",
                 "CodeAlreadyExists",
                 "CodeAlreadyRunning",
                 "CodeNeedsAgentUpgrade",
@@ -36205,17 +36675,266 @@
                 }
             }
         },
+        "internal_api.accessCheckJSON": {
+            "type": "object",
+            "required": [
+                "added",
+                "addresses_added",
+                "addresses_removed",
+                "problems",
+                "projects_added",
+                "projects_removed",
+                "removed",
+                "seen_address",
+                "seen_range",
+                "warnings"
+            ],
+            "properties": {
+                "added": {
+                    "description": "Added and Removed are the permissions that change, for a new role or\ntoken all of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_added": {
+                    "description": "AddressesAdded and AddressesRemoved are where a token may be used\nfrom, or \"anywhere\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "document": {
+                    "description": "Document is what would be saved, with files:* and the like written\nout; absent while there are problems.",
+                    "type": "object"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
+                },
+                "projects_added": {
+                    "description": "ProjectsAdded and ProjectsRemoved are slugs, or \"all\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "projects_removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "removed": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "seen_address": {
+                    "description": "SeenAddress is where this request came from, as the server sees it:\nbehind a proxy that it does not trust, the address of the proxy.",
+                    "type": "string"
+                },
+                "seen_range": {
+                    "description": "SeenRange is what to allow for it: an IPv6 address changes within its\nnetwork.",
+                    "type": "string"
+                },
+                "warnings": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
+                }
+            }
+        },
+        "internal_api.accessLevel": {
+            "type": "object",
+            "required": [
+                "change",
+                "kind",
+                "view"
+            ],
+            "properties": {
+                "change": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "view": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.accessLevelsJSON": {
+            "type": "object",
+            "required": [
+                "levels",
+                "one_by_one",
+                "server",
+                "unused"
+            ],
+            "properties": {
+                "levels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.accessLevel"
+                    }
+                },
+                "one_by_one": {
+                    "description": "OneByOne are permissions that no level gives.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "server": {
+                    "description": "Server are permissions for the whole server: only a global role\ngives them, and no token for chosen projects has them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "unused": {
+                    "description": "Unused permissions are in older roles and allow nothing.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_api.accountPATDetail": {
+            "type": "object",
+            "required": [
+                "all_projects",
+                "created_at",
+                "document",
+                "expires_at",
+                "name",
+                "revoked",
+                "scopes",
+                "scopes_enforced",
+                "token_id"
+            ],
+            "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
+                    "type": "boolean"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "document": {
+                    "type": "object"
+                },
+                "expires_at": {
+                    "type": "string"
+                },
+                "last_used_at": {
+                    "type": "string"
+                },
+                "last_used_ip": {
+                    "type": "string"
+                },
+                "mcp_client": {
+                    "description": "MCPClient is the AI client that last connected with the token over\nMCP: absent for an ordinary token, \"\" for one made for an AI agent\nthat has not connected yet.",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "permission_use": {
+                    "description": "PermissionUse is how the token used its permissions; only in the\nanswer of GET.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.permissionUseJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "revoked": {
+                    "type": "boolean"
+                },
+                "revoked_at": {
+                    "type": "string"
+                },
+                "scopes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "scopes_enforced": {
+                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
+                    "type": "boolean"
+                },
+                "token_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.accountPATListItem": {
             "type": "object",
             "required": [
+                "all_projects",
                 "created_at",
                 "expires_at",
                 "name",
                 "revoked",
                 "scopes",
+                "scopes_enforced",
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
+                    "type": "boolean"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -36238,6 +36957,20 @@
                 "name": {
                     "type": "string"
                 },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "revoked": {
                     "type": "boolean"
                 },
@@ -36249,6 +36982,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "scopes_enforced": {
+                    "description": "ScopesEnforced is false for an older token, whose scopes count over\nMCP only.",
+                    "type": "boolean"
                 },
                 "token_id": {
                     "type": "string"
@@ -37098,6 +37835,7 @@
         "internal_api.exchangeCLICodeResponse": {
             "type": "object",
             "required": [
+                "all_projects",
                 "created_at",
                 "expires_at",
                 "name",
@@ -37107,6 +37845,17 @@
                 "username"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: it works in every project of its owner; else only in\nProjects, by their slugs.",
+                    "type": "boolean"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -37115,6 +37864,20 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there after a new secret, while the one before works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "scopes": {
                     "type": "array",
@@ -38109,6 +38872,7 @@
         "internal_api.issueAccountPATResponse": {
             "type": "object",
             "required": [
+                "all_projects",
                 "created_at",
                 "expires_at",
                 "name",
@@ -38117,6 +38881,17 @@
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "all_projects": {
+                    "description": "AllProjects: it works in every project of its owner; else only in\nProjects, by their slugs.",
+                    "type": "boolean"
+                },
                 "created_at": {
                     "type": "string"
                 },
@@ -38125,6 +38900,20 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there after a new secret, while the one before works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
+                "projects": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "scopes": {
                     "type": "array",
@@ -38767,6 +39556,35 @@
                 }
             }
         },
+        "internal_api.newSecretRequest": {
+            "type": "object",
+            "properties": {
+                "expires_in_days": {
+                    "description": "ExpiresInDays gives the token a new end, 1 to 365 days from now. Without\nit the end stays.",
+                    "type": "integer"
+                },
+                "old_secret_seconds": {
+                    "description": "OldSecretSeconds is how long the secret of now works on: 86400 without\nit, 604800 at most, 0 to end it at once.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.oldSecretJSON": {
+            "type": "object",
+            "required": [
+                "until"
+            ],
+            "properties": {
+                "last_used_at": {
+                    "description": "LastUsedAt is when it was last used since there is a new one.",
+                    "type": "string"
+                },
+                "until": {
+                    "description": "it works until then",
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.openTunnelRequest": {
             "type": "object",
             "required": [
@@ -38840,6 +39658,49 @@
                     "type": "string"
                 },
                 "slug": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseItem": {
+            "type": "object",
+            "required": [
+                "permission",
+                "refused"
+            ],
+            "properties": {
+                "permission": {
+                    "type": "string"
+                },
+                "refused": {
+                    "description": "Refused is how many calls failed for that.",
+                    "type": "integer"
+                },
+                "refused_at": {
+                    "description": "RefusedAt is when a call last failed because this permission was\nmissing, in the token or in the role of its owner.",
+                    "type": "string"
+                },
+                "used_at": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.permissionUseJSON": {
+            "type": "object",
+            "required": [
+                "permissions",
+                "since"
+            ],
+            "properties": {
+                "permissions": {
+                    "description": "Permissions has those that were used or refused since then.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_api.permissionUseItem"
+                    }
+                },
+                "since": {
+                    "description": "Since is from when on this is known: nothing says what the token did\nbefore.",
                     "type": "string"
                 }
             }
@@ -39055,6 +39916,33 @@
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.problemsJSON": {
+            "type": "object",
+            "required": [
+                "code",
+                "error"
+            ],
+            "properties": {
+                "code": {
+                    "description": "Code says it for programs, and is stable.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_apierror.Code"
+                        }
+                    ]
+                },
+                "error": {
+                    "description": "Error says what went wrong, for people. It may change.",
+                    "type": "string"
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem"
+                    }
                 }
             }
         },
@@ -39327,6 +40215,54 @@
                 }
             }
         },
+        "internal_api.roleDetail": {
+            "type": "object",
+            "required": [
+                "created_at",
+                "document",
+                "is_builtin",
+                "is_global",
+                "is_project",
+                "name",
+                "slug",
+                "updated_at"
+            ],
+            "properties": {
+                "created_at": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "document": {
+                    "type": "object"
+                },
+                "is_builtin": {
+                    "type": "boolean"
+                },
+                "is_global": {
+                    "type": "boolean"
+                },
+                "is_project": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "permissions": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "slug": {
+                    "type": "string"
+                },
+                "updated_at": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_api.scanRequestBody": {
             "type": "object",
             "required": [
@@ -39460,15 +40396,10 @@
                 "date",
                 "git_repo",
                 "goroutines",
-                "host_count",
-                "live_host_count",
-                "live_session_count",
                 "mem_alloc_bytes",
                 "public_addr",
-                "session_count",
                 "started_at",
                 "started_at_unix",
-                "total_session_count",
                 "version"
             ],
             "properties": {
@@ -39506,7 +40437,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {

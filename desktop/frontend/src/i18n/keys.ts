@@ -2,6 +2,7 @@
 // does not compile. One line per namespace.
 
 interface Texts {
+    access: typeof import("./locales/en-US/access.json");
     account: typeof import("./locales/en-US/account.json");
     activities: typeof import("./locales/en-US/activities.json");
     admin: typeof import("./locales/en-US/admin.json");

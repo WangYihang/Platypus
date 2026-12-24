@@ -139,6 +139,26 @@ Web 界面、API、导出的文件和主机时间线都是这样，搜索也找�
 
 这两种方式都会列出所有标记为可用于项目的角色，包括自定义的，但不会列出权限超过你自己的角色。没有项目的用户可以登录，但看不到任何项目。
 
+## 用 JSON 描述角色
+
+角色可以写成一份 JSON 文档，方便放进 Git，或复制到另一个服务端。角色页面的 *JSON* 视图会显示它，也可以在那里粘贴：
+
+```json
+{
+  "version": 1,
+  "kind": "role",
+  "slug": "deployer",
+  "name": "Deployer",
+  "is_global": false,
+  "is_project": true,
+  "permissions": ["files:*", "hosts:read", "projects:read"]
+}
+```
+
+`POST /api/v1/admin/roles` 用它创建角色，`PUT /api/v1/admin/roles/{slug}` 用它修改角色。
+规则与网页界面相同：需要 `admin:roles`，而且不能给出你自己没有的权限。怎样先检查文档，以及 `files:*` 的含义，
+见 [API 说明](api.md#只用于指定项目的令牌)。文档只能写允许什么；要禁止某件事，不写它就行。
+
 ## 相关说明
 
 - 主机的备注、标签和批量操作：[主机](hosts.md)；谁可以查看、取消和重试：[批量任务](hosts.md#批量任务)。
