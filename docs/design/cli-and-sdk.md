@@ -58,8 +58,8 @@ As a person types it:
 ```console
 $ platypus-cli login https://platypus.example.com
 Opening https://platypus.example.com/account/cli
-Code from the web UI: ********
-Signed in as alice until 24 March 2027. The token is in the key store of this computer.
+Code from the web UI: …
+Signed in to https://platypus.example.com as alice until 24 March 2027. Profile: platypus.example.com
 Project: web (the only one)
 
 $ platypus-cli host list --tag env=prod
@@ -88,7 +88,7 @@ two hosts have is an error that lists both ids. The CLI is in English only.
 with the field names of [the API description](../swagger.yaml), so the promise in
 [What stays stable](../api.md#what-stays-stable) holds for scripts too. A
 list is one array over all pages. Only the result goes to stdout; progress, questions and errors go
-to stderr. With `--json` an error is `{"error", "code"}` on stderr. Colour only on a terminal and without `NO_COLOR`.
+to stderr. With `--json` an error is `{"error", "code"}` on stderr. There is no colour in v1.
 Text from a host, such as its name, loses its control characters in tables.
 
 | Exit code | Meaning | API codes |

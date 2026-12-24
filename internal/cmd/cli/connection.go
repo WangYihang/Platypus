@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -26,7 +27,7 @@ var errNotSignedIn = errors.New("not signed in: use platypus-cli login, or set P
 // connection says which server to talk to and as whom: the flags and the
 // environment, and what they leave out from the profile.
 type connection struct {
-	Profile string `env:"PLATYPUS_PROFILE" group:"Connection" help:"The sign-in to use, by name; without it the one in use."`
+	Profile string `env:"PLATYPUS_PROFILE" complete:"profile" group:"Connection" help:"The sign-in to use, by name; without it the one in use."`
 	Server  string `env:"PLATYPUS_SERVER" group:"Connection" help:"Server URL, e.g. https://platypus.example.com, in place of a sign-in."`
 	Token   string `env:"PLATYPUS_TOKEN" group:"Connection" help:"Personal access token (pat_...) for --server; prefer the environment variable to the flag, which other users can see in the process list."`
 	Project string `env:"PLATYPUS_PROJECT" group:"Connection" help:"Project, by name or ID."`
@@ -37,6 +38,8 @@ type connection struct {
 type account struct {
 	server, token, project string
 	transport              *http.Transport
+	// profile is the name of the sign-in that the token is from, or "".
+	profile string
 }
 
 // account reads the profile where it is needed. The token of a profile goes to
@@ -91,7 +94,7 @@ func (a *account) fromProfile(store *profile.Store, name string) (ca []byte, err
 		}
 		return nil, nil
 	}
-	a.server, a.project = p.Server, cmp.Or(a.project, p.Project)
+	a.server, a.project, a.profile = p.Server, cmp.Or(a.project, p.Project), name
 	if a.token, err = store.Token(name); err != nil {
 		return nil, err
 	}
@@ -115,6 +118,28 @@ func (c *connection) client() (*platypus.Client, error) {
 		return nil, fmt.Errorf("%s: %w", a.server, errNotSignedIn)
 	}
 	return a.client()
+}
+
+// inProject is client for a command that works in a project.
+func (c *connection) inProject(ctx context.Context) (*platypus.Client, string, error) {
+	client, err := c.client()
+	if err != nil {
+		return nil, "", err
+	}
+	project, err := client.ProjectID(ctx)
+	return client, project, err
+}
+
+// hostID is the ID of the host called name, or empty without a name.
+func hostID(ctx context.Context, client *platypus.Client, name string) (string, error) {
+	if name == "" {
+		return "", nil
+	}
+	h, err := client.Host(ctx, name)
+	if err != nil {
+		return "", err
+	}
+	return h.ID, nil
 }
 
 func (a *account) client(opts ...api.Option) (*platypus.Client, error) {

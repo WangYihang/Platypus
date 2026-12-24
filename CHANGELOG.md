@@ -37,6 +37,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   409. The Go client does this by itself. See
   [downloads that go on](docs/transfers.md#downloads-that-go-on) (#627).
 
+- (cli) **`platypus-cli login`** signs in once, with a code from *Account →
+  Command line*, and keeps the access token in the key store of the computer.
+  After that there are commands for hosts, alerts, problems and projects, with
+  `--json` for scripts and exit codes that say what went wrong, several
+  profiles, and completion for bash, zsh, fish and PowerShell. `forward` and
+  `plugin install` use the sign-in too and take a project by name (#628).
+
 ### Changed
 
 - (api) 29 operations that only serve pages of the web UI, such as

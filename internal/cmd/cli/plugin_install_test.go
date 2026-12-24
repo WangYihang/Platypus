@@ -266,7 +266,7 @@ func TestPluginInstallBadServerURL(t *testing.T) {
 }
 
 // The token goes out only encrypted, or within this machine.
-func TestServerURLIsEncrypted(t *testing.T) {
+func TestURLIsEncrypted(t *testing.T) {
 	for server, want := range map[string]bool{
 		"https://platypus.example.com": true, "https://192.0.2.1:7331/": true,
 		"http://localhost:7331": true, "http://127.0.0.1:7331": true, "http://[::1]:7331": true,

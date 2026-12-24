@@ -1,0 +1,10 @@
+# platypus-cli completion for PowerShell. In $PROFILE:
+#   platypus-cli completion powershell | Out-String | Invoke-Expression
+Register-ArgumentCompleter -Native -CommandName platypus-cli -ScriptBlock {
+    param($word, $ast, $cursor)
+    $words = @($ast.CommandElements | Select-Object -Skip 1 | ForEach-Object { "$_" })
+    if ($word -ne '' -and $words.Count -gt 0) { $words = @($words | Select-Object -SkipLast 1) }
+    platypus-cli __complete @words "$word." 2>$null | ForEach-Object {
+        [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
+    }
+}
