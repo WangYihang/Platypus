@@ -52,6 +52,13 @@ func TestCleanDropsWhatIsNoValue(t *testing.T) {
 			t.Errorf("the serial number of the virtual machine %q counts", v.Model)
 		}
 	}
+	for model, want := range map[string]bool{
+		"Alibaba Cloud Alibaba Cloud ECS": true, "Amazon EC2 t3.micro": true, "Amazon EC2 i3.metal": false, "Dell Inc. R650": false,
+	} {
+		if got := IsVirtual(model); got != want {
+			t.Errorf("%q is a virtual machine: %v, want %v", model, got, want)
+		}
+	}
 	if v := Clean("", " 2Q55JM2 ", "Dell Inc.", "System Product Name", false); v != (Values{Serial: "2Q55JM2", Model: "Dell Inc."}) {
 		t.Errorf("got %+v", v)
 	}

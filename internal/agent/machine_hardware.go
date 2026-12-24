@@ -12,6 +12,7 @@ import (
 
 	hostinfo "github.com/shirou/gopsutil/v4/host"
 
+	"github.com/WangYihang/Platypus/internal/hardwareid"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -55,7 +56,8 @@ func collectHardware(ctx context.Context) *v2pb.MachineHardware {
 		return &v2pb.MachineHardware{Missing: hardwareContainer}
 	}
 	hw := readHardware(ctx)
-	hw.Virtual = role == "guest" && classifyVirt(system) == "vm"
+	// gopsutil knows no virtual machines on Windows.
+	hw.Virtual = hw.Virtual || role == "guest" && classifyVirt(system) == "vm" || hardwareid.IsVirtual(hw.Vendor+" "+hw.Model)
 	switch {
 	case hw.Uuid != "" || hw.Serial != "":
 		hw.Missing = ""

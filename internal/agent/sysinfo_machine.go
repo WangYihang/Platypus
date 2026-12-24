@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,7 +30,7 @@ type machineSnapshot struct {
 // associated identity fields. Best-effort: any failed probe leaves
 // the corresponding field empty and execution continues. The live
 // gopsutil host.Info result is passed in so we don't re-read it.
-func collectMachineSnapshot(info *hostinfo.InfoStat) machineSnapshot {
+func collectMachineSnapshot(ctx context.Context, info *hostinfo.InfoStat) machineSnapshot {
 	s := machineSnapshot{}
 	readChassisInto(&s)
 
@@ -50,7 +51,7 @@ func collectMachineSnapshot(info *hostinfo.InfoStat) machineSnapshot {
 	case virtKind == "container":
 		s.MachineType = "container"
 		s.ContainerRuntime = virtRaw
-	case virtKind == "vm":
+	case virtKind == "vm" || MachineHardware(ctx).GetVirtual():
 		s.MachineType = "vm"
 	default:
 		s.MachineType = chassisCategory(s.ChassisType)

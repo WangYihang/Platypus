@@ -28,6 +28,12 @@ func TestParseSMBIOS(t *testing.T) {
 	wantHardware(t, parseSMBIOS(table), &v2pb.MachineHardware{
 		Uuid: "4c4c4544-0051-3510-8052-b4c04f4a4d32", Serial: "2Q55JM2", Vendor: "Dell Inc.", Model: "PowerEdge R650",
 	})
+	for vendor, bit := range map[string]byte{"EDK II": 1 << 4, "SeaBIOS": 0} {
+		bios := append([]byte{0, 20, 0, 0, 1, 19: bit}, vendor+"\x00\x00"...)
+		if hw := parseSMBIOS(append(bios, table...)); !hw.Virtual || hw.Model != "PowerEdge R650" {
+			t.Errorf("the firmware %s of a virtual machine: %v", vendor, hw)
+		}
+	}
 	for cut := range table {
 		parseSMBIOS(table[:cut]) // does not panic
 	}

@@ -25,7 +25,7 @@ type Values struct {
 // Clean returns what counts of the values that a host reported.
 func Clean(id, serial, vendor, model string, virtual bool) Values {
 	v := Values{UUID: cleanUUID(id), Model: strings.TrimSpace(known(vendor) + " " + known(model))}
-	if !virtual && !isVirtual(v.Model) {
+	if !virtual && !IsVirtual(v.Model) {
 		v.Serial = known(serial)
 	}
 	return v
@@ -57,9 +57,11 @@ var virtualModels = []string{
 	"google compute engine", "amazon ec2", "alibaba cloud ecs", "droplet", "cloudstack", "rhev", "ovirt",
 }
 
-func isVirtual(model string) bool {
+// IsVirtual says whether model, with its vendor in front, is that of a virtual
+// machine. The clouds rent physical ones too, which AWS calls *.metal.
+func IsVirtual(model string) bool {
 	model = strings.ToLower(model)
-	return slices.ContainsFunc(virtualModels, func(m string) bool { return strings.Contains(model, m) })
+	return !strings.HasSuffix(model, ".metal") && slices.ContainsFunc(virtualModels, func(m string) bool { return strings.Contains(model, m) })
 }
 
 // The value of boards whose vendor set none.
