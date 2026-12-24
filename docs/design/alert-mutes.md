@@ -82,6 +82,8 @@ one again when they are back. The time between messages stays: 30 seconds, 5 min
 
 - **The same** is the event, rule, severity and title, without a percentage or a count in it. So a disk or a service is
   a subject of its own, and logins from two addresses stay two lines.
+- An alert about no host, such as a failed script, always has a line of its own. A mute of its rule or of the whole
+  project holds it back, one of a host or a tag does not.
 - From **three different hosts** on, with **three names**. The line stands where the first of its alerts would, so
   the most severe comes first. Details are left out; the link leads to the list.
 - All text channels use it (`message.lines`), also at the end of a mute. JSON lists each alert and host, up to 50, as before.
@@ -134,4 +136,6 @@ the list of hosts.
 - `desktop/frontend/vite/sizeLimits.json`: 218 kB instead of 215 for the image and media viewers of a host. They load the
   shared code of the host page, which got the 0.6 kB that loads the dialogs of mutes, and the table code is now two
   files, 0.7 kB more. Nothing of the alert pages is in them.
+- With claude/615-saved-scripts: `alertLine` is in `internal/alerts/channel_lines.go` now and leaves out an empty host as
+  that branch does; its `alertPath` stays in `channel_message.go`.
 - `task e2e:screenshots` takes `alert-mutes.webp` for the guides, in English and Chinese.

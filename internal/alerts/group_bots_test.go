@@ -55,7 +55,7 @@ func TestWeComMessageFits(t *testing.T) {
 	alert := func(title string) message {
 		return message{
 			project: &storage.Project{Name: strings.Repeat("项", 900)}, web: "https://p.example/projects/x",
-			listed: []storage.NoticedAlert{{Alert: &storage.Alert{Title: title}}}, total: map[string]int{storage.AlertEventOpened: 1},
+			listed: []storage.NoticedAlert{{Alert: &storage.Alert{HostID: "h", Title: title}}}, total: map[string]int{storage.AlertEventOpened: 1},
 		}
 	}
 	for name, m := range map[string]message{

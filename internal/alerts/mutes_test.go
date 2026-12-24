@@ -117,6 +117,31 @@ func TestMuteCovers(t *testing.T) {
 	}
 }
 
+// An alert about no host is held back by its rule or the whole project only.
+func TestMuteCoversNoHost(t *testing.T) {
+	r := newReceiver(newWorld(t, 1))
+	rule := r.rule(storage.AlertFindingNew)
+	r.ch(ChannelJSON, "", rule)
+	for _, c := range []struct {
+		name  string
+		mute  storage.AlertMute
+		quiet bool
+	}{
+		{"a host", storage.AlertMute{HostID: r.host.ID}, false},
+		{"a tag", storage.AlertMute{Tag: "env"}, false},
+		{"the rule", storage.AlertMute{RuleID: rule.ID}, true},
+		{"the project", storage.AlertMute{}, true},
+	} {
+		id := r.mute(time.Hour, c.mute)
+		r.must(r.db.Alerts().Apply(t.Context(), storage.AlertChanges{Raise: []storage.AlertRaise{{Rule: rule, Subject: c.name, Severity: "high", Title: c.name}}}, r.now))
+		if quiet := len(r.sent(time.Minute)) == 0; quiet != c.quiet {
+			t.Errorf("%s: quiet is %v", c.name, quiet)
+		}
+		r.must(r.db.Alerts().EndMute(t.Context(), id, "u-scale", r.now))
+		r.sent(time.Minute)
+	}
+}
+
 // A host is told at the end only if its state is not the one told last.
 func TestMuteHostEvents(t *testing.T) {
 	r, _, ids := hostWorld(t, 2)

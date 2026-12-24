@@ -39,7 +39,7 @@ func (m message) lines() []line {
 }
 
 // together makes one line of what is of one kind on enough hosts, where the
-// first of them is, and a line each of the rest.
+// first of them is, and a line each of the rest, as of what is about no host.
 func together[T any](all []T, kind func(T) string, host func(T) (id, name string), many func(same []T, hosts int, names string) string, one func(T) string) []line {
 	byKind := map[string][]T{}
 	for _, v := range all {
@@ -55,7 +55,7 @@ func together[T any](all []T, kind func(T) string, host func(T) (id, name string
 		seen := map[string]bool{}
 		var names []string
 		for _, s := range byKind[k] {
-			if id, name := host(s); !seen[id] {
+			if id, name := host(s); id != "" && !seen[id] {
 				seen[id] = true
 				names = append(names, name)
 			}
@@ -166,7 +166,11 @@ func alertLine(a storage.NoticedAlert, detail bool) string {
 	if a.Event == storage.AlertEventResolved {
 		label = "over"
 	}
-	line := fmt.Sprintf("[%s] %s: %s", label, a.Hostname, a.Title)
+	line := fmt.Sprintf("[%s] ", label)
+	if a.HostID != "" {
+		line += a.Hostname + ": "
+	}
+	line += a.Title
 	switch {
 	case a.Event == storage.AlertEventResolved && a.ResolvedReason != "":
 		line += ". " + a.ResolvedReason
