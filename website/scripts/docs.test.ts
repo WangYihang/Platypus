@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { read } from "../src/lib/data.ts";
 import { joined } from "../src/lib/docs.ts";
-import { published, related } from "../src/lib/guides.ts";
+import { corrections, published, related, wrongCorrections } from "../src/lib/guides.ts";
 
 // A missing section stops the build (src/lib/related.ts).
 test("every guide leads on to others", () => {
@@ -22,6 +22,21 @@ test("every guide leads on to others", () => {
         links.delete(file);
         assert.ok([...links].filter((f) => published.has(f)).length >= 3, `${file} has links to fewer than 3 other guides: add it to "related" in data/docs.yaml`);
     }
+});
+
+test("a correction names a release, pages it has and a section of main", () => {
+    const one = { version: "v2.0.0", pages: ["upgrading.md"], en: "x", zh: "x", link: "upgrading.md#back-up-and-restore" };
+    const ofRelease = (v: { tag?: string | undefined }, file: string) => file !== "alerts.md" || !v.tag; // as if the release had no such page
+    assert.deepEqual(wrongCorrections([...corrections, one], ofRelease), []);
+    for (const [change, says] of [
+        [{ version: "v9.9.9" }, /"v9\.9\.9" is no release/], [{ version: "main" }, /"main" is no release/], [{ pages: ["upgrading.md", "alerts.md"] }, /v2\.0\.0 has no page alerts\.md/],
+        [{ link: "upgrading.md#no-such-heading" }, /has no such heading/],
+    ] as const) {
+        const wrong = wrongCorrections([{ ...one, ...change, pages: [...(("pages" in change && change.pages) || one.pages)] }], ofRelease);
+        assert.equal(wrong.length, 1);
+        assert.match(wrong[0] ?? "", says);
+    }
+    assert.match(wrongCorrections([{ ...one, link: "missing.md" }], (_, f) => f !== "missing.md").join(), /main has no such page/);
 });
 
 test("Chinese lines are joined, but no list item or block with the line before", () => {

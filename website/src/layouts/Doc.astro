@@ -2,11 +2,11 @@
 import "../styles/md.css";
 import Base from "./Base.astro";
 import { getCollection, render } from "astro:content";
-import { related } from "../lib/guides.ts";
+import { corrections, related } from "../lib/guides.ts";
 import { guideLinks } from "../lib/related.ts";
 import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
 import { outdatedSince } from "../lib/guides.ts";
-import { ui } from "../lib/i18n.ts";
+import { ZH, inLang, ui } from "../lib/i18n.ts";
 import type { docPaths } from "../lib/paths.ts";
 import type { Version } from "../lib/data.ts";
 import { must } from "../lib/util.ts";
@@ -24,6 +24,9 @@ const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
 const more = await guideLinks(related[file] ?? [], lang, v);
+// Mistakes in this page of a release, which has no Chinese version: in both languages.
+const notices = await Promise.all(corrections.filter((c) => c.version === v.id && c.pages.includes(file)).map(async (c) =>
+  Promise.all((["en", ZH] as const).map(async (l) => ({ lang: l, title: ui(l).correction, text: l === ZH ? c.zh : c.en, links: (await guideLinks([c.link], l)).map((x) => ({ ...x, href: x.href.replace(/^[^#]*/, (url) => inLang(l, url)) })) })))));
 // The pages in this language, when it is not English.
 const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
 const outdated = !en && outdatedSince(file);
@@ -54,6 +57,11 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
       </nav>
     </details>
     <article>
+      {notices.map((n) => (
+        <aside class="note correction" aria-label={t.correction} data-pagefind-ignore>
+          {n.map((x) => <p lang={x.lang === lang ? undefined : x.lang}><strong>{x.title}</strong> {x.text} {x.links.map((a) => <a href={a.href} hreflang={x.lang === lang ? undefined : x.lang}>{a.text}</a>)}</p>)}
+        </aside>
+      ))}
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
       {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
       <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
@@ -123,6 +131,8 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
   .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
+  .correction { display: grid; gap: 12px; border-left-color: var(--color-warning); background: var(--color-warning-soft); color: var(--color-text-primary); }
+  .correction strong { display: block; margin-bottom: 4px; }
   .ways { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 36px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); width: fit-content; }
   .docs .ways a { padding: 7px 14px; font-size: 15px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs .ways a:hover { color: var(--color-text-primary); }
