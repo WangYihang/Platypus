@@ -10,6 +10,13 @@ import (
 
 func init() { WorkFactor = 1 }
 
+// SetDatabaseTime replaces how long the database of a backup may take, and
+// returns what it was.
+func SetDatabaseTime(d time.Duration) time.Duration {
+	defer func() { databaseTime = d }()
+	return databaseTime
+}
+
 // Unpack unpacks a backup into dir as a restore does.
 func Unpack(r io.Reader, password func() (string, error), dir string, withKEK bool) error {
 	b, err := newReader(r, password)

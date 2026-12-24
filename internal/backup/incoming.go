@@ -47,6 +47,10 @@ const (
 	incomingIdle = time.Hour
 )
 
+// databaseTime ends the work on a database that has something without an end in
+// it. Building all of a real one of 3 GB anew took a minute. Only tests change it.
+var databaseTime = time.Hour
+
 // Errors of Incoming.
 var (
 	ErrRestoring  = errors.New("a backup is being restored")
@@ -369,7 +373,10 @@ func (in *Incoming) check(ctx context.Context, password string) (p *Prepared, ho
 	if err != nil {
 		return nil, 0, 0, err
 	}
-	hosts, users, err = p.tryDatabase(ctx)
+	err = inDatabaseTime(ctx, func(ctx context.Context) error {
+		hosts, users, err = p.tryDatabase(ctx)
+		return err
+	})
 	if err == nil && users == 0 {
 		err = refuse(ProblemEmpty, "the backup is of a server without accounts")
 	}
@@ -378,6 +385,16 @@ func (in *Incoming) check(ctx context.Context, password string) (p *Prepared, ho
 		return nil, 0, 0, err
 	}
 	return p, hosts, users, nil
+}
+
+func inDatabaseTime(ctx context.Context, work func(context.Context) error) error {
+	ctx, stop := context.WithTimeout(ctx, databaseTime)
+	defer stop()
+	err := work(ctx)
+	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return refuse(ProblemDamaged, "the database of the backup could not be opened within %s", databaseTime)
+	}
+	return err
 }
 
 // tryDatabase brings the unpacked database to this version, as the start of the
@@ -391,7 +408,7 @@ func (p *Prepared) tryDatabase(ctx context.Context) (hosts, users int, err error
 		}
 		kek = strings.TrimSpace(string(raw))
 	}
-	db, err := storage.Open(filepath.Join(p.work, databaseName))
+	db, err := storage.OpenContext(ctx, filepath.Join(p.work, databaseName))
 	if err != nil {
 		return 0, 0, err
 	}

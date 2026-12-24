@@ -267,6 +267,35 @@ func TestIncomingRefuses(t *testing.T) {
 	}
 }
 
+func TestIncomingEndsAMigrationWithoutAnEnd(t *testing.T) {
+	src := newServer(t, kekA, nil)
+	db, err := storage.OpenExisting(src.DatabaseDSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(t.Context(), `
+		DROP TABLE server_state;
+		DELETE FROM schema_migrations WHERE version = (SELECT MAX(version) FROM schema_migrations);
+		CREATE TRIGGER endless BEFORE INSERT ON schema_migrations BEGIN
+			SELECT (WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT COUNT(*) FROM n);
+		END`)
+	if err := errors.Join(err, db.Close()); err != nil {
+		t.Fatal(err)
+	}
+	data := create(t, src, backup.CreateOptions{Password: password})
+	defer backup.SetDatabaseTime(backup.SetDatabaseTime(50 * time.Millisecond))
+	cfg, _ := freshServer(t)
+	in := backup.NewIncoming(cfg)
+	key := upload(t, in, data)
+	if err := in.Unlock(key, password); err != nil {
+		t.Fatal(err)
+	}
+	if st := checked(t, in, key); st.Problem != backup.ProblemDamaged || !strings.Contains(st.Err, "within") {
+		t.Errorf("%+v", st)
+	}
+	empty(t, cfg)
+}
+
 // A small file can hold very much.
 func TestUnpackNeverFillsTheDisk(t *testing.T) {
 	data := create(t, newServer(t, kekA, map[string]string{"zeros": strings.Repeat("0", 4<<20)}), backup.CreateOptions{Password: password})
