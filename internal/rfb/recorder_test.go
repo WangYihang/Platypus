@@ -305,6 +305,31 @@ func TestLargeZRLEIsRecordedInPieces(t *testing.T) {
 	}
 }
 
+// The pictures are 32 kB together, the window of zlib: it has given all of the
+// last one before it comes to the mark of the flush.
+func TestZRLEAtTheEndOfTheWindow(t *testing.T) {
+	var z stream
+	var msgs [][]byte
+	total := 0
+	for _, c := range []struct {
+		w, h  int
+		plain []byte
+	}{{64, 64, nil}, {64, 64, nil}, {64, 42, nil}, {40, 1, nil}, {1, 1, []byte{1, 2, 3, 4}}, {1, 1, []byte{1, 2, 3, 4}}} {
+		if c.plain == nil {
+			c.plain = rawTiles(c.w, c.h, 1)
+		}
+		if total != 32<<10 {
+			total += len(c.plain)
+		}
+		packed := z.pack(t, c.plain)
+		msgs = append(msgs, updateOf(rectangle(0, 0, c.w, c.h, encZRLE, append(be32(int32(len(packed))), packed...)...)))
+	}
+	k := &kept{}
+	if _, err := recorded(t, k, Screen{64, 64}, msgs...); total != 32<<10 || !errors.Is(err, io.EOF) || len(k.full) != len(msgs) {
+		t.Errorf("%d bytes, %d pictures, %v", total, len(k.full), err)
+	}
+}
+
 // A picture in pieces counts once.
 func TestPartOfTheScreenIsNotFull(t *testing.T) {
 	const w, h = 1000, 1000
@@ -352,4 +377,32 @@ func TestRecordedInput(t *testing.T) {
 	if !bytes.Equal(sent.sent.Bytes(), msgs) {
 		t.Error("the desktop got something else")
 	}
+}
+
+// Whatever the tiles say, the recording gets pieces of a bounded size that hold
+// just what the desktop packed.
+func FuzzZRLE(f *testing.F) {
+	const w, h = 130, 70
+	f.Add(anyTiles(rand.NewChaCha8([32]byte{}), w, h))
+	f.Add(rawTiles(w, h, 1))
+	f.Add([]byte{128, 1, 2, 3, 255, 255})
+	f.Add([]byte{130, 1, 2, 3, 4, 5, 6, 0x81, 255})
+	f.Fuzz(func(t *testing.T, plain []byte) {
+		k := &kept{}
+		_, err := recorded(t, k, Screen{w, h}, updateOf(rectangle(0, 0, w, h, encZRLE, packedZRLE(t, plain...)...)))
+		if !errors.Is(err, io.EOF) {
+			if !errors.Is(err, errPacked) && !strings.Contains(err.Error(), "too large") {
+				t.Fatal(err)
+			}
+			return
+		}
+		body := k.pictures[0][0][4+rectHead+4:]
+		unpacked, err := zlib.NewReader(bytes.NewReader(append([]byte{0x78, 0x01}, body...)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := io.ReadAll(unpacked); len(k.pictures[0]) != 1 || !bytes.Equal(got, plain) {
+			t.Errorf("%d bytes became %d", len(plain), len(got))
+		}
+	})
 }
