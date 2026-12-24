@@ -113,26 +113,29 @@ func TestHostAccess_ChecksWhenAsked(t *testing.T) {
 // Only a yes while the handle is in use counts as a use of the sign-in.
 func TestHostAccess_CountsAsUse(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		var answer error
+		var answer atomic.Pointer[error]
+		says := func(err error) { answer.Store(&err) }
+		says(nil)
 		used := 0
-		a := &hostAccess{every: 10 * time.Second, check: func(context.Context) error { return answer }, used: func(context.Context) { used++ }}
+		a := &hostAccess{every: 10 * time.Second, check: func(context.Context) error { return *answer.Load() }, used: func(context.Context) { used++ }}
 		step := func(what string, want int) {
 			t.Helper()
 			time.Sleep(10*time.Second + time.Millisecond)
+			synctest.Wait()
 			if used != want {
 				t.Errorf("%s: used %d times, want %d", what, used, want)
 			}
 		}
 		_, stop := a.WatchAccess(t.Context())
 		step("open", 1)
-		answer = errors.New("database is down")
+		says(errors.New("database is down"))
 		step("no answer", 1)
-		answer = nil
+		says(nil)
 		stop()
 		step("closed", 1)
 		ctx, stop := a.WatchAccess(t.Context())
 		defer stop()
-		answer = &authz.Denied{Kind: authz.ErrUnauthenticated, Msg: "revoked"}
+		says(&authz.Denied{Kind: authz.ErrUnauthenticated, Msg: "revoked"})
 		step("revoked", 1)
 		if !AccessEnded(ctx) {
 			t.Error("still open")
