@@ -207,18 +207,19 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
-- (security, breaking for scripts) **An access token cannot make an administrator any
-  more**, nor set the password of one or add an `admin:` permission to a global role that
-  somebody has. The answer is 403, `session_required`. Ordinary users are managed with a
-  token as before. In a script use the new commands on the server,
+- (security, breaking for scripts) **An access token cannot change administrators any
+  more**: not make one, take the role away, delete one, set the password of one, or add or
+  remove an `admin:` permission of a global role that somebody has. The answer is 403, `session_required`. Ordinary users are managed with a
+  token as before. To make one or set the password in a script, use the new commands on the server,
   `platypus-server user make-admin NAME` and `platypus-server user set-password NAME`, with
   `--password-file`. See
   [administrators from a script](docs/hardening.md#administrators-from-a-script).
-- (security) **Making or taking over an administrator asks who you are again**: the
+- (security) **A change to who is an administrator, or to the account of one, asks who you are again**: the
   password of your account and, if you have one, a code of the second factor. So does a
   backup in the web UI. A client that calls the API with a session gets 403,
   `confirmation_required`, and sends `account_password` and `code`. See
   [permissions](docs/permissions.md).
+- (users) A new user name cannot have line breaks or other control characters.
 - (files, agents, plugins) **Downloads are some eight times faster** where the network allows
   it, with a tenth of the agent's CPU time: 140 MiB/s through a server and an agent on
   one computer, 17 before. On 32-bit x86 it is 17, and 1.3 before. It needs a new agent and

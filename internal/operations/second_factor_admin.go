@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
@@ -49,16 +50,17 @@ func (s *Service) removeSecondFactor(ctx context.Context, c *Call, req *RemoveSe
 	if u.ID == c.Caller.UserID {
 		return nil, Errorf(apierror.CodeConflict, "change your own second factor on your account page")
 	}
-	admin, err := s.isAdministrator(ctx, u)
-	if err != nil {
+	err = s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+		return s.db.SecondFactors().Change(ctx, u.ID, func(t *storage.SecondFactorTx) error {
+			if err := t.CheckRole(roleCheck(confirmed)); err != nil {
+				return err
+			}
+			return t.Remove()
+		})
+	})
+	if _, refused := errors.AsType[*Error](err); refused {
 		return nil, err
 	}
-	if admin {
-		if err := s.confirmAdministrator(ctx, c, req.Proof, "sign in to do this"); err != nil {
-			return nil, err
-		}
-	}
-	err = s.db.SecondFactors().Change(ctx, u.ID, (*storage.SecondFactorTx).Remove)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "remove the second factor", Err: err}
 	}

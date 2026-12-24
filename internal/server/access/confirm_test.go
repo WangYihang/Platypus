@@ -24,7 +24,7 @@ func proof(password, code string) string {
 	return strings.Trim(string(raw), "{}")
 }
 
-// needProof are the calls that make or take over an administrator. Each is
+// needProof are the calls that change an administrator. Each is
 // done to an account or role of its own, called name.
 var needProof = map[string]func(t *testing.T, s *accessServer, name string) (method, path, body string){
 	"a new administrator": func(_ *testing.T, _ *accessServer, name string) (string, string, string) {
@@ -49,6 +49,19 @@ var needProof = map[string]func(t *testing.T, s *accessServer, name string) (met
 		s.session(t, name, "admin", "", "")
 		s.giveSecondFactor(t, "u-"+name)
 		return http.MethodPost, "/api/v1/users/u-" + name + "/second-factor/remove", `{`
+	},
+	"the role of an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
+		s.session(t, name, "helpdesk", "", "")
+		return http.MethodPatch, "/api/v1/users/u-" + name, `{"role":"viewer"`
+	},
+	"deleting an administrator": func(t *testing.T, s *accessServer, name string) (string, string, string) {
+		s.session(t, name, "admin", "", "")
+		return http.MethodDelete, "/api/v1/users/u-" + name, `{`
+	},
+	"an admin permission out of a role": func(t *testing.T, s *accessServer, name string) (string, string, string) {
+		s.role(t, name, "admin:users", "hosts:read")
+		s.session(t, "has-"+name, name, "", "")
+		return http.MethodPatch, "/api/v1/admin/roles/" + name, `{"permissions":["hosts:read"]`
 	},
 	"an admin permission in a role": func(t *testing.T, s *accessServer, name string) (string, string, string) {
 		s.role(t, name, "hosts:read")
@@ -86,7 +99,7 @@ func (c *confirmation) try(t *testing.T, as, fields string) string {
 }
 
 // Whoever has a session or a token of an administrator cannot make another
-// administrator with it, nor take one over.
+// administrator with it, nor take one over or away.
 func TestAdministratorsTakeProof(t *testing.T) {
 	for name, call := range needProof {
 		t.Run(name, func(t *testing.T) {
@@ -128,15 +141,15 @@ func TestTokensManageOrdinaryUsers(t *testing.T) {
 	s.role(t, "watcher", "hosts:read")
 	token := s.token(t, s.root.ID, s.permissions(t)...)
 	s.session(t, "lee", "viewer", "", "")
-	s.session(t, "boss", "admin", "", "")
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodPost, "/api/v1/users", `{"username":"ann","password":"long enough","role":"operator"}`},
 		{http.MethodPatch, "/api/v1/users/u-lee", `{"password":"long enough"}`},
 		{http.MethodPatch, "/api/v1/users/u-lee", `{"role":"watcher"}`},
-		{http.MethodPatch, "/api/v1/users/u-boss", `{"role":"viewer"}`},
+		{http.MethodDelete, "/api/v1/users/u-lee", ``},
 		{http.MethodPatch, "/api/v1/admin/roles/watcher", `{"permissions":["hosts:read","hosts:annotate"]}`},
 		{http.MethodPost, "/api/v1/admin/roles", `{"slug":"desk","name":"desk","is_global":true,"permissions":["admin:users"]}`},
 		{http.MethodPatch, "/api/v1/admin/roles/desk", `{"permissions":["admin:users","admin:roles"]}`},
+		{http.MethodPatch, "/api/v1/admin/roles/desk", `{"permissions":["admin:users"]}`},
 	} {
 		if w := s.do(c.method, c.path, token, c.body); w.Code >= 300 {
 			t.Errorf("%s %s %s: %d %s", c.method, c.path, c.body, w.Code, w.Body)

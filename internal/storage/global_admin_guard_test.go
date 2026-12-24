@@ -26,7 +26,7 @@ func TestKeepGlobalAdmin(t *testing.T) {
 	if err := repo.UpdateRole(ctx, a.ID, user.RoleViewer, nil); !errors.Is(err, storage.ErrLastGlobalAdmin) {
 		t.Errorf("demote the last: %v", err)
 	}
-	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); !errors.Is(err, storage.ErrLastGlobalAdmin) {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm, nil); !errors.Is(err, storage.ErrLastGlobalAdmin) {
 		t.Errorf("delete the last: %v", err)
 	}
 	if u, err := repo.GetByID(ctx, a.ID); err != nil || u.Role != user.RoleAdmin {
@@ -44,7 +44,7 @@ func TestKeepGlobalAdmin(t *testing.T) {
 	if err := repo.UpdateRole(ctx, a.ID, user.RoleViewer, nil); err != nil {
 		t.Errorf("demote one of two: %v", err)
 	}
-	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm); err != nil {
+	if err := repo.DeleteKeepAdmins(ctx, a.ID, adminPerm, nil); err != nil {
 		t.Errorf("delete a viewer: %v", err)
 	}
 }
@@ -65,7 +65,7 @@ func TestKeepGlobalAdmin_AtTheSameTime(t *testing.T) {
 			wg.Go(func() {
 				<-start
 				if i == 1 && round%2 == 1 {
-					errs[i] = repo.DeleteKeepAdmins(ctx, u.ID, adminPerm)
+					errs[i] = repo.DeleteKeepAdmins(ctx, u.ID, adminPerm, nil)
 					return
 				}
 				errs[i] = repo.UpdateRole(ctx, u.ID, user.RoleViewer, nil)

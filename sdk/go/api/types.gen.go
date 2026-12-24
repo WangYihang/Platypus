@@ -6130,11 +6130,6 @@ type ScopeChangeJSON struct {
 	Version     string      `json:"version"`
 }
 
-type SecondFactorCodeRequest struct {
-	// Code of the app, or a recovery code.
-	Code string `json:"code"`
-}
-
 type SecondFactorCount struct {
 	Users int64 `json:"users"`
 	// Without have no second factor.
@@ -6334,13 +6329,13 @@ type SetInventoryPolicyRequest struct {
 }
 
 type SetSecondFactorRequest struct {
+	// AccountPassword is that of the caller.
+	AccountPassword *string `json:"account_password,omitzero"`
 	// Code is what the new app shows.
 	Code string `json:"code"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode *string `json:"current_code,omitzero"`
-	// Password is needed for the first app.
-	Password *string `json:"password,omitzero"`
-	Secret   string  `json:"secret"`
+	Secret      string  `json:"secret"`
 }
 
 type SettingDescriptor struct {

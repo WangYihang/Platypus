@@ -529,8 +529,8 @@ type Service struct {
 	GetSecondFactor     *Op[AuthRequest, SecondFactorStatus]
 	NewSecondFactor     *Op[NewSecondFactorRequest, NewSecondFactor]
 	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
-	NewRecoveryCodes    *Op[SecondFactorCodeRequest, RecoveryCodes]
-	TurnOffSecondFactor *Op[SecondFactorCodeRequest, Done]
+	NewRecoveryCodes    *Op[ChangeSecondFactorRequest, RecoveryCodes]
+	TurnOffSecondFactor *Op[ChangeSecondFactorRequest, Done]
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	IssueCLICode      *Op[IssuePATRequest, NewCLICode]

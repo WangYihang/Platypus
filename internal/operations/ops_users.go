@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -108,6 +107,7 @@ func (r *UpdateUserRequest) scope() Scope {
 // DeleteUserRequest deletes a user.
 type DeleteUserRequest struct {
 	UserID string `json:"user_id"`
+	Proof
 }
 
 func (r *DeleteUserRequest) scope() Scope {
@@ -231,7 +231,8 @@ func (s *Service) getUser(ctx context.Context, _ *Call, req *UserRequest) (*User
 }
 
 func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserRequest) (*UserRow, error) {
-	if err := nameFits("user name", strings.TrimSpace(req.Username)); err != nil {
+	name, err := NewUserName(req.Username)
+	if err != nil {
 		return nil, err
 	}
 	role, err := s.assignableRole(ctx, req.Role, false)
@@ -247,7 +248,7 @@ func (s *Service) createUser(ctx context.Context, c *Call, req *CreateUserReques
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{
-		ID: uuid.NewString(), Username: strings.TrimSpace(req.Username),
+		ID: uuid.NewString(), Username: name,
 		PasswordHash: hashed, Role: role, CreatedAt: time.Now().UTC(),
 	}
 	err = s.withConfirmation(ctx, c, req.Proof, insteadOfRole, func(confirmed bool) error {
@@ -324,14 +325,11 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	}
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
-	confirmed, err := s.confirmReset(ctx, c, u, req)
-	if err != nil {
-		return nil, err
-	}
+	confirmed := false // a code works once, for the role and the password
 	if req.Role != nil && role != u.Role {
 		set := func(now bool) error {
-			confirmed = confirmed || now // a code works once, and the password may follow
-			return s.setUserRole(ctx, u.ID, role, roleCheck(confirmed))
+			confirmed = now
+			return s.setUserRole(ctx, u.ID, role, roleCheck(now))
 		}
 		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
@@ -347,19 +345,6 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		c.setMeta("password_changed", true)
 	}
 	return &UserRow{User: u}, nil
-}
-
-// confirmReset asks for the proof if req sets the password of an administrator,
-// also of one whose role it takes away.
-func (s *Service) confirmReset(ctx context.Context, c *Call, u *user.User, req *UpdateUserRequest) (confirmed bool, err error) {
-	if req.Password == nil {
-		return false, nil
-	}
-	admin, err := s.isAdministrator(ctx, u)
-	if err != nil || !admin {
-		return false, err
-	}
-	return true, s.confirmAdministrator(ctx, c, req.Proof, insteadOfReset)
 }
 
 // parseUserChange validates the role and hashes the password of req, as
@@ -426,7 +411,12 @@ func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string,
 
 func (s *Service) deleteUser(ctx context.Context, c *Call, req *DeleteUserRequest) (*Done, error) {
 	c.setTarget("user", req.UserID, "")
-	err := s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings))
+	err := s.withConfirmation(ctx, c, req.Proof, insteadOfOthers, func(confirmed bool) error {
+		return s.db.Users().DeleteKeepAdmins(ctx, req.UserID, string(authz.ProjectsSettings), roleCheck(confirmed))
+	})
+	if _, refused := errors.AsType[*Error](err); refused {
+		return nil, err
+	}
 	switch {
 	case errors.Is(err, storage.ErrLastGlobalAdmin):
 		return nil, errLastGlobalAdmin()

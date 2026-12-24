@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import Card from "@/components/Card";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import ConfirmIdentity from "@/components/ConfirmIdentity";
 import SettingRow from "@/components/SettingRow";
 import StateView from "@/components/StateView";
 import { lazyPart } from "@/components/lazyPart";
@@ -14,7 +16,6 @@ import { qk } from "@/lib/queryKeys";
 import { clockTime } from "@/lib/time";
 import { useT, withTexts } from "@/i18n";
 
-import CodeDialog from "./CodeDialog";
 import RecoveryCodesDialog from "./RecoveryCodesDialog";
 
 // With the code that draws QR codes, which nothing else needs.
@@ -70,29 +71,29 @@ export default function SecondFactorCard() {
                     <Button onClick={() => setDoing("setup")}>{t("account:secondFactor.setUp")}</Button>
                 </div>
             )}
-            {doing === "codes" && (
-                <CodeDialog
-                    title={t("account:secondFactor.newCodes.title")}
-                    description={t("account:secondFactor.newCodes.description")}
-                    submitLabel={t("account:secondFactor.newCodes.do")}
-                    onClose={stop}
-                    onCode={async (code) => done(await newRecoveryCodes(code))}
-                />
-            )}
-            {doing === "off" && (
-                <CodeDialog
-                    title={t("account:secondFactor.off.title")}
-                    description={t("account:secondFactor.off.description")}
-                    submitLabel={t("account:secondFactor.off.do")}
-                    destructive
-                    onClose={stop}
-                    onCode={async (code) => {
-                        await turnOffSecondFactor(code);
-                        toast.success(t("account:secondFactor.off.done"));
-                        await done();
-                    }}
-                />
-            )}
+            <ConfirmDialog
+                open={doing === "codes"}
+                onOpenChange={stop}
+                title={t("account:secondFactor.newCodes.title")}
+                description={t("account:secondFactor.newCodes.description")}
+                confirmLabel={t("account:secondFactor.newCodes.do")}
+                destructive
+                onConfirm={async () => done(await newRecoveryCodes())}
+            />
+            <ConfirmDialog
+                open={doing === "off"}
+                onOpenChange={stop}
+                title={t("account:secondFactor.off.title")}
+                description={t("account:secondFactor.off.description")}
+                confirmLabel={t("account:secondFactor.off.do")}
+                destructive
+                onConfirm={async () => {
+                    await turnOffSecondFactor();
+                    toast.success(t("account:secondFactor.off.done"));
+                    await done();
+                }}
+            />
+            <ConfirmIdentity />
             {codes && <RecoveryCodesDialog codes={codes} onSaved={() => setCodes(undefined)} />}
         </Card>
     );

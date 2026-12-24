@@ -134,12 +134,17 @@ test("requiring it leads others to the setup, and an administrator helps after a
     await page.getByRole("option", { name: "Admin", exact: true }).click();
     await confirmIdentity(page, ADMIN_PASSWORD, codes[1]);
     await expect(page.getByText(`Updated ${viewer} role`)).toBeVisible();
-    // One's own takes a code.
+    // To take the rights away takes them again.
+    await page.getByRole("combobox", { name: `Role of ${viewer}` }).click();
+    await page.getByRole("option", { name: "Viewer", exact: true }).click();
+    await confirmIdentity(page, ADMIN_PASSWORD, codes[2]);
+    await expect(page.getByRole("combobox", { name: `Role of ${viewer}` })).toHaveText("Viewer");
+    // One's own takes the same.
     await expect(page.getByRole("row").filter({ hasText: admin }).getByRole("button", { name: "Remove second factor" })).toHaveCount(0);
 
     await page.goto(`${baseURL}/account/sign-in`);
     await page.getByRole("button", { name: "Turn off" }).click();
-    await page.getByLabel("Code", { exact: true }).fill(codes[0]!);
-    await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
+    await confirmIdentity(page, ADMIN_PASSWORD, codes[0]);
     await expect(page.getByRole("button", { name: "Set up" })).toBeVisible();
 });

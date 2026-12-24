@@ -6422,11 +6422,6 @@ export interface ScopeChangeJSON {
     version: string;
 }
 
-export interface SecondFactorCodeRequest {
-    /** Code of the app, or a recovery code. */
-    code: string;
-}
-
 export interface SecondFactorCount {
     users: number;
     /** Without have no second factor. */
@@ -6639,12 +6634,12 @@ export interface SetInventoryPolicyRequest {
 }
 
 export interface SetSecondFactorRequest {
+    /** AccountPassword is that of the caller. */
+    account_password?: string;
     /** Code is what the new app shows. */
     code: string;
     /** CurrentCode, of the old app or a recovery code, is needed for another app. */
     current_code?: string;
-    /** Password is needed for the first app. */
-    password?: string;
     secret: string;
 }
 

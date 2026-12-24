@@ -176,7 +176,7 @@ func TestRevocation_AdminRoleChange(t *testing.T) {
 	tok := mintSessionForTest(t, e.db, target)
 	e.primed(t, tok, "/api/v1/users")
 
-	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"role": "viewer"})
+	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"role": "viewer", "account_password": "old-password"})
 	e.expect(t, http.StatusForbidden, "GET", "/api/v1/users", tok, nil)
 	// The session itself survives a demotion.
 	e.expect(t, http.StatusOK, "GET", sessionsPath, tok, nil)

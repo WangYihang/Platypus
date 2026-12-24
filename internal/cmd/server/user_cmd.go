@@ -94,7 +94,7 @@ func findUser(ctx context.Context, db *storage.DB, name string) (*user.User, err
 func makeAdmin(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
 	u, err := findUser(ctx, db, name)
 	if errors.Is(err, storage.ErrNotFound) {
-		return createAdmin(ctx, db, strings.TrimSpace(name), password, out)
+		return createAdmin(ctx, db, name, password, out)
 	}
 	if err != nil {
 		return err
@@ -113,8 +113,9 @@ func makeAdmin(ctx context.Context, db *storage.DB, name string, password newPas
 }
 
 func createAdmin(ctx context.Context, db *storage.DB, name string, password newPasswordFlag, out io.Writer) error {
-	if name == "" || name == "system" || utf8.RuneCountInString(name) > operations.MaxName {
-		return fmt.Errorf("a user cannot have the name %q", name)
+	name, err := operations.NewUserName(name)
+	if err != nil {
+		return err
 	}
 	hash, err := password.hash(ctx, name)
 	if err != nil {

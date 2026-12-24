@@ -257,7 +257,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Summary     Change a role
 // @Description permissions, if given, replaces all of them. A built-in role keeps its
 // @Description name and where it can be given. To add an admin permission to a role that
-// @Description somebody has on the server, it takes a signed-in session, with account_password
+// @Description somebody has on the server, or take one out, it takes a signed-in session, with account_password
 // @Description (and code). Needs admin:roles.
 // @ID          update_role
 // @Tags        roles
@@ -300,7 +300,7 @@ func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {
 // @Description The body is a document of kind role (/api/v1/access/schema.json) with the slug
 // @Description of this role. A built-in role keeps its name and where it can be given. Needs
 // @Description admin:roles. To add an admin permission to a role that somebody has on the
-// @Description server, sign in and send {"document": the document, "account_password": …, "code": …}.
+// @Description server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
 // @ID          replace_role
 // @Tags        roles
 // @Accept      json

@@ -286,7 +286,8 @@ func (s *Service) updateRole(ctx context.Context, c *Call, req *UpdateRoleReques
 type roleEdit struct{ dryRun, confirmed bool }
 
 // editRole changes a role and returns it as it was and as it is. Without
-// confirmed it is errUnconfirmed to add an admin permission to one in use.
+// confirmed it is errUnconfirmed to add an admin permission to one in use, or to
+// take one out.
 func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how roleEdit) (before, after *storage.Role, err error) {
 	if req.Permissions != nil {
 		if err := s.validatePermissions(ctx, *req.Permissions); err != nil {
@@ -296,8 +297,8 @@ func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how role
 	err = s.db.Roles().Edit(ctx, storage.RoleEdit{
 		Slug: req.Slug, AdminPerm: string(authz.ProjectsSettings), DryRun: how.dryRun,
 		Held: func(before, after *storage.Role) error {
-			added := func(p string) bool { return secondfactor.AdminPermission(p) && !slices.Contains(before.Permissions, p) }
-			if !how.confirmed && slices.ContainsFunc(after.Permissions, added) {
+			differs := slices.ContainsFunc(after.Permissions, adminPermissionNotIn(before)) || slices.ContainsFunc(before.Permissions, adminPermissionNotIn(after))
+			if !how.confirmed && differs {
 				return errUnconfirmed
 			}
 			return nil
@@ -318,6 +319,10 @@ func (s *Service) editRole(ctx context.Context, req *UpdateRoleRequest, how role
 		},
 	})
 	return before, after, roleEditError(err)
+}
+
+func adminPermissionNotIn(role *storage.Role) func(string) bool {
+	return func(p string) bool { return secondfactor.AdminPermission(p) && !slices.Contains(role.Permissions, p) }
 }
 
 func errChangedMeanwhile() *Error {

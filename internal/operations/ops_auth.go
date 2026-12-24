@@ -212,7 +212,8 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 		return nil, err
 	}
 	c.setMeta("username", req.Username)
-	if err := nameFits("user name", req.Username); err != nil {
+	name, err := NewUserName(req.Username)
+	if err != nil {
 		return nil, err
 	}
 	hashed, err := user.HashPassword(req.Password)
@@ -220,7 +221,7 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{
-		ID: uuid.NewString(), Username: req.Username, PasswordHash: hashed,
+		ID: uuid.NewString(), Username: name, PasswordHash: hashed,
 		Role: user.RoleAdmin, CreatedAt: time.Now().UTC(),
 	}
 	// CreateFirst re-checks "no user yet" atomically with the insert:

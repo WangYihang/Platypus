@@ -24,6 +24,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/secondfactor"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/storage/storagetest"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -473,7 +474,7 @@ func TestNotify_RoleChangeAppliesToOpenSocket(t *testing.T) {
 	publish(e.projB.ID)
 	erinC.want(EventTypeFileTransferUpdated, e.projB.ID) // admin: sees B
 
-	if w := e.do("PATCH", "/users/"+erin.ID, e.session(e.admin), `{"role":"viewer"}`); w.Code != http.StatusOK {
+	if w := e.do("PATCH", "/users/"+erin.ID, e.session(e.admin), `{"role":"viewer","account_password":"`+storagetest.Password+`"}`); w.Code != http.StatusOK {
 		t.Fatalf("demote: %d %s", w.Code, w.Body.String())
 	}
 	publish(e.projB.ID)

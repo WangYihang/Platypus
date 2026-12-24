@@ -32,15 +32,10 @@ type setSecondFactorRequest struct {
 	Secret string `json:"secret" binding:"required"`
 	// Code is what the new app shows.
 	Code string `json:"code" binding:"required"`
-	// Password is needed for the first app.
-	Password string `json:"password,omitempty"`
+	// AccountPassword is that of the caller.
+	AccountPassword string `json:"account_password,omitempty"`
 	// CurrentCode, of the old app or a recovery code, is needed for another app.
 	CurrentCode string `json:"current_code,omitempty"`
-}
-
-type secondFactorCodeRequest struct {
-	// Code of the app, or a recovery code.
-	Code string `json:"code" binding:"required"`
 }
 
 // GetSecondFactor tells whether the caller has a second factor.
@@ -88,10 +83,10 @@ func (h *AuthHandler) NewSecondFactor(c *gin.Context) {
 // @Tags        account
 // @Accept      json
 // @Produce     json
-// @Param       body body setSecondFactorRequest true "The secret, a code of the new app, and the password or a current code"
+// @Param       body body setSecondFactorRequest true "The secret, a code of the new app, the password and, for another app, a current code"
 // @Success     200 {object} operations.RecoveryCodes
 // @Failure     400 {object} secondFactorJSON "invalid body, or the code of the new app is wrong"
-// @Failure     403 {object} secondFactorJSON "the password or the current code is wrong, or called with a token"
+// @Failure     403 {object} secondFactorJSON "confirmation_required, or called with a token"
 // @Failure     409 {object} errorJSON "a server of an older version is still running"
 // @Failure     429 {object} errorJSON "too many wrong codes or passwords; Retry-After says how long to wait"
 // @Failure     503 {object} errorJSON "the server has no key-encryption key"
@@ -104,7 +99,7 @@ func (h *AuthHandler) SetSecondFactor(c *gin.Context) {
 		return
 	}
 	res, err := h.ops.SetSecondFactor.Do(c.Request.Context(), restCaller(c), &operations.SetSecondFactorRequest{
-		Secret: req.Secret, Code: req.Code, Password: req.Password, CurrentCode: req.CurrentCode,
+		Secret: req.Secret, Code: req.Code, Proof: operations.Proof{AccountPassword: req.AccountPassword, Code: req.CurrentCode},
 	})
 	writeSecondFactor(c, res, err)
 }
@@ -118,16 +113,16 @@ func (h *AuthHandler) SetSecondFactor(c *gin.Context) {
 // @Tags        account
 // @Accept      json
 // @Produce     json
-// @Param       body body secondFactorCodeRequest true "A current code"
+// @Param       body body proofBody true "The password of the account and a current code"
 // @Success     200 {object} operations.RecoveryCodes
 // @Failure     400 {object} errorJSON "invalid body"
-// @Failure     403 {object} secondFactorJSON "the code is wrong, or called with a token"
+// @Failure     403 {object} secondFactorJSON "confirmation_required, or called with a token"
 // @Failure     409 {object} errorJSON "there is no second factor"
 // @Failure     429 {object} secondFactorJSON "too many wrong codes; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/account/second-factor/recovery-codes [post]
 func (h *AuthHandler) NewRecoveryCodes(c *gin.Context) {
-	req, ok := bindFactorCode(c, h.ops.NewRecoveryCodes)
+	req, ok := bindFactorChange(c, h.ops.NewRecoveryCodes)
 	if !ok {
 		return
 	}
@@ -143,16 +138,16 @@ func (h *AuthHandler) NewRecoveryCodes(c *gin.Context) {
 // @Tags        account
 // @Accept      json
 // @Produce     json
-// @Param       body body secondFactorCodeRequest true "A current code"
+// @Param       body body proofBody true "The password of the account and a current code"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body"
-// @Failure     403 {object} secondFactorJSON "the code is wrong, or called with a token"
+// @Failure     403 {object} secondFactorJSON "confirmation_required, or called with a token"
 // @Failure     409 {object} errorJSON "there is none, or the server requires it"
 // @Failure     429 {object} secondFactorJSON "too many wrong codes; Retry-After says how long to wait"
 // @Security    BearerAuth
 // @Router      /api/v1/account/second-factor/remove [post]
 func (h *AuthHandler) TurnOffSecondFactor(c *gin.Context) {
-	req, ok := bindFactorCode(c, h.ops.TurnOffSecondFactor)
+	req, ok := bindFactorChange(c, h.ops.TurnOffSecondFactor)
 	if !ok {
 		return
 	}
@@ -191,13 +186,15 @@ func (h *UsersHandler) RemoveSecondFactor(c *gin.Context) {
 	writeDone(c, err)
 }
 
-func bindFactorCode[Res any](c *gin.Context, op *operations.Op[operations.SecondFactorCodeRequest, Res]) (*operations.SecondFactorCodeRequest, bool) {
-	var req secondFactorCodeRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		writeUnparsed(c, op.Check(c.Request.Context(), restCaller(c), &operations.SecondFactorCodeRequest{}), "%s", err)
+func bindFactorChange[Res any](c *gin.Context, op *operations.Op[operations.ChangeSecondFactorRequest, Res]) (*operations.ChangeSecondFactorRequest, bool) {
+	var body proofBody
+	req := &operations.ChangeSecondFactorRequest{}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		writeUnparsed(c, op.Check(c.Request.Context(), restCaller(c), req), "%s", err)
 		return nil, false
 	}
-	return &operations.SecondFactorCodeRequest{Code: req.Code}, true
+	req.Proof = body.proof()
+	return req, true
 }
 
 func writeSecondFactor(c *gin.Context, res any, err error) {

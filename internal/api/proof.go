@@ -7,7 +7,8 @@ import (
 )
 
 // proofBody says once more who calls: needed for a backup of the server and
-// for what makes or takes over an administrator (confirmation_required).
+// for a change to an administrator or to one's own second factor
+// (confirmation_required).
 type proofBody struct {
 	// AccountPassword is that of the caller.
 	AccountPassword string `json:"account_password,omitempty"`

@@ -48,5 +48,11 @@ export async function updateUser(
 }
 
 export async function deleteUser(id: string): Promise<void> {
-    await authFetch(`/api/v1/users/${id}`, { method: "DELETE" });
+    await withProof((proof) =>
+        authFetch(`/api/v1/users/${id}`, {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(proof ?? {}),
+        }),
+    );
 }

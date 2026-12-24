@@ -14631,14 +14631,6 @@ definitions:
     - scope_change
     - version
     type: object
-  internal_api.secondFactorCodeRequest:
-    properties:
-      code:
-        description: Code of the app, or a recovery code.
-        type: string
-    required:
-    - code
-    type: object
   internal_api.secondFactorJSON:
     properties:
       clock_difference_seconds:
@@ -14770,15 +14762,15 @@ definitions:
     type: object
   internal_api.setSecondFactorRequest:
     properties:
+      account_password:
+        description: AccountPassword is that of the caller.
+        type: string
       code:
         description: Code is what the new app shows.
         type: string
       current_code:
         description: CurrentCode, of the old app or a recovery code, is needed for
           another app.
-        type: string
-      password:
-        description: Password is needed for the first app.
         type: string
       secret:
         type: string
@@ -16419,8 +16411,8 @@ paths:
         codes, only once. Needs a browser session, not a token.
       operationId: set_second_factor
       parameters:
-      - description: The secret, a code of the new app, and the password or a current
-          code
+      - description: The secret, a code of the new app, the password and, for another
+          app, a current code
         in: body
         name: body
         required: true
@@ -16438,8 +16430,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "403":
-          description: the password or the current code is wrong, or called with a
-            token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -16499,12 +16490,12 @@ paths:
         session, not a token.
       operationId: new_recovery_codes
       parameters:
-      - description: A current code
+      - description: The password of the account and a current code
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.secondFactorCodeRequest'
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
@@ -16517,7 +16508,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the code is wrong, or called with a token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -16541,12 +16532,12 @@ paths:
         not a token.
       operationId: turn_off_second_factor
       parameters:
-      - description: A current code
+      - description: The password of the account and a current code
         in: body
         name: body
         required: true
         schema:
-          $ref: '#/definitions/internal_api.secondFactorCodeRequest'
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
@@ -16557,7 +16548,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
-          description: the code is wrong, or called with a token
+          description: confirmation_required, or called with a token
           schema:
             $ref: '#/definitions/internal_api.secondFactorJSON'
         "409":
@@ -17194,7 +17185,7 @@ paths:
       description: |-
         permissions, if given, replaces all of them. A built-in role keeps its
         name and where it can be given. To add an admin permission to a role that
-        somebody has on the server, it takes a signed-in session, with account_password
+        somebody has on the server, or take one out, it takes a signed-in session, with account_password
         (and code). Needs admin:roles.
       operationId: update_role
       parameters:
@@ -17245,7 +17236,7 @@ paths:
         The body is a document of kind role (/api/v1/access/schema.json) with the slug
         of this role. A built-in role keeps its name and where it can be given. Needs
         admin:roles. To add an admin permission to a role that somebody has on the
-        server, sign in and send {"document": the document, "account_password": …, "code": …}.
+        server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
       operationId: replace_role
       parameters:
       - description: Role slug
@@ -32721,9 +32712,12 @@ paths:
       - users
   /api/v1/users/{id}:
     delete:
+      consumes:
+      - application/json
       description: |-
         The caller must hold every permission of the roles the user has. Needs
-        admin:users. A personal access token cannot delete its owner.
+        admin:users. A personal access token cannot delete its owner. For an administrator
+        it takes a signed-in session, with account_password (and code).
       operationId: delete_user
       parameters:
       - description: User ID
@@ -32731,13 +32725,18 @@ paths:
         name: id
         required: true
         type: string
+      - description: For an administrator
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.proofBody'
       produces:
       - application/json
       responses:
         "204":
           description: No Content
         "403":
-          description: missing admin:users
+          description: confirmation_required, session_required, or missing admin:users
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
@@ -32788,9 +32787,9 @@ paths:
       description: |-
         A new password signs the user out everywhere and revokes their tokens. The
         caller must hold every permission of the roles involved. Needs
-        admin:users. A personal access token cannot change its owner. To make an
-        administrator, or reset the password of one, it takes a signed-in session, with
-        account_password (and code).
+        admin:users. A personal access token cannot change its owner. To make somebody
+        an administrator, or change the role or password of one, it takes a signed-in
+        session, with account_password (and code).
       operationId: update_user
       parameters:
       - description: User ID

@@ -180,9 +180,9 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Summary     Change the role or password of a user
 // @Description A new password signs the user out everywhere and revokes their tokens. The
 // @Description caller must hold every permission of the roles involved. Needs
-// @Description admin:users. A personal access token cannot change its owner. To make an
-// @Description administrator, or reset the password of one, it takes a signed-in session, with
-// @Description account_password (and code).
+// @Description admin:users. A personal access token cannot change its owner. To make somebody
+// @Description an administrator, or change the role or password of one, it takes a signed-in
+// @Description session, with account_password (and code).
 // @ID          update_user
 // @Tags        users
 // @Accept      json
@@ -216,19 +216,24 @@ func (h *UsersHandler) Update(c *gin.Context) {
 //
 // @Summary     Delete a user
 // @Description The caller must hold every permission of the roles the user has. Needs
-// @Description admin:users. A personal access token cannot delete its owner.
+// @Description admin:users. A personal access token cannot delete its owner. For an administrator
+// @Description it takes a signed-in session, with account_password (and code).
 // @ID          delete_user
 // @Tags        users
+// @Accept      json
 // @Produce     json
 // @Param       id path string true "User ID"
+// @Param       body body proofBody false "For an administrator"
 // @Success     204
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     404 {object} errorJSON
 // @Failure     409 {object} errorJSON "the user is the last global admin, or the last admin of a project"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [delete]
 func (h *UsersHandler) Delete(c *gin.Context) {
-	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id")}); err != nil {
+	var body proofBody
+	_ = c.ShouldBindJSON(&body) // empty for most
+	if _, err := h.ops.DeleteUser.Do(c.Request.Context(), restCaller(c), &operations.DeleteUserRequest{UserID: c.Param("id"), Proof: body.proof()}); err != nil {
 		writeError(c, err)
 		return
 	}

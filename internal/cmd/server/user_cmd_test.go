@@ -35,9 +35,11 @@ func TestMakeAdminAndSetPassword(t *testing.T) {
 	}
 	var out bytes.Buffer
 	for want, err := range map[string]error{
-		"password already": makeAdmin(ctx, db, "lee", file("long enough"), &out),
-		"at least 8":       makeAdmin(ctx, db, "ann", file("short"), &out),
-		"no user":          setPassword(ctx, db, "ann", file("long enough"), &out),
+		"password already":          makeAdmin(ctx, db, "lee", file("long enough"), &out),
+		"control characters":        makeAdmin(ctx, db, "ann\nlee", file("long enough"), &out),
+		"name of the server itself": makeAdmin(ctx, db, "system", file("long enough"), &out),
+		"at least 8":                makeAdmin(ctx, db, "ann", file("short"), &out),
+		"no user":                   setPassword(ctx, db, "ann", file("long enough"), &out),
 	} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)

@@ -15,8 +15,8 @@ import (
 )
 
 // The caller's own second factor. All of it takes a browser session
-// (authz.ManageSecondFactor), and changing it a current code, so that a
-// stolen session is not enough. See docs/design/second-factor.md.
+// (authz.ManageSecondFactor), and changing it the password and a current code,
+// so that a stolen session is not enough. See docs/design/second-factor.md.
 
 // SecondFactorStatus is the caller's second factor.
 type SecondFactorStatus struct {
@@ -48,20 +48,16 @@ type SetSecondFactorRequest struct {
 	Secret string
 	// Code is the first one of the new app.
 	Code string
-	// Password is needed for the first app, CurrentCode, of the old app or a
-	// recovery code, for another one.
-	Password    string
-	CurrentCode string
+	// Proof has a code, of the old app or a recovery code, for another app.
+	Proof Proof
 }
 
 func (*SetSecondFactorRequest) scope() Scope { return Scope{} }
 
-// SecondFactorCodeRequest is confirmed by a code of the app or a recovery code.
-type SecondFactorCodeRequest struct {
-	Code string
-}
+// ChangeSecondFactorRequest changes the one that the caller has.
+type ChangeSecondFactorRequest struct{ Proof }
 
-func (*SecondFactorCodeRequest) scope() Scope { return Scope{} }
+func (*ChangeSecondFactorRequest) scope() Scope { return Scope{} }
 
 // RecoveryCodes are just made; they leave the server only here.
 type RecoveryCodes struct {
@@ -183,9 +179,9 @@ func (s *Service) setSecondFactor(ctx context.Context, c *Call, req *SetSecondFa
 	set := func(t *storage.SecondFactorTx) error { return t.Set(req.Secret, step, hashes, time.Now()) }
 	if old != nil {
 		c.setAction("user.second_factor_changed")
-		_, err = s.useCode(ctx, u.ID, req.CurrentCode, apierror.CodeForbidden, set)
+		err = s.changeOwnFactor(ctx, c, req.Proof, set)
 	} else {
-		err = s.firstSecondFactor(ctx, c, u, req.Password, set)
+		err = s.firstSecondFactor(ctx, c, u.ID, req.Proof, set)
 	}
 	if err != nil {
 		return nil, err
@@ -217,13 +213,11 @@ func firstCode(secretText, code string, now time.Time) (int64, error) {
 }
 
 // firstSecondFactor stores one for a user who has none, for their password.
-func (s *Service) firstSecondFactor(ctx context.Context, c *Call, u *user.User, password string, set func(*storage.SecondFactorTx) error) error {
-	end, err := s.checkOwnPassword(ctx, c, u, password)
-	if err != nil {
+func (s *Service) firstSecondFactor(ctx context.Context, c *Call, userID string, p Proof, set func(*storage.SecondFactorTx) error) error {
+	if err := s.confirmPassword(ctx, c, p.AccountPassword); err != nil {
 		return err
 	}
-	end(LoginSucceeded)
-	err = s.db.SecondFactors().Change(ctx, u.ID, func(t *storage.SecondFactorTx) error {
+	err := s.db.SecondFactors().Change(ctx, userID, func(t *storage.SecondFactorTx) error {
 		if t.Current != nil { // set up in another tab since
 			return Errorf(apierror.CodeConflict, "there is a second factor already")
 		}
@@ -245,13 +239,12 @@ func (s *Service) secondFactorChanged(ctx context.Context, c *Call, userID, reas
 	return err
 }
 
-func (s *Service) newRecoveryCodes(ctx context.Context, c *Call, req *SecondFactorCodeRequest) (*RecoveryCodes, error) {
-	u, err := s.self(ctx, c)
-	if err != nil {
+func (s *Service) newRecoveryCodes(ctx context.Context, c *Call, req *ChangeSecondFactorRequest) (*RecoveryCodes, error) {
+	if _, err := s.self(ctx, c); err != nil {
 		return nil, err
 	}
 	codes, hashes := secondfactor.NewRecoveryCodes()
-	_, err = s.useCode(ctx, u.ID, req.Code, apierror.CodeForbidden, func(t *storage.SecondFactorTx) error {
+	err := s.changeOwnFactor(ctx, c, req.Proof, func(t *storage.SecondFactorTx) error {
 		return t.SetRecoveryCodes(hashes)
 	})
 	if err != nil {
@@ -260,7 +253,7 @@ func (s *Service) newRecoveryCodes(ctx context.Context, c *Call, req *SecondFact
 	return &RecoveryCodes{Codes: codes}, nil
 }
 
-func (s *Service) turnOffSecondFactor(ctx context.Context, c *Call, req *SecondFactorCodeRequest) (*Done, error) {
+func (s *Service) turnOffSecondFactor(ctx context.Context, c *Call, req *ChangeSecondFactorRequest) (*Done, error) {
 	u, err := s.self(ctx, c)
 	if err != nil {
 		return nil, err
@@ -272,7 +265,7 @@ func (s *Service) turnOffSecondFactor(ctx context.Context, c *Call, req *SecondF
 	if required {
 		return nil, Errorf(apierror.CodeConflict, "this server requires a second factor: you can change the phone, but not turn it off")
 	}
-	if _, err := s.useCode(ctx, u.ID, req.Code, apierror.CodeForbidden, (*storage.SecondFactorTx).Remove); err != nil {
+	if err := s.changeOwnFactor(ctx, c, req.Proof, (*storage.SecondFactorTx).Remove); err != nil {
 		return nil, err
 	}
 	s.userChanged(u.ID)

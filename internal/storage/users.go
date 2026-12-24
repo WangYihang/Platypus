@@ -164,22 +164,31 @@ func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, ch
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if err := check.ofUser(ctx, tx, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ofUser is of for the role that the user has.
+func (check RoleCheck) ofUser(ctx context.Context, tx *sql.Tx, id string) error {
 	var role string
-	err = tx.QueryRowContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ? RETURNING role`, hash, id).Scan(&role)
+	err := tx.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, id).Scan(&role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if err := check.of(ctx, tx, role); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return check.of(ctx, tx, role)
 }
 
 // UpdateRole gives the user another role on the server, unless that
-// demotes the last global admin (ErrLastGlobalAdmin).
+// demotes the last global admin (ErrLastGlobalAdmin). check sees the role that
+// the user had and the new one.
 func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, check RoleCheck) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -190,6 +199,9 @@ func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, ch
 		if err := keepGlobalAdmin(ctx, tx, id); err != nil {
 			return err
 		}
+	}
+	if err := check.ofUser(ctx, tx, id); err != nil {
+		return err
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = ?`, string(role), id)
 	if err != nil {
@@ -223,9 +235,10 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 
 // DeleteKeepAdmins deletes the user, or returns ErrLastGlobalAdmin for the
 // server's last global admin, and ErrLastProjectAdmin when some project would
-// have nobody left with adminPerm: the memberships go with the user. Check and delete are one write transaction, so that no other
+// have nobody left with adminPerm: the memberships go with the user. check may
+// refuse the role of the user. All is one write transaction, so that no other
 // change comes between. ErrNotFound when there is no such user.
-func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string) error {
+func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, check RoleCheck) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -251,6 +264,9 @@ func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string) e
 	}
 	if orphaned > 0 {
 		return ErrLastProjectAdmin
+	}
+	if err := check.ofUser(ctx, tx, id); err != nil {
+		return err
 	}
 
 	res, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)

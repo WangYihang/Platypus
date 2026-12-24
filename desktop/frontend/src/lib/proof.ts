@@ -1,5 +1,5 @@
-// What makes or takes over an administrator, and a backup of the server, take
-// the password of the account again. The server says when: see
+// A change to an administrator or to one's own second factor, and a backup of
+// the server, take the password of the account again. The server says when: see
 // docs/design/second-factor.md, "Asking for the code again".
 
 import { t } from "@/i18n";

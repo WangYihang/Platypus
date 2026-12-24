@@ -16,13 +16,14 @@ role's permissions under *Admin → Access control*.
   password of a user or a user needs every permission of the roles
   involved, in each project concerned. Only a global admin makes or
   changes a global admin.
-- **Making or taking over an administrator** takes a browser session, the
+- **A change to who is an administrator, or to the account of one,** takes a browser session, the
   password of your account again and, if you have a [second
   factor](hardening.md#a-second-factor), a code. An administrator is a user
   whose own role is `admin` or has an `admin:` permission. This is about
-  giving somebody such a role, setting the password of an administrator,
-  removing their second factor, and adding an `admin:` permission to a role
-  that somebody on the server has. A script can use a
+  giving somebody such a role or taking it away, setting the password of an
+  administrator, removing their second factor, deleting them, and adding an
+  `admin:` permission to a role that somebody on the server has, or taking one
+  out. For the first and for the password, a script can use a
   [command on the server](hardening.md#administrators-from-a-script).
 - **The last admin stays.** The last global admin cannot be deleted or get
   another role. A project keeps at least one member with
@@ -31,7 +32,7 @@ role's permissions under *Admin → Access control*.
 - A **personal access token** can do only what its scopes list, and
   only where its owner's role allows it. It never changes its owner's
   account (password, sessions, tokens, role), a second factor, or who must
-  have one, and it makes no administrator. That needs a browser session (403, `session_required`). It can
+  have one, and it changes no administrator. That needs a browser session (403, `session_required`). It can
   only end itself.
 - **Backing up the server** [in the web UI](backup.md#in-the-web-ui) is no
   permission that a role can get: it takes a global admin with a browser

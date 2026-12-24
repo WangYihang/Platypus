@@ -729,7 +729,7 @@
                 "operationId": "set_second_factor",
                 "parameters": [
                     {
-                        "description": "The secret, a code of the new app, and the password or a current code",
+                        "description": "The secret, a code of the new app, the password and, for another app, a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
@@ -752,7 +752,7 @@
                         }
                     },
                     "403": {
-                        "description": "the password or the current code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -843,12 +843,12 @@
                 "operationId": "new_recovery_codes",
                 "parameters": [
                     {
-                        "description": "A current code",
+                        "description": "The password of the account and a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                            "$ref": "#/definitions/internal_api.proofBody"
                         }
                     }
                 ],
@@ -866,7 +866,7 @@
                         }
                     },
                     "403": {
-                        "description": "the code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -907,12 +907,12 @@
                 "operationId": "turn_off_second_factor",
                 "parameters": [
                     {
-                        "description": "A current code",
+                        "description": "The password of the account and a current code",
                         "name": "body",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "$ref": "#/definitions/internal_api.secondFactorCodeRequest"
+                            "$ref": "#/definitions/internal_api.proofBody"
                         }
                     }
                 ],
@@ -927,7 +927,7 @@
                         }
                     },
                     "403": {
-                        "description": "the code is wrong, or called with a token",
+                        "description": "confirmation_required, or called with a token",
                         "schema": {
                             "$ref": "#/definitions/internal_api.secondFactorJSON"
                         }
@@ -1810,7 +1810,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles. To add an admin permission to a role that somebody has on the\nserver, sign in and send {\"document\": the document, \"account_password\": …, \"code\": …}.",
+                "description": "The body is a document of kind role (/api/v1/access/schema.json) with the slug\nof this role. A built-in role keeps its name and where it can be given. Needs\nadmin:roles. To add an admin permission to a role that somebody has on the\nserver, or take one out, sign in and send {\"document\": the document, \"account_password\": …, \"code\": …}.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1939,7 +1939,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. To add an admin permission to a role that\nsomebody has on the server, it takes a signed-in session, with account_password\n(and code). Needs admin:roles.",
+                "description": "permissions, if given, replaces all of them. A built-in role keeps its\nname and where it can be given. To add an admin permission to a role that\nsomebody has on the server, or take one out, it takes a signed-in session, with account_password\n(and code). Needs admin:roles.",
                 "consumes": [
                     "application/json"
                 ],
@@ -24274,7 +24274,10 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner.",
+                "description": "The caller must hold every permission of the roles the user has. Needs\nadmin:users. A personal access token cannot delete its owner. For an administrator\nit takes a signed-in session, with account_password (and code).",
+                "consumes": [
+                    "application/json"
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -24290,6 +24293,14 @@
                         "name": "id",
                         "in": "path",
                         "required": true
+                    },
+                    {
+                        "description": "For an administrator",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.proofBody"
+                        }
                     }
                 ],
                 "responses": {
@@ -24297,7 +24308,7 @@
                         "description": "No Content"
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -24322,7 +24333,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make an\nadministrator, or reset the password of one, it takes a signed-in session, with\naccount_password (and code).",
+                "description": "A new password signs the user out everywhere and revokes their tokens. The\ncaller must hold every permission of the roles involved. Needs\nadmin:users. A personal access token cannot change its owner. To make somebody\nan administrator, or change the role or password of one, it takes a signed-in\nsession, with account_password (and code).",
                 "consumes": [
                     "application/json"
                 ],
@@ -43968,18 +43979,6 @@
                 }
             }
         },
-        "internal_api.secondFactorCodeRequest": {
-            "type": "object",
-            "required": [
-                "code"
-            ],
-            "properties": {
-                "code": {
-                    "description": "Code of the app, or a recovery code.",
-                    "type": "string"
-                }
-            }
-        },
         "internal_api.secondFactorJSON": {
             "type": "object",
             "required": [
@@ -44154,16 +44153,16 @@
                 "secret"
             ],
             "properties": {
+                "account_password": {
+                    "description": "AccountPassword is that of the caller.",
+                    "type": "string"
+                },
                 "code": {
                     "description": "Code is what the new app shows.",
                     "type": "string"
                 },
                 "current_code": {
                     "description": "CurrentCode, of the old app or a recovery code, is needed for another app.",
-                    "type": "string"
-                },
-                "password": {
-                    "description": "Password is needed for the first app.",
                     "type": "string"
                 },
                 "secret": {

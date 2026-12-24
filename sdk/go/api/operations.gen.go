@@ -605,9 +605,10 @@ func (c *Client) DeleteRole(ctx context.Context, slug string) error {
 
 // DeleteUser: Delete a user
 // The caller must hold every permission of the roles the user has. Needs
-// admin:users. A personal access token cannot delete its owner.
-func (c *Client) DeleteUser(ctx context.Context, id string) error {
-	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id)})
+// admin:users. A personal access token cannot delete its owner. For an administrator
+// it takes a signed-in session, with account_password (and code).
+func (c *Client) DeleteUser(ctx context.Context, id string, body *ProofBody) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }
 
 // DiffFileChangeQuery is what DiffFileChange can be asked for.
@@ -3361,7 +3362,7 @@ func (c *Client) NewPATSecret(ctx context.Context, tid string, body *NewSecretRe
 // NewRecoveryCodes: Make new recovery codes
 // The old ones stop working. Answers the new ones, only once. Needs a browser
 // session, not a token.
-func (c *Client) NewRecoveryCodes(ctx context.Context, body *SecondFactorCodeRequest) (*RecoveryCodes, error) {
+func (c *Client) NewRecoveryCodes(ctx context.Context, body *ProofBody) (*RecoveryCodes, error) {
 	return call[RecoveryCodes](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/recovery-codes", body: body})
 }
 
@@ -3670,7 +3671,7 @@ type ReplaceRoleBody map[string]any
 // The body is a document of kind role (/api/v1/access/schema.json) with the slug
 // of this role. A built-in role keeps its name and where it can be given. Needs
 // admin:roles. To add an admin permission to a role that somebody has on the
-// server, sign in and send {"document": the document, "account_password": …, "code": …}.
+// server, or take one out, sign in and send {"document": the document, "account_password": …, "code": …}.
 func (c *Client) ReplaceRole(ctx context.Context, slug string, q *ReplaceRoleQuery, body *ReplaceRoleBody) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PUT", path: "/api/v1/admin/roles/" + url.PathEscape(slug), query: query(q), header: header(q), body: body})
 }
@@ -4078,7 +4079,7 @@ func (c *Client) TrustPluginPublisher(ctx context.Context, keyID string, body *T
 
 // TurnOffSecondFactor: Turn your second factor off
 // Refused while the server requires one. Needs a browser session, not a token.
-func (c *Client) TurnOffSecondFactor(ctx context.Context, body *SecondFactorCodeRequest) error {
+func (c *Client) TurnOffSecondFactor(ctx context.Context, body *ProofBody) error {
 	return c.none(ctx, request{method: "POST", path: "/api/v1/account/second-factor/remove", body: body})
 }
 
@@ -4183,7 +4184,7 @@ func (c *Client) UpdateRecording(ctx context.Context, pid string, id string, bod
 // UpdateRole: Change a role
 // permissions, if given, replaces all of them. A built-in role keeps its
 // name and where it can be given. To add an admin permission to a role that
-// somebody has on the server, it takes a signed-in session, with account_password
+// somebody has on the server, or take one out, it takes a signed-in session, with account_password
 // (and code). Needs admin:roles.
 func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRequest) (*RoleDetail, error) {
 	return call[RoleDetail](ctx, c, request{method: "PATCH", path: "/api/v1/admin/roles/" + url.PathEscape(slug), body: body})
@@ -4192,9 +4193,9 @@ func (c *Client) UpdateRole(ctx context.Context, slug string, body *UpdateRoleRe
 // UpdateUser: Change the role or password of a user
 // A new password signs the user out everywhere and revokes their tokens. The
 // caller must hold every permission of the roles involved. Needs
-// admin:users. A personal access token cannot change its owner. To make an
-// administrator, or reset the password of one, it takes a signed-in session, with
-// account_password (and code).
+// admin:users. A personal access token cannot change its owner. To make somebody
+// an administrator, or change the role or password of one, it takes a signed-in
+// session, with account_password (and code).
 func (c *Client) UpdateUser(ctx context.Context, id string, body *UpdateUserRequest) (*UserBody, error) {
 	return call[UserBody](ctx, c, request{method: "PATCH", path: "/api/v1/users/" + url.PathEscape(id), body: body})
 }

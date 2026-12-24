@@ -57,8 +57,8 @@ authenticator app. Each user turns it on under **Account → Sign-in**.
 - **Access tokens are not affected**, also where it is required. Look through
   them when you turn it on: a token still works without a code. But it cannot
   remove anybody's second factor or change who must have one.
-- **Making administrators and backing up the server** take the password of your
-  account and a code again, also when you are signed in. So somebody who finds
+- **Changing administrators, changing your own second factor and backing up the
+  server** take the password of your account and a code again, also when you are signed in. So somebody who finds
   your browser open, or steals a session, cannot stay as an administrator.
   See [permissions](permissions.md).
 - **The clocks** of the server and the phones must agree to about 30 seconds.
@@ -70,9 +70,8 @@ does it protect a browser that is signed in already from anything else.
 
 ### Administrators from a script
 
-No access token can make an administrator, set the password of one or give an
-`admin:` permission to a role that somebody on the server has. A script does it on
-the server, with the configuration and the account of the server, for example
+No access token can [change an administrator](permissions.md). A script makes one,
+or sets the password, on the server, with the configuration and the account of the server, for example
 after `docker compose exec platypus-server`:
 
 ```sh
@@ -86,6 +85,8 @@ platypus-server user set-password alice --password-file /run/secrets/alice
 - Both are in the activity log as `system:command-line`. The server can keep
   running; it notices within 30 seconds. With `--password-file /dev/stdin` the password
   need not be in a file.
+- To take the role away from somebody, or to delete an administrator, sign in and
+  use **Admin → Users**.
 
 ## TLS
 

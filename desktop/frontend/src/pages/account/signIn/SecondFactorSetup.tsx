@@ -15,7 +15,7 @@ import { useT } from "@/i18n";
 import AddToApp from "./AddToApp";
 
 interface Props {
-    /** Another app takes a code of the old one; the first the password. */
+    /** Another app takes a code of the old one as well as the password. */
     change?: boolean;
     /** The password, when it was typed just now to sign in. */
     typedPassword?: string;
@@ -24,12 +24,13 @@ interface Props {
     otherAction: ReactNode;
 }
 
-type Problem = { at: "proof" | "code"; text: string } | { at: "form"; error: unknown };
+type Place = "password" | "currentCode" | "code";
+type Problem = { at: Place; text: string } | { at: "form"; error: unknown };
 
 // Which field an error belongs to.
 function problemOf(e: unknown, wrongPassword: string): Problem {
-    if (codeRefused(e)) return { at: e.body.reason === "new_code_wrong" ? "code" : "proof", text: codeRefusedText(e) };
-    if (statusOf(e) === 403) return { at: "proof", text: wrongPassword };
+    if (codeRefused(e)) return { at: e.body.reason === "new_code_wrong" ? "code" : "currentCode", text: codeRefusedText(e) };
+    if (statusOf(e) === 403) return { at: "password", text: wrongPassword };
     return { at: "form", error: e };
 }
 
@@ -46,8 +47,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<Problem>();
 
-    const proof = change ? currentCode : password;
-    const errorAt = (at: "proof" | "code") => (problem?.at === at ? problem.text : undefined);
+    const errorAt = (at: Place) => (problem?.at === at ? problem.text : undefined);
 
     async function submit(e: FormEvent) {
         e.preventDefault();
@@ -56,11 +56,11 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
         setProblem(undefined);
         try {
             const secret = made.data.secret;
-            onDone(await setSecondFactor(change ? { secret, code, current_code: currentCode } : { secret, code, password }));
+            onDone(await setSecondFactor({ secret, code, account_password: password, ...(change && { current_code: currentCode }) }));
         } catch (err) {
             const found = problemOf(err, t("common:errors.wrongCurrentPassword"));
             setProblem(found);
-            if (found.at === "proof") setAskPassword(true);
+            if (found.at === "password") setAskPassword(true);
         } finally {
             setBusy(false);
         }
@@ -72,16 +72,8 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
     return (
         <form onSubmit={(e) => void submit(e)} className="grid gap-6">
             <Step n={1}>
-                {change ? (
-                    <CodeField
-                        label={t("account:secondFactor.setup.currentCode")}
-                        hint={t("account:secondFactor.orRecoveryCode")}
-                        value={currentCode}
-                        onChange={setCurrentCode}
-                        error={errorAt("proof")}
-                    />
-                ) : askPassword ? (
-                    <Field label={t("account:secondFactor.setup.password")} error={errorAt("proof")}>
+                {askPassword ? (
+                    <Field label={t("account:secondFactor.setup.password")} error={errorAt("password")}>
                         <Input
                             type="password"
                             autoFocus
@@ -89,7 +81,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
                             className="max-w-72"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            aria-invalid={!!errorAt("proof")}
+                            aria-invalid={!!errorAt("password")}
                         />
                     </Field>
                 ) : (
@@ -97,6 +89,16 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
                         <Heading>{t("account:secondFactor.setup.passwordDone")}</Heading>
                         <p className="text-sm text-text-secondary">{t("account:secondFactor.setup.passwordDoneNote")}</p>
                     </>
+                )}
+                {change && (
+                    <CodeField
+                        autoFocus={false}
+                        label={t("account:secondFactor.setup.currentCode")}
+                        hint={t("account:secondFactor.orRecoveryCode")}
+                        value={currentCode}
+                        onChange={setCurrentCode}
+                        error={errorAt("currentCode")}
+                    />
                 )}
             </Step>
             <Step n={2}>
@@ -107,7 +109,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
             <Step n={3}>
                 <CodeField
                     digits
-                    autoFocus={!askPassword && !change}
+                    autoFocus={!askPassword}
                     label={t("account:secondFactor.setup.firstCode")}
                     value={code}
                     onChange={setCode}
@@ -115,7 +117,7 @@ export default function SecondFactorSetup({ change = false, typedPassword, onDon
                 />
                 <InlineError error={problem?.at === "form" && problem.error} />
                 <div className="flex flex-wrap gap-2">
-                    <Button type="submit" loading={busy} disabled={!proof || !code}>
+                    <Button type="submit" loading={busy} disabled={!password || !code || (change && !currentCode)}>
                         {t(change ? "account:secondFactor.setup.change" : "account:secondFactor.setup.turnOn")}
                     </Button>
                     {otherAction}
