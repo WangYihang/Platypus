@@ -1,34 +1,13 @@
 import type { Host } from "./api";
 import { t } from "@/i18n";
+import osNames from "./osNames.json";
 
 /** What an agent reports about its operating system. */
 export type HostOs = Pick<Host, "os" | "platform" | "platform_version">;
 
-// Names that are not the reported one with a capital first letter.
-const OS_NAMES: Record<string, string> = {
-    darwin: "macOS",
-    openeuler: "openEuler",
-    anolis: "Anolis OS", // i18n-ignore: a name
-    opencloudos: "OpenCloudOS",
-    openkylin: "openKylin",
-    almalinux: "AlmaLinux",
-    amazon: "Amazon Linux", // i18n-ignore: a name
-    centos: "CentOS",
-    freebsd: "FreeBSD",
-    linuxmint: "Linux Mint", // i18n-ignore: a name
-    netbsd: "NetBSD",
-    nixos: "NixOS",
-    openbsd: "OpenBSD",
-    opensuse: "openSUSE",
-    "opensuse-leap": "openSUSE Leap", // i18n-ignore: a name
-    "opensuse-tumbleweed": "openSUSE Tumbleweed", // i18n-ignore: a name
-    oracle: "Oracle Linux", // i18n-ignore: a name
-    redhat: "Red Hat Enterprise Linux", // i18n-ignore: a name
-    rhel: "Red Hat Enterprise Linux", // i18n-ignore: a name
-    rocky: "Rocky Linux", // i18n-ignore: a name
-    sles: "SLES",
-    uos: "UOS",
-};
+// Names that are not the reported one with a capital first letter. The
+// server has a copy for its notifications.
+const OS_NAMES: Record<string, string> = osNames;
 
 /** Whether a plugin for these systems runs on os. A host that has not said
  *  what it runs may be any, and no systems are all of them. */

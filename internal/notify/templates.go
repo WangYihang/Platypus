@@ -286,11 +286,11 @@ func samplePresenceData(online bool) HostPresenceTemplateData {
 		ProjectID:             "default",
 		ProjectName:           "Default",
 		ProjectSlug:           "default",
-		System:                "ubuntu 24.04 / amd64",
-		SystemText:            "🐧 ubuntu 24.04 · x86_64",
+		System:                "Ubuntu 24.04 / amd64",
+		SystemText:            "🐧 Ubuntu 24.04 · x86_64",
 		OS:                    "linux",
 		OSEmoji:               "🐧",
-		OSText:                "🐧 ubuntu 24.04",
+		OSText:                "🐧 Ubuntu 24.04",
 		Arch:                  "amd64",
 		ArchText:              "x86_64",
 		Platform:              "ubuntu",
@@ -380,10 +380,7 @@ func hostPresenceProject(h storage.HostPresence) string {
 }
 
 func hostPresenceSystem(h storage.HostPresence) string {
-	base := h.Platform
-	if base == "" {
-		base = h.OS
-	}
+	base := osName(h)
 	if h.PlatformVersion != "" {
 		base = strings.TrimSpace(base + " " + h.PlatformVersion)
 	}
@@ -474,7 +471,7 @@ func osEmoji(osName, platform string) string {
 }
 
 func formatOSText(h storage.HostPresence) string {
-	name := nonEmpty(h.Platform, h.OS)
+	name := osName(h)
 	if name == "" {
 		return ""
 	}
