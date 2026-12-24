@@ -42,6 +42,7 @@ func CreateRESTfulAPIServer() *gin.Engine {
 		ExposeHeaders: []string{"Content-Disposition", "Content-Length", "ETag", "Retry-After", "X-Transfer-Id"},
 		MaxAge:        12 * time.Hour,
 	}))
+	engine.Use(cleanUserAgent)
 	engine.Use(refuseBadText())
 	engine.Use(limitBodies(defaultBodyTimeout))
 

@@ -31,3 +31,12 @@ func refuseBadText() gin.HandlerFunc {
 }
 
 func goodText(s string) bool { return utf8.ValidString(s) && !strings.ContainsRune(s, 0) }
+
+// cleanUserAgent keeps a User-Agent that is not UTF-8 storable: it is the one
+// header that is stored, with a session and in the activity log. It is no
+// reason to refuse a request.
+func cleanUserAgent(c *gin.Context) {
+	if ua := c.Request.UserAgent(); !utf8.ValidString(ua) {
+		c.Request.Header.Set("User-Agent", strings.ToValidUTF8(ua, "\uFFFD"))
+	}
+}
