@@ -88,8 +88,8 @@ func TestRefusedSetupsAreLimited(t *testing.T) {
 	if w := s.do(http.MethodPost, "/api/v1/auth/bootstrap", "", strings.Replace(guess, "guessed", secret, 1)); w.Code != http.StatusOK {
 		t.Errorf("with the secret: %d %s", w.Code, w.Body)
 	}
-	if stored := s.activities(t); strings.Count(stored, " denied ") != 1 {
-		t.Errorf("want one refusal in\n%s", stored)
+	if stored := s.activities(t); strings.Count(stored, " denied ") != 3 {
+		t.Errorf("want one refusal of each kind in\n%s", stored)
 	}
 }
 

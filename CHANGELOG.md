@@ -37,6 +37,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `updates.notice` or `--release-url off` switches it off. See
   [hearing of new versions](docs/upgrading.md#hearing-of-new-versions).
 
+### Fixed
+
+- (server) Refused sign-ins no longer fill the activity log. The same goes for refused
+  first setups and install links, and for long names in the log of the server.
+
 ## v2.0.0-rc.3 (2026-12-24)
 
 ### Added
