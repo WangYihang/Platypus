@@ -1,7 +1,7 @@
 {
   "website/src/i18n/landing.zh.yaml": "cc39e933744cc4a8",
   "website/src/i18n/features.zh.yaml": "6f155d462bcbb311",
-  "website/src/i18n/download.zh.yaml": "5ffe0e8ba6d3bfff",
+  "website/src/i18n/download.zh.yaml": "f900537e8ebd2686",
   "website/src/i18n/quickstart.zh.yaml": "37c783affddd1a52",
   "website/src/i18n/try.zh.yaml": "a276ce0108e0f142",
   "website/src/i18n/sponsor.zh.yaml": "17e24b75d34c173d",
@@ -147,6 +147,10 @@
     "hash": "84516e3e86d78963",
     "date": "2026-12-24"
   },
+  "docs/zh/command-line.md": {
+    "hash": "aba87aa6ac12bee2",
+    "date": "2026-12-24"
+  },
   "docs/zh/configuration.md": {
     "hash": "47a057cb1b425b48",
     "date": "2026-12-23"
@@ -244,8 +248,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/port-forwarding.md": {
-    "hash": "63c572f8842c81d9",
-    "date": "2026-12-23"
+    "hash": "11263387e90c4163",
+    "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
     "hash": "67eaad34456e7480",

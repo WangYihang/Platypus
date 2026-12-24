@@ -50,6 +50,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   ends with its exit code (#629).
 - (cli) **`platypus-cli cp`** copies files and directories to a host, and from
   hosts to your computer. It replaces a file only with `--force` (#629).
+- (cli) `install.sh --cli` installs `platypus-cli` on Linux and macOS, and there
+  is a [guide](docs/command-line.md) (#627).
 
 ### Changed
 

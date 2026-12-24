@@ -21,7 +21,7 @@ programs:
     p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'
   cli:
     h: Command line tool
-    p: 'platypus-cli creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0-rc.1 it also does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host.'
+    p: 'platypus-cli is for your own computer. It does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host. It also creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0 it <a href="/docs/command-line/">runs commands, copies files and opens terminals</a>, too.'
 cpus:
   amd64: Intel or AMD, 64-bit
   arm64: ARM, 64-bit

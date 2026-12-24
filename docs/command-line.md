@@ -1,0 +1,217 @@
+# Command line
+
+`platypus-cli` works with your hosts from your own computer, and in scripts:
+run commands, copy files, open a terminal, read alerts, forward ports. It talks
+to the server only, and may do what your account may do.
+
+[中文](zh/command-line.md)
+
+- [Install](#install)
+- [Sign in](#sign-in)
+- [What it can do](#what-it-can-do)
+- [Run a command](#run-a-command)
+- [Copy files](#copy-files)
+- [Open a terminal](#open-a-terminal)
+- [In scripts](#in-scripts)
+- [Several servers and projects](#several-servers-and-projects)
+- [Complete with the Tab key](#complete-with-the-tab-key)
+
+## Install
+
+On Linux and macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh -s -- --cli
+```
+
+On Windows, take `platypus-cli_windows_amd64.exe` or `platypus-cli_windows_arm64.exe`
+from the [releases](https://github.com/WangYihang/Platypus/releases), rename it
+to `platypus-cli.exe` and put it into a folder of your `Path`.
+
+Use the version of your server.
+
+## Sign in
+
+```console
+$ platypus-cli login https://platypus.example.com
+Opening https://platypus.example.com/account/cli?…
+Code from the web UI: …
+```
+
+The page in your browser shows what `platypus-cli` may do. Press **Get a code**
+and paste it into the terminal. It works once, for a minute. This works over SSH
+too: open the address in the browser of any computer.
+
+The sign-in lasts 90 days. It is an access token, so you see it in the web UI
+under *Account → Tokens*, and can revoke it there. `platypus-cli logout` revokes
+it as well.
+
+The token is kept in the key store of your system: Keychain, Windows Credential
+Manager, or on Linux the Secret Service (GNOME Keyring, KWallet). Where there is
+none, as on a server without a desktop, it goes to a file that only you can read,
+and `login` says where that is.
+
+**If the server has a certificate of its own**, download its CA certificate in
+the web UI under *Account → AI agents*, and sign in with
+`--ca platypus-ca.pem`. Nothing turns the check off: whoever is in between
+could then read the token.
+
+## What it can do
+
+| Command | |
+|---|---|
+| `login`, `logout`, `status` | Sign in and out; where you are signed in |
+| `project list`, `project use NAME` | Your projects; choose the one to work with |
+| `host list`, `host show HOST` | Hosts, by `--tag`, `--status` or a text with `-q` |
+| `exec` | [Run a command](#run-a-command) on one host or many |
+| `cp` | [Copy files](#copy-files) |
+| `terminal HOST` | [Open a terminal](#open-a-terminal) |
+| `task list`, `show`, `follow`, `cancel`, `retry` | What runs on many hosts |
+| `alert list`, `show`, `ack` | [Alerts](alerts.md) |
+| `problem list` | What is broken on hosts now |
+| `forward` | [Forward ports](port-forwarding.md) |
+| `plugin` | [Make your own plugins](plugins/AUTHORS.md) |
+
+`HOST` is the name of a host or its ID. If two hosts have the same name, the
+command says so and lists both IDs. `platypus-cli COMMAND --help` explains every
+option.
+
+## Run a command
+
+The command comes after two dashes:
+
+```console
+$ platypus-cli exec web-1 -- uname -r
+6.12.41
+$ platypus-cli exec --tag role=web -- systemctl is-active nginx
+Run on 2 hosts: systemctl is-active nginx? [y/N] y
+web-1 | active
+web-2 | offline, nothing was sent
+1 succeeded, 1 offline. To try the others again: platypus-cli task retry 5aae2c54-…
+```
+
+- **On one host** that you name, the output and the exit code are those of the
+  command. 125 means that it could not be run.
+- **On many**, name them, or use `--tag KEY=VALUE` or `--all`. With a tag or
+  `--all` it asks first; `--yes` answers. An empty value, such as `--tag role=`
+  from a variable that is not set, is an error and not every host. Hosts that
+  still wait for approval are left out.
+- **Pipes and variables of the host** need its shell:
+  `platypus-cli exec web-1 --shell -- 'df -h | tail -1'`.
+- `--detach` does not wait. `platypus-cli task follow ID` shows the results later.
+- **Ctrl+C only stops waiting.** A command that runs goes on, on the host.
+
+A command is stopped after 5 minutes. **Its output is text**, and at most 16 KiB
+from each of several hosts. Do not use `exec … cat` for a file that is no text,
+as its bytes would change: use `cp`.
+
+## Copy files
+
+`HOST:/path` is on a host, and everything else on your computer:
+
+```bash
+platypus-cli cp nginx.conf web-1:/etc/nginx/nginx.conf
+platypus-cli cp -r ./site web-1:/var/www/site
+platypus-cli cp web-1:/var/log/syslog web-2:/var/log/dmesg ./logs
+```
+
+- If the target is a directory, the copy goes into it. `-r ./site/.` copies only
+  what is in `site`.
+- **A file that is there already stays**, unless you add `--force`. In a
+  directory the others are copied, and the exit code is 1.
+- A file goes on after a broken connection, and appears under its name once it is
+  complete. A directory from a host comes in one piece: if it breaks, run the
+  command again.
+- The copy of a program can be run, too. Other permissions, owners and times are
+  not copied.
+- To a host, a link to a file is copied as that file, and a link to a directory
+  is left out. From a host, links that lead out of the directory are left out.
+- `cp` does not copy from host to host.
+
+A file name with a colon needs a slash in front, such as `./a:b`.
+
+## Open a terminal
+
+`platypus-cli terminal web-1` opens the usual shell of the host;
+`--shell /usr/bin/fish` chooses another. It ends with the shell and has its exit
+code. The server records it like a [terminal in the web UI](terminal.md), if that
+is turned on.
+
+`sz` and `rz` do not work in it: use `cp`.
+
+## In scripts
+
+With an [access token](api.md) nothing needs a sign-in:
+
+```bash
+export PLATYPUS_SERVER=https://platypus.example.com
+export PLATYPUS_TOKEN=pat_…
+export PLATYPUS_PROJECT=shop   # not needed if there is only one
+export PLATYPUS_CA=platypus-ca.pem   # only for a certificate of its own
+
+platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").title'
+```
+
+**`--json`** writes the objects of [the API](api.md), so
+[what stays stable](api.md#what-stays-stable) holds for them; a list is one
+array. Without it, the output is made to be read and may change. Only the result
+goes to the standard output. Questions, progress and errors go to the standard
+error, with `--json` as `{"error": "…", "code": "…"}`.
+
+`exec --json` is an array with one object for each host:
+
+```json
+[
+  {
+    "host": "web-1",
+    "host_id": "198886b7-a4bf-4fdb-9f31-9cb77ec2e302",
+    "state": "succeeded",
+    "exit_code": 0,
+    "stdout": "6.12.41\n",
+    "stderr": ""
+  }
+]
+```
+
+| Exit code | |
+|---|---|
+| 0 | Done |
+| 1 | It failed |
+| 2 | The command is written wrong |
+| 3 | Refused: you are not signed in, or may not do this. Trying again does not help |
+| 4 | It does not exist |
+| 5 | Not on every host: one failed or was offline |
+| 6 | The server was not reached, or its certificate is not trusted |
+| 130 | You pressed Ctrl+C |
+
+`exec` on one host that you name, and `terminal`, end with the code of the
+command or the shell instead, which may be 3 as well. With `--json`, only an error
+of Platypus itself writes a `code` to the standard error.
+
+Nothing asks a question where there is no terminal to answer in: it is an error
+then, and says which option answers.
+
+## Several servers and projects
+
+Each sign-in is a profile, with the name of the server or the one of
+`login --profile NAME`. `platypus-cli profile list` shows them,
+`profile use NAME` changes to another, and `--profile NAME` or
+`PLATYPUS_PROFILE` does that for one command. In the same way `project use NAME`
+chooses the project, and `--project NAME` or `PLATYPUS_PROJECT` names it once.
+
+`PLATYPUS_SERVER` and `PLATYPUS_TOKEN` win over a profile. The token of a profile
+is never sent to another address.
+
+## Complete with the Tab key
+
+Commands, options and names of hosts:
+
+| Shell | Put this into | |
+|---|---|---|
+| bash | `~/.bashrc` | `source <(platypus-cli completion bash)` |
+| zsh | `~/.zshrc`, after `compinit` | `source <(platypus-cli completion zsh)` |
+| fish | `~/.config/fish/config.fish` | `platypus-cli completion fish \| source` |
+| PowerShell | `$PROFILE` | `platypus-cli completion powershell \| Out-String \| Invoke-Expression` |
+
+For programs of your own, there is also a client for
+[Go](../sdk/go/README.md) and for [Python](../sdk/python/README.md).

@@ -281,6 +281,7 @@ terminal, files and what the plugins collect.
 ## Advanced usages
 
 * [REST API](./docs/api.md): tokens, paging, [error codes](./docs/api.md#errors), limits and [what stays stable](./docs/api.md#what-stays-stable); [every route](./docs/swagger.yaml)
+* [Command line](./docs/command-line.md): `platypus-cli` runs commands, copies files and opens terminals from your own computer and in scripts ([中文](./docs/zh/command-line.md))
 * [MCP server for AI agents](./docs/mcp.md)
 * [Permissions and roles](./docs/permissions.md)
 * [Host notes, tags and bulk actions](./docs/hosts.md): label hosts, filter by tag, run a command, upgrade agents or install a plugin on a tagged group

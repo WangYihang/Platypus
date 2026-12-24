@@ -79,8 +79,7 @@ agent 检查的是它实际连接的地址。访问主机自己必须有 `host` 
 
 ## 打开隧道
 
-从[发布页](https://github.com/WangYihang/Platypus/releases)下载适合你系统的
-`platypus-cli`，版本与服务端一致。然后打开主机页面的**端口转发**：
+[安装 `platypus-cli`](command-line.md#安装)，版本与服务端一致。然后打开主机页面的**端口转发**：
 
 ![在主机页面打开隧道](screenshots/port-forwarding-host.webp)
 
@@ -114,17 +113,23 @@ $ curl --proxy 'socks5h://platypus:<password>@127.0.0.1:1080' http://wiki.intern
 
 ## 使用访问令牌
 
-脚本，以及断开后需要自动恢复的隧道，请使用个人访问令牌。令牌必须写明 `tunnels:open`
-这个 scope，没有写 scope 的令牌会被拒绝。
+用 `platypus-cli login` [登录](command-line.md#登录)之后，写出主机，就不需要代码：
 
 ```bash
-export PLATYPUS_TOKEN=pat_…
-platypus-cli forward -L 5432:db.internal:5432 \
-  --server https://platypus.example.com --project <project ID> --host app-1
+platypus-cli forward -L 5432:db.internal:5432 --host app-1
 ```
 
-连接中断后，命令会自动重新连接。用代码打开的隧道做不到，因为代码只能用一次：请重新获取
-代码，再运行一次命令。
+脚本请使用个人访问令牌。令牌必须写明 `tunnels:open` 这个 scope，没有写 scope 的令牌会被拒绝。
+
+```bash
+export PLATYPUS_SERVER=https://platypus.example.com
+export PLATYPUS_TOKEN=pat_…
+platypus-cli forward -L 5432:db.internal:5432 --project shop --host app-1
+```
+
+`--project` 可以写项目的名称或 ID；只有一个项目时不需要。
+
+连接断开后，命令会自动重新连接。使用代码时不行，因为代码只能用一次：请获取新的代码，重新运行命令。
 
 ## 隧道什么时候结束
 

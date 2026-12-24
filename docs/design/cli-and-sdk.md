@@ -299,7 +299,7 @@ Each keeps the language that its own CLI uses. Nomad shows what happens to the r
 | Go | `github.com/WangYihang/Platypus/sdk/go/v2`, package `platypus`, a module of its own in `sdk/go` | A tag `sdk/go/v2.1.0` beside `v2.1.0`. The generated code is in git, as Go fetches it from there | **Works.** `scripts/release.sh` pushes the tag |
 | PyPI | `platypus-client` (free on 2026-12-24) | `pypi.yaml`, trusted publishing | By hand with a token of the project, or it waits |
 | npm | `platypus-client` (free on 2026-12-24) | A workflow like `pypi.yaml` | By hand, signed in with two factors, or it waits |
-| CLI | `platypus-cli` | The GitHub Release has it. Then `install.sh` with a choice of program, a Homebrew tap and a Scoop bucket, whose files `release.sh` writes from `checksums.txt` | **Works** |
+| CLI | `platypus-cli` | The GitHub Release has it. Then `install.sh` with a choice of program, a Homebrew tap and a Scoop bucket, whose files `release.sh` writes from `checksums.txt`; the two repositories are still to be made | **Works** |
 
 - The path ends in `/v2` because Go requires it from version 2 on; the tag has the folder without it
   ([reference](https://go.dev/ref/mod#vcs-version)). The CLI uses the folder beside it with `replace`.
