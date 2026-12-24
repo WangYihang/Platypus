@@ -36,7 +36,7 @@ sidebar:
     pages: [deploy-compose.md, deploy-kubernetes.md, database.md, object-storage.md, observability.md, performance.md]
   - title: Use
     zh: 使用
-    pages: [hosts.md, scripts.md, terminal.md, transfers.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, api.md]
+    pages: [hosts.md, scripts.md, terminal.md, transfers.md, port-forwarding.md, hosts-behind-hosts.md, host-report.md, host-timeline.md, alerts.md, alert-webhook.md, inspections.md, notifications.md, command-line.md, mcp.md, sdk.md, api.md]
   - title: Host inventory
     zh: 主机资产
     pages: [host-inventory.md, inventory/health.md, inventory/access.md, inventory/software.md, inventory/network.md, inventory/changes.md, inventory/environment.md]
@@ -68,6 +68,7 @@ related:
   alert-webhook.md: [inspections.md#telling-channels, notifications.md, permissions.md]
   inspections.md: [inventory/health.md#problems, host-report.md, permissions.md]
   notifications.md: [alert-webhook.md, observability.md#health-checks, configuration.md]
+  sdk.md: [scripts.md, hosts.md#bulk-actions, transfers.md]
   inventory/health.md: [hosts.md#usage, hosts.md#disk-space, inspections.md]
   inventory/access.md: [inventory/changes.md#file-integrity, host-timeline.md, alerts.md, inspections.md]
   inventory/software.md: [inventory/changes.md#changes, alerts.md, inventory/health.md#services]

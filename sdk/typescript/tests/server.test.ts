@@ -195,15 +195,18 @@ server("the example with a terminal in a page", async (t) => {
     assert.match(output, /early\r\n/);
 });
 
-server("examples", async () => {
-    const client = connect(), host = await online();
+server("examples", async (t) => {
+    const client = connect(), host = await online(), cwd = folder(t);
     await client.api.setHostTag(await client.projectId(), host.id, { key: "typescript", value: "yes" });
     const run = (name: string, ...args: string[]) => execFileSync(
         process.execPath,
         ["--conditions=platypus-source", fileURLToPath(new URL(`../examples/${name}`, import.meta.url)), ...args],
-        { encoding: "utf8", env: { ...process.env, PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token } },
+        { encoding: "utf8", cwd, env: { ...process.env, PLATYPUS_SERVER: address, PLATYPUS_TOKEN: token } },
     );
     assert(run("list-hosts.ts").includes(`${host.name} online`));
     assert.equal(run("run-command.ts", "typescript=yes", "echo", "hello from the host"), `== ${host.name}: succeeded\nhello from the host\n`);
     run("findings.ts");
+    await client.api.setHostTag(await client.projectId(), host.id, { key: "role", value: "web" });
+    const out = run("guide.ts", host.name);
+    assert(out.startsWith("0 ") && out.includes(`${host.name} succeeded `) && out.includes("Filesystem"), out);
 });

@@ -146,6 +146,8 @@ The headings of the Chinese docs pages get the ids of the English ones, so a lin
 
 **When the English changes.** `src/i18n/zh.json` holds a hash of the English text each translation was made from. For the pages of the site, and for `docs/install.md` and `docs/quickstart.md`, `pnpm check` fails when the English changed and the Chinese did not follow. Change the Chinese, then run `pnpm zh:done`. For the plugin directory it compares each function, plugin and permission by itself, so a new plugin needs its Chinese before the check passes. The check also compares the commands of the docs pages. It cannot tell whether the translation is right.
 
+**The same code in several languages.** Write one block after the other with nothing in between, each with the name of its language after the fence: `python`, `go`, `ts`, in this order. On GitHub they stand below each other. On the website they become tabs, and the chosen language stays for the whole page and the next visit (`src/lib/tabs.ts`, which also has the list of languages).
+
 **Adding a guide.** The website is for people who use Platypus. Guides for plugin authors and contributors are not in `data/docs.yaml`: they stay on GitHub, in English only. The other guides change too often for that rule, so a translation of them may stay behind.
 
 1. Translate `docs/<file>` into `docs/zh/<file>`, with the same path below it, the same headings in the same order and the same blocks of commands. The file must be in `data/docs.yaml`. Links are those that work on GitHub; the website leads them to the Chinese pages.
