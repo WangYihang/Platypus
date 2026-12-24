@@ -6,11 +6,14 @@ const asset = (name: string) => ({ name, size: 5, digest: `sha256:${"a".repeat(6
 const names = ["platypus-server_linux_amd64", "platypus-agent_linux_amd64", "platypus-cli_linux_amd64", "checksums.txt", "checksums.txt.sig"];
 const release = (tag: string, more = {}) => ({ tag_name: tag, draft: false, prerelease: false, published_at: "2026-12-19T10:34:45Z", assets: names.map(asset), ...more });
 
-test("takes the newest final release of version 2, not a draft and not version 1", () => {
+test("takes the highest final release of version 2, not a draft and not version 1", () => {
     const candidate = release("v2.1.0-rc.1", { prerelease: true });
     const r = newest([release("v2.1.0", { draft: true }), candidate, release("v1.6.0"), release("v2.0.0"), release("v2.0.0-rc.3", { prerelease: true })]);
     assert.equal(r.tag, "v2.0.0");
     assert.deepEqual(r.files[0], { name: names[0], size: 5, sha256: "a".repeat(64) });
+    const tagOf = (...tags: string[]) => newest(tags.map((tag) => release(tag))).tag;
+    assert.equal(tagOf("v2.0.1", "v2.1.0", "v2.0.0"), "v2.1.0", "published before the repair of an older one");
+    assert.equal(tagOf("v2.9.0", "v2.10.0", "v2.9.1"), "v2.10.0");
     const first = newest([candidate, release("v1.6.0")]);
     assert.deepEqual([first.tag, first.prerelease], ["v2.1.0-rc.1", true], "while there is no final one");
 });
