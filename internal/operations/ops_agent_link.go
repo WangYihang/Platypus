@@ -610,6 +610,7 @@ func sysInfoIdentity(agentID, projectID string, s *v2pb.SysInfoResponse) *storag
 		ProtocolVersion: s.ProtocolVersion, MachineType: s.MachineType, ChassisType: s.ChassisType,
 		ProductVendor: s.ProductVendor, ProductName: s.ProductName, BIOSVendor: s.BiosVendor, BIOSVersion: s.BiosVersion,
 		GPUSummary: summarizeGPUs(s.Gpus),
+		Hardware:   reportedHardware(s.GetHardware()), HardwareMissing: s.GetHardware().GetMissing(),
 	}
 }
 

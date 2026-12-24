@@ -90,12 +90,15 @@ type hostResponse struct {
 	FingerprintFallback bool   `json:"fingerprint_fallback"`
 	// MachineIDHolder is the host that has the machine id which the agent of
 	// this one reported. Then machine_id is absent here.
-	MachineIDHolder string    `json:"machine_id_holder,omitempty"`
-	Hostname        string    `json:"hostname,omitempty"`
-	PrimaryAlias    string    `json:"primary_alias,omitempty"`
-	OS              string    `json:"os,omitempty"`
-	FirstSeenAt     time.Time `json:"first_seen_at"`
-	LastSeenAt      time.Time `json:"last_seen_at"`
+	MachineIDHolder string `json:"machine_id_holder,omitempty"`
+	// Machine is what tells the machine that the host runs on. Single host
+	// only, not in the list.
+	Machine      *operations.HostMachineView `json:"machine,omitempty"`
+	Hostname     string                      `json:"hostname,omitempty"`
+	PrimaryAlias string                      `json:"primary_alias,omitempty"`
+	OS           string                      `json:"os,omitempty"`
+	FirstSeenAt  time.Time                   `json:"first_seen_at"`
+	LastSeenAt   time.Time                   `json:"last_seen_at"`
 	// Online: approved, seen within hostOnlineWindow and with a link of
 	// its agent open (operations.HostOnline), when the
 	// response was made.
@@ -134,12 +137,12 @@ type hostResponse struct {
 	ArchivedReason string     `json:"archived_reason,omitempty"`
 	ApprovalReason string     `json:"approval_reason,omitempty"`
 	// Identity conflict: set on a host whose agent reported the machine
-	// id or fingerprint (conflict_field) of another host
-	// (conflict_host_id) bound to a different agent. Approve makes it a
+	// id, fingerprint, hardware ID or serial number (conflict_field) of
+	// another host (conflict_host_id) bound to a different agent. Approve makes it a
 	// new host; POST .../replace lets it take that host over. A host
 	// that is approved already has it only while the other is offline.
 	ConflictHostID string `json:"conflict_host_id,omitempty"`
-	ConflictField  string `json:"conflict_field,omitempty" enums:"machine_id,fingerprint"`
+	ConflictField  string `json:"conflict_field,omitempty" enums:"machine_id,fingerprint,hardware_id,serial_number"`
 
 	AgentID         string       `json:"agent_id,omitempty"`
 	Arch            string       `json:"arch,omitempty"`
@@ -314,11 +317,12 @@ func toHostResponse(h *storage.Host) hostResponse {
 // @Produce     json
 // @Param       pid           path  string   true  "Project ID"
 // @Param       tag           query []string false "Tag filter, key or key=value (repeatable; all must match)" collectionFormat(multi)
-// @Param       q             query string   false "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform"
+// @Param       q             query string   false "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform; with inventory:secrets also of the hardware ID and serial number"
 // @Param       status        query []string false "online, offline, pending or rejected (repeatable)" collectionFormat(multi)
 // @Param       os            query []string false "Platform, or the OS of a host without one, such as ubuntu (repeatable)" collectionFormat(multi)
 // @Param       machine_type  query []string false "Machine type, such as vm (repeatable)" collectionFormat(multi)
 // @Param       agent         query string   false "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag" Enums(outdated)
+// @Param       shared_machine query bool    false "Keep the hosts whose machine has several hosts, at most one of them online"
 // @Param       place         query string   false "Keep the hosts at this place: an id of hosts/places, or no_address or unknown"
 // @Param       sort          query string   false "Order by this column (default hostname)" Enums(hostname, os, first_seen, last_seen, cpu, memory)
 // @Param       desc          query bool     false "Reverse the order"
@@ -347,7 +351,7 @@ func (h *HostsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListHosts.Do(c.Request.Context(), restCaller(c), &operations.ListHostsRequest{
 		Project: pid, Tags: c.QueryArray("tag"), Query: c.Query("q"),
 		States: c.QueryArray("status"), Platforms: c.QueryArray("os"),
-		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"), Place: c.Query("place"),
+		MachineTypes: c.QueryArray("machine_type"), Agent: c.Query("agent"), SharedMachine: queryBool(c, "shared_machine"), Place: c.Query("place"),
 		Sort: c.Query("sort"), Desc: queryBool(c, "desc"),
 		WithSecurity: true, Limit: limit, Cursor: page.Cursor,
 	})
@@ -367,7 +371,7 @@ func hostViewResponse(v operations.HostView) hostResponse {
 	row := toHostResponse(v.Row)
 	row.Online, row.LatencyMS, row.Usage = v.Online, v.LatencyMS, v.Usage
 	row.Tags = v.Tags
-	row.DuplicateAgent = v.DuplicateAgent
+	row.DuplicateAgent, row.Machine = v.DuplicateAgent, v.Machine
 	if v.Security != nil {
 		counts := v.Security.Counts
 		row.SecuritySeverityCounts = &counts

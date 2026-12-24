@@ -8,6 +8,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/enrollment"
+	"github.com/WangYihang/Platypus/internal/hardwareid"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/pki"
@@ -150,6 +151,11 @@ func UpsertEnrolledHost(ctx context.Context, db *storage.DB, red *enrollment.Red
 	return nil
 }
 
+// reportedHardware is what counts of m, which can be nil.
+func reportedHardware(m *v2pb.MachineHardware) hardwareid.Values {
+	return hardwareid.Clean(m.GetUuid(), m.GetSerial(), m.GetVendor(), m.GetModel(), m.GetVirtual())
+}
+
 func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest, approval storage.HostApprovalStatus) *storage.HostIdentity {
 	reported := req.GetMachineId()
 	machineID, fingerprint := reported, reported
@@ -173,6 +179,7 @@ func enrolledHostIdentity(red *enrollment.RedeemResult, req *v2pb.EnrollRequest,
 		ProductVendor: req.GetProductVendor(), ProductName: req.GetProductName(),
 		BIOSVendor: req.GetBiosVendor(), BIOSVersion: req.GetBiosVersion(),
 		InitialApproval: approval,
+		Hardware:        reportedHardware(req.GetHardware()), HardwareMissing: req.GetHardware().GetMissing(),
 	}
 }
 

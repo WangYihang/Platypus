@@ -6503,7 +6503,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, usage_high, host_health, service_failed, backup_problem, oom_kill, item_new, file_changed, machine_changed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -7951,7 +7951,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform",
+                        "description": "Case-insensitive substring of hostname, alias, id, agent id, primary IP, OS or platform; with inventory:secrets also of the hardware ID and serial number",
                         "name": "q",
                         "in": "query"
                     },
@@ -7992,6 +7992,12 @@
                         "type": "string",
                         "description": "outdated keeps the hosts agent_upgrades/summary lists; such a page has no ETag",
                         "name": "agent",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "Keep the hosts whose machine has several hosts, at most one of them online",
+                        "name": "shared_machine",
                         "in": "query"
                     },
                     {
@@ -25290,7 +25296,8 @@
                         "backup_problem",
                         "oom_kill",
                         "item_new",
-                        "file_changed"
+                        "file_changed",
+                        "machine_changed"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -25434,7 +25441,8 @@
                         "backup_problem",
                         "oom_kill",
                         "item_new",
-                        "file_changed"
+                        "file_changed",
+                        "machine_changed"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -29348,6 +29356,33 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostListRead"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.HostMachineView": {
+            "type": "object",
+            "properties": {
+                "clone": {
+                    "description": "Clone: the machine id is that of a host on another machine.",
+                    "type": "boolean"
+                },
+                "hardware_id": {
+                    "type": "string"
+                },
+                "hidden": {
+                    "type": "boolean"
+                },
+                "missing": {
+                    "type": "string",
+                    "enum": [
+                        "container",
+                        "no_permission",
+                        "none",
+                        "not_reported"
+                    ]
+                },
+                "serial_number": {
+                    "type": "string"
                 }
             }
         },
@@ -34743,7 +34778,9 @@
             "type": "object",
             "required": [
                 "machine_type",
+                "machines",
                 "os",
+                "shared_machine",
                 "status",
                 "tag"
             ],
@@ -34754,11 +34791,18 @@
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
                 },
+                "machines": {
+                    "description": "Machines is how many machines the hosts run on, as far as they are known\nby their hardware; a container counts for none. SharedMachine is how many\nhosts are on a machine that has several.",
+                    "type": "integer"
+                },
                 "os": {
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet"
                     }
+                },
+                "shared_machine": {
+                    "type": "integer"
                 },
                 "status": {
                     "type": "array",
@@ -35205,7 +35249,8 @@
                         "backup_problem",
                         "oom_kill",
                         "item_new",
-                        "file_changed"
+                        "file_changed",
+                        "machine_changed"
                     ]
                 },
                 "name": {
@@ -35255,7 +35300,8 @@
                         "backup_problem",
                         "oom_kill",
                         "item_new",
-                        "file_changed"
+                        "file_changed",
+                        "machine_changed"
                     ]
                 },
                 "params": {
@@ -37105,11 +37151,13 @@
                     "type": "string",
                     "enum": [
                         "machine_id",
-                        "fingerprint"
+                        "fingerprint",
+                        "hardware_id",
+                        "serial_number"
                     ]
                 },
                 "conflict_host_id": {
-                    "description": "Identity conflict: set on a host whose agent reported the machine\nid or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
+                    "description": "Identity conflict: set on a host whose agent reported the machine\nid, fingerprint, hardware ID or serial number (conflict_field) of\nanother host (conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
                     "type": "string"
                 },
                 "cpu_model": {
@@ -37160,6 +37208,14 @@
                 "latency_ms": {
                     "description": "LatencyMS is the round trip between the server and the agent, in\nmilliseconds, measured on the link with every heartbeat. Absent\nwhile the host is offline or not measured yet. In the list it is at\nmost about two minutes old.",
                     "type": "integer"
+                },
+                "machine": {
+                    "description": "Machine is what tells the machine that the host runs on. Single host\nonly, not in the list.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMachineView"
+                        }
+                    ]
                 },
                 "machine_id": {
                     "type": "string"
@@ -40261,6 +40317,33 @@
                 }
             }
         },
+        "v2pb.MachineHardware": {
+            "type": "object",
+            "properties": {
+                "missing": {
+                    "description": "Why uuid and serial are empty: \"container\" (the values would be those of\nthe machine below), \"no_permission\" or \"none\".",
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "serial": {
+                    "type": "string"
+                },
+                "uuid": {
+                    "description": "SMBIOS UUID, or the IOPlatformUUID of a Mac.",
+                    "type": "string"
+                },
+                "vendor": {
+                    "description": "The vendor and model that the serial number belongs to.",
+                    "type": "string"
+                },
+                "virtual": {
+                    "description": "The agent sees that this is a virtual machine.",
+                    "type": "boolean"
+                }
+            }
+        },
         "v2pb.NetworkInterface": {
             "type": "object",
             "properties": {
@@ -40435,6 +40518,14 @@
                     "items": {
                         "$ref": "#/definitions/v2pb.GPUInfo"
                     }
+                },
+                "hardware": {
+                    "description": "What tells the machine below the system. Set by the agent itself.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/v2pb.MachineHardware"
+                        }
+                    ]
                 },
                 "hostname": {
                     "type": "string"

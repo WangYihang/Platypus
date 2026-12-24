@@ -13,7 +13,7 @@ func TestCompare(t *testing.T) {
 		"other byte order":              {dell(id, ""), dell("44454c4c-5100-1035-8052-b4c04f4a4d32", ""), Same},
 		"upper case":                    {dell(id, ""), dell("4C4C4544-0051-3510-8052-B4C04F4A4D32", ""), Same},
 		"other id, same serial":         {dell(id, "2Q55JM2"), dell(other, "2Q55JM2"), Different},
-		"serial when one has no id":     {dell(id, "2Q55JM2"), dell("", "2q55jm2"), Same},
+		"serial when one has no id":     {dell(id, "2Q55JM2"), dell("", "2Q55JM2"), Same},
 		"other serial":                  {dell("", "2Q55JM2"), dell("", "6DBG3D3"), Different},
 		"same serial of another vendor": {dell("", "2Q55JM2"), Clean("", "2Q55JM2", "HP", "ProLiant", false), Different},
 		"nothing in common":             {dell(id, ""), dell("", "2Q55JM2"), Unknown},

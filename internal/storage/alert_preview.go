@@ -88,11 +88,11 @@ func (r *SecurityScansRepo) FindingsInScope(ctx context.Context, projectID strin
 	return found, total, hosts, rows.Err()
 }
 
-// AddedInScope returns up to limit items of these types that were new since
+// ChangedInScope returns up to limit items of these types with this change since
 // a time in Unix seconds on hosts in scope, the last seen first, and counts
 // all of them and their hosts.
-func (r *InventoryChangesRepo) AddedInScope(ctx context.Context, projectID string, scope AlertScope, items []string, since int64, limit int) (found []InventoryChange, total, hosts int, err error) {
-	where, args := InventoryChangeFilter{ProjectID: projectID, Items: items, Changes: []string{ChangeAdded}, Since: since}.where()
+func (r *InventoryChangesRepo) ChangedInScope(ctx context.Context, projectID string, scope AlertScope, change string, items []string, since int64, limit int) (found []InventoryChange, total, hosts int, err error) {
+	where, args := InventoryChangeFilter{ProjectID: projectID, Items: items, Changes: []string{change}, Since: since}.where()
 	q, scopeArgs := scope.sql()
 	args = append(args, scopeArgs...)
 	from := ` FROM host_inventory_changes c JOIN hosts h ON h.id = c.host_id WHERE ` + where + `

@@ -111,7 +111,7 @@ func (v Values) Compare(o Values) Relation {
 		a, b := Spellings(o.UUID)
 		return relation(v.UUID == a || v.UUID == b)
 	case v.hasSerial() && o.hasSerial():
-		return relation(strings.EqualFold(v.Serial, o.Serial) && strings.EqualFold(v.Model, o.Model))
+		return relation(v.Serial == o.Serial && v.Model == o.Model)
 	}
 	return Unknown
 }
@@ -133,7 +133,7 @@ func (v Values) Key() string {
 		a, b := Spellings(v.UUID)
 		return min(a, b)
 	case v.hasSerial():
-		return strings.ToLower(v.Model + "\n" + v.Serial)
+		return v.Model + "\n" + v.Serial
 	}
 	return ""
 }

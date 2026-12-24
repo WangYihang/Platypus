@@ -2751,6 +2751,7 @@ definitions:
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
         type: string
       last_alert_at_ms:
         description: |-
@@ -2867,6 +2868,7 @@ definitions:
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
         type: string
       last_seen_at_ms:
         type: integer
@@ -5817,6 +5819,25 @@ definitions:
         type: array
     required:
     - hosts
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.HostMachineView:
+    properties:
+      clone:
+        description: 'Clone: the machine id is that of a host on another machine.'
+        type: boolean
+      hardware_id:
+        type: string
+      hidden:
+        type: boolean
+      missing:
+        enum:
+        - container
+        - no_permission
+        - none
+        - not_reported
+        type: string
+      serial_number:
+        type: string
     type: object
   github_com_WangYihang_Platypus_internal_operations.HostMetrics:
     properties:
@@ -9918,10 +9939,18 @@ definitions:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
         type: array
+      machines:
+        description: |-
+          Machines is how many machines the hosts run on, as far as they are known
+          by their hardware; a container counts for none. SharedMachine is how many
+          hosts are on a machine that has several.
+        type: integer
       os:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
         type: array
+      shared_machine:
+        type: integer
       status:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_storage.HostFacet'
@@ -9932,7 +9961,9 @@ definitions:
         type: array
     required:
     - machine_type
+    - machines
     - os
+    - shared_machine
     - status
     - tag
     type: object
@@ -10282,6 +10313,7 @@ definitions:
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
         type: string
       name:
         type: string
@@ -10321,6 +10353,7 @@ definitions:
         - oom_kill
         - item_new
         - file_changed
+        - machine_changed
         type: string
       params:
         $ref: '#/definitions/github_com_WangYihang_Platypus_internal_alerts.Params'
@@ -11667,12 +11700,14 @@ definitions:
         enum:
         - machine_id
         - fingerprint
+        - hardware_id
+        - serial_number
         type: string
       conflict_host_id:
         description: |-
           Identity conflict: set on a host whose agent reported the machine
-          id or fingerprint (conflict_field) of another host
-          (conflict_host_id) bound to a different agent. Approve makes it a
+          id, fingerprint, hardware ID or serial number (conflict_field) of
+          another host (conflict_host_id) bound to a different agent. Approve makes it a
           new host; POST .../replace lets it take that host over. A host
           that is approved already has it only while the other is offline.
         type: string
@@ -11721,6 +11756,12 @@ definitions:
           while the host is offline or not measured yet. In the list it is at
           most about two minutes old.
         type: integer
+      machine:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.HostMachineView'
+        description: |-
+          Machine is what tells the machine that the host runs on. Single host
+          only, not in the list.
       machine_id:
         type: string
       machine_id_holder:
@@ -14013,6 +14054,27 @@ definitions:
         description: 0 = unknown
         type: integer
     type: object
+  v2pb.MachineHardware:
+    properties:
+      missing:
+        description: |-
+          Why uuid and serial are empty: "container" (the values would be those of
+          the machine below), "no_permission" or "none".
+        type: string
+      model:
+        type: string
+      serial:
+        type: string
+      uuid:
+        description: SMBIOS UUID, or the IOPlatformUUID of a Mac.
+        type: string
+      vendor:
+        description: The vendor and model that the serial number belongs to.
+        type: string
+      virtual:
+        description: The agent sees that this is a virtual machine.
+        type: boolean
+    type: object
   v2pb.NetworkInterface:
     properties:
       addrs:
@@ -14153,6 +14215,10 @@ definitions:
         items:
           $ref: '#/definitions/v2pb.GPUInfo'
         type: array
+      hardware:
+        allOf:
+        - $ref: '#/definitions/v2pb.MachineHardware'
+        description: What tells the machine below the system. Set by the agent itself.
       hostname:
         type: string
       interfaces:
@@ -18763,7 +18829,7 @@ paths:
         type: string
       - description: 'only these kinds, separated by commas: ssh_key_added, login_after_failures,
           finding_new, login_failures, host_offline, usage_high, host_health, service_failed,
-          backup_problem, oom_kill, item_new, file_changed'
+          backup_problem, oom_kill, item_new, file_changed, machine_changed'
         in: query
         name: kind
         type: string
@@ -19760,7 +19826,8 @@ paths:
         name: tag
         type: array
       - description: Case-insensitive substring of hostname, alias, id, agent id,
-          primary IP, OS or platform
+          primary IP, OS or platform; with inventory:secrets also of the hardware
+          ID and serial number
         in: query
         name: q
         type: string
@@ -19792,6 +19859,11 @@ paths:
         in: query
         name: agent
         type: string
+      - description: Keep the hosts whose machine has several hosts, at most one of
+          them online
+        in: query
+        name: shared_machine
+        type: boolean
       - description: 'Keep the hosts at this place: an id of hosts/places, or no_address
           or unknown'
         in: query

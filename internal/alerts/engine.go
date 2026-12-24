@@ -290,6 +290,8 @@ func (e *Engine) compare(ctx context.Context, source string, in *input, old stri
 		updated, err = evaluateWith(ctx, e, in, old, out, e.logins)
 	case source == storage.AlertSourceOomKills:
 		updated, err = evaluateWith(ctx, e, in, old, out, e.oomKills)
+	case source == storage.AlertSourceMachine:
+		updated, err = evaluateWith(ctx, e, in, old, out, e.machineChanged)
 	case source == storage.AlertSourceFiles:
 		updated, err = evaluateWith(ctx, e, in, old, out, e.changedFiles)
 	case storage.IsHealthKind(source):

@@ -97,7 +97,9 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 			err = previewUsage(ctx, usageReader{db: db, now: now, every: usageEvery}, r, out)
 		}
 	case storage.AlertItemNew:
-		err = previewItems(ctx, db, r, now, out)
+		err = previewChanges(ctx, db, r, now, storage.ChangeAdded, r.Items, out)
+	case storage.AlertMachineChanged:
+		err = previewChanges(ctx, db, r, now, storage.ChangeChanged, []string{storage.ChangeItemMachine}, out)
 	case storage.AlertOomKill:
 		err = previewOom(ctx, db, r, now, out)
 	case storage.AlertFileChanged:
@@ -125,17 +127,22 @@ func previewFindings(ctx context.Context, db *storage.DB, r rule, out *Preview) 
 	return nil
 }
 
-func previewItems(ctx context.Context, db *storage.DB, r rule, now time.Time, out *Preview) error {
+func previewChanges(ctx context.Context, db *storage.DB, r rule, now time.Time, change string, items []string, out *Preview) error {
 	from := now.Add(-previewSpan)
 	out.FromMs = from.UnixMilli()
-	found, total, hosts, err := db.InventoryChanges().AddedInScope(ctx, r.ProjectID, r.Scope, r.Items, from.Unix(), previewExamples)
+	found, total, hosts, err := db.InventoryChanges().ChangedInScope(ctx, r.ProjectID, r.Scope, change, items, from.Unix(), previewExamples)
 	if err != nil {
 		return err
 	}
 	out.Found, out.Hosts = total, hosts
 	for _, c := range found {
-		e := example(c.HostID, c.Hostname, nil, itemSeen(&c))
-		e.Title = c.Title
+		var e PreviewExample
+		if change == storage.ChangeAdded {
+			e = example(c.HostID, c.Hostname, nil, itemSeen(&c))
+			e.Title = c.Title
+		} else {
+			e = example(c.HostID, c.Hostname, machineTitle(), machineSeen(&c))
+		}
 		out.Examples = append(out.Examples, e)
 	}
 	return nil

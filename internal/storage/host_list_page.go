@@ -36,6 +36,12 @@ type HostListOpts struct {
 	// Query keeps the hosts with this case-insensitive substring in
 	// their hostname, alias, id, agent id, primary IP, OS or platform.
 	Query string
+	// HardwareIn are the projects in which Query also looks at the hardware ID
+	// and the serial number: whoever may not see them could guess them.
+	HardwareIn []string
+	// SharedMachine keeps the hosts whose machine has several hosts, at most
+	// one of them online.
+	SharedMachine bool
 	// States keeps the hosts in any of these states; none keeps all.
 	States      []HostState
 	OnlineAfter time.Time
@@ -267,7 +273,17 @@ func hostListWhere(o HostListOpts) (string, []any) {
 			ors[i] = `LOWER(COALESCE(` + col + `, '')) LIKE ? ESCAPE '!'`
 			args = append(args, pat)
 		}
+		if len(o.HardwareIn) > 0 {
+			in, projects := inList(o.HardwareIn)
+			ors = append(ors, `(project_id IN (`+in+`) AND (LOWER(hardware_uuid) LIKE ? ESCAPE '!' OR LOWER(hardware_serial) LIKE ? ESCAPE '!'))`)
+			args = append(append(args, projects...), pat, pat)
+		}
 		b.WriteString(` AND (` + strings.Join(ors, ` OR `) + `)`)
+	}
+	if o.SharedMachine {
+		in, projects := inList(o.ProjectIDs)
+		b.WriteString(` AND approval_status <> 'pending' AND (project_id, hardware_key) IN (SELECT project_id, hardware_key FROM hosts WHERE project_id IN (` + in + `)` + sharedMachines + `)`)
+		args = append(append(args, projects...), o.OnlineAfter)
 	}
 	if len(o.States) > 0 {
 		in, states := inList(o.States)
@@ -308,6 +324,12 @@ func hostListWhere(o HostListOpts) (string, []any) {
 	return b.String(), append(args, tagArgs...)
 }
 
+// sharedMachines ends a query of the machines that have several live hosts. What
+// hosts report that are online together is a copy or no real value. Its ? is the
+// start of the online window.
+var sharedMachines = ` AND archived_at IS NULL AND approval_status <> 'pending' AND hardware_key IS NOT NULL
+	GROUP BY project_id, hardware_key HAVING COUNT(*) > 1 AND SUM(CASE WHEN ` + hostOnlineSQL("hosts") + ` THEN 1 ELSE 0 END) <= 1`
+
 // hostStateExpr is a host's HostState; its ? is OnlineAfter.
 var hostStateExpr = `CASE WHEN approval_status = 'pending' THEN 'pending'
 	WHEN approval_status = 'rejected' THEN 'rejected' WHEN ` + hostOnlineSQL("hosts") + ` THEN 'online' ELSE 'offline' END`
@@ -330,6 +352,11 @@ type HostFacets struct {
 	OS          []HostFacet `json:"os"`
 	MachineType []HostFacet `json:"machine_type"`
 	Tag         []HostFacet `json:"tag"`
+	// Machines is how many machines the hosts run on, as far as they are known
+	// by their hardware; a container counts for none. SharedMachine is how many
+	// hosts are on a machine that has several.
+	Machines      int `json:"machines"`
+	SharedMachine int `json:"shared_machine"`
 }
 
 // Facets counts the project's live hosts by each filter of ListPage.
@@ -355,6 +382,16 @@ func (r *HostRepo) Facets(ctx context.Context, projectID string, onlineAfter tim
 			return nil, err
 		}
 	}
+	var shared, sharing int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*), COALESCE(SUM(n), 0) FROM (SELECT COUNT(*) AS n FROM hosts WHERE project_id = ?`+sharedMachines+`) AS m`,
+		projectID, onlineAfter.UTC()).Scan(&shared, &sharing); err != nil {
+		return nil, fmt.Errorf("hosts: machines: %w", err)
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+decided+` AND COALESCE(machine_type, '') <> 'container'`, projectID).Scan(&out.Machines); err != nil {
+		return nil, fmt.Errorf("hosts: machines: %w", err)
+	}
+	out.Machines += shared - sharing
+	out.SharedMachine = sharing
 	return out, nil
 }
 
