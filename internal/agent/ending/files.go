@@ -8,6 +8,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -26,10 +27,10 @@ var identity = strings.Repeat("[0-9a-f]", 16)
 // to the agent adds it here.
 var made = []string{
 	"active", "server", "reboot-command", "reboot-ca.crt",
-	// The identity, also in the layout of the first versions.
+	// The identity. The first versions had it in the data directory itself; it
+	// is moved before the agent connects, so what is there now is not ours.
 	identity + "/client.key", identity + "/client.crt", identity + "/project_ca.crt",
 	identity + "/server_keys", identity + "/tls_ca.crt",
-	"client.key", "client.crt", "project_ca.crt", "server_keys", "tls_ca.crt",
 	"bin/platypus-agent", "bin/platypus-agent.bak", "bin/platypus-agent.new", "bin/platypus-agent.[0-9]*.new",
 	"bin/platypus-agent.exe", "bin/platypus-agent.exe.bak", "bin/platypus-agent.exe.new", "bin/platypus-agent.exe.[0-9]*.new",
 	"plugins/catalog.json", "plugins/publishers/*.pub",
@@ -39,7 +40,15 @@ var made = []string{
 }
 
 // inUse are those that the agent needs until it ends.
-var inUse = []string{StoppedFile, LockFile, "agent.log", "logs/agent.log", "logs/agent.log.[0-9]", "logs/stderr.log"}
+var inUse = logs(StoppedFile, LockFile)
+
+// logs adds the logs to files. Only the service of Windows has a folder for them.
+func logs(files ...string) []string {
+	if runtime.GOOS == "windows" {
+		return append(files, "logs/agent.log", "logs/agent.log.[0-9]", "logs/stderr.log")
+	}
+	return append(files, "agent.log")
+}
 
 func matches(patterns []string, p string) bool {
 	return slices.ContainsFunc(patterns, func(pattern string) bool {

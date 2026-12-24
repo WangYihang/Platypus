@@ -143,18 +143,23 @@ func TestRemoveLeavesWhatIsNotTheAgents(t *testing.T) {
 	h.write(t, job("exec agent --detach")+"@daily root backup\n", "etc/cron.d/platypus-agent")
 	h.write(t, "mine", "root/.platypus/proof.json")
 	h.Program = h.path("usr/local/bin/platypus-agent")
+	// The data directory is one that others use too.
+	h.write(t, "mine", data+"client.key", data+"tls_ca.crt")
 	want := []string{
+		"not_ours root/.platypus/agent/client.key", "not_ours root/.platypus/agent/tls_ca.crt",
 		"not_ours etc/cron.d/platypus-agent", "not_ours root/.platypus/agent/notes.txt",
 		"not_ours root/.platypus/agent/plugins/uploads/notes",
 		"not_ours root/.platypus/proof.json", "program usr/local/bin/platypus-agent",
 	}
 	stay := []string{
-		"etc/cron.d/platypus-agent", "home/secret/client.key", data + "notes.txt", data + "plugins/uploads/notes",
+		"etc/cron.d/platypus-agent", "home/secret/client.key", data + "client.key", data + "tls_ca.crt", data + "notes.txt", data + "plugins/uploads/notes",
 		"root/.platypus/proof.json", "usr/local/bin/platypus-agent",
 	}
 	if runtime.GOOS != "windows" {
+		h.write(t, "mine", data+"logs/agent.log")
+		want, stay = append(want, "not_ours "+data+"logs"), append(stay, data+"logs/agent.log")
 		// Links in the places of the agent's own files and folders.
-		for name, target := range map[string]string{"fedcba9876543210": "home/secret", "client.key": "home/secret/client.key"} {
+		for name, target := range map[string]string{"fedcba9876543210": "home/secret", "reboot-ca.crt": "home/secret/client.key"} {
 			if err := os.Symlink(h.path(target), h.path(data+name)); err != nil {
 				t.Fatal(err)
 			}
