@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -164,9 +165,8 @@ type ConsumeContext struct {
 
 // ConsumeInstallDownload checks a `dl_<id>.<secret>` credential, mints an
 // enrollment token and marks the install token as used, in this order. When
-// two fetches race, the second gets "already_consumed" and its token stays
-// unused, to be revoked in the web UI. One transaction would avoid that rare
-// orphan, but Create has its own.
+// two fetches race, the second gets "already_consumed". A token that nobody
+// got is revoked. One transaction would avoid it, but Create has its own.
 func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx ConsumeContext) (*ConsumeResult, error) {
 	id, secret, err := parseInstallToken(raw)
 	if err != nil {
@@ -208,22 +208,18 @@ func (s *Service) ConsumeInstallDownload(ctx context.Context, raw string, cctx C
 	}
 
 	// Atomic consume. On race / expiry / revoked we fall back to the
-	// TryConsume-reported outcome; the PAT we just minted remains but
-	// is revokable via the normal admin flow.
+	// TryConsume-reported outcome, and nobody gets the PAT we just minted.
 	_, outcome, err := s.db.InstallDownloadTokens().TryConsume(ctx,
 		id, secret, cctx.ClientIP, cctx.ClientUA,
 		patRes.TokenID, time.Now().UTC())
 	if err != nil {
 		s.logInstallEvent(ctx, id, cctx, patRes.TokenID, "error", err.Error())
+		s.revokeUnused(ctx, patRes.TokenID, tok.IssuedByUser, "error")
 		return &ConsumeResult{Outcome: "error"}, err
 	}
 	s.logInstallEvent(ctx, id, cctx, patRes.TokenID, string(outcome), "")
 	if outcome != storage.InstallOutcomeSuccess {
-		// Best-effort: proactively revoke the orphan PAT so it can never
-		// be used. If revoke fails we log and move on — the admin can
-		// still see it in ListByProject and revoke manually.
-		_ = s.RevokeEnrollmentToken(ctx, patRes.TokenID, tok.IssuedByUser,
-			"install download race: "+string(outcome))
+		s.revokeUnused(ctx, patRes.TokenID, tok.IssuedByUser, string(outcome))
 		return &ConsumeResult{Outcome: string(outcome)}, nil
 	}
 
@@ -275,8 +271,18 @@ func patDescFor(tok *storage.InstallDownloadToken) string {
 	return "auto-minted via install download " + tok.DownloadID
 }
 
+// revokeUnused ends the enrollment token of a download that failed. The client
+// may be gone by then. If it cannot, an admin finds the token in the web UI.
+func (s *Service) revokeUnused(ctx context.Context, tokenID, issuer, outcome string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := s.RevokeEnrollmentToken(ctx, tokenID, issuer, "install download failed: "+outcome); err != nil {
+		log.L.Error("install.token_not_revoked", "token_id", tokenID, "error", err.Error())
+	}
+}
+
 func (s *Service) logInstallEvent(ctx context.Context, id string, cctx ConsumeContext, patID, outcome, errDetail string) {
-	_ = s.db.InstallDownloadEvents().Record(ctx, &storage.InstallDownloadEvent{
+	err := s.db.InstallDownloadEvents().Record(ctx, &storage.InstallDownloadEvent{
 		At:          time.Now().UTC(),
 		DownloadID:  id,
 		ClientIP:    cctx.ClientIP,
@@ -285,4 +291,7 @@ func (s *Service) logInstallEvent(ctx context.Context, id string, cctx ConsumeCo
 		Outcome:     outcome,
 		ErrorDetail: errDetail,
 	})
+	if err != nil {
+		log.L.Error("install.download_not_recorded", "download_id", id, "outcome", outcome, "detail", errDetail, "error", err.Error())
+	}
 }
