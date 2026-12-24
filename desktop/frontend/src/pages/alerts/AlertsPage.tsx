@@ -21,6 +21,8 @@ import { type TableState, useTableState } from "@/lib/useTableState";
 import AlertDetail from "./AlertDetail";
 import FailingChannels from "./FailingChannels";
 import { ALERT_FILTERS, alertColumns } from "./alertColumns";
+import { MuteDialog } from "./mutes/later";
+import { MutedNow } from "./mutes/MutedNow";
 import { useT } from "@/i18n";
 
 // AlertsPage is every alert of the project, the last seen first. The tab
@@ -32,9 +34,10 @@ export default function AlertsPage() {
     const { filters } = state;
     const host = useHostFilter(project.id, filters.host_id);
     const mayAcknowledge = useAccess(project.id).can("alerts:ack");
+    const [muting, setMuting] = useState<Alert | null>(null);
     const { acknowledge, busy, done } = useAcknowledge(project.id);
     const columns = useMemo(
-        () => alertColumns(t, project.slug, host, mayAcknowledge ? (a) => acknowledge([a]) : undefined),
+        () => alertColumns(t, project.slug, host, mayAcknowledge ? { acknowledge: (a) => acknowledge([a]), mute: setMuting } : undefined),
         [t, project.slug, host, mayAcknowledge, acknowledge],
     );
     const query = { state: filters.state, severity: filters.severity, kind: filters.kind, host_id: filters.host_id[0] };
@@ -44,6 +47,7 @@ export default function AlertsPage() {
     return (
         <PageBody>
             <FailingChannels />
+            <MutedNow />
             <DataTable<Alert>
                 // A new table after acknowledging: what was selected is done.
                 key={`${project.id} ${done}`}
@@ -98,6 +102,9 @@ export default function AlertsPage() {
                     )
                 }
             />
+            {muting && (
+                <MuteDialog projectID={project.id} hostID={muting.host_id} ruleID={muting.rule_id} onClose={() => setMuting(null)} />
+            )}
         </PageBody>
     );
 }

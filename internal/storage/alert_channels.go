@@ -432,12 +432,14 @@ func noteReopened(ctx context.Context, tx *sql.Tx, alertID string, ms int64) err
 // DueChannels returns the channels that have something to send now.
 func (r *AlertsRepo) DueChannels(ctx context.Context, now time.Time) ([]string, error) {
 	ms := now.UnixMilli()
-	rows, err := r.db.QueryContext(ctx, `SELECT id FROM alert_channels w WHERE enabled = 1 AND next_send_at <= ?
-		AND (EXISTS (SELECT 1 FROM alert_notices n WHERE n.channel_id = w.id AND n.delivery_id IS NULL AND n.due_at <= ?)
-		  OR EXISTS (SELECT 1 FROM host_notices h WHERE h.channel_id = w.id AND h.delivery_id IS NULL AND h.due_at <= ?)
-		  OR EXISTS (SELECT 1 FROM event_notices e WHERE e.channel_id = w.id AND e.delivery_id IS NULL AND e.due_at <= ?)
-		  OR EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.channel_id = w.id AND d.state = '`+DeliveryPending+`' AND d.next_attempt_at <= ?))`,
-		ms, ms, ms, ms, ms)
+	q, args := `SELECT id FROM alert_channels w WHERE enabled = 1 AND next_send_at <= ? AND (`, []any{ms}
+	for _, table := range noticeTables {
+		//nolint:gosec // G202: constant fragments, values bound
+		q += `EXISTS (SELECT 1 FROM ` + table + ` WHERE ` + table + `.channel_id = w.id AND ` + noticeDue(table) + `) OR `
+		args = append(args, dueArgs(table, ms)...)
+	}
+	q += `EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.channel_id = w.id AND d.state = '` + DeliveryPending + `' AND d.next_attempt_at <= ?))`
+	rows, err := r.db.QueryContext(ctx, q, append(args, ms)...)
 	if err != nil {
 		return nil, fmt.Errorf("alert_channels: due: %w", err)
 	}
@@ -488,22 +490,39 @@ func (r *AlertsRepo) ClaimDelivery(ctx context.Context, channelID string, spacin
 	return claimed, nil
 }
 
+// noticeTables have what waits to join a message.
+var noticeTables = []string{"alert_notices", "host_notices", "event_notices"}
+
 func bundleNotices(ctx context.Context, tx *sql.Tx, channelID, deliveryID string, ms int64) error {
-	const due = ` WHERE channel_id = ? AND delivery_id IS NULL AND due_at <= ?`
+	if err := dropMuted(ctx, tx, channelID, ms); err != nil {
+		return err
+	}
+	var waiting []string
+	args := []any{deliveryID, channelID, ms, ms}
+	of := func(table string) (string, []any) {
+		return ` WHERE ` + table + `.channel_id = ? AND ` + noticeDue(table), append([]any{channelID}, dueArgs(table, ms)...)
+	}
+	for _, table := range noticeTables {
+		where, a := of(table)
+		waiting, args = append(waiting, `EXISTS (SELECT 1 FROM `+table+where+`)`), append(args, a...)
+	}
+	//nolint:gosec // G202: constant fragments, values bound
 	n, err := execCount(ctx, tx, `INSERT INTO alert_deliveries (id, channel_id, state, next_attempt_at, created_at)
-		SELECT ?, ?, '`+DeliveryPending+`', ?, ? WHERE EXISTS (SELECT 1 FROM alert_notices`+due+`) OR EXISTS (SELECT 1 FROM host_notices`+due+`) OR EXISTS (SELECT 1 FROM event_notices`+due+`)`,
-		deliveryID, channelID, ms, ms, channelID, ms, channelID, ms, channelID, ms)
+		SELECT ?, ?, '`+DeliveryPending+`', ?, ? WHERE `+strings.Join(waiting, ` OR `), args...)
 	if err != nil || n == 0 {
 		return err
 	}
 	for _, table := range []string{"alert_notices", "host_notices"} {
-		//nolint:gosec // G202: constant names
-		if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET delivery_id = ?`+due, deliveryID, channelID, ms); err != nil {
+		where, args := of(table)
+		//nolint:gosec // G202: constant fragments, values bound
+		if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET delivery_id = ?`+where, append([]any{deliveryID}, args...)...); err != nil {
 			return err
 		}
 	}
+	where, args := of("event_notices")
+	//nolint:gosec // G202: constant fragments, values bound
 	_, err = tx.ExecContext(ctx, `UPDATE event_notices SET delivery_id = ? WHERE channel_id = ? AND id IN (
-		SELECT id FROM event_notices`+due+` ORDER BY at, id LIMIT ?)`, deliveryID, channelID, channelID, ms, maxMessageEvents)
+		SELECT id FROM event_notices`+where+` ORDER BY at, id LIMIT ?)`, append(append([]any{deliveryID, channelID}, args...), maxMessageEvents)...)
 	return err
 }
 

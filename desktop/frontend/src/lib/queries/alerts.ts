@@ -1,6 +1,7 @@
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
-import { type AlertsSummary, getAlertsSummary, listAlertChannels } from "@/lib/api";
+import { type AlertsSummary, getAlertsSummary, listAlertChannels, listAlertMutes, listAlertRules } from "@/lib/api";
+import { muteState } from "@/lib/mutes";
 import { NotifyEvent } from "@/lib/notify";
 import { qk } from "@/lib/queryKeys";
 import { severityTone, worstSeverity } from "@/lib/severity";
@@ -29,6 +30,22 @@ export function useAlertsSummary(projectID: string | undefined) {
 /** The channels of a project, which only its admins may list. */
 export function useAlertChannels(projectID: string) {
     return useQuery({ queryKey: qk.alertChannels(projectID), queryFn: () => listAlertChannels(projectID) });
+}
+
+export function useAlertRules(projectID: string) {
+    return useQuery({ queryKey: qk.alertRules(projectID), queryFn: () => listAlertRules(projectID) });
+}
+
+/** The mutes that hold messages back now, of the project or for one host, and whether there are more. */
+export function useRunningMutes(projectID: string, hostID?: string) {
+    const query = { current: true, host_id: hostID };
+    return useQuery({
+        queryKey: qk.alertMutes(projectID, query),
+        queryFn: () => listAlertMutes(projectID, query),
+        // No event says that one begins or ends by itself.
+        refetchInterval: 60_000,
+        select: ({ items, next_cursor }) => ({ mutes: items.filter((m) => muteState(m) === "running"), more: !!next_cursor }),
+    });
 }
 
 /** alertsTone is the tone of open alerts: red only from high upwards. */

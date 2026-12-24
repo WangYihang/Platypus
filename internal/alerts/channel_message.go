@@ -14,12 +14,12 @@ type message struct {
 	delivery string // "" for a test
 	test     bool
 	project  *storage.Project
-	channel  string // its name
-	late     string // a mail says so when it is
-	web      string // the project in the web UI
-	listed   []storage.NoticedAlert
+	channel  string                 // its name
+	late     string                 // a mail says so when it is
+	web      string                 // the project in the web UI
+	listed   []storage.NoticedAlert // up to maxRead
 	total    map[string]int
-	hosts    []storage.NoticedHost
+	hosts    []storage.NoticedHost // up to maxRead
 	hostsAll storage.HostCounts
 	events   []storage.ChannelEvent  // all of them
 	details  map[string]*HostDetails // by host, nil when the channel does not want them
@@ -104,64 +104,22 @@ func (m message) text(limit int, clean func(string) string) string {
 		return "What this channel is told arrives here."
 	}
 	var b strings.Builder
-	lines := make([]string, 0, len(m.listed)+len(m.hosts)+len(m.events))
-	for _, a := range m.listed {
-		lines = append(lines, alertLine(a, m.count() <= 5))
-	}
-	for _, h := range m.hosts {
-		lines = append(lines, hostLine(h))
-	}
-	for _, e := range m.events {
-		lines = append(lines, eventLine(e))
-	}
-	listed := 0
-	for _, line := range lines {
-		line = clean(line)
-		if listed == 0 {
-			line = shorten(lines[0], limit, clean)
+	told := 0
+	for i, l := range m.lines() {
+		line := clean(l.text)
+		if i == 0 {
+			line = shorten(l.text, limit, clean)
 		}
-		if b.Len()+len(line) > limit {
+		if i == maxListed || b.Len()+len(line) > limit {
 			break
 		}
 		b.WriteString(line + "\n")
-		listed++
+		told += l.tells
 	}
-	if rest := m.count() - listed; rest > 0 {
+	if rest := m.count() - told; rest > 0 {
 		fmt.Fprintf(&b, "and %d more, %d in all\n", rest, m.count())
 	}
 	return strings.TrimSuffix(b.String(), "\n")
-}
-
-func alertLine(a storage.NoticedAlert, detail bool) string {
-	label := a.Severity
-	if a.Event == storage.AlertEventResolved {
-		label = "over"
-	}
-	line := fmt.Sprintf("[%s] %s: %s", label, a.Hostname, a.Title)
-	switch {
-	case a.Event == storage.AlertEventResolved && a.ResolvedReason != "":
-		line += ". " + a.ResolvedReason
-	case detail && a.Detail != "":
-		line += ". " + a.Detail
-	}
-	// Told late, after an outage of the receiver.
-	if a.Event == storage.AlertEventOpened && a.State == storage.AlertResolved {
-		line += ". It is over since " + utc(time.UnixMilli(a.FinishedAt)) + "."
-	}
-	return line
-}
-
-func hostLine(h storage.NoticedHost) string {
-	line := fmt.Sprintf("[%s] %s", hostEvent(h), h.Name)
-	since, now := "since ", "offline"
-	if !h.Online {
-		since, now = "last seen ", "online"
-	}
-	line += ": " + since + utc(time.UnixMilli(h.At))
-	if h.ChangedAt > 0 { // told late
-		line += ". It is " + now + " since " + utc(time.UnixMilli(h.ChangedAt)) + "."
-	}
-	return line
 }
 
 // jsonAlert is an alert in the JSON of a webhook. Times are RFC 3339.

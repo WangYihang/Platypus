@@ -1,4 +1,4 @@
-import { Archive, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2, Waypoints } from "lucide-react";
+import { Archive, BellOff, FileText, Info, MoreHorizontal, Power, TerminalSquare, Trash2, Waypoints } from "lucide-react";
 import { Suspense, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,7 @@ import { qk } from "@/lib/queryKeys";
 import type { Access, Permission } from "@/lib/permissions";
 import { usePageTitle } from "@/lib/pageTitle";
 import { hostState } from "@/lib/time";
+import { MuteDialog } from "@/pages/alerts/mutes/later";
 import { ShellPickerButton } from "@/terminal/ShellMenu";
 import { useTerminals, whyNoTerminal } from "@/terminal/terminals";
 
@@ -42,6 +43,7 @@ const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts"
 
 // Holding one of these, there is something to do on the page.
 const CHANGES: readonly Permission[] = [
+    "alerts:ack",
     "files:delete",
     "files:write",
     "hosts:annotate",
@@ -167,18 +169,20 @@ function Actions({ host, access, live }: Omit<Props, "view">) {
                     <ShellPickerButton os={host.os} hostId={host.id} onOpen={open} />
                 </span>
             )}
-            {(access.can("hosts:manage") || (access.can("projects:settings") && !host.archived_at)) && <MoreMenu host={host} access={access} live={live} />}
+            {(access.can("alerts:ack", "hosts:manage") || (access.can("projects:settings") && !host.archived_at)) && (
+                <MoreMenu host={host} access={access} live={live} />
+            )}
         </div>
     );
 }
 
-// MoreMenu has what only those who manage the hosts or the project may do.
+// MoreMenu has what is seldom done to a host as a whole.
 function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { live: boolean }) {
     const t = useT();
     const project = useCurrentProject();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const [asking, setAsking] = useState<"archive" | "stop" | "remove">();
+    const [asking, setAsking] = useState<"mute" | "archive" | "stop" | "remove">();
     const asks = (what: typeof asking) => ({
         open: asking === what,
         onOpenChange: (open: boolean) => setAsking(open ? what : undefined),
@@ -212,6 +216,12 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-50">
+                    {access.can("alerts:ack") && (
+                        <DropdownMenuItem onSelect={() => setAsking("mute")}>
+                            <BellOff />
+                            {t("alerts:mute.openAlerts")}
+                        </DropdownMenuItem>
+                    )}
                     {access.can("hosts:manage") && (
                         <>
                             {live && (
@@ -236,6 +246,7 @@ function MoreMenu({ host, access, live }: Pick<Props, "host" | "access"> & { liv
                     {access.can("projects:settings") && !host.archived_at && <RelayItem host={host} />}
                 </DropdownMenuContent>
             </DropdownMenu>
+            {asking === "mute" && <MuteDialog projectID={project.id} hostID={host.id} onClose={() => setAsking(undefined)} />}
             <ConfirmDialog
                 {...asks("archive")}
                 title={t("host:archive.title", { host: hostName(host) })}

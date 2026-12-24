@@ -23,6 +23,7 @@
         "alerts": "Alerts",
         "rules": "Rules",
         "channels": "Channels",
+        "mutes": "Mutes",
         "activity": "Activity",
         "sessions": "Sessions",
         "events": "Events",
