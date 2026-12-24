@@ -2800,7 +2800,7 @@ What to do before you upgrade, and what is new, in short:
 ### Added
 
 - **#440** MCP server for AI agents at `/api/v1/mcp`
-  ([docs/mcp.md](docs/mcp.md)). Streamable HTTP, stateless (any
+  ([docs/mcp.md](https://github.com/WangYihang/Platypus/blob/main/docs/mcp.md)). Streamable HTTP, stateless (any
   replica), authenticated with a personal access token; the token
   owner's project roles and the token's scopes apply (a token's scopes
   are capped by its owner's global role, so a global viewer's token
@@ -2814,7 +2814,7 @@ What to do before you upgrade, and what is new, in short:
   - New operation layer (`internal/operations`) with its own
     authorization layer (`internal/authz`): the REST handlers for
     these seven operations and the MCP tools call the same code. See
-    [docs/contributing/operations.md](docs/contributing/operations.md).
+    [docs/contributing/operations.md](https://github.com/WangYihang/Platypus/blob/main/docs/contributing/operations.md).
   - Behaviour changes on the REST routes moved to it (list projects,
     list/get hosts, host processes, `list_dir` and `exec` RPCs):
     calls made with a PAT are audited as the token (with its owner)
