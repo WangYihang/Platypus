@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -20,7 +21,9 @@ const incompleteFile = "PLATYPUS-INCOMPLETE.txt"
 type unpacking struct {
 	root  *os.Root
 	force bool
-	leave func(name, why string)
+	// windows: the names have to be some that Windows takes.
+	windows bool
+	leave   func(name, why string)
 }
 
 func (u *unpacking) run(r io.Reader) error {
@@ -43,7 +46,7 @@ func (u *unpacking) run(r io.Reader) error {
 		}
 		// The first part is the directory itself.
 		if _, name, ok := strings.Cut(strings.TrimSuffix(h.Name, "/"), "/"); ok {
-			if err := u.entry(h, filepath.FromSlash(name), archive); err != nil {
+			if err := u.entry(h, name, archive); err != nil {
 				return err
 			}
 		}
@@ -51,6 +54,11 @@ func (u *unpacking) run(r io.Reader) error {
 }
 
 func (u *unpacking) entry(h *tar.Header, name string, content io.Reader) error {
+	if u.windows && !windowsName(name) {
+		u.leave(name, notOnWindows)
+		return nil
+	}
+	name = filepath.FromSlash(name)
 	if h.Typeflag == tar.TypeDir {
 		return u.root.MkdirAll(name, 0o777)
 	}
@@ -130,4 +138,23 @@ func (u *unpacking) throughLink(dir string) bool {
 		}
 	}
 	return false
+}
+
+const notOnWindows = "Windows has no such file names"
+
+// device names mean a device on Windows, in every directory and with any
+// extension.
+var device = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])[ ]*([.:]|$)`)
+
+// windowsName reports whether Windows has files with the name path, a relative
+// one with slashes. It would refuse some others, drop a dot at the end, and
+// take what is after a colon for a stream of the file.
+func windowsName(path string) bool {
+	for name := range strings.SplitSeq(path, "/") {
+		if strings.ContainsFunc(name, func(r rune) bool { return r < ' ' || strings.ContainsRune(`<>:"|?*\`, r) }) ||
+			strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") || device.MatchString(name) {
+			return false
+		}
+	}
+	return true
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -62,8 +63,13 @@ func TestCpUsage(t *testing.T) {
 
 func TestRemoteBase(t *testing.T) {
 	for in, want := range map[string]string{"/var/log/": "log", "/a": "a", "/a/.": ".", "/": "", "/a/..": ""} {
-		if got, err := remoteBase(in); got != want || (err != nil) != (want == "") {
+		if got, err := remoteBase(in, false); got != want || (err != nil) != (want == "") {
 			t.Errorf("%q = %q, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"/tmp/aux.txt", "/tmp/a:b", "/.."} {
+		if got, err := remoteBase(in, true); err == nil {
+			t.Errorf("on Windows %q = %q", in, got)
 		}
 	}
 }
@@ -119,7 +125,41 @@ func TestUnpackReplaces(t *testing.T) {
 	}
 }
 
+// Windows would refuse them, or make a file with another name.
+func TestUnpackWindowsNames(t *testing.T) {
+	var entries []tar.Header
+	bad := []string{"aux.txt", "a:b", "end.", "end ", "sub/NUL", `a\b`, "what?", "a\tb"}
+	for _, name := range append(bad, "auxiliary.txt", ".git", "a b/中文.txt", "com") {
+		entries = append(entries, tar.Header{Name: "d/" + name, Typeflag: tar.TypeReg})
+	}
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	var left []string
+	u := unpacking{root: root, windows: true, leave: func(name, _ string) { left = append(left, name) }}
+	if err := u.run(archive(t, entries...)); err != nil || !slices.Equal(left, bad) {
+		t.Errorf("left out %q, %v", left, err)
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 4 {
+		t.Errorf("there are %v, %v", files, err)
+	}
+}
+
 func unpack(t *testing.T, dir string, force bool, entries ...tar.Header) (left []string, err error) {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	u := unpacking{root: root, force: force, leave: func(name, _ string) { left = append(left, name) }}
+	return left, u.run(archive(t, entries...))
+}
+
+func archive(t *testing.T, entries ...tar.Header) *bytes.Buffer {
 	t.Helper()
 	var b bytes.Buffer
 	w := tar.NewWriter(&b)
@@ -131,13 +171,7 @@ func unpack(t *testing.T, dir string, force bool, entries ...tar.Header) (left [
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = root.Close() }()
-	u := unpacking{root: root, force: force, leave: func(name, _ string) { left = append(left, name) }}
-	return left, u.run(&b)
+	return &b
 }
 
 func write(t *testing.T, path, text string) {

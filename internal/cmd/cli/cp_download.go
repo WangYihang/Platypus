@@ -44,9 +44,11 @@ func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
 	if isDir(entry) && !cp.recursive {
 		return usagef("%s:%s is a directory: add -r", s.host, s.path)
 	}
-	base, err := remoteBase(s.path)
-	if err != nil {
-		return err
+	base := ""
+	if dir {
+		if base, err = remoteBase(s.path, runtime.GOOS == "windows"); err != nil {
+			return err
+		}
 	}
 	to, err := cp.place(target, dir, !alone, base, func(dir, name string) string { return filepath.Join(dir, name) })
 	if err != nil {
@@ -59,13 +61,16 @@ func (cp *copying) downloadOne(s place, target string, dir, alone bool) error {
 }
 
 // remoteBase is the name of the copy. It is part of a path here, so it has to
-// be a plain name.
-func remoteBase(path string) (string, error) {
+// be a plain name, on Windows one that it takes.
+func remoteBase(path string, windows bool) (string, error) {
 	if strings.HasSuffix(path, "/.") {
 		return ".", nil
 	}
 	path = strings.TrimRight(path, "/")
 	base := path[strings.LastIndex(path, "/")+1:]
+	if windows && base != "" && base != ".." && !windowsName(base) {
+		return "", usagef("%s: %s. Name the target file too", path, notOnWindows)
+	}
 	if base == "" || base == ".." || !filepath.IsLocal(base) || filepath.Base(base) != base {
 		return "", usagef("%q has no name for a copy", path)
 	}
@@ -109,7 +114,7 @@ func (cp *copying) downloadDir(host *platypus.Host, remote, local string) error 
 	defer func() { _ = root.Close() }()
 	p := &progress{out: cp.errOut, name: remote, off: !cp.terminal}
 	defer p.end()
-	if err := (&unpacking{root: root, force: cp.force, leave: cp.leave}).run(p.reader(res.Body)); err != nil {
+	if err := (&unpacking{root: root, force: cp.force, windows: runtime.GOOS == "windows", leave: cp.leave}).run(p.reader(res.Body)); err != nil {
 		return fmt.Errorf("%s:%s: %w", host.Name, remote, err)
 	}
 	return nil
