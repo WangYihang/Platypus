@@ -101,6 +101,7 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 	}
 	h.ops = operations.New(operations.Deps{
 		DB: rbac.storage, Links: h.svc, Limiter: rbac.RPCThrottle(), Marketplace: marketplaceCache(rbac.storage), BulkTasks: h.tasks,
+		Included: includedVersion(h.systemBundle),
 	})
 	admin := engine.Group("/api/v1/projects/:pid/agents")
 	admin.Use(rbac.RequireAuth())

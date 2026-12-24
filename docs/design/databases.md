@@ -1,9 +1,8 @@
 # Databases: connections, replication, size (#605)
 
-**Status: built**, for the release after 2.0.0, as the optional plugin
-`io.github.wangyihang.databases` (`plugins/optional/databases-linux`). Not signed and not in the
-directory yet. How to use it is in [Databases](../plugins/DATABASES.md); how it is shown in
-[optional plugins](optional-plugin-pages.md).
+**Status: built**, for v2.1.0, as the plugin `com.platypus.sys-databases-linux`. It is in the server like
+the other system plugins, but no host gets it by itself. How to use it is in
+[Databases](../plugins/DATABASES.md); how it is shown in [plugins with a report](optional-plugin-pages.md).
 
 One method, `report`, for PostgreSQL, MySQL, MariaDB and Redis that are installed on the host.
 
@@ -50,5 +49,5 @@ a replica that lost its primary looks up to date otherwise.
 
 ## For the changelog
 
-- **Databases** (#605), an optional plugin: connections against the limit, replication delay and size of
+- **Databases** (#605), a plugin to install where it is needed: connections against the limit, replication delay and size of
   PostgreSQL, MySQL, MariaDB and Redis. It stores no password and changes nothing.

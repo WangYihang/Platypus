@@ -314,7 +314,7 @@ func (s *Service) authorizeBulkTask(ctx context.Context, c *Call, sc Scope) erro
 	if !found {
 		return Errorf(apierror.CodeNotFound, "bulk task not found")
 	}
-	c.Object = t
+	c.Object, c.taskAction = t, action
 	return nil
 }
 

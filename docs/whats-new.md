@@ -82,8 +82,9 @@ settings, is in the [changelog](../CHANGELOG.md).
 ### Plugins
 
 - [Web servers](plugins/WEB_SERVERS.md) looks at Nginx and Caddy, and
-  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both are
-  optional, for Linux, and change nothing on the host (updated agent).
+  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both
+  come with the server, and [you choose the hosts](plugins/USERS.md#included-with-the-server).
+  They are for Linux and change nothing on the host (updated agent).
 
 ### Users, roles and tokens
 

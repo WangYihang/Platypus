@@ -192,7 +192,7 @@ func (r *InspectionsRepo) Create(ctx context.Context, i *Inspection, limit int, 
 		return err
 	}
 	i.ID, i.CreatedBy, i.UpdatedBy, i.CreatedAt, i.UpdatedAt = id.String(), by, by, now.UnixMilli(), now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `INSERT INTO inspections (`+inspectionCols+`)
+	res, err := checkedExec(ctx, r.db, `INSERT INTO inspections (`+inspectionCols+`)
 		SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM inspections WHERE project_id = ?) < ?`,
 		i.ID, i.ProjectID, i.Name, checks, scope, schedule, i.NextRunAt, boolInt(i.OnlyNewFailures), by, i.CreatedAt, by, i.UpdatedAt, i.ProjectID, limit)
 	if err != nil {
@@ -217,7 +217,7 @@ func (r *InspectionsRepo) Update(ctx context.Context, i *Inspection, by string, 
 		return err
 	}
 	i.UpdatedBy, i.UpdatedAt = by, now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `UPDATE inspections SET name = ?, checks = ?, scope = ?,
+	res, err := checkedExec(ctx, r.db, `UPDATE inspections SET name = ?, checks = ?, scope = ?,
 		next_run_at = CASE WHEN schedule = ? THEN next_run_at ELSE CAST(? AS BIGINT) END, schedule = ?, only_new_failures = ?,
 		updated_by = ?, updated_at = ? WHERE id = ?`,
 		i.Name, checks, scope, schedule, i.NextRunAt, schedule, boolInt(i.OnlyNewFailures), by, i.UpdatedAt, i.ID)

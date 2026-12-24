@@ -21,6 +21,7 @@ import {
 import { humanizeError } from "../lib/humanizeError";
 import { useAccess } from "../lib/useAccess";
 import { TagChips, useTagFilter } from "./host/plugins/MarketplacePicker";
+import IncludedPlugins from "./marketplace/IncludedPlugins";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
 import PageShell from "@/components/PageShell";
@@ -28,7 +29,7 @@ import { locale, useT, word } from "@/i18n";
 
 // The plugins of the marketplace, from the server's copy of the index
 // (PLATYPUS_PLUGIN_INDEX, internal/core/plugin/catalog.go). Without an index the page says
-// what to do. Installing starts at a host's Plugins view.
+// what to do. Installing starts at a host's Plugins view. Below are those of the server.
 export default function MarketplacePage() {
     const t = useT();
     const [query, setQuery] = useState("");
@@ -95,6 +96,7 @@ export default function MarketplacePage() {
             ) : (
                 <NoPlugins {...status.data} onTurnOn={() => refresh.mutate(true)} turningOn={refresh.isPending} />
             )}
+            <IncludedPlugins query={query} />
         </PageShell>
     );
 }

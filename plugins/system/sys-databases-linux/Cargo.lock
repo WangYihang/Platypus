@@ -49,17 +49,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "databases-linux"
-version = "1.0.0"
-dependencies = [
- "collector",
- "extism-pdk",
- "report",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -363,6 +352,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "sys-databases-linux"
+version = "1.0.0"
+dependencies = [
+ "collector",
+ "extism-pdk",
+ "report",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

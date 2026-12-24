@@ -1,9 +1,8 @@
 # Web servers: sites, configuration, certificates, errors (#604)
 
-**Status: built**, for the release after 2.0.0, as the optional plugin
-`io.github.wangyihang.web-servers` (`plugins/optional/web-servers-linux`). Not signed and not
-in the directory yet. How to use it is in [Web servers](../plugins/WEB_SERVERS.md); how it is
-shown in [optional plugins](optional-plugin-pages.md).
+**Status: built**, for v2.1.0, as the plugin `com.platypus.sys-web-servers-linux`. It is in the server like
+the other system plugins, but no host gets it by itself. How to use it is in
+[Web servers](../plugins/WEB_SERVERS.md); how it is shown in [plugins with a report](optional-plugin-pages.md).
 
 One method, `report`, for Nginx and Caddy that are installed on the host. Those in a container are not seen.
 
@@ -53,7 +52,7 @@ So:
 
 ## For the changelog
 
-- **Web servers** (#604), an optional plugin: sites and addresses of Nginx and Caddy, whether the configuration
+- **Web servers** (#604), a plugin to install where it is needed: sites and addresses of Nginx and Caddy, whether the configuration
   is valid, when certificates end, and the share of 5xx answers of the last day. It changes nothing on the host.
 - (plugins) A plugin that is not built in and has a method `report` can show what it found: *Plugins*,
   **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have to be upgraded.

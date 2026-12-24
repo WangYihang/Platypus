@@ -10,7 +10,7 @@
   "website/src/i18n/compatibility.zh.yaml": "0bfea0f1fb80a6ad",
   "docs/zh/install.md": "8b370c93f4107640",
   "docs/zh/quickstart.md": "542bde20866ae03f",
-  "website/data/changelog.yaml#zh": "9c783a945f1e9868",
+  "website/data/changelog.yaml#zh": "0b4e193c8462d421",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
   "website/src/i18n/directory.zh.yaml#features/link": "1d84217cc1e0e716",
@@ -22,6 +22,8 @@
   "website/src/i18n/directory.zh.yaml#features/host-info": "36b15ce0a5ca098a",
   "website/src/i18n/directory.zh.yaml#features/usage": "66e37a600cad88f1",
   "website/src/i18n/directory.zh.yaml#features/hardware": "a1165ddb3b220d6d",
+  "website/src/i18n/directory.zh.yaml#features/databases": "6504a953057cc013",
+  "website/src/i18n/directory.zh.yaml#features/web-servers": "97213e86348bfcb9",
   "website/src/i18n/directory.zh.yaml#features/processes": "f1f16e1cd9ac3526",
   "website/src/i18n/directory.zh.yaml#features/disks": "fbef029f3a6d7c99",
   "website/src/i18n/directory.zh.yaml#features/disk-space": "f90418609b5ef69f",
@@ -131,6 +133,8 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-linux": "660ed2d6764a0c8c",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-databases-linux": "8ec7a11ea8cf6a67",
+  "website/src/i18n/directory.zh.yaml#plugins/sys-web-servers-linux": "ffea4360c6c42c18",
   "docs/zh/agent-link.md": {
     "hash": "ad198a3f5098af8b",
     "date": "2026-12-24"
@@ -252,19 +256,19 @@
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
-    "hash": "b7239bbea3421251",
+    "hash": "7be7f112cc354dc9",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {
-    "hash": "6dde12a489439329",
+    "hash": "e1a5b9dfd683e8f5",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/USERS.md": {
-    "hash": "448ce2ae244ff461",
-    "date": "2026-12-23"
+    "hash": "0e4bcd210f7432d3",
+    "date": "2026-12-24"
   },
   "docs/zh/plugins/WEB_SERVERS.md": {
-    "hash": "1fb6b033dabbf93e",
+    "hash": "4327cdb39cb74afa",
     "date": "2026-12-24"
   },
   "docs/zh/port-forwarding.md": {
@@ -288,11 +292,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "177556b03d676129",
+    "hash": "d85c2b39a0de7a89",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "2020d637aca168d3",
+    "hash": "5f55dbd55d04e2e1",
     "date": "2026-12-24"
   }
 }

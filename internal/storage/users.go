@@ -42,7 +42,7 @@ func (check RoleCheck) of(ctx context.Context, tx *sql.Tx, slug string) error {
 
 // CreateIf is Create for a role that check allows.
 func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, memberships ...Membership) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -157,9 +157,26 @@ func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) erro
 	return r.UpdatePasswordHashIf(ctx, id, hash, nil)
 }
 
+// ErrPasswordChanged says that the user has another password by now.
+var ErrPasswordChanged = errors.New("storage: the password has changed")
+
+// ReplacePasswordHash is UpdatePasswordHash while the user still has the old
+// one, or ErrPasswordChanged.
+func (r *UserRepo) ReplacePasswordHash(ctx context.Context, id, old, hash string) error {
+	res, err := checkedExec(ctx, r.db, `UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, hash, id, old)
+	if err != nil {
+		return err
+	}
+	err = expectOneRow(res)
+	if errors.Is(err, ErrNotFound) {
+		return ErrPasswordChanged
+	}
+	return err
+}
+
 // UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
 func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -190,7 +207,7 @@ func (check RoleCheck) ofUser(ctx context.Context, tx *sql.Tx, id string) error 
 // demotes the last global admin (ErrLastGlobalAdmin). check sees the role that
 // the user had and the new one.
 func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -239,7 +256,7 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 // refuse the role of the user. All is one write transaction, so that no other
 // change comes between. ErrNotFound when there is no such user.
 func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

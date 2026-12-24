@@ -1,4 +1,4 @@
-# How an optional plugin shows what it found (#604, #605)
+# How a plugin without a page shows what it found (#604, #605)
 
 **Status:** the view is built; the [pages of a plugin's own](#proposal-pages-of-a-plugins-own) are a proposal.
 
@@ -7,7 +7,7 @@ one component for each built-in plugin. A plugin from the directory has none: it
 switched off and removed, and its answers are for the API only
 (`POST …/agents/bulk/plugin_call`).
 
-**Built: one view for all of them.** A plugin that is not built in may have a method
+**Built: one view for all of them.** A plugin may have a method
 `report`. It takes `{}`, changes nothing and answers in JSON. *Plugins* on the host then has
 **Show report** beside it. The view knows nothing of the plugin:
 

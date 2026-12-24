@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -144,6 +145,40 @@ describe("<PluginTable>", () => {
         // The plugin answered, with an error in place of rows.
         expect(await screen.findByText(/getcap_not_installed/i)).toBeInTheDocument();
         expect(screen.queryByText("No units")).toBeNull();
+    });
+});
+
+describe("<PluginTable> beside another list of the same method", () => {
+    const list = (id: string, rowsFrom: (r: Answer) => Unit[] | undefined) => (
+        <PluginTable<Answer, Unit>
+            plugin={{ projectID: "p1", agentID: "a1", pluginID: "plug", active: true }}
+            method="list" id={id} noun="unit" columns={COLUMNS} rowsFrom={rowsFrom} rowID={(u) => u.name} empty="No units"
+        />
+    );
+    const units = list("units", (r) => r.units);
+    const failed = list("failed", (r) => r.units?.filter((u) => u.state === "failed"));
+    const page = (client: QueryClient, children: ReactNode) => (
+        <MemoryRouter>
+            <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        </MemoryRouter>
+    );
+
+    it("keeps its own rows", async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+        const { rerender } = render(page(client, <div key="a">{units}</div>));
+        await screen.findByText("ssh");
+        rerender(page(client, <div key="b">{failed}</div>));
+        await screen.findByText("broken");
+        expect(names()).toEqual(["broken"]);
+    });
+
+    it("shows none of the other's while it is read in the same place", async () => {
+        const client = new QueryClient();
+        const { rerender } = render(page(client, units));
+        await screen.findByText("ssh");
+        rpc.mockReturnValue(new Promise(() => {}));
+        rerender(page(client, failed));
+        expect(screen.queryByText("ssh")).toBeNull();
     });
 });
 

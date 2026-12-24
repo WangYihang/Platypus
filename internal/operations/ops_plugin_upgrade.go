@@ -3,9 +3,11 @@ package operations
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/pluginbundle"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/pkg/version"
 )
@@ -13,11 +15,11 @@ import (
 // Replaces an installed plugin with another version and keeps the grant; a
 // rollback is an upgrade to an older one. The publisher must be trusted, as
 // for an install. A version that may do more needs the operator's approval,
-// unless the system publisher signed it.
+// unless it is a plugin that every host has.
 
 // UpgradePluginRequest upgrades (or rolls back) one plugin on a host
-// to Version. Resolve fetches the build of PluginID@Version from the
-// marketplace once the call is authorized.
+// to Version. Resolve fetches the build of PluginID@Version, from
+// the marketplace or the server's own plugins, once the call is authorized.
 type UpgradePluginRequest struct {
 	HostTarget
 	PluginID string `json:"plugin_id"`
@@ -74,7 +76,7 @@ type PluginUpgradePreview struct {
 	Incompatible *IncompatibleVerdict `json:"incompatible,omitempty"`
 	ScopeChange  *ScopeChange         `json:"scope_change"`
 	// NeedsApproval: the upgrade must send confirm_scope_change (the
-	// change widens the scope and the publisher is not the system).
+	// change widens the scope, and it is no plugin that every host has).
 	NeedsApproval bool `json:"needs_approval"`
 	// BuildSHA256 names the files previewed; an upgrade that sends it back
 	// installs no others.
@@ -131,13 +133,21 @@ func (s *Service) registerPluginUpgrades() {
 	}, s.pluginUpdates)
 }
 
+// upgradeSource is where the new version of a plugin comes from.
+func upgradeSource(pluginID string) string {
+	if strings.HasPrefix(pluginID, pluginbundle.ReservedIDPrefix) {
+		return "system"
+	}
+	return "marketplace"
+}
+
 // resolveUpgrade checks the request names a version and fetches its
 // build, which must be the one asked for.
 func resolveUpgrade(ctx context.Context, c *Call, pluginID, version string, resolve func(context.Context) (*PluginBuild, error)) (*PluginBuild, error) {
 	if pluginID == "" || version == "" {
 		return nil, Errorf(apierror.CodeInvalidArgument, "plugin_id and version are required")
 	}
-	c.setMeta("source", "marketplace")
+	c.setMeta("source", upgradeSource(pluginID))
 	c.setMeta("plugin_id", pluginID)
 	c.setMeta("version", version)
 	build, err := resolveBuild(ctx, resolve)
@@ -175,7 +185,7 @@ func (s *Service) upgradePlugin(ctx context.Context, c *Call, req *UpgradePlugin
 	if err := checkPluginCompat(c.Host, hp.build); err != nil {
 		return nil, err
 	}
-	out, err := s.pushPlanned(ctx, c.Host, pluginActor(c), hp, "marketplace")
+	out, err := s.pushPlanned(ctx, c.Host, pluginActor(c), hp, upgradeSource(req.PluginID))
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +215,7 @@ func (s *Service) pluginUpgradePreview(ctx context.Context, c *Call, req *Plugin
 		PluginID: build.PluginID, FromVersion: hp.was.GetVersion(), ToVersion: build.Version,
 		Direction: direction(hp.was.GetVersion(), build.Version), Publisher: verdict,
 		Compatible: true, ScopeChange: hp.change,
-		NeedsApproval: hp.change.Widens && verdict.Status != PublisherSystem,
+		NeedsApproval: hp.change.Widens && !hp.free(),
 		BuildSHA256:   build.SHA256(),
 	}
 	var inc *PluginIncompatible
@@ -261,6 +271,6 @@ func (s *Service) bulkUpgradePlugin(ctx context.Context, c *Call, req *BulkUpgra
 	}
 	return s.bulkPush(ctx, c, &bulkPush{
 		kind: bulkKindPluginUpgrade, BulkRequest: req.BulkRequest, BulkTaskOptions: req.BulkTaskOptions,
-		source: "marketplace", resolve: resolve, requested: req.GrantedCapabilities, approval: req.ScopeApproval,
+		source: upgradeSource(req.PluginID), resolve: resolve, requested: req.GrantedCapabilities, approval: req.ScopeApproval,
 	})
 }

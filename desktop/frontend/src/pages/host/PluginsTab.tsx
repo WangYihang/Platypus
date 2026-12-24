@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     AlertTriangle,
@@ -26,6 +26,7 @@ import {
 
 import { space } from "../../layout/theme";
 import { humanizeError } from "../../lib/humanizeError";
+import { explainInstallError, installFailureHint } from "./plugins/installErrors";
 import {
     InstalledPlugin,
     PluginInstallBlock,
@@ -51,6 +52,7 @@ import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
+import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
@@ -159,28 +161,29 @@ export default function PluginsTab({
     const latestOf = usePluginLatest(projectID, active && agentID !== "");
     const [installerOpen, setInstallerOpen] = useState(false);
     const [filesInstallerOpen, setFilesInstallerOpen] = useState(false);
+    // The plugin whose permissions are shown before the install, in the address, as the
+    // marketplace links to it.
+    const [params, setParams] = useSearchParams();
 
     // installFromSystem mutation — separate from the marketplace
     // install path because the trust source (system publisher key)
     // and the artefact store (server-side bundle) are distinct.
     const installSystem = useMutation({
-        mutationFn: (vars: { p: SystemPlugin }) =>
+        mutationFn: (vars: { p: SystemPlugin; granted?: string[] }) =>
             installFromSystem(projectID, agentID, {
                 pluginID: vars.p.id,
                 version: vars.p.version,
-                // Grant the FULL declared capability set the manifest
-                // requested. System plugins are server-trusted so we
-                // don't make the operator pick a subset here; if they
-                // want a narrower grant they can install a custom
-                // build of the same plugin via the marketplace path.
-                grantedCapabilities: vars.p.capabilities ?? [],
+                // One that every host gets has all it asks for, as if it had come by itself.
+                grantedCapabilities: vars.granted ?? vars.p.capabilities ?? [],
             }),
-        onSuccess: (_res, vars) => {
-            toast.success(t("host:plugins.installed", { plugin: vars.p.name }));
+        onSuccess: (res, vars) => {
+            if (res.status === "installed") toast.success(t("host:plugins.installed", { plugin: vars.p.name }));
+            else toast.error(installFailureHint(res) ?? `${vars.p.name}: ${res.status}`);
+            setParams({}, { replace: true });
             void queryClient.invalidateQueries({ queryKey });
             void queryClient.invalidateQueries({ queryKey: compatKey });
         },
-        onError: (err) => toast.error(humanizeError(err)),
+        onError: (err) => toast.error(explainInstallError(err)),
     });
 
     // Before the early returns below, as every render must call the same hooks. useMemo
@@ -223,6 +226,7 @@ export default function PluginsTab({
             return true;
         });
     }, [systemCatalog.data, installedIDs, hostOS]);
+    const asked = available.find((p) => p.id === params.get("install"));
 
     // Every guard lives here, below the last hook. The
     // agent-not-enrolled check used to sit up next to the queries,
@@ -315,11 +319,25 @@ export default function PluginsTab({
                                     installSystem.isPending &&
                                     installSystem.variables?.p.id === p.id
                                 }
-                                onInstall={() => installSystem.mutate({ p })}
+                                onInstall={() => (p.optional ? setParams({ install: p.id }) : installSystem.mutate({ p }))}
                             />
                         ))}
                     </ul>
                 </section>
+            )}
+
+            {asked && (
+                <CapabilityConfirmDialog
+                    open
+                    onOpenChange={() => setParams({}, { replace: true })}
+                    pluginID={asked.id}
+                    pluginVersion={asked.version}
+                    pluginName={asked.name}
+                    declared={asked.scopes}
+                    onApprove={async (granted) => {
+                        await installSystem.mutateAsync({ p: asked, granted }).catch(() => undefined); // onError said why
+                    }}
+                />
             )}
 
             <ConfirmDialog
@@ -459,7 +477,7 @@ function PluginRow({
             }
             actions={
                 <>
-                    {plugin.enabled && plugin.publisher_status !== "system" && plugin.methods?.includes(REPORT_METHOD) && (
+                    {plugin.enabled && plugin.methods?.includes(REPORT_METHOD) && (
                         <HostActionButton needs="rpc:invoke" size="sm" variant="outline" asChild>
                             <Link to={`?report=${encodeURIComponent(plugin.id)}`}>{t("host:plugins.report")}</Link>
                         </HostActionButton>

@@ -1,11 +1,11 @@
 [package]
-name = "web-servers-linux"
+name = "sys-web-servers-linux"
 version = "1.0.0"
 edition = "2021"
 publish = false
 
 [lib]
-name = "web_servers_linux"
+name = "sys_web_servers_linux"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

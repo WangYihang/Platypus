@@ -165,7 +165,7 @@ func clampUint64(v uint64) int64 {
 // Create inserts j. Returns ErrActiveJobExists when j is active and
 // another active job exists for the same (agent, plugin, method).
 func (r *ResumableJobsRepo) Create(ctx context.Context, j *ResumableJob) error {
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO resumable_jobs (`+resumableJobMetaCols+`, result)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		j.ID, j.ProjectID, j.HostID, j.AgentID, j.PluginID, j.Method, j.RequestJSON, j.State, j.Token,
@@ -448,7 +448,7 @@ func scanSchedule(s interface{ Scan(...any) error }) (*ResumableJobSchedule, err
 
 // CreateSchedule inserts sc.
 func (r *ResumableJobsRepo) CreateSchedule(ctx context.Context, sc *ResumableJobSchedule) error {
-	_, err := r.db.ExecContext(ctx, `INSERT INTO resumable_job_schedules (`+scheduleCols+`)
+	_, err := checkedExec(ctx, r.db, `INSERT INTO resumable_job_schedules (`+scheduleCols+`)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		sc.ID, sc.ProjectID, sc.AgentID, sc.PluginID, sc.Method, sc.RequestJSON, sc.PauseMs, sc.Every,
 		boolToInt(sc.Enabled), sc.NextRunAt, nullableMs(sc.LastRunAt), sc.CreatedBy, sc.CreatedAt, sc.DisabledReason)

@@ -389,6 +389,9 @@ func (r *AlertsRepo) CreateRule(ctx context.Context, rule *AlertRule, channels [
 	ms := now.UnixMilli()
 	rule.ID = id.String()
 	return r.inTx(ctx, "create rule", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		n, err := execCount(ctx, tx, `INSERT INTO alert_rules
 			(id, project_id, kind, name, enabled, active_from, severity, params, scope, cooldown_sec, created_by, created_at, updated_by, updated_at)
 			SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
@@ -412,6 +415,9 @@ func (r *AlertsRepo) UpdateRule(ctx context.Context, rule *AlertRule, channels *
 		return err
 	}
 	return r.inTx(ctx, "update rule", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		ms, on := now.UnixMilli(), boolInt(rule.Enabled)
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET name = ?, severity = ?, params = ?, scope = ?, updated_by = ?, updated_at = ?,
 			active_from = CASE WHEN enabled = 0 AND ? = 1 THEN ? ELSE active_from END, enabled = ? WHERE id = ?`,

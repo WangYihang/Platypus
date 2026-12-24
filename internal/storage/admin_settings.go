@@ -42,7 +42,7 @@ func (r *AdminSettingsRepo) Get(ctx context.Context, key string) (*AdminSetting,
 // Upsert inserts or overwrites a setting. Callers have already
 // JSON-encoded the value and validated it against the expected type.
 func (r *AdminSettingsRepo) Upsert(ctx context.Context, key, value, updatedBy string, at time.Time) error {
-	_, err := r.db.ExecContext(ctx, `
+	_, err := checkedExec(ctx, r.db, `
 		INSERT INTO admin_settings (key, value, updated_at, updated_by)
 		VALUES (?, ?, ?, ?)
 		ON CONFLICT(key) DO UPDATE SET
@@ -56,7 +56,7 @@ func (r *AdminSettingsRepo) Upsert(ctx context.Context, key, value, updatedBy st
 // Delete removes the override for key. Subsequent reads fall back to
 // YAML / hardcoded default. No-op when the key is absent.
 func (r *AdminSettingsRepo) Delete(ctx context.Context, key string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM admin_settings WHERE key = ?`, key)
+	_, err := checkedExec(ctx, r.db, `DELETE FROM admin_settings WHERE key = ?`, key)
 	return err
 }
 

@@ -84,6 +84,7 @@ runtime:
   type: wasm
   entry: x.wasm
   abi: extism/1
+  os_targets: [linux]
 rpc:
   - name: noop
     request: { proto: Empty }

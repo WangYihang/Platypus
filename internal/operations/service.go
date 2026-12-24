@@ -61,6 +61,9 @@ type Deps struct {
 	// Marketplace is the plugin index cache. Nil disables the
 	// marketplace operations.
 	Marketplace MarketplaceIndex
+	// Included is the version of a plugin that comes with the server, "" for
+	// none. Nil: no plugins come with it.
+	Included func(pluginID string) string
 	// Resumable drives resumable plugin jobs. Nil disables starting,
 	// cancelling and scheduling them.
 	Resumable ResumableRunner
@@ -182,6 +185,7 @@ type Service struct {
 	upg         *AgentUpgrades
 	bulk        *BulkTasks
 	market      MarketplaceIndex
+	included    func(pluginID string) string
 	// comparing and reporting limit comparisons and host reports.
 	comparing, reporting places
 	// refreshing and collecting limit what connecting agents start.
@@ -643,7 +647,7 @@ type Service struct {
 func New(d Deps) *Service {
 	s := &Service{
 		db: d.DB, links: d.Links, authz: authz.New(d.DB), limiter: d.Limiter, nameLimiter: d.NameLimiter,
-		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
+		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace, included: d.Included,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes, setupLimiter: d.SetupLimiter, firstRefusal: d.FirstRefusal,

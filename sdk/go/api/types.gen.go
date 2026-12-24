@@ -4013,9 +4013,15 @@ type InstallResponse struct {
 }
 
 type InstallSystemRequest struct {
+	// ConfirmScopeChange approves the change.
+	ConfirmScopeChange  *bool          `json:"confirm_scope_change,omitzero"`
 	GrantedCapabilities []CapabilityID `json:"granted_capabilities,omitzero"`
 	PluginID            string         `json:"plugin_id"`
-	Version             string         `json:"version"`
+	// ScopeDigest, when set, approves only the change with this digest
+	// (scope_change.digest of the refusal or the preview). Required
+	// with confirm_scope_change in bulk calls.
+	ScopeDigest *string `json:"scope_digest,omitzero"`
+	Version     string  `json:"version"`
 }
 
 type InstallThroughHost struct {
@@ -5161,8 +5167,9 @@ type PluginUpdate struct {
 	HostsBehind int64 `json:"hosts_behind"`
 	// Installed are the versions the hosts run, newest first.
 	Installed []PluginInstalledVersion `json:"installed"`
-	// LatestVersion is the newest version the marketplace index lists
-	// signed by PublisherKeyID; empty when it lists none.
+	// LatestVersion is the newest version signed by PublisherKeyID that the
+	// marketplace index lists, or that comes with the server for a plugin
+	// that not every host has; empty when there is none.
 	LatestVersion string `json:"latest_version,omitzero"`
 	// OnlineHostsBehind is how many of them are online: the ones an
 	// upgrade can reach now.
@@ -5196,7 +5203,7 @@ type PluginUpgradePreview struct {
 	FromVersion  string               `json:"from_version"`
 	Incompatible *IncompatibleVerdict `json:"incompatible,omitzero"`
 	// NeedsApproval: the upgrade must send confirm_scope_change (the
-	// change widens the scope and the publisher is not the system).
+	// change widens the scope, and it is no plugin that every host has).
 	NeedsApproval bool   `json:"needs_approval"`
 	PluginID      string `json:"plugin_id"`
 	// Publisher is the key that signs the target version.
@@ -6758,12 +6765,16 @@ type SystemPluginInfo struct {
 	ID           string         `json:"id"`
 	License      string         `json:"license,omitzero"`
 	Name         string         `json:"name"`
+	// Optional: a host has it only if somebody chose it.
+	Optional bool `json:"optional"`
 	// OSTargets / ArchTargets mirror manifest.runtime.os_targets /
 	// arch_targets. Empty slice = all platforms. Surfaced to the
 	// wizard so the picker can grey-out plugins that don't apply
 	// to the host being enrolled, and consumed by the reconciler
 	// to skip incompatible plugins for an already-enrolled agent.
 	OSTargets []string `json:"os_targets,omitzero"`
+	// Scopes says what each of them reaches: paths, commands, hosts.
+	Scopes []CapabilityScope `json:"scopes"`
 	// Streams reflects which v2pb.StreamType values this plugin
 	// claims. Useful for the picker to surface "this plugin owns
 	// file_read" without needing the wizard to know the manifest

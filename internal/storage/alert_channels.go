@@ -215,7 +215,7 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 		return fmt.Errorf("alert_channels: create: %w", err)
 	}
 	ms := now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `INSERT INTO alert_channels
+	res, err := checkedExec(ctx, r.db, `INSERT INTO alert_channels
 		(id, project_id, name, kind, target, setting_names, settings, enabled, host_events, events, created_by, created_at, updated_by, updated_at)
 		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects
 		 WHERE id = ? AND (SELECT COUNT(*) FROM alert_channels WHERE project_id = ?) < ?`,
@@ -235,6 +235,9 @@ func (r *AlertsRepo) CreateChannel(ctx context.Context, w *AlertChannel, setting
 // HostEvents or an event off gives up what was not sent yet.
 func (r *AlertsRepo) UpdateChannel(ctx context.Context, w *AlertChannel, change ChannelSettings, by string, now time.Time) error {
 	return r.inTx(ctx, "update channel", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		ms := now.UnixMilli()
 		// First, so its row lock makes two changes take turns.
 		if _, err := tx.ExecContext(ctx, `UPDATE alert_channels SET name = ?, target = ?, enabled = ?, host_events = ?, events = ?, updated_by = ?, updated_at = ? WHERE id = ?`,

@@ -83,6 +83,20 @@ of its signed manifest. The server installs only the files that were shown; if
 the marketplace gives others by then, it refuses (`build_changed`) and you look
 again.
 
+### Included with the server
+
+Most plugins of Platypus are on every host. [Web servers](WEB_SERVERS.md) and
+[Databases](DATABASES.md) come with the server too, but you choose the hosts: **Install** in
+the list *Available* of a host's **Plugins** tab, or the **Marketplace** page under
+*Included with the server*, also when no marketplace is set up. The dialog shows every
+command and path before the install.
+
+New versions come with a new server. A host that has the plugin gets one by itself if it asks for
+nothing more than the installed one. If a command, a path or a permission is new, or the plugin is
+switched off, the host keeps its version, and **Update** shows the change to approve.
+
+### Built by you or a colleague
+
 A plugin you or a colleague built
 and signed (see [AUTHORS.md](AUTHORS.md)) is four files:
 
@@ -429,9 +443,9 @@ POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade
 The digest names that exact change (versions, keys, granted families
 and every added entry): if the host changed in between, the digest no
 longer matches and you get the 409 again with the new change. A
-narrower or unchanged scope needs no approval. System plugins are
-exempt: the server upgrades them on connect and records a widening
-(see [SECURITY.md](SECURITY.md#scope-changes-on-upgrade)). Installing a
+narrower or unchanged scope needs no approval. The plugins of Platypus that
+every host has are exempt: the server upgrades them on connect and records a
+widening (see [SECURITY.md](SECURITY.md#scope-changes-on-upgrade)). Installing a
 plugin over itself with the install routes is an upgrade too, and needs
 the same approval.
 
@@ -512,13 +526,12 @@ is the read-only `list_plugins` tool, paged, and `plugin_updates`
 lists a project's updates; MCP cannot install, upgrade or trust
 anything ([MCP tools](../mcp.md)).
 
-System plugins (those that come with Platypus) appear in the same
-list but are tagged differently in the desktop UI; they refuse to
-uninstall.
+System plugins (those that come with Platypus) are in the same list, with a
+badge of their own in the web UI.
 
 ### What a plugin found
 
-A plugin that does not come with Platypus has no view of its own in the sidebar. If it has a method
+A plugin that not every host has gets no view of its own in the sidebar. If it has a method
 `report`, its row has the button **Show report**. It needs `rpc:invoke`; the host is asked
 each time, and the call is in the audit log. [Web servers](WEB_SERVERS.md) and
 [Databases](DATABASES.md) are such plugins.
@@ -549,9 +562,8 @@ uninstall+reinstall (subject to the documented Phase 2 limitation —
 state currently lives inside the install dir so it's removed either
 way; `purge_state` is wired through for forward compatibility).
 
-System plugins return HTTP 400 + `plugin: cannot uninstall system
-plugin` — the server would reinstall them the next time the agent
-connects anyway.
+The plugins that every host has come back when the agent connects the next
+time. Switch one off instead to be without it.
 
 ## Reading plugin logs
 

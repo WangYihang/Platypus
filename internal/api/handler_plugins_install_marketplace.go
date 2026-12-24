@@ -38,6 +38,14 @@ type reviewedBuildJSON struct {
 	BuildSHA256 string `json:"build_sha256,omitempty"`
 }
 
+// check refuses other files than the reviewed ones.
+func (r reviewedBuildJSON) check(b *operations.PluginBuild) error {
+	if r.BuildSHA256 == "" || r.BuildSHA256 == b.SHA256() {
+		return nil
+	}
+	return operations.Errorf(apierror.CodeBuildChanged, "%s@%s changed since it was reviewed; review it again", b.PluginID, b.Version)
+}
+
 // InstallFromMarketplace handles
 // POST /api/v1/projects/:pid/agents/:agent_id/plugins/install_marketplace.
 // Path that exists alongside the inline-source POST .../plugins,
@@ -107,9 +115,8 @@ func (h *AgentPluginsHandler) marketplaceBuildFrom(ctx context.Context, body *in
 		ListedPubkey:        row.PublisherPubkey,
 		Requirements:        req, RequirementsErr: reqErr,
 	}
-	if body.BuildSHA256 != "" && body.BuildSHA256 != b.SHA256() {
-		return nil, operations.Errorf(apierror.CodeBuildChanged,
-			"%s@%s changed in the marketplace since it was reviewed; review it again", body.PluginID, body.Version)
+	if err := body.check(b); err != nil {
+		return nil, err
 	}
 	return b, nil
 }
@@ -141,7 +148,7 @@ type marketplaceBuildInfo struct {
 // @Security    BearerAuth
 // @Router      /api/v1/marketplace/plugins/{id}/versions/{version} [get]
 func (h *AgentPluginsHandler) InspectMarketplace(c *gin.Context) {
-	b, err := h.marketplaceResolver(c.Param("id"), c.Param("version"), "")(c.Request.Context())
+	b, err := h.marketplaceBuildFrom(c.Request.Context(), &installMarketplaceRequest{PluginID: c.Param("id"), Version: c.Param("version")})
 	if err != nil {
 		writeError(c, err)
 		return

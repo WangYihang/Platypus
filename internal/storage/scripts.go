@@ -111,7 +111,7 @@ func (r *ScriptsRepo) Create(ctx context.Context, s *Script, limit int, now time
 		return err
 	}
 	s.ID, s.Revision, s.CreatedBy, s.CreatedAt, s.UpdatedAt = id.String(), 1, s.UpdatedBy, now.UnixMilli(), now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `INSERT INTO scripts (id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at,
+	res, err := checkedExec(ctx, r.db, `INSERT INTO scripts (id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at,
 			created_by, created_at, updated_by, token_id, updated_at)
 		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects WHERE id = ? AND (SELECT COUNT(*) FROM scripts WHERE project_id = ?) < ?`,
 		s.ID, s.Name, body, s.Interpreter, s.TimeoutSec, scope, schedule, s.NextRunAt,
@@ -129,7 +129,7 @@ func (r *ScriptsRepo) Update(ctx context.Context, s *Script, now time.Time) erro
 		return err
 	}
 	s.UpdatedAt = now.UnixMilli()
-	res, err := r.db.ExecContext(ctx, `UPDATE scripts SET name = ?, body = ?, interpreter = ?, timeout_sec = ?, scope = ?,
+	res, err := checkedExec(ctx, r.db, `UPDATE scripts SET name = ?, body = ?, interpreter = ?, timeout_sec = ?, scope = ?,
 			next_run_at = CASE WHEN schedule = ? AND stopped_at = 0 THEN next_run_at ELSE CAST(? AS BIGINT) END,
 			schedule = ?, stopped_at = 0, skipped = '', skipped_at = 0, revision = revision + 1, updated_by = ?, token_id = ?, updated_at = ?
 		WHERE id = ? AND revision = ?`,

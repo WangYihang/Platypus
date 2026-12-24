@@ -95,7 +95,7 @@ type SecondFactorTx struct {
 // transactions run one after the other, over all replicas, so two guesses at
 // the same moment both count and a code works once.
 func (r *SecondFactorRepo) Change(ctx context.Context, userID string, fn func(*SecondFactorTx) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
