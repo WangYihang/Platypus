@@ -13574,7 +13574,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "For a waiting host that is marked as conflicting with replace_host_id: its\nagent takes over the id, name, tags and history of that host, the\ncertificates of the old agent are revoked, and the waiting entry goes\naway. To keep both, approve the host. Needs hosts:manage.",
+                "description": "For a host that is marked as conflicting with replace_host_id: its agent\ntakes over the id, name, tags and history of that host, the certificates\nof the old agent are revoked, and the entry of the new host goes away.\nIf the new host works already, its sessions, recordings, transfers and jobs\nmove along, and the rest of its data is deleted; its connection closes\nonce. To keep both, approve the host. Needs hosts:manage.",
                 "consumes": [
                     "application/json"
                 ],
@@ -13648,7 +13648,7 @@
                         }
                     },
                     "409": {
-                        "description": "the hosts are not marked as conflicting",
+                        "description": "the hosts are not marked as conflicting, the host to take over is online, or a bulk task is not finished",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -37175,7 +37175,7 @@
                     ]
                 },
                 "conflict_host_id": {
-                    "description": "Identity conflict: set on a pending host whose agent reported the\nmachine id or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over.",
+                    "description": "Identity conflict: set on a host whose agent reported the machine\nid or fingerprint (conflict_field) of another host\n(conflict_host_id) bound to a different agent. Approve makes it a\nnew host; POST .../replace lets it take that host over. A host\nthat is approved already has it only while the other is offline.",
                     "type": "string"
                 },
                 "cpu_model": {
@@ -37228,6 +37228,10 @@
                     "type": "integer"
                 },
                 "machine_id": {
+                    "type": "string"
+                },
+                "machine_id_holder": {
+                    "description": "MachineIDHolder is the host that has the machine id which the agent of\nthis one reported. Then machine_id is absent here.",
                     "type": "string"
                 },
                 "machine_type": {

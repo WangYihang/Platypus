@@ -20,10 +20,10 @@ export function useApprovalMutations(projectID: string) {
     }
 
     const approveMu = useMutation({
-        mutationFn: ({ hid, reason }: { hid: string; reason: string }) =>
+        mutationFn: ({ hid, reason }: { hid: string; reason: string; kept?: boolean }) =>
             approveHost(projectID, hid, reason),
-        onSuccess: () => {
-            toast.success(t("hosts:approve.done"));
+        onSuccess: (_, { kept }) => {
+            toast.success(t(kept ? "hosts:reinstalled.kept" : "hosts:approve.done"));
             invalidate();
         },
         onError: (e) => toast.error(humanizeError(e)),

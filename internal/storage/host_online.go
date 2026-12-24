@@ -1,5 +1,7 @@
 package storage
 
+import "time"
+
 // A host is online when it is approved, was heard from within the online
 // window, and its agent's links are not all closed. Each link is a row of
 // sessions, stamped when it ends or by the sweep. The window is for an agent
@@ -15,6 +17,11 @@ package storage
 func hostUnlinkedSQL(table string) string {
 	return `(` + table + `.id NOT IN (SELECT host_id FROM sessions WHERE disconnected_at IS NULL)
 		AND EXISTS (SELECT 1 FROM sessions s WHERE s.host_id = ` + table + `.id))`
+}
+
+// OnlineSince is hostOnlineSQL for a loaded host.
+func (h *Host) OnlineSince(start time.Time) bool {
+	return h.ApprovalStatus == HostApprovalApproved && !h.Unlinked && h.LastSeenAt.After(start)
 }
 
 // hostOnlineSQL is whether the host in table is online; its ? is the

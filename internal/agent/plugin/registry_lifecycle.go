@@ -68,10 +68,21 @@ func (r *Registry) Tail(pluginID string, n int) ([]*v2pb.PluginLogEntry, error) 
 	return l.logs.Tail(n), nil
 }
 
+// ErrFrozen refuses a change of the plugins of an agent that is removed.
+var ErrFrozen = errors.New("plugin: the agent is being removed from its host")
+
+// Freeze waits for the installs and removals that run, and refuses further
+// ones: their files would come back while the agent deletes them.
+func (r *Registry) Freeze() { r.changes.Lock() }
+
 // SetEnabled flips the enabled flag in the catalog and updates the
 // in-memory entry. Disabled plugins stay registered but Invoke
 // returns error="plugin disabled" without entering the wasm runtime.
 func (r *Registry) SetEnabled(pluginID string, enabled bool) error {
+	if !r.changes.TryRLock() {
+		return ErrFrozen
+	}
+	defer r.changes.RUnlock()
 	if err := r.catalog.SetEnabled(pluginID, enabled); err != nil {
 		return err
 	}
@@ -97,6 +108,10 @@ var ErrPluginIsSystem = errors.New("plugin: cannot uninstall system plugin")
 // next start.
 func (r *Registry) Remove(ctx context.Context, pluginID string, purgeState bool) error {
 	_ = purgeState // see comment above
+	if !r.changes.TryRLock() {
+		return ErrFrozen
+	}
+	defer r.changes.RUnlock()
 	if e, ok := r.catalog.Get(pluginID); ok && e.System {
 		return ErrPluginIsSystem
 	}

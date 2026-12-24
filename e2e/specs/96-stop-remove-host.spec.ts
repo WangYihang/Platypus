@@ -11,7 +11,7 @@ const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
 test("an agent is stopped, and a host is removed with the files of its agent", async ({ page }) => {
     const slug = `end-${Date.now().toString(36)}`;
     const project = await createProject(backendURL, token, "End", slug);
-    let agent = await spawnAgent({ projectID: project.id });
+    let agent = await spawnAgent({ projectID: project.id, ownHome: true });
     try {
         const [host] = await listProjectHosts(backendURL, token, project.id);
         await waitForCommands(backendURL, token, project.id, host.id);
@@ -25,7 +25,8 @@ test("an agent is stopped, and a host is removed with the files of its agent", a
         await expect(dialog.getByText(`rm -f '${agent.dataDir}/stopped'`)).toBeVisible();
         await expect.poll(() => agent.proc.exitCode).toBe(0);
         await dialog.getByRole("button", { name: "Close" }).first().click();
-        await expect(page.getByText("The agent was stopped from here")).toBeVisible();
+        // The page looks every 15 seconds.
+        await expect(page.getByText("The agent was stopped from here")).toBeVisible({ timeout: 30_000 });
 
         fs.rmSync(`${agent.dataDir}/stopped`);
         agent = await agent.restart();

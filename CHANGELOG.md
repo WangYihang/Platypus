@@ -18,6 +18,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   enrolls the host anew when the server refuses the certificate that is there.
   *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+- (agents, web) **A host whose agent was installed again can replace the old
+  one** (#624). The page of the new host offers it while a host with the same
+  machine id is offline or archived, and you choose: replace that one, which
+  keeps its id, name, tags and history, or keep both. Copies of a machine that
+  are online together are left alone. Before, the new host stayed beside the
+  old one, marked *Weak identity*. That mark now says whose machine id it is.
 - (alerts) **A webhook can send the details of a host**, so another system
   can take in a host by itself when it comes online: IP addresses, MAC address,
   tags, operating system, hardware and agent version, in `details` of a host

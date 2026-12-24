@@ -99,8 +99,13 @@ function isTooOldForChecks(m: Capture): boolean {
     );
 }
 
+// The page asks a host whose agent ends in that moment.
+function isEndedAgent(m: Capture): boolean {
+    return /status of (404|502)/.test(m.text) && !!m.location?.endsWith("/sysinfo");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isTooOldForChecks(m) || isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

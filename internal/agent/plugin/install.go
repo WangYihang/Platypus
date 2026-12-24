@@ -138,6 +138,10 @@ func (r *Registry) InstallFromBytes(ctx context.Context, params InstallParams, p
 		return failBytes(code, err)
 	}
 
+	if !r.changes.TryRLock() {
+		return failBytes("agent_ending", ErrFrozen)
+	}
+	defer r.changes.RUnlock()
 	emit(v2pb.PluginInstallProgress_PHASE_EXTRACT, "", "")
 	if err := r.persistInstallBytes(params.PluginID, params.Version, manifest,
 		params.Manifest, params.Wasm, params.Signature); err != nil {

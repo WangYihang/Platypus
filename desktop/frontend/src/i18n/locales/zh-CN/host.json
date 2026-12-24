@@ -30,6 +30,8 @@
         "rejected": "已拒绝",
         "weakIdentityHint": "agent 没有报告固定的机器 ID，别的主机可能会被当成这一台",
         "weakIdentity": "身份不可靠",
+        "sharedIdHint": "agent 报告的机器 ID 已经属于另一台主机",
+        "sharedId": "机器 ID 重复",
         "copyIP": "复制 IP 地址",
         "enrolled": "注册时间：<time/>",
         "lastSeen": "最近在线：<time/>",

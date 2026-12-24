@@ -231,7 +231,7 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-9 | A plugin that may run a command chooses its arguments, though not the variables that change what code runs. `docker` or `journalctl` in a root agent is worth much more than its name says. So is `smartctl`, which the hardware collector may run: the plugin only reads with it, but `smartctl -s off` would switch SMART off in a disk. | Grant `exec` with care. |
 | R-10 | Whoever steals a signing key can sign for every agent that trusts it. A new key needs a new agent. | None. The keys stay off servers and CI. |
 | R-11 | The checksum in an install script comes over the same connection as the script. The commands that skip TLS verification trust the network for that one download. | Use a trusted certificate and the checked commands. |
-| R-12 | The machine id is what the agent says. A conflict is shown, not decided. | Look at the conflict before approving **Replace host**. |
+| R-12 | The machine id is what the agent says, so whoever has a token can make a host look like one that is offline, installed again. The server offers to replace that one, and never does it by itself. | Before you choose **Replace**, make sure that the machine was installed again. |
 | R-13 | The start-up enrollment token of the configuration has no expiry and no limit of uses by default. | Set its limit and expiry, or leave it unset. |
 | R-14 | Metrics and profiles have no sign-in. By default they are on the loopback address, in the network of Compose, or inside the cluster. | Do not publish that port. |
 | R-15 | Removing secrets before an LLM summary is best effort. | Leave summaries off for sensitive projects. |
