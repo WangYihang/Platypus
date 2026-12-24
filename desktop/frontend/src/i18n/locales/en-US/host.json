@@ -85,13 +85,13 @@
         "busy": "The agent is being upgraded, or is ending already. Nothing was changed; try again in a minute.",
         "stopBy": {
             "container": "It is the main program of a container, which would start again. Stop the container instead, for example with docker stop, or scale down its deployment.",
-            "systemd": "The service {{name}} would start it again, and the agent may not change that. Stop the service on the host:",
+            "systemd": "The service {{name}} would start it again, and the agent may not change that. Stop the service on the host. If it runs other programs too, as supervisord does, stop only the agent in it:",
             "systemd_user": "The user service {{name}} would start it again. Stop the service on the host, as its user:",
             "launchd": "The launchd job {{name}} would start it again. Unload the job on the host with launchctl bootout."
         },
         "removeBy": {
             "container": "The agent ran in a container. Delete the container or its deployment too, because it starts again. If its install token can still be used, it enrolls as a new host, which waits for approval unless the token approves by itself: revoke the token as well.",
-            "systemd": "The service {{name}} still starts the program. If it has an install token that can still be used, the host enrolls as a new one, which waits for approval unless the token approves by itself. Turn the service off on the host:",
+            "systemd": "The service {{name}} still starts the program. If it has an install token that can still be used, the host enrolls as a new one, which waits for approval unless the token approves by itself. Turn the service off on the host. If it runs other programs too, as supervisord does, take only the agent out of it:",
             "systemd_user": "The user service {{name}} still starts the program. If it has an install token that can still be used, the host enrolls as a new one, which waits for approval unless the token approves by itself. Turn the service off on the host, as its user:",
             "launchd": "The launchd job {{name}} still starts the program. Unload it on the host with launchctl bootout, and delete its plist."
         }

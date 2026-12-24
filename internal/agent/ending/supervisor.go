@@ -49,11 +49,12 @@ func findSupervisor(detached bool) supervisor {
 		return supervisor{}
 	}
 	cgroup, _ := os.ReadFile("/proc/self/cgroup")
-	if unit, ofUser := unitOf(string(cgroup)); unit != "" && startedBy(unit, ofUser, detached) {
-		if ofUser {
+	if unit, ofUser := unitOf(string(cgroup)); unit != "" {
+		if yes, itself := runBy(mainPID(unit, ofUser), os.Getpid(), os.Getppid(), detached); yes && ofUser {
 			return supervisor{kind: kindSystemdUser, name: unit}
+		} else if yes {
+			return supervisor{kind: kindSystemd, name: unit, ours: itself && os.Geteuid() == 0}
 		}
-		return supervisor{kind: kindSystemd, name: unit, ours: os.Geteuid() == 0}
 	}
 	if os.Getpid() == 1 || !detached && inContainer() {
 		return supervisor{kind: kindContainer}
@@ -77,20 +78,28 @@ func unitOf(cgroup string) (unit string, ofUser bool) {
 	return "", false
 }
 
-// startedBy reports whether the agent, or the script that waits for it, is
-// what the unit runs. An agent of cron is in the cgroup of cron.
-func startedBy(unit string, ofUser, detached bool) bool {
+// runBy reports whether a unit with this main process starts the agent, and
+// whether the agent itself is that process. If it is the parent, it may run
+// other programs too, as supervisord does. An agent of cron is in the cgroup
+// of cron. A normal user may have no way to ask for main, which is then -1.
+func runBy(main, pid, ppid int, detached bool) (yes, itself bool) {
+	itself = main == pid
+	return itself || !detached && (main == ppid || main == -1 && ppid == 1), itself
+}
+
+// mainPID is the main process of unit, 0 if it has none, -1 if systemd does
+// not say.
+func mainPID(unit string, ofUser bool) int {
 	args := []string{"show", "--property=MainPID", "--value", unit}
 	if ofUser {
 		args = append([]string{"--user"}, args...)
 	}
-	out, err := systemctl(args...)
-	if err != nil {
-		// A normal user may have no way to ask.
-		return !detached && os.Getppid() == 1
-	}
+	out, _ := systemctl(args...)
 	pid, err := strconv.Atoi(strings.TrimSpace(out))
-	return err == nil && (pid == os.Getpid() || !detached && pid == os.Getppid())
+	if err != nil {
+		return -1
+	}
+	return pid
 }
 
 func inContainer() bool {

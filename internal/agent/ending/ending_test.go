@@ -310,6 +310,28 @@ func TestHandle(t *testing.T) {
 	}
 }
 
+// Only a unit whose main process is the agent is the agent's own.
+func TestRunBy(t *testing.T) {
+	for name, tc := range map[string]struct {
+		main, ppid  int
+		detached    bool
+		yes, itself bool
+	}{
+		"the agent":                       {main: 7, ppid: 1, yes: true, itself: true},
+		"the agent, in the background":    {main: 7, ppid: 1, detached: true, yes: true, itself: true},
+		"its parent, such as supervisord": {main: 5, ppid: 5, yes: true},
+		"cron":                            {main: 5, ppid: 6},
+		"cron, in the background":         {main: 5, ppid: 1, detached: true},
+		"cannot ask":                      {main: -1, ppid: 1, yes: true},
+		"cannot ask, in the background":   {main: -1, ppid: 1, detached: true},
+		"left behind by a script":         {main: 0, ppid: 1},
+	} {
+		if yes, itself := runBy(tc.main, 7, tc.ppid, tc.detached); yes != tc.yes || itself != tc.itself {
+			t.Errorf("%s: %v %v, want %v %v", name, yes, itself, tc.yes, tc.itself)
+		}
+	}
+}
+
 func TestUnitOf(t *testing.T) {
 	for cgroup, want := range map[string]string{
 		"0::/system.slice/platypus-agent.service\n":                                                     "platypus-agent.service",

@@ -232,9 +232,10 @@ nothing else is in it. The web UI names everything it left:
 - on Windows the program that is running. Windows deletes it at its next
   restart.
 
-**In a container**, or as the service of a normal user that may not change it,
-something else would start the agent again. Then *Stop* is refused and says
-what to stop instead, and *Remove* says what else to delete. A container that
+**In a container**, as the service of a normal user that may not change it, or
+run by another program such as supervisord, something else would start the agent
+again. Then *Stop* is refused and says what to stop instead, and *Remove* says
+what else to delete. A container that
 starts again with a token that can still be used enrolls as a new host, which
 waits for approval unless the token approves by itself: revoke the token.
 
