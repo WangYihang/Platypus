@@ -112,6 +112,8 @@ func fromAuthz(err error) error {
 	switch {
 	case errors.Is(err, authz.ErrUnauthenticated):
 		return &Error{Kind: apierror.CodeUnauthenticated, Msg: d.Msg, Err: err}
+	case errors.Is(err, authz.ErrMustSetUp):
+		return &Error{Kind: apierror.CodeSecondFactorSetup, Msg: d.Msg, Err: err}
 	case errors.Is(err, authz.ErrNotFound):
 		return &Error{Kind: apierror.CodeNotFound, Msg: d.Msg, Err: err}
 	default:

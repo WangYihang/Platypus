@@ -90,6 +90,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	session := keep("session token", "session_token", login(secrets["password"]))
 	call(http.MethodPatch, "/api/v1/auth/password", session, map[string]any{"old_password": secrets["password"], "new_password": secrets["new password"]})
 	keep("second session token", "session_token", login(secrets["new password"]))
+	s.plantSecondFactor(t, keep("third session token", "session_token", login(secrets["new password"])), secrets)
 	call(http.MethodPost, "/api/v1/auth/bootstrap", "", map[string]any{"secret": secrets["bootstrap secret"], "username": "x", "password": secrets["wrong password"]})
 	call(http.MethodGet, "/api/v1/info", secrets["bad token"], nil)
 	call(http.MethodGet, "/notify?ticket="+secrets["bad token"], "", nil)

@@ -28,6 +28,9 @@ type Principal struct {
 	// a token issued before #441 has them bind over MCP only. Tokens
 	// with no Scopes recorded keep their owner's access.
 	ScopesEnforced bool
+	// MustSetUp marks a session whose owner must have a second factor and
+	// has none (authz.Principal.MustSetUp).
+	MustSetUp bool
 	// ProjectID is empty for human users (their project access is
 	// computed via project_members) and for any future global
 	// scoped-token. A non-empty value would mean the token is
@@ -63,6 +66,7 @@ func PrincipalFromVerified(v *optoken.Verified) *Principal {
 		ProjectID:      v.ProjectID,
 		TokenID:        v.TokenID,
 		ScopesEnforced: v.ScopesEnforced,
+		MustSetUp:      v.MustSetUp,
 	}
 	switch v.Kind {
 	case optoken.KindUserSession:

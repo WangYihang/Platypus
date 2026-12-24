@@ -28,6 +28,7 @@ func authzPrincipal(p *Principal) authz.Principal {
 		Token:     p.Kind == PrincipalPATKind,
 		Scopes:    append([]string(nil), p.Scopes...),
 		ScopeMode: scopeMode(p),
+		MustSetUp: p.MustSetUp,
 	}
 }
 

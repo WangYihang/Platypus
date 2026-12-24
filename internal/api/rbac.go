@@ -76,6 +76,31 @@ func (r *RBAC) RequireAuth() gin.HandlerFunc {
 	}
 }
 
+// RequireAuthToSetUp is RequireAuth for the few routes that are left to
+// somebody who must set up a second factor.
+func (r *RBAC) RequireAuthToSetUp() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(toSetUpKey, true)
+		if r.bearerCheck(c) {
+			c.Next()
+		}
+	}
+}
+
+const toSetUpKey = "platypus.auth.to_set_up"
+
+// admit is the last step of every authentication: it stores the principal, or
+// refuses one that must set up a second factor first. Operations refuse it too;
+// this also covers the routes without one.
+func admit(c *gin.Context, p *Principal) bool {
+	if p.MustSetUp && !c.GetBool(toSetUpKey) {
+		writeCode(c, apierror.CodeSecondFactorSetup, "%s", authz.MustSetUpText)
+		return false
+	}
+	SetPrincipal(c, p)
+	return true
+}
+
 // bearerCheck is the inline form of RequireAuth: returns true when the
 // principal is set and false when 401 has already been written. Used
 // by middlewares that need to compose Bearer auth with an alternative
@@ -109,7 +134,9 @@ func (r *RBAC) bearerCheck(c *gin.Context) bool {
 		abortUnauthorized(c, "invalid token")
 		return false
 	}
-	SetPrincipal(c, p)
+	if !admit(c, p) {
+		return false
+	}
 	c.Set(claimsCtxKey, claimsForPrincipal(p))
 	return true
 }
@@ -166,9 +193,10 @@ func (r *RBAC) tryAuthenticateWS(c *gin.Context, bearer string) bool {
 	if err != nil || reason != "success" || p == nil {
 		return false
 	}
-	SetPrincipal(c, p)
-	c.Set(claimsCtxKey, claimsForPrincipal(p))
-	c.Next()
+	if admit(c, p) {
+		c.Set(claimsCtxKey, claimsForPrincipal(p))
+		c.Next()
+	}
 	return true
 }
 

@@ -176,6 +176,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 	tokenVerifier := api.NewTokenVerifier(db, authTokenCache)
 	cl.sharedTickets(auth, db)
 	auth.SetOpaqueVerifier(tokenVerifier)
+	api.RequireSecondFactor(tokenVerifier, settingsReg)
 
 	auth.RefuseLegacyAfterBootstrap(db)
 	authH := api.NewAuthHandler(db, tokenVerifier, auth.GetSecret()).

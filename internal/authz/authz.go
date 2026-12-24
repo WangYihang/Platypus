@@ -153,6 +153,12 @@ const (
 	// signed-in user may (a browser session): a token cannot mint
 	// further tokens.
 	IssueToken Action = "account:issue_token"
+	// ManageSecondFactor reads and changes the caller's own second factor.
+	// Only a signed-in user may, as with IssueToken. It and SignOut are all
+	// that a principal with MustSetUp may do.
+	ManageSecondFactor Action = "account:second_factor"
+	// SignOut ends the session or token that the call came with.
+	SignOut Action = "account:sign_out"
 	// HostsEnroll issues, lists and revokes a project's enrollment
 	// tokens and install links, and manages its enrollment presets.
 	HostsEnroll Action = "hosts:enroll"
@@ -222,6 +228,9 @@ type Principal struct {
 	// permission, the owner's global role).
 	Scopes    []string
 	ScopeMode ScopeMode
+	// MustSetUp marks a browser session of somebody who must have a second
+	// factor and has none: it may set one up and sign out, nothing else.
+	MustSetUp bool
 	// EnforceScopes limits the principal to Scopes for this call. Set
 	// with BindScopes from the token's ScopeMode and the surface the
 	// call came through; never set it by hand.
@@ -364,6 +373,8 @@ var (
 	ErrUnauthenticated = errors.New("unauthenticated")
 	ErrForbidden       = errors.New("forbidden")
 	ErrNotFound        = errors.New("not found")
+	// ErrMustSetUp is an ErrForbidden for a principal with MustSetUp.
+	ErrMustSetUp = fmt.Errorf("%w: a second factor is required", ErrForbidden)
 )
 
 // Denied is the error Authorize returns: one of the sentinel errors
@@ -417,7 +428,7 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 	if err := ownsPersonal(p, res); err != nil {
 		return err
 	}
-	if action == Authenticated || action == IssueToken {
+	if ownAction(action) {
 		return nil
 	}
 	return a.userAllows(ctx, p, action, res)
@@ -643,8 +654,16 @@ func CheckScope(p *Principal, action Action) error {
 	if agentAction(action) {
 		return deny(ErrForbidden, "only agents may %s", action)
 	}
-	if action == IssueToken && (p.Token || p.Grant != nil) {
-		return deny(ErrForbidden, "PAT issuance requires a human session")
+	if err := mustSetUp(p, action); err != nil {
+		return err
+	}
+	if p.Token || p.Grant != nil {
+		switch action {
+		case IssueToken:
+			return deny(ErrForbidden, "PAT issuance requires a human session")
+		case ManageSecondFactor:
+			return deny(ErrForbidden, "the second factor is changed only by its owner, signed in in the browser")
+		}
 	}
 	if p.Grant != nil {
 		if action != p.Grant.Action {
@@ -658,11 +677,31 @@ func CheckScope(p *Principal, action Action) error {
 	return nil
 }
 
+// MustSetUpText is what a principal with MustSetUp reads.
+const MustSetUpText = "this server requires a second factor: set one up on your account page first"
+
+// mustSetUp refuses everything but setting up and signing out to a principal
+// with MustSetUp.
+func mustSetUp(p *Principal, action Action) error {
+	if !p.MustSetUp || action == ManageSecondFactor || action == SignOut {
+		return nil
+	}
+	return deny(ErrMustSetUp, "%s", MustSetUpText)
+}
+
+// ownAction reports whether action needs no permission beyond being a
+// verified principal.
+func ownAction(action Action) bool {
+	switch action {
+	case Authenticated, IssueToken, ManageSecondFactor, SignOut:
+		return true
+	}
+	return false
+}
+
 // scoped reports whether action is a permission a token's scopes
 // limit: every one but the pseudo-actions that need no permission.
-func scoped(action Action) bool {
-	return action != Authenticated && action != Public && action != IssueToken
-}
+func scoped(action Action) bool { return action != Public && !ownAction(action) }
 
 // Can is Authorize as a yes/no answer for decisions that shape a
 // result rather than refuse it (e.g. whether inventory values are
@@ -761,6 +800,9 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	}
 	if p.Agent != nil {
 		return nil, nil
+	}
+	if err := mustSetUp(p, action); err != nil {
+		return nil, err
 	}
 	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil

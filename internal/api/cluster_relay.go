@@ -41,7 +41,7 @@ func WireClusterBus(b cluster.Bus, h ClusterRelay) {
 	wireAuthRelay(b, h.Verifier, h.Notify)
 	wireNotifyRelay(b, h.Notify)
 	if h.Settings != nil {
-		wireSettingsRelay(b, h.Settings)
+		wireSettingsRelay(b, h.Settings, h.Verifier)
 	}
 	if h.Transfers != nil {
 		h.Transfers.WithRemote(func(id string) { b.Publish(cluster.TopicTransferCancel, id) })
@@ -107,10 +107,14 @@ func wireNotifyRelay(b cluster.Bus, n *NotifyHub) {
 }
 
 // wireSettingsRelay: an admin settings change drops the cached value
-// on every replica.
-func wireSettingsRelay(b cluster.Bus, s *settings.Registry) {
+// on every replica, and the cached sessions when it says who must have a second
+// factor.
+func wireSettingsRelay(b cluster.Bus, s *settings.Registry, v *TokenVerifier) {
 	s.OnChange(func(key string) { b.Publish(cluster.TopicSettingInvalidate, key) })
-	onBus(b, cluster.TopicSettingInvalidate, s.InvalidateLocal)
+	onBus(b, cluster.TopicSettingInvalidate, func(key string) {
+		s.InvalidateLocal(key)
+		recheckSecondFactor(v, key)
+	})
 	b.OnResync(func() { s.InvalidateLocal("") })
 }
 

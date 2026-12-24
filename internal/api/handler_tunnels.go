@@ -311,7 +311,7 @@ func RecheckTunnels(ts *operations.Tunnels, v *TokenVerifier, reg *settings.Regi
 	v.OnInvalidateUser(recheck)
 	v.OnInvalidateRole(recheck)
 	reg.OnChange(func(key string) {
-		if settings.IsTunnelKey(key) {
+		if settings.IsTunnelKey(key) || key == settings.KeyAuthRequireSecondFactor {
 			ts.Recheck()
 		}
 	})

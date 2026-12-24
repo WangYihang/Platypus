@@ -254,8 +254,9 @@ func (a *Auth) Middleware() gin.HandlerFunc {
 			if _, _, isOpaque := optoken.DetectKind(parts[1]); isOpaque {
 				p, reason, err := a.opaqueVerifier.Verify(c.Request.Context(), parts[1])
 				if err == nil && reason == "success" && p != nil {
-					SetPrincipal(c, p)
-					c.Next()
+					if admit(c, p) {
+						c.Next()
+					}
 					return
 				}
 			}

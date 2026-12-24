@@ -34,6 +34,7 @@ func RegisterV1AdminSettingsRoutes(engine *gin.Engine, h *AdminSettingsHandler, 
 	{
 		grp.GET("", h.List)
 		grp.PUT("/:key", h.Update)
+		engine.GET("/api/v1/admin/second-factor", rbac.RequireAuth(), h.SecondFactorCoverage)
 		grp.DELETE("/:key", h.Reset)
 	}
 }
@@ -78,6 +79,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body or value"
 // @Failure     403 {object} deniedJSON "missing admin:settings"
 // @Failure     404 {object} errorJSON "no such setting"
+// @Failure     409 {object} errorJSON "auth.require_second_factor: the caller has no second factor"
 // @Failure     503 {object} errorJSON "not configured"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/settings/{key} [put]
@@ -126,6 +128,28 @@ func (h *AdminSettingsHandler) Update(c *gin.Context) {
 // @Router      /api/v1/admin/settings/{key} [delete]
 func (h *AdminSettingsHandler) Reset(c *gin.Context) {
 	h.done(c, h.ops.ResetSetting, &operations.SetSettingRequest{Key: c.Param("key")})
+}
+
+// SecondFactorCoverage tells how many people requiring a second factor would
+// send to the setup page.
+//
+// @Summary     Count the users without a second factor
+// @Description Of all users and of the administrators, as auth.require_second_factor means
+// @Description them. Needs admin:settings.
+// @ID          second_factor_coverage
+// @Tags        settings
+// @Produce     json
+// @Success     200 {object} operations.SecondFactorCoverage
+// @Failure     403 {object} deniedJSON "missing admin:settings"
+// @Security    BearerAuth
+// @Router      /api/v1/admin/second-factor [get]
+func (h *AdminSettingsHandler) SecondFactorCoverage(c *gin.Context) {
+	res, err := h.ops.SecondFactorCoverage.Do(c.Request.Context(), restCaller(c), &operations.SettingsRequest{})
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
 }
 
 // done runs a settings write: 204, or the error as {"error": msg}.

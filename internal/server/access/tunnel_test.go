@@ -91,6 +91,19 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 		{"removed from the project", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodDelete, project(s)+"/members/u-member", s.root, "")
 		}, 4004, "access_ended"},
+		{"second factor required", false, func(t *testing.T, s *tunnelScene) {
+			s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+			s.do(t, http.MethodPut, "/api/v1/admin/settings/auth.require_second_factor", s.root, `{"value":"everybody"}`)
+		}, 4004, "access_ended"},
+		{"administrator without a second factor", false, func(t *testing.T, s *tunnelScene) {
+			s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+			s.changeAt.requireSecondFactor(t, "administrators")
+			s.do(t, http.MethodPatch, "/api/v1/users/u-member", s.root, `{"role":"admin"}`)
+		}, 4004, "access_ended"},
+		{"second factor removed by an admin", false, func(t *testing.T, s *tunnelScene) {
+			s.changeAt.giveSecondFactor(t, "u-member")
+			s.do(t, http.MethodDelete, "/api/v1/users/u-member/second-factor", s.root, "")
+		}, 4004, "access_ended"},
 		{"turned off in the project", false, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPut, project(s)+"/tunnel_policy", s.root, `{"enabled":false,"targets":[]}`)
 		}, 4004, "turned_off"},
@@ -141,6 +154,9 @@ func TestTunnelStaysOpen(t *testing.T) {
 		s.changeAt.session(t, "somebody", "viewer", s.agentAt.here.id, "operator")
 		s.do(t, http.MethodDelete, "/api/v1/projects/"+s.agentAt.here.id+"/members/u-somebody", s.root, "")
 		s.do(t, http.MethodPut, "/api/v1/admin/settings/tunnels.max_per_user", s.root, `{"value":1}`)
+		s.changeAt.giveSecondFactor(t, "u-member")
+		s.changeAt.giveSecondFactor(t, s.changeAt.root.ID)
+		s.do(t, http.MethodPut, "/api/v1/admin/settings/auth.require_second_factor", s.root, `{"value":"everybody"}`)
 		select {
 		case <-s.cut:
 			t.Error("the connection was cut")

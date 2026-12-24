@@ -70,6 +70,11 @@ signed in
 	GET /notify
 a person
 	POST /api/v1/account/pat
+	GET /api/v1/account/second-factor
+	PUT /api/v1/account/second-factor
+	POST /api/v1/account/second-factor/new
+	POST /api/v1/account/second-factor/recovery-codes
+	POST /api/v1/account/second-factor/remove
 everywhere activity:read
 	GET /api/v1/activities
 everywhere activity:export
@@ -92,6 +97,7 @@ admin:roles
 	GET /api/v1/admin/roles/:slug
 	PATCH /api/v1/admin/roles/:slug
 admin:settings
+	GET /api/v1/admin/second-factor
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key
@@ -102,6 +108,7 @@ admin:users
 	GET /api/v1/users
 	POST /api/v1/users
 	DELETE /api/v1/users/:id
+	DELETE /api/v1/users/:id/second-factor
 	GET /api/v1/users/:id
 	PATCH /api/v1/users/:id
 	GET /api/v1/users/roles

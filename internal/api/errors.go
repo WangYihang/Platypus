@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -77,6 +78,21 @@ type pluginMissingJSON struct {
 	PluginID string `json:"plugin_id"`
 }
 
+// secondFactorJSON is the body of a refusal over a code of the second factor.
+type secondFactorJSON struct {
+	apierror.Body
+	// Reason is missing, wrong, used (wait for the next code), locked
+	// (Retry-After) or new_code_wrong (the first code of a new app).
+	Reason string `json:"reason" enums:"missing,wrong,used,locked,new_code_wrong"`
+	// Methods are the ways the user has: totp, recovery_code.
+	Methods []string `json:"methods"`
+	// ServerTime is to compare the clock of the phone with.
+	ServerTime time.Time `json:"server_time"`
+	// ClockDifferenceSeconds is how far the phone is ahead, if the first code
+	// of a new app tells.
+	ClockDifferenceSeconds int `json:"clock_difference_seconds,omitempty"`
+}
+
 // writeError ends the request with err: its code, the status of that
 // code, its text, the fields its cause adds and, where the server knows
 // one, the time to try again (Retry-After). What failed inside the
@@ -114,10 +130,16 @@ func answerFor(err error, b errorJSON) apierror.Answer {
 		position     *operations.UploadPosition
 		exists       *operations.UploadTargetExists
 		supervised   *operations.AgentSupervised
+		factor       *operations.SecondFactorRefused
 	)
 	switch {
 	case authz.PermissionOf(err) != "":
 		return deniedJSON{Body: b, Permission: string(authz.PermissionOf(err))}
+	case errors.As(err, &factor):
+		return secondFactorJSON{
+			Body: b, Reason: factor.Reason, Methods: factor.Methods, ServerTime: factor.ServerTime,
+			ClockDifferenceSeconds: int(factor.ClockDifference.Seconds()),
+		}
 	case errors.As(err, &supervised):
 		return supervisedJSON{Body: b, Supervisor: supervised.Supervisor}
 	case errors.As(err, &incompatible):

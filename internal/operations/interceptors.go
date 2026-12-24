@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -398,7 +399,7 @@ func auditRow(c *Call, err error) activity.Input {
 	}
 	if err != nil {
 		in.Outcome = storage.OutcomeError
-		if k := KindOf(err); k == apierror.CodeForbidden || k == apierror.CodeUnauthenticated {
+		if k := HTTPStatus(err); k == http.StatusForbidden || k == http.StatusUnauthorized {
 			in.Outcome = storage.OutcomeDenied
 		}
 		in.Error = err.Error()

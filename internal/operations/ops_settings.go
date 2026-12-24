@@ -35,6 +35,7 @@ func (*SetSettingRequest) scope() Scope { return Scope{Server: true} }
 
 func (s *Service) registerSettings() {
 	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings}, s.listSettings)
+	s.SecondFactorCoverage = define(s, Spec{Name: "second_factor_coverage", Action: authz.AdminSettings}, s.secondFactorCoverage)
 	s.SetSetting = define(s, Spec{
 		Name: "set_setting", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("settings.set"),
 	}, s.setSetting)
@@ -85,6 +86,9 @@ func (s *Service) setSetting(ctx context.Context, c *Call, req *SetSettingReques
 	}
 	c.setTarget("setting", req.Key, req.Key)
 	c.setMeta("value", req.Value)
+	if err := s.mayRequireSecondFactor(ctx, c, req); err != nil {
+		return nil, err
+	}
 	if err := reg.Set(ctx, req.Key, req.Value, c.Caller.UserID); err != nil {
 		return nil, settingError(err, "set")
 	}

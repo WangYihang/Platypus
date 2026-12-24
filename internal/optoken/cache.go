@@ -22,6 +22,8 @@ type Verified struct {
 	// ScopesEnforced: a personal access token whose scopes bind on
 	// every surface, not over MCP only (see storage.PAT).
 	ScopesEnforced bool
+	// MustSetUp: a user session whose owner must set up a second factor.
+	MustSetUp bool
 	// ProjectID is empty for user sessions; reserved for token kinds
 	// that bind to a project.
 	ProjectID string

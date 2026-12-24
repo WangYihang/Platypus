@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"errors"
@@ -75,10 +76,12 @@ type BootstrapRequest struct {
 
 func (*BootstrapRequest) scope() Scope { return Scope{} }
 
-// LoginRequest signs a user in with a password.
+// LoginRequest signs a user in with a password and, for a user with a second
+// factor, a code of the app or a recovery code.
 type LoginRequest struct {
 	Username string
 	Password string
+	Code     string
 }
 
 func (*LoginRequest) scope() Scope { return Scope{} }
@@ -89,6 +92,10 @@ type NewSession struct {
 	Token   string
 	Session *storage.UserSession
 	User    *user.User
+	// Factor is what the code told, nil without a second factor.
+	Factor *usedFactor
+	// MustSetUp: the session can only set up a second factor.
+	MustSetUp bool
 }
 
 // AuthRequest is a request about the caller alone.
@@ -137,7 +144,7 @@ func (s *Service) registerAuth() {
 		Name: "login", Action: authz.Public, SideEffect: Additive, Audit: authAudit("user.login"),
 	}, s.login)
 	s.Logout = define(s, Spec{
-		Name: "logout", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.logout"),
+		Name: "logout", Action: authz.SignOut, SideEffect: Destructive, Audit: authAudit("user.logout"),
 	}, s.logout)
 	s.ChangePassword = define(s, Spec{
 		Name: "change_password", Action: authz.Authenticated, SideEffect: Destructive, Audit: authAudit("user.password_change"),
@@ -250,18 +257,55 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup user", Err: err}
 	}
 	if !user.VerifyPassword(u.PasswordHash, req.Password) {
-		c.setTarget("user", u.ID, u.Username)
 		end(LoginFailed)
+		c.setTarget("user", u.ID, u.Username)
 		loginFailed(c, "bad_password", "invalid password")
 		return nil, errInvalidCredentials()
+	}
+	c.setTarget("user", u.ID, u.Username)
+	factor, mustSetUp, err := s.loginFactor(ctx, c, u, req.Code)
+	if err != nil {
+		return nil, err // ends the attempt as LoginUnchecked: the password was right, the user is not in
 	}
 	end(LoginSucceeded)
 	_ = s.db.Users().TouchLastLogin(ctx, u.ID) // non-fatal
 	c.setActorUser(u.ID)
-	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	c.setMeta("method", "password")
-	return s.issueSession(ctx, c, u)
+	if factor != nil {
+		c.setMeta("method", factor.Method)
+	}
+	out, err := s.issueSession(ctx, c, u)
+	if err != nil {
+		return nil, err
+	}
+	out.Factor, out.MustSetUp = factor, mustSetUp
+	return out, nil
+}
+
+// loginFactor asks for the second factor of a user whose password was right.
+// It returns nil for a user without one, and whether they must set one up.
+func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, code string) (*usedFactor, bool, error) {
+	f, err := s.secondFactorOf(ctx, u.ID)
+	if err != nil {
+		return nil, false, err
+	}
+	if f == nil {
+		must, err := s.mustHaveSecondFactor(ctx, u)
+		return nil, must, err
+	}
+	if code == "" {
+		c.skipAudit() // the usual first step, not a failure
+		return nil, false, refuseCode(apierror.CodeSecondFactorRequired, CodeMissing,
+			"a code of the second factor is needed too; programs use an access token", f)
+	}
+	used, err := s.useCode(ctx, u.ID, code, apierror.CodeSecondFactorRequired, nil)
+	var refused *SecondFactorRefused
+	if errors.As(err, &refused) {
+		reason := map[string]string{CodeLocked: "code_locked"}[refused.Reason]
+		loginFailed(c, cmp.Or(reason, "wrong_code"), "the code of the second factor: "+refused.Reason)
+	}
+	return used, false, err
 }
 
 // loginFailed records a refused password in the activity row.
@@ -314,20 +358,15 @@ func (s *Service) tokenRevoked(tokenID string) {
 // how many of each were revoked.
 func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswordRequest) (*Done, error) {
 	c.setTarget("user", c.Caller.UserID, c.Caller.Username)
-	// Counted per session or token, not per user, so that sessions do
-	// not limit each other.
-	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, c.Caller.TokenID)
-	if end == nil {
-		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong passwords — wait a moment and try again", RetryAfter: retryAfter}
+	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
+	if err != nil {
+		return nil, userLookup(err, "lookup user")
+	}
+	end, err := s.checkOwnPassword(ctx, c, u, req.OldPassword)
+	if err != nil {
+		return nil, err
 	}
 	defer end(LoginUnchecked)
-	u, err := s.db.Users().GetByID(ctx, c.Caller.UserID)
-	if err != nil || !user.VerifyPassword(u.PasswordHash, req.OldPassword) {
-		end(LoginFailed)
-		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
-		// read a 401 as a lost session.
-		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
-	}
 	hashed, err := user.HashPassword(req.NewPassword)
 	end(LoginSucceeded) // both hashes ran in the one turn
 	if err != nil {
@@ -336,24 +375,16 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	if err := s.db.Users().UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update password", Err: err}
 	}
-	now := time.Now().UTC()
-	sessions, _ := s.db.AuthTokens().ListSessionsForUser(ctx, u.ID)
-	revoked := 0
-	for _, sess := range sessions {
-		if sess.TokenID == c.Caller.TokenID {
-			continue
-		}
-		if s.db.AuthTokens().Revoke(ctx, sess.TokenID, u.ID, "password change", now) == nil {
-			revoked++
-		}
-		s.tokenRevoked(sess.TokenID)
-	}
+	revoked, err := s.revokeOtherSessions(ctx, c, u.ID, "password change")
 	c.setMeta("sessions_revoked", revoked)
+	if err != nil {
+		return nil, err
+	}
 	if !req.RevokeTokens {
 		c.setMeta("tokens_revoked", 0)
 		return &Done{}, nil
 	}
-	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, u.ID, u.ID, "password change", now)
+	pats, err := s.db.AuthTokens().RevokeAllPATsForUser(ctx, u.ID, u.ID, "password change", time.Now().UTC())
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "revoke tokens", Err: err}
 	}
@@ -362,6 +393,46 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	}
 	c.setMeta("tokens_revoked", len(pats))
 	return &Done{}, nil
+}
+
+// checkOwnPassword checks the password of the signed-in caller u. The returned
+// function ends the attempt, after what else needs the turn.
+func (s *Service) checkOwnPassword(ctx context.Context, c *Call, u *user.User, password string) (end func(LoginOutcome), err error) {
+	// Counted per session or token, not per user, so that sessions do
+	// not limit each other.
+	end, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, c.Caller.TokenID)
+	if end == nil {
+		return nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong passwords — wait a moment and try again", RetryAfter: retryAfter}
+	}
+	if !user.VerifyPassword(u.PasswordHash, password) {
+		end(LoginFailed)
+		// Not apierror.CodeUnauthenticated: the caller is signed in, and clients
+		// read a 401 as a lost session.
+		return nil, Errorf(apierror.CodeForbidden, "current password is incorrect")
+	}
+	return end, nil
+}
+
+// revokeOtherSessions ends the sessions of a user but the one the call came
+// with, and returns how many.
+func (s *Service) revokeOtherSessions(ctx context.Context, c *Call, userID, reason string) (int, error) {
+	sessions, err := s.db.AuthTokens().ListSessionsForUser(ctx, userID)
+	if err != nil {
+		return 0, &Error{Kind: apierror.CodeInternal, Msg: "list sessions", Err: err}
+	}
+	revoked := 0
+	for _, sess := range sessions {
+		if sess.TokenID == c.Caller.TokenID {
+			continue
+		}
+		if rerr := s.db.AuthTokens().Revoke(ctx, sess.TokenID, userID, reason, time.Now().UTC()); rerr != nil && !errors.Is(rerr, storage.ErrNotFound) {
+			err = &Error{Kind: apierror.CodeInternal, Msg: "revoke sessions", Err: rerr}
+			continue
+		}
+		revoked++
+		s.tokenRevoked(sess.TokenID)
+	}
+	return revoked, err
 }
 
 func (s *Service) listAuthSessions(ctx context.Context, c *Call, _ *AuthRequest) (*AuthSessions, error) {

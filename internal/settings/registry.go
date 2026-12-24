@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -478,6 +480,11 @@ func validate(key, rawJSON string) error {
 		var s string
 		if err := json.Unmarshal([]byte(rawJSON), &s); err != nil {
 			return fmt.Errorf("%w: expected string: %v", ErrBadValue, err)
+		}
+	case typeChoice:
+		var s string
+		if err := json.Unmarshal([]byte(rawJSON), &s); err != nil || !slices.Contains(d.Options, s) {
+			return fmt.Errorf("%w: expected one of %s", ErrBadValue, strings.Join(d.Options, ", "))
 		}
 	case typeStringList:
 		var l []string

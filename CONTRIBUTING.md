@@ -149,7 +149,7 @@ In `internal`, besides `agent`:
 - the whole server: `server` puts it together, `server/access` tests who may
   do what on it; `cmd/platypus-server` has the flags and subcommands
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
-- who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
+- who may do what: `authn`, `authz`, `user`, `optoken`, `secondfactor`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
 - connections: `link`, `core`, `cluster`, `drain`,
   `forward` (port forwarding), `ipranges` (address lists for checks)

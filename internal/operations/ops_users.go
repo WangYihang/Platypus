@@ -35,6 +35,7 @@ type UserListing struct {
 	User          *user.User
 	Projects      []*storage.UserProject
 	OtherProjects int
+	SecondFactor  bool
 }
 
 // AssignableRole is a role and whether the caller may give it.
@@ -88,7 +89,7 @@ func (*UserRequest) scope() Scope { return Scope{Server: true} }
 type UpdateUserRequest struct {
 	UserID   string  `json:"user_id"`
 	Role     *string `json:"role,omitempty"`
-	Password *string `json:"password,omitempty" minLength:"8"`
+	Password *string `json:"password,omitempty"`
 }
 
 func (r *UpdateUserRequest) scope() Scope {
@@ -128,6 +129,9 @@ func (s *Service) registerUsers() {
 	s.DeleteUser = define(s, Spec{
 		Name: "delete_user", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.delete"),
 	}, s.deleteUser)
+	s.RemoveSecondFactor = define(s, Spec{
+		Name: "remove_second_factor", Action: authz.AdminUsers, SideEffect: Destructive, Audit: userAudit("user.second_factor_remove"),
+	}, s.removeSecondFactor)
 }
 
 func (s *Service) userChanged(id string) {
@@ -149,10 +153,14 @@ func (s *Service) listUsers(ctx context.Context, c *Call, _ *ListUsersRequest) (
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list members", Err: err}
 	}
+	secondFactors, err := s.db.SecondFactors().Users(ctx)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list second factors", Err: err}
+	}
 	out := &Users{Users: make([]*UserListing, 0, len(users))}
 	byID := map[string]*UserListing{}
 	for _, u := range users {
-		l := &UserListing{User: u}
+		l := &UserListing{User: u, SecondFactor: secondFactors[u.ID]}
 		byID[u.ID], out.Users = l, append(out.Users, l)
 	}
 	for _, m := range memberships {

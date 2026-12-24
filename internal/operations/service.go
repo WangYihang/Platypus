@@ -19,6 +19,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/user"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
@@ -95,6 +96,9 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// SecondFactorRequired says whether a user must have a second factor
+	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
+	SecondFactorRequired func(context.Context, *user.User) (bool, error)
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -176,6 +180,9 @@ type Service struct {
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
 	passwordThrottle LoginThrottle
+
+	secondFactorRequired func(context.Context, *user.User) (bool, error)
+
 	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
 	accessRecheck    time.Duration
 	enrollment       *enrollment.Service
@@ -445,6 +452,9 @@ type Service struct {
 	UpdateUser *Op[UpdateUserRequest, UserRow]
 	DeleteUser *Op[DeleteUserRequest, Done]
 
+	RemoveSecondFactor   *Op[RemoveSecondFactorRequest, Done]
+	SecondFactorCoverage *Op[SettingsRequest, SecondFactorCoverage]
+
 	ListPermissions  *Op[ListPermissionsRequest, Permissions]
 	ListRoles        *Op[ListRolesRequest, Roles]
 	GetRole          *Op[RoleRequest, RoleRow]
@@ -478,6 +488,12 @@ type Service struct {
 	ChangePassword    *Op[ChangePasswordRequest, Done]
 	ListAuthSessions  *Op[AuthRequest, AuthSessions]
 	RevokeAuthSession *Op[AuthSessionRequest, Done]
+
+	GetSecondFactor     *Op[AuthRequest, SecondFactorStatus]
+	NewSecondFactor     *Op[NewSecondFactorRequest, NewSecondFactor]
+	SetSecondFactor     *Op[SetSecondFactorRequest, RecoveryCodes]
+	NewRecoveryCodes    *Op[SecondFactorCodeRequest, RecoveryCodes]
+	TurnOffSecondFactor *Op[SecondFactorCodeRequest, Done]
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
 	ListPATs          *Op[ListPATsRequest, PATs]
@@ -552,7 +568,8 @@ func New(d Deps) *Service {
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
-		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
+		secondFactorRequired: d.SecondFactorRequired,
+		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),
@@ -611,6 +628,7 @@ func New(d Deps) *Service {
 	s.registerRecordings()
 
 	s.registerAuth()
+	s.registerSecondFactor()
 	s.registerAccountTokens()
 	s.registerEnrollment()
 	s.registerPKI()
