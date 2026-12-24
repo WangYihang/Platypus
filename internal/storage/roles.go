@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -163,7 +164,11 @@ func (r *RoleRepo) Create(ctx context.Context, role *Role, perms []string) error
 // together. The DB-side trigger that protects the admin role from
 // losing admin:* permissions fires inside this transaction; if it
 // does, the entire Update aborts with no partial change applied.
-func (r *RoleRepo) Update(ctx context.Context, role *Role, perms []string) error {
+//
+// It returns ErrLastProjectAdmin when the role loses adminPerm and a
+// project where somebody has the role would be left with nobody who
+// holds it.
+func (r *RoleRepo) Update(ctx context.Context, role *Role, perms []string, adminPerm string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -175,6 +180,11 @@ func (r *RoleRepo) Update(ctx context.Context, role *Role, perms []string) error
 		}
 	}()
 
+	if !slices.Contains(perms, adminPerm) {
+		if err := keepProjectAdmins(ctx, tx, role.Slug, adminPerm); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE roles
 		   SET name = ?, description = ?, is_global = ?, is_project = ?, updated_at = ?

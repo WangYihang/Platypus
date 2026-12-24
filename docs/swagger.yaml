@@ -14834,6 +14834,10 @@ paths:
           description: Not Found
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: a project would be left without an admin
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
       summary: Change a role
@@ -29012,7 +29016,7 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the user is the last admin of a project
+          description: the user is the last global admin, or the last admin of a project
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
@@ -29086,6 +29090,10 @@ paths:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
           description: Not Found
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the user is the last global admin
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

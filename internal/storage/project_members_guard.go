@@ -8,8 +8,8 @@ import (
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
-// ErrLastProjectAdmin refuses a member change that would leave a
-// project without an admin.
+// ErrLastProjectAdmin refuses a change of a member, a user or a role that
+// would leave a project without an admin.
 var ErrLastProjectAdmin = errors.New("storage: the project's last admin")
 
 // A project's admins are its members whose role holds the admin
@@ -89,6 +89,25 @@ func lastAdmin(ctx context.Context, tx *sql.Tx, projectID, userID, adminPerm str
 	}
 	others, err := txCount(ctx, tx, admins+`!= ?`, projectID, adminPerm, userID)
 	return others == 0, err
+}
+
+// keepProjectAdmins is ErrLastProjectAdmin when the role holds adminPerm
+// and some project has its admins through this role alone. Its caller takes
+// adminPerm from the role in the same write transaction.
+func keepProjectAdmins(ctx context.Context, tx *sql.Tx, role, adminPerm string) error {
+	n, err := txCount(ctx, tx, `
+		SELECT COUNT(*) FROM project_members m
+		JOIN role_permissions rp ON rp.role_slug = m.role
+		WHERE m.role = ? AND rp.perm_slug = ?
+		  AND NOT EXISTS (
+		    SELECT 1 FROM project_members m2
+		    JOIN role_permissions rp2 ON rp2.role_slug = m2.role
+		    WHERE m2.project_id = m.project_id AND rp2.perm_slug = ? AND m2.role <> ?
+		  )`, role, adminPerm, adminPerm, role)
+	if err == nil && n > 0 {
+		return ErrLastProjectAdmin
+	}
+	return err
 }
 
 func txCount(ctx context.Context, tx *sql.Tx, q string, args ...any) (int, error) {

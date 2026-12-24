@@ -854,6 +854,12 @@
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
+                    },
+                    "409": {
+                        "description": "a project would be left without an admin",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
                     }
                 }
             }
@@ -21406,7 +21412,7 @@
                         }
                     },
                     "409": {
-                        "description": "the user is the last admin of a project",
+                        "description": "the user is the last global admin, or the last admin of a project",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -21470,6 +21476,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the user is the last global admin",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

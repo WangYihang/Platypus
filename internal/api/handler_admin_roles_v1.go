@@ -230,6 +230,7 @@ func (h *AdminRolesHandler) CreateRole(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body, unknown permission or not allowed for a built-in role"
 // @Failure     403 {object} deniedJSON "missing admin:roles"
 // @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "a project would be left without an admin"
 // @Security    BearerAuth
 // @Router      /api/v1/admin/roles/{slug} [patch]
 func (h *AdminRolesHandler) UpdateRole(c *gin.Context) {

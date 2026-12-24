@@ -366,7 +366,7 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 			shrunk = append(shrunk, p)
 		}
 	}
-	if err := db.Roles().Update(context.Background(), opRole, shrunk); err != nil {
+	if err := db.Roles().Update(context.Background(), opRole, shrunk, "projects:settings"); err != nil {
 		t.Fatalf("Roles.Update: %v", err)
 	}
 	v.Invalidate(id)

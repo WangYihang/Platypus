@@ -178,6 +178,7 @@ func (h *UsersHandler) Get(c *gin.Context) {
 // @Failure     400 {object} errorJSON "invalid body, role or password"
 // @Failure     403 {object} deniedJSON "missing admin:users"
 // @Failure     404 {object} errorJSON
+// @Failure     409 {object} errorJSON "the user is the last global admin"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [patch]
 func (h *UsersHandler) Update(c *gin.Context) {
@@ -208,7 +209,7 @@ func (h *UsersHandler) Update(c *gin.Context) {
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing admin:users"
 // @Failure     404 {object} errorJSON
-// @Failure     409 {object} errorJSON "the user is the last admin of a project"
+// @Failure     409 {object} errorJSON "the user is the last global admin, or the last admin of a project"
 // @Security    BearerAuth
 // @Router      /api/v1/users/{id} [delete]
 func (h *UsersHandler) Delete(c *gin.Context) {

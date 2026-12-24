@@ -29,6 +29,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
+- (users) The last global admin can no longer be deleted or get another role,
+  and a role can no longer lose `projects:settings` while a project has its
+  admins through that role alone. Both answer 409 and change nothing.
 - (inventory) When a plugin was installed without a permission that it asks
   for, for example through the API without `granted_capabilities`, the pages
   with its data and the host report name the missing permission. The data
