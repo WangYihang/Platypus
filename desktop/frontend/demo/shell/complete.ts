@@ -11,7 +11,7 @@ export interface Completion {
 
 const NAMED: Record<string, (s: Shell) => string[]> = {
     systemctl: ({ host }) => ["cat", "is-active", "list-timers", "list-units", "reset-failed", "restart", "start", "status", "stop", ...host.services.map((s) => s.name)],
-    docker: ({ host }) => ["images", "ps", "restart", "start", "stop", ...host.containers.map((c) => c.name)],
+    docker: ({ host }) => ["compose", "images", "ps", "restart", "start", "stop", ...host.containers.map((c) => c.name)],
     journalctl: ({ host }) => host.services.map((s) => s.name),
 };
 

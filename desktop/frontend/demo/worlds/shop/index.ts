@@ -5,9 +5,10 @@ import type { World } from "../../world/contract";
 import { known, machine } from "../../world/machines";
 import { ENGLISH } from "../../world/systems/windows_texts";
 import { DAY, GB, HOUR, MINUTE, OPENED } from "../../world/time";
-import { office } from "./events";
+import { NEW_VERSION, office } from "./events";
 import { HOSTS } from "./hosts";
 import { nginxConf } from "../../world/parts/online_shop";
+import { fullDisk, halfRelease, passwordLogins } from "../../world/parts/stories";
 import { SHOP } from "./online_shop";
 import { ADA, BEN, CHLOE } from "./people";
 import { ROLES } from "./roles";
@@ -55,5 +56,9 @@ export const shop: World = {
         ],
     },
     tokens: ["Assistant on the laptop", "Weekly list of the hosts", "Assistant, first try"],
-    begin: { project: "office", at: "hosts/host-files-01/usage", text: { en: "Try it: files-01 is nearly full. Find the old backup.", zh: "试一试：files-01 的磁盘快满了，找出旧的备份。" } },
+    stories: [
+        fullDisk("files-01", "Try it: files-01 is nearly full. Find the old backup."),
+        passwordLogins("mail-01", "Next: mail-01 accepts passwords. Change the settings of sshd in the terminal."),
+        halfRelease("web-02", NEW_VERSION, "Next: web-02 has the old version of the shop. Update the container in /srv/shop."),
+    ],
 };

@@ -16,6 +16,17 @@ test("starts the collection of the second line", async ({ page, demo }) => {
     await expect(service).toContainText("运行中");
 });
 
+test("offers the next story when one is solved", async ({ page, demo }) => {
+    await demo.open("plant/hosts/host-files-01/usage", "zh");
+    const bar = page.getByTestId("demo-bar");
+    await expect(bar).toContainText("files-01 的磁盘将满");
+    await page.getByRole("button", { name: "打开终端", exact: true }).click();
+    await expect(page.locator(".xterm-rows")).toContainText("root@files-01:~#");
+    await command(page, "rm -r /srv/backup/old");
+    await bar.getByRole("link", { name: /二号线/ }).click();
+    await expect(page.getByRole("heading", { name: "line-02" })).toBeVisible();
+});
+
 test("another language is another world, after a question", async ({ page, demo }) => {
     await demo.open("/preferences", "zh");
     const choose = async () => {

@@ -69,8 +69,10 @@ Each starts on the overview, can be found without help, and changes the pages wh
 1. **The full disk.** Alert → usage → disk space or `du` → delete the old copy. The use falls from 99% to 69%, and the alert ends.
 2. **The failed backup.** Problem → service and its log ("No space left on device") → story 1 → start `backup.service` again. It succeeds, a new file is there and the problem is gone.
 3. **The failed logins.** Alert → logins of mail-01 → SSH check, which names the setting → change it in the file and reload `ssh`. The finding is gone at once.
-4. **The old version.** Two hosts show different pages of the shop. The command `curl -s http://127.0.0.1:3000/version` on both at once prints the version of each: web-02 has the old one. A command on all hosts reports ci-01 as offline.
+4. **The old version.** Two hosts show different pages of the shop. The command `curl -s http://127.0.0.1:3000/version` on both at once prints the version of each: web-02 has the old one. A command on all hosts reports ci-01 as offline. In the folder of the shop on web-02, a new version in `compose.yaml` and `docker compose up -d` finish the release.
 5. **The missing disk.** Problem on db-02 → hardware shows the RAID with one of two disks. The visitor acknowledges the alert and leaves a note and a tag.
+
+The line at the top offers the first story that is not solved yet, then the next one (`stories` of a world, `world/parts/stories.ts`). The missing disk is not among them: nobody can put in a disk here.
 
 ## Highlights
 

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Link, Outlet } from "react-router-dom";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -8,7 +8,7 @@ import { setLanguage, useLanguage } from "@/i18n";
 import { texts } from "../texts";
 import { onChange } from "../world/changes";
 import { world } from "../world/current";
-import { STORY, install, website } from "./addresses";
+import { install, nextStory, website } from "./addresses";
 
 const LINK = "underline underline-offset-2 hover:text-text-primary";
 
@@ -16,13 +16,16 @@ const LINK = "underline underline-offset-2 hover:text-text-primary";
 function DemoBar() {
     const lang = useLanguage();
     const text = texts(lang);
+    const story = useSyncExternalStore(onChange, () => nextStory()?.to);
     return (
         <aside className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border bg-surface px-3 py-1.5 text-xs text-text-secondary" data-testid="demo-bar">
             <span className="hidden md:inline">{text.bar}</span>
             <span className="md:hidden">{text.barShort}</span>
-            <Link to={STORY} className={LINK}>
-                {world.begin.text[lang.startsWith("zh") ? "zh" : "en"]}
-            </Link>
+            {story && (
+                <Link to={story} className={LINK}>
+                    {nextStory()?.text}
+                </Link>
+            )}
             <span className="flex gap-4 md:ml-auto">
                 <a href={install(lang)} target="_blank" rel="noreferrer" className={LINK}>
                     {text.install}

@@ -37,7 +37,11 @@ const checksFor = (h: Host) => (h.os === "windows" ? WINDOWS_CHECKS : SCAN_CHECK
 const skippedOn = (h: Host) => ({ linux: [], darwin: DARWIN_SKIPS, windows: ["windows.bitlocker"] })[h.os] as string[];
 const AUDITORS = ["cloud.aws", "db.config", "env.process", "shell.history", "webapp.config"];
 const CATEGORIES: Record<string, string> = { fs: "filesystem", db: "database" };
-const categoryOf = (check: string) => CATEGORIES[check.split(".")[0]!] ?? check.split(".")[0]!;
+const OF_WINDOWS: Record<string, string> = { ...Object.fromEntries(["administrators", "autologon", "guest"].map((c) => [c, "accounts"])), ...Object.fromEntries(["firewall", "rdp", "smb1"].map((c) => [c, "network"])) };
+function categoryOf(check: string): string {
+    const [group = "", name = ""] = check.split(".");
+    return group === "windows" ? (OF_WINDOWS[name] ?? "system") : (CATEGORIES[group] ?? group);
+}
 
 const sysctl = (key: string, value: number, severity: Severity): Hit => ({ id: `sysctl.${key}`, check: "sysctl.posture", severity, evidence: `${key} = ${value}` });
 

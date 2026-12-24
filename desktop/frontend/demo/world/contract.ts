@@ -136,6 +136,14 @@ export interface World {
     index: { author: string; plugins: IndexPlugin[] };
     /** The names of the tokens of the visitor. */
     tokens: [assistant: string, report: string, firstTry: string];
-    /** Where the first story begins, and how the line at the top says it. */
-    begin: { project: string; at: string; text: Record<"en" | "zh", string> };
+    /** What the line at the top offers, one after the other. */
+    stories: [Story, ...Story[]];
+}
+
+export interface Story {
+    host: string;
+    /** The page of the host where it begins. */
+    page: string;
+    text: string;
+    solved: (h: Host) => boolean;
 }

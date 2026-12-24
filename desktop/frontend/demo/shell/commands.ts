@@ -1,5 +1,6 @@
 import type { Host } from "../world/host";
 import type { Command, Commands } from "./command";
+import { dockerCommands } from "./docker";
 import { macCommands } from "./mac";
 import { fileCommands } from "./files";
 import { miscCommands } from "./misc";
@@ -10,10 +11,10 @@ import { serviceCommands } from "./services";
 import { systemCommands } from "./system";
 import { textCommands } from "./text";
 
-export const commands: Commands = { ...fileCommands, ...textCommands, sed, ...systemCommands, ...serviceCommands, ...networkCommands, ...packageCommands, ...miscCommands };
+export const commands: Commands = { ...fileCommands, ...textCommands, sed, ...systemCommands, ...serviceCommands, ...dockerCommands, ...networkCommands, ...packageCommands, ...miscCommands };
 
 /** What a Mac does not have. */
-const LINUX_ONLY = new Set([...Object.keys(serviceCommands), ...Object.keys(packageCommands), "free", "ip", "ss", "lsblk", "nproc", "htop"]);
+const LINUX_ONLY = new Set([...Object.keys(serviceCommands), ...Object.keys(dockerCommands), ...Object.keys(packageCommands), "free", "ip", "ss", "lsblk", "nproc", "htop"]);
 
 /** The command of that name on this host. */
 export function commandOf(host: Host, name: string): Command | undefined {

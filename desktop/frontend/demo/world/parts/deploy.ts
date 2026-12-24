@@ -3,8 +3,8 @@
 import type { Person } from "../people";
 import { type Visit, visit } from "../visits";
 
-const pulled = (services: string[]) => [`[+] Pulling ${services.length}/${services.length}`, ...services.map((s) => ` \x1b[32m✔\x1b[0m ${s} Pulled`), ""].join("\n");
-const started = (services: string[]) => [`[+] Running ${services.length}/${services.length}`, ...services.map((s, i) => ` \x1b[32m✔\x1b[0m Container ${s}  \x1b[32mStarted\x1b[0m  ${(1.1 + i * 0.7).toFixed(1)}s`), ""].join("\n");
+export const pulled = (services: string[]) => [`[+] Pulling ${services.length}/${services.length}`, ...services.map((s) => ` \x1b[32m✔\x1b[0m ${s} Pulled`), ""].join("\n");
+export const started = (services: string[]) => [`[+] Running ${services.length}/${services.length}`, ...services.map((s, i) => ` \x1b[32m✔\x1b[0m Container ${s}  \x1b[32mStarted\x1b[0m  ${(1.1 + i * 0.7).toFixed(1)}s`), ""].join("\n");
 
 export interface Release {
     who: Person;

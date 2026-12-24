@@ -374,12 +374,21 @@ export class Host {
         changed();
     }
 
-    containerID = (container: Container) => hex(`${this.id} ${container.name}`, 64);
+    containerID = (container: Container) => hex(`${this.id} ${container.name} ${container.image}`, 64);
 
     startContainer(container: Container) {
         if (container.state === "running") return;
         Object.assign(container, { state: "running", since: now(), pid: this.newPid(now(), container.program) });
         changed();
+    }
+
+    /** As compose does it: a container whose image is another one now is made anew. */
+    replaceContainer(container: Container, image: string) {
+        if (container.image !== image) {
+            this.stopContainer(container);
+            Object.assign(container, { image, created: now() });
+        }
+        this.startContainer(container);
     }
 
     stopContainer(container: Container) {

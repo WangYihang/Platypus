@@ -11,7 +11,9 @@ import { type Call, HOST, P, type Routes } from "./server";
 export const sessions: api.SessionView[] = fleet.flatMap((h, n) => {
     const newest = Math.max(h.facts.bootedAt + 23, (h.facts.offlineSince ?? OPENED) - Math.floor((0.7 + hash(n, 9) * 19) * HOUR));
     const starts = [newest];
-    for (let i = 1; i < 6; i++) starts.push(starts[i - 1]! - Math.floor((0.2 + hash(n, i) * (3 + n)) * DAY));
+    // Some lines are worse than others: from a few times a day to once in a week.
+    const days = 0.1 + 3 * hash(h.seed, 10) ** 2;
+    for (let i = 1; i < 10; i++) starts.push(starts[i - 1]! - Math.floor((0.6 + hash(n, i)) * days * DAY));
     return starts.filter((at) => at > h.facts.installedAt).map((at, i): api.SessionView => {
         // Longer than the moment that it usually takes.
         const away = h.facts.lineFailed && i === 2 ? 47 * 60 : 0;

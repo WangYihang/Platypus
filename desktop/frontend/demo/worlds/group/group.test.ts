@@ -5,10 +5,12 @@ import "./open";
 import { failedServices } from "../../api/collected";
 import { latestFindings, scanRoutes } from "../../api/scans";
 import { serve, SERVER } from "../../api/server";
+import { world } from "../../world/current";
 import { catchUp } from "../../world/live";
 import { now } from "../../world/time";
 import { fleet, hostsIn } from "../../world/world";
 import { openShell } from "../../shell/open";
+import { NEW_VERSION, OLD_VERSION } from "./events";
 import { OLD_BACKUP } from "./plant";
 
 const named = (name: string) => fleet.find((h) => h.facts.name === name)!;
@@ -40,6 +42,15 @@ it("starts the collection of the second line, and its data comes again", async (
     await run("Start-Service LineCollector");
     catchUp([host], now() + 120);
     expect((await log()).trim()).toMatch(/line=2 station=\d records=\d+ sent to mes-01:8090 in \d+ms$/);
+});
+
+it("knows which stories are solved", async () => {
+    const open = () => world.stories.filter((s) => !s.solved(named(s.host))).map((s) => s.host);
+    expect(open()).toEqual(["jump-01", "web-02"]);
+    await on("jump-01").run("sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config");
+    await on("web-02").run(`cd /srv/mall && sed -i 's/${OLD_VERSION}/${NEW_VERSION}/' compose.yaml && docker compose pull -q && docker compose up -d`);
+    expect(await on("web-02").run("curl -s http://127.0.0.1:3000/version")).toBe(`{"version":"${NEW_VERSION}"}\n`);
+    expect(open()).toEqual([]);
 });
 
 it("ends the finding of the automatic logon", async () => {

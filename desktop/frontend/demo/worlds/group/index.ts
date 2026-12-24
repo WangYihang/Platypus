@@ -4,11 +4,12 @@ import type { ProjectData, World } from "../../world/contract";
 import { known, machine } from "../../world/machines";
 import { NIGHTLY } from "../../world/parts/backup";
 import { nginxConf } from "../../world/parts/online_shop";
+import { fullDisk, halfRelease, passwordLogins, stoppedService } from "../../world/parts/stories";
 import { CHINESE } from "../../world/systems/windows_texts_zh";
 import { DAY, GB, HOUR, MINUTE, OPENED } from "../../world/time";
 import { CENTRE_ROLES } from "./centre";
 import { COMMERCE_ROLES } from "./commerce";
-import { office } from "./events";
+import { NEW_VERSION, office } from "./events";
 import { CENTRE, COMMERCE, PLANT } from "./hosts";
 import { GROUP } from "./name";
 import { MALL } from "./online_shop";
@@ -89,5 +90,10 @@ export const group: World = {
         ],
     },
     tokens: ["个人电脑上的助手", "每周主机清单", "助手（首次试用）"],
-    begin: { project: "plant", at: "hosts/host-files-01/usage", text: { en: "Try it: files-01 is nearly full. Find the old backup.", zh: "试一试：files-01 的磁盘将满，请找出旧的备份。" } },
+    stories: [
+        fullDisk("files-01", "试一试：files-01 的磁盘将满，请找出旧的备份。"),
+        stoppedService("line-02", "LineCollector", "再试一试：二号线没有数据，请在 line-02 上启动采集服务。"),
+        passwordLogins("jump-01", "再试一试：jump-01 允许密码登录，请在终端中修改 sshd 的配置。"),
+        halfRelease("web-02", NEW_VERSION, "再试一试：web-02 仍是旧版本，请在 /srv/mall 中更新容器。"),
+    ],
 };
