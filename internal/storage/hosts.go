@@ -108,14 +108,16 @@ type Host struct {
 	// Written only by SetAgentSupport, never by Upsert.
 	AgentSupport *plugincompat.Advertisement
 
-	// --- Identity conflict. Set on a pending row for an agent that reported
-	// the machine id or fingerprint ("machine_id" or "fingerprint" in
+	// --- Identity conflict. Set on a row for an agent that reported the
+	// machine id or fingerprint ("machine_id" or "fingerprint" in
 	// ConflictField) of ConflictHostID, which is bound to another agent. What
 	// an agent reports never binds that host again: an admin approves this row
-	// as a new host or lets it replace the existing one
-	// (ReplaceWithConflicting). ---
-	ConflictHostID string
-	ConflictField  string
+	// as a new host, then ConflictKeptHostID is the other one, or lets it
+	// replace the existing one (ReplaceWithConflicting). A pending row waits
+	// for that, an approved one does not (#624). ---
+	ConflictHostID     string
+	ConflictField      string
+	ConflictKeptHostID string
 
 	// LatencyMS is the round trip to the agent in milliseconds, as the
 	// link's heartbeat last measured it (migration 000078). Nil until
@@ -217,7 +219,7 @@ var hostAllCols = `id, project_id, machine_id, fingerprint, fingerprint_fallback
        plugin_specs,
        archived_at, archived_by_user, archived_reason,
        agent_support,
-       conflict_host_id, conflict_field,
+       conflict_host_id, conflict_field, conflict_kept_host_id,
        latency_ms, ` + hostUnlinkedSQL("hosts")
 
 // Upsert stores what an agent reports. It updates the row of its agent id,
@@ -304,21 +306,13 @@ func findHostForIdentity(ctx context.Context, tx *sql.Tx, ident *HostIdentity) (
 	return nil, "", nil
 }
 
-// identityTaken reports whether a row other than id holds the project's
-// value of column (machine_id or fingerprint).
-func identityTaken(ctx context.Context, tx *sql.Tx, column, projectID, value, id string) (bool, error) {
-	var n int
-	err := tx.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM hosts WHERE project_id = ? AND `+column+` = ? AND id <> ?`,
-		projectID, value, id).Scan(&n)
-	return n > 0, err
-}
-
-// claimIdentity is identityTaken for host, which takes the value from an archived
-// host whose agent has no valid certificate left (Remove): that one cannot come
-// back. While host is in conflict the other keeps it, as host may replace it.
-func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *Host) (taken bool, err error) {
-	if host.ConflictHostID == "" {
+// claimIdentity returns the id of the other host that holds the project's value
+// of column (machine_id or fingerprint), "" if host can have it. It takes the
+// value from an archived host whose agent has no valid certificate left
+// (Remove): that one cannot come back. While host waits for a decision the
+// other keeps it, as host may replace it.
+func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *Host) (holder string, err error) {
+	if host.ConflictHostID == "" || host.ApprovalStatus != HostApprovalPending {
 		// Both at once: it has them from the same agent.
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE hosts
@@ -327,10 +321,28 @@ func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *
 			   AND NOT EXISTS (SELECT 1 FROM issued_certs c
 			        WHERE c.project_id = hosts.project_id AND c.agent_id = hosts.agent_id AND c.revoked_at IS NULL)`,
 			host.ProjectID, value, host.ID); err != nil {
-			return false, err
+			return "", err
 		}
 	}
-	return identityTaken(ctx, tx, column, host.ProjectID, value, host.ID)
+	err = tx.QueryRowContext(ctx, `SELECT id FROM hosts WHERE project_id = ? AND `+column+` = ? AND id <> ?`,
+		host.ProjectID, value, host.ID).Scan(&holder)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return holder, err
+}
+
+// noteReinstalled marks h, a working host without a machine id, as conflicting
+// with holder, which has the id that h's agent reports: perhaps h is holder,
+// installed again. "" takes the mark away.
+func noteReinstalled(h *Host, holder string) {
+	if h.ApprovalStatus == HostApprovalPending {
+		return
+	}
+	h.ConflictHostID, h.ConflictField = "", ""
+	if holder != "" && h.MachineID == "" && holder != h.ConflictKeptHostID {
+		h.ConflictHostID, h.ConflictField = holder, ConflictFieldMachineID
+	}
 }
 
 // updateOwnHost merges ident into existing, the row of the same agent.
@@ -344,20 +356,21 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 	merged.OS = coalesceString(ident.OS, existing.OS)
 	merged.LastSeenAt = ident.SeenAt.UTC()
 	if ident.MachineID != "" && ident.MachineID != existing.MachineID {
-		taken, err := claimIdentity(ctx, tx, "machine_id", ident.MachineID, existing)
+		holder, err := claimIdentity(ctx, tx, "machine_id", ident.MachineID, existing)
 		if err != nil {
 			return nil, err
 		}
-		if !taken {
+		if holder == "" {
 			merged.MachineID, merged.FingerprintFallback = ident.MachineID, false
 		}
+		noteReinstalled(merged, holder)
 	}
 	if ident.Fingerprint != existing.Fingerprint {
-		taken, err := claimIdentity(ctx, tx, "fingerprint", ident.Fingerprint, existing)
+		holder, err := claimIdentity(ctx, tx, "fingerprint", ident.Fingerprint, existing)
 		if err != nil {
 			return nil, err
 		}
-		if !taken {
+		if holder == "" {
 			merged.Fingerprint = ident.Fingerprint
 		}
 	}
@@ -375,7 +388,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		       protocol_version = ?,
 		       machine_type = ?, chassis_type = ?, product_vendor = ?,
 		       product_name = ?, bios_vendor = ?, bios_version = ?,
-		       gpu_summary = ?,
+		       gpu_summary = ?, conflict_host_id = ?, conflict_field = ?,
 		       -- An agent that comes back un-archives its own
 		       -- row. The alternative is a machine that is
 		       -- demonstrably live staying invisible in the
@@ -405,7 +418,7 @@ func updateOwnHost(ctx context.Context, tx *sql.Tx, existing *Host, ident *HostI
 		nullIfEmpty(merged.MachineType), nullIfEmpty(merged.ChassisType),
 		nullIfEmpty(merged.ProductVendor), nullIfEmpty(merged.ProductName),
 		nullIfEmpty(merged.BIOSVendor), nullIfEmpty(merged.BIOSVersion),
-		nullIfEmpty(merged.GPUSummary),
+		nullIfEmpty(merged.GPUSummary), nullIfEmpty(merged.ConflictHostID), nullIfEmpty(merged.ConflictField),
 		existing.ID,
 	); err != nil {
 		return nil, err
@@ -802,6 +815,7 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		agentSupport    sql.NullString
 		conflictHostID  sql.NullString
 		conflictField   sql.NullString
+		conflictKept    sql.NullString
 	)
 	err := s.Scan(
 		&h.ID, &h.ProjectID, &machineID, &h.Fingerprint, &h.FingerprintFallback,
@@ -818,13 +832,13 @@ func scanHostRow(s rowScanner) (*Host, error) {
 		&baselineCSV,
 		&archivedAt, &archivedBy, &archivedReason,
 		&agentSupport,
-		&conflictHostID, &conflictField,
+		&conflictHostID, &conflictField, &conflictKept,
 		&h.LatencyMS, &h.Unlinked,
 	)
 	if err != nil {
 		return nil, err
 	}
-	h.ConflictHostID, h.ConflictField = conflictHostID.String, conflictField.String
+	h.ConflictHostID, h.ConflictField, h.ConflictKeptHostID = conflictHostID.String, conflictField.String, conflictKept.String
 	if agentSupport.Valid && agentSupport.String != "" {
 		var adv plugincompat.Advertisement
 		if err := json.Unmarshal([]byte(agentSupport.String), &adv); err != nil {
@@ -1023,7 +1037,8 @@ func (r *HostRepo) Approve(ctx context.Context, id, byUser, reason string, at ti
 			       approval_decided_by = ?,
 			       approval_reason = ?,
 			       -- Approving a conflicting row makes it a host of
-			       -- its own: the conflict is decided.
+			       -- its own: the conflict is decided, for good.
+			       conflict_kept_host_id = COALESCE(conflict_host_id, conflict_kept_host_id),
 			       conflict_host_id = NULL,
 			       conflict_field = NULL
 			 WHERE id = ?`,
@@ -1219,6 +1234,12 @@ func (r *HostRepo) Remove(ctx context.Context, id, byUser, reason string, at tim
 		return err
 	}
 	if _, err := revokeAgentCerts(ctx, tx, h.ProjectID, h.AgentID, byUser, "host removed", at.UTC()); err != nil {
+		return err
+	}
+	// Gone for good: a working host is not offered to replace it.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE hosts SET conflict_host_id = NULL, conflict_field = NULL
+		 WHERE conflict_host_id = ? AND approval_status = 'approved'`, id); err != nil {
 		return err
 	}
 	return tx.Commit()

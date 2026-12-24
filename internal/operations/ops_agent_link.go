@@ -198,6 +198,10 @@ func (l *AgentLink) afterConnect(ctx context.Context, sess *link.Session) {
 	collect := func(do func()) bool { return l.s.collecting.take(ctx, do) }
 	if collect(func() {
 		l.reconcile(sess, host, fn)
+		// A new agent has the plugin that tells the machine id only now.
+		if host == nil || host.MachineID == "" {
+			l.refreshHost()
+		}
 		hooks := NewHostHooks(l.s.db, l.s.links)
 		hooks.WriteControlProof(agentID, projectID)
 		hooks.InstallCronReboot(agentID, projectID)

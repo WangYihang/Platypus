@@ -256,7 +256,7 @@ func TestHostAnnotations_KeptOnReplace(t *testing.T) {
 	}
 
 	h := f.enroll(t, "agent-new", "m-victim", "m-victim", storage.HostApprovalPending)
-	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, h.ID, f.victim.ID, f.admin.ID, "reinstalled", time.Now().UTC()); err != nil {
+	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: h.ID, TargetID: f.victim.ID, ByUser: f.admin.ID, Reason: "reinstalled", At: time.Now()}); err != nil {
 		t.Fatalf("ReplaceWithConflicting: %v", err)
 	}
 

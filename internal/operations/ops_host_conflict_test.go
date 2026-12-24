@@ -323,3 +323,53 @@ func TestAgentLinkAdmittedAfterRefresh(t *testing.T) {
 		}
 	}
 }
+
+// A working host is offered to replace the one with its machine id only while
+// that is offline, and connects again as that host.
+func TestReplaceHost_Reinstalled(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	links := core.NewAgentLinkService()
+	f.svc = New(Deps{DB: f.db, Links: links})
+	f.approveHostA(t)
+	f.enrollAs(t, "agent-new", "", storage.HostApprovalApproved)
+	h := f.enrollAs(t, "agent-new", f.hostA.MachineID, storage.HostApprovalApproved)
+	newLink := linkPair(t, links, "agent-new")
+
+	target := HostTarget{Project: "A", HostID: h.ID}
+	replace := &ReplaceHostRequest{HostTarget: target, ReplaceHostID: f.hostA.ID}
+	seenAt := func(at time.Time) {
+		t.Helper()
+		if _, err := f.db.ExecContext(ctx, `UPDATE hosts SET last_seen_at = ? WHERE id = ?`, at.UTC(), f.hostA.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	offered := func() string {
+		t.Helper()
+		v, err := f.svc.GetHost.Do(ctx, f.callers["admin"], &GetHostRequest{HostTarget: target})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Row.ConflictHostID
+	}
+	seenAt(time.Now())
+	if got := offered(); got != "" {
+		t.Fatalf("both online: offered %q", got)
+	}
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], replace); KindOf(err) != apierror.CodeConflict {
+		t.Fatalf("replace an online host: %v", err)
+	}
+	seenAt(time.Now().Add(-2 * HostOnlineWindow))
+	if got := offered(); got != f.hostA.ID {
+		t.Fatalf("other offline: offered %q", got)
+	}
+	if _, err := f.svc.ReplaceHost.Do(ctx, f.callers["admin"], replace); err != nil {
+		t.Fatal(err)
+	}
+	if !closedWithin(newLink, 2*time.Second) {
+		t.Fatal("the new agent's link is still that of the deleted host")
+	}
+	if got, err := f.db.Hosts().GetByAgentID(ctx, "agent-new"); err != nil || got.ID != f.hostA.ID {
+		t.Fatalf("host of the new agent = %+v, %v", got, err)
+	}
+}

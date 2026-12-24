@@ -3150,10 +3150,11 @@ export interface HostResponse {
     chassis_type?: string;
     conflict_field?: "machine_id" | "fingerprint";
     /**
-     * Identity conflict: set on a pending host whose agent reported the
-     * machine id or fingerprint (conflict_field) of another host
+     * Identity conflict: set on a host whose agent reported the machine
+     * id or fingerprint (conflict_field) of another host
      * (conflict_host_id) bound to a different agent. Approve makes it a
-     * new host; POST .../replace lets it take that host over.
+     * new host; POST .../replace lets it take that host over. A host
+     * that is approved already has it only while the other is offline.
      */
     conflict_host_id?: string;
     cpu_model?: string;

@@ -130,10 +130,11 @@ type hostResponse struct {
 	ArchivedBy     string     `json:"archived_by,omitempty"`
 	ArchivedReason string     `json:"archived_reason,omitempty"`
 	ApprovalReason string     `json:"approval_reason,omitempty"`
-	// Identity conflict: set on a pending host whose agent reported the
-	// machine id or fingerprint (conflict_field) of another host
+	// Identity conflict: set on a host whose agent reported the machine
+	// id or fingerprint (conflict_field) of another host
 	// (conflict_host_id) bound to a different agent. Approve makes it a
-	// new host; POST .../replace lets it take that host over.
+	// new host; POST .../replace lets it take that host over. A host
+	// that is approved already has it only while the other is offline.
 	ConflictHostID string `json:"conflict_host_id,omitempty"`
 	ConflictField  string `json:"conflict_field,omitempty" enums:"machine_id,fingerprint"`
 
@@ -782,17 +783,19 @@ type replaceHostRequest struct {
 }
 
 // Replace handles POST /projects/:pid/hosts/:hid/replace. :hid is a
-// pending host marked as conflicting with replace_host_id; its agent
-// takes that host's row over (id, name, tags and history stay), the
-// pending row is removed, and the old agent's certificates are revoked
-// and its link closed. The alternative decision is Approve, which keeps
+// host marked as conflicting with replace_host_id; its agent takes that
+// host's row over (id, name, tags and history stay), its own row is
+// removed, and the old agent's certificates are revoked and its link
+// closed. The alternative decision is Approve, which keeps
 // both hosts.
 //
 // @Summary     Let a new host take over an old one
-// @Description For a waiting host that is marked as conflicting with replace_host_id: its
-// @Description agent takes over the id, name, tags and history of that host, the
-// @Description certificates of the old agent are revoked, and the waiting entry goes
-// @Description away. To keep both, approve the host. Needs hosts:manage.
+// @Description For a host that is marked as conflicting with replace_host_id: its agent
+// @Description takes over the id, name, tags and history of that host, the certificates
+// @Description of the old agent are revoked, and the entry of the new host goes away.
+// @Description If the new host works already, its sessions, recordings, transfers and jobs
+// @Description move along, and the rest of its data is deleted; its connection closes
+// @Description once. To keep both, approve the host. Needs hosts:manage.
 // @ID          replace_host
 // @Tags        hosts
 // @Accept      json
@@ -804,7 +807,7 @@ type replaceHostRequest struct {
 // @Failure     400 {object} errorJSON "invalid body or no replace_host_id"
 // @Failure     403 {object} deniedJSON "missing hosts:manage"
 // @Failure     404 {object} errorJSON "no such project or host"
-// @Failure     409 {object} errorJSON "the hosts are not marked as conflicting"
+// @Failure     409 {object} errorJSON "the hosts are not marked as conflicting, the host to take over is online, or a bulk task is not finished"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/replace [post]
 func (h *HostsHandler) Replace(c *gin.Context) {

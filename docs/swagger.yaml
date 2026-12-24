@@ -11658,10 +11658,11 @@ definitions:
         type: string
       conflict_host_id:
         description: |-
-          Identity conflict: set on a pending host whose agent reported the
-          machine id or fingerprint (conflict_field) of another host
+          Identity conflict: set on a host whose agent reported the machine
+          id or fingerprint (conflict_field) of another host
           (conflict_host_id) bound to a different agent. Approve makes it a
-          new host; POST .../replace lets it take that host over.
+          new host; POST .../replace lets it take that host over. A host
+          that is approved already has it only while the other is offline.
         type: string
       cpu_model:
         type: string
@@ -23312,10 +23313,12 @@ paths:
       consumes:
       - application/json
       description: |-
-        For a waiting host that is marked as conflicting with replace_host_id: its
-        agent takes over the id, name, tags and history of that host, the
-        certificates of the old agent are revoked, and the waiting entry goes
-        away. To keep both, approve the host. Needs hosts:manage.
+        For a host that is marked as conflicting with replace_host_id: its agent
+        takes over the id, name, tags and history of that host, the certificates
+        of the old agent are revoked, and the entry of the new host goes away.
+        If the new host works already, its sessions, recordings, transfers and jobs
+        move along, and the rest of its data is deleted; its connection closes
+        once. To keep both, approve the host. Needs hosts:manage.
       operationId: replace_host
       parameters:
       - description: Project ID
@@ -23361,7 +23364,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the hosts are not marked as conflicting
+          description: the hosts are not marked as conflicting, the host to take over
+            is online, or a bulk task is not finished
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

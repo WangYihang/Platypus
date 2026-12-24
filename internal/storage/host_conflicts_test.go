@@ -269,7 +269,7 @@ func TestHostRepo_ReplaceWithConflicting(t *testing.T) {
 	seedCert(t, f.db, f.proj.ID, "agent-new", 2)
 	h := f.enroll(t, "agent-new", "m-victim", "m-victim", storage.HostApprovalPending)
 
-	res, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, h.ID, f.victim.ID, f.admin.ID, "reinstalled", time.Now().UTC())
+	res, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: h.ID, TargetID: f.victim.ID, ByUser: f.admin.ID, Reason: "reinstalled", At: time.Now()})
 	if err != nil {
 		t.Fatalf("Replace: %v", err)
 	}
@@ -304,15 +304,104 @@ func TestHostRepo_ReplaceWithConflicting(t *testing.T) {
 func TestHostRepo_ReplaceWithConflicting_Refusals(t *testing.T) {
 	f := newConflictFixture(t)
 	plain := f.enroll(t, "agent-plain", "m-plain", "m-plain", storage.HostApprovalPending)
-	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, plain.ID, f.victim.ID, f.admin.ID, "", time.Now().UTC()); !errors.Is(err, storage.ErrNoHostConflict) {
+	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: plain.ID, TargetID: f.victim.ID, ByUser: f.admin.ID, At: time.Now()}); !errors.Is(err, storage.ErrNoHostConflict) {
 		t.Fatalf("replace without conflict: %v, want ErrNoHostConflict", err)
 	}
 	h := f.enroll(t, "agent-new", "m-victim", "m-victim", storage.HostApprovalPending)
-	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, h.ID, plain.ID, f.admin.ID, "", time.Now().UTC()); !errors.Is(err, storage.ErrNoHostConflict) {
+	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: h.ID, TargetID: plain.ID, ByUser: f.admin.ID, At: time.Now()}); !errors.Is(err, storage.ErrNoHostConflict) {
 		t.Fatalf("replace of another host: %v, want ErrNoHostConflict", err)
 	}
-	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, h.ID, "missing", f.admin.ID, "", time.Now().UTC()); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{ConflictingID: h.ID, TargetID: "missing", ByUser: f.admin.ID, At: time.Now()}); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("replace of a missing host: %v, want ErrNotFound", err)
 	}
 	f.assertVictimUntouched(t)
+}
+
+// reinstalled is the working host of an agent that enrolled without a machine
+// id and reports that of the victim now.
+func (f *conflictFixture) reinstalled(t *testing.T) *storage.Host {
+	t.Helper()
+	f.enroll(t, "agent-new", "", "fp-agent-new", storage.HostApprovalApproved)
+	return f.enroll(t, "agent-new", "m-victim", "m-victim", "")
+}
+
+func TestHostRepo_Upsert_ReinstalledHostIsMarked(t *testing.T) {
+	for name, c := range map[string]struct {
+		decide    func(f *conflictFixture, h *storage.Host) error
+		conflict  bool
+		machineID string
+	}{
+		"undecided": {func(*conflictFixture, *storage.Host) error { return nil }, true, ""},
+		"both kept": {func(f *conflictFixture, h *storage.Host) error {
+			return f.db.Hosts().Approve(f.ctx, h.ID, f.admin.ID, "", time.Now())
+		}, false, ""},
+		"other removed": {func(f *conflictFixture, _ *storage.Host) error {
+			return f.db.Hosts().Remove(f.ctx, f.victim.ID, f.admin.ID, "", time.Now())
+		}, false, "m-victim"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newConflictFixture(t)
+			h := f.reinstalled(t)
+			if h.ApprovalStatus != storage.HostApprovalApproved || h.ConflictHostID != f.victim.ID || h.ConflictField != storage.ConflictFieldMachineID {
+				t.Fatalf("not marked: %+v", h)
+			}
+			f.assertVictimUntouched(t)
+			if err := c.decide(f, h); err != nil {
+				t.Fatal(err)
+			}
+			stored, err := f.db.Hosts().GetByID(f.ctx, h.ID)
+			if err != nil || (stored.ConflictHostID != "") != c.conflict {
+				t.Fatalf("after the decision: conflict %q, %v", stored.ConflictHostID, err)
+			}
+			// The next connection does not bring it back.
+			if h = f.enroll(t, "agent-new", "m-victim", "m-victim", ""); (h.ConflictHostID != "") != c.conflict || h.MachineID != c.machineID {
+				t.Fatalf("connected again: conflict %q, machine id %q", h.ConflictHostID, h.MachineID)
+			}
+		})
+	}
+}
+
+func TestHostRepo_ReplaceWithConflicting_WorkingHost(t *testing.T) {
+	f := newConflictFixture(t)
+	h := f.reinstalled(t)
+	now := time.Now().UTC()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := f.db.ExecContext(f.ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.db.Sessions().Insert(f.ctx, &storage.Session{ID: "s1", ProjectID: f.proj.ID, HostID: h.ID, ConnectedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`INSERT INTO terminal_recordings (id, project_id, host_id, file_path, started_at) VALUES ('r1', ?, ?, 'r1.cast', ?)`, f.proj.ID, h.ID, now)
+	exec(`INSERT INTO bulk_tasks (id, project_id, kind, title, request, max_concurrency, created_by, created_at) VALUES ('t1', ?, 'k', 't', '{}', 1, 'u', 0)`, f.proj.ID)
+	exec(`INSERT INTO bulk_task_hosts (task_id, seq, host_id, agent_id, state) VALUES ('t1', 0, ?, 'agent-new', 'queued')`, h.ID)
+
+	replace := func(onlineSince time.Time) error {
+		_, err := f.db.Hosts().ReplaceWithConflicting(f.ctx, storage.HostReplace{
+			ConflictingID: h.ID, TargetID: f.victim.ID, ByUser: f.admin.ID, At: now, OnlineSince: onlineSince,
+		})
+		return err
+	}
+	if err := replace(now.Add(-time.Minute)); !errors.Is(err, storage.ErrReplacedOnline) {
+		t.Fatalf("other host online: %v", err)
+	}
+	if err := replace(now.Add(time.Minute)); !errors.Is(err, storage.ErrHostInTask) {
+		t.Fatalf("in a bulk task: %v", err)
+	}
+	exec(`UPDATE bulk_task_hosts SET state = 'done'`)
+	if err := replace(now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.db.Hosts().GetByAgentID(f.ctx, "agent-new")
+	if err != nil || got.ID != f.victim.ID || got.MachineID != "m-victim" {
+		t.Fatalf("host of the new agent = %+v, %v", got, err)
+	}
+	for _, table := range []string{"sessions", "terminal_recordings"} {
+		var host string
+		if err := f.db.QueryRowContext(f.ctx, `SELECT host_id FROM `+table).Scan(&host); err != nil || host != f.victim.ID {
+			t.Errorf("%s: host %q, %v", table, host, err)
+		}
+	}
 }
