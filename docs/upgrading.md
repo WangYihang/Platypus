@@ -35,8 +35,10 @@ Whatever the deployment:
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-Migrations only go forward. To go back to an older version, restore the
-backup taken before the upgrade.
+**Going back.** Always make the backup: a migration cannot be undone. From
+v2.0.0-rc.3 to v2.0.0-rc.2 [you do not need it](#from-v200-rc2-to-v200-rc3)
+unless the data is damaged: start the old version on the same database, and
+nothing is lost. To go back between other versions, restore the backup.
 
 ## What the server does on SIGTERM
 
@@ -106,11 +108,11 @@ No setting has to change. Look at your scripts first:
 takes a moment, also with many hosts, and several replicas can be updated one
 after the other.
 
-**Back to v2.0.0-rc.2**: stop the server, restore the backup, and start the old
-version. What happened since the backup is lost, and a host that was added since then has
-to be installed again. If you have no backup, v2.0.0-rc.2 also starts on the
-changed database, as the new column does not disturb it. Agents that were
-upgraded stay as they are and work with the older server.
+**Back to v2.0.0-rc.2**: start the old version on the same database, SQLite or
+PostgreSQL. Nothing is lost, as the new column does not disturb it. Agents
+that were upgraded stay as they are and work with the older server. Restore
+the backup only if the data is damaged: what happened since then is lost, and a
+host that was added since has to be installed again.
 
 ## Migrations that take long
 

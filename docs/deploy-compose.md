@@ -228,9 +228,8 @@ drains for up to `PLATYPUS_SHUTDOWN_GRACE` (20 s): in-flight requests
 finish, agents are told to reconnect, and a terminal still open at the
 end is closed with a "connection moved" message (reopen it). Database
 migrations run at start; `/readyz`, and so the healthcheck, fails until
-they have. Agents reconnect on their own. Migrations only go forward: to
-go back to an older version, restore the backup taken before the
-upgrade. More in [upgrading](upgrading.md).
+they have. Agents reconnect on their own. How to go
+back to an older version, and more, is in [upgrading](upgrading.md).
 
 ## Backup and restore
 

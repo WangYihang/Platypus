@@ -184,4 +184,4 @@ the release (`gh release edit $VERSION --notes-file <file>`), of
 | Before step 8 has ended | Delete the draft on the Releases page and the tag: `git push --delete origin $VERSION && git tag -d $VERSION`. Images and chart that were pushed stay under their version until you delete them on their package pages. |
 | After it, a fault that people can live with | Fix it and release the next one, v2.0.0-rc.4. Never publish other files under the same version: servers and agents compare them with what was signed. |
 | After it, a fault that does harm | `gh release delete $VERSION` first, so that the install script gives the release before; then delete the image and chart versions, and release the next one. Keep the tag. |
-| A server that was upgraded already | Stop it, install the old version and [restore the backup](upgrading.md): migrations only go forward. |
+| A server that was upgraded already | [Going back](upgrading.md#from-v200-rc2-to-v200-rc3): v2.0.0-rc.2 starts on the same database. The backup is for damaged data. |

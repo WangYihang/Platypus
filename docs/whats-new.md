@@ -13,8 +13,10 @@ first. All of it counts for you too, above all the part about the agents.
 These change something you may rely on. [Upgrading](upgrading.md) has the
 steps for each deployment.
 
-- **Back up first.** Migrations only go forward: to go back you need the backup.
-  This upgrade changes the database [in a moment](upgrading.md#from-v200-rc2-to-v200-rc3).
+- **Back up first**, always. The change of the database takes a moment. To go
+  back to v2.0.0-rc.2, start it on the same database, and nothing is lost; restore
+  the backup only if the data is damaged. See
+  [from rc.2 to rc.3](upgrading.md#from-v200-rc2-to-v200-rc3).
 - **Scripts that change an account with an access token stop working.** A token
   can no longer change the password of its owner, end sessions or revoke other
   tokens, and one with `admin:users` cannot change or delete its owner. The answer

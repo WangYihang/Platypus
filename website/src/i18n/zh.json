@@ -156,11 +156,11 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "8baf67b7dba0b7c8",
+    "hash": "95720c0b1cd63854",
     "date": "2026-12-24"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "597438d4120d807c",
+    "hash": "e69c9218923bf42b",
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
@@ -256,11 +256,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "425a033261a145d7",
+    "hash": "4dd295ed37009225",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "53a6a46031ad9d26",
+    "hash": "861c56561dcfe0fb",
     "date": "2026-12-24"
   }
 }

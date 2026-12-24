@@ -371,7 +371,7 @@ StatefulSet 会替换 pod。只有一个服务端时，新 pod 启动期间会�
 相关的设置（`server.shutdownGraceSeconds`、`server.preStopDelaySeconds`、`terminationGracePeriodSeconds`，
 以及用于先升级一部分的 `rollout.partition`），和两个版本能同时运行的规则，见[升级服务端](upgrading.md)。
 
-迁移不能撤销。要退回旧版本，只能恢复升级前的备份。
+怎样退回旧版本也写在那里。每次都要先备份。
 
 ## 备份和恢复
 
