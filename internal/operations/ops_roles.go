@@ -180,7 +180,10 @@ func validateNewRole(req *CreateRoleRequest) error {
 	case !req.IsGlobal && !req.IsProject:
 		return Errorf(apierror.CodeInvalidArgument, "role must be global or project (or both)")
 	}
-	return nil
+	if err := nameFits("slug", req.Slug); err != nil {
+		return err
+	}
+	return nameFits("name", req.Name)
 }
 
 func (s *Service) createRole(ctx context.Context, c *Call, req *CreateRoleRequest) (*RoleRow, error) {
@@ -217,7 +220,13 @@ func applyRoleEdits(role *storage.Role, req *UpdateRoleRequest) error {
 		if role.IsBuiltin {
 			return Errorf(apierror.CodeInvalidArgument, "builtin role name cannot be changed")
 		}
-		role.Name = strings.TrimSpace(*req.Name)
+		name := strings.TrimSpace(*req.Name)
+		if name != role.Name { // a longer one from before may stay
+			if err := nameFits("name", name); err != nil {
+				return err
+			}
+		}
+		role.Name = name
 	}
 	if req.Description != nil {
 		role.Description = *req.Description

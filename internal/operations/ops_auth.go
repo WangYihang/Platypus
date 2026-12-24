@@ -174,6 +174,9 @@ func (s *Service) bootstrap(ctx context.Context, c *Call, req *BootstrapRequest)
 		c.setOutcome(storage.OutcomeDenied, "invalid secret")
 		return nil, Errorf(apierror.CodeUnauthenticated, "invalid secret")
 	}
+	if err := nameFits("user name", req.Username); err != nil {
+		return nil, err
+	}
 	hashed, err := user.HashPassword(req.Password)
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())

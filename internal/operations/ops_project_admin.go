@@ -136,6 +136,9 @@ func (s *Service) createProject(ctx context.Context, c *Call, req *CreateProject
 	if !SlugPattern.MatchString(req.Slug) {
 		return nil, Errorf(apierror.CodeInvalidArgument, "slug must match %s", SlugPattern.String())
 	}
+	if err := nameFits("name", req.Name); err != nil {
+		return nil, err
+	}
 	p := &storage.Project{
 		ID: uuid.NewString(), Name: req.Name, Slug: req.Slug,
 		CreatedAt: time.Now().UTC(), CreatedBy: c.Caller.UserID,

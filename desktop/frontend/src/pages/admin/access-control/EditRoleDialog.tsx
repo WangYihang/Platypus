@@ -9,6 +9,7 @@ import {
     updateRBACRole,
 } from "../../../lib/api";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { Textarea } from "@/components/ui/textarea";
 
 import PermissionMatrix from "./PermissionMatrix";
@@ -64,7 +65,7 @@ export default function EditRoleDialog({ role, onOpenChange, permissions }: Prop
             onSubmit={submit}
         >
             <Field label={t("common:labels.name")}>
-                <Input value={name} onChange={(e) => setName(e.target.value)} disabled={role.is_builtin} />
+                <Input value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={role.is_builtin} />
             </Field>
             <Field label={t("common:labels.description")}>
                 <Textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />

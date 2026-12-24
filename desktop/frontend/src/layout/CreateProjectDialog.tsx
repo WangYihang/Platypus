@@ -7,6 +7,7 @@ import FormDialog from "@/components/FormDialog";
 import { Form, FormRow } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { createProject } from "@/lib/api";
+import { NAME_MAX } from "@/lib/names";
 import { z } from "@/lib/zod";
 
 import { projectHref } from "./nav";
@@ -69,7 +70,7 @@ export default function CreateProjectDialog({
                     label={t("layout:createProject.name")}
                     description={t("layout:createProject.nameHint")}
                 >
-                    {(field) => <Input autoFocus placeholder={t("layout:createProject.nameExample")} {...field} />}
+                    {(field) => <Input autoFocus maxLength={NAME_MAX} placeholder={t("layout:createProject.nameExample")} {...field} />}
                 </FormRow>
                 <FormRow
                     control={form.control}

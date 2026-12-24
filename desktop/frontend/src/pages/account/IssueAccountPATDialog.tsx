@@ -9,6 +9,7 @@ import {
     listMyPermissions,
 } from "../../lib/api";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { Textarea } from "@/components/ui/textarea";
 
 import FormDialog from "@/components/FormDialog";
@@ -84,6 +85,7 @@ export default function IssueAccountPATDialog({ open, onOpenChange, onIssued }: 
                 <Input
                     placeholder={t("account:tokens.new.example")}
                     value={name}
+                    maxLength={NAME_MAX}
                     onChange={(e) => setName(e.target.value)}
                     autoFocus
                 />

@@ -11,6 +11,7 @@ import StateView from "@/components/StateView";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 import { type IssueAccountPATResponse, type MCPInfo, getMCPInfo, issueAccountPAT } from "@/lib/api";
 import { qk } from "@/lib/queryKeys";
 import { addressForClients } from "@/lib/clientSetup";
@@ -114,7 +115,7 @@ function ConnectForm({ info }: { info: MCPInfo }) {
                         <OptionSelect value={days} onChange={setDays} options={EXPIRY.map((days) => expiryOption(t, days))} />
                     </Field>
                     <Field label={t("common:labels.name")} hint={t("account:agents.connect.nameHint")}>
-                        <Input value={name} placeholder={client.label} onChange={(e) => setName(e.target.value)} />
+                        <Input value={name} maxLength={NAME_MAX} placeholder={client.label} onChange={(e) => setName(e.target.value)} />
                     </Field>
                 </div>
             </Section>

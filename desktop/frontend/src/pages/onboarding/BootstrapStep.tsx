@@ -4,6 +4,7 @@ import Trans from "@/i18n/Trans";
 import { space } from "../../layout/theme";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NAME_MAX } from "@/lib/names";
 
 import { ConfirmedBanner,  StepHeading } from "./common";
 import Field from "@/components/Field";
@@ -75,6 +76,7 @@ export default function BootstrapStep({
             <Field label={t("onboarding:bootstrap.adminUsername")}>
                 <Input
                     value={username}
+                    maxLength={NAME_MAX}
                     onChange={(e) => onUsername(e.target.value)}
                 />
             </Field>
