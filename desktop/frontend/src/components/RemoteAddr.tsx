@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { lookupIpInfo, RemoteIpInfo } from "../lib/api";
-import { ipAttribution } from "../lib/ipinfo";
+import { countryFlag, ipAttribution } from "../lib/ipinfo";
 import { qk } from "../lib/queryKeys";
 import Mono from "./Mono";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -14,44 +14,6 @@ import { useT } from "@/i18n";
 // API. All geo fields are optional — they only get populated for
 // public addresses that ip2region recognises.
 export type IpInfo = RemoteIpInfo;
-
-// Country-name → ISO emoji flag for the names ip2region emits. The
-// dataset uses Chinese country names, so the keys here are the raw
-// strings that come out of the search result. Anything not in this
-// map renders without a flag — that's intentional, an unknown
-// country shouldn't display a wrong one.
-const FLAG_BY_COUNTRY: Record<string, string> = {
-    "中国": "🇨🇳",
-    "香港": "🇭🇰",
-    "澳门": "🇲🇴",
-    "台湾": "🇹🇼",
-    "美国": "🇺🇸",
-    "日本": "🇯🇵",
-    "韩国": "🇰🇷",
-    "新加坡": "🇸🇬",
-    "英国": "🇬🇧",
-    "法国": "🇫🇷",
-    "德国": "🇩🇪",
-    "俄罗斯": "🇷🇺",
-    "加拿大": "🇨🇦",
-    "澳大利亚": "🇦🇺",
-    "印度": "🇮🇳",
-    "巴西": "🇧🇷",
-    "荷兰": "🇳🇱",
-    "意大利": "🇮🇹",
-    "西班牙": "🇪🇸",
-    "瑞士": "🇨🇭",
-    "瑞典": "🇸🇪",
-    "马来西亚": "🇲🇾",
-    "泰国": "🇹🇭",
-    "越南": "🇻🇳",
-    "印度尼西亚": "🇮🇩",
-    "菲律宾": "🇵🇭",
-    "土耳其": "🇹🇷",
-    "南非": "🇿🇦",
-    "阿联酋": "🇦🇪",
-    "以色列": "🇮🇱",
-};
 
 interface Props {
     addr: string;
@@ -103,7 +65,7 @@ export default function RemoteAddr({ addr, info, fetchInfo, stacked }: Props) {
     if (!addr) return <>—</>;
 
     const resolved = info ?? lookup.data ?? undefined;
-    const flag = resolved?.country ? FLAG_BY_COUNTRY[resolved.country] : undefined;
+    const flag = countryFlag(resolved?.country_code);
 
     let badge: string | null = null;
     if (resolved?.is_loopback) badge = t("common:address.loopback");

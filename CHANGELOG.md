@@ -51,6 +51,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (inventory) **Windows**: *File integrity* is no longer collected there. It gave
   a warning for each of the paths of Linux.
 - (web) The notice of an offline host goes on counting how long ago it was seen.
+- (web) Public addresses have the flag of their country again. With the current ip2region
+  file almost only those in China had one.
 - (web) The badge "Weak identity" is now "No machine ID", and says what that means.
 
 ## v2.0.0-rc.3 (2026-12-24)
