@@ -24,7 +24,7 @@ The agent has to run as root to read most logs and to test Nginx.
 | Valid | `nginx -t` accepted it |
 | Syntax is right | `caddy adapt` accepted the Caddyfile. Caddy finds some mistakes only when it loads it, such as a certificate file that is missing |
 | Invalid | With file and line. A restart would fail now |
-| Not tested | The test would have changed something, or was not safe; the notes say what |
+| Not tested | The test would have changed something, was not safe, or was refused a file because the agent does not run as root; the notes say what |
 
 `nginx -t` is not harmless: it creates log files and directories that are missing, and opens free ports.
 So the plugin runs it only if Nginx runs and all of them exist. After you add a site with a new
