@@ -16,8 +16,11 @@ const id = (name: string) => `com.platypus.sys-${name}`;
 /** All that the views of a host may need: then none of them asks to install one. */
 const idsOf = ({ os, role }: Host) => new Set([...HOST_VIEWS.flatMap((view) => viewPlugins(view, os) ?? []), ...(role.plugins ?? []).map(id)]);
 
+/** 90 KB, so only the pages that list them load it. */
+const included = async () => (await import("./catalog/plugins.json")).default as api.SystemPluginInfo[];
+
 const installed = async (h: Host, ids = idsOf(h)): Promise<api.InstalledPlugin[]> =>
-    (await import("./plugin_catalog")).CATALOG.filter((p) => ids.has(p.id)).map((p) => ({
+    (await included()).filter((p) => ids.has(p.id)).map((p) => ({
         id: p.id, name: p.name, version: p.version, author: "Platypus", enabled: true, granted_capabilities: p.capabilities, install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
     }));
 
@@ -129,7 +132,7 @@ export const pluginRoutes: Routes = {
         return { plugins: h.role.plugins ? (await installed(h, new Set(h.role.plugins.map(id)))).map((p) => ({ id: p.id, name: p.name })) : [] };
     },
     [`GET ${P}/plugins/updates`]: () => ({ updates: [] }),
-    "GET /api/v1/system-plugins": (): api.SystemPluginsResponse => ({ plugins: [] }),
+    "GET /api/v1/system-plugins": async (): Promise<api.SystemPluginsResponse> => ({ plugins: await included() }),
     [`POST ${P}/agents/bulk/plugin_call`]: async (c) => {
         const body = await c.json<api.BulkPluginCallRequest>();
         return { results: await Promise.all((body.agent_ids ?? []).map((a) => call(a, body))) } satisfies api.BulkPluginCallResponse;

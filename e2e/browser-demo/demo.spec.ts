@@ -145,6 +145,11 @@ for (const [lang, at, name] of [["en", "hosts/host-files-01", "Download PDF"], [
     });
 }
 
+test("offers the plugins that come with the server", async ({ page, demo }) => {
+    await demo.open("/marketplace");
+    await expect(page.getByText("Web servers (Nginx, Caddy)")).toBeVisible();
+});
+
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
     await demo.open("alerts/rules");
     const badge = page.getByRole("link", { name: /^Alerts/ }).first();

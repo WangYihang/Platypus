@@ -32,7 +32,8 @@ comparison of the server; run it after a change to the lists of Debian, Ubuntu
 or Rocky Linux.
 
 `worlds/*/files-01.pdf` is the report on that host as the server makes it.
-`node demo/worlds/make/pdf.mjs` writes both again.
+`node demo/make/pdf.mjs` writes both again. `api/catalog/plugins.json` has the plugins
+of the server; `node demo/make/plugins.mjs` writes it.
 
 `api/catalog/` has the permissions, roles and settings of the server, as its
 migrations and `internal/settings` have them.
@@ -40,4 +41,4 @@ migrations and `internal/settings` have them.
 A frame with `sandbox="allow-scripts"` alone has no origin and may not load
 modules from a server without CORS headers. For that,
 `pnpm run build:demo --mode one-file` writes all code into one plain script,
-about 2.5 MB compressed; pages are then not loaded one by one.
+about 3 MB compressed; pages are then not loaded one by one.
