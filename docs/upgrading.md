@@ -30,14 +30,14 @@ Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
-   from v2.0.0-rc.1 or v2.0.0-rc.2, also what it links for your version.
+   from a release candidate, also what it links for your version.
 2. [Back up the server](backup.md), with one command while it runs.
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-**Going back.** Always make the backup: a migration cannot be undone. From
-v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
+**Going back.** Always make the backup: a migration cannot be undone. From v2.1.0
+[to v2.0.0](#from-v200-to-v210), from v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
 [to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
 is damaged: start the old version on the same database, and nothing is lost. To
 go back between other versions, restore the backup.
@@ -175,12 +175,54 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.0.0 to v2.1.0
+
+The [usual steps](#upgrading-the-server) are enough, by hand this time: the
+[script](#with-one-command) needs v2.1.0 as the version that runs. No setting has to
+change.
+
+**Look at your scripts.** [What is new](whats-new.md#before-you-upgrade) names the calls
+that changed. Two matter most: a token cannot make, change or remove administrators any
+more, and what was typed is no longer in a recording without a permission of its own.
+
+**The server asks GitHub once a day for new versions.** To switch it off, see
+[hearing of new versions](#hearing-of-new-versions).
+
+**The database**: migrations 000114 to 000126 add tables, columns and indexes and change no
+data that is there. Several replicas can be updated one after the other. Use what is new
+for tokens and for signing in only when all of them are upgraded: an older replica refuses
+a limited token and a replaced secret, and nobody can set up a second factor until then.
+
+**Agents of v2.0.0** go on working with the new server. They cannot do these things until
+you upgrade them:
+
+- check whether a host reaches an address and port;
+- connect through another host, or carry others;
+- run the plugins *Web servers* and *Databases*;
+- send files at the higher speed;
+- report the hardware by which a machine is recognised;
+- give the output of a command byte by byte (`platypus-cli exec --raw`).
+
+**Back to v2.0.0**: first turn off [hosts behind other hosts](hosts-behind-hosts.md) if you
+use them, and wait until the hosts know it. Then start the old version on the same database,
+SQLite or PostgreSQL. Nothing is lost, and what is new is there again after the next
+upgrade. Until then the old version
+
+- lets everybody in with the password alone, also users with a second factor;
+- refuses tokens that are limited to projects or addresses. Other tokens work;
+- shows what was typed in a recording to everybody who may see the recording;
+- runs no scripts on a schedule, and sends the messages of muted alerts.
+
+Agents that were upgraded stay as they are. Restore the backup only if the data is
+damaged: what happened since then is lost, and a host that was added since has to be
+installed again.
+
 ## From v2.0.0-rc.3 to v2.0.0
 
 The [usual steps](#upgrading-the-server) are enough: back up, replace the
 server, then use **Upgrade…** on one host, and on the others when it is fine.
 No setting has to change. The activity log keeps complete commands from now on:
-[what is new](whats-new.md#before-you-upgrade) says who sees them.
+[commands in the activity log](permissions.md#commands-in-the-activity-log) says who sees them.
 
 **The database**: migration 000113 adds a column to the activity log for
 complete commands, and an index to search them. It takes a moment, also with a
@@ -206,7 +248,8 @@ The [usual steps](#upgrading-the-server) are enough: back up, replace the
 server, then use **Upgrade…** on one host, and on the others when it is fine.
 No setting of Platypus has to change. If your reverse proxy sets only `X-Real-IP`,
 read [hardening](hardening.md#tls) first. Look at your scripts too:
-[what is new](whats-new.md#before-you-upgrade) names what they may no longer do.
+[what was new then](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.3/docs/whats-new.md#before-you-upgrade)
+names what they may no longer do.
 
 **The database**: migration 000112 adds one empty column to the hosts. It
 takes a moment, also with many hosts, and several replicas can be updated one

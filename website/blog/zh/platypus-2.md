@@ -47,7 +47,7 @@ Linux 主机还有一份[资产清单](../../../docs/host-inventory.md)，包括
 - 不再提供 MIPS 和 32 位 FreeBSD 的新版 agent，已经装好的可以继续运行。
 - 使用访问令牌的脚本不能再修改令牌所有者的账号，例如密码。新密码至少要有 8 个字符。
 
-升级步骤见[升级指南](../../../docs/upgrading.md)。如果你用的是 v2.0.0-rc.2 或 v2.0.0-rc.3，变化会少一些。从各个版本升级分别要注意什么，见[新版本有什么变化](../../../docs/whats-new.md#before-you-upgrade)。
+升级步骤见[升级指南](../../../docs/upgrading.md)。如果你用的是 v2.0.0-rc.2 或 v2.0.0-rc.3，变化会少一些。从各个版本升级分别要注意什么，见[新版本有什么变化](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/zh/whats-new.md#升级之前)。
 
 ## 还没有的功能和没测过的地方
 
