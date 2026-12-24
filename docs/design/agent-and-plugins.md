@@ -1,7 +1,8 @@
 # What belongs in the agent and what in a plugin
 
-**Status: study.** Nothing is changed. It describes v2.1.0 before its release
-(commit 0ec91346). Two functions came to the agent after it, and change nothing
+**Status: decided.** Step 1 is built, and the unused code of step 5 is gone. The
+other steps are not done, see [the decisions](#decisions). The text describes
+v2.1.0 before its release (commit 0ec91346). Two functions came to the agent after it, and change nothing
 below: fixed commands for plugins (#605), a host function that gives plugins
 fewer rights than free commands, and the check whether a host reaches a port
 (#606), which uses the rules of port forwarding. Both together are 0.09 MB.
@@ -55,7 +56,7 @@ and leaves out what it shares with others.
 | Port forwarding, SOCKS, VPN mode | 1,000 | **53 KB** | On request | Does not pay: 16 connections at most, targets fixed when signed ([why](port-forwarding.md)) |
 | Neighbours | 240 | small | Network map | Does not pay: netlink would be a host function with one caller |
 | System information at enrolment | 1,300 | **0.14 MB** for `ghw` | Every host | Stays, and could replace `sys-info`: step 4 |
-| Typed calls to plugins (`bridge`) | 1,300 | 14 KB | Files, exec, processes, audits | Belongs in the server: step 5. 520 lines are dead |
+| Typed calls to plugins (`bridge`) | 1,300 | 14 KB | Files, exec, processes, audits | Belongs in the server: step 5. 520 lines were dead |
 | Traces and log export, Pyroscope | 600 | **3.7 MB** | Off by default | Take out: step 2 |
 | Metrics listener with pprof | 600 | **1.4 MB** | Off by default | Keep, see step 2 |
 | Command line (`kong`) | 350 | **0.5 MB**, 2.9 after step 2 | Every host | Replace: step 3 |
@@ -74,19 +75,36 @@ and leaves out what it shares with others.
 
 Each is useful without the others. Days are estimates for one person.
 
-**1. Send file contents past the plugin** (3 to 4 days). A host function sends a
-range of a file to the stream, as `host_process_relay` does for terminals: the
-plugin decides, the agent moves the bytes. The rights are the same as for
-`host_fs_read_range`. Tried in a copy, with `sys-files-read` using it:
+**1. Send file contents past the plugin.** Built. `host_fs_read_range` with
+`to_stream` sends a range of a file to the stream, as `host_process_relay` does
+for terminals: the plugin decides, the agent moves the bytes. The rights and the
+checks of the path are the same. It is a field and not a new function, because a
+plugin that imports a function which the agent lacks does not load there. So one
+plugin serves all agents: an older one ignores the field and returns a piece.
+
+Through a real server and agent on one computer, with TLS:
+
+| | Before | Now |
+|---|---|---|
+| amd64, one large file | 15 MiB/s, 77 ms CPU of the agent per MiB | 131 MiB/s, 8 ms |
+| amd64, 300 files of 4 KiB | 5.6 ms each, 4.7 ms CPU | 4.7 ms each, 3.4 ms CPU |
+| 386 (interpreter), one large file | 1.3 MiB/s, 830 ms CPU per MiB | 14 MiB/s, 150 ms |
+| arm (interpreter) in an emulator, one large file | 0.1 MiB/s | 9 MiB/s |
+| arm in an emulator, 300 files of 4 KiB | 75 ms each | 30 ms each |
+| Memory of the agent, highest, amd64 / 386 | 113 / 154 MB | 114 / 165 MB |
+
+The emulator makes both numbers for arm lower than on a real device. A new agent
+with the old plugin, and an old agent with the new one, are as fast as before.
+
+In the plugin host alone, without a server and TLS, the prototype did:
 
 | Download, one stream | Today | After |
 |---|---|---|
 | amd64, machine code | 21 MiB/s | 1,360 MiB/s |
 | Interpreter, on the same computer | 2 MiB/s | 420 to 460 MiB/s |
 
-In practice the network is then the limit, not the agent. Cost: a new agent,
-then a newly signed `sys-files-read`; older agents keep the old one. Archives
-are packed in the plugin and gain nothing.
+It needs a new agent and `sys-files-read` 1.3.0. Archives are packed in the
+plugin and gain nothing.
 
 **2. Take traces, log export and Pyroscope out of released agents** (1 to 2
 days, by build tag). They need gRPC and most of OpenTelemetry. The server keeps
@@ -124,15 +142,15 @@ plugin. So a new field in files or audits can need a new agent, although the
 plugin has it; four of the feature names the server checks exist for that. All
 collectors already use the general `PluginCall`. Exec comes last, because its
 output goes past the plugin. Older agents need the typed calls until they are no
-longer supported. 11 files of the bridge (520 lines) have no caller and can go
-today. The binary does not change.
+longer supported. 11 files of the bridge (520 lines) had no caller and are gone.
+The binary does not change.
 
-## Decisions for the owner
+## Decisions
 
-1. May released agents lose traces, log export and Pyroscope? And metrics with
-   pprof (then another 1.8 MB), or do they stay, as recommended?
-2. Is step 1 worth a new host function and a signature in the next release?
-3. SysInfo in the agent: simpler, but new fields then need a new agent.
+1. Step 1 comes with v2.1.0.
+2. Steps 2 and 3 are not done for now: a smaller agent is not worth losing the
+   diagnostics.
+3. Steps 4 and 5 stay as options.
 
 ## How it was measured
 
