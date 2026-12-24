@@ -96,13 +96,6 @@ export function hostCounts(hosts: readonly HostPresence[]) {
     return { online, pending, offline: hosts.length - online - pending };
 }
 
-// hostLastSeen renders "last seen" for a host: just now while it is
-// online (its heartbeat keeps last_seen_at within seconds), else the
-// two-unit time since its last heartbeat ("1d 23h ago").
-export function hostLastSeen(h: HostPresence): string {
-    return hostOnline(h) ? t("common:time.justNow") : fromNowPrecise(h.last_seen_at);
-}
-
 type DurationUnit = "w" | "d" | "h" | "m" | "s";
 
 // duration is a number of one unit: "5m".

@@ -73,6 +73,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) An open host page shows the new version of the agent within seconds
   after an upgrade. It kept the old one, with "outdated", until it was loaded
   again.
+- (hosts) The notice on the page of an offline host goes on counting since when
+  it is offline. It stayed at, for example, "30s ago" beside a header that said
+  "1m 46s ago".
 - (terminal) What you type or paste right after opening a terminal arrives. The
   first characters were lost until the connection was there, more of them the
   farther away the server is, and the rest of the command ran.

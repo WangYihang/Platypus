@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/apiError";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -41,5 +41,17 @@ describe("<StateView>", () => {
         render(<StateView state="no-match" what="hosts" onClear={onClear} />);
         await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
         expect(onClear).toHaveBeenCalledOnce();
+    });
+
+    it("goes on counting since when a host is offline", () => {
+        vi.useFakeTimers();
+        try {
+            const { container } = render(<StateView state="offline" lastSeen={new Date(Date.now() - 30_000).toISOString()} />);
+            expect(container).toHaveTextContent("Offline, last seen 30s ago.");
+            act(() => void vi.advanceTimersByTime(60_000));
+            expect(container).toHaveTextContent("Offline, last seen 1m 30s ago.");
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

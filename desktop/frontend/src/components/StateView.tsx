@@ -1,6 +1,7 @@
 import { CircleAlert, Lock } from "lucide-react";
 import type { ReactNode } from "react";
 
+import RelativeTime from "@/components/RelativeTime";
 import StatusDot from "@/components/StatusDot";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { isForbidden } from "@/lib/apiError";
 import { humanizeError } from "@/lib/humanizeError";
 import { spaced } from "@/lib/nouns";
 import { useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 
 interface Message {
     icon?: ReactNode;
@@ -78,7 +80,11 @@ export default function StateView(props: Props) {
                     }
                 >
                     <strong className="font-medium text-text-primary">
-                        {props.lastSeen ? t("common:state.offlineSince", { time: props.lastSeen }) : t("common:state.offline")}
+                        {props.lastSeen ? (
+                            <Trans k="common:state.offlineSince" parts={{ time: <RelativeTime value={props.lastSeen} /> }} />
+                        ) : (
+                            t("common:state.offline")
+                        )}
                     </strong>{" "}
                     {props.dataFrom ? t("common:state.dataFrom", { time: props.dataFrom }) : t("common:state.lastReported")}
                 </Alert>

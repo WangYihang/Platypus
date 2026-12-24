@@ -61,8 +61,10 @@ test("a host is offline everywhere as soon as its agent is gone", async ({ page,
         await expect(header(page).getByText("Online", { exact: true })).toHaveCount(0);
         const offline = page.getByText(/^Offline, last seen/);
         await expect(offline).toBeVisible();
-        const seen = await header(page).locator("time").innerText();
-        await expect(offline).toContainText(seen);
+        // The same moment, whenever each of them was drawn.
+        const seen = await header(page).locator("time").getAttribute("datetime");
+        expect(seen).toBeTruthy();
+        await expect(offline.locator("time")).toHaveAttribute("datetime", seen!);
     } finally {
         await agent.kill();
     }
