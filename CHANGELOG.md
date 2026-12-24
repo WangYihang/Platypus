@@ -191,9 +191,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
-- (files, agents, plugins) **Downloads are some nine times faster** where the network allows
-  it, with a tenth of the agent's CPU time: 130 MiB/s through a server and an agent on
-  one computer, 15 before. On 32-bit x86 it is 14, and 1.3 before. It needs a new agent and
+- (files, agents, plugins) **Downloads are some eight times faster** where the network allows
+  it, with a tenth of the agent's CPU time: 140 MiB/s through a server and an agent on
+  one computer, 17 before. On 32-bit x86 it is 17, and 1.3 before. It needs a new agent and
   `sys-files-read` 1.3.0; with either alone, downloads work as before. Archives are
   as fast as they were. Plugins can use it too, see
   [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).

@@ -86,15 +86,17 @@ Through a real server and agent on one computer, with TLS:
 
 | | Before | Now |
 |---|---|---|
-| amd64, one large file | 15 MiB/s, 77 ms CPU of the agent per MiB | 131 MiB/s, 8 ms |
-| amd64, 300 files of 4 KiB | 5.6 ms each, 4.7 ms CPU | 4.7 ms each, 3.4 ms CPU |
-| 386 (interpreter), one large file | 1.3 MiB/s, 830 ms CPU per MiB | 14 MiB/s, 150 ms |
-| arm (interpreter) in an emulator, one large file | 0.1 MiB/s | 9 MiB/s |
-| arm in an emulator, 300 files of 4 KiB | 75 ms each | 30 ms each |
-| Memory of the agent, highest, amd64 / 386 | 113 / 154 MB | 114 / 165 MB |
+| amd64, one large file | 17 MiB/s, 69 ms CPU of the agent per MiB | 140 MiB/s, 9 ms |
+| amd64, 300 files of 4 KiB | 4.7 ms each, 4.4 ms CPU | 5.6 ms each, 2.5 ms CPU |
+| 386 (interpreter), one large file | 1.3 MiB/s, 790 ms CPU per MiB | 17 MiB/s, 74 ms |
+| arm (interpreter) in an emulator, one large file | 0.1 MiB/s | 11 MiB/s |
+| arm in an emulator, 300 files of 4 KiB | 75 ms each | 21 ms each |
+| Memory of the agent, highest, amd64 / 386 | 115 / 159 MB | 110 / 151 MB |
 
 The emulator makes both numbers for arm lower than on a real device. A new agent
 with the old plugin, and an old agent with the new one, are as fast as before.
+On amd64, the differences in memory and with small files are no more than those
+between two runs.
 
 In the plugin host alone, without a server and TLS, the prototype did:
 
