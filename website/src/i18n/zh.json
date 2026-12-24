@@ -132,7 +132,7 @@
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-darwin": "e5c3fae8a1f11ee5",
   "website/src/i18n/directory.zh.yaml#plugins/sys-users-windows": "7e4973a4e6546d8f",
   "docs/zh/agent-link.md": {
-    "hash": "2af4ee14d5a1d475",
+    "hash": "191011d2fac5781a",
     "date": "2026-12-24"
   },
   "docs/zh/alert-webhook.md": {
@@ -156,20 +156,20 @@
     "date": "2026-12-23"
   },
   "docs/zh/deploy-compose.md": {
-    "hash": "9de0879c468702cb",
-    "date": "2026-12-23"
+    "hash": "8baf67b7dba0b7c8",
+    "date": "2026-12-24"
   },
   "docs/zh/deploy-kubernetes.md": {
-    "hash": "4869eb31084b5ac2",
-    "date": "2026-12-23"
+    "hash": "597438d4120d807c",
+    "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
     "hash": "3ab976047e1decef",
     "date": "2026-12-23"
   },
   "docs/zh/host-inventory.md": {
-    "hash": "167e1629db03e04b",
-    "date": "2026-12-23"
+    "hash": "b10c1d9dcd3c5835",
+    "date": "2026-12-24"
   },
   "docs/zh/host-report.md": {
     "hash": "50eae2c8f716cd33",
