@@ -27,8 +27,8 @@ export function rootOf(host: Host | null): QuickPath {
 
 function unixPaths(host: Host): QuickPath[] {
     const out: QuickPath[] = [{ label: "/", path: "/", title: t("files:quick.root") }];
-    const home = unixHome(host.current_user);
-    if (home) {
+    if (host.current_user) {
+        const home = systemOf(host.os).home(host.current_user);
         out.push({
             label: "~",
             path: home,
@@ -43,12 +43,6 @@ function unixPaths(host: Host): QuickPath[] {
     return out;
 }
 
-function unixHome(user: string | undefined): string | null {
-    if (!user) return null;
-    if (user === "root") return "/root";
-    return `/home/${user}`;
-}
-
 function windowsPaths(host: Host): QuickPath[] {
     const out: QuickPath[] = [
         { label: t("files:drives.title"), path: DRIVES },
@@ -58,7 +52,7 @@ function windowsPaths(host: Host): QuickPath[] {
     // DOMAIN\HOST$, which has no folder there.
     const user = host.current_user?.split("\\").pop();
     if (user && !user.endsWith("$")) {
-        const home = `C:\\Users\\${user}`;
+        const home = systemOf(host.os).home(user);
         out.push({ label: "~", path: home, title: t("files:quick.home", { home }) });
     }
     out.push(

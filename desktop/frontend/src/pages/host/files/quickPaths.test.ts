@@ -40,6 +40,10 @@ describe("quickPathsForHost", () => {
         expect(pathsByLabel(out)["~"]).toBe("/root");
     });
 
+    it.each([["root", "/var/root"], ["alice", "/Users/alice"]])("knows the home of %s on macOS", (user, home) => {
+        expect(pathsByLabel(quickPathsForHost(host({ os: "darwin", current_user: user })))["~"]).toBe(home);
+    });
+
     it("omits the ~ chip when no current_user is reported", () => {
         const out = quickPathsForHost(host({ platform: "ubuntu" }));
         const m = pathsByLabel(out);
