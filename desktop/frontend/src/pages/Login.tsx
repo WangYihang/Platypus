@@ -158,9 +158,10 @@ export default function Login({ onLoggedIn, initialURL, pinnedServerId }: Props)
                         letterSpacing: -0.2,
                     }}
                 >
-                    {pinnedProfile ? pinnedProfile.name : t("login:title")}
+                    {code.needed ? t("common:secondFactor.enter") : pinnedProfile ? pinnedProfile.name : t("login:title")}
                 </h1>
                 <p
+                    hidden={code.needed}
                     style={{
                         margin: `${space[2]} 0 0`,
                         color: palette.textSecondary,

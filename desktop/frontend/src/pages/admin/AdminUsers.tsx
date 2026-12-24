@@ -229,17 +229,17 @@ const userColumns = (
     },
     {
         ...field("second_factor", t("common:secondFactor.name"), {
-            phone: "beside",
+            phone: "below",
             filter: true,
             text: (u) => (u.second_factor ? "on" : "off"),
             label: (v) => t(v === "on" ? "common:secondFactor.on" : "common:secondFactor.off"),
         }),
-        cell: (u) =>
-            u.second_factor ? (
-                <Badge tone="success">{t("common:secondFactor.on")}</Badge>
-            ) : (
-                t("common:secondFactor.off")
-            ),
+        cell: (u) => (
+            <span className="inline-flex items-center gap-2">
+                <span className="md:hidden">{t("common:secondFactor.name")}</span>
+                {u.second_factor ? <Badge tone="success">{t("common:secondFactor.on")}</Badge> : t("common:secondFactor.off")}
+            </span>
+        ),
     },
     {
         id: "actions",

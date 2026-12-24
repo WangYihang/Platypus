@@ -60,6 +60,8 @@ describe("<SecondFactorCard>", () => {
         const user = show();
         await user.click(await screen.findByRole("button", { name: "Set up" }));
         expect(await screen.findByText("JBSW Y3DP EHPK 3PXP")).toBeInTheDocument();
+        // Scanners need dark on light, whatever the theme.
+        expect(screen.getByRole("img", { name: "QR code for the authenticator app" }).querySelector("rect")).toHaveAttribute("fill", "#fff");
         expect(screen.getByRole("link", { name: "Open in an app on this phone" })).toHaveAttribute(
             "href",
             "otpauth://totp/x?secret=JBSWY3DPEHPK3PXP",

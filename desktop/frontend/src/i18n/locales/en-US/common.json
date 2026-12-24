@@ -623,6 +623,7 @@
     "closeNotification": "Close toast",
     "secondFactor": {
         "name": "Second factor",
+        "enter": "Enter the code",
         "on": "On",
         "off": "Not set up",
         "code": "Code",

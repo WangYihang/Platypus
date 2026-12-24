@@ -20,7 +20,7 @@ for (const [width, height] of [[1440, 900], [1280, 720], [390, 844]]) {
             const row = page.getByTestId(`setting-${key}`);
             await row.scrollIntoViewIfNeeded();
             // toBeInViewport takes clipping ancestors into account.
-            await expect(row.locator("input, textarea, [role=switch]").first()).toBeInViewport({ ratio: 1 });
+            await expect(row.locator("input, textarea, [role=switch], [role=combobox]").first()).toBeInViewport({ ratio: 1 });
             await expect(row.getByText(key, { exact: false }).last()).toBeInViewport({ ratio: 1 });
         }
         const clipped = await page

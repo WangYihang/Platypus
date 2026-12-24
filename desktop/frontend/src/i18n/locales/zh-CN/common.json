@@ -492,6 +492,7 @@
     "closeNotification": "关闭通知",
     "secondFactor": {
         "name": "第二步验证",
+        "enter": "输入验证码",
         "on": "已启用",
         "off": "未设置",
         "code": "验证码",

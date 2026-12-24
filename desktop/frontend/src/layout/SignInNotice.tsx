@@ -15,16 +15,17 @@ export default function SignInNotice() {
             const notice = takeSignInNotice();
             if (!notice) return;
             const action = { label: t("common:secondFactor.notice.open"), onClick: () => void navigate("/account/sign-in") };
-            if (notice.wrongCodes > 0) {
-                toast.warning(t("common:secondFactor.notice.wrongCodes", { count: notice.wrongCodes }), {
-                    description: t("common:secondFactor.notice.changePassword"),
+            if (notice.recoveryCodesLeft !== undefined) {
+                toast.warning(t("common:secondFactor.notice.codesLeft", { count: notice.recoveryCodesLeft }), {
+                    description: t("common:secondFactor.notice.newPhone"),
                     duration: Infinity,
                     action,
                 });
             }
-            if (notice.recoveryCodesLeft !== undefined) {
-                toast.warning(t("common:secondFactor.notice.codesLeft", { count: notice.recoveryCodesLeft }), {
-                    description: t("common:secondFactor.notice.newPhone"),
+            // Last, so that it is in front.
+            if (notice.wrongCodes > 0) {
+                toast.warning(t("common:secondFactor.notice.wrongCodes", { count: notice.wrongCodes }), {
+                    description: t("common:secondFactor.notice.changePassword"),
                     duration: Infinity,
                     action,
                 });

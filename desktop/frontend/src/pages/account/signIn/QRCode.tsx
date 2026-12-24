@@ -11,8 +11,9 @@ export default function QRCode({ text, label }: { text: string; label: string })
             aria-label={label}
             viewBox={`0 0 ${size} ${size}`}
             shapeRendering="crispEdges"
-            className="size-50 shrink-0 rounded-md bg-white"
+            className="size-50 shrink-0 rounded-md"
         >
+            <rect width={size} height={size} fill="#fff" />
             <path d={dark.join("")} fill="#000" />
         </svg>
     );
