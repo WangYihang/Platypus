@@ -118,14 +118,15 @@ func TestInstallScriptKey(t *testing.T) {
 	}
 }
 
-// TestInstallScriptNewest: without a version it takes the newest final v2
+// TestInstallScriptNewest: without a version it takes the highest final v2
 // release, and a pre-release only while there is no final one.
 func TestInstallScriptNewest(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("install.sh supports linux and darwin")
 	}
 	for want, tags := range map[string][]string{
-		"v2.0.1":      {"v2.1.0-rc.2", "v2.0.1", "v2.1.0-rc.1", "v2.0.0", "v1.6.0"},
+		"v2.1.0":      {"v2.2.0-rc.1", "v2.0.1", "v2.1.0", "v2.0.0", "v1.6.0"},
+		"v2.10.0":     {"v2.9.0", "v2.10.0", "v2.9.1"},
 		"v2.0.0-rc.3": {"v2.0.0-rc.3", "v2.0.0-rc.2", "v1.6.0"},
 	} {
 		list := "["
