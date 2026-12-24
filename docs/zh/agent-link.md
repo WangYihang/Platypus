@@ -111,7 +111,7 @@ Move-Item "$env:ProgramFiles\Platypus\platypus-agent.exe.bak" "$env:ProgramFiles
 过了大约三分之二时，已连接的 agent 会续期。续期失败会重试，剩余不到 3 天时在日志里记为错误。
 过期的证书不能续期：离线更久的主机必须[重新注册](#恢复证书过期的-agent)。
 
-吊销证书、拒绝或归档主机时，它的连接会立刻关闭。同一 agent、同一密钥的所有证书会一起吊销。
+吊销证书、拒绝、归档或[移除](#停止-agent-或移除主机)主机时，它的连接会立刻关闭。同一 agent、同一密钥的所有证书会一起吊销。
 
 ### 用 v2.0.0-rc.1 注册的 agent
 
@@ -146,6 +146,36 @@ agent 发来的机器 ID 只是它自己的说法，持有令牌的人可以发�
 
 agent 已连接，并且最近一分钟内收到过它的消息，主机就是在线。连接关闭时，主机立刻变为离线；agent 没有响应时，在一分钟内变为离线。
 [外部通知](notifications.md)和离线[告警](alerts.md)只看最近一分钟，所以短暂的重新连接，比如升级之后，不会发出通知。
+
+## 停止 agent 或移除主机
+
+需要 `hosts:manage` 权限。在主机页面的 **⋯** 菜单里操作，或者调用 `POST …/hosts/:hid/stop` 和 `…/remove`：
+
+| | 主机在线 | 主机离线 |
+|---|---|---|
+| **停止 agent** | agent 退出，主机重启后也不会再启动 | 不能操作 |
+| **移除主机** | agent 删除自己的文件并退出，证书被吊销，主机被归档 | 证书被吊销，主机被归档。**文件留在主机上** |
+| **归档主机** | 不提供 | 主机不再出现在列表里。如果 agent 重新连接，主机会恢复 |
+
+停止和移除都会断开这台主机的终端、文件传输和端口转发，并记入活动日志。
+
+**停止的 agent** 只能在主机上启动，页面会给出命令：用安装命令装的 agent，是删除数据目录里的 `stopped` 文件再启动；服务则是 `systemctl enable --now` 或 `Start-Service`。重新运行一条新的安装命令也可以。
+
+**agent 会删除**：数据目录里自己的程序、身份、设置、插件和日志；`/etc/cron.d` 里自己的任务；`~/.platypus/proof.json`；Windows 上自己的服务；如果 `/etc/systemd/system/platypus-agent.service` 启动的就是它，也删除这个 systemd 单元。它只按自己代码里的清单删除，不跟随链接，目录空了才删除。没有删除的，网页上会逐项列出：
+
+- 不是 agent 创建的文件，以及这些文件所在的目录；
+- 不在 agent 自己目录里的程序：它是由软件包、镜像或别人放进来的；
+- Windows 上正在运行的程序，Windows 下次重启时会删除它。
+
+**在容器里**，或者作为普通用户的服务、又没有权限修改这个服务时，别的程序会再次启动 agent。这时会拒绝停止，并说明应该停止什么；移除时会说明还要删除什么。容器再次启动后，如果令牌还能用，它会注册成一台新主机。
+
+**agent 没有删除文件时**（主机离线，或者 agent 版本太旧，没有这个功能），服务端从此拒绝它，被拒绝的 agent 会退出。在主机上以运行 agent 的用户删除这些文件：
+
+```sh
+systemctl disable --now platypus-agent 2>/dev/null; pkill -u "$(id -u)" platypus-agent; rm -rf ~/.platypus/agent ~/.platypus/proof.json /etc/cron.d/platypus-agent /etc/systemd/system/platypus-agent.service
+```
+
+如果用了 `--data-dir`，就改为删除那个目录。Windows 见[作为 Windows 服务运行](#作为-windows-服务运行)。
 
 ## 在终止 TLS 的代理后面运行
 

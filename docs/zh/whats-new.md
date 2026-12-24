@@ -53,6 +53,8 @@
 - [渠道](alerts.md#渠道)可以把告警发到 Slack、飞书 / Lark、Telegram、企业微信、钉钉、Discord、邮件、手机（ntfy、Gotify、Bark）或 webhook。
   渠道还可以通知[主机上线和离线](alerts.md#主机上线和离线)，以及[其他事件](alerts.md#其他事件)，
   例如有主机等待批准、有人打开终端、批量任务结束。
+- 在主机页面上[停止 agent，或者移除主机](agent-link.md#停止-agent-或移除主机)，
+  移除时 agent 会删除自己在主机上的所有东西（需要新版 agent）。
 - 项目的[概览](hosts.md#项目概览)首先显示需要注意的事情。[地图](hosts.md#主机地图)显示主机在哪里，主机列表显示每台主机的
   [延迟](hosts.md#延迟)。
 

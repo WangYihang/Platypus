@@ -92,6 +92,9 @@ steps for each deployment.
   offline](alerts.md#hosts-online-and-offline) and of
   [other events](alerts.md#other-events), such as a host that waits for
   approval, a terminal that is opened or a bulk task that ends.
+- [Stop an agent, or remove a host](agent-link.md#stopping-an-agent-or-removing-a-host)
+  with everything that its agent put there, from the page of the host (updated
+  agent).
 - The [overview](hosts.md#the-project-overview) of a project starts with what
   needs attention. The [map](hosts.md#the-host-map) shows where the hosts are,
   and the list the [latency](hosts.md#latency) of each.

@@ -154,6 +154,7 @@ Marking does not stop an AI client from following such text (R-5).
 | AGT-1 | A compromised host acts only as itself: not on other hosts, other projects or as a user. | An agent may open streams for its own logs, measurements and certificate only, `operations/ops_agent_link.go:436-456`; `authz/authz.go:597-613` |
 | AGT-2 | What a host sends cannot crash the server or fill it. | Frames are at most 1 MiB, `link/framing.go:20-26`; an agent has at most 8 streams of its own open, `operations/ops_agent_link.go:231-245`; log limits for each agent, `logingest/hub.go:34-56`. The parsers are fuzzed, `link/fuzz_test.go` |
 | AGT-3 | Other users of a host cannot read the agent's key. | Directory 0700, files 0600, `agent/identity.go:62-91` |
+| AGT-4 | Whoever makes an agent end can delete nothing on the host but the agent, and is known. Newer than the commit above, so without line numbers. | It takes `hosts:manage`; the server sends stop or remove and no path, `proto/v2/agent_end.proto`. The agent deletes by a list of its own, follows no links and removes only empty directories, `agent/ending/files.go`. Each time is in the activity log, `operations/ops_host_end.go`. No AI tool and no plugin has it |
 
 ### Port forwarding (A1, A2, A4)
 

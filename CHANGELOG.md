@@ -458,6 +458,17 @@ What to do before you upgrade, and what is new, in short:
 
 ### Added
 
+- (agents, web) **Stop an agent, or remove a host with its agent** (#608), in
+  the menu of the host's page, or with `POST …/hosts/:hid/stop` and
+  `…/remove`. It takes `hosts:manage`. A stopped agent stays stopped after a
+  reboot, and the page shows the command that starts it on the host. To
+  remove a host, the agent deletes what it and its installer made, and
+  nothing else; the page names what is left. If the host is offline or its
+  agent too old, only its certificate is revoked, and the page shows the
+  command that deletes the files. *Archive* is now for offline hosts only in
+  the web UI. See
+  [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+
 - (plugins) The server can use the official plugin directory (#552), a signed
   list of reviewed plugins by other people. The directory is not open yet, so
   nothing is offered in this version. Your own plugin index may be signed as
