@@ -26,7 +26,7 @@ A rule says what opens an alert. Every project has these sixteen, under *Alerts 
 | New on a host (`item_new`) | a collection finds an [autostart entry, container or port](inventory/changes.md#changes) that is new there | medium | no |
 | Watched file changed (`file_changed`) | a [watched file](inventory/changes.md#file-integrity) of high severity or worse changes and no package delivers it like that | the file's | yes |
 | Different machine (`machine_changed`) | a host reports [other hardware](agent-link.md#how-a-machine-is-recognised) than before | medium | no |
-| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or the schedule stops because who saved the script last may no longer run commands | medium | yes |
+| Scheduled script failed (`script_failed`) | a [scheduled run of a script](scripts.md#schedule) fails on a host, or a script fails on a [new host](scripts.md#new-hosts), or it stops running by itself because who saved it last may no longer run commands | medium | yes |
 
 Six are off: four because on many hosts they would alert every day, *Different machine* because VMs that are
 moved or restored can change their hardware on purpose, and *Host connected through another* as that is how it is meant to work.
@@ -59,7 +59,7 @@ somebody marks the problem as expected under *Inventory → Problems*.
 updated, or its vulnerabilities are marked as expected.
 
 **Scheduled script failed** (`script_failed`) opens one alert for each script, not for each host, and names up to 10 of the
-hosts. It ends with the next scheduled run without failures. The rule is for all scripts, so it has no hosts to
+hosts. It ends with the next scheduled run without failures. Failures on new hosts are an alert of their own, which ends once the script has succeeded there. The rule is for all scripts, so it has no hosts to
 choose. Reading it takes `hosts:exec`.
 
 When one collection finds more than 10 new problems, new things of a kind or changed files, they are one alert.

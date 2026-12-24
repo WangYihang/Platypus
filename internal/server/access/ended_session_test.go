@@ -37,7 +37,7 @@ var lastingWrites = [][2]string{
 	{"PATCH /api/v1/projects/p-here/alert_rules/RULE", `{"name":"NEW 2"}`},
 	{"POST /api/v1/projects/p-here/inspections", `{"name":"NEW","checks":[{"check":"sudo","max_age_hours":48,"severity":"medium"}]}`},
 	{"PATCH /api/v1/projects/p-here/inspections/INSPECTION", `{"name":"NEW 2"}`},
-	{"POST /api/v1/projects/p-here/scripts", `{"name":"NEW","text":"true","interpreter":"sh"}`},
+	{"POST /api/v1/projects/p-here/scripts", `{"name":"NEW","text":"true","interpreter":"sh","new_hosts":true}`},
 	{"PATCH /api/v1/projects/p-here/scripts/SCRIPT", `{"revision":1,"name":"NEW 2"}`},
 	{"POST /api/v1/projects/p-here/agents/bulk/exec", `{"command":"true","agent_ids":["agent-here"]}`},
 	{"POST /api/v1/projects/p-here/resumable-job-schedules", `{"agent_id":"agent-here","plugin_id":"org.example.plugin","method":"scan","every":"daily"}`},

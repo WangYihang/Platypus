@@ -15065,6 +15065,60 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/hosts/{hid}/new_host_runs": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The first one first, each with how it ended. A script with new_hosts runs once on\neach host that is approved after that was turned on. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "List the scripts that ran on a new host",
+                "operationId": "new_host_runs",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Host ID",
+                        "name": "hid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.NewHostRuns"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such host",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/hosts/{hid}/note": {
             "put": {
                 "security": [
@@ -21515,6 +21569,53 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/ready_scripts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "They come with the server, each with its text and, in English and Chinese, what it\ndoes. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "List the ready-made scripts",
+                "operationId": "ready_script_list",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReadyScripts"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/recordings": {
             "get": {
                 "security": [
@@ -22744,7 +22845,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "With a schedule it also runs by itself, with the right of who saved it last.\nNeeds hosts:exec.",
+                "description": "With a schedule it also runs by itself, with the right of who saved it last. With\nnew_hosts it runs once on each host that is approved from then on.\nNeeds hosts:exec.",
                 "consumes": [
                     "application/json"
                 ],
@@ -30870,6 +30971,10 @@
                 "max_concurrency": {
                     "type": "integer"
                 },
+                "new_hosts": {
+                    "description": "NewHosts: it runs the script on hosts because they are new.",
+                    "type": "boolean"
+                },
                 "project_id": {
                     "type": "string"
                 },
@@ -35563,6 +35668,75 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.NewHostRunView": {
+            "type": "object",
+            "required": [
+                "script_id",
+                "script_name",
+                "seq",
+                "started_at_ms",
+                "state",
+                "task_id"
+            ],
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "finished_at_ms": {
+                    "type": "integer"
+                },
+                "script_id": {
+                    "type": "string"
+                },
+                "script_name": {
+                    "type": "string"
+                },
+                "seq": {
+                    "type": "integer"
+                },
+                "started_at_ms": {
+                    "type": "integer"
+                },
+                "state": {
+                    "type": "string",
+                    "enum": [
+                        "queued",
+                        "running",
+                        "succeeded",
+                        "failed",
+                        "offline",
+                        "cancelled",
+                        "unknown"
+                    ]
+                },
+                "succeeded_later": {
+                    "description": "SucceededLater: a later run of the script did succeed there.",
+                    "type": "boolean"
+                },
+                "task_id": {
+                    "description": "TaskID and Seq name its result: the host Seq of that bulk task.",
+                    "type": "string"
+                },
+                "waiting": {
+                    "description": "Waiting: nothing was sent to the host, and it is tried again.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.NewHostRuns": {
+            "type": "object",
+            "required": [
+                "runs"
+            ],
+            "properties": {
+                "runs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.NewHostRunView"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.NewSecondFactor": {
             "type": "object",
             "required": [
@@ -36247,6 +36421,20 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.FileWatchEntry"
+                    }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReadyScripts": {
+            "type": "object",
+            "required": [
+                "scripts"
+            ],
+            "properties": {
+                "scripts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.ReadyScript"
                     }
                 }
             }
@@ -37650,6 +37838,10 @@
                 "name": {
                     "type": "string"
                 },
+                "new_hosts": {
+                    "description": "NewHosts runs it once on each host in scope that is approved after it was\nturned on, when the host is online.",
+                    "type": "boolean"
+                },
                 "schedule": {
                     "description": "Schedule is {} to run it only by hand.",
                     "allOf": [
@@ -37727,6 +37919,10 @@
                 "name": {
                     "type": "string"
                 },
+                "new_hosts": {
+                    "description": "NewHosts: it also runs once on each host that is approved from now on,\nwith the same right.",
+                    "type": "boolean"
+                },
                 "next_run_at_ms": {
                     "type": "integer"
                 },
@@ -37762,7 +37958,7 @@
                     "type": "integer"
                 },
                 "stopped_at_ms": {
-                    "description": "StoppedAtMs is when the schedule turned itself off, because who saved\nthe script last may no longer run commands. Saving it starts it again.",
+                    "description": "StoppedAtMs is when it stopped to run by itself, because who saved\nthe script last may no longer run commands. Saving it starts it again.",
                     "type": "integer"
                 },
                 "text": {
@@ -38875,6 +39071,61 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages": {
+            "type": "object",
+            "required": [
+                "en",
+                "zh"
+            ],
+            "properties": {
+                "en": {
+                    "type": "string"
+                },
+                "zh": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_readyscripts.ReadyScript": {
+            "type": "object",
+            "required": [
+                "about",
+                "id",
+                "name",
+                "systems",
+                "text"
+            ],
+            "properties": {
+                "about": {
+                    "description": "About says what it does and what it changes on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages"
+                        }
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages"
+                },
+                "settings": {
+                    "description": "Settings: it does nothing useful before its first lines are filled in.",
+                    "type": "boolean"
+                },
+                "systems": {
+                    "description": "Systems are those it was tried on.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "text": {
+                    "type": "string"
                 }
             }
         },
@@ -41010,6 +41261,10 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "new_hosts": {
+                    "description": "NewHosts runs it once on each host in scope that is approved after it was\nturned on, when the host is online.",
+                    "type": "boolean"
                 },
                 "revision": {
                     "description": "Revision is that of the script the change was made on. When it is not\nthe present one, nothing is changed.",

@@ -1,4 +1,5 @@
 import type { Interpreter, Script } from "@/lib/api";
+import { scheduleText } from "@/lib/schedule";
 import { formatSeconds } from "@/lib/time";
 import { locale, t } from "@/i18n";
 
@@ -13,6 +14,12 @@ export const INTERPRETERS: readonly Interpreter[] = ["bash", "sh", "python3", "p
 /** "bash, up to 5m per host" */
 export const howItRuns = (s: Pick<Script, "interpreter" | "timeout_sec">) =>
     t("scripts:text.how", { interpreter: s.interpreter, time: formatSeconds(s.timeout_sec) });
+
+/** When it runs by itself, in words. */
+export function whenItRuns({ schedule, new_hosts }: Script): string {
+    if (!new_hosts) return scheduleText(schedule);
+    return schedule ? t("scripts:newHosts.also", { schedule: scheduleText(schedule) }) : t("scripts:newHosts.only");
+}
 
 /** Who saved it last, with whose right it runs by itself. */
 export const savedBy = (s: Script) => s.updated_by_name || t("common:deletedUser");

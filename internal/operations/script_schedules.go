@@ -19,13 +19,17 @@ const (
 	KeptScriptRuns = 30
 )
 
-// RunScriptSchedules begins the runs of scripts that are due until ctx ends.
+// RunScriptSchedules begins the runs of scripts that are due, and those on new
+// hosts, until ctx ends.
 // It is for the leader; a second one at the same time begins none twice.
 func (s *Service) RunScriptSchedules(ctx context.Context) {
 	t := time.NewTicker(scriptTick)
 	defer t.Stop()
+	hosts := time.NewTicker(scriptNewHostTick)
+	defer hosts.Stop()
+	start := s.startDueScripts
 	for {
-		err := log.Guard("the schedules of scripts", func() error { return s.startDueScripts(ctx) })
+		err := log.Guard("the schedules of scripts", func() error { return start(ctx) })
 		if err != nil && ctx.Err() == nil {
 			log.L.WarnContext(ctx, "scripts.schedule_failed", "error", err.Error())
 		}
@@ -33,6 +37,9 @@ func (s *Service) RunScriptSchedules(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			start = s.startDueScripts
+		case <-hosts.C:
+			start = s.startOnNewHosts
 		}
 	}
 }
@@ -70,27 +77,36 @@ func (s *Service) startDueScript(ctx context.Context, v *storage.Script) error {
 	case busy:
 		return repo.Skip(ctx, v, storage.ScriptSkippedOverlap, v.NextRunAt)
 	}
-	err = s.runScheduled(ctx, v)
-	switch {
-	case err == nil:
-		return s.db.BulkTasks().KeepScheduled(ctx, v.ID, KeptScriptRuns)
-	case denied(err):
-		return repo.Stop(ctx, v, now)
-	case errors.Is(err, errNoScriptHosts):
-		return repo.Skip(ctx, v, storage.ScriptSkippedNoHosts, v.NextRunAt)
-	}
-	return errors.Join(err, repo.Skip(ctx, v, storage.ScriptSkippedError, v.NextRunAt))
+	return errors.Join(s.runByItself(ctx, v, nil, v.NextRunAt), s.db.BulkTasks().KeepScheduled(ctx, v.ID, KeptScriptRuns))
 }
 
-// runScheduled runs v as who saved it last, as they are now, so that it is
+// runByItself runs v, on its hosts or on newHosts, and notes why it did not
+// though it was due at.
+func (s *Service) runByItself(ctx context.Context, v *storage.Script, newHosts []string, at int64) error {
+	repo := s.db.Scripts()
+	err := s.runAsSaved(ctx, v, newHosts)
+	switch {
+	case err == nil && v.Skipped == storage.ScriptSkippedError && newHosts != nil:
+		return repo.Skip(ctx, v, "", 0)
+	case err == nil, errors.Is(err, storage.ErrHostNotNew):
+		return nil
+	case denied(err):
+		return repo.Stop(ctx, v, s.now())
+	case errors.Is(err, errNoScriptHosts):
+		return repo.Skip(ctx, v, storage.ScriptSkippedNoHosts, at)
+	}
+	return errors.Join(err, repo.Skip(ctx, v, storage.ScriptSkippedError, at))
+}
+
+// runAsSaved runs v as who saved it last, as they are now, so that it is
 // authorized and recorded like any other run.
-func (s *Service) runScheduled(ctx context.Context, v *storage.Script) error {
+func (s *Service) runAsSaved(ctx context.Context, v *storage.Script, newHosts []string) error {
 	caller, err := storedCaller(ctx, s.db, v.UpdatedBy, v.TokenID, OriginSchedule)
 	if err != nil {
 		return refuse(fromAuthz(err))
 	}
 	_, err = s.RunScript.Do(ctx, caller, &RunScriptRequest{
-		ScriptRequest: ScriptRequest{Project: v.ProjectID, ID: v.ID}, Revision: v.Revision, scheduled: true,
+		ScriptRequest: ScriptRequest{Project: v.ProjectID, ID: v.ID}, Agents: newHosts, Revision: v.Revision, scheduled: newHosts == nil, newHosts: newHosts != nil,
 	})
 	return err
 }

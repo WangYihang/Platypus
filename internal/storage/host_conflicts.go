@@ -92,6 +92,10 @@ func (r *HostRepo) ReplaceWithConflicting(ctx context.Context, req HostReplace) 
 		at, req.ByUser, nullIfEmpty(req.Reason), target.ID); err != nil {
 		return nil, err
 	}
+	// A machine that was installed again is not a new host (#649).
+	if err := notNewHosts(ctx, tx, `h.id = ?`, target.ID); err != nil {
+		return nil, err
+	}
 	revoked, err := revokeAgentCerts(ctx, tx, target.ProjectID, target.AgentID, req.ByUser, "host replaced by a newly enrolled agent", at)
 	if err != nil {
 		return nil, err

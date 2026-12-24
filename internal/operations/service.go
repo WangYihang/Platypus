@@ -594,6 +594,8 @@ type Service struct {
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
+	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]
+	NewHostRuns  *Op[NewHostRunsRequest, NewHostRuns]
 	GetScript    *Op[ScriptRequest, ScriptView]
 	ScriptHosts  *Op[ScriptHostsRequest, ScriptHosts]
 	CreateScript *Op[CreateScriptRequest, ScriptView]
@@ -698,6 +700,7 @@ func New(d Deps) *Service {
 	s.registerAlertChannels()
 	s.registerInspections()
 	s.registerScripts()
+	s.registerNewHostRuns()
 	s.registerPackageUpdates()
 
 	s.registerResumable()

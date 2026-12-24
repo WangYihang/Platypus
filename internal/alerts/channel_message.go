@@ -124,7 +124,7 @@ func (m message) text(limit int, clean func(string) string) string {
 // about no host the script.
 func alertPath(a *storage.Alert) string {
 	if a.HostID == "" {
-		return "/activity/scripts/" + url.PathEscape(a.Subject)
+		return "/activity/scripts/" + url.PathEscape(ScriptOf(a.Subject))
 	}
 	return "/alerts/list?host_id=" + url.QueryEscape(a.HostID)
 }

@@ -2252,6 +2252,15 @@ export class Operations {
     }
 
     /**
+     * List the scripts that ran on a new host
+     * The first one first, each with how it ended. A script with new_hosts runs once on
+     * each host that is approved after that was turned on. Needs hosts:exec.
+     */
+    newHostRuns(pid: string, hid: string): Promise<t.NewHostRuns> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/new_host_runs`);
+    }
+
+    /**
      * Give a personal access token a new secret
      * The answer has the token with its new secret, only this once. Its ID
      * and permissions stay, and its end without expires_in_days. The old secret works
@@ -2391,6 +2400,15 @@ export class Operations {
      */
     readHostLists(pid: string, body: t.ReadHostListsBody): Promise<t.HostListsRead> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/inventory/compare/read`, { body });
+    }
+
+    /**
+     * List the ready-made scripts
+     * They come with the server, each with its text and, in English and Chinese, what it
+     * does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+     */
+    readyScriptList(pid: string): Promise<t.ReadyScripts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ready_scripts`);
     }
 
     /**
@@ -2726,7 +2744,8 @@ export class Operations {
 
     /**
      * Create a script
-     * With a schedule it also runs by itself, with the right of who saved it last.
+     * With a schedule it also runs by itself, with the right of who saved it last. With
+     * new_hosts it runs once on each host that is approved from then on.
      * Needs hosts:exec.
      */
     scriptCreate(pid: string, body: t.ScriptFields): Promise<t.ScriptView> {

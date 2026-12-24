@@ -15,6 +15,12 @@ import { type T, useT } from "@/i18n";
 
 const secondary = "text-text-secondary";
 
+function startedBy(t: T, run: BulkTask): string {
+    if (run.scheduled) return t("scripts:runs.scheduled");
+    if (run.new_hosts) return t("scripts:runs.newHosts");
+    return run.created_by_name || t("common:deletedUser");
+}
+
 const runColumns = (t: T): ServerColumn<BulkTask>[] => [
     {
         id: "time",
@@ -28,9 +34,14 @@ const runColumns = (t: T): ServerColumn<BulkTask>[] => [
         header: t("scripts:column.by"),
         phone: "left",
         className: secondary,
-        cell: (run) => (run.scheduled ? t("scripts:runs.scheduled") : run.created_by_name || t("common:deletedUser")),
+        cell: (run) => startedBy(t, run),
     },
 ];
+
+function firstRun(t: T, script: Script): string {
+    if (script.next_run_at_ms) return t("scripts:runs.due", { time: at(script.next_run_at_ms) });
+    return script.new_hosts ? t("scripts:runs.nextHost") : t("scripts:runs.byHand");
+}
 
 /** Every run of a script that is still there, the latest first. */
 export default function ScriptRuns({ script }: { script: Script }) {
@@ -53,7 +64,7 @@ export default function ScriptRuns({ script }: { script: Script }) {
                     state="empty"
                     icon={<History />}
                     title={t("scripts:runs.none")}
-                    description={script.next_run_at_ms ? t("scripts:runs.due", { time: at(script.next_run_at_ms) }) : t("scripts:runs.byHand")}
+                    description={firstRun(t, script)}
                 />
             }
         />

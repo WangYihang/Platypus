@@ -3352,6 +3352,13 @@ func (c *Client) MoveAlertMuteEnd(ctx context.Context, pid string, id string, bo
 	return call[AlertMuteView](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes/" + url.PathEscape(id), body: body})
 }
 
+// NewHostRuns: List the scripts that ran on a new host
+// The first one first, each with how it ended. A script with new_hosts runs once on
+// each host that is approved after that was turned on. Needs hosts:exec.
+func (c *Client) NewHostRuns(ctx context.Context, pid string, hid string) (*NewHostRuns, error) {
+	return call[NewHostRuns](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/hosts/" + url.PathEscape(hid) + "/new_host_runs"})
+}
+
 // NewPATSecret: Give a personal access token a new secret
 // The answer has the token with its new secret, only this once. Its ID
 // and permissions stay, and its end without expires_in_days. The old secret works
@@ -3483,6 +3490,13 @@ func (c *Client) PutFileWatch(ctx context.Context, pid string, body *PutFileWatc
 // collection disabled by its policy keeps what was stored. Rate limited.
 func (c *Client) ReadHostLists(ctx context.Context, pid string, body *ReadHostListsBody) (*HostListsRead, error) {
 	return call[HostListsRead](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/compare/read", body: body})
+}
+
+// ReadyScriptList: List the ready-made scripts
+// They come with the server, each with its text and, in English and Chinese, what it
+// does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+func (c *Client) ReadyScriptList(ctx context.Context, pid string) (*ReadyScripts, error) {
+	return call[ReadyScripts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ready_scripts"})
 }
 
 // RefreshAuthEvents: Collect the host's login events now
@@ -3808,7 +3822,8 @@ func (c *Client) RunInspection(ctx context.Context, pid string, id string) (*Ins
 }
 
 // ScriptCreate: Create a script
-// With a schedule it also runs by itself, with the right of who saved it last.
+// With a schedule it also runs by itself, with the right of who saved it last. With
+// new_hosts it runs once on each host that is approved from then on.
 // Needs hosts:exec.
 func (c *Client) ScriptCreate(ctx context.Context, pid string, body *ScriptFields) (*ScriptView, error) {
 	return call[ScriptView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/scripts", body: body})

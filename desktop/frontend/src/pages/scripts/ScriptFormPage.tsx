@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import Card from "@/components/Card";
+import CheckboxLabel from "@/components/CheckboxLabel";
 import Field from "@/components/Field";
 import { ScopeFields } from "@/components/HostScope";
 import InlineError from "@/components/InlineError";
@@ -31,12 +32,14 @@ import { t, useT } from "@/i18n";
 
 type Draft = Omit<ScriptFields, "schedule"> & { schedule?: Schedule };
 
-const EMPTY: Draft = { name: "", text: "", interpreter: "bash", timeout_sec: DEFAULT_TIMEOUT_S, scope: {} };
+const EMPTY: Draft = { name: "", text: "", interpreter: "bash", timeout_sec: DEFAULT_TIMEOUT_S, scope: {}, new_hosts: false };
 
-const draftOf = ({ name, text = "", interpreter, timeout_sec, scope, schedule }: Script): Draft => ({ name, text, interpreter, timeout_sec, scope, schedule });
+const draftOf = ({ name, text = "", interpreter, timeout_sec, scope, schedule, new_hosts = false }: Script): Draft => ({
+    name, text, interpreter, timeout_sec, scope, schedule, new_hosts,
+});
 
 // ScriptFormPage edits a script, or adds one: empty, or a copy (?from=) that
-// runs only by hand until someone gives it a time.
+// runs only by hand until someone sets more.
 export default function ScriptFormPage() {
     const t = useT(); // the parts below follow it
     const project = useCurrentProject();
@@ -52,7 +55,7 @@ export default function ScriptFormPage() {
         );
     }
     if (scriptId) return <Form key={id} script={script} start={draftOf(script!)} />;
-    const copy = script && { ...draftOf(script), name: t("scripts:form.copyOf", { name: script.name }), schedule: undefined };
+    const copy = script && { ...draftOf(script), name: t("scripts:form.copyOf", { name: script.name }), schedule: undefined, new_hosts: false };
     return <Form key={id} start={copy ?? EMPTY} />;
 }
 
@@ -67,7 +70,7 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
     const [revision] = useState(script?.revision ?? 0);
     const [draft, setDraft] = useState(start);
     const set = (change: Partial<Draft>) => setDraft({ ...draft, ...change });
-    const { name, text, interpreter, timeout_sec, scope, schedule } = draft;
+    const { name, text, interpreter, timeout_sec, scope, schedule, new_hosts } = draft;
     const back = scriptHref(project.slug, script?.id);
     const save = useMutation({
         mutationFn: () => {
@@ -138,7 +141,16 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
                     </Card>
                     <Card header={t("scripts:column.schedule")}>
                         <ScheduleFields schedule={schedule} had={!!script?.schedule} onChange={(s) => set({ schedule: s })} />
-                        {schedule && <p className="mt-3 text-xs text-text-muted">{t("scripts:form.schedule")}</p>}
+                        <div className="mt-4">
+                            <CheckboxLabel checked={new_hosts} onChange={(on) => set({ new_hosts: on })}>
+                                {t("scripts:form.newHosts")}
+                            </CheckboxLabel>
+                        </div>
+                        <div className="mt-3 grid gap-2 text-xs text-text-muted empty:hidden">
+                            {new_hosts && <p>{t("scripts:form.newHostsHint")}</p>}
+                            {schedule && <p>{t("scripts:form.offline")}</p>}
+                            {(new_hosts || schedule) && <p>{t("scripts:form.right")}</p>}
+                        </div>
                     </Card>
                     <Alert>{t("scripts:form.yours")}</Alert>
                     <InlineError error={script && statusOf(save.error) === 409 ? new Error(t("scripts:form.outdated")) : save.error} />

@@ -1771,6 +1771,8 @@ export interface BulkTaskView {
     id: string;
     kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install";
     max_concurrency: number;
+    /** NewHosts: it runs the script on hosts because they are new. */
+    new_hosts?: boolean;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
@@ -3837,6 +3839,11 @@ export interface HostsByTagResult {
     host_ids: string[];
 }
 
+export interface InBothLanguages {
+    en: string;
+    zh: string;
+}
+
 export interface IncompatibleJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -4997,6 +5004,26 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewHostRunView {
+    code?: string;
+    finished_at_ms?: number;
+    script_id: string;
+    script_name: string;
+    seq: number;
+    started_at_ms: number;
+    state: "queued" | "running" | "succeeded" | "failed" | "offline" | "cancelled" | "unknown";
+    /** SucceededLater: a later run of the script did succeed there. */
+    succeeded_later?: boolean;
+    /** TaskID and Seq name its result: the host Seq of that bulk task. */
+    task_id: string;
+    /** Waiting: nothing was sent to the host, and it is tried again. */
+    waiting?: boolean;
+}
+
+export interface NewHostRuns {
+    runs: NewHostRunView[];
+}
+
 export interface NewSecondFactor {
     secret: string;
     /** URI is what the QR code holds. */
@@ -5772,6 +5799,22 @@ export interface ReadHostListsBody {
     section: string;
 }
 
+export interface ReadyScript {
+    /** About says what it does and what it changes on the host. */
+    about: InBothLanguages;
+    id: string;
+    name: InBothLanguages;
+    /** Settings: it does nothing useful before its first lines are filled in. */
+    settings?: boolean;
+    /** Systems are those it was tried on. */
+    systems: string[];
+    text: string;
+}
+
+export interface ReadyScripts {
+    scripts: ReadyScript[];
+}
+
 export interface ReauditRequest {
     auditor_ids?: string[];
     categories?: string[];
@@ -6536,6 +6579,11 @@ export interface ScriptChange {
     interpreter?: "sh" | "bash" | "python3" | "powershell";
     name?: string;
     /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
+    /**
      * Revision is that of the script the change was made on. When it is not
      * the present one, nothing is changed.
      */
@@ -6556,6 +6604,11 @@ export interface ScriptFields {
      */
     interpreter?: "sh" | "bash" | "python3" | "powershell";
     name?: string;
+    /**
+     * NewHosts runs it once on each host in scope that is approved after it was
+     * turned on, when the host is online.
+     */
+    new_hosts?: boolean;
     /** Schedule is {} to run it only by hand. */
     schedule?: Schedule;
     scope?: AlertScope;
@@ -6587,6 +6640,11 @@ export interface ScriptView {
     /** LastRun is absent before the first. */
     last_run?: BulkTaskView;
     name: string;
+    /**
+     * NewHosts: it also runs once on each host that is approved from now on,
+     * with the same right.
+     */
+    new_hosts?: boolean;
     next_run_at_ms?: number;
     project_id: string;
     /** Revision goes up with every save; a change names the one it is made on. */
@@ -6605,7 +6663,7 @@ export interface ScriptView {
     skipped?: "overlap" | "late" | "no_hosts" | "error";
     skipped_at_ms?: number;
     /**
-     * StoppedAtMs is when the schedule turned itself off, because who saved
+     * StoppedAtMs is when it stopped to run by itself, because who saved
      * the script last may no longer run commands. Saving it starts it again.
      */
     stopped_at_ms?: number;

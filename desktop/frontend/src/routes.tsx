@@ -42,7 +42,7 @@ const HostsView = page(() => import("./pages/fleet/HostsView"), "enrollment", "h
 const MapPanel = page(() => import("./pages/fleet/MapPanel"), "hosts", "topology");
 const TopologyPanel = page(() => import("./pages/fleet/TopologyPanel"), "hosts", "topology");
 const ArchivedHostsPage = page(() => import("./pages/fleet/ArchivedHostsPage"), "hosts");
-const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "security", "system");
+const HostViewRoute = page(() => import("./routes/HostViewRoute"), "activities", "alerts", "collected", "files", "findings", "host", "hosts", "inventory", "logs", "plugins", "problems", "scripts", "security", "system", "tasks");
 const AlertsShell = page(() => import("./pages/alerts/AlertsShell"), "alerts");
 const AlertsPage = page(() => import("./pages/alerts/AlertsPage"), "alerts", "collected", "findings", "host", "inventory", "system");
 const AlertRulesPage = page(() => import("./pages/alerts/AlertRulesPage"), "alerts", "findings", "inventory");
@@ -55,6 +55,7 @@ const RecordingsPage = page(() => import("./pages/RecordingsPage"), "recordings"
 const TasksPage = page(() => import("./pages/tasks/TasksPage"), "plugins", "tasks");
 const TaskPage = page(() => import("./pages/tasks/TaskPage"), "hosts", "plugins", "tasks");
 const ScriptsPage = page(() => import("./pages/scripts/ScriptsPage"), "plugins", "scripts", "tasks");
+const ReadyScriptsPage = page(() => import("./pages/scripts/ReadyScriptsPage"), "scripts");
 const ScriptPage = page(() => import("./pages/scripts/ScriptPage"), "hosts", "plugins", "scripts", "tasks");
 const ScriptFormPage = page(() => import("./pages/scripts/ScriptFormPage"), "scripts");
 const TransfersPage = page(() => import("./pages/TransfersPage"));
@@ -235,6 +236,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "tasks", ...TasksPage },
                                     { path: "tasks/:taskId", ...TaskPage },
                                     { path: "scripts", ...ScriptsPage },
+                                    { path: "scripts/ready", ...ReadyScriptsPage },
                                     { path: "scripts/new", ...ScriptFormPage },
                                     { path: "scripts/:scriptId", ...ScriptPage },
                                     { path: "scripts/:scriptId/edit", ...ScriptFormPage },

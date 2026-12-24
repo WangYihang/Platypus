@@ -43,8 +43,10 @@ type Script struct {
 	Scope       AlertScope
 	Schedule    Schedule
 	NextRunAt   int64
-	// StoppedAt is when the schedule turned itself off, because UpdatedBy may
-	// no longer run commands.
+	// NewHosts: it runs once on each host that comes from now on.
+	NewHosts bool
+	// StoppedAt is when it stopped to run by itself, because UpdatedBy may no
+	// longer run commands.
 	StoppedAt int64
 	// Skipped is why the run due at SkippedAt was left out.
 	Skipped   string
@@ -65,13 +67,13 @@ type ScriptsRepo struct{ db *sql.DB }
 
 func (db *DB) Scripts() *ScriptsRepo { return &ScriptsRepo{db: db.DB} }
 
-const scriptCols = `id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at, stopped_at, skipped, skipped_at,
+const scriptCols = `id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at, new_hosts, stopped_at, skipped, skipped_at,
 	revision, created_by, created_at, updated_by, token_id, updated_at`
 
 func scanScript(s rowScanner) (*Script, error) {
 	v := &Script{}
 	var body, scope, schedule string
-	if err := s.Scan(&v.ID, &v.ProjectID, &v.Name, &body, &v.Interpreter, &v.TimeoutSec, &scope, &schedule, &v.NextRunAt, &v.StoppedAt, &v.Skipped, &v.SkippedAt,
+	if err := s.Scan(&v.ID, &v.ProjectID, &v.Name, &body, &v.Interpreter, &v.TimeoutSec, &scope, &schedule, &v.NextRunAt, &v.NewHosts, &v.StoppedAt, &v.Skipped, &v.SkippedAt,
 		&v.Revision, &v.CreatedBy, &v.CreatedAt, &v.UpdatedBy, &v.TokenID, &v.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -111,12 +113,34 @@ func (r *ScriptsRepo) Create(ctx context.Context, s *Script, limit int, now time
 		return err
 	}
 	s.ID, s.Revision, s.CreatedBy, s.CreatedAt, s.UpdatedAt = id.String(), 1, s.UpdatedBy, now.UnixMilli(), now.UnixMilli()
-	res, err := checkedExec(ctx, r.db, `INSERT INTO scripts (id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at,
+	return r.saveTx(ctx, func(tx *sql.Tx) error {
+		res, err := tx.ExecContext(ctx, `INSERT INTO scripts (id, project_id, name, body, interpreter, timeout_sec, scope, schedule, next_run_at, new_hosts,
 			created_by, created_at, updated_by, token_id, updated_at)
-		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects WHERE id = ? AND (SELECT COUNT(*) FROM scripts WHERE project_id = ?) < ?`,
-		s.ID, s.Name, body, s.Interpreter, s.TimeoutSec, scope, schedule, s.NextRunAt,
-		s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.TokenID, s.UpdatedAt, s.ProjectID, s.ProjectID, limit)
-	return changedOne(res, err, "create", ErrTooManyScripts)
+		SELECT ?, id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM projects WHERE id = ? AND (SELECT COUNT(*) FROM scripts WHERE project_id = ?) < ?`,
+			s.ID, s.Name, body, s.Interpreter, s.TimeoutSec, scope, schedule, s.NextRunAt, boolInt(s.NewHosts),
+			s.CreatedBy, s.CreatedAt, s.UpdatedBy, s.TokenID, s.UpdatedAt, s.ProjectID, s.ProjectID, limit)
+		if err := changedOne(res, err, "create", ErrTooManyScripts); err != nil {
+			return err
+		}
+		return notNewHosts(ctx, tx, presentHosts, s.ID)
+	})
+}
+
+// presentHosts, for notNewHosts, are the hosts that are there when script ?
+// begins to run on new ones.
+const presentHosts = `s.id = ? AND h.approval_status = 'approved'`
+
+// saveTx stores what somebody saved.
+func (r *ScriptsRepo) saveTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return fmt.Errorf("scripts: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := fn(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Update stores s over revision s.Revision, and is ErrScriptChanged when that
@@ -129,12 +153,23 @@ func (r *ScriptsRepo) Update(ctx context.Context, s *Script, now time.Time) erro
 		return err
 	}
 	s.UpdatedAt = now.UnixMilli()
-	res, err := checkedExec(ctx, r.db, `UPDATE scripts SET name = ?, body = ?, interpreter = ?, timeout_sec = ?, scope = ?,
+	err = r.saveTx(ctx, func(tx *sql.Tx) error {
+		// The hosts that came while it did not run on new ones are not new.
+		var had bool
+		if err := tx.QueryRowContext(ctx, `SELECT new_hosts FROM scripts WHERE id = ?`, s.ID).Scan(&had); err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("scripts: update: %w", err)
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE scripts SET name = ?, body = ?, interpreter = ?, timeout_sec = ?, scope = ?,
 			next_run_at = CASE WHEN schedule = ? AND stopped_at = 0 THEN next_run_at ELSE CAST(? AS BIGINT) END,
-			schedule = ?, stopped_at = 0, skipped = '', skipped_at = 0, revision = revision + 1, updated_by = ?, token_id = ?, updated_at = ?
+			schedule = ?, new_hosts = ?, stopped_at = 0, skipped = '', skipped_at = 0, revision = revision + 1, updated_by = ?, token_id = ?, updated_at = ?
 		WHERE id = ? AND revision = ?`,
-		s.Name, body, s.Interpreter, s.TimeoutSec, scope, schedule, s.NextRunAt, schedule, s.UpdatedBy, s.TokenID, s.UpdatedAt, s.ID, s.Revision)
-	if err := changedOne(res, err, "update", ErrScriptChanged); err != nil {
+			s.Name, body, s.Interpreter, s.TimeoutSec, scope, schedule, s.NextRunAt, schedule, boolInt(s.NewHosts), s.UpdatedBy, s.TokenID, s.UpdatedAt, s.ID, s.Revision)
+		if err := changedOne(res, err, "update", ErrScriptChanged); err != nil || had {
+			return err
+		}
+		return notNewHosts(ctx, tx, presentHosts, s.ID)
+	})
+	if err != nil {
 		return err
 	}
 	s.Revision++
@@ -202,7 +237,7 @@ func (r *ScriptsRepo) Skip(ctx context.Context, s *Script, why string, at int64)
 	return notFoundIsNil(r.onSchedule(ctx, s, `skipped = ?, skipped_at = ?`, []any{why, at}, ``))
 }
 
-// Stop turns the schedule of s off until somebody saves the script.
+// Stop ends that s runs by itself until somebody saves the script.
 func (r *ScriptsRepo) Stop(ctx context.Context, s *Script, now time.Time) error {
 	return notFoundIsNil(r.onSchedule(ctx, s, `next_run_at = 0, stopped_at = ?`, []any{now.UnixMilli()}, ``))
 }

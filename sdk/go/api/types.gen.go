@@ -1610,7 +1610,9 @@ type BulkTaskView struct {
 	// One of: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install
 	Kind           string `json:"kind"`
 	MaxConcurrency int64  `json:"max_concurrency"`
-	ProjectID      string `json:"project_id"`
+	// NewHosts: it runs the script on hosts because they are new.
+	NewHosts  bool   `json:"new_hosts,omitzero"`
+	ProjectID string `json:"project_id"`
 	// Request is what was asked for, on a single task only. For a
 	// command: command, args, cwd, timeout_ms, interpreter (of a script,
 	// whose text is the command) and env_names (the names
@@ -3661,6 +3663,11 @@ type HostsByTagResult struct {
 	HostIDs []string `json:"host_ids"`
 }
 
+type InBothLanguages struct {
+	En string `json:"en"`
+	Zh string `json:"zh"`
+}
+
 type IncompatibleJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -4743,6 +4750,27 @@ type NetworksecuritySetting struct {
 	Value string `json:"value"`
 }
 
+type NewHostRunView struct {
+	Code         string `json:"code,omitzero"`
+	FinishedAtMs int64  `json:"finished_at_ms,omitzero"`
+	ScriptID     string `json:"script_id"`
+	ScriptName   string `json:"script_name"`
+	Seq          int64  `json:"seq"`
+	StartedAtMs  int64  `json:"started_at_ms"`
+	// One of: queued, running, succeeded, failed, offline, cancelled, unknown
+	State string `json:"state"`
+	// SucceededLater: a later run of the script did succeed there.
+	SucceededLater bool `json:"succeeded_later,omitzero"`
+	// TaskID and Seq name its result: the host Seq of that bulk task.
+	TaskID string `json:"task_id"`
+	// Waiting: nothing was sent to the host, and it is tried again.
+	Waiting bool `json:"waiting,omitzero"`
+}
+
+type NewHostRuns struct {
+	Runs []NewHostRunView `json:"runs"`
+}
+
 type NewSecondFactor struct {
 	Secret string `json:"secret"`
 	// URI is what the QR code holds.
@@ -5482,6 +5510,22 @@ type ReadHostListsBody struct {
 	HostIDs []string `json:"host_ids"`
 	// Section is packages, services or listeners.
 	Section string `json:"section"`
+}
+
+type ReadyScript struct {
+	// About says what it does and what it changes on the host.
+	About InBothLanguages `json:"about"`
+	ID    string          `json:"id"`
+	Name  InBothLanguages `json:"name"`
+	// Settings: it does nothing useful before its first lines are filled in.
+	Settings bool `json:"settings,omitzero"`
+	// Systems are those it was tried on.
+	Systems []string `json:"systems"`
+	Text    string   `json:"text"`
+}
+
+type ReadyScripts struct {
+	Scripts []ReadyScript `json:"scripts"`
 }
 
 type ReauditRequest struct {
@@ -6230,6 +6274,9 @@ type ScriptChange struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter *string `json:"interpreter,omitzero"`
 	Name        *string `json:"name,omitzero"`
+	// NewHosts runs it once on each host in scope that is approved after it was
+	// turned on, when the host is online.
+	NewHosts *bool `json:"new_hosts,omitzero"`
 	// Revision is that of the script the change was made on. When it is not
 	// the present one, nothing is changed.
 	Revision int64 `json:"revision"`
@@ -6248,6 +6295,9 @@ type ScriptFields struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter *string `json:"interpreter,omitzero"`
 	Name        *string `json:"name,omitzero"`
+	// NewHosts runs it once on each host in scope that is approved after it was
+	// turned on, when the host is online.
+	NewHosts *bool `json:"new_hosts,omitzero"`
 	// Schedule is {} to run it only by hand.
 	Schedule *Schedule   `json:"schedule,omitzero"`
 	Scope    *AlertScope `json:"scope,omitzero"`
@@ -6276,10 +6326,13 @@ type ScriptView struct {
 	// One of: sh, bash, python3, powershell
 	Interpreter string `json:"interpreter"`
 	// LastRun is absent before the first.
-	LastRun     *BulkTaskView `json:"last_run,omitzero"`
-	Name        string        `json:"name"`
-	NextRunAtMs int64         `json:"next_run_at_ms,omitzero"`
-	ProjectID   string        `json:"project_id"`
+	LastRun *BulkTaskView `json:"last_run,omitzero"`
+	Name    string        `json:"name"`
+	// NewHosts: it also runs once on each host that is approved from now on,
+	// with the same right.
+	NewHosts    bool   `json:"new_hosts,omitzero"`
+	NextRunAtMs int64  `json:"next_run_at_ms,omitzero"`
+	ProjectID   string `json:"project_id"`
 	// Revision goes up with every save; a change names the one it is made on.
 	Revision int64 `json:"revision"`
 	// Schedule is absent when it runs only by hand. It runs with the right of
@@ -6292,7 +6345,7 @@ type ScriptView struct {
 	// One of: overlap, late, no_hosts, error
 	Skipped     string `json:"skipped,omitzero"`
 	SkippedAtMs int64  `json:"skipped_at_ms,omitzero"`
-	// StoppedAtMs is when the schedule turned itself off, because who saved
+	// StoppedAtMs is when it stopped to run by itself, because who saved
 	// the script last may no longer run commands. Saving it starts it again.
 	StoppedAtMs int64 `json:"stopped_at_ms,omitzero"`
 	// Text is on a single script only.

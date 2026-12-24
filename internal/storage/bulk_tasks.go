@@ -39,6 +39,13 @@ const activeBulkStates = `'queued', 'running'`
 // another task of an exclusive kind.
 const BulkCodeBusy = "busy"
 
+const (
+	// BulkCodeNotSent: it failed before anything was sent.
+	BulkCodeNotSent = "not_sent"
+	// BulkCodeCancelled: a person cancelled it.
+	BulkCodeCancelled = "cancelled"
+)
+
 var (
 	// ErrBulkTaskSealed: a stored request cannot be opened with the
 	// server's key-encryption key.
@@ -74,6 +81,8 @@ type BulkTask struct {
 	// ScriptID is the script it runs, Scheduled whether its schedule began it.
 	ScriptID  string
 	Scheduled bool
+	// NewHosts: it runs the script on hosts because they are new.
+	NewHosts bool
 	// RetryOf is the task this one repeats for some of its hosts.
 	RetryOf   string
 	CreatedBy string
@@ -129,7 +138,8 @@ func (db *DB) BulkTasks() *BulkTasksRepo { return &BulkTasksRepo{db: db.DB} }
 // Create stores t with its hosts in that order: queued, or as State says for
 // one that will not run. It sets t.FinishedAt if none is left to run. secrets
 // is what the task needs and must never show; it is dropped at the end. A
-// retry while another of the same task runs is ErrBulkTaskRetrying.
+// retry while another of the same task runs is ErrBulkTaskRetrying, a run on new
+// hosts of which one is not ErrHostNotNew.
 func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string, hosts []*BulkTaskHost) error {
 	sealed := [3]string{t.Title, t.Request, secrets}
 	for i, text := range sealed {
@@ -151,10 +161,10 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO bulk_tasks
 			(id, project_id, kind, title, request, secrets, build_key, selector, max_concurrency, retry_of, created_by, token_id, created_at,
-				script_id, scheduled, stop_after)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				script_id, scheduled, stop_after, new_hosts)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			t.ID, t.ProjectID, t.Kind, sealed[0], sealed[1], sealed[2], t.BuildKey, plainText(t.Selector), t.MaxConcurrency,
-			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter); err != nil {
+			t.RetryOf, t.CreatedBy, t.TokenID, t.CreatedAt, t.ScriptID, boolInt(t.Scheduled), t.StopAfter, boolInt(t.NewHosts)); err != nil {
 			return err
 		}
 		if err := insertBulkHosts(ctx, tx, t, hosts); err != nil {
@@ -198,7 +208,10 @@ func insertBulkHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*Bulk
 		rows[i] = []any{t.ID, i, h.HostID, h.AgentID, plainText(h.Hostname), h.State, h.Code, plainText(h.Error), ended}
 	}
 	_, err := insertRows(ctx, tx, "bulk_task_hosts", "task_id, seq, host_id, agent_id, hostname, state, code, error, finished_at", "", rows)
-	return err
+	if err != nil {
+		return err
+	}
+	return takeNewHosts(ctx, tx, t, hosts)
 }
 
 // skipBusyHosts fails the hosts whose agent has unfinished work in
@@ -232,7 +245,7 @@ func skipBusyHosts(ctx context.Context, tx *sql.Tx, t *BulkTask, hosts []*BulkTa
 }
 
 const bulkTaskCols = `id, project_id, kind, title, build_key, selector, max_concurrency, retry_of, created_by, token_id,
-	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after`
+	created_at, COALESCE(cancelled_at, 0), cancelled_by, COALESCE(finished_at, 0), script_id, scheduled, stop_after, new_hosts`
 
 // scanBulkTask reads bulkTaskCols, then extra.
 func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
@@ -241,7 +254,7 @@ func scanBulkTask(s rowScanner, extra ...any) (*BulkTask, error) {
 	if err := s.Scan(append([]any{
 		&t.ID, &t.ProjectID, &t.Kind, &title, &t.BuildKey, &t.Selector, &t.MaxConcurrency, &t.RetryOf,
 		&t.CreatedBy, &t.TokenID, &t.CreatedAt, &t.CancelledAt, &t.CancelledBy, &t.FinishedAt,
-		&t.ScriptID, &t.Scheduled, &t.StopAfter,
+		&t.ScriptID, &t.Scheduled, &t.StopAfter, &t.NewHosts,
 	}, extra...)...); err != nil {
 		return nil, err
 	}
@@ -602,6 +615,9 @@ func (r *BulkTasksRepo) Settle(ctx context.Context, h *BulkTaskHost, now time.Ti
 		if err := stopBulkTask(ctx, tx, h.TaskID, now); err != nil {
 			return err
 		}
+		if err := keepUnsentNew(ctx, tx, h.TaskID, now); err != nil {
+			return err
+		}
 		finished, err = finishBulkTask(ctx, tx, h.TaskID, now)
 		return err
 	})
@@ -624,6 +640,9 @@ func (r *BulkTasksRepo) CloseQueued(ctx context.Context, taskID, state, code, re
 				WHERE id = ? AND cancelled_at IS NULL`, now.UnixMilli(), by, taskID); err != nil {
 				return err
 			}
+		}
+		if err := keepUnsentNew(ctx, tx, taskID, now); err != nil {
+			return err
 		}
 		finished, err = finishBulkTask(ctx, tx, taskID, now)
 		return err
