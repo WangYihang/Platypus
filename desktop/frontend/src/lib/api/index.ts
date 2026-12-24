@@ -9,6 +9,7 @@ export * from "./host_annotations";
 export * from "./config_audit";
 export * from "./resumable_jobs";
 export * from "./users";
+export * from "./secondFactor";
 export * from "./settings";
 export * from "./server";
 export * from "./enrollment";

@@ -14,6 +14,7 @@ import PageShell from "@/components/PageShell";
 import RoleHelpIcon from "@/components/RoleHelpIcon";
 import RoleSelect from "@/components/RoleSelect";
 import StateView from "@/components/StateView";
+import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Form, FormRow } from "@/components/ui/form";
@@ -23,8 +24,10 @@ import {
     type UserRow,
     deleteUser,
     listUsers,
+    removeSecondFactorOf,
     updateUser,
 } from "@/lib/api";
+import { getSessionUser } from "@/lib/auth";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 import { useGlobalRoles } from "@/lib/useRoles";
@@ -34,7 +37,7 @@ import NewUserDialog from "./users/NewUserDialog";
 import UserProjectsDialog from "./users/UserProjectsDialog";
 import { type T, t, translated, useT } from "@/i18n";
 
-const FILTERS = ["role"] as const;
+const FILTERS = ["role", "second_factor"] as const;
 const BY_NAME = { id: "username", desc: false };
 
 const resetPasswordSchema = z.object({
@@ -53,6 +56,7 @@ export default function AdminUsers() {
     const [projectsOf, setProjectsOf] = useState<string | null>(null);
     const [pwOpen, setPwOpen] = useState<string | null>(null);
     const [pendingDelete, setPendingDelete] = useState<UserRow | null>(null);
+    const [lostPhone, setLostPhone] = useState<UserRow | null>(null);
 
     const pwForm = useForm<ResetPasswordValues>({
         resolver: zodResolver(resetPasswordSchema),
@@ -73,13 +77,20 @@ export default function AdminUsers() {
         return queryClient.invalidateQueries({ queryKey: qk.adminUsers() });
     }
 
-    const columns = useMemo(() => userColumns(t, roles, setProjectsOf, setPwOpen, setPendingDelete), [t, roles]);
+    const columns = useMemo(() => userColumns(t, roles, { editProjects: setProjectsOf, resetPassword: setPwOpen, removeFactor: setLostPhone, remove: setPendingDelete }), [t, roles]);
     const state = useTableState(FILTERS, BY_NAME);
 
     async function confirmDelete() {
         if (!pendingDelete) return;
         await deleteUser(pendingDelete.id);
         toast.success(t("admin:users.delete.done", { user: pendingDelete.username }));
+        void invalidateUsers();
+    }
+
+    async function confirmRemoveFactor() {
+        if (!lostPhone) return;
+        await removeSecondFactorOf(lostPhone.id);
+        toast.success(t("admin:users.secondFactor.removed", { user: lostPhone.username }));
         void invalidateUsers();
     }
 
@@ -169,16 +180,33 @@ export default function AdminUsers() {
                 destructive
                 onConfirm={confirmDelete}
             />
+
+            <ConfirmDialog
+                open={lostPhone !== null}
+                onOpenChange={(o) => !o && setLostPhone(null)}
+                title={t("admin:users.secondFactor.title", { user: lostPhone?.username ?? "" })}
+                description={t("admin:users.secondFactor.description", { user: lostPhone?.username ?? "" })}
+                confirmLabel={t("common:actions.remove")}
+                destructive
+                onConfirm={confirmRemoveFactor}
+            >
+                <Alert tone="warning">{t("admin:users.secondFactor.whoAsks", { user: lostPhone?.username ?? "" })}</Alert>
+            </ConfirmDialog>
         </>
     );
+}
+
+interface Actions {
+    editProjects: (userID: string) => void;
+    resetPassword: (userID: string) => void;
+    removeFactor: (user: UserRow) => void;
+    remove: (user: UserRow) => void;
 }
 
 const userColumns = (
     t: T,
     roles: readonly RoleChoice[] | undefined,
-    editProjects: (userID: string) => void,
-    resetPassword: (userID: string) => void,
-    remove: (user: UserRow) => void,
+    { editProjects, resetPassword, removeFactor, remove }: Actions,
 ): CompleteColumn<UserRow>[] => [
     field("username", t("common:labels.username"), { primary: true }),
     { ...field("role", t("admin:users.globalRole"), { phone: "beside", cell: (u) => <UserRole user={u} roles={roles} /> }), filter: { values: (u) => [u.role], label: (role) => translated("common:roles", role, role) } },
@@ -200,12 +228,32 @@ const userColumns = (
         ),
     },
     {
+        ...field("second_factor", t("common:secondFactor.name"), {
+            phone: "beside",
+            filter: true,
+            text: (u) => (u.second_factor ? "on" : "off"),
+            label: (v) => t(v === "on" ? "common:secondFactor.on" : "common:secondFactor.off"),
+        }),
+        cell: (u) =>
+            u.second_factor ? (
+                <Badge tone="success">{t("common:secondFactor.on")}</Badge>
+            ) : (
+                t("common:secondFactor.off")
+            ),
+    },
+    {
         id: "actions",
         header: t("common:column.actions"),
         actions: true,
         phone: "below",
         cell: (u) => (
             <div className="flex justify-end gap-1 max-md:justify-start">
+                {/* One's own takes a code, on the account page. */}
+                {u.second_factor && u.id !== getSessionUser()?.id && (
+                    <Button variant="ghost" size="sm" onClick={() => removeFactor(u)}>
+                        {t("admin:users.secondFactor.do")}
+                    </Button>
+                )}
                 <Button variant="ghost" size="sm" onClick={() => resetPassword(u.id)}>
                     {t("admin:users.reset.title")}
                 </Button>

@@ -56,6 +56,28 @@ describe("<Login> refused", () => {
         expect(toastError).not.toHaveBeenCalled();
     });
 
+    it("asks for the code after the password, and sends all three", async () => {
+        const refuse = (reason: string) =>
+            vi.stubGlobal("fetch", vi.fn(async () => new Response(
+                JSON.stringify({ error: "x", code: "second_factor_required", reason, methods: ["totp"], server_time: "2026-12-24T14:03:20Z" }),
+                { status: 401 },
+            )));
+        refuse("missing");
+        await submit();
+        const user = userEvent.setup();
+        const code = await screen.findByLabelText("Code");
+        expect(screen.queryByLabelText("Password")).toBeNull();
+        expect(screen.queryByRole("alert")).toBeNull();
+        refuse("wrong");
+        await user.type(code, "492 039{Enter}");
+        expect(await screen.findByText(/^Wrong code/)).toBeInTheDocument();
+        expect(code).toHaveValue("");
+        const [, init] = vi.mocked(fetch).mock.calls[0]!;
+        expect(JSON.parse(init!.body as string)).toEqual({ username: "admin", password: "nope", code: "492 039" });
+        await user.click(screen.getByRole("button", { name: "Back" }));
+        expect(screen.getByLabelText("Username")).toHaveValue("admin");
+    });
+
     it("still reports other failures as they are", async () => {
         answer(429, "too many login attempts");
         await submit();

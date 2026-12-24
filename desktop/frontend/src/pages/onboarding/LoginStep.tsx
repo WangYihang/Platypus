@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { ConfirmedBanner,  StepHeading } from "./common";
+import { type SignInCode, SignInCodeField } from "@/components/CodeField";
 import Field from "@/components/Field";
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
     busy: boolean;
     /** The last attempt was refused for its username or password. */
     wrongLogin: boolean;
+    code: SignInCode;
     onUsername: (v: string) => void;
     onPassword: (v: string) => void;
     onBack: () => void;
@@ -26,6 +28,7 @@ export default function LoginStep({
     password,
     busy,
     wrongLogin,
+    code,
     onUsername,
     onPassword,
     onBack,
@@ -36,30 +39,36 @@ export default function LoginStep({
         <div style={{ display: "flex", flexDirection: "column", gap: space[4] }}>
             <ConfirmedBanner url={url} hint={t("onboarding:login.title")} />
             <StepHeading title={t("onboarding:login.title")} subtitle={t("onboarding:login.subtitle")} />
-            <Field label={t("common:labels.username")}>
-                <Input
-                    autoFocus
-                    value={username}
-                    onChange={(e) => onUsername(e.target.value)}
-                    data-testid="onboarding-username"
-                />
-            </Field>
-            <Field label={t("common:labels.password")} error={wrongLogin && t("common:errors.wrongCredentials")}>
-                <Input
-                    type="password"
-                    value={password}
-                    onChange={(e) => onPassword(e.target.value)}
-                    data-testid="onboarding-password"
-                    aria-invalid={wrongLogin}
-                />
-            </Field>
+            {code.needed ? (
+                <SignInCodeField step={code} />
+            ) : (
+                <>
+                    <Field label={t("common:labels.username")}>
+                        <Input
+                            autoFocus
+                            value={username}
+                            onChange={(e) => onUsername(e.target.value)}
+                            data-testid="onboarding-username"
+                        />
+                    </Field>
+                    <Field label={t("common:labels.password")} error={wrongLogin && t("common:errors.wrongCredentials")}>
+                        <Input
+                            type="password"
+                            value={password}
+                            onChange={(e) => onPassword(e.target.value)}
+                            data-testid="onboarding-password"
+                            aria-invalid={wrongLogin}
+                        />
+                    </Field>
+                </>
+            )}
             <div style={{ display: "flex", gap: space[2] }}>
-                <Button variant="outline" onClick={onBack}>
+                <Button variant="outline" onClick={code.needed ? code.reset : onBack}>
                     {t("common:actions.back")}
                 </Button>
                 <Button
                     onClick={onSubmit}
-                    disabled={!username || !password} loading={busy}
+                    disabled={!username || !password || !code.ready} loading={busy}
                     style={{ marginLeft: "auto" }}
                     data-testid="onboarding-login"
                 >

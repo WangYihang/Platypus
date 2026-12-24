@@ -214,10 +214,12 @@ export const qk = {
     globalRoles: (userId: string | undefined) => ["globalRoles", userId] as const,
     adminRoles: () => ["adminRoles"] as const,
     adminPermissions: () => ["adminPermissions"] as const,
+    secondFactorCoverage: () => ["secondFactorCoverage"] as const,
     adminSettings: () => ["adminSettings"] as const,
     topology: (projectId: string) => ["topology", projectId] as const,
     topologyTraffic: (projectId: string) => ["topology-traffic", projectId] as const,
 
     // --- Account (current user) ----------------------------------
+    secondFactor: () => ["secondFactor"] as const,
     accountTokens: () => ["accountTokens"] as const,
 } as const;

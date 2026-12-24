@@ -80,6 +80,13 @@
             "title": "Delete user {{user}}?",
             "description": "Their refresh tokens are revoked and they can no longer log in."
         },
+        "secondFactor": {
+            "do": "Remove second factor",
+            "title": "Remove the second factor of {{user}}?",
+            "description": "{{user}} then signs in with the password alone and can set up a new phone. Their sessions end now; their tokens stay.",
+            "whoAsks": "First make sure that it is really {{user}} who asks, for example by calling them.",
+            "removed": "Removed the second factor of {{user}}"
+        },
         "reset": {
             "done": "Password updated; existing sessions revoked",
             "title": "Reset password",
@@ -198,10 +205,22 @@
             "tunnels": "Port forwarding"
         },
         "what": "settings",
+        "option": {
+            "nobody": "Nobody",
+            "administrators": "Administrators",
+            "everybody": "Everybody"
+        },
+        "secondFactor": {
+            "yoursFirst": "Set up <account>your own second factor</account> first.",
+            "without_one": "{{count}} of {{users}} users has none. Once you save, they can only set one up, and their terminals and tunnels end within 15 seconds. Tokens are not affected.",
+            "without_other": "{{count}} of {{users}} users have none. Once you save, they can only set one up, and their terminals and tunnels end within 15 seconds. Tokens are not affected.",
+            "allHave": "Everybody this asks has one already."
+        },
         "label": {
             "auth.access_token_ttl": "Access token TTL",
             "auth.refresh_token_ttl": "Refresh token TTL",
             "auth.pat_default_ttl": "PAT default TTL",
+            "auth.require_second_factor": "Require a second factor",
             "distributor.channel": "Default release channel",
             "distributor.presigned_ttl": "Presigned URL TTL",
             "audit.retention_days": "Retention (days)",
@@ -245,6 +264,7 @@
             "auth.access_token_ttl": "Lifetime of an issued access JWT, in seconds.",
             "auth.refresh_token_ttl": "Lifetime of an issued refresh JWT, in seconds.",
             "auth.pat_default_ttl": "Default lifetime of a minted PAT when the admin doesn't specify one, in seconds.",
+            "auth.require_second_factor": "Who must have a second factor. Somebody without one can only set one up after signing in. It applies at once. Administrators are those with the role admin or another global role with an admin: permission.",
             "distributor.channel": "Channel shipped in agent install scripts (e.g. stable, beta, dev).",
             "distributor.presigned_ttl": "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
             "audit.retention_days": "Delete audit entries older than this many days. 0 = keep forever.",
