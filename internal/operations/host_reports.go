@@ -69,12 +69,10 @@ type HostReportsPage struct {
 // StoredHostReportRequest names a stored report.
 type StoredHostReportRequest struct {
 	HostTarget
-	ID string `json:"report_id" jsonschema:"Id of the report, from list_host_reports."`
-	// Language is for who draws the report; it is stored in English.
-	Language string `json:"lang,omitempty" jsonschema:"Language of the PDF: en-US (default) or zh-CN."`
+	ID string
 	// Download and Format are for the activity log.
-	Download bool   `json:"-"`
-	Format   string `json:"-"`
+	Download bool
+	Format   string
 }
 
 func (r *StoredHostReportRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -83,13 +81,11 @@ func (s *Service) registerHostReport() {
 	audit := func(action string) *AuditSpec {
 		return &AuditSpec{Category: storage.CategoryAgent, Action: action, Target: TargetHost}
 	}
-	listed := audit("host.report.list")
-	listed.Reads = true
 	s.HostReportContents = define(s, Spec{Name: "get_host_report_contents", Action: authz.HostsRead}, s.hostReportContents)
 	s.CreateHostReport = define(s, Spec{
 		Name: "create_host_report", Action: authz.HostsRead, SideEffect: Additive, RateLimited: true, Audit: audit("host.report.create"),
 	}, s.createHostReport)
-	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead, Audit: listed}, s.listHostReports)
+	s.ListHostReports = define(s, Spec{Name: "list_host_reports", Action: authz.HostsRead}, s.listHostReports)
 	s.GetHostReport = define(s, Spec{Name: "get_host_report", Action: authz.HostsRead, Audit: audit("host.report.view")}, s.getHostReport)
 	s.DeleteHostReport = define(s, Spec{
 		Name: "delete_host_report", Action: authz.HostsRead, SideEffect: Destructive, Audit: audit("host.report.delete"),
@@ -290,10 +286,6 @@ func (s *Service) reportSectionNeeds(ctx context.Context, c *Call, sec *ReportSe
 		if ok, err := s.allowed(ctx, c, action); err != nil || !ok {
 			return action, err
 		}
-	}
-	// What the tools mask for a model, it does not get in a report either.
-	if sec.Secrets && c.Caller.MaskInventoryValues {
-		return authz.InventorySecrets, nil
 	}
 	return "", nil
 }

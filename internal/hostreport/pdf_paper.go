@@ -13,7 +13,11 @@ type paper struct {
 	pdf        *fpdf.Fpdf
 	sans, mono *face
 	y          float64
-	links      map[string]int
+	// tight is for rows without lines between them.
+	tight bool
+	// size is that of the text in tables.
+	size  float64
+	links map[string]int
 	// pages are the sections' first pages, pageCells the places in the
 	// contents that have them.
 	pages     map[string]int
@@ -36,7 +40,7 @@ func newPaper(d *document) (*paper, error) {
 	f.SetCreationDate(d.Made)
 	f.SetModificationDate(d.Made)
 	f.SetCatalogSort(true)
-	p := &paper{pdf: f, links: map[string]int{}, pages: map[string]int{}}
+	p := &paper{pdf: f, size: tableSize, links: map[string]int{}, pages: map[string]int{}}
 	var err error
 	if p.sans, err = newFace(f, "sans", sansFont); err != nil {
 		return nil, err
@@ -44,7 +48,7 @@ func newPaper(d *document) (*paper, error) {
 	if p.mono, err = newFace(f, "mono", monoFont); err != nil {
 		return nil, err
 	}
-	for _, s := range d.Sections {
+	for _, s := range slices.Concat(d.Sections, d.Appendix) {
 		p.links[s.ID] = f.AddLink()
 	}
 	p.newPage()

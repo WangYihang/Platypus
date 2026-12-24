@@ -176,7 +176,6 @@ two hosts have the same name, give the project too.
 | [Alerts](alerts.md) and their rules | `list_alerts`, `get_alert`, `list_alert_rules` | `hosts:read`, and [more for some](alerts.md#permissions) |
 | [Inspections](inspections.md) and their results | `list_inspections`, `list_inspection_runs`, `list_inspection_results` | `hosts:read`; checks of ports, hardware, updates, package sources and files also `inventory:read` |
 | [Timeline](host-timeline.md) of a host | `list_host_timeline` | `hosts:read`, and [what each source needs](host-timeline.md#sources) |
-| [Reports](host-report.md) on a host, one of them as a PDF | `list_host_reports`, `get_host_report` | `hosts:read`, and [what each section needs](host-report.md#what-is-in-it) |
 | Plugins, and which have updates | `list_plugins`, `plugin_updates` | `plugins:read` |
 
 From the [inventory](host-inventory.md):

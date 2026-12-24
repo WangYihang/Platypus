@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -100,6 +101,51 @@ func TestPDFOfALargeReport(t *testing.T) {
 		if !strings.Contains(strings.ReplaceAll(all, "\n", ""), want) {
 			t.Errorf("the PDF lacks %q", want)
 		}
+	}
+}
+
+// What needs attention is on the first pages, and a secret that many
+// processes have is one problem.
+func TestUsualReportIsShort(t *testing.T) {
+	r := &operations.HostReport{Host: operations.ReportHost{Hostname: "web"}}
+	for _, name := range sections[:len(sections)-1] {
+		r.Sections = append(r.Sections, operations.ReportSection{Section: name, Title: name, State: operations.ReportNotCollected})
+	}
+	for _, name := range []string{"packages", "autostart", "environment", "config", "listeners"} {
+		r.Sections = append(r.Sections, operations.ReportSection{Section: name, Title: "Section " + name, State: operations.ReportIncluded})
+	}
+	var leaks []operations.ReportLeak
+	for i := range 60 {
+		leaks = append(leaks, operations.ReportLeak{Risk: "medium", Category: "env", Title: "Generic secret assignment", Location: fmt.Sprintf("pid=%d comm=node env=API_TOKEN", i), Remediation: "Rotate it."})
+	}
+	var entries []operations.ReportEntry
+	for i := range 110 {
+		entries = append(entries, operations.ReportEntry{Kind: "systemd", Name: fmt.Sprintf("job-%d.service", i), Path: fmt.Sprintf("/usr/lib/systemd/system/job-%d.service", i), User: "root", Trigger: "boot", Enabled: true})
+	}
+	var vars []operations.ReportEnvVar
+	for i := range 250 {
+		vars = append(vars, operations.ReportEnvVar{Name: fmt.Sprintf("APP_SETTING_%d", i), Processes: 3})
+	}
+	var packages []operations.HostFact
+	for i := range 800 {
+		packages = append(packages, operations.HostFact{Name: fmt.Sprintf("libexample%d-dev", i), Value: "1.24.0-2ubuntu7"})
+	}
+	config, autostart, environment := reported("", 0, leaks...), reported("", 0, entries...), reported("", 0, vars...)
+	r.Config, r.Autostart, r.Environment = &config, &autostart, &environment
+	r.Listeners = &operations.ReportItems{}
+	r.Packages = &operations.ReportItems{ReportList: reported("", 0, packages...)}
+
+	pages := pagesOf(t, pdf(t, r, English))
+	appendix := slices.IndexFunc(pages, func(p string) bool { return strings.HasPrefix(p, "Appendix: lists\n") })
+	if appendix < 0 || appendix > 2 || len(pages) > 10 {
+		t.Fatalf("%d pages, the appendix after %d", len(pages), appendix)
+	}
+	first, rest := strings.Join(pages[:appendix], ""), strings.Join(pages[appendix:], "")
+	if strings.Count(first, "Rotate it.") != 1 || strings.Count(first, "env=API_TOKEN") != 60 {
+		t.Error("the secret is not one problem with 60 places")
+	}
+	if !strings.Contains(first, "\nSection listeners\n") || strings.Contains(first, "libexample") || strings.Count(rest, "libexample") != 800 {
+		t.Error("a list is in the wrong part")
 	}
 }
 

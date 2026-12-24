@@ -12,12 +12,10 @@ versions:
       new:
         - "A host report is a PDF, with contents and page numbers. HTML and JSON stay. See [host report](docs/host-report.md)."
         - "Reports are in the language of the reader, English or Chinese."
-        - "AI clients can list the reports on a host and get one as a PDF. See [AI clients](docs/mcp.md#tools)."
     zh:
       new:
         - "主机报告可以下载为 PDF，带目录和页码。HTML 和 JSON 仍然可用。参见[主机报告](docs/host-report.md)。"
         - "报告使用读者选择的语言，中文或英文。"
-        - "AI 客户端可以列出主机的报告，并取得其中一份的 PDF。参见 [AI 客户端](docs/mcp.md#tools)。"
   - heading: v2.0.0-rc.3
     slug: v2.0.0-rc.3
     en:

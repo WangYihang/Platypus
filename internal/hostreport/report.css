@@ -38,6 +38,7 @@ th.n, td.n { padding-right: 1.5rem; }
 .medium { color: #8a5a00; }
 .low { color: #1f5fa8; }
 .info { color: var(--soft); }
+.appendix { font-size: .85em; }
 .finding { margin: .75rem 0; padding-bottom: .5rem; border-bottom: 1px solid var(--line); break-inside: avoid; }
 .finding h3 { margin: 0; }
 .cols { columns: 17rem; column-gap: 2rem; list-style: none; margin: .5rem 0; padding: 0; }

@@ -48,15 +48,6 @@ func TestStoredHostReportGivesNoMoreThanTheViews(t *testing.T) {
 		t.Errorf("viewer's alerts: %s", asJSON(viewer.Alerts))
 	}
 
-	// Nor does a model get what the tools mask for it.
-	model := *admin
-	model.Origin, model.MaskInventoryValues = OriginMCP, true
-	for _, sec := range f.readReport(t, &model, row.ID).Sections {
-		if masked := sec.Section == "history" || needs[sec.Section] == "inventory:secrets"; (string(sec.Needs) == "inventory:secrets") != masked {
-			t.Errorf("model: %+v", sec)
-		}
-	}
-
 	// Without commands and values the sections need what the views need.
 	plain := f.readReport(t, f.callers["viewer"], f.makeReport(t, admin, CreateHostReportRequest{}).ID)
 	if plain.SSH == nil || plain.Autostart == nil || plain.Environment == nil || plain.Logins != nil || strings.Contains(asJSON(plain.SSH), "last_login") {

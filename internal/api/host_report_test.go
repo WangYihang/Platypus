@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -167,6 +168,9 @@ func TestHostReportIsTheSameInEveryFormat(t *testing.T) {
 		for _, m := range heading.FindAllStringSubmatch(shown, -1) {
 			inPage = append(inPage, m[1])
 		}
+		// The page has the long lists last.
+		order := strings.Fields(all)
+		slices.SortFunc(inPage, func(a, b string) int { return slices.Index(order, a) - slices.Index(order, b) })
 		var data map[string]json.RawMessage
 		if err := json.Unmarshal(probeReqWithPath(r, "GET", url+"?format=json", tokens[role], nil).Body.Bytes(), &data); err != nil {
 			t.Fatal(err)

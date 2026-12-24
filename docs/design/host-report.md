@@ -119,14 +119,15 @@ itself.
 ## PDF
 
 Compared with a real report near its limits (500 findings, autostart entries,
-variables and processes each, 5 000 packages; about 320 pages):
+variables and processes each, 5 000 packages; about 320 pages
+when compared, 250 now):
 
 | | Made on the server, `go-pdf/fpdf` | Made on the server, `gopdf` | Made in the browser, `pdfmake` |
 |---|---|---|---|
 | Adds | 2.6 MB to the server program (89.6 to 92.2 MB), of it 1.8 MB fonts | not measured; two more dependencies | 330 KB of script and a font of some MB to the page |
 | Time, memory | 0.4 s, 50 MB | 0.3 s | 2.7 s, 114 MB in the tab |
 | File | 0.8 MB | 0.7 MB | 1.5 MB |
-| API and MCP | the same file | the same file | none |
+| API | the same file | the same file | none |
 
 *Chosen: fpdf.* It has no dependencies and is MIT. A browser on the server
 would add hundreds of MB to the image and run host text through one.
@@ -134,10 +135,14 @@ would add hundreds of MB to the image and run host text through one.
 - **Font:** WenQuanYi Micro Hei (Apache-2.0), with Chinese, Japanese and
   Korean; each file embeds only the characters it uses. A character that the
   font lacks is written as its code: an empty box would hide that there is one.
+- **Short first:** a usual host took 24 pages, with the packages as prominent as
+  the findings. Now the long lists are in an appendix, 6.5 pt in four columns,
+  and places with the same secret problem share one entry: 6 pages and 10 of
+  appendix. Nothing is left out for that; a cut list gives its total.
 - **Links** lead only to sections, never to what a host sent.
 - **One at a time** per server; others wait. A usual one takes well under a
-  second. The worst, with every list and text at its limit, took 5 s and
-  280 MB for 2 250 pages.
+  second. The worst, with every list and text at its limit, took 6 s and
+  290 MB for 1 700 pages.
 - **At most 200 characters in a row** of the Unicode table; more are written as
   codes. The library takes cubic time for them, which a hostile host could use
   to stop the server. No real text has so many.
@@ -221,12 +226,8 @@ looking, downloading and deleting are each in the activity log.
 `GET report/contents` has the sections with their state and age for the
 dialog. It comes from the same code as the report, so the two agree.
 
-**MCP:** `list_host_reports`, and `get_host_report` with the PDF as a file for a
-person and only the list of sections as data: a whole report would fill the
-model's context, and there is a bounded tool for each part. What those tools
-mask for a model, a report must not tell it: unless the server runs with
-`--mcp-allow-secret-values`, a section with commands or values is *not
-permitted*. Making and deleting reports is for people.
+**MCP: no tool.** An agent already has a bounded tool for the parts, and a
+whole report, or a PDF in base64, would fill its context.
 
 ## UI
 
@@ -279,7 +280,7 @@ matching commands against patterns.
    - **A (recommended): no**, made on request in under a second.
    - B: stored per host, as the issue suggests. Needs a table, retention and
      a way to delete, and keeps a second copy of sensitive data.
-5. **Markdown and MCP?** *Since v2.1.0 there is an MCP tool that gives the PDF.*
+5. **Markdown and MCP?**
    - **A (recommended): neither**, for the reasons above. Both can be added
      later without changing the rest.
    - B: Markdown for tickets, with everything from the host in code blocks.

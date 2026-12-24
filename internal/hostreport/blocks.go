@@ -85,6 +85,9 @@ type document struct {
 	ContentsTitle       string
 	Contents            block
 	Sections            []section
+	// Appendix has the long lists, in small type.
+	AppendixTitle string
+	Appendix      []section
 }
 
 func text(s string) line { return line{{Text: s}} }

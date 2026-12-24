@@ -60,14 +60,6 @@ func toolFor[Req any, Res any](op *operations.Op[Req, Res], description string, 
 func toolMapped[Req, Res, Out any](
 	op *operations.Op[Req, Res], description string, view func(*Req, *Res) *Out, summary func(*Req, *Out) string,
 ) Tool {
-	return toolWithFile(op, description, view, summary, nil)
-}
-
-// toolWithFile is toolMapped for a tool whose answer also has a file.
-func toolWithFile[Req, Res, Out any](
-	op *operations.Op[Req, Res], description string, view func(*Req, *Res) *Out, summary func(*Req, *Out) string,
-	file func(*Req, *Res) (*mcp.ResourceContents, error),
-) Tool {
 	return Tool{
 		Spec:        op.Spec(),
 		Description: description,
@@ -75,22 +67,15 @@ func toolWithFile[Req, Res, Out any](
 			mcp.AddTool(s, t, func(ctx context.Context, req *mcp.CallToolRequest, in Req) (*mcp.CallToolResult, *Out, error) {
 				// The SDK runs tools in goroutines of its own.
 				var res *Res
-				var attached *mcp.ResourceContents
 				err := log.Guard("the tool "+t.Name, func() (err error) {
-					if res, err = op.Do(ctx, callerOf(req, opts), &in); err == nil && file != nil {
-						attached, err = file(&in, res)
-					}
+					res, err = op.Do(ctx, callerOf(req, opts), &in)
 					return err
 				})
 				if err != nil {
 					return nil, nil, toolError(err)
 				}
 				out := view(&in, res)
-				answer, out, err := result(summary(&in, out), out)
-				if err == nil && attached != nil {
-					answer.Content = append(answer.Content, &mcp.EmbeddedResource{Resource: attached})
-				}
-				return answer, out, err
+				return result(summary(&in, out), out)
 			})
 		},
 	}

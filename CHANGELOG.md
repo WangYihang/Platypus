@@ -12,12 +12,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   bookmarks, and its text can be searched. HTML and JSON stay. In the API it is
   `format=pdf`; without `format` the answer is still HTML. The server program
   grows by 2.6 MB, for the font.
+- (reports) **What needs attention comes first**: long lists, such as packages,
+  are in an appendix in small type, and a secret found in many places is there
+  once. A usual host has about 15 pages, 5 or 6 before the appendix. This is in
+  the HTML too; the JSON is as it was.
 - (reports) **Reports are in the language of the reader**, English or Chinese:
   the page, the PDF and the HTML, and the sections in the list. In the API it
   is `lang=zh-CN`. Notes and most findings of older reports stay English.
-- (mcp) AI clients can list the reports on a host and get one as a PDF, with
-  `list_host_reports` and `get_host_report`. Sections with commands or values
-  are left out unless the server runs with `--mcp-allow-secret-values`.
 
 ## v2.0.0-rc.3 (2026-12-24)
 

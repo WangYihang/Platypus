@@ -2,6 +2,7 @@ package hostreport
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,14 +20,26 @@ func newDocument(r *operations.HostReport, l Language) *document {
 	d := &document{
 		Language: l, Kind: l.t("Host report"), Title: cmp.Or(r.Host.Hostname, r.Host.ID),
 		Head: w.head(), ContentsTitle: l.t("Contents"), Contents: w.contents(), Made: time.Unix(r.GeneratedAtUnix, 0),
+		AppendixTitle: l.t("Appendix: lists"),
 	}
 	d.Footer = l.t("%s: %s, %s UTC", d.Kind, d.Title, formatTime(r.GeneratedAtUnix))
 	for i := range r.Sections {
 		if sec := &r.Sections[i]; sec.State == operations.ReportIncluded {
-			d.Sections = append(d.Sections, section{ID: sec.Section, Title: l.sectionTitle(sec), Blocks: w.section(sec)})
+			s := section{ID: sec.Section, Title: l.sectionTitle(sec), Blocks: w.section(sec)}
+			if inAppendix(sec) {
+				d.Appendix = append(d.Appendix, s)
+			} else {
+				d.Sections = append(d.Sections, s)
+			}
 		}
 	}
 	return d
+}
+
+// inAppendix is for long lists that say little by themselves, so that what
+// needs attention comes first.
+func inAppendix(sec *operations.ReportSection) bool {
+	return slices.Contains([]string{"autostart", "environment", "history", "processes", "services", "packages"}, sec.Section)
 }
 
 func (w writer) head() []block {
@@ -109,6 +122,7 @@ func (w writer) contents() block {
 	out := block{Kind: table, Columns: []column{
 		{Name: w.t("Section"), Share: 2}, {Name: w.t("Data from"), Share: 1.4}, {Name: w.t("Shown"), Number: true, Share: 1.3}, {Name: w.t("State"), Share: 4},
 	}}
+	appendix := [][]cell{{one(span{w.t("Appendix: lists"), strong}), {}, {}, {}}}
 	for i := range w.r.Sections {
 		sec := &w.r.Sections[i]
 		name, state, shown := txt(w.sectionTitle(sec)), w.state(sec), ""
@@ -117,7 +131,15 @@ func (w writer) contents() block {
 		} else {
 			state = strings.Join(append([]string{state}, w.notes(sec)...), w.t(" "))
 		}
-		out.Rows = append(out.Rows, []cell{name, txt(formatTime(sec.CollectedAtUnix)), txt(shown), txt(state)})
+		row := []cell{name, txt(formatTime(sec.CollectedAtUnix)), txt(shown), txt(state)}
+		if inAppendix(sec) {
+			appendix = append(appendix, row)
+		} else {
+			out.Rows = append(out.Rows, row)
+		}
+	}
+	if len(appendix) > 1 {
+		out.Rows = append(out.Rows, appendix...)
 	}
 	return out
 }

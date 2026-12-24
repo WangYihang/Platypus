@@ -11,6 +11,7 @@ takes. There you can open, download and delete them.
 
 * **Download PDF**, also in the list, gives a file to pass on or to print on
   A4, with contents and page numbers. Its text can be selected and searched.
+  A usual host takes about 15 pages, of them 5 or 6 before the appendix.
 * **Download HTML** gives the same as a page that needs nothing else: no
   script, no image, no request.
 * **Download JSON** gives the data for a program.
@@ -36,6 +37,10 @@ The host itself with its tags and note, a list of the sections, and then:
 | Command history | how many commands each user ran; the last 100 if commands are included | `inventory:history` |
 | Processes | names, users and how many run | `inventory:read` |
 | Listening ports, services, packages | the lists last read with *Collect … now* here or *Read now* in [Compare](inventory/changes.md#comparing-hosts) | `rpc:invoke` |
+
+The page, the PDF and the HTML have the long lists in an appendix at the end:
+autostart, environment variables, command history, processes, services and
+packages. A secret found in many places is there once, with all of them.
 
 Making a report needs `hosts:read`. A section the author may not see is named
 in the report, with the permission. So is one that was left out, has no data
@@ -145,9 +150,5 @@ and how many secrets were masked, and `host.report.view`,
 `host.report.download` and `host.report.delete`. Making reports is rate
 limited like exports. A server makes 2 at a time; another one waits up to 10
 seconds and then gets `503`.
-
-[AI clients](mcp.md#tools) can list the reports and get one as a PDF, without
-sections that have commands or values unless the server
-[allows those](mcp.md#environment-values-and-secrets).
 
 Why it is made this way: [design](design/host-report.md).

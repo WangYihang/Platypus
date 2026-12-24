@@ -159,7 +159,6 @@ AI 客户端默认可以连接，你可以关闭。它们还能做什么，由�
 | [告警](alerts.md)和告警规则 | `list_alerts`、`get_alert`、`list_alert_rules` | `hosts:read`，[有些告警需要更多权限](alerts.md#权限) |
 | [巡检](inspections.md)和巡检结果 | `list_inspections`、`list_inspection_runs`、`list_inspection_results` | `hosts:read`；端口、硬件、更新、软件源和文件的检查项还需要 `inventory:read` |
 | 主机的[时间线](host-timeline.md) | `list_host_timeline` | `hosts:read`，以及[每个来源需要的权限](host-timeline.md#来源) |
-| 主机的[报告](host-report.md)，可以取得其中一份的 PDF | `list_host_reports`、`get_host_report` | `hosts:read`，以及[每个章节需要的权限](host-report.md#报告的内容) |
 | 插件，以及哪些有更新 | `list_plugins`、`plugin_updates` | `plugins:read` |
 
 来自[主机资产](host-inventory.md)的内容：

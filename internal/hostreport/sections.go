@@ -58,8 +58,8 @@ func (w writer) withCommand(at int, cols ...column) []column {
 	return cols
 }
 
-// listed says that a list is cut or empty, and has it if not.
-func listed[T any](w writer, l operations.ReportList[T], kind block, row func(T) []cell) []block {
+// about says that a list is cut or empty.
+func about[T any](w writer, l operations.ReportList[T]) []block {
 	var out []block
 	if l.Cut() {
 		out = append(out, para(line{
@@ -67,7 +67,16 @@ func listed[T any](w writer, l operations.ReportList[T], kind block, row func(T)
 		}))
 	}
 	if len(l.Items) == 0 {
-		return append(out, softPara(w.t("None.")))
+		out = append(out, softPara(w.t("None.")))
+	}
+	return out
+}
+
+// listed is a list and what there is to say about it.
+func listed[T any](w writer, l operations.ReportList[T], kind block, row func(T) []cell) []block {
+	out := about(w, l)
+	if len(l.Items) == 0 {
+		return out
 	}
 	if kind.Kind == list {
 		for _, item := range l.Items {
@@ -94,11 +103,7 @@ func (w writer) severity(s string) span {
 func (w writer) findings(f *operations.ReportFindings) []block {
 	c := f.Counts
 	out := []block{para(text(w.t("%d critical, %d high, %d medium, %d low, %d info.", c.Critical, c.High, c.Medium, c.Low, c.Info)))}
-	rest := listed(w, f.ReportList, block{Kind: finding}, func(operations.ReportFinding) []cell { return nil })
-	if len(f.Items) > 0 {
-		rest = rest[:len(rest)-1] // findings are blocks, not rows
-	}
-	out = append(out, rest...)
+	out = append(out, about(w, f.ReportList)...)
 	for i := range f.Items {
 		it := &f.Items[i]
 		t := w.findingText(it)
@@ -135,15 +140,30 @@ func (w writer) alerts(l *operations.ReportList[operations.AlertView]) []block {
 	})
 }
 
+// config has places with the same problem and fix once: a secret in the
+// environment is in each process that got it.
 func (w writer) config(l *operations.ReportList[operations.ReportLeak]) []block {
-	out := []block{softPara(w.t("Where they are. The secrets themselves are not in this report."))}
-	return append(out, listed(w, *l, tabled(col(w.t("Risk"), 1), col(w.t("What"), 2), col(w.t("Where"), 3), col(w.t("Fix"), 4)),
-		func(k operations.ReportLeak) []cell {
-			t := w.leakText(&k)
-			what := txt(t.title)
-			what.add(k.Category, soft)
-			return []cell{one(w.severity(k.Risk)), what, mono(k.Location), txt(t.remediation)}
-		})...)
+	type problem struct{ risk, category, title, remediation string }
+	var problems []problem
+	places := map[problem][]line{}
+	for i := range l.Items {
+		k := &l.Items[i]
+		t := w.leakText(k)
+		p := problem{k.Risk, k.Category, t.title, t.remediation}
+		if places[p] == nil {
+			problems = append(problems, p)
+		}
+		places[p] = append(places[p], styled(k.Location, code))
+	}
+	out := append([]block{softPara(w.t("Where they are. The secrets themselves are not in this report."))}, about(w, *l)...)
+	for _, p := range problems {
+		out = append(out, block{Kind: finding, Blocks: []block{
+			{Kind: heading, Line: line{w.severity(p.risk), {Text: " " + p.title + " "}, {p.category, softCode}}},
+			para(line{{w.t("Fix: "), strong}, {Text: p.remediation}}),
+			{Kind: list, Items: places[p]},
+		}})
+	}
+	return out
 }
 
 func (w writer) ssh(s *operations.ReportSSH) []block {
@@ -202,15 +222,15 @@ func (w writer) sshKey(k operations.SSHKeyView) []cell {
 }
 
 func (w writer) logins(s *operations.AuthEventsSummary) []block {
-	about := w.t("Since %s.", formatTime(s.SinceUnix)) + w.t(" ")
+	since := w.t("Since %s.", formatTime(s.SinceUnix)) + w.t(" ")
 	if from := s.Coverage.CompleteFromUnix; from != nil {
-		about += w.t("The logs were read in full from %s on.", formatTime(*from)) + w.t(" ")
+		since += w.t("The logs were read in full from %s on.", formatTime(*from)) + w.t(" ")
 	}
-	about += w.t("Names that may be passwords are not in this report.")
+	since += w.t("Names that may be passwords are not in this report.")
 	if s.HiddenNameFailures != 0 {
-		about += w.t(" ") + w.t("%s failed logins had one.", number(s.HiddenNameFailures))
+		since += w.t(" ") + w.t("%s failed logins had one.", number(s.HiddenNameFailures))
 	}
-	out := []block{para(text(about))}
+	out := []block{para(text(since))}
 	if len(s.Counts) == 0 {
 		out = append(out, softPara(w.t("No events.")))
 	} else {
@@ -266,16 +286,21 @@ func (w writer) tally(top []operations.AuthTally) block {
 }
 
 func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []block {
-	cols := w.withCommand(4, col(w.t("Kind"), 1), col(w.t("Name"), 3), col(w.t("User"), 1), col(w.t("When"), 1.3), col(w.t("Flags"), 1.5))
+	cols := w.withCommand(4, col(w.t("Kind"), 1.3), col(w.t("Name"), 5), col(w.t("User"), 1), col(w.t("When"), 2.6))
+	flagged := slices.ContainsFunc(l.Items, func(e operations.ReportEntry) bool { return len(e.Flags) > 0 })
+	if flagged {
+		cols = append(cols, col(w.t("Flags"), 1.5))
+	}
 	return listed(w, *l, tabled(cols...), func(e operations.ReportEntry) []cell {
-		name := txt(e.Name)
+		name := line{{Text: e.Name}}
 		if !e.Enabled {
-			name.Lines[0] = append(name.Lines[0], span{" " + w.t("(off)"), soft})
+			name = append(name, span{" " + w.t("(off)"), soft})
 		}
-		name.add(withLine(e.Path, e.Line), softCode)
-		when := txt(w.word("autostart_trigger", e.Trigger))
-		when.add(e.Schedule, code)
-		row := []cell{txt(w.word("autostart_kind", e.Kind)), name, txt(e.User), when}
+		name = append(name, span{" " + withLine(e.Path, e.Line), softCode})
+		row := []cell{
+			txt(w.word("autostart_kind", e.Kind)), one(name...), txt(e.User),
+			one(span{Text: w.word("autostart_trigger", e.Trigger) + " "}, span{e.Schedule, code}),
+		}
 		if w.r.Commands {
 			commands := cell{}
 			for _, c := range e.Commands {
@@ -283,7 +308,10 @@ func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []bl
 			}
 			row = append(row, commands)
 		}
-		return append(row, w.flags("autostart_flag", e.Flags))
+		if flagged {
+			row = append(row, w.flags("autostart_flag", e.Flags))
+		}
+		return row
 	})
 }
 

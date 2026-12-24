@@ -16,6 +16,11 @@
 
 {{- define "cell"}}{{$link := .Link}}{{range $i, $line := .Lines}}{{if $i}}<br>{{end}}{{if $link}}<a href="#{{$link}}">{{template "line" $line}}</a>{{else}}{{template "line" $line}}{{end}}{{end}}{{end -}}
 
+{{- define "section"}}<section>
+<h2 id="{{.ID}}">{{.Title}}</h2>
+{{range .Blocks}}{{template "block" .}}{{end}}</section>
+{{end -}}
+
 <!DOCTYPE html>
 <html lang="{{.Language}}">
 <head>
@@ -36,9 +41,10 @@
 <h2>{{.ContentsTitle}}</h2>
 <div class="toc">{{template "block" .Contents}}</div>
 
-{{range .Sections}}<section>
-<h2 id="{{.ID}}">{{.Title}}</h2>
-{{range .Blocks}}{{template "block" .}}{{end}}</section>
+{{range .Sections}}{{template "section" .}}{{end}}
+{{- if .Appendix}}<div class="appendix">
+<h2>{{.AppendixTitle}}</h2>
+{{range .Appendix}}{{template "section" .}}{{end}}</div>
 {{end}}
 </body>
 </html>

@@ -20,6 +20,7 @@ const (
 
 	bodySize  = 9.0
 	tableSize = 8.0
+	smallSize = 6.5 // of tables in the appendix
 	leading   = 1.4
 	cellGap   = 8.0
 )
@@ -69,12 +70,22 @@ func WritePDF(w io.Writer, r *operations.HostReport, l Language) error {
 	p.blocks(d.Head)
 	p.sectionTitle(d.ContentsTitle)
 	p.contents(d)
-	for i := range d.Sections {
-		p.sectionTitle(d.Sections[i].Title)
-		p.mark(d.Sections[i].Title, d.Sections[i].ID)
-		p.blocks(d.Sections[i].Blocks)
+	p.sections(d.Sections)
+	if len(d.Appendix) > 0 {
+		p.newPage()
+		p.size = smallSize
+		p.write(line{{d.AppendixTitle, strong}}, 18)
+		p.sections(d.Appendix)
 	}
 	return p.finish(w, d.Footer)
+}
+
+func (p *paper) sections(sections []section) {
+	for i := range sections {
+		p.sectionTitle(sections[i].Title)
+		p.mark(sections[i].Title, sections[i].ID)
+		p.blocks(sections[i].Blocks)
+	}
 }
 
 // contents is the table of the sections, with their pages.
@@ -174,9 +185,13 @@ func (p *paper) boxed(texts []line, ground colour, bar *colour) {
 	p.gap(5)
 }
 
-// columns has short texts in three columns, read from left to right.
+// columns has short texts in columns, read from left to right.
 func (p *paper) columns(items []line) {
-	const n = 3
+	n := 3
+	if p.size == smallSize {
+		n = 4
+	}
+	n = min(n, len(items))
 	rows := make([][]cell, 0, len(items)/n+1)
 	for i := 0; i < len(items); i += n {
 		row := make([]cell, n)
@@ -185,7 +200,9 @@ func (p *paper) columns(items []line) {
 		}
 		rows = append(rows, row)
 	}
+	p.tight = true
 	p.table(make([]column, n), rows)
+	p.tight = false
 }
 
 // facts are two names with their values in a row.
@@ -204,7 +221,7 @@ func (p *paper) facts(pairs [][]cell) {
 // table repeats its head on each page. A row that does not fit goes to the
 // next one, a tall one is split.
 func (p *paper) table(cols []column, rows [][]cell) {
-	const h = tableSize * leading
+	h := p.size * leading
 	widths, head := make([]float64, len(cols)), make([]cell, len(cols))
 	sum, hasHead := 0.0, false
 	for i, c := range cols {
@@ -229,7 +246,7 @@ func (p *paper) table(cols []column, rows [][]cell) {
 	drawHead()
 	for _, r := range rows {
 		cells := p.wrapRow(widths, r)
-		if tall := rowHeight(cells); p.y+tall > pageEnd && tall < (pageEnd-marginTop)/3 {
+		if tall := p.rowHeight(cells); p.y+tall > pageEnd && tall < (pageEnd-marginTop)/3 {
 			p.newPage()
 			drawHead()
 		}
@@ -248,27 +265,33 @@ func (p *paper) wrapRow(widths []float64, r []cell) []wrapped {
 	for i, c := range r {
 		out[i].cell = c
 		for _, l := range c.Lines {
-			out[i].lines = append(out[i].lines, p.wrap(l, tableSize, widths[i]-cellGap, false)...)
+			out[i].lines = append(out[i].lines, p.wrap(l, p.size, widths[i]-cellGap, false)...)
 		}
 	}
 	return out
 }
 
-const rowPad = 2.5
+// pad is above and below a row.
+func (p *paper) pad() float64 {
+	if p.tight {
+		return .5
+	}
+	return 2.5
+}
 
-func rowHeight(r []wrapped) float64 {
+func (p *paper) rowHeight(r []wrapped) float64 {
 	n := 1
 	for _, c := range r {
 		n = max(n, len(c.lines))
 	}
-	return float64(n)*tableSize*leading + 2*rowPad
+	return float64(n)*p.size*leading + 2*p.pad()
 }
 
 func (p *paper) row(cols []column, widths []float64, cells []wrapped, next func()) {
-	const h = tableSize * leading
-	p.gap(rowPad)
+	h := p.size * leading
+	p.gap(p.pad())
 	for at := 0; ; {
-		n := max(1, int(math.Floor((pageEnd-p.y-rowPad)/h)))
+		n := max(1, int(math.Floor((pageEnd-p.y-p.pad())/h)))
 		x, more, drawn := marginX, false, 1
 		for i, c := range cells {
 			part := c.lines[min(at, len(c.lines)):min(at+n, len(c.lines))]
@@ -281,21 +304,23 @@ func (p *paper) row(cols []column, widths []float64, cells []wrapped, next func(
 			break
 		}
 		next()
-		p.gap(rowPad)
+		p.gap(p.pad())
 	}
-	p.gap(rowPad)
-	p.fill(marginX, p.y, textWidth, .5, hairline)
+	p.gap(p.pad())
+	if !p.tight {
+		p.fill(marginX, p.y, textWidth, .5, hairline)
+	}
 }
 
 // cell draws lines of a cell, at the right if it has a number.
 func (p *paper) cell(c *cell, lines [][]glyph, x, width float64, number bool) {
-	const h = tableSize * leading
+	h := p.size * leading
 	for i, gs := range lines {
 		left, y := x, p.y+float64(i)*h
 		if number {
 			left += width - widthOf(gs)
 		}
-		p.set(left, y, gs, tableSize)
+		p.set(left, y, gs, p.size)
 		if c.Link != "" {
 			p.pdf.Link(left, y, widthOf(gs), h, p.links[c.Link])
 		}
