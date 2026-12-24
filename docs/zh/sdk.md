@@ -208,7 +208,7 @@ except errors.Offline:
 
 ```go
 disks, err := host.Exec(ctx, "df", "-h")
-if api.IsCode(err, api.CodeOffline) {
+if errors.Is(err, platypus.ErrOffline) {
 	fmt.Println(host.Name, "is offline")
 	return nil
 }
@@ -229,8 +229,8 @@ try {
 
 | 发生了什么 | Python（`errors`） | Go | TypeScript |
 |---|---|---|---|
-| 主机没有连接 | `Offline` | `api.CodeOffline` | 代码 `offline` |
-| 缺少权限，`permission` 写明是哪个 | `Forbidden` | `api.CodeForbidden` | 代码 `forbidden` |
+| 主机没有连接 | `Offline` | `ErrOffline` | 代码 `offline` |
+| 缺少权限，`permission` 写明是哪个 | `Forbidden` | `ErrForbidden` | 代码 `forbidden` |
 | 没有这个名称的主机或项目 | `NotFound` | `ErrNotFound` | 代码 `not_found` |
 | 命令没能启动 | `NotRun` | `ErrNotRun` | `NotRun` |
 | 没有响应，或证书不受信任 | `ConnectionFailed` | `net/http` 的错误 | `ConnectionFailed` |

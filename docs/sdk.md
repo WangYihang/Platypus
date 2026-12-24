@@ -213,7 +213,7 @@ except errors.Offline:
 
 ```go
 disks, err := host.Exec(ctx, "df", "-h")
-if api.IsCode(err, api.CodeOffline) {
+if errors.Is(err, platypus.ErrOffline) {
 	fmt.Println(host.Name, "is offline")
 	return nil
 }
@@ -234,8 +234,8 @@ try {
 
 | What happened | Python (`errors`) | Go | TypeScript |
 |---|---|---|---|
-| The host is not connected | `Offline` | `api.CodeOffline` | code `offline` |
-| A permission is missing; `permission` names it | `Forbidden` | `api.CodeForbidden` | code `forbidden` |
+| The host is not connected | `Offline` | `ErrOffline` | code `offline` |
+| A permission is missing; `permission` names it | `Forbidden` | `ErrForbidden` | code `forbidden` |
 | No host or project has this name | `NotFound` | `ErrNotFound` | code `not_found` |
 | The command could not start | `NotRun` | `ErrNotRun` | `NotRun` |
 | No answer, or a certificate that is not trusted | `ConnectionFailed` | the error of `net/http` | `ConnectionFailed` |

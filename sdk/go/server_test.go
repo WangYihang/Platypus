@@ -129,7 +129,7 @@ func TestServerFiles(t *testing.T) {
 	if err := host.Upload(t.Context(), local, remote); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.Upload(t.Context(), local, remote); !api.IsCode(err, api.CodeAlreadyExists) {
+	if err := host.Upload(t.Context(), local, remote); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a second upload: %v", err)
 	}
 	if err := host.Upload(t.Context(), local, remote, Replace()); err != nil {
@@ -278,7 +278,7 @@ func TestServerAlertsAndProblems(t *testing.T) {
 		t.Errorf("alerts in a state that there is not: %v", err)
 	}
 	// There is no alert on a fresh server.
-	if err := c.Acknowledge(t.Context(), &Alert{ID: "nothing"}); !api.IsCode(err, api.CodeNotFound) {
+	if err := c.Acknowledge(t.Context(), &Alert{ID: "nothing"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("acknowledge an alert that is not there: %v", err)
 	}
 	if _, err := all(c.Problems(t.Context(), ProblemFilter{Kind: "services,backups", Severity: "high", Host: host.Name, Tag: "role"})); err != nil {

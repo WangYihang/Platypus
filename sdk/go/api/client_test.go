@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -130,5 +132,19 @@ func TestRedirectAndCertificate(t *testing.T) {
 	}
 	if _, err := c.ListProjects(t.Context()); err == nil || !strings.Contains(err.Error(), "certificate") {
 		t.Errorf("err = %v, want one about the certificate", err)
+	}
+}
+
+func TestErrorsIs(t *testing.T) {
+	kinds := []error{ErrNotFound, ErrOffline, ErrForbidden, fs.ErrExist}
+	for code, want := range map[Code]error{
+		CodeNotFound: ErrNotFound, CodeOffline: ErrOffline, CodeForbidden: ErrForbidden, CodeAlreadyExists: fs.ErrExist, CodeInternal: nil, "": nil,
+	} {
+		err := fmt.Errorf("around it: %w", &Error{Code: code})
+		for _, kind := range kinds {
+			if got := errors.Is(err, kind); got != (kind == want) {
+				t.Errorf("errors.Is(%v, %v) = %v", err, kind, got)
+			}
+		}
 	}
 }
