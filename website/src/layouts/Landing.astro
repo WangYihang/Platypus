@@ -15,7 +15,15 @@ import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import Screens from "../components/Screens.astro";
 
-const screens = ["project-overview", "hosts-globe", "host-terminal", "host-ssh", "host-usage", "bulk-task"];
+// Each with the point that matters in it, in % from the left and the top, and how far to go up to it.
+const screens = [
+  { name: "project-overview", x: 0, y: 56, zoom: 1.25 },
+  { name: "hosts-globe", x: 100, y: 67, zoom: 1.21 },
+  { name: "host-terminal", x: 0, y: 100, zoom: 1.28 },
+  { name: "host-ssh", x: 97, y: 67, zoom: 1.2 },
+  { name: "host-usage", x: 98, y: 70, zoom: 1.2 },
+  { name: "bulk-task", x: 0, y: 67, zoom: 1.2 },
+];
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
 const { contributors, sponsors } = readPeople();
@@ -41,7 +49,7 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <Stage t={t.stage} />
   </div>
 
-  <Screens t={t.screens} pictures={screens.map((name) => picture(name, lang))} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
+  <Screens t={t.screens} pictures={screens.map((s) => ({ ...s, src: picture(s.name, lang) }))} all={inLang(lang, "/features/")} />
 
   <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 

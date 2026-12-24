@@ -1,119 +1,137 @@
 ---
-// Pictures of the web interface, one at a time. The titles are links to the
-// pictures, so it also works without the script: the pictures are in a row to
-// scroll. The script moves on by itself until the visitor picks one.
+// Pictures of the web interface. On a wide window the picture stays in the
+// middle while the texts beside it go by, and it changes with them; scrolling
+// itself is left alone. On a phone, and without the script, it is a plain
+// sequence of pictures with their texts.
 import { Image } from "astro:assets";
 import type { ImageMetadata } from "astro";
 import { must } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Props { t: Words<"landing">["screens"]; pictures: ImageMetadata[]; all: string; pause: string; play: string }
-const { t, pictures, all, pause, play } = Astro.props;
+interface Picture { src: ImageMetadata; x: number; y: number; zoom: number }
+interface Props { t: Words<"landing">["screens"]; pictures: Picture[]; all: string }
+const { t, pictures, all } = Astro.props;
+const items = t.items.map((x, i) => ({ ...x, ...must(pictures[i], `the picture "${x.h}"`) }));
 ---
-<section class="wrap screens" aria-label={t.label}>
-  <div class="names">
-    <ul>{t.items.map((x, i) => <li><a href={`#screen-${i + 1}`} aria-current={i === 0 ? "true" : undefined}>{x.h}</a></li>)}</ul>
-    <button class="btn" type="button" hidden data-pause={pause} data-play={play}>{pause}</button>
-  </div>
-  <div class="track" tabindex="0" role="group" aria-label={t.label}>
-    {t.items.map((x, i) => (
-      <figure id={`screen-${i + 1}`}>
-        <Image src={must(pictures[i], `the picture "${x.h}"`)} alt={x.alt} widths={[700, 1200, 2400]} sizes="(max-width: 1240px) 100vw, 1200px" />
-        <figcaption><strong>{x.h}.</strong> <Fragment set:html={x.p} /></figcaption>
-      </figure>
+<section class="screens" aria-label={t.label}>
+  <div class="story" style={`--count: ${items.length}`}>
+    <nav aria-label={t.label}>
+      <div class="foot">
+        <ul>{items.map((x, i) => <li><a href={`#screen-${i + 1}`} aria-label={x.h} title={x.h} aria-current={i === 0 ? "true" : undefined} /></li>)}</ul>
+        <a class="past" href="#after-screens">{t.skip}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4" /></svg></a>
+      </div>
+    </nav>
+    {items.map((x, i) => (
+      <div class="part" data-on={i === 0 ? "" : undefined}>
+        <div class="text" id={`screen-${i + 1}`} style={`--row: ${i + 1}`}><strong>{x.h}</strong><p set:html={x.p} /></div>
+        <div class="pin"><div class="frame" style={`--x: ${x.x}%; --y: ${x.y}%; --zoom: ${x.zoom}`}>
+          <Image src={x.src} alt={x.alt} widths={[700, 1200, 1800, 2400, 2880]} sizes="(max-width: 900px) 100vw, (max-width: 1500px) 80vw, 1400px" />
+        </div></div>
+      </div>
     ))}
   </div>
-  <div class="below"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
+  <div class="below" id="after-screens"><a class="btn" href={all}>{t.all}</a><p class="soft">{t.note}</p></div>
 </section>
 <script>
   const root = document.querySelector<HTMLElement>(".screens")!;
-  const track = root.querySelector<HTMLElement>(".track")!, button = root.querySelector("button")!;
-  const links = [...root.querySelectorAll<HTMLAnchorElement>(".names a")], figures = [...track.querySelectorAll("figure")];
-  const still = matchMedia("(prefers-reduced-motion: reduce)");
-  let at = 0, timer = 0, paused = still.matches, seen = false, hover = false, focus = false;
+  const parts = [...root.querySelectorAll<HTMLElement>(".part")], texts = parts.map((p) => p.querySelector<HTMLElement>(".text")!);
+  const links = [...root.querySelectorAll<HTMLAnchorElement>("nav li a")];
+  let at = 0;
 
   const fetchPicture = (i: number) => {
-    const figure = figures.at(i % figures.length);
-    if (!figure) return;
-    figure.dataset.near = "";
-    figure.querySelector("img")!.loading = "eager";
+    const img = parts[i]?.querySelector("img");
+    if (!img) return Promise.resolve();
+    parts[i]!.dataset.near = "";
+    img.loading = "eager";
+    return img.decode().catch(() => undefined);
   };
-  const mark = (i: number) => {
+  const show = (i: number) => {
     at = i;
     links.forEach((a, k) => (k === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
-    if (!seen) return;
-    // The next picture is fetched while this one is looked at, and the one
-    // before it too when the visitor goes by hand.
-    for (const k of paused ? [i, i + 1, i - 1] : [i, i + 1]) fetchPicture(k);
+    texts.forEach((x, k) => x.toggleAttribute("data-on", k === i));
+    // The old picture stays until the new one is there.
+    void fetchPicture(i).then(() => {
+      if (i !== at) return;
+      parts.forEach((p, k) => p.toggleAttribute("data-on", k === i));
+      for (const k of [i + 1, i - 1]) void fetchPicture(k);
+    });
   };
-  const plan = () => {
-    clearTimeout(timer);
-    if (!paused && seen && !hover && !focus && !document.hidden) timer = window.setTimeout(() => go(at + 1), 6000);
-  };
-  const go = (to: number) => {
-    const i = (to + figures.length) % figures.length;
-    // A long way is a jump, so that the pictures between are not fetched.
-    track.scrollTo({ left: figures[i]!.offsetLeft - track.offsetLeft, behavior: still.matches || Math.abs(i - at) > 1 ? "instant" : "smooth" });
-    mark(i);
-    plan();
-  };
-  const pause = (on: boolean) => {
-    paused = on;
-    button.textContent = on ? button.dataset.play! : button.dataset.pause!;
-    plan();
-  };
-  const pick = (i: number) => { pause(true); go(i); };
+  // The text at the middle of what the header leaves of the window.
+  const middle = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) show(texts.findIndex((y) => y === x.target)); }, { rootMargin: "-55% 0px -45%" });
+  for (const x of texts) middle.observe(x);
 
-  links.forEach((a, i) => a.addEventListener("click", (e) => { e.preventDefault(); pick(i); }));
-  button.addEventListener("click", () => pause(!paused));
   root.addEventListener("keydown", (e) => {
     const step = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
     if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const to = Math.min(Math.max(at + step, 0), texts.length - 1);
     e.preventDefault();
-    pick(at + step);
-    if (links.some((a) => a === document.activeElement)) links[at]?.focus();
+    texts[to]!.scrollIntoView();
+    if (links.some((a) => a === document.activeElement)) links[to]!.focus({ preventScroll: true });
   });
-  // A swipe or the wheel: the visitor moves the row.
-  let own = false;
-  for (const kind of ["touchmove", "wheel"] as const) track.addEventListener(kind, () => { own = true; }, { passive: true });
-  track.addEventListener("scroll", () => {
-    if (!own) return;
-    const i = Math.round(track.scrollLeft / track.clientWidth);
-    if (i !== at) { pause(true); mark(i); }
-  }, { passive: true });
-  track.addEventListener("scrollend", () => { own = false; });
-  addEventListener("resize", () => track.scrollTo({ left: at * track.clientWidth, behavior: "instant" }));
-
-  root.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { hover = true; plan(); } });
-  root.addEventListener("pointerleave", () => { hover = false; plan(); });
-  root.addEventListener("focusin", (e) => { focus = e.target instanceof Element && e.target.matches(":focus-visible"); plan(); });
-  root.addEventListener("focusout", () => { focus = false; plan(); });
-  document.addEventListener("visibilitychange", plan);
-  still.addEventListener("change", () => { button.hidden = still.matches; pause(still.matches); });
-  new IntersectionObserver(([e]) => { seen = e?.isIntersecting ?? false; mark(at); plan(); }, { threshold: 0.4 }).observe(track);
-  button.hidden = still.matches;
 </script>
 <style>
-  .screens { display: grid; gap: 16px; }
-  .names { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; }
-  ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
-  li a { display: block; padding: 8px 14px; font-size: 15px; line-height: 22px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
-  li a:hover { color: var(--color-text-primary); }
-  li a[aria-current] { color: var(--color-text-primary); background: var(--color-surface-hover); }
-  @media (scripting: none) { li a[aria-current] { color: inherit; background: none; } }
-  .track { display: flex; min-width: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: var(--radius-lg); }
-  .track:focus-visible { outline: 2px solid var(--color-info); outline-offset: 4px; }
-  figure { flex: 0 0 100%; min-width: 0; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; scroll-margin-top: 200px; }
-  img { display: block; width: 100%; height: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
-  figcaption { margin-top: 14px; color: var(--color-text-secondary); }
-  /* Lazy pictures beside the first one would be fetched with it. */
-  @media (scripting: enabled) { figure:not(:first-child, [data-near]) img { display: none; } }
-  .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .screens { padding-inline: max(24px, (100% - 1200px) / 2) 40px; }
+  nav { display: none; }
+  .part { display: grid; grid-template-columns: 312px minmax(0, 1fr); gap: 16px 56px; align-items: center; }
+  .part + .part { margin-top: 72px; }
+  .text { display: grid; gap: 14px; scroll-margin-top: 240px; }
+  strong { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; }
+  .text p { font-size: 18px; line-height: 1.65; color: var(--color-text-secondary); text-wrap: pretty; }
+  .frame { position: relative; overflow: hidden; aspect-ratio: 16 / 10; background: var(--color-surface); border-radius: var(--radius-lg); }
+  .frame::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--color-border); border-radius: inherit; }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) var(--y); transform-origin: var(--x) var(--y); }
+  .below { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 32px; }
   .below p { font-size: 13px; }
-  strong { font-weight: 500; color: var(--color-text-primary); }
+  @media (max-width: 1240px) { .screens { padding-right: 24px; } .part { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } }
+
+  /* Each text has a row of --step, and all pictures lie in one cell beside all
+     the rows, where they stay at the middle of the window. */
+  @media (scripting: enabled) and (min-width: 901px) and (min-height: 560px) {
+    .screens { --ease: cubic-bezier(0.3, 0, 0.1, 1); --step: 66svh; --top: calc((98px + 100svh - var(--step)) / 2); }
+    .story { display: grid; grid-template-columns: 312px minmax(0, 1160px); grid-template-rows: repeat(var(--count), var(--step)); column-gap: 56px; }
+    .part { display: contents; }
+    .text { grid-area: var(--row) / 1; align-content: center; scroll-margin-top: calc(var(--top) - 120px); opacity: 0.22; transition: opacity 0.4s; }
+    .text[data-on] { opacity: 1; }
+    .pin, nav { grid-area: 1 / 2 / -1 / 2; position: sticky; top: var(--top); height: var(--step); display: grid; align-content: center; }
+    .frame { width: min(100%, var(--step) * 1.6); }
+    /* The new picture fades in over the old one, which goes when it is covered. */
+    .pin { opacity: 0; visibility: hidden; transition: opacity 0s 0.45s, visibility 0s 0.45s; }
+    [data-on] > .pin { z-index: 1; opacity: 1; visibility: visible; transition: opacity 0.45s ease-out, visibility 0s; }
+    img { transition: transform 0s 0.45s; }
+    [data-on] > .pin img { transform: scale(var(--zoom)); transition: transform 0.5s var(--ease) 0.1s; }
+
+    /* Lazy pictures behind the first one would be fetched with it. */
+    .part:not([data-on], [data-near]) img { display: none; }
+
+    /* Below the picture: where one is, and the way past all of them. */
+    nav { z-index: 2; pointer-events: none; }
+    nav::before { content: ""; width: min(100%, var(--step) * 1.6); aspect-ratio: 16 / 10; }
+    .foot { display: flex; align-items: center; justify-content: space-between; width: min(100%, var(--step) * 1.6); height: 40px; margin: 10px 0 -50px; }
+    ul { display: flex; list-style: none; padding: 0; margin-left: -4px; pointer-events: auto; }
+    li a { display: block; padding: 14px 4px; border-radius: var(--radius-sm); }
+    li a::before { content: ""; display: block; width: 26px; height: 3px; border-radius: 2px; background: var(--color-border-strong); transition: background-color 0.3s; }
+    li a:hover::before { background: var(--color-text-secondary); }
+    li a[aria-current]::before { background: var(--color-text-primary); }
+    .past { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; font-size: 14px; color: var(--color-text-secondary); text-decoration: none; pointer-events: auto; }
+    .past:hover { color: var(--color-text-primary); }
+    svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .below { margin-top: 72px; padding-left: 368px; }
+  }
+  @media (scripting: enabled) and (min-width: 901px) and (max-width: 1240px) and (min-height: 560px) { .story { grid-template-columns: 272px minmax(0, 1fr); column-gap: 32px; } strong { font-size: 34px; } .below { padding-left: 304px; } }
   @media (max-width: 900px) {
-    .names { align-items: start; }
-    li a { padding: 7px 10px; font-size: 14px; }
+    .part { grid-template-columns: minmax(0, 1fr); }
+    .part + .part { margin-top: 56px; }
+    .pin { order: -1; }
+    .frame { aspect-ratio: 4 / 3; }
+    /* Narrower, so nearer to the left, where the text begins. */
+    img { object-position: min(var(--x), 50%) var(--y); transform-origin: min(var(--x), 50%) var(--y); transform: scale(1.3); }
+    .text { gap: 6px; scroll-margin-top: calc(75vw + 8px); }
+    strong { font-size: 26px; }
+    .text p { font-size: 16px; }
+  }
+  @media (max-width: 700px) { .screens { padding-inline: 16px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .screens :is(.text, .pin, img, a) { transition: none !important; }
+    .screens [data-on] > .pin img { transform: none; }
   }
 </style>
-<noscript><style is:inline>.screens .track { scrollbar-width: auto; }</style></noscript>

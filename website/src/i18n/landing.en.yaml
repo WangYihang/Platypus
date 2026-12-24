@@ -20,6 +20,7 @@ stage:
   places: { web-01: Frankfurt, files-01: Singapore, pi-home: São Paulo }
 screens:
   label: Pictures of the web interface
+  skip: Skip the pictures
   all: All features
   note: The hosts, users and findings in the pictures are examples.
   items:

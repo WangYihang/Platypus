@@ -19,6 +19,7 @@ stage:
   places: { web-01: 法兰克福, files-01: 新加坡, pi-home: 圣保罗 }
 screens:
   label: 网页界面的截图
+  skip: 跳过截图
   all: 全部功能
   note: 图片中的主机、用户和安全问题都是示例。
   items:
