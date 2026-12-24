@@ -918,6 +918,8 @@ type FSDownloadQuery struct {
 	// At most this many bytes; 0 for all
 	Length int64 `url:"length"`
 	// From fs_preview_token
+	User string `url:"user"`
+	// From fs_preview_token
 	Exp int64 `url:"exp"`
 	// From fs_preview_token
 	PreviewToken string `url:"preview_token"`
@@ -990,7 +992,8 @@ func (c *Client) FSMkdir(ctx context.Context, pid string, agentID string, path s
 
 // FSPreviewToken: Create a link to download a file without a bearer token
 // For players and viewers that cannot send headers. It is for this one file
-// and expires at exp. Needs files:read.
+// and expires at exp. The activity log names you for what is read through it.
+// Use url as it is. Needs files:read.
 func (c *Client) FSPreviewToken(ctx context.Context, pid string, agentID string, body *PreviewTokenRequestBody) (*PreviewTokenResponse, error) {
 	return call[PreviewTokenResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/preview-token", body: body})
 }

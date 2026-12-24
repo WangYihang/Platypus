@@ -8,7 +8,12 @@ A video or a PDF that you view in the browser is read in parts, and so is a
 file when a download program asks for one range of bytes. These reads are not
 in the list of transfers. The activity log has them as `download.file`, with
 the first range: one entry for each file and reader in 5 minutes, however many
-parts are read.
+parts are read. The browser reads a video or a PDF by a link; the reader is the
+user who opened the file.
+
+The activity log also has what is not in the list: files written with
+`PUT …/fs/write`, as `upload.file`, and reads that the host refused, with the
+reason.
 
 ![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.webp)
 

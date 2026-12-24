@@ -50,9 +50,9 @@ func TestFileRead_Range_Audited(t *testing.T) {
 	get("/suffix", "bytes=-10", http.StatusPartialContent)
 	get("/past-the-end", "bytes=100-", http.StatusRequestedRangeNotSatisfiable)
 
-	// The same file by a link is another reader: nobody is signed in.
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/open")
-	req, _ := http.NewRequest(http.MethodGet, fsReadURLWithToken(srv.URL, a.fixture.URL(""), "/open", tok, exp), nil)
+	// The same file by a link is another reader; its row names who made the link.
+	link := previewLink(t, a, srv.URL, "/open")
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+link, nil)
 	req.Header.Set("Range", "bytes=0-")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -72,8 +72,11 @@ func TestFileRead_Range_Audited(t *testing.T) {
 		if row.Action != "download.file" || row.Outcome != storage.OutcomeSuccess || row.TargetType != "host" || row.TargetID == "" || row.ActorIP == "" {
 			t.Errorf("row = %+v", row)
 		}
+		if row.ActorUser != "u-agent-route-admin" {
+			t.Errorf("%s: read by %q", row.TargetLabel, row.ActorUser)
+		}
 		reader := "user "
-		if row.ActorUser == "" {
+		if strings.Contains(row.Meta, "bytes 0-99") {
 			reader = "link "
 		}
 		got[reader+row.TargetLabel] = row.Meta

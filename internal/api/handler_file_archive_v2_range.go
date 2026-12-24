@@ -98,7 +98,7 @@ func serveFsReadRange(
 	if spec.kind == rangeKindSuffix {
 		peek, err := openFileRead(c.Request.Context(), files, path, "fs-read-peek-"+agentID, 0, 1)
 		if err != nil {
-			writeCutError(c, err)
+			refuseRead(c, deps, files, path, err)
 			return
 		}
 		peek.close()
@@ -130,7 +130,7 @@ func serveFsReadRange(
 
 	file, err := openFileRead(c.Request.Context(), files, path, "fs-read-range-"+agentID, offset, length)
 	if err != nil {
-		writeCutError(c, err)
+		refuseRead(c, deps, files, path, err)
 		return
 	}
 	defer file.close()
@@ -157,7 +157,7 @@ func serveFsReadRange(
 	}
 	contentLen := end - offset + 1
 	contentRange := fmt.Sprintf("bytes %d-%d/%d", offset, end, size)
-	deps.Activity.PartRead(restGrantCaller(c), files.Host, path, contentRange)
+	deps.Activity.PartRead(files.Host, path, contentRange)
 
 	c.Header("Content-Type", "application/octet-stream")
 	c.Header("Content-Disposition", fileAttachment(path))

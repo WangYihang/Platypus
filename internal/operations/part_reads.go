@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -18,34 +17,23 @@ const (
 	maxPartReads = 4096
 )
 
-// PartRead records that caller reads a part of the file at path, once in
+// PartRead records that the caller reads a part of the file at path, once in
 // partReadWindow for the same caller, address, host and file. contentRange is
 // the first part, as in the header Content-Range.
-func (a *TransferAudit) PartRead(caller *Caller, host *storage.Host, path, contentRange string) {
-	if a == nil || a.rec == nil || caller == nil {
+func (a *TransferAudit) PartRead(host *storage.Host, path, contentRange string) {
+	if a == nil || a.caller == nil || !a.parts.first(partReadKey(a.caller, host.ID, path), time.Now()) {
 		return
 	}
-	now := time.Now().UTC()
-	if !a.parts.first(partReadKey(caller, host.ID, path), now) {
-		return
-	}
-	in := activity.Input{
-		ProjectID:   &host.ProjectID,
-		Category:    storage.CategoryFile,
-		Action:      "download.file",
-		TargetType:  "host",
-		TargetID:    host.ID,
-		TargetLabel: path,
-		At:          now,
-		Meta:        map[string]any{"range": contentRange},
-	}
-	setActor(&in, caller)
-	a.rec.Record(in)
+	a.Access(host, "download.file", path, "", map[string]any{"range": contentRange})
 }
 
 // partReadKey is a hash, so that a long path takes no more memory.
 func partReadKey(caller *Caller, hostID, path string) [sha256.Size]byte {
-	return sha256.Sum256(fmt.Appendf(nil, "%q", []string{caller.UserID, caller.TokenID, caller.IP, hostID, path}))
+	madeBy := ""
+	if caller.Grant != nil {
+		madeBy = caller.Grant.MadeBy
+	}
+	return sha256.Sum256(fmt.Appendf(nil, "%q", []string{caller.UserID, madeBy, caller.TokenID, caller.IP, hostID, path}))
 }
 
 // partReads remembers when a row was written for a key. The zero value is

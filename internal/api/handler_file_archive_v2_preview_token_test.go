@@ -2,6 +2,8 @@ package api
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"io"
@@ -69,7 +71,7 @@ func TestFileRead_PreviewToken_Success(t *testing.T) {
 	defer srv.Close()
 
 	const path = "/tmp/movie.mp4"
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, path)
+	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", path)
 
 	req, _ := http.NewRequest(http.MethodGet,
 		fsReadURLWithToken(srv.URL, a.fixture.URL(""), path, tok, exp), nil)
@@ -103,7 +105,7 @@ func TestFileRead_PreviewToken_Tampered(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/x")
+	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
 
 	// Change a bit of the decoded MAC, not a character of its base64: the last
 	// character has two bits that the decoder ignores, so another one there
@@ -135,7 +137,7 @@ func TestFileRead_PreviewToken_Expired(t *testing.T) {
 	signer := signerForTests(t)
 	// Issue with the natural clock so exp is sane, then advance the
 	// signer's clock so verification fails.
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/x")
+	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/x")
 	signer.now = func() time.Time { return time.Unix(exp+1, 0) }
 
 	gin.SetMode(gin.TestMode)
@@ -169,7 +171,7 @@ func TestFileRead_PreviewToken_PathMismatch(t *testing.T) {
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 
-	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "/a")
+	tok, exp := signer.Sign(a.fixture.ProjectID, a.fixture.AgentID, "", "/a")
 	req, _ := http.NewRequest(http.MethodGet,
 		fsReadURLWithToken(srv.URL, a.fixture.URL(""), "/b", tok, exp), nil)
 	resp, err := http.DefaultClient.Do(req)
@@ -243,7 +245,7 @@ func TestFileRead_PreviewTokenMint(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&minted); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if !signer.Verify(a.fixture.ProjectID, a.fixture.AgentID, "/var/log/big.bin", minted.Exp, minted.Token) {
+	if !signer.Verify(a.fixture.ProjectID, a.fixture.AgentID, "u-agent-route-admin", "/var/log/big.bin", minted.Exp, minted.Token) {
 		t.Fatalf("freshly-minted token did not verify")
 	}
 	// The returned URL should be ready to drop into a <video src> —
@@ -278,4 +280,78 @@ func TestFileRead_PreviewTokenMint_RequiresAuth(t *testing.T) {
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("status = %d; want 401; body=%s", resp.StatusCode, b)
 	}
+}
+
+// previewLink asks for a link to path, as the web UI does.
+func previewLink(t *testing.T, a *archiveTestAgent, srvURL, path string) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"path": path})
+	req, _ := http.NewRequest(http.MethodPost, srvURL+a.fixture.URL("/fs/preview-token"), bytes.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+a.fixture.Token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var made previewTokenResponse
+	if err := json.NewDecoder(resp.Body).Decode(&made); err != nil || made.URL == "" {
+		t.Fatalf("no link: status %d, %v", resp.StatusCode, err)
+	}
+	return made.URL
+}
+
+// The link names who made it: the download is theirs in the list of transfers.
+// The name cannot be changed or left out, and a link of an older server, which
+// has none and signed other text, is refused like any wrong one.
+func TestFileRead_PreviewToken_NamesTheUser(t *testing.T) {
+	a := setupArchiveAgentWithRead(t, "agent-prev-user", []byte("payload"))
+	signer := NewSharedPreviewSigner([]byte("replica secret"))
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	a.registerArchiveRoutesWithSigner(r, signer)
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	const path = "/tmp/clip.mp4"
+	link, err := url.Parse(previewLink(t, a, srv.URL, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	with := func(change func(url.Values)) string {
+		q := link.Query()
+		change(q)
+		return srv.URL + link.Path + "?" + q.Encode()
+	}
+	exp, _ := strconv.ParseInt(link.Query().Get("exp"), 10, 64)
+	for name, tc := range map[string]struct {
+		url  string
+		want int
+	}{
+		"as made":         {with(func(url.Values) {}), http.StatusOK},
+		"another user":    {with(func(q url.Values) { q.Set("user", "someone") }), http.StatusUnauthorized},
+		"no user":         {with(func(q url.Values) { q.Del("user") }), http.StatusUnauthorized},
+		"an older server": {fsReadURLWithToken(srv.URL, a.fixture.URL(""), path, olderLink(a, "replica secret", path, exp), exp), http.StatusUnauthorized},
+	} {
+		resp, err := http.Get(tc.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		if resp.StatusCode != tc.want {
+			t.Errorf("%s: status = %d, want %d", name, resp.StatusCode, tc.want)
+		}
+	}
+	if n := len(a.recorder.created); n != 1 || a.recorder.created[0].UserID != "u-agent-route-admin" {
+		t.Errorf("transfers = %+v, want one of the user who made the link", a.recorder.created)
+	}
+}
+
+// olderLink signs as servers before the user was in the link.
+func olderLink(a *archiveTestAgent, secret, path string, exp int64) string {
+	key := hmac.New(sha256.New, []byte(secret))
+	key.Write([]byte("platypus-preview-token/v1"))
+	mac := hmac.New(sha256.New, key.Sum(nil))
+	mac.Write([]byte(strings.Join([]string{a.fixture.ProjectID, a.fixture.AgentID, path, strconv.FormatInt(exp, 10)}, "|")))
+	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
