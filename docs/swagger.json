@@ -38777,6 +38777,10 @@
                 "created_by": {
                     "type": "string"
                 },
+                "host_count": {
+                    "description": "HostCount and OnlineCount are the project's approved hosts and those of\nthem online. Only in the list of projects, and only where the caller\nhas hosts:read.",
+                    "type": "integer"
+                },
                 "id": {
                     "type": "string"
                 },
@@ -38793,6 +38797,9 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "online_count": {
+                    "type": "integer"
                 },
                 "signs_server_certificate": {
                     "description": "SignsServerCertificate is true for the project whose CA signs the\nserver's own TLS certificate. It cannot be deleted.",

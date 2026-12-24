@@ -69,6 +69,11 @@ type projectResponse struct {
 	Slug      string    `json:"slug"`
 	CreatedAt time.Time `json:"created_at"`
 	CreatedBy string    `json:"created_by"`
+	// HostCount and OnlineCount are the project's approved hosts and those of
+	// them online. Only in the list of projects, and only where the caller
+	// has hosts:read.
+	HostCount   *int `json:"host_count,omitempty"`
+	OnlineCount *int `json:"online_count,omitempty"`
 	// AISummariesEnabled mirrors the per-project opt-in for sending
 	// finished terminal recordings to an LLM for a one-line summary.
 	// Always present (not omitempty) so the settings UI can render the
@@ -160,7 +165,9 @@ func (h *ProjectsHandler) List(c *gin.Context) {
 	}
 	out := make([]projectResponse, 0, len(res.Projects))
 	for _, p := range res.Projects {
-		out = append(out, h.toProjectResponse(p.Row))
+		r := h.toProjectResponse(p.Row)
+		r.HostCount, r.OnlineCount = p.HostCount, p.OnlineCount
+		out = append(out, r)
 	}
 	c.JSON(http.StatusOK, gin.H{"projects": out})
 }

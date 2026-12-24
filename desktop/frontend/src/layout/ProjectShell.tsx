@@ -9,7 +9,7 @@ import {
     useState,
 } from "react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useMatch, useNavigate } from "react-router-dom";
 
 import { qk } from "../lib/queryKeys";
 import { cn } from "../lib/cn";
@@ -36,6 +36,7 @@ import { lazyPart, asDialog } from "@/components/lazyPart";
 const CommandPalette = lazyPart(() => import("./CommandPalette"), asDialog);
 const AddServerDialog = lazyPart(withTexts(() => import("./AddServerDialog"), "onboarding"), asDialog);
 const CreateProjectDialog = lazyPart(() => import("./CreateProjectDialog"), asDialog);
+import { SERVERS_HREF } from "./nav";
 import TabRow from "./TabRow";
 import TopBar from "./TopBar";
 import { useProjectSlug, useRouteHost } from "./useRouteHost";
@@ -46,6 +47,8 @@ interface ShellState {
     projects: Project[];
     project: Project | null;
     refresh: () => Promise<void>;
+    // createProject opens the dialog for a new project.
+    createProject: () => void;
     // loading is true while the initial /projects fetch is in flight.
     // Surfaced so routes that render at a loading state (today:
     // ProjectsLanding) can show their own skeleton.
@@ -111,6 +114,8 @@ export default function ProjectShell() {
     useLiveAlerts(projectID);
     useLiveHosts(projectID);
     useEarlyHostList(projectID);
+    const [createOpen, setCreateOpen] = useState(false);
+    const createProject = useCallback(() => setCreateOpen(true), []);
     const seesTransfers = useSeesTransfers(user, projectID);
 
     if (!user) return null;
@@ -124,10 +129,10 @@ export default function ProjectShell() {
 
     return (
         <ProjectShellContext.Provider
-            value={{ projects: projectList, project, refresh, loading }}
+            value={{ projects: projectList, project, refresh, createProject, loading }}
         >
             <TransfersDrawerProvider projectID={project?.id} allowed={seesTransfers}>
-                <ShellChrome user={user} serverURL={serverURL} refresh={refresh}>
+                <ShellChrome user={user} serverURL={serverURL} refresh={refresh} createOpen={createOpen} setCreateOpen={setCreateOpen}>
                     <ShellContent projectsQuery={projectsQuery} slug={slug} found={project !== null} />
                 </ShellChrome>
             </TransfersDrawerProvider>
@@ -175,19 +180,24 @@ function ShellChrome({
     user,
     serverURL,
     refresh,
+    createOpen,
+    setCreateOpen,
     children,
 }: {
     user: SessionUser;
     serverURL: string;
     refresh: () => Promise<void>;
+    createOpen: boolean;
+    setCreateOpen: (open: boolean) => void;
     children: ReactNode;
 }) {
     const t = useT();
     const [addOpen, setAddOpen] = useState(false);
-    const [createOpen, setCreateOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const navigate = useNavigate();
-    const manageServers = useCallback(() => void navigate("/servers"), [navigate]);
+    const manageServers = useCallback(() => void navigate(SERVERS_HREF), [navigate]);
+    // The page of all servers is not in one: no server and no tabs of it.
+    const inServer = !useMatch(SERVERS_HREF);
     usePaletteHotkey(setPaletteOpen);
     useServerSwitchHotkeys();
     return (
@@ -207,12 +217,12 @@ function ShellChrome({
                 <TopBar
                     user={user}
                     serverURL={serverURL}
-                    onCreateProject={() => setCreateOpen(true)}
+                    inServer={inServer}
                     onAddServer={() => setAddOpen(true)}
                     onManageServers={manageServers}
                     onSearch={() => setPaletteOpen(true)}
                 />
-                <TabRow />
+                {inServer && <TabRow />}
             </header>
             {/* Also what the transfers drawer covers. */}
             <div className="relative flex min-h-0 flex-1 flex-col">

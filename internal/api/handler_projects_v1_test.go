@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -226,5 +227,63 @@ func TestProjects_ProjectAdminCanManageMembers(t *testing.T) {
 		map[string]string{"user_id": bob.ID, "role": "viewer"})
 	if w.Code != http.StatusNoContent {
 		t.Fatalf("project-admin add member status=%d body=%s", w.Code, w.Body.String())
+	}
+}
+
+// Hosts are counted as the host list shows them: no pending or archived one,
+// and only for who may read them.
+func TestProjects_ListCountsHosts(t *testing.T) {
+	r, db := projectsTestSetup(t)
+	admin := seedUserForAPITest(t, db, "admin", user.RoleAdmin)
+	bob := seedUserForAPITest(t, db, "bob", user.RoleOperator)
+	prod := seedProjectForAPITest(t, db, "prod", admin)
+	seedProjectForAPITest(t, db, "empty", admin)
+	var hosts []*storage.Host
+	for _, name := range []string{"on", "off", "pending", "archived"} {
+		hosts = append(hosts, seedHostForSecurityTest(t, db, prod, name))
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.ExecContext(testCtx(), q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE hosts SET approval_status = 'approved' WHERE id <> ?`, hosts[2].ID)
+	exec(`UPDATE hosts SET approval_status = 'pending' WHERE id = ?`, hosts[2].ID)
+	exec(`UPDATE hosts SET last_seen_at = ? WHERE id = ?`, time.Now().UTC().Add(-time.Hour), hosts[1].ID)
+	exec(`UPDATE hosts SET archived_at = ? WHERE id = ?`, time.Now().UTC(), hosts[3].ID)
+	if err := db.Roles().Create(testCtx(), &storage.Role{Slug: "blind", Name: "Blind", IsProject: true}, []string{"projects:read"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Projects().AddMember(testCtx(), prod.ID, bob.ID, "blind"); err != nil {
+		t.Fatal(err)
+	}
+
+	list := func(id string, role user.Role) string {
+		w := probeReqWithPath(r, "GET", "/api/v1/projects", mintBearerForUserID(t, db, id, role), nil)
+		var resp struct {
+			Projects []struct {
+				Slug   string `json:"slug"`
+				Hosts  *int   `json:"host_count"`
+				Online *int   `json:"online_count"`
+			} `json:"projects"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+			t.Fatalf("%v: %s", err, w.Body)
+		}
+		got := map[string]string{}
+		for _, p := range resp.Projects {
+			got[p.Slug] = "none"
+			if p.Hosts != nil && p.Online != nil {
+				got[p.Slug] = fmt.Sprintf("%d/%d", *p.Online, *p.Hosts)
+			}
+		}
+		return fmt.Sprint(got)
+	}
+	if got, want := list(admin.ID, user.RoleAdmin), "map[empty:0/0 prod:1/2]"; got != want {
+		t.Errorf("admin sees %s, want %s", got, want)
+	}
+	if got, want := list(bob.ID, user.RoleOperator), "map[prod:none]"; got != want {
+		t.Errorf("without hosts:read: %s, want %s", got, want)
 	}
 }

@@ -25,7 +25,8 @@ import { useT } from "@/i18n";
 interface Props {
     user: SessionUser;
     serverURL: string;
-    onCreateProject: () => void;
+    // False on the page of all servers.
+    inServer: boolean;
     onAddServer: () => void;
     onManageServers: () => void;
     onSearch: () => void;
@@ -34,9 +35,9 @@ interface Props {
 // TopBar is the first row of the header: where you are (server, project,
 // host, each with its switcher), search, AI agents, refresh, and the user menu. On a phone the
 // server is left to the command palette.
-export default function TopBar({ user, serverURL, onCreateProject, onAddServer, onManageServers, onSearch }: Props) {
+export default function TopBar({ user, serverURL, inServer, onAddServer, onManageServers, onSearch }: Props) {
     const t = useT();
-    const { project } = useShell();
+    const { project, createProject } = useShell();
     const { hostID } = useRouteHost();
     const { can } = useAccess(project?.id);
     return (
@@ -52,14 +53,16 @@ export default function TopBar({ user, serverURL, onCreateProject, onAddServer, 
                     </svg>
                     <span className="max-md:hidden">Platypus</span>
                 </Link>
-                <span className="flex min-w-0 items-center gap-1 max-md:hidden">
-                    <CrumbSlash />
-                    <ServerSwitcher onAddServer={onAddServer} onManageServers={onManageServers} />
-                </span>
+                {inServer && (
+                    <span className="flex min-w-0 items-center gap-1 max-md:hidden">
+                        <CrumbSlash />
+                        <ServerSwitcher onAddServer={onAddServer} onManageServers={onManageServers} />
+                    </span>
+                )}
                 {project && (
                     <>
                         <CrumbSlash />
-                        <ProjectCrumb project={project} canCreate={can("projects:create")} onCreate={onCreateProject} />
+                        <ProjectCrumb project={project} canCreate={can("projects:create")} onCreate={createProject} />
                     </>
                 )}
                 {project && hostID && (
@@ -178,11 +181,11 @@ function SearchButton({ onClick }: { onClick: () => void }) {
             onClick={onClick}
             data-testid="top-bar-search"
             aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
-            className="font-normal text-text-secondary max-md:size-9 max-md:p-0! md:pr-2"
+            className="font-normal text-text-secondary max-lg:size-8 max-lg:p-0! max-md:size-9 lg:pr-2"
         >
             <Search className="size-3.5!" />
-            <span className="w-44 text-left max-md:sr-only">{t("layout:searchPrompt")}</span>
-            <kbd aria-hidden className="rounded-sm border border-border px-1.5 font-sans text-xs max-md:hidden">
+            <span className="w-44 text-left max-lg:sr-only">{t("layout:searchPrompt")}</span>
+            <kbd aria-hidden className="rounded-sm border border-border px-1.5 font-sans text-xs max-lg:hidden">
                 {/* i18n-ignore: keys */}
                 {isMac ? "⌘ K" : "Ctrl K"}
             </kbd>

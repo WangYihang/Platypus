@@ -6,7 +6,7 @@ test.describe("projects multi", () => {
     test("project switcher dropdown lists both projects", async ({ page }) => {
         await loginAsAdmin(page);
         // Enter a project so the switcher shows a current project.
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await expect(page).toHaveURL(/\/projects\/default\/overview$/);
 
         // Click the project switcher in the top bar (the sidebar

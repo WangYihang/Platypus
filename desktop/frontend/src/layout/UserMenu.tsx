@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
+import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, Server, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
@@ -11,7 +11,7 @@ import { useAccess } from "@/lib/useAccess";
 import { useLanguage, useT, word } from "@/i18n";
 
 import AgentsLink from "./AgentsLink";
-import { ADMIN_PAGE, mayOpen } from "./nav";
+import { ADMIN_PAGE, SERVERS_HREF, mayOpen } from "./nav";
 
 const ITEM = "w-full justify-start px-2 font-normal";
 
@@ -75,6 +75,13 @@ export default function UserMenu({ user, serverURL }: Props) {
                 </Button>
             )}
             <AgentsLink variant="ghost" className={`${ITEM} md:hidden`} onClick={() => setMenuOpen(false)} />
+            {/* The switcher of the top bar has it, which a phone has no room for. */}
+            <Button asChild variant="ghost" size="sm" className={`${ITEM} md:hidden`}>
+                <Link to={SERVERS_HREF} onClick={() => setMenuOpen(false)}>
+                    <Server />
+                    {t("layout:servers.manage")}
+                </Link>
+            </Button>
             <div className="my-1 border-y border-border py-1">
                 {links.map(({ href, icon, text }) => (
                     <Button key={href} asChild variant="ghost" size="sm" className={ITEM}>

@@ -17,7 +17,7 @@ test.describe("audit logs", () => {
     // /activity/recordings, /activity/transfers.
     test("Activity route defaults to Sessions tab", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /^Activity$/ }).click();
         await expect(page).toHaveURL(/\/projects\/default\/activity\/sessions$/);
         await expect(page.getByRole("link", { name: /^Activity$/ })).toBeVisible();

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { FolderOpen, LayoutGrid } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { FolderOpen, LayoutGrid, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import Card from "../components/Card";
@@ -7,9 +8,12 @@ import Mono from "../components/Mono";
 import PageShell from "../components/PageShell";
 import { useShell } from "../layout/ProjectShell";
 import { font, palette, space } from "../layout/theme";
-import { Project } from "../lib/api";
+import { useActiveServer } from "../layout/server-switcher/hooks";
+import { Project, listProjects } from "../lib/api";
+import { qk } from "../lib/queryKeys";
 import { getSessionUser } from "../lib/auth";
 import { fromNow } from "../lib/time";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import StateView from "@/components/StateView";
 import { projectHref } from "@/layout/nav";
@@ -22,7 +26,10 @@ import { useT } from "@/i18n";
 // project's overview.
 export default function ProjectsLanding() {
     const t = useT();
-    const { projects, loading } = useShell();
+    const { projects, loading, createProject } = useShell();
+    // The shell's list, kept fresh here: it says how many hosts are online.
+    useQuery({ queryKey: qk.projects(), queryFn: listProjects, refetchInterval: 60_000 });
+    const server = useActiveServer()?.name;
     const navigate = useNavigate();
     const { can } = useAccess();
 
@@ -36,7 +43,15 @@ export default function ProjectsLanding() {
     return (
         <PageShell
             title={t("layout:nav.projects")}
-            subtitle={t("overview:projects.subtitle")}
+            subtitle={server && t("overview:projects.subtitle", { server })}
+            actions={
+                mayCreate && (
+                    <Button size="sm" onClick={createProject}>
+                        <Plus />
+                        {t("layout:newProject")}
+                    </Button>
+                )
+            }
         >
             {loading ? (
                 <ProjectsLandingSkeleton />
@@ -143,7 +158,12 @@ function ProjectTile({ project, onOpen }: { project: Project; onOpen: () => void
                 >
                     {project.name}
                 </div>
-                <div style={{ color: palette.textSecondary, fontSize: font.size.xs }}>
+                {project.host_count !== undefined && (
+                    <div style={{ color: palette.textSecondary, fontSize: font.size.sm }}>
+                        {t("overview:projects.hosts", { count: project.host_count, online: project.online_count ?? 0 })}
+                    </div>
+                )}
+                <div style={{ color: palette.textMuted, fontSize: font.size.xs }}>
                     {t("overview:projects.created", { time: fromNow(project.created_at) })}
                 </div>
             </div>

@@ -127,9 +127,11 @@ export const PROJECT_NAV = named([
     },
 ]);
 
+// The saved servers, one level above GLOBAL_NAV, which is one server's.
+export const SERVERS_HREF = "/servers";
+
 export const GLOBAL_NAV = named([
     { path: "projects", label: "layout:nav.projects" },
-    { path: "servers", label: "layout:nav.servers" },
     { path: "marketplace", label: "layout:nav.marketplace", keywords: "plugins" },
     {
         path: "admin",

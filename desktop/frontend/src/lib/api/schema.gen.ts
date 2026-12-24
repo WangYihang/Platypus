@@ -5012,6 +5012,12 @@ export interface ProjectResponse {
     ai_summaries_enabled: boolean;
     created_at: string;
     created_by: string;
+    /**
+     * HostCount and OnlineCount are the project's approved hosts and those of
+     * them online. Only in the list of projects, and only where the caller
+     * has hosts:read.
+     */
+    host_count?: number;
     id: string;
     /**
      * LogForwardLevel is the minimum level of agent and plugin log
@@ -5020,6 +5026,7 @@ export interface ProjectResponse {
      */
     log_forward_level: "off" | "error" | "warn" | "info" | "debug";
     name: string;
+    online_count?: number;
     /**
      * SignsServerCertificate is true for the project whose CA signs the
      * server's own TLS certificate. It cannot be deleted.

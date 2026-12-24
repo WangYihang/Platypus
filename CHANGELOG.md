@@ -9,9 +9,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (ui) The menu behind your initials links to the documentation, the website, GitHub
   and the form to report a problem. **Admin** is there as well, for those who may open it.
+- (ui, server) The projects page names the server and has **New project**, and each project
+  shows how many hosts it has and how many are online. The list of projects of the API has
+  them as `host_count` and `online_count`, where you have `hosts:read`.
 
 ### Changed
 
+- (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
+  *Manage all…* in the server switcher, on a phone from the menu behind your initials.
+  A click on a server there opens its projects.
 - (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
   your initials.
 - (security) **The activity log keeps complete commands**, up to 64 KiB each,

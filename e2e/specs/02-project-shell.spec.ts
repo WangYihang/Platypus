@@ -10,7 +10,7 @@ test.describe("project shell", () => {
         // a session rehydrate. Card with interactive+onClick exposes
         // role=button (see components/Card.tsx).
         await page
-            .getByRole("button", { name: /Default created/i })
+            .getByRole("button", { name: /Default .*created/i })
             .click();
         await expect(page).toHaveURL(/\/projects\/default\/overview$/);
 

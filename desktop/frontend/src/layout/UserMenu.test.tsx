@@ -69,9 +69,9 @@ describe("<UserMenu>", () => {
     });
 
     it.each([
-        ["admin", ["Account", "Preferences", "Admin", "AI agents"]],
-        [["admin:settings"] as Permission[], ["Account", "Preferences", "Admin", "AI agents"]],
-        ["operator", ["Account", "Preferences", "AI agents"]],
+        ["admin", ["Account", "Preferences", "Admin", "AI agents", "Manage servers…"]],
+        [["admin:settings"] as Permission[], ["Account", "Preferences", "Admin", "AI agents", "Manage servers…"]],
+        ["operator", ["Account", "Preferences", "AI agents", "Manage servers…"]],
     ])("offers the pages %s may open", async (role, pages) => {
         as.role = role;
         const user = userEvent.setup();

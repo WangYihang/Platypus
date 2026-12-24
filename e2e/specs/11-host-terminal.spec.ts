@@ -13,7 +13,7 @@ test.describe("terminal dock", () => {
     // here as the xterm prompt never appearing.
     test("Open terminal mounts xterm in the dock", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await page
             .getByTestId("hosts-table")

@@ -23,7 +23,7 @@ test.describe("no stale 'listeners' or 'dispatch' copy", () => {
 
     test("Fleet empty-state on a project with no agents", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Staging created/i }).click();
+        await page.getByRole("button", { name: /Staging .*created/i }).click();
         await page.getByRole("link", { name: /Hosts$/ }).click();
         await expect(
             page.getByTestId("hosts-table").getByText("No hosts yet"),

@@ -10,7 +10,7 @@ import { loginAsAdmin } from "../fixtures/auth";
 test.describe("members empty state", () => {
     test("explains that global admins have implicit access", async ({ page }) => {
         await loginAsAdmin(page);
-        await page.getByRole("button", { name: /Default created/i }).click();
+        await page.getByRole("button", { name: /Default .*created/i }).click();
         await page.getByRole("link", { name: /Settings$/ }).click();
         await page.getByRole("link", { name: "Members" }).click();
         await expect(page).toHaveURL(/\/members$/);
