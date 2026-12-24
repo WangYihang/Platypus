@@ -38,7 +38,7 @@ func small(used []string) []string {
 	return used
 }
 
-var canFlag = regexp.MustCompile(`"can_(edit|mark)":(true|false)`)
+var canFlag = regexp.MustCompile(`"(can_(delete|edit|mark)|assignable)":(true|false)`)
 
 // The page of a token advises to take off what it never used. So whatever a
 // token does, it can do the same with only the permissions noted for it.
@@ -61,7 +61,7 @@ func TestWhatIsNotUsedIsNotNeeded(t *testing.T) {
 		if fewCode == http.StatusForbidden && code != http.StatusForbidden {
 			t.Errorf("%s: only %v noted, but with these: %s", name, used, few)
 		}
-		// can_edit only tells a page what to offer. These two are about the
+		// can_edit and its like only tell a page what to offer. These two are about the
 		// token itself, the activities soon have these calls too, and some answers
 		// differ each time.
 		if name == "GET /api/v1/account/access" || name == "GET /api/v1/account/pat" || strings.Contains(name, "/activities") {
@@ -150,6 +150,49 @@ func TestGlobalRowsOfAnExportAreAUse(t *testing.T) {
 		}
 		if used, _ := s.uses(t, token); slices.Contains(used, "activity:read") != c.want {
 			t.Errorf("%q: %v", c.query, used)
+		}
+	}
+}
+
+// A role can be asked for with any text as a permission. That is no permission
+// the token lacks, and a text that PostgreSQL cannot store must not keep the
+// notes of all tokens from being written.
+func TestUnknownPermissionsAreNotNoted(t *testing.T) {
+	s := newAccessServer(t)
+	enforced := s.token(t, s.root.ID, "admin:roles")
+	older := s.token(t, s.root.ID, "admin:roles")
+	must(t, discard(s.db.ExecContext(t.Context(), `UPDATE auth_tokens SET scopes_enforced = 0 WHERE token_id = ?`, tokenIDOf(t, older))))
+	for _, token := range []string{enforced, older} {
+		for _, perm := range []string{"made:up", `a\u0000b`} {
+			s.do(http.MethodPost, "/api/v1/admin/roles", token, `{"slug":"x","name":"x","is_global":true,"permissions":["`+perm+`"]}`)
+		}
+		if used, refused := s.uses(t, token); slices.ContainsFunc(used, func(p string) bool { return p != "admin:roles" }) || len(refused) != 0 {
+			t.Errorf("used %q, refused %v", used, refused)
+		}
+	}
+}
+
+// A call that works was refused nothing, also when its answer has less in it or
+// says what else one might do: its owner would give the token more for nothing.
+func TestWhatWorksIsNoRefusal(t *testing.T) {
+	s := newAccessServer(t)
+	rules := parseRules(t, routeRules)
+	for _, name := range routeOrder(rules) {
+		if !strings.HasPrefix(name, "GET ") || !strings.Contains(rules[name], ":") {
+			continue
+		}
+		token := s.token(t, s.root.ID, rules[name])
+		code, _ := s.call(t, name, s.here.id, s.here.objects, token)
+		if _, refused := s.uses(t, token); code < 400 && len(refused) > 0 {
+			t.Errorf("%s with %s: %d, but refused %v", name, rules[name], code, refused)
+		}
+	}
+	for perm, want := range map[string]int{"admin:roles": http.StatusOK, "hosts:read": http.StatusForbidden} {
+		token := s.token(t, s.root.ID, perm)
+		w := s.do(http.MethodPost, "/api/v1/access/check?kind=role", token, `{"version":1,"kind":"role","name":"x","permissions":["hosts:exec"]}`)
+		_, refused := s.uses(t, token)
+		if w.Code != want || refused["hosts:exec"] != 0 || (refused["admin:roles"] > 0) != (want == http.StatusForbidden) {
+			t.Errorf("check with %s: %d %s, refused %v", perm, w.Code, w.Body, refused)
 		}
 	}
 }

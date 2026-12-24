@@ -235,7 +235,7 @@ func (s *Service) timelineAccess(ctx context.Context, c *Call, req *HostTimeline
 	out := make([]TimelineSource, len(timelineSources))
 	for i, src := range timelineSources {
 		asked := slices.Contains(req.Sources, src.name)
-		ok, err := s.mayRead(ctx, c, src.needs)
+		ok, err := s.allowed(ctx, c, src.needs)
 		if err != nil {
 			return nil, err
 		}

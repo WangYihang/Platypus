@@ -204,7 +204,7 @@ func (s *Service) checkRole(ctx context.Context, caller *Caller, slug string, do
 	if slug == "" {
 		created = NewRoleFromDocument(doc)
 	}
-	check := func(perms []string) error {
+	check := func(caller *Caller, perms []string) error {
 		if created != nil {
 			req := *created
 			req.Permissions = perms
@@ -214,7 +214,11 @@ func (s *Service) checkRole(ctx context.Context, caller *Caller, slug string, do
 		req.Permissions = &perms
 		return s.UpdateRole.Check(ctx, caller, &req)
 	}
-	if err := s.checkGrants(doc, check); err != nil {
+	// Without permissions it is not about what the document says.
+	if err := check(caller, nil); err != nil {
+		return err
+	}
+	if err := s.checkGrants(doc, func(perms []string) error { return check(caller.asking(), perms) }); err != nil {
 		return err
 	}
 	before := &storage.Role{}
@@ -242,9 +246,6 @@ func (s *Service) checkGrants(doc *accessdoc.Parsed, check func(perms []string) 
 		err := check(perms)
 		if err == nil {
 			return nil
-		}
-		if whatever := check(nil); whatever != nil {
-			return whatever // it is not about what the document says
 		}
 		perm := string(authz.PermissionOf(err))
 		if !slices.Contains(perms, perm) {

@@ -309,12 +309,18 @@ func (s *Service) endTunnel(ctx context.Context, c *Call, _ *TunnelRequest) (*Do
 	// In a browser everyone ends their own; a token needs a permission for it.
 	own := row.UserID == c.Caller.UserID
 	if !own || c.Caller.Token {
-		err := s.mayInProject(ctx, c.Caller, authz.ProjectsSettings, c.Resource.ProjectID)
-		if err != nil && own {
-			err = s.mayInProject(ctx, c.Caller, authz.TunnelsOpen, c.Resource.ProjectID)
-		}
+		all, err := s.allowed(ctx, c, authz.ProjectsSettings)
 		if err != nil {
-			return nil, fromAuthz(err)
+			return nil, err
+		}
+		if !all {
+			needs := authz.ProjectsSettings
+			if own {
+				needs = authz.TunnelsOpen
+			}
+			if err := s.mayInProject(ctx, c.Caller, needs, c.Resource.ProjectID); err != nil {
+				return nil, fromAuthz(err)
+			}
 		}
 	}
 	if err := s.db.Tunnels().Delete(ctx, row.ID); err != nil {

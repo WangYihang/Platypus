@@ -46,6 +46,13 @@ type Caller struct {
 	MaskInventoryValues bool
 }
 
+// asking is c for an operation's Check that only shows what c might do.
+func (c *Caller) asking() *Caller {
+	asks := *c
+	asks.Asking = true
+	return &asks
+}
+
 // rateKey is the rate-limit bucket of the caller: per user, shared
 // with the HTTP RPC middleware so both transports draw on one budget.
 func (c *Caller) rateKey() string {

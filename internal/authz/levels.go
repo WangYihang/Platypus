@@ -38,6 +38,17 @@ var serverActions = []Action{ProjectsCreate, ProjectsDelete, AdminUsers, AdminRo
 // ServerPermissions are the permissions that only a global role gives.
 func ServerPermissions() []Action { return slices.Clone(serverActions) }
 
+// knownPermissions keeps the notes of what tokens use free of other names: a
+// request can grant any text, and one that the database cannot store would
+// keep all notes from being written.
+var knownPermissions = func() map[string]bool {
+	known := map[string]bool{}
+	for _, perm := range Permissions() {
+		known[perm] = true
+	}
+	return known
+}()
+
 // Permissions are the slugs of all permissions, sorted.
 func Permissions() []string {
 	var out []string
