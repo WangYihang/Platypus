@@ -119,7 +119,7 @@ func runInstall(t *testing.T, fs *fakeServer, grant string, paths ...string) (st
 	t.Helper()
 	var out bytes.Buffer
 	cmd := pluginInstallCmd{
-		connection: connection{Server: fs.URL, Token: "pat_test", CA: fs.caPath, Project: "Web"},
+		connection: connection{Server: given(fs.URL), Token: "pat_test", CA: fs.caPath, Project: "Web"},
 		Agent:      "a1", Grant: grant, Timeout: 10e9, Paths: paths,
 	}
 	err := cmd.Run(&runContext{Context: t.Context(), out: &out})
@@ -170,6 +170,14 @@ func TestPluginInstallFilesNoGrant(t *testing.T) {
 	}
 	if !strings.Contains(out, "Granting   none") {
 		t.Errorf("output does not say nothing is granted:\n%s", out)
+	}
+}
+
+func TestDescribeInstallIsPrintable(t *testing.T) {
+	var out bytes.Buffer
+	describeInstall(&out, &pluginBundle{Info: &pluginbundle.BundleInfo{Name: "a\x1b[8m"}}, nil)
+	if strings.Contains(out.String(), "\x1b") {
+		t.Errorf("%q", out.String())
 	}
 }
 

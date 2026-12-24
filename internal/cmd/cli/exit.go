@@ -50,6 +50,15 @@ func (e *exitError) Error() string {
 
 func (e *exitError) Unwrap() error { return e.err }
 
+// exitOf is the exit code for that of a program on a host. Windows has larger
+// ones, of which a shell would see the last byte only: 256 is no success.
+func exitOf(code int) int {
+	if last := code & 0xff; last != 0 || code == 0 {
+		return last
+	}
+	return 255
+}
+
 // report says what went wrong, if something did, and returns the exit code.
 func (rc *runContext) report(err error) int {
 	if err == nil {

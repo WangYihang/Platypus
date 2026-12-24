@@ -74,6 +74,7 @@ func TestUnpackStaysInside(t *testing.T) {
 		"link up":           {{Name: "d/l", Typeflag: tar.TypeSymlink, Linkname: ".."}, {Name: "d/l/evil", Typeflag: tar.TypeReg}},
 		"link to a whole":   {{Name: "d/l", Typeflag: tar.TypeSymlink, Linkname: "/tmp"}},
 		"link through link": {{Name: "d/a", Typeflag: tar.TypeSymlink, Linkname: "."}, {Name: "d/a/l", Typeflag: tar.TypeSymlink, Linkname: ".."}},
+		"link back":         {{Name: "d/a", Typeflag: tar.TypeSymlink, Linkname: "."}, {Name: "d/l", Typeflag: tar.TypeSymlink, Linkname: "a/../x"}},
 	} {
 		outside := t.TempDir()
 		dir := filepath.Join(outside, "in")

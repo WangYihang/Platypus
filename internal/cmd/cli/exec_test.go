@@ -33,6 +33,14 @@ type blocked struct{}
 
 func (blocked) Read([]byte) (int, error) { select {} }
 
+func TestExitOf(t *testing.T) {
+	for code, want := range map[int]int{0: 0, 7: 7, -1: 255, 256: 255, 257: 1} {
+		if got := exitOf(code); got != want {
+			t.Errorf("%d = %d, want %d", code, got, want)
+		}
+	}
+}
+
 func TestShowResult(t *testing.T) {
 	for _, c := range []struct {
 		r           platypus.Result

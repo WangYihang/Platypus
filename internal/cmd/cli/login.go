@@ -43,6 +43,17 @@ func (c *loginCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
+	if err := c.keep(rc, store, a, &p); err != nil {
+		if p.Made {
+			a.discard(rc)
+		}
+		return err
+	}
+	return nil
+}
+
+// keep stores the sign-in, and ends the one it replaces.
+func (c *loginCmd) keep(rc *runContext, store *profile.Store, a *account, p *profile.Profile) error {
 	client, err := a.client()
 	if err != nil {
 		return err
@@ -53,8 +64,8 @@ func (c *loginCmd) Run(rc *runContext) error {
 	}
 	name := cmp.Or(c.Profile, hostOf(a.server))
 	former := formerToken(store, name, a)
-	keepProject(store, name, &p, res.Projects)
-	noKeyStore, err := store.SignIn(name, p, a.token)
+	keepProject(store, name, p, res.Projects)
+	noKeyStore, err := store.SignIn(name, *p, a.token)
 	if err != nil {
 		return err
 	}
@@ -63,12 +74,26 @@ func (c *loginCmd) Run(rc *runContext) error {
 			rc.say("The access token of the last sign-in could not be revoked: %s. Revoke it in the web UI under Account → Tokens.", explain(err))
 		}
 	}
-	rc.say("%s", signedIn(&p, name))
+	rc.say("%s", signedIn(p, name))
 	if noKeyStore != nil {
 		rc.say("This computer has no key store that works (%s). The access token is in %s, which only you can read.", noKeyStore, store.TokenFile())
 	}
-	rc.say("%s", projectChoice(&p, res.Projects))
+	rc.say("%s", projectChoice(p, res.Projects))
 	return nil
+}
+
+// discard revokes a token that was made and could not be kept: nobody would
+// know of it, and it is valid for months. It does so after Ctrl+C too.
+func (a *account) discard(rc *runContext) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(rc), 10*time.Second)
+	defer cancel()
+	client, err := a.client(api.WithRetries(0))
+	if err == nil {
+		err = client.API().Logout(ctx)
+	}
+	if err != nil {
+		rc.say("The new access token could not be revoked: %s. Revoke it in the web UI under Account → Tokens.", explain(err))
+	}
 }
 
 func (c *loginCmd) account() (*account, []byte, error) {
@@ -159,15 +184,16 @@ func (a *account) readToken(rc *runContext, p *profile.Profile) error {
 // made that. Nobody needs it once the new one is stored.
 func formerToken(store *profile.Store, name string, a *account) *platypus.Client {
 	old, err := store.Get(name)
-	if err != nil || !old.Made || !sameServer(old.Server, a.server) {
+	if err != nil || !old.Made {
 		return nil
 	}
-	token, err := store.Token(name)
-	if err != nil || token == a.token {
+	former, err := (&connection{Profile: given(name)}).account()
+	if err != nil || former.token == a.token {
 		return nil
 	}
-	former := *a
-	former.token = token
+	if sameServer(former.server, a.server) {
+		former.transport = a.transport // its certificate may be a new one
+	}
 	client, err := former.client()
 	if err != nil {
 		return nil
@@ -244,7 +270,7 @@ func (c *logoutCmd) Run(rc *runContext) error {
 
 // revoke ends the token of a profile. One that is not valid any more is fine.
 func revoke(ctx context.Context, name string) error {
-	client, err := (&connection{Profile: name}).client()
+	client, err := (&connection{Profile: given(name)}).client()
 	if err != nil {
 		return err
 	}

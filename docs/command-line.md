@@ -197,7 +197,8 @@ Each sign-in is a profile, with the name of the server or the one of
 `login --profile NAME`. `platypus-cli profile list` shows them,
 `profile use NAME` changes to another, and `--profile NAME` or
 `PLATYPUS_PROFILE` does that for one command. In the same way `project use NAME`
-chooses the project, and `--project NAME` or `PLATYPUS_PROJECT` names it once.
+chooses the project, and `--project NAME` or `PLATYPUS_PROJECT` names it once. An
+empty `--project` or `--profile`, from a variable that is not set, is an error.
 
 `PLATYPUS_SERVER` and `PLATYPUS_TOKEN` win over a profile. The token of a profile
 is never sent to another address.

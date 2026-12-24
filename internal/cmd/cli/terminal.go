@@ -69,7 +69,7 @@ func terminalEnd(rc, ctx context.Context, t *platypus.Terminal, err error) error
 	case err == nil && t.ExitCode == 0:
 		return nil
 	case err == nil:
-		return &exitError{code: t.ExitCode & 0xff} // -1, for a signal, is 255
+		return &exitError{code: exitOf(t.ExitCode)}
 	case known:
 		return err
 	case rc.Err() != nil:

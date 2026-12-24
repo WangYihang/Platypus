@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
@@ -23,6 +25,8 @@ func (c *pluginKeygenCmd) Run(_ *runContext) error {
 				return fmt.Errorf("refusing to overwrite existing %s (pass --force to override)", p)
 			}
 		}
+	} else if err := os.Chmod(c.OutSecret, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("write secret: %w", err) // a file that is there keeps its permissions
 	}
 
 	sk, pk, err := pluginbundle.GenerateKeyPair()

@@ -93,7 +93,7 @@ func (u *unpacking) file(name string, mode fs.FileMode, content io.Reader) error
 // link makes a link, unless it leads out of the directory: something could
 // later be written through it.
 func (u *unpacking) link(name, to string) error {
-	if u.throughLink(filepath.Dir(name)) || path.IsAbs(to) || !filepath.IsLocal(filepath.Join(filepath.Dir(name), filepath.FromSlash(to))) {
+	if u.throughLink(filepath.Dir(name)) || climbsBack(to) || path.IsAbs(to) || !filepath.IsLocal(filepath.Join(filepath.Dir(name), filepath.FromSlash(to))) {
 		u.leave(name, "the link leads out of the directory, to "+to)
 		return nil
 	}
@@ -106,6 +106,19 @@ func (u *unpacking) link(name, to string) error {
 		u.leave(name, err.Error()) // such as on Windows, where it takes a right
 	}
 	return nil
+}
+
+// climbsBack reports whether a ".." comes after a name. If that name is a link,
+// the way back starts in another place than the text says.
+func climbsBack(to string) bool {
+	named := false
+	for part := range strings.SplitSeq(filepath.ToSlash(to), "/") {
+		if part == ".." && named {
+			return true
+		}
+		named = named || part != ".." && part != "." && part != ""
+	}
+	return false
 }
 
 // throughLink reports whether a part of dir is a link: what is in it is then
