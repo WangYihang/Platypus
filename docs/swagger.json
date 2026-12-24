@@ -3534,7 +3534,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "For players and viewers that cannot send headers. It is for this one file\nand expires at exp. Needs files:read.",
+                "description": "For players and viewers that cannot send headers. It is for this one file\nand expires at exp. The activity log names you for what is read through it.\nUse url as it is. Needs files:read.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3654,6 +3654,12 @@
                         "type": "integer",
                         "description": "At most this many bytes; 0 for all",
                         "name": "length",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "From fs_preview_token",
+                        "name": "user",
                         "in": "query"
                     },
                     {

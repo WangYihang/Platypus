@@ -57,6 +57,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `PUT …/fs/write` too, as `upload.file`. A read that the host refused has an
   entry with the reason, and entries of transfers name the address and the
   token, as other entries do.
+- (files) A video that is read by a link (`fs/preview-token`) is in the activity
+  log and the list of transfers with the user who made the link. A link made
+  before the upgrade ends with it: open the file again. Programs use `url` of
+  the answer as it is, which has a new parameter `user`.
 
 ## v2.0.0-rc.2 (2026-12-24)
 
