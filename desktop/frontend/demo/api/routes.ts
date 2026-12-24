@@ -23,9 +23,17 @@ import { sshRoutes } from "./ssh";
 import { timelineRoutes } from "./timeline";
 import { uploadRoutes } from "./uploads";
 import { usageRoutes } from "./usage";
+import { backupRoutes } from "./backups";
+import { compareRoutes } from "./compare";
+import { developerRoutes } from "./developer_tools";
+import { environmentRoutes } from "./environment";
+import { hardwareRoutes } from "./hardware";
+import { neighbourRoutes } from "./neighbours";
+import { packageAuditRoutes } from "./package_audit";
+import { problemRoutes } from "./problems";
 import type { Routes } from "./server";
 
 /** The first route that fits answers, so a named one comes before one with a parameter. */
 export const routes: Routes = noted({
-    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes,
+    ...projectRoutes, ...hostRoutes, ...usageRoutes, ...collectedRoutes, ...credentialRoutes, ...networkSecurityRoutes, ...sshRoutes, ...autostartRoutes, ...scanRoutes, ...fileIntegrityRoutes, ...loginRoutes, ...historyRoutes, ...changeRoutes, ...timelineRoutes, ...diskSpaceRoutes, ...pluginRoutes, ...alertRuleRoutes, ...alertChannelRoutes, ...alertRoutes, ...fileRoutes, ...uploadRoutes, ...recordingRoutes, ...sessionRoutes, ...activityRoutes, ...inspectionRoutes, ...backupRoutes, ...compareRoutes, ...developerRoutes, ...environmentRoutes, ...hardwareRoutes, ...neighbourRoutes, ...packageAuditRoutes, ...problemRoutes,
 });

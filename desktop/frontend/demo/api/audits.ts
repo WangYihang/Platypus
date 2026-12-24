@@ -33,7 +33,7 @@ export interface Audit<T extends Item> {
 /** One finding for each flag, with all the places that have it. */
 export function foundBy<T extends Item>({ name, items, evidence }: Audit<T>, h: Host): Found[] {
     const flagged = items(h).flatMap((item) => (item.flags ?? []).map((f) => ({ ...f, at: evidence(item) })));
-    return [...Map.groupBy(flagged, (f) => f.flag)].map(([flag, all]) => ({ id: `${name}.${flag}`, severity: all[0]!.severity, evidence: all.map((f) => f.at).join(", ") })).sort(bySeverity);
+    return [...Map.groupBy(flagged, (f) => f.flag)].map(([flag, all]) => ({ id: `${name}.${flag}`, severity: all[0]!.severity, evidence: all.map((f) => f.at).filter(Boolean).join(", ") })).sort(bySeverity);
 }
 
 export function auditRoutes<T extends Item>(audit: Audit<T>): Routes {

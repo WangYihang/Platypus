@@ -1,7 +1,11 @@
 import { baseFiles, baseServices } from "./base";
 import { clock } from "./clock";
 import { type Facts, Host, type Place, type System } from "./host";
+import { plantFirewall } from "./firewall";
+import { waitsForRestart } from "./packages";
 import { ROLES, mountPoint } from "./roles";
+import { plantSources } from "./sources";
+import { plant, withMeta } from "./spec";
 import { remember } from "./remember";
 import { CI_LOST, RAID, RESTARTED_WEB_02 } from "./story";
 import { GB, MB } from "./time";
@@ -34,7 +38,7 @@ const FLEET: Row[] = [
     { name: "web-02", role: "web", env: "prod", system: UBUNTU, place: FRANKFURT, ip: "192.0.2.12", cores: 4, memoryGB: 8, latency: 12, installed: [402, "11:47:53"], booted: RESTARTED_WEB_02, rootGB: 60 },
     { name: "api-01", role: "api", env: "prod", system: UBUNTU, place: FRANKFURT, ip: "192.0.2.21", cores: 8, memoryGB: 16, latency: 11, installed: [395, "14:03:31"], booted: [24, "05:31:07"], rootGB: 80 },
     { name: "db-01", role: "db", env: "prod", system: DEBIAN, place: FRANKFURT, ip: "192.0.2.31", cores: 8, memoryGB: 32, latency: 10, installed: [610, "09:38:16"], booted: [116, "04:47:20"], rootGB: 40, data: ["/var/lib/postgresql", 250, 0.6] },
-    { name: "db-02", role: "db", env: "prod", system: DEBIAN, place: AMSTERDAM, ip: "198.51.100.31", cores: 8, memoryGB: 32, latency: 18, installed: [588, "13:55:02"], booted: [93, "21:26:35"], rootGB: 40, data: ["/var/lib/postgresql", 420, 0.6], hardware: { vendor: "Example Computers", model: "Rack Server 1U", cpu: "Intel(R) Xeon(R) E-2378 CPU @ 2.60GHz" } },
+    { name: "db-02", role: "db", env: "prod", system: DEBIAN, place: AMSTERDAM, ip: "198.51.100.31", cores: 8, memoryGB: 32, latency: 18, installed: [588, "13:55:02"], booted: [93, "21:26:35"], rootGB: 40, data: ["/var/lib/postgresql", 465, 0.6], hardware: { vendor: "Example Computers", model: "Rack Server 1U", cpu: "Intel(R) Xeon(R) E-2334 CPU @ 3.40GHz" } },
     { name: "cache-01", role: "cache", env: "prod", system: DEBIAN, place: FRANKFURT, ip: "192.0.2.41", cores: 2, memoryGB: 16, latency: 11, installed: [377, "15:19:48"], booted: [116, "05:02:51"], rootGB: 40 },
     { name: "queue-01", role: "queue", env: "prod", system: DEBIAN, place: FRANKFURT, ip: "192.0.2.42", cores: 4, memoryGB: 8, latency: 12, installed: [377, "16:42:10"], booted: [61, "05:22:13"], rootGB: 40 },
     { name: "files-01", role: "files", env: "office", system: DEBIAN, place: AMSTERDAM, ip: "198.51.100.26", cores: 4, memoryGB: 8, latency: 19, installed: [633, "10:08:27"], booted: [74, "19:44:58"], rootGB: 40, data: ["/srv", 500, 0.9] },
@@ -67,6 +71,9 @@ function build(row: Row, index: number): Host {
     for (const disk of host.files.disks.slice(1)) mountPoint(host, disk.mountpoint);
     baseServices(host);
     ROLES[row.role]!(host);
+    plantSources(host);
+    plantFirewall(host);
+    if (waitsForRestart(host)) plant(host.files, "/run", { "reboot-required": withMeta({ at: clock(9, "06:21:00", "UTC") + index * 197 }, "*** System restart required ***\n") });
     remember(host);
     return host;
 }

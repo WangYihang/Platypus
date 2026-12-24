@@ -12,6 +12,10 @@ import { HOST, P, type Routes, hostOf, liveHost, notFound } from "./server";
 
 const CPU = { amd64: "Virtual CPU 2.6 GHz", arm64: "Virtual CPU (Arm) 2.8 GHz" } as Record<string, string>;
 
+export const cpuModel = (h: Host) => h.facts.hardware?.cpu ?? CPU[h.facts.system.arch]!;
+/** The processor of the server in the rack runs two threads on a core. */
+export const physicalCores = (h: Host) => (h.facts.hardware?.vendor === "Example Computers" ? h.facts.cores / 2 : h.facts.cores);
+
 const publicIP = (h: Host) => h.facts.publicIP ?? h.facts.ip;
 const info = (h: Host, ip = publicIP(h), { place } = h.facts): api.Info => ({ ip, version: 4, country: place.country, country_code: place.code, province: place.province, city: place.city });
 
@@ -24,7 +28,7 @@ export const joined = (h: Host) => Math.max(h.facts.installedAt + 2210, OPENED -
 const system = (h: Host) => ({
     os: "linux", arch: h.facts.system.arch, hostname: h.facts.name, platform: h.facts.system.platform, platform_family: h.facts.system.family,
     platform_version: h.facts.system.version, kernel_version: h.facts.system.kernel, machine_id: hex(h.id, 32), machine_type: machineType(h),
-    product_vendor: h.facts.hardware?.vendor ?? "Example Cloud", product_name: h.facts.hardware?.model ?? "Virtual Machine", num_cpu: h.facts.cores, cpu_model: h.facts.hardware?.cpu ?? CPU[h.facts.system.arch], boot_time_unix: h.facts.bootedAt,
+    product_vendor: h.facts.hardware?.vendor ?? "Example Cloud", product_name: h.facts.hardware?.model ?? "Virtual Machine", num_cpu: h.facts.cores, cpu_model: cpuModel(h), boot_time_unix: h.facts.bootedAt,
     primary_ip: h.facts.ip, primary_mac: baseMAC(h), public_ip: publicIP(h), public_ipv4: publicIP(h), timezone: h.facts.place.timezone, current_user: "root",
     build_version: VERSION, protocol_version: 2,
 });
@@ -83,7 +87,7 @@ function sysinfo(h: Host): api.SysInfoResponse {
     const used = Math.round(h.memoryUsed());
     const { memory } = h.facts;
     return {
-        ...system(h), num_cpu_physical: h.facts.hardware?.vendor === "Example Computers" ? h.facts.cores / 2 : h.facts.cores, cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(now() - 300), load15: h.load(now() - 900),
+        ...system(h), num_cpu_physical: physicalCores(h), cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(now() - 300), load15: h.load(now() - 900),
         mem_total: memory, mem_used: used, mem_free: Math.round((memory - used) * 0.4), mem_available: memory - used, swap_total: 0, swap_used: 0,
         disk_total: disk.total, disk_used: h.files.used(disk),
         disks: h.files.disks.map((d) => ({ device: d.device, mountpoint: d.mountpoint, fstype: d.fstype, total_bytes: d.total, used_bytes: h.files.used(d) })),

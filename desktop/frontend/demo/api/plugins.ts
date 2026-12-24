@@ -1,11 +1,13 @@
 import type * as api from "@/lib/api/schema.gen";
 import { HOST_VIEWS, viewPlugins } from "@/pages/host/views";
 
+import { KERNEL } from "../world/base";
 import type { Host, LogLine } from "../world/host";
 import { hash } from "../world/random";
 import { DAY, OPENED } from "../world/time";
 import { hostByID } from "../world/world";
 import { listeners } from "./listeners";
+import { caps, cronJobs, firewall, installedPackages, upgradable, users } from "./plugin_lists";
 import { AGENT, P, type Routes, hostOf } from "./server";
 
 const id = (name: string) => `com.platypus.sys-${name}`;
@@ -17,7 +19,7 @@ const installed = (): api.InstalledPlugin[] =>
         id: plugin, name: plugin.split(".").pop()!, version: "2.0.0", author: "Platypus", enabled: true, granted_capabilities: [], install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
     }));
 
-type Method = (h: Host, asked: Record<string, unknown>) => object;
+export type Method = (h: Host, asked: Record<string, unknown>) => object;
 
 const filesystems: Method = (h) => ({
     filesystems: h.files.disks.map((d) => {
@@ -50,14 +52,14 @@ const act: Method = (h, { name, action }) => {
     return error ? { error } : {};
 };
 
-const entry = (l: LogLine, i: number) => ({ timestampUs: l.at * 1e6, unit: l.unit, message: l.message, priority: l.priority, cursor: String(i) });
+const entry = (l: LogLine, i: number) => ({ timestampUs: l.at * 1e6, ...(l.unit === KERNEL ? { identifier: KERNEL } : { unit: l.unit }), message: l.message, priority: l.priority, cursor: String(i) });
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
 const query: Method = (h, { priority, lines = 200, kernel, ...asked }) => {
     const [unit, grep] = [text(asked.unit), text(asked.grep)];
     const wanted = (l: LogLine) =>
-        !kernel && (!unit || l.unit === unit || l.unit === `${unit}.service`) && (!priority || l.priority <= Number(priority)) && l.message.includes(grep);
+        (!kernel || l.unit === KERNEL) && (!unit || l.unit === unit || l.unit === `${unit}.service`) && (!priority || l.priority <= Number(priority)) && l.message.includes(grep);
     return { entries: h.journal.map(entry).filter((_, i) => wanted(h.journal[i]!)).slice(-Number(lines)) };
 };
 
@@ -78,6 +80,12 @@ const METHODS: Record<string, Method> = {
     [`${id("systemd-linux")} unit_action`]: act,
     [`${id("journald-linux")} query`]: query,
     [`${id("net-linux")} list_connections`]: (h) => ({ connections: connections(h) }),
+    [`${id("pkg-linux")} list_installed`]: installedPackages,
+    [`${id("pkg-linux")} list_upgradable`]: upgradable,
+    [`${id("users-linux")} list_users`]: users,
+    [`${id("cron-linux")} list_cron_jobs`]: cronJobs,
+    [`${id("firewall-linux")} list_firewall_rules`]: firewall,
+    [`${id("file-caps-linux")} list_file_caps`]: caps,
     [`${id("process")} kill`]: (h, { pid }) => (h.kill(Number(pid)) ? {} : { error: "Operation not permitted" }),
 };
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type * as api from "@/lib/api/schema.gen";
 
+import { Shell } from "../shell/shell";
+import { pending } from "../world/packages";
 import { fleet, hostByID } from "../world/world";
 import { page } from "./pages";
 import { routes } from "./routes";
@@ -50,6 +52,38 @@ describe("the pages agree with the host", () => {
         await get("/agents/agent-web-01/fs/mkdir?path=/srv/new", { method: "POST" });
         const { items } = await get<api.ListActivitiesResponse>("/activities?category=file&limit=1");
         expect(items[0]).toMatchObject({ action: "file.mkdir", actor_name: "ada", target_label: "web-01", meta: { path: "/srv/new" } });
+    });
+});
+
+describe("what stands in several places", () => {
+    it("has the backup of files-01 good again after one that worked", async () => {
+        const state = async () => (await get<api.HostBackups>("/hosts/host-files-01/backups")).backups[0]!.state;
+        const files = hostByID("host-files-01")!;
+        const shell = new Shell(files, { write: () => {}, columns: 0 });
+        files.files.remove("/srv/backup/old", { recursive: true });
+        await shell.run("systemctl start backup", new AbortController().signal);
+        expect(await state()).toBe("good");
+        expect(await openAlerts()).not.toContain("files-01 backup_problem");
+    });
+
+    it("has no update waiting after apt upgrade, but for the kernel", async () => {
+        const audit = () => get<{ findings: api.InventoryFinding[] }>("/hosts/host-db-02/package-audit");
+        expect((await audit()).findings[0]!.evidence).toBe("57 security updates");
+        await new Shell(hostByID("host-db-02")!, { write: () => {}, columns: 0 }).run("apt upgrade", new AbortController().signal);
+        expect(pending(hostByID("host-db-02")!).map((p) => p.name)).toEqual(["linux-image-amd64"]);
+        expect((await audit()).findings[0]!.evidence).toBe("1 security updates");
+    });
+
+    it("compares two hosts, those rows first in which they differ", async () => {
+        const { rows, counts } = await get<api.Comparison>("/inventory/compare?section=ssh&host=host-web-01&host=host-files-01");
+        expect(counts).toMatchObject({ missing: 0, unknown: 0 });
+        expect(rows.map((r) => r.status)).toEqual(rows.map((r) => r.status).sort());
+    });
+
+    it("no two machines have the same address of the card", async () => {
+        const { machines } = await get<api.NetworkMachines>("/network-machines?limit=100");
+        expect(new Set(machines.map((m) => m.mac)).size).toBe(machines.length);
+        expect(machines.length).toBeGreaterThan(fleet.length);
     });
 });
 

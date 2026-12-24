@@ -1,6 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/base";
+import { UIDS } from "../world/accounts";
 import { type File, textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { ADA } from "../world/people";

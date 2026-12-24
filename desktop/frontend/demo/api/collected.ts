@@ -1,6 +1,7 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import type { Container, Host, Service } from "../world/host";
+import { packageOf } from "../world/packages";
 import { hex } from "../world/random";
 import { GB, HOUR, iso } from "../world/time";
 import { PROJECT } from "../world/world";
@@ -34,7 +35,7 @@ function containers(h: Host): api.HostContainers {
     return {
         ...collected(h), project_id: PROJECT, policy_mode: "masked", findings: [], warnings: [], containers_total: h.containers.length, images_total: images(h).length,
         states: Object.fromEntries([...states].map(([state, all]) => [state, all.length])),
-        runtimes: [h.containers.length > 0 ? { runtime: "docker", status: "ok", version: "28.1.1" } : { runtime: "docker", status: "missing" }],
+        runtimes: [h.containers.length > 0 ? { runtime: "docker", status: "ok", version: packageOf(h, "docker.io")?.version.split("-")[0] } : { runtime: "docker", status: "missing" }],
     };
 }
 

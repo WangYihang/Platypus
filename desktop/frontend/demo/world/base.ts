@@ -1,24 +1,15 @@
 // What every host has: the files of a small Linux and its first services.
 
+import { HAS_DOCKER, admins, group, passwd } from "./accounts";
 import type { Host } from "./host";
 import { hex } from "./random";
 import { type Spec, plant, withMeta } from "./spec";
 import { PASSWORDS_ALLOWED } from "./story";
 import { MB, MINUTE, ago } from "./time";
 
-const PASSWD = [
-    "root:x:0:0:root:/root:/bin/bash",
-    "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin",
-    "www-data:x:33:33:www-data:/var/www:/usr/sbin/nologin",
-    "systemd-timesync:x:991:991::/:/usr/sbin/nologin",
-    "sshd:x:990:65534::/run/sshd:/usr/sbin/nologin",
-    "ada:x:1000:1000:Ada:/home/ada:/bin/bash",
-    "deploy:x:1001:1001::/home/deploy:/bin/bash",
-];
-
-export const UIDS: Record<string, number> = Object.fromEntries(PASSWD.map((line) => [line.split(":")[0]!, Number(line.split(":")[2])]));
-
 const lines = (...all: string[]) => `${all.join("\n")}\n`;
+
+const rhel = (host: Host) => host.facts.system.family === "rhel";
 
 const osRelease = ({ facts: { system } }: Host) =>
     lines(`PRETTY_NAME="${system.name}"`, `NAME="${system.name.split(" ")[0]}"`, `VERSION_ID="${system.family === "rhel" ? system.version : system.version.split(".").slice(0, system.platform === "ubuntu" ? 2 : 1).join(".")}"`, `ID=${system.platform}`, `ID_LIKE=${system.family}`);
@@ -32,22 +23,34 @@ const sshd = (host: Host) => {
     return host.facts.role === "mail" ? withMeta({ at: PASSWORDS_ALLOWED }, text("yes")) : text("no");
 };
 
+const cron = (host: Host): Record<string, Spec> =>
+    rhel(host)
+        ? { crontab: lines("SHELL=/bin/bash", "PATH=/sbin:/bin:/usr/sbin:/usr/bin", "MAILTO=root"), "cron.d": { "0hourly": lines("01 * * * * root run-parts /etc/cron.hourly") }, "cron.daily": { logrotate: script("/usr/sbin/logrotate /etc/logrotate.conf") } }
+        : {
+              crontab: lines("SHELL=/bin/sh", "17 * * * * root run-parts --report /etc/cron.hourly", "25 6 * * * root run-parts --report /etc/cron.daily", "47 6 * * 7 root run-parts --report /etc/cron.weekly", "52 6 1 * * root run-parts --report /etc/cron.monthly"),
+              "cron.daily": { "apt-compat": script("exec /usr/lib/apt/apt.systemd.daily"), dpkg: script("/usr/libexec/dpkg/dpkg-db-backup"), logrotate: script("/usr/sbin/logrotate /etc/logrotate.conf"), "man-db": script("mandb --quiet") }, "cron.weekly": { "man-db": script("mandb --quiet --create") },
+          };
+const script = (command: string) => withMeta({ mode: 0o755 }, lines("#!/bin/sh", "set -e", command));
+
 const etc = (host: Host) => ({
     hostname: lines(host.facts.name),
     hosts: lines("127.0.0.1 localhost", `${host.facts.ip} ${host.facts.name}.example.com ${host.facts.name}`),
     "os-release": osRelease(host),
     fstab: fstab(host),
-    passwd: lines(...PASSWD),
+    passwd: passwd(host),
     "machine-id": lines(hex(host.id, 32)),
     "resolv.conf": lines("search example.com", "nameserver 192.0.2.53"),
-    crontab: lines("SHELL=/bin/sh", "17 * * * * root run-parts /etc/cron.hourly", "25 6 * * * root run-parts /etc/cron.daily"),
-    group: lines("root:x:0:", "sudo:x:27:ada", "docker:x:988:deploy", "ada:x:1000:", "deploy:x:1001:"),
+    ...cron(host),
+    group: group(host),
     shadow: withMeta({ mode: 0o640 }, lines("root:*:20012:0:99999:7:::", "ada:!:20012:0:99999:7:::", "deploy:!:20012:0:99999:7:::")),
-    sudoers: withMeta({ mode: 0o440 }, lines("Defaults env_reset", "root ALL=(ALL:ALL) ALL", "%sudo ALL=(ALL:ALL) ALL", "@includedir /etc/sudoers.d")),
+    sudoers: withMeta({ mode: 0o440 }, lines("Defaults env_reset", "root ALL=(ALL:ALL) ALL", `%${admins(host)} ALL=(ALL:ALL) ALL`, "@includedir /etc/sudoers.d")),
     "sudoers.d": { "90-deploy": withMeta({ mode: 0o440 }, lines("deploy ALL=(root) NOPASSWD: /usr/bin/systemctl, /usr/bin/journalctl, /usr/bin/docker")) },
     ssh: { sshd_config: sshd(host), ssh_host_ed25519_key: withMeta({ mode: 0o600 }, 411), "ssh_host_ed25519_key.pub": lines(`ssh-ed25519 ${hex(`${host.id} host key`, 60)} root@${host.facts.name}`) },
     systemd: { system: {} },
 });
+
+/** Lines of the journal that no service wrote. */
+export const KERNEL = "kernel";
 
 const usr = {
     bin: { bash: 1.4 * MB, curl: 0.3 * MB, python3: 7.7 * MB, tar: 0.5 * MB, ssh: 0.9 * MB },
@@ -56,15 +59,13 @@ const usr = {
 };
 
 const syslog = (host: Host) =>
-    lines(...Array.from({ length: 60 }, (_, i) => `${stamp(ago((60 - i) * 17 * MINUTE))} ${host.facts.name} CRON[${3100 + i * 13}]: (root) CMD (run-parts /etc/cron.hourly)`));
+    lines(...Array.from({ length: 60 }, (_, i) => `${stamp(ago((60 - i) * 17 * MINUTE))} ${host.facts.name} CRON[${3100 + i * 13}]: (root) CMD (run-parts --report /etc/cron.hourly)`));
 
 /** The time as a log has it: Mar 04 02:11:09. */
 export function stamp(unix: number): string {
     const [, day, month, , time] = new Date(unix * 1000).toUTCString().split(" ");
     return `${month} ${day} ${time}`;
 }
-
-const rhel = (host: Host) => host.facts.system.family === "rhel";
 
 /** Where the package manager keeps its things. */
 const packageFiles = (host: Host): Record<string, Spec> =>
@@ -93,13 +94,28 @@ export function baseFiles(host: Host) {
     });
 }
 
+/** What the kernel said as it started; the rest is long gone from the log. */
+function kernelLog(host: Host) {
+    const { system: { kernel }, bootedAt, memory } = host.facts;
+    const say = (after: number, message: string, priority = 6) => host.log(KERNEL, message, priority, bootedAt + after);
+    say(0, `Linux version ${kernel}`);
+    say(0, `Memory: ${Math.round(memory / 1024)}K available`);
+    for (const { device, mountpoint, fstype } of host.files.disks) say(2, fstype === "xfs" ? `XFS (${device.slice(5)}): Mounting V5 Filesystem` : `EXT4-fs (${device.slice(5)}): mounted filesystem with ordered data mode, ${mountpoint === "/" ? "ro" : "rw"}`);
+    say(4, "eth0: Link is Up - 1Gbps/Full - flow control off");
+}
+
 export function baseServices(host: Host) {
+    kernelLog(host);
     const root = (command: string, cpu: number, memory: number, threads = 1) => ({ command, user: "root", cpu: cpu || 0.004, memory: memory * MB, threads });
     host.add({ name: "systemd-journald.service", description: "Journal Service", program: root("/usr/lib/systemd/systemd-journald", 0.1, 38) });
     host.add({ name: "systemd-udevd.service", description: "Rule-based Manager for Device Events and Files", program: root("/usr/lib/systemd/systemd-udevd", 0, 9) });
-    host.add({ name: "systemd-timesyncd.service", description: "Network Time Synchronization", program: { ...root("/usr/lib/systemd/systemd-timesyncd", 0, 7), user: "systemd-timesync" } });
+    host.add(rhel(host) ? { name: "chronyd.service", description: "NTP client/server", program: { ...root("/usr/sbin/chronyd -F 2", 0, 5), user: "chrony" } } : { name: "systemd-timesyncd.service", description: "Network Time Synchronization", program: { ...root("/usr/lib/systemd/systemd-timesyncd", 0, 7), user: "systemd-timesync" } });
     const [cron, ssh] = rhel(host) ? ["crond.service", "OpenSSH server daemon"] : ["cron.service", "OpenBSD Secure Shell server"];
     host.add({ name: cron, description: "Regular background program processing daemon", program: root(`/usr/sbin/${cron.split(".")[0]} ${rhel(host) ? "-n" : "-f"}`, 0, 3) });
     host.add({ name: host.sshd, description: ssh, program: root("sshd: /usr/sbin/sshd -D [listener]", 0, 8), ports: [{ port: 22 }] });
+    if (HAS_DOCKER.has(host.facts.role)) {
+        host.add({ name: "containerd.service", description: "containerd container runtime", program: root("/usr/bin/containerd", 0.4, 52, 13) });
+        host.add({ name: "docker.service", description: "Docker Application Container Engine", program: root("/usr/bin/dockerd -H fd:// --containerd=/run/containerd/containerd.sock", 0.6, 94, 17) });
+    }
     host.add({ name: "platypus-agent.service", description: "Platypus agent", program: root("/opt/platypus/platypus-agent run", 0.3, 46, 14) });
 }

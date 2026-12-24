@@ -15,7 +15,7 @@ test("finds the old backup in the terminal, and the page shows the space at once
     await command(page, `rm /srv/backup/old/${BACKUP}`);
     await expect(disk).toContainText("69%");
     // The alert about the disk is over, the others stay.
-    await expect(page.getByRole("link", { name: /^Alerts/ })).toContainText("4");
+    await expect(page.getByRole("link", { name: /^Alerts/ })).toContainText("5");
 });
 
 test("finds it by the page Disk space, and deletes it in the file browser", async ({ page, demo }) => {
@@ -80,11 +80,11 @@ test("closes the findings about mail-01 when sshd takes no passwords", async ({ 
 test("a rule that is off closes its alerts", async ({ page, demo }) => {
     await demo.open("alerts/rules");
     const badge = page.getByRole("link", { name: /^Alerts/ }).first();
-    await expect(badge).toContainText("5");
+    await expect(badge).toContainText("6");
     await page.getByRole("row", { name: /Many failed logins/ }).getByRole("switch").click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Turn off" }).click();
     await expect(page.getByRole("row", { name: /Many failed logins/ }).getByRole("switch")).not.toBeChecked();
-    await expect(badge).toContainText("4");
+    await expect(badge).toContainText("5");
 });
 
 test("starts again after signing out", async ({ page, demo }) => {
@@ -107,9 +107,10 @@ test("runs in a frame without storage", async ({ page, demo: _ }) => {
 });
 
 const PAGES = [
-    "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "inventory/problems", "inventory/file-changes", "hosts/host-ci-01/info",
+    "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "hosts/host-ci-01/info", "hosts/host-db-02/hardware",
+    ...["", "/problems", "/backups", "/compare?host=host-web-01&host=host-web-02", "/file-changes", "/machines"].map((v) => `inventory${v}`),
     ...["sessions", "events", "recordings", "tasks", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections",
-    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config"].map((v) => `hosts/host-web-01/${v}`),
+    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours"].map((v) => `hosts/host-web-01/${v}`),
 ];
 for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
@@ -122,7 +123,7 @@ for (const at of PAGES) {
 }
 
 test.describe("what is not in the demo", () => {
-    for (const at of ["settings/members", "hosts/host-web-01/packages", "hosts/enrollment/install"]) {
+    for (const at of ["settings/members", "hosts/enrollment/install"]) {
         test(at, async ({ page, demo }) => {
             await demo.open(at, "zh");
             await expect(page.getByText("演示不包含此功能。")).toBeVisible();

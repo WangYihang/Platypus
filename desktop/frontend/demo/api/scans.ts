@@ -12,6 +12,7 @@ import { DEPLOYED_API, PASSWORDS_ALLOWED } from "../world/story";
 import { DAY, HOUR, OPENED, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
+import { MDS, openToMDS } from "./hardware";
 import { has, lets, page } from "./pages";
 import { HOST, P, type Call, type Routes, hostOf, liveHost, notFound } from "./server";
 import { sshSetting } from "./ssh";
@@ -44,8 +45,7 @@ function insecure(h: Host): Hit[] {
     if (h.facts.env !== "prod" || h.facts.role === "queue") hits.push(sysctl("net.ipv4.conf.all.send_redirects", 1, "low"));
     if (platform === "rocky") hits.push(sysctl("kernel.dmesg_restrict", 0, "low"));
     if (sshSetting(h, "passwordauthentication") === "yes") hits.push({ id: "ssh.password_authentication", check: "ssh.config", severity: "medium", evidence: "/etc/ssh/sshd_config: PasswordAuthentication yes", since: h.facts.role === "mail" ? PASSWORDS_ALLOWED : undefined });
-    // As a virtual machine sees it when its provider hides the microcode.
-    if (["mail", "files"].includes(h.facts.role)) hits.push({ id: "kernel.mitigations.mds", check: "kernel.mitigations", severity: "high", evidence: "/sys/devices/system/cpu/vulnerabilities/mds = Vulnerable: Clear CPU buffers attempted, no microcode; SMT Host state unknown" });
+    if (openToMDS(h)) hits.push({ id: "kernel.mitigations.mds", check: "kernel.mitigations", severity: "high", evidence: `/sys/devices/system/cpu/vulnerabilities/mds = ${MDS}` });
     return hits;
 }
 

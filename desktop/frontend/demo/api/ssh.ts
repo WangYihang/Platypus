@@ -1,6 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/base";
+import { UIDS } from "../world/accounts";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { PEOPLE } from "../world/people";
@@ -14,7 +14,7 @@ import { HOST, P, type Routes, hostOf } from "./server";
 
 const CONFIG = "/etc/ssh/sshd_config";
 /** What sshd does without a word about it. */
-const USUAL: Record<string, string> = { port: "22", permitrootlogin: "prohibit-password", passwordauthentication: "yes", pubkeyauthentication: "yes", x11forwarding: "no", maxauthtries: "6", permitemptypasswords: "no" };
+export const USUAL_SSH: Record<string, string> = { port: "22", permitrootlogin: "prohibit-password", passwordauthentication: "yes", pubkeyauthentication: "yes", x11forwarding: "no", maxauthtries: "6", permitemptypasswords: "no" };
 const VERSIONS: Record<string, string> = { ubuntu: "OpenSSH_9.6p1", debian: "OpenSSH_9.2p1", rocky: "OpenSSH_9.9p1" };
 
 const read = (h: Host, path: string) => {
@@ -35,7 +35,7 @@ function settings(h: Host): api.SshauditSetting[] {
 }
 
 export function sshSetting(h: Host, keyword: string): string {
-    return settings(h).find((s) => s.keyword === keyword)?.value ?? USUAL[keyword] ?? "";
+    return settings(h).find((s) => s.keyword === keyword)?.value ?? USUAL_SSH[keyword] ?? "";
 }
 
 export function sshFindings(h: Host): Found[] {
@@ -81,7 +81,7 @@ async function audit(h: Host): Promise<api.HostSSHAudit> {
     const all = accounts(h);
     const keys = keysOf(h);
     const own = settings(h);
-    const effective = Object.keys({ ...USUAL, ...Object.fromEntries(own.map((s) => [s.keyword, ""])) }).map((keyword): api.EffectiveSetting => ({ keyword, value: sshSetting(h, keyword), origin: "sshd" }));
+    const effective = Object.keys({ ...USUAL_SSH, ...Object.fromEntries(own.map((s) => [s.keyword, ""])) }).map((keyword): api.EffectiveSetting => ({ keyword, value: sshSetting(h, keyword), origin: "sshd" }));
     const mode = (path: string): api.SshauditFile => ({ path, mode: h.files.find(path)?.mode ?? 0o600, uid: UIDS.root, gid: UIDS.root });
     return {
         ...collected(h), project_id: PROJECT, policy_mode: "full", redaction: "none", users_total: all.length, accounts: all, authorized_keys: keys.filter((k) => k.kind === "authorized").length, warnings: [], findings: await Promise.all(sshFindings(h).map(finding)),

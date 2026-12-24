@@ -3,13 +3,10 @@ import type * as api from "@/lib/api/schema.gen";
 import { ADA } from "../world/people";
 import { DISK_FAILED } from "../world/story";
 import { HOUR, now } from "../world/time";
-import { PROJECT, fleet } from "../world/world";
+import { PROJECT } from "../world/world";
 import { USER } from "./about";
 import { type Raised, raised } from "./alert_rules";
-import { collectedAt } from "./audits";
-import { failedServices } from "./collected";
-import { bySeverity, countSeverities, textsOf } from "./findings";
-import { has, lets, page } from "./pages";
+import { lets, page } from "./pages";
 import { P, type Routes, notFound } from "./server";
 import { sessions } from "./sessions";
 
@@ -73,21 +70,6 @@ function acknowledge(ids: string[]): { acknowledged: number } {
     return { acknowledged: found.length };
 }
 
-async function problems(query: URLSearchParams): Promise<api.Problems> {
-    const { title, description, remediation } = await textsOf("services.service_failed");
-    const all = fleet.flatMap((h) =>
-        failedServices(h).map((s): api.Problem => ({
-            host_id: h.id, hostname: h.facts.name, kind: "services", item: s.name, name: s.name, problem: "service_failed", severity: "high", detail: `exit code ${s.exitCode}`, title, description, remediation,
-            first_seen_unix: s.since, checked_at_unix: collectedAt(h),
-        })),
-    );
-    const shown = all.filter((p) => lets(query, "host_id", p.host_id) && lets(query, "kind", p.kind) && lets(query, "severity", p.severity) && lets(query, "problem", p.problem) && has(query, p.hostname, p.item)).sort(bySeverity);
-    return {
-        problems: shown, hosts: new Set(shown.map((p) => p.host_id)).size, counts: countSeverities(shown), kinds: { services: shown.length }, all_kinds: ["services"],
-        coverage: [{ kind: "services", checked: fleet.length, failed: 0, never: 0 }], can_mark: false, expected: 0,
-    };
-}
-
 export const alertRoutes: Routes = {
     [`GET ${P}/alerts`]: ({ query }) => list(query),
     [`GET ${P}/alerts/summary`]: summary,
@@ -97,5 +79,4 @@ export const alertRoutes: Routes = {
         if (!alert) throw notFound("alert");
         return alert;
     },
-    [`GET ${P}/problems`]: ({ query }) => problems(query),
 };

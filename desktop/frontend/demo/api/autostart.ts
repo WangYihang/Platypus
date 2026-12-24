@@ -1,6 +1,7 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { UIDS } from "../world/base";
+import { UIDS } from "../world/accounts";
+import { cronOf } from "../world/cron";
 import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { PROJECT } from "../world/world";
@@ -30,10 +31,7 @@ export function entriesOf(h: Host): Entry[] {
     });
     const timers = [...(h.files.find("/etc/systemd/system") ? h.files.walk("/etc/systemd/system") : [])].map(([path]) => path).filter((p) => p.endsWith(".timer")).map((path) =>
         entry(path, { kind: "systemd", name: path.split("/").pop()!, trigger: "schedule", schedule: linesOf(h, path).find((l) => l.startsWith("OnCalendar=")) }));
-    const cron = linesOf(h, "/etc/crontab").flatMap((text, i) => {
-        const [, schedule, user, command] = /^((?:\S+\s+){4}\S+)\s+(\w+)\s+(.+)$/.exec(text) ?? [];
-        return schedule && user && command && !text.startsWith("#") ? [entry("/etc/crontab", { kind: "cron", name: command.split(" ").slice(0, 2).join(" "), trigger: "schedule", schedule, user, line: i + 1, commands: [{ directive: "", command }] })] : [];
-    });
+    const cron = cronOf(h).map(({ path, line, schedule, user, command }) => entry(path, { kind: "cron", name: command.split(" ")[0]!, trigger: "schedule", schedule, user, line, commands: [{ directive: "", command }] }));
     const sudo = [...h.files.walk("/etc/sudoers.d")].flatMap(([path]) => linesOf(h, path).flatMap((text, i) => {
         const [, user, command] = /^(\w+)\s+(.*NOPASSWD:.*)$/.exec(text) ?? [];
         if (!user || !command) return [];

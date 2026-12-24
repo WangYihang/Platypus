@@ -1,5 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
+import { rulesOf } from "../world/firewall";
 import type { Host } from "../world/host";
 import { DAY, OPENED, iso } from "../world/time";
 import { type Audit, auditRoutes } from "./audits";
@@ -29,10 +30,10 @@ function itemsOf(h: Host): Item[] {
         type: "listener", flags: l.exposure === "any" && EXPOSED[l.port] ? [EXPOSED[l.port]!] : [],
         listener: { proto: l.protocol, address: l.address, port: l.port, scope: l.exposure === "any" ? "all" : "loopback", service: NAMES[l.port], programs: l.owners.map((o) => ({ name: o.name ?? "", user: o.user ?? "", unit: o.unit })) },
     }));
-    const rules = 9 + h.services.length;
+    const rules = rulesOf(h).length;
     return [
         { type: "firewall", firewall: { family: "ipv4", state: "default_deny", backend: "nftables", rules }, flags: [] },
-        { type: "firewall", firewall: { family: "ipv6", state: "default_deny", backend: "nftables", rules: rules - 3 }, flags: [] },
+        { type: "firewall", firewall: { family: "ipv6", state: "default_deny", backend: "nftables", rules }, flags: [] },
         ...waits,
         { type: "resolver", resolver: { address: "192.0.2.53", scope: "private", path: "/etc/resolv.conf", line: 2 }, flags: [] },
         { type: "resolver_file", resolver_file: { path: "/etc/resolv.conf", mode: 0o644, uid: 0 }, flags: [] },

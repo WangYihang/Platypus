@@ -2,10 +2,12 @@
 
 import { NIGHTLY, failed, nightlyFile } from "./backup";
 import { newDir } from "./files";
+import { plantRepo } from "./git";
 import type { Host } from "./host";
 import { hash } from "./random";
 import { plant, withMeta } from "./spec";
-import { DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, shopConf } from "./story";
+import { BACKUP_TAKES } from "./rhythm";
+import { CI_LOST, DEPLOYED, DEPLOYED_API, DISK_FAILED, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, shopConf } from "./story";
 import { DAY, GB, HOUR, MB, ago, iso } from "./time";
 
 /** The copy that nobody needs any more: 148 GB of the disk of files-01. */
@@ -38,6 +40,7 @@ function web(host: Host) {
     host.run({ name: "shop-migrate", image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: "deploy", cpu: 0, memory: 0 } });
     plant(host.files, "/etc/nginx", { "nginx.conf": "worker_processes auto;\nevents { worker_connections 4096; }\nhttp { include /etc/nginx/conf.d/*.conf; }\n", "conf.d": { "shop.conf": isNew ? withMeta({ at: NGINX_CHANGED }, shopConf(true)) : shopConf(false) }, ssl: { "shop.pem": CERTIFICATE, "shop.key": withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
     plant(host.files, "/srv/shop", withMeta({ owner: "deploy", at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: shop\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, "NODE_ENV=production\nAPI_URL=http://192.0.2.21:8080\nSESSION_SECRET=not-a-real-secret\n") }));
+    plantRepo(host, "/srv/shop", { owner: "deploy", at: DEPLOYED - 141 * DAY + 5113, fetched: DEPLOYED - 141 * DAY + 5113, remote: "git@git.example.com:shop/deploy.git" });
     plant(host.files, "/var/www", { shop: { "index.html": "<!doctype html>\n<title>Shop</title>\n", assets: { "app.js": 0.8 * MB, "app.css": 96_000 } } });
     plant(host.files, "/var/log/nginx", withMeta({ days: 0, owner: "www-data", mode: 0o755 }, { "access.log": accessLog(host, 400), "error.log": "", "access.log.1": withMeta({ days: 1 }, 412 * MB) }));
     plant(host.files, "/var/lib/docker", { overlay2: { layers: 6.4 * GB }, volumes: {} });
@@ -55,12 +58,26 @@ function api(host: Host) {
     run("stock", 41, 0.8, 8081);
     run("worker", 72, 1.6);
     plant(host.files, "/srv/api", withMeta({ owner: "deploy", at: DEPLOYED_API + 23 }, { "compose.yaml": composeOfApi }));
+    plantRepo(host, "/srv/api", { owner: "deploy", at: DEPLOYED_API - 88 * DAY + 2977, fetched: DEPLOYED_API - 26 * DAY - 1408, remote: "git@git.example.com:shop/deploy.git" });
     plant(host.files, "/var/lib/docker", { overlay2: { layers: 9.1 * GB }, volumes: { cache: { data: 1.2 * GB } } });
 }
 
 function db(host: Host) {
     host.add({ name: "postgresql.service", description: "PostgreSQL RDBMS", program: { command: "/usr/lib/postgresql/17/bin/postgres -D /var/lib/postgresql/17/main", user: "postgres", cpu: 122, memory: 9.8 * GB, threads: 1 }, ports: [{ port: 5432 }] });
-    plant(host.files, "/var/lib/postgresql", withMeta({ owner: "postgres", days: 0, mode: 0o750 }, { "17": { main: { base: { shop: 141 * GB, postgres: 7.6 * MB }, pg_wal: { segments: 4.1 * GB }, PG_VERSION: "17\n" } } }));
+    plant(host.files, "/var/lib/postgresql", withMeta({ owner: "postgres", days: 0, mode: 0o750 }, { "17": { main: { base: { shop: 141 * GB, postgres: 7.6 * MB }, pg_wal: { segments: 4.1 * GB }, PG_VERSION: "17\n" } }, backup: withMeta({ mode: 0o750 }, {}) }));
+    // Three dumps are kept; the last one is of the night that is over.
+    const last = Math.floor(ago(2.5 * HOUR + BACKUP_TAKES) / DAY) * DAY + 2.5 * HOUR + BACKUP_TAKES;
+    for (const night of [2, 1, 0]) {
+        const at = last - night * DAY - Math.floor(240 * hash(host.seed, night, 91));
+        host.files.put(`/var/lib/postgresql/backup/shop-${iso(at).slice(0, 10)}.dump`, { kind: "file", size: Math.round((9.31 - night * 0.04 + 0.01 * hash(host.seed, night, 92)) * GB), mode: 0o640, owner: "postgres", mtime: at });
+    }
+    plant(host.files, "/etc/cron.d", { "backup-shop": "# Dumps the database of the shop, and keeps the last three.\n30 2 * * * postgres /usr/local/bin/backup-shop /var/lib/postgresql/backup\n" });
+    plant(host.files, "/usr/local/bin", { "backup-shop": withMeta({ mode: 0o755 }, "#!/bin/sh\nset -e\npg_dump --format=custom --file=\"$1/shop-$(date -u +%F).dump\" shop\nls -1t \"$1\"/shop-*.dump | tail -n +4 | xargs -r rm --\n") });
+    if (host.facts.hardware) {
+        host.log("kernel", "nvme nvme1: Device not ready; aborting reset, CSTS=0x1", 3, DISK_FAILED - 4);
+        host.log("kernel", "md/raid1:md0: Disk failure on nvme1n1p2, disabling device.", 2, DISK_FAILED);
+        host.log("kernel", "md/raid1:md0: Operation continuing on 1 devices.", 2, DISK_FAILED);
+    }
 }
 
 function cache(host: Host) {
@@ -100,6 +117,11 @@ function files(host: Host) {
 function ci(host: Host) {
     host.add({ name: "ci-runner.service", description: "Runner for builds", program: { command: "/usr/local/bin/ci-runner", user: "deploy", cpu: 140, memory: 3.1 * GB, threads: 31 } });
     plant(host.files, "/home/deploy/builds", withMeta({ owner: "deploy", days: 1 }, { cache: { "modules.tar": 18 * GB }, "last.log": "build 4711: ok\n" }));
+    for (const [i, name] of ["web", "orders", "stock", "worker"].entries()) {
+        const built = CI_LOST - (0.7 + 9.3 * i + 7 * hash(host.seed, i, 93)) * HOUR;
+        plantRepo(host, `/home/deploy/builds/${name}`, { owner: "deploy", at: Math.floor(built), fetched: Math.floor(built) - 9, remote: `https://git.example.com/shop/${name}.git`, ...(name === "web" && { branch: "release/2.14" }) });
+    }
+    plant(host.files, "/home/deploy/.nvm", withMeta({ owner: "deploy", days: 34 }, { alias: { default: "22\n" }, versions: { node: { "v22.12.0": { bin: { node: 118 * MB } }, "v20.18.1": { bin: { node: 95 * MB } } } } }));
 }
 
 function mail(host: Host) {
@@ -111,6 +133,8 @@ function mail(host: Host) {
 
 function metrics(host: Host) {
     host.add({ name: "prometheus.service", description: "Monitoring system and time series database", program: { command: "/usr/bin/prometheus --storage.tsdb.retention.time=90d", user: "prometheus", cpu: 48, memory: 3.4 * GB, threads: 15 }, ports: [{ port: 9090 }] });
+    plant(host.files, "/etc/prometheus", withMeta({ owner: "ada", days: 63 }, { "prometheus.yml": "global:\n  scrape_interval: 15s\n\nscrape_configs:\n  - job_name: node\n    static_configs:\n      - targets: [192.0.2.11:9100, 192.0.2.12:9100, 192.0.2.21:9100, 192.0.2.31:9100]\n  - job_name: haproxy\n    static_configs:\n      - targets: [203.0.113.14:8404]\n" }));
+    plantRepo(host, "/etc/prometheus", { owner: "ada", at: ago(63 * DAY + 4 * HOUR) });
     plant(host.files, "/var/lib/prometheus", withMeta({ owner: "prometheus", days: 0 }, { chunks: { "000114": 38 * GB, "000115": 22 * GB }, wal: { "00000812": 1.1 * GB } }));
 }
 
@@ -123,6 +147,8 @@ function pickup(host: Host) {
     host.add({ name: "cups.service", description: "CUPS Scheduler", program: { command: "/usr/sbin/cupsd -l", user: "root", cpu: 0.4, memory: 11 * MB, threads: 2 }, ports: [{ port: 631, local: true }] });
     host.add({ name: "label-printer.service", description: "Prints the labels of the pickup point", program: { command: "/usr/bin/python3 /opt/labels/print.py", user: "deploy", cpu: 2.3, memory: 58 * MB, threads: 3 } });
     plant(host.files, "/opt/labels", withMeta({ owner: "deploy", days: 47 }, { "print.py": "#!/usr/bin/env python3\n\"\"\"Asks the shop for new parcels and prints a label for each.\"\"\"\n\nimport json, subprocess, time, urllib.request\n\nURL = \"https://shop.example.com/api/pickup/sao-paulo\"\n\nwhile True:\n    for parcel in json.load(urllib.request.urlopen(URL)):\n        subprocess.run([\"lp\", \"-d\", \"labels\", parcel[\"label\"]], check=True)\n    time.sleep(20)\n" }));
+    // ben put the token into the address, so that the pickup point can fetch by itself.
+    plantRepo(host, "/opt/labels", { owner: "deploy", at: ago(47 * DAY + 3 * HOUR + 517), fetched: ago(5 * DAY + 2 * HOUR + 91), remote: "https://pickup:not-a-real-token@git.example.com/shop/labels.git" });
 }
 
 export const ROLES: Record<string, (host: Host) => void> = { web, api, db, cache, queue, files, ci, mail, metrics, edge, pickup };

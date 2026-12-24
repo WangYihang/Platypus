@@ -8,6 +8,7 @@ import { DAY, HOUR, OPENED, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
 import { USER } from "./about";
 import { type Hit, SCALE, hitsOf } from "./alert_hits";
+import { hasTag } from "./host_tags";
 import { STARTED } from "./project";
 import { P, type Routes, Refusal, notFound } from "./server";
 
@@ -34,7 +35,6 @@ rules.push({
     active_from_ms: (OPENED - 61 * DAY - 7213) * 1000, updated_at_ms: (OPENED - 61 * DAY - 7213) * 1000,
 });
 
-const hasTag = (h: Host, tag: string) => h.tags.some((t) => t.key === tag || `${t.key}=${t.value}` === tag);
 const inScope = (h: Host, { tag, not_tag }: api.AlertScope) => (!tag || hasTag(h, tag)) && !(not_tag && hasTag(h, not_tag));
 
 export interface Raised extends Hit {

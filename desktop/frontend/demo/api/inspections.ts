@@ -3,13 +3,14 @@ import type * as api from "@/lib/api/schema.gen";
 import { clock } from "../world/clock";
 import type { Host } from "../world/host";
 import { ADA } from "../world/people";
-import { DISK_FAILED, PASSWORDS_ALLOWED, RAID } from "../world/story";
+import { PASSWORDS_ALLOWED } from "../world/story";
 import { DAY, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
 import { USER } from "./about";
 import { collectedAt, foundBy } from "./audits";
 import { credentialFiles } from "./credentials";
 import { type Found, textsOf } from "./findings";
+import { hardwareProblems } from "./hardware";
 import { networkSecurity } from "./network_security";
 import { has, lets, page } from "./pages";
 import { P, type Routes, notFound } from "./server";
@@ -31,7 +32,7 @@ const FIND: Partial<Record<Check, (h: Host, check: api.InspectionCheck) => Hit[]
     exposed_services: (h) => foundBy(networkSecurity, h).filter((f) => f.id.endsWith("_exposed")),
     certificates: (h) => foundBy(networkSecurity, h).filter((f) => f.id.includes("certificate")).map((f) => ({ ...f, since: now() - 10 * DAY })),
     credential_files: (h) => foundBy(credentialFiles, h),
-    hardware: (h) => (h.files.disks.some((d) => d.device === RAID) ? [{ id: "hardware.raid_degraded", severity: "high", evidence: `${RAID} (raid1): 1 missing`, since: DISK_FAILED }] : []),
+    hardware: hardwareProblems,
     disk: (h, { percent = 90 }) => h.files.disks.flatMap((d) => {
         const used = (h.files.used(d) / d.total) * 100;
         return used >= percent ? [{ id: "disk", evidence: used.toFixed(0), mount: d.mountpoint, since: now() - 9 * DAY }] : [];

@@ -1,4 +1,4 @@
-import { type Node, joinPath, newDir, newFile } from "./files";
+import { type Node, joinPath, newDir, newFile, parentOf } from "./files";
 import { hashOf } from "./random";
 import { DAY, HOUR, MINUTE, OPENED } from "./time";
 import type { Tree } from "./tree";
@@ -35,6 +35,8 @@ const uneven = (path: string, size: number) => Math.round(size < 1e5 ? size : si
 export function plant(tree: Tree, path: string, spec: Spec | With, meta: With["set"] = {}): void {
     if (spec instanceof With) return plant(tree, path, spec.spec, { ...meta, ...spec.set });
     const mtime = Math.floor(meta.at ?? (meta.days === undefined ? written(tree, path) : daysAgo(path, meta.days)));
+    const above = parentOf(path);
+    if (path !== "/" && !tree.find(above)) plant(tree, above, {});
     if (typeof spec !== "object") {
         tree.put(path, newFile(typeof spec === "number" ? uneven(path, spec) : spec, mtime, meta.owner, meta.mode));
         return;

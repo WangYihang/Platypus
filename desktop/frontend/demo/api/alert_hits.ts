@@ -2,10 +2,11 @@ import type * as api from "@/lib/api/schema.gen";
 import type { AlertKind, Severity } from "@/lib/api";
 
 import type { Host } from "../world/host";
-import { DISK_FAILED, RAID } from "../world/story";
 import { DAY, HOUR, MINUTE, OPENED, iso, now } from "../world/time";
+import { backupProblems } from "./backups";
 import { failedServices } from "./collected";
 import { changesOf } from "./file_integrity";
+import { hardwareProblems } from "./hardware";
 import { latestFindings } from "./scans";
 
 /** How often the agents collect, which is how late an alert may be. */
@@ -26,6 +27,8 @@ const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
 const atLeast = (severity: Severity, min: Severity = "info") => ORDER.indexOf(severity) <= ORDER.indexOf(min);
 const say = (code: string, values: Record<string, string> = {}): api.Sentence[] => [{ code, values }];
 const time = (unix: number) => iso(unix).slice(0, 16).replace("T", " ") + " UTC";
+
+const BACKUP_TITLES: Record<NonNullable<api.Backup["problem"]>, string> = { backup_missing: "Backup missing", backup_old: "Backup too old", backup_empty: "Backup empty or too small", backup_small: "Backup much smaller than before" };
 
 type Finder = (h: Host, params: api.Params) => Hit[];
 
@@ -75,7 +78,8 @@ const FINDERS: Partial<Record<AlertKind, Finder>> = {
     host_offline: (h, { offline_min = 15 }) =>
         h.online ? [] : [{ id: "host", since: h.lastSeen() + offline_min * MINUTE, title: "Host is offline", detail: `Last seen ${time(h.lastSeen())}.`, texts: { title: say("offline"), detail: say("last_seen", { time: time(h.lastSeen()) }) } }],
     host_health: (h, { min_severity }) =>
-        h.files.disks.some((d) => d.device === RAID) && atLeast("high", min_severity) ? [{ id: "raid", since: DISK_FAILED + 38 * MINUTE, severity: "high", ...problem("hardware.raid_degraded", "A RAID is missing a disk", RAID, "raid1: 1 missing") }] : [],
+        hardwareProblems(h).filter((p) => atLeast(p.severity, min_severity)).map((p) => ({ id: p.problem === "raid_degraded" ? "raid" : p.problem, since: p.since + 38 * MINUTE, severity: p.severity, ...problem(p.id, p.title, p.item, p.evidence) })),
+    backup_problem: (h) => backupProblems(h).map(({ check, result, since }) => ({ id: check.id, since: since + 11 * MINUTE, ...problem(`backups.${result.problem}`, BACKUP_TITLES[result.problem!], check.name, result.detail!.replace(/\.$/, "")) })),
     file_changed: (h, { min_severity }) =>
         changesOf(h).filter((c) => atLeast(c.severity, min_severity)).map((c) => {
             const code = { added: "file_added", removed: "file_removed", changed: "file_changed", "": "file_changed" }[c.change];
