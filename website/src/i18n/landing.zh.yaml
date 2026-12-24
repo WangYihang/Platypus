@@ -58,3 +58,6 @@ people:
   sponsors: 赞助者
   more: '<a href="/zh/sponsor/">赞助页面</a>'
   none: '曾经的赞助者、赞助等级和其他帮助方式见<a href="/zh/sponsor/">赞助页面</a>。'
+  # The names follow.
+  past: '感谢<a href="/zh/sponsor/">曾经的赞助者</a>：'
+  comma: "、"

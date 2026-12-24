@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Payment, addMonths, backers, levelOn, ranked } from "./sponsors.ts";
+import { type Payment, addMonths, backers, levelOn, ranked, yearsOf } from "./sponsors.ts";
 
 let id = 0;
 const pay = (slug: string, day: string, dollars: number, frequency = "MONTHLY", status = frequency === "ONETIME" ? "PAID" : "ACTIVE", more: Partial<Payment> = {}): Payment => ({
@@ -59,6 +59,15 @@ test("the months of one order are not added up, two orders are", () => {
     const more = { ...again, amount: { valueInCents: 10000, currency: "USD" } };
     assert.equal(level([more, first], "2027-04-15"), 100); // whatever the order of the answer
     assert.equal(level([pay("a", "2027-03-14", 20), pay("a", "2027-03-01", 60, "ONETIME")], "2027-03-15"), 25);
+});
+
+test("the years are those of the first and the last payment", () => {
+    const first = pay("a", "2021-07-14", 4, "MONTHLY", "CANCELLED"), last = { ...first, createdAt: "2024-12-14T10:00:00Z" };
+    const [a] = backers([last, { ...first, createdAt: "2022-01-14T10:00:00Z" }, first, { ...first, createdAt: "2020-07-14T10:00:00Z", isRefunded: true }]);
+    assert.equal(a?.since, "2021-07-14");
+    assert.deepEqual(a?.periods, [{ from: "2024-12-14", until: "2025-01-14", yearly: 4800 }]);
+    assert.deepEqual(yearsOf(a), ["2021", "2024"]);
+    assert.equal(yearsOf({ periods: [] }), null);
 });
 
 test("refunds and disputes do not count", () => {

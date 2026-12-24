@@ -19,6 +19,8 @@ const newest = readRelease();
 const { contributors, sponsors } = readPeople();
 // A name without a picture is on the sponsor page only.
 const shown = sponsors.some((s) => s.level !== null && s.level > 0 && s.name);
+// Without a present sponsor with a name, the past ones are thanked by name.
+const past = sponsors.some((s) => s.level !== null && s.name) ? [] : sponsors.filter((s) => s.name);
 const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1) });
 ---
 <Base title={t.title} description={t.description}>
@@ -47,7 +49,9 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
     <h2>{t.people.contributors}</h2>
     <div>
       <People people={contributors} />
-      {!shown && <p class="small soft" set:html={t.people.none} />}
+      {past.length > 0
+        ? <p class="small soft"><Fragment set:html={t.people.past} />{past.map((s) => s.name).join(t.people.comma)}</p>
+        : !shown && <p class="small soft" set:html={t.people.none} />}
     </div>
   </section>
   {shown && (

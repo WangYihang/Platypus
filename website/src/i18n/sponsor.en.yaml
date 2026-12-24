@@ -7,12 +7,14 @@ h1: Support Platypus
 lead: Platypus is free software. You can give money to the project through Open Collective, where income and spending are public.
 button: Give money on Open Collective
 use: The money pays for servers and the domain, for devices to test on, such as a Mac and a Windows computer, and for development time, including the AI tools used for it.
-# [n] is filled in by the page.
+# [n], [from] and [to] are filled in by the page.
 sponsors:
   h: Sponsors
   past: Past sponsors
   also: "Also:"
   comma: ", "
+  years: "[from] to [to]"
+  year: "[from]"
   one: One person who gave no name
   more: "[n] people who gave no name"
 # The levels are worked out in scripts/sponsors.ts.

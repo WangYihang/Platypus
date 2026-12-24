@@ -12,6 +12,7 @@ const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repo
 const { sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
 const named = past.filter((s) => s.name), unnamed = past.length - named.length;
+const years = ([from, to]: [string, string]) => (from === to ? t.sponsors.year : t.sponsors.years).replace("[from]", from).replace("[to]", to);
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">
@@ -35,7 +36,7 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
     {past.length > 0 && (
       <section>
         <h2>{t.sponsors.past}</h2>
-        {named.length > 0 && <People people={named.map((s) => ({ ...s, link: null }))} logos />}
+        {named.length > 0 && <People people={named.map((s) => ({ ...s, link: null, note: s.years ? years(s.years) : undefined }))} logos />}
         {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", String(unnamed))}</p>}
       </section>
     )}

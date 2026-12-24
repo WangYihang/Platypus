@@ -148,8 +148,8 @@ export type Picture = z.infer<typeof Picture>;
 /** Somebody with a name and a picture on the site. */
 export const Person = z.object({ id: z.string(), name: z.string(), link: z.string().nullable(), picture: Picture.nullable() });
 export type Person = z.infer<typeof Person>;
-/** The level is in US dollars a month, and null when it is over. */
-const Sponsor = Person.extend({ level: z.number().nullable() });
+/** The level is in US dollars a month, and null when it is over. The years are those of the first and the last payment. */
+const Sponsor = Person.extend({ level: z.number().nullable(), years: z.tuple([z.string(), z.string()]).nullable() });
 export type Sponsor = z.infer<typeof Sponsor>;
 export const People = z.object({ contributors: z.array(Person), sponsors: z.array(Sponsor), commenters: z.array(Person) });
 export type People = z.infer<typeof People>;

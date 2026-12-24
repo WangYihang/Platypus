@@ -7,12 +7,14 @@ h1: 支持 Platypus
 lead: Platypus 是自由软件。你可以通过 Open Collective 给项目捐款，每一笔收入和支出都在那里公开。
 button: 去 Open Collective 捐款
 use: 这些钱用于服务器和域名、测试设备（例如测试 macOS 和 Windows 用的电脑），以及开发时间，包括开发中用到的 AI 工具。
-# [n] 由页面填入。
+# [n]、[from] 和 [to] 由页面填入。
 sponsors:
   h: 赞助者
   past: 曾经的赞助者
   also: 还有：
   comma: 、
+  years: "[from] 年到 [to] 年"
+  year: "[from] 年"
   one: 一位没有留名的赞助者
   more: "[n] 位没有留名的赞助者"
 # 等级由 scripts/sponsors.ts 计算。
