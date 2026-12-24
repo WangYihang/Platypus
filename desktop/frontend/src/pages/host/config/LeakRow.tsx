@@ -8,7 +8,7 @@ import { severityTone } from "@/lib/severity";
 import { Badge } from "@/components/ui/badge";
 import Disclosure from "@/components/Disclosure";
 import DataList from "@/components/DataList";
-import { translated, useT } from "@/i18n";
+import { useT, word } from "@/i18n";
 
 interface Props {
     leak: ConfigLeak;
@@ -42,7 +42,7 @@ export function LeakRow({ leak }: Props) {
             <DataList
                 items={[
                     { label: t("host:config.auditor"), value: <Mono>{leak.auditor_id}</Mono> },
-                    { label: t("security:table.category"), value: <Mono>{translated("security:category", leak.category, leak.category)}</Mono> },
+                    { label: t("security:table.category"), value: <Mono>{word("security:category", leak.category)}</Mono> },
                     { label: t("host:config.leakID"), value: <Mono>{leak.leak_id}</Mono> },
                 ]}
             />

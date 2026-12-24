@@ -157,6 +157,7 @@
         "hardware": "hardware",
         "network_security": "network security",
         "package_audit": "update and source",
+        "services": "service",
         "cloud": "cloud credential",
         "database": "database",
         "env": "environment variable",

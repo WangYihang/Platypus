@@ -36,6 +36,7 @@
         "hardware": "硬件",
         "network_security": "网络安全",
         "package_audit": "更新和软件源",
+        "services": "服务",
         "cloud": "云凭据",
         "database": "数据库",
         "env": "环境变量",
