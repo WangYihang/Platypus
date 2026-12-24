@@ -390,6 +390,7 @@ type hostListResponse struct {
 // @Description filter, the most common first. Answers 304 when If-None-Match names the
 // @Description current ETag. Needs hosts:read.
 // @ID          host_filters
+// @x-web-ui    true
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -426,6 +427,7 @@ func (h *HostsHandler) Filters(c *gin.Context) {
 // @Description database is false when the server has no location database. Answers
 // @Description 304 when If-None-Match names the current ETag. Needs hosts:read.
 // @ID          host_places
+// @x-web-ui    true
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -656,6 +658,7 @@ func (h *HostsHandler) ListPendingApprovals(c *gin.Context) {
 // @Summary     Count hosts that wait for approval
 // @Description Needs hosts:read.
 // @ID          count_pending_hosts
+// @x-web-ui    true
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"
@@ -684,6 +687,7 @@ func (h *HostsHandler) PendingApprovalCount(c *gin.Context) {
 // @Description three of those, the longest away first, and up to three pending
 // @Description hosts, oldest first, are named. Needs hosts:read.
 // @ID          host_summary
+// @x-web-ui    true
 // @Tags        hosts
 // @Produce     json
 // @Param       pid path string true "Project ID"

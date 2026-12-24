@@ -170,6 +170,7 @@ type downloadURLResponse = operations.RecordingURL
 // @Description The link needs no token and expires. It exists only on servers that are
 // @Description set up for it (option objects-presign-ttl). Needs recordings:read.
 // @ID          recording_download_url
+// @x-web-ui    true
 // @Tags        recordings
 // @Produce     json
 // @Param       pid path string true "Project ID"

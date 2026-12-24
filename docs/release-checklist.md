@@ -132,7 +132,7 @@ a version cannot be made again.
     GitHub Actions; when the build fails, the website stays as it was. Add the
     version to `versions` in `website/data/docs.yaml` before the commit if the
     website should keep its docs.
-12. **Python client**, if you want it on PyPI: **Actions → Publish the Python
+12. **Python client**, from v2.1.0 on, not before: **Actions → Publish the Python
     client → Run workflow**, from the tag
     ([first time](releasing.md#the-python-client)).
 

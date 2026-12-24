@@ -223,3 +223,8 @@ The API has the version of the server, which follows
 JSON fields, the content of a cursor, limits and defaults, the routes that only
 agents use, and anything that is not in [swagger.yaml](swagger.yaml). A security
 fix may break a promise if there is no other way; the changelog says so.
+
+**Also not promised:** operations with `x-web-ui: true` in
+[swagger.yaml](swagger.yaml). They serve a page of the web UI, such as the
+figures above a list or the preview in a dialog. They may change or go in any
+version.

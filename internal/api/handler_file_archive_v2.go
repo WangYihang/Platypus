@@ -153,6 +153,7 @@ type previewTokenResponse struct {
 // @Description and expires at exp. The activity log names you for what is read through it.
 // @Description Use url as it is. Needs files:read.
 // @ID          fs_preview_token
+// @x-web-ui    true
 // @Tags        files
 // @Accept      json
 // @Produce     json

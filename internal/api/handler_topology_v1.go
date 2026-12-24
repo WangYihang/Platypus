@@ -268,6 +268,7 @@ type topologyLinkTraffic struct {
 // @Description now, over the last seconds. Ask every few seconds: the first answer
 // @Description only begins to count. Needs hosts:read.
 // @ID          link_traffic
+// @x-web-ui    true
 // @Tags        topology
 // @Produce     json
 // @Param       pid path string true "Project ID"
