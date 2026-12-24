@@ -32,7 +32,7 @@ func TestMatchAllowsOneStep(t *testing.T) {
 	if !ok || d != 4*time.Minute {
 		t.Errorf("four minutes ahead: %s, %v", d, ok)
 	}
-	if _, ok := ClockDifference(secret, Code(secret, Step(now)-21), now); ok {
+	if d, ok := ClockDifference(secret, Code(secret, Step(now)-21), now); ok || d != 0 {
 		t.Error("more than ten minutes is found")
 	}
 }

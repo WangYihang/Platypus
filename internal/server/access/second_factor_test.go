@@ -288,6 +288,9 @@ func TestSetUpAndSignIn(t *testing.T) {
 	if a := set(u.code(8), u.pw); !a.is(400, "invalid_argument", "new_code_wrong") || a.Clock < 210 || a.Clock > 270 {
 		t.Errorf("a clock four minutes ahead: %s, %d", a, a.Clock)
 	}
+	if a := set("12345", u.pw); !a.is(400, "invalid_argument", "new_code_wrong") || a.Clock != 0 {
+		t.Errorf("a wrong first code tells of a clock %d s off: %s", a.Clock, a)
+	}
 	if a := set(u.code(0), "not-the-password"); a.Status != http.StatusForbidden {
 		t.Errorf("a wrong password: %s", a)
 	}
@@ -321,7 +324,7 @@ func TestSetUpAndSignIn(t *testing.T) {
 
 	// A missing code has no row.
 	want := map[string]int{
-		"user.second_factor_on <nil> <nil>": 3, "user.login password <nil>": 2, "user.login totp <nil>": 1, "user.login recovery_code <nil>": 1,
+		"user.second_factor_on <nil> <nil>": 4, "user.login password <nil>": 2, "user.login totp <nil>": 1, "user.login recovery_code <nil>": 1,
 		"user.login_failed <nil> wrong_code": 3,
 	}
 	got := map[string]int{}

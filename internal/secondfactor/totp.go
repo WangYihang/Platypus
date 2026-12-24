@@ -80,7 +80,10 @@ func Match(secret []byte, code string, now time.Time) (step int64, ok bool) {
 // one of the ten minutes before or after now.
 func ClockDifference(secret []byte, code string, now time.Time) (time.Duration, bool) {
 	step, ok := match(secret, code, Step(now), setupWindow)
-	return time.Duration(step-Step(now)) * StepSeconds * time.Second, ok
+	if !ok {
+		return 0, false // step is none, not 1970
+	}
+	return time.Duration(step-Step(now)) * StepSeconds * time.Second, true
 }
 
 // match looks at the nearest steps first.
