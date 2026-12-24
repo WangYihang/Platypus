@@ -96,13 +96,15 @@ const HOST = `${P}/hosts/host-web`;
 class Walk {
     private readonly data = new Set<string>();
     private readonly wrong: string[] = [];
+    /** Answers that the page may show before their data is here. */
+    private readonly answers: Promise<void>[] = [];
     /** On a live host a process may have the name of a code. */
     live = false;
 
     constructor(private readonly page: Page) {
         page.on("response", (r) => {
             if (!r.url().includes("/api/v1/")) return;
-            void r.json().then((body) => strings(body, this.data), () => undefined);
+            this.answers.push(r.json().then((body) => strings(body, this.data), () => undefined));
         });
     }
 
@@ -114,6 +116,7 @@ class Walk {
     }
 
     async check(where: string) {
+        await Promise.all(this.answers.splice(0));
         const data = [...this.data].filter((d) => d.length > 1 && (this.live || !translated.has(d))).sort((a, b) => b.length - a.length);
         for (const text of await texts(this.page)) {
             const words = english(text, data);
