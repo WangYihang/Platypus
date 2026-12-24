@@ -56,7 +56,7 @@ docs/host-inventory.md), project administration (`create_project`,
 `update_recording`, `delete_recording`), sign-in and the caller's own
 account (`auth_info`, `bootstrap`, `login`, `logout`,
 `change_password`, `list_auth_sessions`, `revoke_auth_session`,
-`issue_pat`, `list_pats`, `get_pat`, `revoke_pat`,
+`issue_pat`, `issue_cli_code`, `exchange_cli_code`, `list_pats`, `get_pat`, `revoke_pat`,
 `list_my_permissions`), enrollment (`issue_enrollment_token`,
 `list_enrollment_tokens`, `get_enrollment_token`,
 `revoke_enrollment_token`, the install artifacts and enrollment

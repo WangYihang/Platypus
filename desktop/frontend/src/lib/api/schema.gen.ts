@@ -2257,6 +2257,21 @@ export interface ErrorJSON {
     error: string;
 }
 
+export interface ExchangeCLICodeRequest {
+    code: string;
+}
+
+export interface ExchangeCLICodeResponse {
+    created_at: string;
+    expires_at: string;
+    name: string;
+    scopes: string[];
+    /** pat_<id>.<secret> */
+    token: string;
+    token_id: string;
+    username: string;
+}
+
 export interface ExecResponse {
     /** Error says why the command could not be started, else "". */
     error: string;
@@ -3977,6 +3992,18 @@ export interface IssueAccountPATResponse {
     /** pat_<id>.<secret> */
     token: string;
     token_id: string;
+}
+
+export interface IssueCLICodeRequest {
+    /** Name is that of the token, for example "platypus-cli on laptop". */
+    name: string;
+    scopes?: string[];
+    ttl_seconds?: number;
+}
+
+export interface IssueCLICodeResponse {
+    code: string;
+    expires_at: string;
 }
 
 export interface IssueEnrollmentTokenRequest {

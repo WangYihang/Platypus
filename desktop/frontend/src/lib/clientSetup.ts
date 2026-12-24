@@ -10,3 +10,6 @@ export const CA_FILE = "platypus-ca.pem";
 /** The server's address, without a slash at the end. */
 export const addressForClients = (info: Pick<MCPInfo, "url">): string =>
     (info.url || getSession()?.serverURL || defaultServerURL()).replace(/\/+$/, "");
+
+export const loginCommand = (info: Pick<MCPInfo, "url" | "ca_pem">): string =>
+    `platypus-cli login ${addressForClients(info)}${info.ca_pem ? ` --ca ${CA_FILE}` : ""}`;

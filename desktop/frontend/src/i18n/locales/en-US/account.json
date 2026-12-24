@@ -46,6 +46,15 @@
             "description": "It can never be retrieved again — issue a new one if you lose it."
         }
     },
+    "cli": {
+        "what": "Sign platypus-cli in on your computer. Run this in a terminal; it opens this page and asks for a code:",
+        "nothing": "Your role allows nothing that platypus-cli does, so there is nothing to sign in for. Ask an admin to change your role.",
+        "name": "Name of the token",
+        "nameHint": "To find it later in the list of your tokens.",
+        "may": "platypus-cli may do this, where your role in a project allows it",
+        "end": "platypus-cli stays signed in for {{days}} days, also after you sign out here. Under <tokens>Tokens</tokens> you can revoke it at any time.",
+        "warning": "Paste this code only into a terminal where you started the sign-in yourself. Whoever has the code can do all of this as you."
+    },
     "agents": {
         "server": {
             "title": "What this server allows",

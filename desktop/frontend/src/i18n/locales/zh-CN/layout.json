@@ -117,6 +117,7 @@
     "user": {
         "account": "账号",
         "agents": "AI 客户端",
+        "cli": "命令行",
         "preferences": "偏好设置",
         "logOut": "退出登录",
         "menu": "用户菜单，已登录为 {{user}}"

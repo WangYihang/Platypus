@@ -23,7 +23,20 @@ type Tickets interface {
 	ConsumePrincipal(t string) (*Principal, bool)
 	ForgetToken(tokenID string)
 	ForgetUser(userID string)
+	Codes
 }
+
+// Codes issues and redeems the codes that sign a command line in. They live as
+// tickets do: one use, TicketTTL, and they end with the session they were
+// issued to. A code is stored under another key than a ticket, so neither can
+// be used as the other. data is what the code is for.
+type Codes interface {
+	IssueCode(p *Principal, data string) (string, error)
+	ConsumeCode(code string) (p *Principal, data string, ok bool)
+}
+
+// codeKey is what a code is stored under. No ticket starts like this.
+func codeKey(code string) string { return "code:" + code }
 
 // TicketTTL is how long a freshly-issued ticket remains valid. Short enough
 // that a leaked ticket is useless minutes later; long enough that normal
@@ -45,6 +58,7 @@ type MemoryTickets struct {
 type wsTicket struct {
 	exp       time.Time
 	principal *Principal
+	data      string // of a code
 }
 
 func NewMemoryTickets() *MemoryTickets {
@@ -62,16 +76,28 @@ func (s *MemoryTickets) Issue() string {
 // issued to.
 func (s *MemoryTickets) IssueFor(p *Principal) string {
 	t := randomHex(32)
+	s.put(t, wsTicket{principal: p})
+	return t
+}
+
+// IssueCode implements Codes.
+func (s *MemoryTickets) IssueCode(p *Principal, data string) (string, error) {
+	code := rand.Text()
+	s.put(codeKey(code), wsTicket{principal: p, data: data})
+	return code, nil
+}
+
+func (s *MemoryTickets) put(key string, tk wsTicket) {
+	now := time.Now()
+	tk.exp = now.Add(TicketTTL)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tickets[t] = wsTicket{exp: time.Now().Add(TicketTTL), principal: p}
-	now := time.Now()
+	s.tickets[key] = tk
 	for k, tk := range s.tickets {
 		if now.After(tk.exp) {
 			delete(s.tickets, k)
 		}
 	}
-	return t
 }
 
 // Consume validates a ticket, deletes it, and reports whether it was valid
@@ -86,20 +112,26 @@ func (s *MemoryTickets) Consume(t string) bool {
 // ConsumePrincipal is Consume that also returns the principal the
 // ticket was issued to (nil for a legacy-token ticket).
 func (s *MemoryTickets) ConsumePrincipal(t string) (*Principal, bool) {
-	if t == "" {
-		return nil, false
-	}
+	tk, ok := s.take(t)
+	return tk.principal, ok
+}
+
+// ConsumeCode implements Codes.
+func (s *MemoryTickets) ConsumeCode(code string) (*Principal, string, bool) {
+	tk, ok := s.take(codeKey(code))
+	return tk.principal, tk.data, ok
+}
+
+// take removes what is under key and returns it, if it has not expired.
+func (s *MemoryTickets) take(key string) (wsTicket, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	tk, ok := s.tickets[t]
-	if !ok {
-		return nil, false
+	tk, ok := s.tickets[key]
+	delete(s.tickets, key)
+	if !ok || !time.Now().Before(tk.exp) {
+		return wsTicket{}, false
 	}
-	delete(s.tickets, t)
-	if !time.Now().Before(tk.exp) {
-		return nil, false
-	}
-	return tk.principal, true
+	return tk, true
 }
 
 // forget drops every outstanding ticket whose principal match selects,
@@ -156,20 +188,43 @@ func (s *dbTickets) Issue() string { return s.IssueFor(nil) }
 
 func (s *dbTickets) IssueFor(p *Principal) string {
 	t := randomHex(32)
-	var tokenID, userID, principal string
+	var principal string
 	if p != nil {
-		tokenID, userID = p.TokenID, p.UserID
 		if b, err := json.Marshal(p); err == nil {
 			principal = string(b)
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := s.db.WSTickets().Insert(ctx, ticketHash(t), tokenID, userID, principal, s.now().Add(TicketTTL)); err != nil {
+	if err := s.insert(t, p, principal); err != nil {
 		log.L.Error("ws ticket: store", "error", err.Error())
 		return randomHex(32) // a ticket that redeems nowhere
 	}
 	return t
+}
+
+// storedCode is what the table has of a code in place of the principal.
+type storedCode struct {
+	Principal *Principal
+	Data      string
+}
+
+// IssueCode implements Codes.
+func (s *dbTickets) IssueCode(p *Principal, data string) (string, error) {
+	code := rand.Text()
+	raw, err := json.Marshal(storedCode{Principal: p, Data: data})
+	if err != nil {
+		return "", err
+	}
+	return code, s.insert(codeKey(code), p, string(raw))
+}
+
+func (s *dbTickets) insert(key string, p *Principal, content string) error {
+	var tokenID, userID string
+	if p != nil {
+		tokenID, userID = p.TokenID, p.UserID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return s.db.WSTickets().Insert(ctx, ticketHash(key), tokenID, userID, content, s.now().Add(TicketTTL))
 }
 
 func (s *dbTickets) Consume(t string) bool {
@@ -178,13 +233,8 @@ func (s *dbTickets) Consume(t string) bool {
 }
 
 func (s *dbTickets) ConsumePrincipal(t string) (*Principal, bool) {
-	if t == "" {
-		return nil, false
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	raw, ok, err := s.db.WSTickets().Consume(ctx, ticketHash(t), s.now())
-	if err != nil || !ok {
+	raw, ok := s.take(t)
+	if !ok {
 		return nil, false
 	}
 	if raw == "" {
@@ -195,6 +245,24 @@ func (s *dbTickets) ConsumePrincipal(t string) (*Principal, bool) {
 		return nil, false
 	}
 	return &p, true
+}
+
+// ConsumeCode implements Codes.
+func (s *dbTickets) ConsumeCode(code string) (*Principal, string, bool) {
+	raw, ok := s.take(codeKey(code))
+	var c storedCode
+	if !ok || json.Unmarshal([]byte(raw), &c) != nil {
+		return nil, "", false
+	}
+	return c.Principal, c.Data, true
+}
+
+// take removes what is under key and returns it, if it has not expired.
+func (s *dbTickets) take(key string) (string, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	raw, ok, err := s.db.WSTickets().Consume(ctx, ticketHash(key), s.now())
+	return raw, ok && err == nil
 }
 
 func (s *dbTickets) ForgetToken(tokenID string) {

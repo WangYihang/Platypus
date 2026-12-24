@@ -143,19 +143,25 @@ func patTTL(seconds int) (time.Duration, error) {
 	return ttl, nil
 }
 
-func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
+// checkPAT is what a token for req may do and how long it lives, or why the
+// caller cannot have it.
+func (s *Service) checkPAT(ctx context.Context, c *Call, req *IssuePATRequest) (scopes []string, ttl time.Duration, err error) {
 	if req.Name == "" {
-		return nil, Errorf(apierror.CodeInvalidArgument, "name required")
+		return nil, 0, Errorf(apierror.CodeInvalidArgument, "name required")
 	}
 	held, err := s.authz.HeldPermissions(ctx, &c.Caller.Principal)
 	if err != nil {
-		return nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
+		return nil, 0, &Error{Kind: apierror.CodeInternal, Msg: "lookup role", Err: err}
 	}
-	scopes, err := patScopes(req.Scopes, held)
-	if err != nil {
-		return nil, err
+	if scopes, err = patScopes(req.Scopes, held); err != nil {
+		return nil, 0, err
 	}
-	ttl, err := patTTL(req.TTLSeconds)
+	ttl, err = patTTL(req.TTLSeconds)
+	return scopes, ttl, err
+}
+
+func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (*NewPAT, error) {
+	scopes, ttl, err := s.checkPAT(ctx, c, req)
 	if err != nil {
 		return nil, err
 	}

@@ -2179,6 +2179,21 @@ type ErrorJSON struct {
 	Error string `json:"error"`
 }
 
+type ExchangeCLICodeRequest struct {
+	Code string `json:"code"`
+}
+
+type ExchangeCLICodeResponse struct {
+	CreatedAt string   `json:"created_at"`
+	ExpiresAt string   `json:"expires_at"`
+	Name      string   `json:"name"`
+	Scopes    []string `json:"scopes"`
+	// pat_<id>.<secret>
+	Token    string `json:"token"`
+	TokenID  string `json:"token_id"`
+	Username string `json:"username"`
+}
+
 type ExecResponse struct {
 	// Error says why the command could not be started, else "".
 	Error    string `json:"error"`
@@ -3824,6 +3839,18 @@ type IssueAccountPATResponse struct {
 	// pat_<id>.<secret>
 	Token   string `json:"token"`
 	TokenID string `json:"token_id"`
+}
+
+type IssueCLICodeRequest struct {
+	// Name is that of the token, for example "platypus-cli on laptop".
+	Name       string   `json:"name"`
+	Scopes     []string `json:"scopes,omitzero"`
+	TTLSeconds *int64   `json:"ttl_seconds,omitzero"`
+}
+
+type IssueCLICodeResponse struct {
+	Code      string `json:"code"`
+	ExpiresAt string `json:"expires_at"`
 }
 
 type IssueEnrollmentTokenRequest struct {

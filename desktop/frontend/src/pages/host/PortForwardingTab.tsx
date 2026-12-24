@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
@@ -6,6 +6,7 @@ import CertificateDownload from "@/components/CertificateDownload";
 import CopyBlock from "@/components/CopyBlock";
 import Field from "@/components/Field";
 import InlineError from "@/components/InlineError";
+import OneTimeCode from "@/components/OneTimeCode";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
 import ViewTabs from "@/components/ViewTabs";
@@ -28,6 +29,7 @@ import {
 } from "@/lib/api";
 import { CA_FILE, addressForClients } from "@/lib/clientSetup";
 import { qk } from "@/lib/queryKeys";
+import { useSecondsLeft } from "@/lib/useSecondsLeft";
 import OpenTunnels, { useTunnels } from "@/tunnels/OpenTunnels";
 import { forwardCommand, forwardFlag, isPort, parseTarget, usualPort } from "@/tunnels/command";
 
@@ -199,7 +201,7 @@ function Run({ flag, setup }: { flag: string; setup: MCPInfo }) {
             </a>
             {setup.ca_pem && (
                 <>
-                    <span className="text-text-secondary">{t("tunnels:open.certificate")}</span>
+                    <span className="text-text-secondary">{t("common:saveCertificate")}</span>
                     <CertificateDownload pem={setup.ca_pem} />
                 </>
             )}
@@ -208,9 +210,6 @@ function Run({ flag, setup }: { flag: string; setup: MCPInfo }) {
     );
 }
 
-// How long the server takes a code. Its own expires_at is by its clock,
-// which may differ from the browser's.
-const CODE_SECONDS = 60;
 // Soon enough to say that the command got through.
 const CODE_POLL_MS = 2000;
 
@@ -241,38 +240,13 @@ function Code({ projectID, hostID, mode }: { projectID: string; hostID: string; 
     return (
         <>
             {connected && <Alert tone="success">{t("tunnels:open.connected")}</Alert>}
-            {issued && waiting && (
-                <div data-testid="tunnel-code">
-                    <CopyBlock text={`${issued.id}.${issued.code}`} />
-                </div>
-            )}
-            {issued && !connected && (
-                <span className="text-xs text-text-muted">
-                    {waiting ? t("tunnels:open.codeLeft", { seconds: left }) : t("tunnels:open.codeOver")}
-                </span>
-            )}
+            {issued && !connected && <OneTimeCode code={`${issued.id}.${issued.code}`} left={left} />}
             <InlineError error={error} />
             {!waiting && (
                 <HostActionButton needs="tunnels:open" size="sm" className="w-fit" loading={busy} onClick={() => void get()}>
-                    {t(issued ? "tunnels:open.again" : "tunnels:open.get")}
+                    {t(issued ? "common:code.again" : "common:code.get")}
                 </HostActionButton>
             )}
         </>
     );
-}
-
-function useSecondsLeft(issued: NewTunnel | null): number {
-    const [state, setState] = useState<{ of: NewTunnel | null; left: number }>({ of: null, left: 0 });
-    if (state.of !== issued) setState({ of: issued, left: issued ? CODE_SECONDS : 0 });
-    useEffect(() => {
-        if (!issued) return;
-        const end = Date.now() + CODE_SECONDS * 1000;
-        const timer = window.setInterval(() => {
-            const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-            setState({ of: issued, left });
-            if (left === 0) window.clearInterval(timer);
-        }, 1000);
-        return () => window.clearInterval(timer);
-    }, [issued]);
-    return state.left;
 }

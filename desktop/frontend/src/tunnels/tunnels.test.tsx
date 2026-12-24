@@ -209,7 +209,7 @@ describe("the host page", () => {
 
         await act(() => vi.advanceTimersByTimeAsync(61_000));
         expect(screen.queryByText("t9.SECRET")).not.toBeInTheDocument();
-        expect(screen.getByText(en.open.codeOver)).toBeInTheDocument();
+        expect(screen.getByText("This code was used or is too old.")).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Get a new code" }));
         await screen.findByText("t9.SECRET");

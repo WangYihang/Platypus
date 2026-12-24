@@ -11,6 +11,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/alerts"
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/core"
 	"github.com/WangYihang/Platypus/internal/enrollment"
@@ -95,6 +96,8 @@ type Deps struct {
 	// PasswordThrottle does the same for the current password that a
 	// password change asks for, per session. Nil disables it.
 	PasswordThrottle LoginThrottle
+	// Codes keeps the codes that sign a command line in. Nil disables them.
+	Codes authn.Codes
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -175,6 +178,7 @@ type Service struct {
 	// The rest of Deps (batch 5b).
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
+	codes            authn.Codes
 	passwordThrottle LoginThrottle
 	refresh          func(context.Context, *authz.Principal) (*authz.Principal, error)
 	accessRecheck    time.Duration
@@ -480,6 +484,8 @@ type Service struct {
 	RevokeAuthSession *Op[AuthSessionRequest, Done]
 
 	IssuePAT          *Op[IssuePATRequest, NewPAT]
+	IssueCLICode      *Op[IssuePATRequest, NewCLICode]
+	ExchangeCLICode   *Op[ExchangeCLICodeRequest, CLISignIn]
 	ListPATs          *Op[ListPATsRequest, PATs]
 	GetPAT            *Op[PATRequest, storage.PAT]
 	RevokePAT         *Op[PATRequest, Done]
@@ -551,7 +557,7 @@ func New(d Deps) *Service {
 		cancels: d.Cancels, uploads: d.Uploads, tunnels: d.Tunnels, jobs: d.HostJobs, bulk: d.BulkTasks, market: d.Marketplace,
 		resumable: d.Resumable, logs: d.Logs, hooks: d.Hooks, channels: d.Channels,
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
-		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle,
+		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes,
 		refresh: d.Refresh, accessRecheck: d.AccessRecheck,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
@@ -612,6 +618,7 @@ func New(d Deps) *Service {
 
 	s.registerAuth()
 	s.registerAccountTokens()
+	s.registerCLICodes()
 	s.registerEnrollment()
 	s.registerPKI()
 	s.registerSettings()

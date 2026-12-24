@@ -126,14 +126,18 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, issueAccountPATResponse{
+	c.JSON(http.StatusCreated, newPATResponse(res))
+}
+
+func newPATResponse(res *operations.NewPAT) issueAccountPATResponse {
+	return issueAccountPATResponse{
 		TokenID:   res.PAT.TokenID,
 		Token:     res.Token,
 		Name:      res.PAT.Name,
 		Scopes:    res.PAT.Scopes,
 		CreatedAt: res.PAT.CreatedAt,
 		ExpiresAt: res.PAT.ExpiresAt,
-	})
+	}
 }
 
 // List handles GET /api/v1/account/pat?include_revoked=bool: the

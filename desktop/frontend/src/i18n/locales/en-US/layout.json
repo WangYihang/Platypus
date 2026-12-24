@@ -119,6 +119,7 @@
     "user": {
         "account": "Account",
         "agents": "AI agents",
+        "cli": "Command line",
         "preferences": "Preferences",
         "logOut": "Log out",
         "menu": "User menu, signed in as {{user}}"

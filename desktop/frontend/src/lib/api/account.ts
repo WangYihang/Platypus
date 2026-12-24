@@ -39,6 +39,17 @@ export async function revokeAccountPAT(tokenID: string): Promise<void> {
     await authFetch(`/api/v1/account/pat/${tokenID}`, { method: "DELETE" });
 }
 
+export type IssueCLICodeResponse = api.IssueCLICodeResponse;
+
+// issueCLICode gets a code that platypus-cli exchanges for such a token.
+export async function issueCLICode(req: api.IssueCLICodeRequest): Promise<IssueCLICodeResponse> {
+    return authJSON<IssueCLICodeResponse>(`/api/v1/account/cli-codes`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req),
+    });
+}
+
 // Effective permission set the calling user holds — drives the PAT
 // issue dialog's scope selector so checkboxes match what the server
 // will accept.

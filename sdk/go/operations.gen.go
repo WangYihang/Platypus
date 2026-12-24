@@ -645,6 +645,13 @@ func (c *Client) EndTunnel(ctx context.Context, pid string, id string) error {
 	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/tunnels/" + url.PathEscape(id)})
 }
 
+// ExchangeCliCode: Sign a command line in with a code
+// Needs no token. The code comes from issue_cli_code and works once. The answer
+// has a personal access token, shown only this once.
+func (c *Client) ExchangeCliCode(ctx context.Context, body *ExchangeCLICodeRequest) (*ExchangeCLICodeResponse, error) {
+	return call[ExchangeCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/auth/cli-codes/exchange", body: body})
+}
+
 // ExchangeToken: Exchange secret for token
 // First run only: exchanges the bootstrap secret for a token valid for one hour. Refused with 410 once any user exists; sign in with /api/v1/auth/login or use a personal access token instead.
 func (c *Client) ExchangeToken(ctx context.Context, body *TokenRequest) (*TokenResponse, error) {
@@ -1666,6 +1673,14 @@ func (c *Client) InstallPlugin(ctx context.Context, pid string, agentID string, 
 // InstallSystemPlugin: Install a system plugin from the server's bundle
 func (c *Client) InstallSystemPlugin(ctx context.Context, pid string, agentID string, body *InstallSystemRequest) (*InstallResponse, error) {
 	return call[InstallResponse](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/install_system", body: body})
+}
+
+// IssueCliCode: Get a code that signs a command line in
+// Whoever sends the code to exchange_cli_code within a minute gets a personal
+// access token with this name, these scopes and this lifetime, once. The rules
+// are those of issue_pat: it needs a signed-in session, and ends with it.
+func (c *Client) IssueCliCode(ctx context.Context, body *IssueCLICodeRequest) (*IssueCLICodeResponse, error) {
+	return call[IssueCLICodeResponse](ctx, c, request{method: "POST", path: "/api/v1/account/cli-codes", body: body})
 }
 
 // IssueEnrollmentToken: Create an enrollment token

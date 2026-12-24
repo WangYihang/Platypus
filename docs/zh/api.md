@@ -55,6 +55,11 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 也可以用 API 创建：`POST /api/v1/account/pat`，带上 `name`、`scopes` 和 `ttl_seconds`。这需要用户登录后的会话，
 令牌不能用来创建另一个令牌。
 
+用户电脑上的程序也可以取得令牌，而不接触密码或会话：用户在网页界面打开**账号 → 命令行**，选择程序可以做什么，
+然后复制代码。程序在一分钟内把代码发送到 `POST /api/v1/auth/cli-codes/exchange`，请求体是 `{"code": "…"}`，
+不需要令牌；响应的 `token` 就是新令牌。每个代码只能用一次。程序可以打开已填好令牌名称的页面：
+`/account/cli?name=backup%20on%20laptop`。要退出登录，用这个令牌调用 `POST /api/v1/auth/logout`，令牌随即被吊销。
+
 ## 错误
 
 所有错误都是 JSON，一定有这两个字段：

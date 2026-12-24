@@ -96,6 +96,9 @@ func (a *Auth) IssueWSTicketFor(p *Principal) string {
 	return a.wsTickets.IssueFor(p)
 }
 
+// Codes are the codes that sign a command line in, kept with the tickets.
+func (a *Auth) Codes() authn.Codes { return a.wsTickets }
+
 // ConsumeWSTicket validates and consumes a ticket. Returns true on success.
 func (a *Auth) ConsumeWSTicket(t string) bool {
 	return a.wsTickets.Consume(t)

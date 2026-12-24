@@ -108,6 +108,7 @@ function PaletteContent({ close, onAddServer, onManageServers }: Omit<Props, "op
                 })),
             ...pageCommands(t, GLOBAL_NAV, server, access, (p) => go(`/${p.path}`)),
             { id: "page-account", group: server, label: t("layout:user.account"), keywords: "password tokens", run: go("/account") },
+            { id: "page-cli", group: server, label: t("layout:user.cli"), keywords: "platypus-cli login terminal code token", run: go("/account/cli") },
             { id: "page-ai-agents", group: server, label: t("layout:user.agents"), keywords: "mcp connect claude codex cursor token", run: go("/account/ai-agents") },
             { id: "page-preferences", group: server, label: t("layout:user.preferences"), keywords: "density terminal font", run: go("/preferences") },
             ...servers

@@ -11456,6 +11456,41 @@ definitions:
     - code
     - error
     type: object
+  internal_api.exchangeCLICodeRequest:
+    properties:
+      code:
+        type: string
+    required:
+    - code
+    type: object
+  internal_api.exchangeCLICodeResponse:
+    properties:
+      created_at:
+        type: string
+      expires_at:
+        type: string
+      name:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      token:
+        description: pat_<id>.<secret>
+        type: string
+      token_id:
+        type: string
+      username:
+        type: string
+    required:
+    - created_at
+    - expires_at
+    - name
+    - scopes
+    - token
+    - token_id
+    - username
+    type: object
   internal_api.execResponse:
     properties:
       error:
@@ -12195,6 +12230,30 @@ definitions:
     - scopes
     - token
     - token_id
+    type: object
+  internal_api.issueCLICodeRequest:
+    properties:
+      name:
+        description: Name is that of the token, for example "platypus-cli on laptop".
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+      ttl_seconds:
+        type: integer
+    required:
+    - name
+    type: object
+  internal_api.issueCLICodeResponse:
+    properties:
+      code:
+        type: string
+      expires_at:
+        type: string
+    required:
+    - code
+    - expires_at
     type: object
   internal_api.issueEnrollmentTokenResponse:
     properties:
@@ -14307,6 +14366,42 @@ paths:
       summary: Say what you may do
       tags:
       - account
+  /api/v1/account/cli-codes:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Whoever sends the code to exchange_cli_code within a minute gets a personal
+        access token with this name, these scopes and this lifetime, once. The rules
+        are those of issue_pat: it needs a signed-in session, and ends with it.
+      operationId: issue_cli_code
+      parameters:
+      - description: The token that the code is for
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.issueCLICodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.issueCLICodeResponse'
+        "400":
+          description: no name, or ttl_seconds too short
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: a scope the caller does not hold, or not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+      security:
+      - BearerAuth: []
+      summary: Get a code that signs a command line in
+      tags:
+      - account
   /api/v1/account/mcp:
     get:
       description: The server's MCP settings, the permissions the tools need and whether
@@ -14984,6 +15079,48 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       summary: Create the first administrator
+      tags:
+      - auth
+  /api/v1/auth/cli-codes/exchange:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs no token. The code comes from issue_cli_code and works once. The answer
+        has a personal access token, shown only this once.
+      operationId: exchange_cli_code
+      parameters:
+      - description: The code
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.exchangeCLICodeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/internal_api.exchangeCLICodeResponse'
+        "400":
+          description: invalid body
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "401":
+          description: the code is wrong, too old or was used, or the user signed
+            out
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: the user no longer holds one of the scopes
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: too many wrong codes; Retry-After says how long to wait
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      summary: Sign a command line in with a code
       tags:
       - auth
   /api/v1/auth/info:
