@@ -230,6 +230,66 @@ describe("<TerminalDock>", () => {
         expect(typed()).toEqual(['cd /d "C:\\a & b"\r']);
     });
 
+    // Fires what xterm gets from the browser for a paste.
+    const paste = (text: string, n = 0) =>
+        fireEvent.paste(nth([...document.querySelectorAll(".xterm-helper-textarea")], n), { clipboardData: { getData: () => text } });
+
+    it("sends what was typed before the connection, once there is one", async () => {
+        let connect = (_id: string) => {};
+        OpenTerminal.mockImplementationOnce(() => new Promise<string>((resolve) => (connect = resolve)));
+        renderDock();
+        open();
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalled());
+        paste("first ");
+        paste("second");
+        expect(typed()).toEqual([]);
+        await act(async () => connect("t1"));
+        expect(typed()).toEqual(["first ", "second"]);
+        await started("t1", "/bin/bash");
+        paste("third");
+        expect(typed()).toEqual(["first ", "second", "third"]);
+    });
+
+    it("goes to its directory before it sends what was typed", async () => {
+        renderDock();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), initialDir: "/srv" }));
+        await waitFor(() => expect(events.has("terminal:shell:t1")).toBe(true));
+        paste("ls");
+        expect(typed()).toEqual([]);
+        await started("t1", "/bin/bash");
+        expect(typed()).toEqual([expect.stringContaining("/srv"), "ls"]);
+    });
+
+    it("does not wait for a server that never names the shell", async () => {
+        renderDock();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), initialDir: "/srv" }));
+        await waitFor(() => expect(events.has("terminal:output:t1")).toBe(true));
+        paste("ls");
+        act(() => events.get("terminal:output:t1")?.(btoa("$ ")));
+        expect(typed()).toEqual(["ls"]);
+    });
+
+    it("sends nothing that was typed for a connection that failed, or a terminal that was closed", async () => {
+        let fail = (_err: Error) => {};
+        let connect = (_id: string) => {};
+        OpenTerminal.mockImplementationOnce(() => new Promise<string>((_, reject) => (fail = reject)));
+        OpenTerminal.mockImplementationOnce(() => new Promise<string>((resolve) => (connect = resolve)));
+        renderDock();
+        open();
+        open();
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(2));
+        paste("for the failed one", 0);
+        paste("for the closed one", 1);
+        await act(async () => fail(new Error("no connection")));
+        act(() => useTerminals.getState().closeShell(nth(useTerminals.getState().shells, 1).id));
+        await act(async () => connect("t2"));
+        expect(CloseTerminal).toHaveBeenCalledWith("t2");
+        open();
+        await started("t1", "/bin/bash");
+        paste("for the new one", 1);
+        expect(typed()).toEqual(["for the new one"]);
+    });
+
     it("types nothing for a directory whose name cannot be typed, and says so", async () => {
         const warning = vi.spyOn(toast, "warning");
         renderDock();

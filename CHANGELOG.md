@@ -73,6 +73,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (hosts) An open host page shows the new version of the agent within seconds
   after an upgrade. It kept the old one, with "outdated", until it was loaded
   again.
+- (terminal) What you type or paste right after opening a terminal arrives. The
+  first characters were lost until the connection was there, more of them the
+  farther away the server is, and the rest of the command ran.
 - (processes) The *Processes* page says what went wrong when a host cannot list
   its processes, for example because the plugin failed or lacks a permission.
   It said "No processes".

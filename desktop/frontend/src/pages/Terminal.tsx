@@ -18,6 +18,7 @@ import { readPreference } from "../lib/preferences";
 import { terminalClosedMessage } from "../lib/terminalClose";
 import { cdCommand, shellName } from "../lib/terminalShells";
 import { touchScroll } from "@/lib/touchScroll";
+import { keepEarlyInput } from "@/terminal/earlyInput";
 import { tellPaneSize } from "@/terminal/paneSize";
 import { useTerminals } from "../terminal/terminals";
 import { useTransfers } from "../terminal/useTransfers";
@@ -115,6 +116,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
         const fit = new FitAddon();
         xterm.loadAddon(fit);
         xterm.open(containerRef.current);
+        // It has the keyboard before there is a connection.
+        const typed = keepEarlyInput();
+        xterm.onData(typed.input);
         // A hidden terminal (another tab active, the dock collapsed) has no
         // layout, but FitAddon still reads a width from the computed style
         // ("100%" → 100px) and shrinks xterm to ~10 columns, which reflows
@@ -154,14 +158,9 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 termIDRef.current = id;
 
                 const encoder = new TextEncoder();
-                // void, not await or .catch: these are per-keystroke
-                // RPCs to the Go side. There is no useful place to put
-                // a failure — you cannot toast on every character —
-                // and a dead link makes itself obvious immediately, by
-                // the terminal no longer echoing.
-                xterm.onData((data) => {
-                    void SendTerminalInput(id, Array.from(encoder.encode(data)));
-                });
+                // Nothing to do about a failure: you cannot toast on every
+                // character, and a dead link shows, as nothing echoes.
+                const send = (data: string) => void SendTerminalInput(id, Array.from(encoder.encode(data)));
 
                 // The xterm viewport must track the container element, not
                 // just the window: the terminal is hosted in a drag-resizable
@@ -207,20 +206,25 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                     } catch (e) {
                         xterm.write(`\r\n[decode err: ${String(e)}]\r\n`);
                     }
+                    // v2.0.0-rc.1 does not say which shell it started.
+                    typed.sendTo(send);
                 });
                 EventsOn(`terminal:shell:${id}`, (started: string) => {
                     onShellStartedRef.current?.(started);
                     // "Open in terminal here" of the file browser. How to quote
                     // the directory depends on the shell that started.
                     const dir = useTerminals.getState().takeInitialDir(shellId);
-                    if (!dir) return;
-                    const command = cdCommand(dir, started);
-                    if (command) void SendTerminalInput(id, Array.from(encoder.encode(command)));
-                    else toast.warning(t("terminal:notTyped", { shell: shellName(started) }));
+                    if (dir) {
+                        const command = cdCommand(dir, started);
+                        if (command) send(command);
+                        else toast.warning(t("terminal:notTyped", { shell: shellName(started) }));
+                    }
+                    typed.sendTo(send);
                 });
                 EventsOn(`terminal:transfer:${id}`, onTransfer);
                 EventsOn(`terminal:closed:${id}`, (reason?: string) => {
                     stopTransfer();
+                    typed.drop();
                     xterm.write(terminalClosedMessage(reason));
                     onCloseRef.current?.(reason);
                 });
@@ -234,8 +238,11 @@ export default function Terminal({ projectID, sessionHash, shellId, focus, shell
                 // The server waits for a size before anything else.
                 size = tellPaneSize(measure, ({ cols, rows }) => void ResizeTerminal(id, cols, rows));
                 cleanupFns.push(size.stop);
+                // What was typed goes after the cd to its directory, not into it.
+                if (!useTerminals.getState().shells.find((s) => s.id === shellId)?.initialDir) typed.sendTo(send);
             })
             .catch((err: unknown) => {
+                typed.drop();
                 xterm.write(`\r\n[${t("terminal:notOpened", { error: String(err) })}]\r\n`);
             });
 
