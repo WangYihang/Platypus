@@ -55,7 +55,7 @@ not seen, and nor is who did it.
 jobs, systemd units, shell startup files, kernel settings and package
 repositories. A change of `/etc/ld.so.preload` is critical; accounts, `sudo`,
 PAM and SSH are high; the rest, and `/etc/shadow`, is medium. A file that
-everyone can write after the change is at least high.
+everyone can write after the change is at least high. On Windows hosts no files are watched.
 
 In *Settings → Data collection → Watched files* an admin can drop these paths
 and add up to 50 for the project. A directory includes everything below it; `*`

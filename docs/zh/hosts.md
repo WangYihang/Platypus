@@ -139,8 +139,10 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 ## Windows 主机
 
 *文件*打开时先列出磁盘。用户映射的网络磁盘不会出现，因为 agent 以 SYSTEM 运行。没有盘符的卷在它所在的文件夹里，也列在*磁盘*里。
+目录联接（junction）和这样的文件夹像链接一样打开。
 页面上不显示 Windows 没有的内容，例如 `rwxr-xr-x`、sudoers 和负载。
 *更新和软件源* 显示[缺少哪些更新](inventory/software.md#windows-的更新)。
+[文件完整性](inventory/changes.md#文件完整性)不支持 Windows。
 
 以管理员身份安装时，agent 会[作为 Windows 服务](agent-link.md#作为-windows-服务运行)运行。
 
@@ -206,6 +208,9 @@ Operator 可以执行命令，Admin 可以使用全部操作，Viewer 都不能�
 超过一台主机时，要先输入主机的数量，**在 N 台主机上执行**才能点击。
 
 每台主机的输出保留开头的 16 KiB，错误输出也一样。
+
+Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断是哪一种。如果全部输出里只有一两个汉字，可能判断错：`echo 一` 会显示成 `һ`。
+这时请多输出一些文字，或者用 UTF-8 输出。
 
 ### 批量任务
 

@@ -6,7 +6,9 @@ import "unicode/utf8"
 // program that writes to a pipe uses the system's OEM code page (936 on a
 // Chinese system, 850 on a Western one), which JSON would turn into U+FFFD.
 // Output that is UTF-8 already, as plugins ask PowerShell for, is
-// kept.
+// kept. So one or two characters of Chinese alone, such as D2 BB, can come out
+// wrong if their bytes are UTF-8 too. Taking these for the code page would
+// break UTF-8 output with only a "®" or an "é" in it, which is more common.
 func outputText(b []byte) string { return decodeOutput(b, fromOEM) }
 
 // decodeOutput converts b with decode unless it is UTF-8. A character cut

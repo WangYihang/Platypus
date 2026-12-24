@@ -33,6 +33,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   token that nobody has.
 - (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
   and a NUL character in a request no longer end in an internal error.
+- (agents) **Windows**: junctions and folders with a volume open in *Files*, and
+  the loopback interface no longer has an MTU of 18446744073709551615.
+- (inventory) **Windows**: *File integrity* is no longer collected there. It gave
+  a warning for each of the paths of Linux.
 - (web) The notice of an offline host goes on counting how long ago it was seen.
 - (web) The badge "Weak identity" is now "No machine ID", and says what that means.
 
