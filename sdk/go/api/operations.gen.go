@@ -451,6 +451,17 @@ func (c *Client) CreateAlertChannel(ctx context.Context, pid string, body *Alert
 	return call[AlertChannelView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels", body: body})
 }
 
+// CreateAlertMute: Mute alerts for a while
+// Needs alerts:ack. Alerts open and end as always, but channels are not told until
+// the mute ends; then they hear of what is still open. host_id or tag says which
+// hosts, rule_id which rule; what is absent means all. A login after failed attempts
+// is told all the same unless its rule is named. A mute lasts 30 days at most, and
+// begins now or at most 30 days ahead. Without a rule it also holds back that hosts
+// go online or offline.
+func (c *Client) CreateAlertMute(ctx context.Context, pid string, body *CreateAlertMuteRequest) (*AlertMuteView, error) {
+	return call[AlertMuteView](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes", body: body})
+}
+
 // CreateAlertRule: Create an alert rule
 // Needs alerts:manage and the permission to read what the kind watches. What is
 // absent is as in the built-in rule of the kind, so a kind whose built-in rule is
@@ -625,6 +636,13 @@ type EnablePluginAnswer struct {
 // A plugin that is off stays installed. Needs plugins:manage.
 func (c *Client) EnablePlugin(ctx context.Context, pid string, agentID string, pluginID string, body *EnableRequest) (*EnablePluginAnswer, error) {
 	return call[EnablePluginAnswer](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID), body: body})
+}
+
+// EndAlertMute: End a mute now
+// Needs alerts:ack. What is still open is told with the next message. A mute that
+// has not begun is deleted.
+func (c *Client) EndAlertMute(ctx context.Context, pid string, id string) error {
+	return c.none(ctx, request{method: "DELETE", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes/" + url.PathEscape(id)})
 }
 
 // EndOldPATSecret: End the old secret of a personal access token now
@@ -1785,6 +1803,26 @@ type ListAlertChannelsQuery struct {
 // Needs alerts:manage. The oldest first, without the values of the settings.
 func (c *Client) ListAlertChannels(ctx context.Context, pid string, q *ListAlertChannelsQuery) (*AlertChannelsPage, error) {
 	return call[AlertChannelsPage](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_channels", query: query(q)})
+}
+
+// ListAlertMutesQuery is what ListAlertMutes can be asked for.
+type ListAlertMutesQuery struct {
+	// leave out those that are over
+	Current *bool `url:"current"`
+	// only those for this host, also by a tag or for all hosts
+	HostID string `url:"host_id"`
+	// page size (default 50, max 200)
+	Limit int64 `url:"limit"`
+	// next_cursor of the previous page
+	Cursor string `url:"cursor"`
+}
+
+// ListAlertMutes: List mutes
+// What holds back messages about alerts now or will, and what did in the last 90
+// days: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read
+// are left out.
+func (c *Client) ListAlertMutes(ctx context.Context, pid string, q *ListAlertMutesQuery) (*AlertMutesPage, error) {
+	return call[AlertMutesPage](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes", query: query(q)})
 }
 
 // ListAlertRulesQuery is what ListAlertRules can be asked for.
@@ -3304,6 +3342,12 @@ type MarketplaceVersionsAnswer struct {
 // MarketplaceVersions: List the versions of a marketplace plugin
 func (c *Client) MarketplaceVersions(ctx context.Context, id string) (*MarketplaceVersionsAnswer, error) {
 	return call[MarketplaceVersionsAnswer](ctx, c, request{method: "GET", path: "/api/v1/marketplace/plugins/" + url.PathEscape(id) + "/versions"})
+}
+
+// MoveAlertMuteEnd: Change when a mute ends
+// Needs alerts:ack. It must not be over.
+func (c *Client) MoveAlertMuteEnd(ctx context.Context, pid string, id string, body *MoveAlertMuteEndRequest) (*AlertMuteView, error) {
+	return call[AlertMuteView](ctx, c, request{method: "PATCH", path: "/api/v1/projects/" + url.PathEscape(pid) + "/alert_mutes/" + url.PathEscape(id), body: body})
 }
 
 // NewPATSecret: Give a personal access token a new secret

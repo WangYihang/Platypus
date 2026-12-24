@@ -26,6 +26,7 @@ import ControlProof from "./ControlProof";
 import { reported } from "./reported";
 import { useHostContext } from "./HostContext";
 import HostNote from "./HostNote";
+import { HostMuted } from "@/pages/alerts/mutes/later";
 import HostProblems from "./HostProblems";
 import InfoMetrics from "./InfoMetrics";
 import { UpgradeAgentButton } from "./UpgradeAgentButton";
@@ -48,6 +49,7 @@ export default function InfoTab() {
         <div className="flex flex-col gap-7">
             {!pending && (
                 <>
+                    <HostMuted host={host} />
                     <HostProblems host={host} access={access} />
                     <InfoMetrics host={host} sysInfo={sysInfo} />
                     <HostNote projectID={host.project_id} hostID={hostID} />

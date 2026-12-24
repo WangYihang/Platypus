@@ -2,7 +2,6 @@ package notify
 
 import (
 	"context"
-	"sort"
 	"strings"
 	"time"
 
@@ -20,10 +19,14 @@ const (
 	// Matches internal/api.hostOnlineWindow and the frontend's
 	// 60-second online lookback over last_seen_at.
 	defaultHostOnlineWindow = 60 * time.Second
+	// presenceSpacing is the least time between two rounds of messages, so
+	// that hosts that go one after the other are told of together.
+	presenceSpacing = 30 * time.Second
 )
 
 // HostPresenceMonitor watches approved hosts' last_seen_at and emits
-// one notification per online/offline transition. The first poll only
+// one notification per online/offline transition, or one for many hosts of
+// a project. The first poll only
 // establishes a baseline so restarting the server doesn't replay the
 // fleet's current state.
 type HostPresenceMonitor struct {
@@ -35,6 +38,7 @@ type HostPresenceMonitor struct {
 	window    time.Duration
 	now       func() time.Time
 	online    map[string]bool
+	toldAt    time.Time
 }
 
 // NewHostPresenceMonitor builds the monitor for notifier using cfg's
@@ -74,6 +78,18 @@ func (m *HostPresenceMonitor) Run(ctx context.Context) {
 	}
 }
 
+// holdMuted keeps muted hosts in the state that was told last, so that they
+// are compared with it after the mute.
+func (m *HostPresenceMonitor) holdMuted(ctx context.Context, now time.Time, next map[string]bool) error {
+	muted, err := m.db.Alerts().MutedHosts(ctx, now)
+	for id := range muted {
+		if _, ok := next[id]; ok {
+			next[id] = m.online[id]
+		}
+	}
+	return err
+}
+
 func (m *HostPresenceMonitor) poll(ctx context.Context) error {
 	hosts, err := m.db.Hosts().ListApprovedPresence(ctx)
 	if err != nil {
@@ -91,42 +107,21 @@ func (m *HostPresenceMonitor) poll(ctx context.Context) error {
 		return nil
 	}
 
-	type transition struct {
-		host   storage.HostPresence
-		online bool
+	if err := m.holdMuted(ctx, now, next); err != nil {
+		return err
 	}
-	var transitions []transition
+	var changed []transition
 	for id, h := range cur {
-		was := m.online[id]
-		is := next[id]
-		if was != is {
-			transitions = append(transitions, transition{host: h, online: is})
+		if m.online[id] != next[id] {
+			changed = append(changed, transition{host: h, online: next[id]})
 		}
 	}
-	sort.Slice(transitions, func(i, j int) bool {
-		if transitions[i].host.ProjectSlug != transitions[j].host.ProjectSlug {
-			return transitions[i].host.ProjectSlug < transitions[j].host.ProjectSlug
+	if len(changed) > 0 {
+		if now.Sub(m.toldAt) < presenceSpacing {
+			return nil // they are found again with the next poll
 		}
-		return transitions[i].host.ID < transitions[j].host.ID
-	})
-	for _, tr := range transitions {
-		n, err := m.templates.render(tr.host, tr.online, now, m.webURL)
-		if err != nil {
-			log.L.Warn("host_presence_render_failed",
-				"host_id", tr.host.ID,
-				"project_id", tr.host.ProjectID,
-				"error", err.Error(),
-			)
-			continue
-		}
-		if err := m.notifier.Notify(ctx, n); err != nil {
-			log.L.Warn("host_presence_notification_failed",
-				"event", n.Event,
-				"host_id", tr.host.ID,
-				"project_id", tr.host.ProjectID,
-				"error", err.Error(),
-			)
-		}
+		m.toldAt = now
+		m.tell(ctx, changed, now)
 	}
 	m.online = next
 	return nil

@@ -180,6 +180,8 @@ Docker 和 Podman 的容器还可以查看[日志](#container-logs)，以及[启
 
 如果软件源没有说明哪些是安全更新，就只能选*全部更新*。主机上最近一次运行的完整日志在 `/var/lib/platypus-update`，页面显示最后 16 KiB。
 
+安装在容器里试过，有 systemd 和没有 systemd 的都试过；真实机器或虚拟机的重启没有试过，请先在一台主机上试。
+
 **做不到的**：选择单个软件包，定时安装（请用 `unattended-upgrades` 或 `dnf-automatic`），退回旧版本，以及 yum、zypper、pacman、apk 和 Windows。
 
 ### Windows 的更新

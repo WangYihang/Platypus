@@ -180,6 +180,9 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	}
 	must(t, s.db.Alerts().FinishAttempt(ctx, channel.ID, delivery, storage.DeliveryResult{Error: "refused"}, future))
 	o["alert_deliveries/:id"] = delivery
+	mute := &storage.AlertMute{ProjectID: p.id, HostID: p.host.ID, RuleID: rule.ID, StartsAt: now.UnixMilli(), EndsAt: future.Add(time.Hour).UnixMilli(), CreatedBy: s.root.ID}
+	must(t, s.db.Alerts().CreateMute(ctx, mute, 100, now))
+	o["alert_mutes/:id"] = mute.ID
 	raised, _, err := s.db.Alerts().List(ctx, storage.AlertFilter{ProjectID: p.id, Kinds: []string{rule.Kind}})
 	must(t, err)
 	o["alerts/:id"] = raised[0].ID

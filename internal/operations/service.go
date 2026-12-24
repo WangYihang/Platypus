@@ -561,6 +561,10 @@ type Service struct {
 	UpdateAlertRule   *Op[UpdateAlertRuleRequest, AlertRuleView]
 	CreateAlertRule   *Op[CreateAlertRuleRequest, AlertRuleView]
 	DeleteAlertRule   *Op[AlertRuleRequest, DeletedAlertRule]
+	ListAlertMutes    *Op[ListAlertMutesRequest, AlertMutesPage]
+	CreateAlertMute   *Op[CreateAlertMuteRequest, AlertMuteView]
+	MoveAlertMuteEnd  *Op[MoveAlertMuteEndRequest, AlertMuteView]
+	EndAlertMute      *Op[AlertMuteRequest, Done]
 	PreviewAlertRule  *Op[PreviewAlertRuleRequest, alerts.Preview]
 
 	ListAlertChannels          *Op[ListAlertChannelsRequest, AlertChannelsPage]
@@ -659,6 +663,7 @@ func New(d Deps) *Service {
 	s.registerSecurity()
 	s.registerConfigAudit()
 	s.registerAlerts()
+	s.registerAlertMutes()
 	s.registerAlertChannels()
 	s.registerInspections()
 	s.registerScripts()

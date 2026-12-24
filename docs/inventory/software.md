@@ -219,6 +219,9 @@ repairs the packages first.
 Where the repositories do not say which updates are for security, only *All updates* works. The last run of a host is in
 `/var/lib/platypus-update`, with its whole log. The page shows the last 16 KiB.
 
+Installing was tried in containers, with and without systemd. The restart of a real or virtual machine was not: try it on one
+host first.
+
 **Not possible**: choosing single packages, a schedule (use `unattended-upgrades` or
 `dnf-automatic`), going back to the old version, and yum, zypper, pacman, apk and Windows.
 

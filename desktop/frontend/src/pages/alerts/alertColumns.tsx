@@ -10,6 +10,7 @@ import { ruleName, sentences } from "@/lib/sentence";
 import { severityLabel, severityOptions, severityTone } from "@/lib/severity";
 
 import { alertKindOptions, kindOf } from "./kinds";
+import { MutedBadge } from "./mutes/MutedNow";
 import { type T } from "@/i18n";
 
 export const ALERT_FILTERS = ["state", "severity", "kind", "host_id"] as const;
@@ -19,12 +20,12 @@ const STATES: Record<AlertState, Tone> = { open: "warning", acknowledged: "neutr
 const secondary = "text-text-secondary";
 
 
-/** The columns of the alerts; onAcknowledge is there for who may. */
+/** The columns of the alerts; act is there for who may. */
 export const alertColumns = (
     t: T,
     slug: string,
     host: FilterLook & FilterValues,
-    onAcknowledge?: (alert: Alert) => void,
+    act?: { acknowledge: (alert: Alert) => void; mute: (alert: Alert) => void },
 ): ServerColumn<Alert>[] => [
     {
         id: "severity",
@@ -70,10 +71,15 @@ export const alertColumns = (
     {
         id: "state",
         header: t("alerts:column.state"),
-        cell: (a) => <Badge tone={STATES[a.state]}>{t(`alerts:state.${a.state}`)}</Badge>,
+        cell: (a) => (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+                <Badge tone={STATES[a.state]}>{t(`alerts:state.${a.state}`)}</Badge>
+                <MutedBadge until={a.muted_until_ms} />
+            </span>
+        ),
         filter: { options: (Object.keys(STATES) as AlertState[]).map((value) => ({ value, label: t(`alerts:state.${value}`) })) },
     },
-    ...(onAcknowledge
+    ...(act
         ? [
               {
                   id: "actions",
@@ -81,10 +87,17 @@ export const alertColumns = (
                   actions: true,
                   phone: "below" as const,
                   cell: (a: Alert) =>
-                      a.state === "open" && (
-                          <Button size="sm" variant="outline" onClick={() => onAcknowledge(a)}>
-                              {t("alerts:acknowledge.do")}
-                          </Button>
+                      a.state !== "resolved" && (
+                          <span className="flex justify-end gap-1.5 max-md:justify-start">
+                              {a.state === "open" && (
+                                  <Button size="sm" variant="outline" onClick={() => act.acknowledge(a)}>
+                                      {t("alerts:acknowledge.do")}
+                                  </Button>
+                              )}
+                              <Button size="sm" variant="outline" onClick={() => act.mute(a)}>
+                                  {t("alerts:mute.open")}
+                              </Button>
+                          </span>
                       ),
               },
           ]

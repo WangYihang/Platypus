@@ -124,6 +124,8 @@ type HostPresenceTemplateData struct {
 // presenceTemplates holds the parsed title/body templates for host
 // presence notifications.
 type presenceTemplates struct {
+	// own: the operator wrote one of them.
+	own   bool
 	title *template.Template
 	body  *template.Template
 }
@@ -138,6 +140,7 @@ func ValidatePresenceTemplates(titleSrc, bodySrc string) error {
 
 func parsePresenceTemplates(titleSrc, bodySrc string) (*presenceTemplates, error) {
 	titleSrc = strings.TrimSpace(titleSrc)
+	own := titleSrc != "" || strings.TrimSpace(bodySrc) != ""
 	if titleSrc == "" {
 		titleSrc = defaultPresenceTitleTemplate
 	}
@@ -153,7 +156,7 @@ func parsePresenceTemplates(titleSrc, bodySrc string) (*presenceTemplates, error
 	if err != nil {
 		return nil, fmt.Errorf("body template: %w", err)
 	}
-	tmpls := &presenceTemplates{title: title, body: body}
+	tmpls := &presenceTemplates{own: own, title: title, body: body}
 	for _, online := range []bool{true, false} {
 		if _, _, err := tmpls.renderData(samplePresenceData(online)); err != nil {
 			return nil, err

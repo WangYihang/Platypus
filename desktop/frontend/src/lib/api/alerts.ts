@@ -159,6 +159,42 @@ export function testAlertChannel(pid: string, id: string): Promise<{ ok: boolean
     return postJSON(`${channelPath(pid, id)}/test`, {});
 }
 
+/** Messages about alerts held back for a while. */
+export type AlertMute = api.AlertMuteView;
+
+export interface MuteQuery {
+    /** Leaves out those that are over. */
+    current?: boolean;
+    /** Leaves out those that are not for this host. */
+    host_id?: string;
+}
+
+/** The running come first, then the planned, then those that are over. */
+export async function listAlertMutes(pid: string, { current, host_id }: MuteQuery, cursor?: string): Promise<Page<AlertMute>> {
+    const p = new URLSearchParams({ ...(current && { current: "true" }), ...(host_id && { host_id }) });
+    const j = await authJSON<{ mutes: AlertMute[]; next_cursor?: string }>(pagePath(`${base(pid)}/alert_mutes?${p}`, { cursor }));
+    return { items: j.mutes, next_cursor: j.next_cursor };
+}
+
+const mutePath = (pid: string, id: string) => `${base(pid)}/alert_mutes/${encodeURIComponent(id)}`;
+
+export function createAlertMute(pid: string, mute: api.CreateAlertMuteRequest): Promise<AlertMute> {
+    return postJSON(`${base(pid)}/alert_mutes`, mute);
+}
+
+export function moveAlertMuteEnd(pid: string, id: string, endsAtMs: number): Promise<AlertMute> {
+    return authJSON(mutePath(pid, id), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ends_at_ms: endsAtMs }),
+    });
+}
+
+/** Ends a mute now, or takes back one that has not begun. */
+export async function endAlertMute(pid: string, id: string): Promise<void> {
+    await authJSON(mutePath(pid, id), { method: "DELETE" });
+}
+
 export function retryAlertDelivery(pid: string, id: string): Promise<{ pending: boolean }> {
     return postJSON(`${base(pid)}/alert_deliveries/${encodeURIComponent(id)}/retry`, {});
 }

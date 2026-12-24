@@ -191,13 +191,3 @@ Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` an
 | One alert for each script | |
 | 5 hosts at a time, not fixed groups | |
 | *Activity → Scripts*, beside *Tasks* | |
-
-## Before the merge
-
-- Migration 000125 is `000125_scripts.sql`. `TestMigrationLint` is red until those before it are there.
-- `internal/inspections/schedule.go` moved to `internal/schedule`, and the schedule's fields and texts of the web UI to
-  `components/ScheduleFields.tsx`, `lib/schedule.ts` and `common:schedule`. A change to the old ones has to go there.
-- `package_check` and `package_install` are two more kinds of bulk task. Code that lists the kinds has to know them.
-- `script_failed` is an alert about no host (`NoHost` in `internal/alerts/kinds.go`). Code that expects a `host_id` in every alert has to allow
-  for that, such as one that puts alerts of many hosts into one line.
-- Generate `docs/swagger.*` and `schema.gen.ts` again instead of merging them: `task gen -- swagger`.

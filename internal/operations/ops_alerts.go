@@ -75,6 +75,8 @@ type AlertView struct {
 	AcknowledgedByName string `json:"acknowledged_by_name,omitempty"`
 	ResolvedAtMs       int64  `json:"resolved_at_ms,omitempty"`
 	ResolvedReason     string `json:"resolved_reason,omitempty"`
+	// MutedUntilMs is set while messages about the alert are held back.
+	MutedUntilMs int64 `json:"muted_until_ms,omitempty"`
 	// Collecting is set while the alert has its host collected every hour.
 	Collecting *AlertCollecting `json:"collecting,omitempty"`
 	// Deliveries are what channels were told about it, or will be: the last
@@ -456,6 +458,9 @@ func (s *Service) listAlerts(ctx context.Context, c *Call, req *ListAlertsReques
 	if err := s.addCollecting(ctx, out.Alerts); err != nil {
 		return nil, err
 	}
+	if err := s.addMuted(ctx, out.Alerts); err != nil {
+		return nil, err
+	}
 	return out, nil
 }
 
@@ -489,12 +494,18 @@ func (s *Service) getAlert(ctx context.Context, c *Call, _ *AlertRequest) (*Aler
 	if err := s.addCollecting(ctx, views); err != nil {
 		return nil, err
 	}
+	if err := s.addMuted(ctx, views); err != nil {
+		return nil, err
+	}
 	v := &views[0]
 	rows, total, err := s.db.Alerts().AlertDeliveries(ctx, a.ID, maxAlertDeliveries)
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "list deliveries", Err: err}
 	}
 	for _, d := range rows {
+		if d.ID == "" {
+			d.NextAttemptAt = max(d.NextAttemptAt, v.MutedUntilMs)
+		}
 		v.Deliveries = append(v.Deliveries, alertDeliveryView(d))
 	}
 	v.DeliveriesTotal = total

@@ -23,6 +23,7 @@
         "alerts": "告警",
         "rules": "规则",
         "channels": "渠道",
+        "mutes": "静音",
         "activity": "活动",
         "sessions": "会话",
         "events": "事件",

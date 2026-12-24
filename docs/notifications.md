@@ -12,6 +12,12 @@ This is one bot for the whole server. To have a project's
 Slack, Feishu or a service of your own, add a channel in the project. If it
 tells the same group as this bot, an outage is reported twice.
 
+While a host is [muted](alerts.md#mutes) in its project, the bot says nothing about it.
+
+When three or more hosts of a project go offline or online together, they are one message with the number
+and the first three names. The bot sends at most every 30 seconds, so what follows a first message comes
+together. If you set a [template](#template-fields) of your own, each host has its own message, as a template is for one host.
+
 The bot uses `HTTPS_PROXY` if it is set, not `--alert-channel-proxy`.
 
 ## Configuration

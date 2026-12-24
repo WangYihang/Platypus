@@ -75,6 +75,9 @@ func (r *Reaper) Run(ctx context.Context) {
 	}
 }
 
+// endedMuteDays is how long a mute stays in the list after its end.
+const endedMuteDays = 90
+
 func (r *Reaper) sweep(ctx context.Context) {
 	r.purge("audit", r.settings.AuditRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.Activities().DeleteOlderThan(ctx, cutoff)
@@ -93,6 +96,9 @@ func (r *Reaper) sweep(ctx context.Context) {
 	})
 	r.purge("alert_delivery", r.settings.AlertRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.Alerts().DeleteDeliveriesOlderThan(ctx, cutoff)
+	})
+	r.purge("alert_mute", endedMuteDays, func(cutoff time.Time) (int64, error) {
+		return r.db.Alerts().DeleteMutesEndedBefore(ctx, cutoff)
 	})
 	r.purge("host_report", r.settings.ReportRetentionDays(), func(cutoff time.Time) (int64, error) {
 		return r.db.HostReports().DeleteOlderThan(ctx, cutoff)

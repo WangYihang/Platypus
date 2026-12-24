@@ -2723,6 +2723,66 @@ definitions:
     - event
     - state
     type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertMuteView:
+    properties:
+      created_at_ms:
+        type: integer
+      created_by:
+        type: string
+      created_by_name:
+        type: string
+      default_name:
+        description: 'DefaultName: the rule has the name that its kind gives it.'
+        type: boolean
+      ended_by:
+        description: EndedBy is who ended it early.
+        type: string
+      ended_by_name:
+        type: string
+      ends_at_ms:
+        type: integer
+      host_id:
+        description: |-
+          HostID or Tag, a key or key=value, says which hosts it is for; without
+          both it is for all.
+        type: string
+      hostname:
+        description: Hostname is absent when the host is deleted.
+        type: string
+      id:
+        type: string
+      reason:
+        type: string
+      rule_id:
+        description: RuleID is absent for all rules.
+        type: string
+      rule_kind:
+        type: string
+      rule_name:
+        description: RuleName and RuleKind are absent when the rule is deleted.
+        type: string
+      starts_at_ms:
+        type: integer
+      tag:
+        type: string
+    required:
+    - created_at_ms
+    - created_by
+    - ends_at_ms
+    - id
+    - starts_at_ms
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.AlertMutesPage:
+    properties:
+      mutes:
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        type: array
+      next_cursor:
+        type: string
+    required:
+    - mutes
+    type: object
   github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel:
     properties:
       id:
@@ -2933,6 +2993,9 @@ definitions:
         - script_failed
         type: string
       last_seen_at_ms:
+        type: integer
+      muted_until_ms:
+        description: MutedUntilMs is set while messages about the alert are held back.
         type: integer
       opened_at_ms:
         type: integer
@@ -4540,6 +4603,32 @@ definitions:
     - host_id
     - images
     - incomplete
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest:
+    properties:
+      ends_at_ms:
+        description: EndsAtMs is at most 30 days after the start.
+        type: integer
+      host_id:
+        description: |-
+          HostID or Tag, a key or key=value, says which hosts; without both it is
+          all of the project.
+        type: string
+      reason:
+        description: Reason says why, at most 500 bytes.
+        type: string
+      rule_id:
+        description: |-
+          RuleID is the only rule to mute. Without it all are, except for a login
+          after failed attempts.
+        type: string
+      starts_at_ms:
+        description: StartsAtMs is now when absent, and at most 30 days ahead.
+        type: integer
+      tag:
+        type: string
+    required:
+    - ends_at_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.CreateHostReportRequest:
     properties:
@@ -7537,6 +7626,14 @@ definitions:
     required:
     - avg
     - max
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest:
+    properties:
+      ends_at_ms:
+        description: EndsAtMs is at most 30 days after the start.
+        type: integer
+    required:
+    - ends_at_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.NetworkMachine:
     properties:
@@ -20999,6 +21096,197 @@ paths:
       security:
       - BearerAuth: []
       summary: Send a failed alert message again
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_mutes:
+    get:
+      description: |-
+        What holds back messages about alerts now or will, and what did in the last 90
+        days: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read
+        are left out.
+      operationId: list_alert_mutes
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: leave out those that are over
+        in: query
+        name: current
+        type: boolean
+      - description: only those for this host, also by a tag or for all hosts
+        in: query
+        name: host_id
+        type: string
+      - description: page size (default 50, max 200)
+        in: query
+        name: limit
+        type: integer
+      - description: next_cursor of the previous page
+        in: query
+        name: cursor
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMutesPage'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: List mutes
+      tags:
+      - alerts
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Needs alerts:ack. Alerts open and end as always, but channels are not told until
+        the mute ends; then they hear of what is still open. host_id or tag says which
+        hosts, rule_id which rule; what is absent means all. A login after failed attempts
+        is told all the same unless its rule is named. A mute lasts 30 days at most, and
+        begins now or at most 30 days ahead. Without a rule it also holds back that hosts
+        go online or offline.
+      operationId: create_alert_mute
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: What to mute and until when
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project, host or rule
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the project has as many mutes as it may have
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Mute alerts for a while
+      tags:
+      - alerts
+  /api/v1/projects/{pid}/alert_mutes/{id}:
+    delete:
+      description: |-
+        Needs alerts:ack. What is still open is told with the next message. A mute that
+        has not begun is deleted.
+      operationId: end_alert_mute
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Mute ID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such mute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the mute is over
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End a mute now
+      tags:
+      - alerts
+    patch:
+      consumes:
+      - application/json
+      description: Needs alerts:ack. It must not be over.
+      operationId: move_alert_mute_end
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Mute ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: The new end
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such mute
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the mute is over
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Change when a mute ends
       tags:
       - alerts
   /api/v1/projects/{pid}/alert_rules:

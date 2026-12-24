@@ -188,6 +188,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
   that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
   See [containers](docs/inventory/software.md#container-logs).
+- (ui, server) **Saved scripts** (#615), under *Activity → Scripts*. A script has a text, an
+  interpreter, a time limit and hosts, all or by tag. Run it by hand, also on hosts ticked in the
+  list, or every day or week at a time you choose. A scheduled run has the right of who saved the
+  script last; when they lose it, the schedule stops. Runs are bulk tasks, and the
+  activity log has the full text of each. It takes `hosts:exec`. See [scripts](docs/scripts.md).
+- (ui, server) **Install package updates** (#616) on Linux hosts with apt or dnf: **Install
+  updates…** on *Updates & trust* of a host, or for ticked hosts. A check shows first what would change. The
+  install goes to 5 hosts at a time, starts no further one after a failure, and restarts a host only if you say so and it needs that. A lost
+  connection does not stop it. It takes `hosts:exec`. See
+  [installing updates](docs/inventory/software.md#installing-updates).
+- (alerts) A new rule, *Scheduled script failed* (`script_failed`), is on in every project. It
+  opens one alert for each script. In messages of a webhook its `host` is empty.
+- (ui, server) **Mute alerts for a while** (#614), such as during maintenance: of a host, of
+  hosts with a tag or of the project, for one rule or all, now or planned. Alerts are
+  recorded as always, but nobody gets a message. The mute ends by itself, and what is still
+  open is sent then. Whoever may acknowledge alerts may mute them. The bot for the whole server
+  (`--feishu-webhook`) is quiet about muted hosts too. In the API: `alert_mutes`. See
+  [mutes](docs/alerts.md#mutes).
 
 ### Changed (v2.1.0)
 
@@ -209,6 +227,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permission you have.
 - (ui) Opening *Containers* of a host collects them again when the last time is over
   a minute ago, for those with `inventory:refresh`. The state says since when.
+- (server) **The same alert on three or more hosts is one line** in the messages of channels, such as
+  "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
+  whole server sends one message instead of one per host, and at most every 30 seconds; with a
+  template of your own it is still one per host.
 
 ### Fixed (v2.1.0)
 
@@ -221,23 +243,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (reports) **Many readers of a large report no longer end a small server**: it
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
+- (ui) On a phone, the page of a bulk task shows the result of each host.
 
 ## v2.0.0 (2026-12-24)
 
 ### Added
 
-- (ui, server) **Saved scripts** (#615), under *Activity → Scripts*. A script has a text, an
-  interpreter, a time limit and hosts, all or by tag. Run it by hand, also on hosts ticked in the
-  list, or every day or week at a time you choose. A scheduled run has the right of who saved the
-  script last; when they lose it, the schedule stops. Runs are bulk tasks, and the
-  activity log has the full text of each. It takes `hosts:exec`. See [scripts](docs/scripts.md).
-- (ui, server) **Install package updates** (#616) on Linux hosts with apt or dnf: **Install
-  updates…** on *Updates & trust* of a host, or for ticked hosts. A check shows first what would change. The
-  install goes to 5 hosts at a time, starts no further one after a failure, and restarts a host only if you say so and it needs that. A lost
-  connection does not stop it. It takes `hosts:exec`. See
-  [installing updates](docs/inventory/software.md#installing-updates).
-- (alerts) A new rule, *Scheduled script failed* (`script_failed`), is on in every project. It
-  opens one alert for each script. In messages of a webhook its `host` is empty.
 - (ui) The menu behind your initials links to the documentation, the website, GitHub
   and the form to report a problem. **Admin** is there as well, for those who may open it.
 - (ui, server) The projects page names the server and has **New project**, and each project
@@ -267,7 +278,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed
 
-- (ui) On a phone, the page of a bulk task shows the result of each host.
 - (server) **A server restored from an older copy takes its hosts back.** It refused
   every host whose agent had renewed its certificate since the copy was made (about every
   60 days), so the agent had to be installed again. Hosts that were added after the
