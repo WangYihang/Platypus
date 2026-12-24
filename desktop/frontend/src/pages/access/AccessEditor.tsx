@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import Card from "@/components/Card";
 import PageShell from "@/components/PageShell";
@@ -7,6 +7,7 @@ import { useT } from "@/i18n";
 import type { AccessProblem, AccessTargetQuery } from "@/lib/api";
 
 import { type AccessDocument, readDocument, writeDocument } from "./document";
+import LeaveGuard from "./LeaveGuard";
 import PermissionsForm from "./PermissionsForm";
 import { fitsForm, problemText, projectAt } from "./problems";
 import type { SaveProps } from "./SaveButtons";
@@ -36,20 +37,21 @@ interface Props extends SaveProps {
     before?: (doc: AccessDocument, change: Change) => ReactNode;
     /** What else can be done with the document, below the buttons. */
     extra?: (doc: AccessDocument) => ReactNode;
+    /** Whether a new secret is shown, which is gone with the page. */
+    secret?: boolean;
 }
 
 // AccessEditor edits a role or a token, as a form or as JSON. There is one
 // state, the text; the form reads it and writes it anew.
 export default function AccessEditor(props: Props) {
-    const { kind, target, start, data, title, subtitle, notice, back, fields, before } = props;
+    const { kind, target, start, data, title, subtitle, notice, back, fields, before, secret } = props;
     const t = useT();
     const [text, setText] = useState(start);
-    const [asText, setAsText] = useState(false);
     const check = useAccessCheck(text, target ?? { kind });
     const doc = useMemo(() => readDocument(text, kind, data.all), [text, kind, data.all]);
     const problems = check.current ? check.answer?.problems : undefined;
     const formFits = doc !== null && fitsForm(problems ?? []);
-    useUnsaved(text !== start);
+    const [asText, show] = useView(check.current, formFits);
 
     const change: Change = (part) => doc && setText(writeDocument({ ...doc, ...part }));
     const explain = (p: AccessProblem) => problemText(p, (path) => projectAt(path, doc, data.projectNames));
@@ -62,7 +64,7 @@ export default function AccessEditor(props: Props) {
             tabs={
                 <ViewTabs
                     value={asText ? "json" : "form"}
-                    onChange={(v) => (v === "json" || formFits) && setAsText(v === "json")}
+                    onChange={show}
                     options={[
                         { value: "form", label: t("access:form") },
                         { value: "json", label: t("access:json") },
@@ -102,16 +104,17 @@ export default function AccessEditor(props: Props) {
                     explain={explain}
                 />
             </div>
+            <LeaveGuard secret={secret} changed={text !== start} />
         </PageShell>
     );
 }
 
-/** Asks before the browser leaves a page with changes. */
-function useUnsaved(unsaved: boolean) {
-    useEffect(() => {
-        if (!unsaved) return;
-        const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-        window.addEventListener("beforeunload", ask);
-        return () => window.removeEventListener("beforeunload", ask);
-    }, [unsaved]);
+/** Whether the text is shown, and how to change that. The form waits until the
+ *  server has read the text: of a field that is there twice it would lose one. */
+function useView(read: boolean, formFits: boolean) {
+    const [view, setView] = useState<"form" | "json" | "back">("form");
+    if (view === "back" && read) setView(formFits ? "form" : "json");
+    const asText = view !== "form";
+    const show = (to: "form" | "json") => setView(to === "form" && asText ? "back" : to);
+    return [asText, show] as const;
 }

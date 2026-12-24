@@ -1,8 +1,7 @@
-import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 
 import { ApiError } from "@/lib/apiError";
 import { LEVELS } from "@/pages/access/testLevels";
@@ -41,28 +40,22 @@ beforeEach(() => {
         { id: "2", slug: "shop", name: "Shop" },
     ]);
     api.checkAccess.mockResolvedValue(NOTHING);
+    api.changeToken.mockResolvedValue({});
 });
 
-let goTo: (path: string) => void;
-function Address() {
-    const navigate = useNavigate();
-    useEffect(() => {
-        goTo = (path) => void navigate(path);
-    }, [navigate]);
-    return null;
-}
+let router: ReturnType<typeof createMemoryRouter>;
+const goTo = (to: string) => act(() => router.navigate(to));
 
 function open(path: string) {
-    renderWithQueryClient(
-        <MemoryRouter initialEntries={[path]}>
-            <Address />
-            <Routes>
-                <Route path="/account/tokens" element={<div>the list</div>} />
-                <Route path="/account/tokens/new" element={<TokenPage />} />
-                <Route path="/account/tokens/:tokenID" element={<TokenPage />} />
-            </Routes>
-        </MemoryRouter>,
+    router = createMemoryRouter(
+        [
+            { path: "/account/tokens", element: <div>the list</div> },
+            { path: "/account/tokens/new", element: <TokenPage /> },
+            { path: "/account/tokens/:tokenID", element: <TokenPage /> },
+        ],
+        { initialEntries: ["/account/tokens", path] },
     );
+    renderWithQueryClient(<RouterProvider router={router} />);
     return userEvent.setup();
 }
 
@@ -250,9 +243,12 @@ describe("a link", () => {
         await waitFor(() => expect(save).toBeEnabled());
         await user.click(save);
         expect(await screen.findByText("the-secret")).toBeInTheDocument();
-        act(() => goTo(link({})));
-        expect(await screen.findByText("A link filled in this form")).toBeInTheDocument();
+        await goTo(link({}));
+        expect(await screen.findByText(/shown only here, and only once/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Cancel" }));
         expect(screen.getByText("the-secret")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /saved/i }));
+        expect(await screen.findByText("the list")).toBeInTheDocument();
     });
 
     it("fills in nothing if it has something unknown", async () => {
@@ -261,6 +257,62 @@ describe("a link", () => {
         expect(screen.getByLabelText("Name")).toHaveValue("");
         expect(row("Hosts").getByRole("radio", { name: "None" })).toBeChecked();
     });
+});
+
+describe("leaving", () => {
+    it("asks when changes would be lost, also for Back", async () => {
+        const user = open("/account/tokens/new");
+        await user.type(await screen.findByLabelText("Name"), "ci");
+        for (const leave of [() => goTo("/account/tokens"), () => act(() => router.navigate(-1))]) {
+            await leave();
+            expect(await screen.findByText("Leave this page?")).toBeInTheDocument();
+            await user.click(screen.getByRole("button", { name: "Cancel" }));
+            expect(screen.getByLabelText("Name")).toHaveValue("ci");
+        }
+        await goTo("/account/tokens");
+        await user.click(await screen.findByRole("button", { name: "Leave" }));
+        expect(await screen.findByText("the list")).toBeInTheDocument();
+    });
+
+    it("does not ask without changes", async () => {
+        open("/account/tokens/new");
+        await screen.findByLabelText("Name");
+        await goTo("/account/tokens");
+        expect(await screen.findByText("the list")).toBeInTheDocument();
+    });
+});
+
+it("makes one token for two clicks at once", async () => {
+    const user = open("/account/tokens/new");
+    await user.type(await screen.findByLabelText("Name"), "ci");
+    const create = screen.getByRole<HTMLButtonElement>("button", { name: "Issue token" });
+    await waitFor(() => expect(create).toBeEnabled());
+    api.createToken.mockRejectedValue(new Error("no"));
+    await act(async () => {
+        create.click();
+        create.click();
+        await Promise.resolve();
+    });
+    expect(api.createToken).toHaveBeenCalledTimes(1);
+    // The focus goes to the message, which is gone with the next change.
+    expect((await screen.findByText("No")).closest("[tabindex]")).toHaveFocus();
+    await user.type(screen.getByLabelText("Name"), "2");
+    expect(screen.queryByText("No")).toBeNull();
+});
+
+it("opens the form only when the server has read the text", async () => {
+    const user = open("/account/tokens/new");
+    await user.click(await screen.findByRole("tab", { name: "JSON" }));
+    const text = await screen.findByLabelText("text");
+    api.checkAccess.mockResolvedValue({ ...NOTHING, problems: [{ path: "/name", line: 1, code: "duplicate_field", value: "name", message: "" }] });
+    await user.clear(text);
+    await user.click(text);
+    await user.paste('{"version":1,"kind":"token","name":"a","name":"b","projects":"all","permissions":["hosts:read"]}');
+    await user.click(screen.getByRole("tab", { name: "Form" }));
+    expect(screen.getByLabelText("text")).toBeInTheDocument();
+    expect(await screen.findByText("Correct 1 place first.")).toBeInTheDocument();
+    expect(screen.getByLabelText("text")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tidy up" })).toBeDisabled();
 });
 
 describe("changing a token", () => {
@@ -310,6 +362,11 @@ describe("changing a token", () => {
         await waitFor(() => expect(save).toBeEnabled());
         await user.click(save);
         expect(await screen.findByText("Somebody saved it after you opened it.")).toBeInTheDocument();
+        api.getTokenDocument.mockRejectedValue(new ApiError(409, '{"error":"x","code":"conflict"}'));
+        await user.click(screen.getByRole("button", { name: "Load again" }));
+        expect(await screen.findByText(/This token is revoked or expired/)).toBeInTheDocument();
+        await user.click(save);
+        await screen.findByText("Somebody saved it after you opened it.");
         api.getTokenDocument.mockResolvedValue({ value: { name: "new", expires_at: "2099-01-01T00:00:00Z", document: { ...document, name: "new" } }, etag: '"2"' });
         await user.click(screen.getByRole("button", { name: "Load again" }));
         await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("new"));

@@ -27,6 +27,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   server sees only the address of the proxy. The list of tokens now shows
   the address of the last use. During a rolling update, a server of the version
   before refuses tokens with addresses.
+- (web) The pages of a role and a token ask before you leave them with changes,
+  or with a new secret on the screen.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**
   *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
   link to the form with the permissions ticked; the link never chooses

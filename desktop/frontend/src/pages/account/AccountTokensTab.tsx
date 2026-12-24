@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import TokenReach from "./tokens/TokenReach";
 import { NEW_TOKEN_PATH, tokenPath } from "./tokens/paths";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -134,7 +135,7 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         cell: (pat) => (
             <>
                 <span className="font-mono">{pat.scopes.join(" ")}</span>
-                {!pat.scopes_enforced && <div>{t("account:tokens.older")}</div>}
+                {!pat.scopes_enforced && <div>{t(pat.scopes.length ? "account:tokens.older" : "account:tokens.olderAll")}</div>}
             </>
         ),
     },
@@ -143,12 +144,7 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         header: t("account:tokens.projects"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
-        cell: (pat) => (
-            <>
-                {pat.all_projects ? t("account:tokens.everyProject") : pat.projects?.join(", ") || t("account:tokens.noProject")}
-                {pat.addresses && <div className="text-xs">{t("account:tokens.from.only", { addresses: pat.addresses.join(", ") })}</div>}
-            </>
-        ),
+        cell: (pat) => <TokenReach token={pat} />,
     },
     {
         id: "last_used",

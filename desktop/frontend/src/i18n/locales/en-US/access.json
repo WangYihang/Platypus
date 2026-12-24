@@ -72,7 +72,7 @@
         "unknown_project": "There is no project {{value}}, or you are not in it.",
         "only_new": "“{{value}}” is only for a new token. This one keeps its end.",
         "other_slug": "This is the role {{value}}. A role keeps its slug.",
-        "scopes_bind": "This is an older token: over the API it can do all that you can. Once you save it, it can do only what is chosen here.",
+        "scopes_bind": "This is an older token: it can do more than what is chosen here. Once you save it, it can do only that.",
         "not_there": "In {{project}} the token can do less, because your role there does not have {{value}}.",
         "own_admin_roles": "This is your own role. After saving you can no longer manage roles, and another admin must give that back.",
         "bad_address": "“{{value}}” is no address and no range such as 203.0.113.0/24."
@@ -122,5 +122,23 @@
         "fromAnywhere": "Works from any address"
     },
     "fromAnywhere": "From anywhere",
-    "from": "From {{address}}"
+    "from": "From {{address}}",
+    "leave": {
+        "title": "Leave this page?",
+        "changes": "You have changes that are not saved. They will be lost.",
+        "secret": "The new secret is shown only here, and only once. If you have not copied it, it will be lost, and the token is of no use.",
+        "confirm": "Leave"
+    },
+    "description": "Description: {{text}}",
+    "range": "from {{from}} to {{to}}",
+    "projectCount_one": "{{count}} project",
+    "projectCount_other": "{{count}} projects",
+    "addressCount_one": "{{count}} address",
+    "addressCount_other": "{{count}} addresses",
+    "unexpected": "{{char}} is not expected here. Perhaps a comma or a quotation mark is missing before it.",
+    "syntax": {
+        "unexpected end of JSON input": "the end is missing.",
+        "it must begin with {": "it must begin with {.",
+        "it is not UTF-8": "it is not UTF-8."
+    }
 }

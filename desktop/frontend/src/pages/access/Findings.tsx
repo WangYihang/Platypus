@@ -2,6 +2,7 @@ import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
 import { useT, word } from "@/i18n";
 import type { AccessProblem } from "@/lib/api";
+import { cn } from "@/lib/cn";
 import { listWords } from "@/lib/listWords";
 
 import { matching, patternsIn } from "./document";
@@ -28,11 +29,17 @@ export default function Findings({ text, check, asText, allPermissions, explain,
         <>
             <InlineError error={check.error} what={t("access:checkFailed")} onRetry={check.retry} />
             {current && answer && <Problems problems={answer.problems} asText={asText} explain={explain} />}
-            {answer?.warnings.map((w) => (
-                <Alert key={w.code + w.path} tone="warning">
-                    {explain(w)}
-                </Alert>
-            ))}
+            {/* They stay while the next text is read: coming and going they
+                would be read out each time. */}
+            {answer && answer.warnings.length > 0 && (
+                <div className={cn("grid gap-4", !current && "opacity-60")} aria-busy={!current}>
+                    {answer.warnings.map((w) => (
+                        <Alert key={w.code + w.path} tone="warning">
+                            {explain(w)}
+                        </Alert>
+                    ))}
+                </div>
+            )}
             {exec && <Alert tone="warning">{t("access:exec")}</Alert>}
             {patterns.map((pattern) => {
                 const list = matching(pattern, allPermissions);

@@ -42,7 +42,8 @@ export default function TextView({
         ],
         [data],
     );
-    const tidy = tidied(text);
+    // Of a field that is there twice, one would be lost.
+    const tidy = problems?.every((p) => p.code !== "duplicate_field") ? tidied(text) : "";
     return (
         <>
             <Suspense fallback={<StateView state="loading" />}>

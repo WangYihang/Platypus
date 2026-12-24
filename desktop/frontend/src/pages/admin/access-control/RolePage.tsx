@@ -12,6 +12,7 @@ import { ROLE_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
 import AccessEditor from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_ROLE, writeDocument } from "@/pages/access/document";
+import { SAVED } from "@/pages/access/LeaveGuard";
 import { type AccessData, useAccessData } from "@/pages/access/useAccessData";
 
 import { ROLES_PATH } from "./paths";
@@ -40,7 +41,7 @@ function useCommon(data: AccessData, saved: string) {
             void queryClient.invalidateQueries({ queryKey: qk.adminRoles() });
             // It may be the user's own role.
             void queryClient.invalidateQueries({ queryKey: ["access"] });
-            void navigate(ROLES_PATH);
+            void navigate(ROLES_PATH, SAVED);
         },
     };
 }
@@ -90,7 +91,7 @@ function ChangeRole({ slug, data }: { slug: string; data: AccessData }) {
                 await changeRole(slug, text, etag);
                 done();
             }}
-            reload={role.refetch}
+            reload={() => role.refetch({ throwOnError: true })}
             fields={(doc, change) => <RoleFields doc={doc} change={change} fixed={value.is_builtin} />}
         />
     );

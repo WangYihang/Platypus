@@ -17,8 +17,8 @@ interface Props {
 }
 
 // Changes are what saving would add and remove: permissions, projects and
-// addresses as the server compared them, then the name and where a role can
-// be given.
+// addresses as the server compared them, then the name, the
+// description and where a role can be given.
 export default function Changes({ answer, changed, before, after, describe, projectNames }: Props) {
     const t = useT();
     if (!changed) return <p className="text-sm text-text-secondary">{t("access:unchanged")}</p>;
@@ -64,6 +64,9 @@ function otherChanges(t: T, before: AccessDocument, after: AccessDocument) {
     }
     if (before.name !== after.name) {
         lines.push({ added: false, id: "name", name: before.name, what: "" }, { added: true, id: "name", name: after.name, what: "" });
+    }
+    for (const [added, text] of [[false, before.description], [true, after.description]] as const) {
+        if (text && before.description !== after.description) lines.push({ added, id: "description", name: t("access:description", { text }), what: "" });
     }
     return lines;
 }

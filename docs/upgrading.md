@@ -248,7 +248,7 @@ connected. What each side promises:
   carry a version and unknown fields and topics are ignored. Tested
   with a fake older peer (`internal/cluster/skew_test.go`).
 * **Access tokens.** Limit existing tokens to
-  [chosen projects](api.md#tokens-for-chosen-projects) only when all replicas are
+  [chosen projects or addresses](api.md#tokens-for-chosen-projects) only when all replicas are
   upgraded: a connection that is already open on an older one stays unlimited.
 * **Web UI and REST API.** JSON changes are additive within a major
   version: new fields and new endpoints only. A field is never removed,

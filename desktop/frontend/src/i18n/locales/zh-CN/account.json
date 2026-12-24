@@ -53,7 +53,8 @@
             "title": "令牌：{{name}}",
             "subtitle": "令牌的密钥和到期时间不变，{{date}} 到期。",
             "one": "编辑 {{name}}",
-            "saved": "已修改令牌"
+            "saved": "已修改令牌",
+            "over": "这个令牌已吊销或已到期，不能再修改。"
         },
         "projects": "项目",
         "everyProject": "全部",
@@ -85,7 +86,8 @@
             "seen": "服务端看到你的地址是 {{address}}。如果这是代理的地址，那么代理后面的所有人都是这个地址。",
             "add": "添加",
             "only": "只能从 {{addresses}} 使用"
-        }
+        },
+        "olderAll": "旧令牌：你能做的事，它都能做。"
     },
     "agents": {
         "server": {

@@ -71,7 +71,7 @@
         "unknown_project": "没有叫 {{value}} 的项目，或者你不在里面。",
         "only_new": "“{{value}}”只用于新令牌，已有令牌的到期时间不变。",
         "other_slug": "这是角色 {{value}}，角色的标识不能修改。",
-        "scopes_bind": "这是旧令牌：通过 API，它能做你能做的所有事。保存以后，它只能做这里选中的事。",
+        "scopes_bind": "这是旧令牌，现在能做的事比这里选中的多。保存以后，它只能做这里选中的事。",
         "not_there": "你在 {{project}} 的角色没有 {{value}}，所以令牌在那里也不能这样做。",
         "own_admin_roles": "这是你自己的角色。保存以后你就不能再管理角色，只能由其他管理员恢复。",
         "bad_address": "“{{value}}”不是地址，也不是 203.0.113.0/24 这样的网段。"
@@ -120,5 +120,21 @@
         "fromAnywhere": "可以从任何地址使用"
     },
     "fromAnywhere": "从任何地址使用",
-    "from": "从 {{address}} 使用"
+    "from": "从 {{address}} 使用",
+    "leave": {
+        "title": "离开这个页面？",
+        "changes": "有修改还没有保存，离开后会丢失。",
+        "secret": "新令牌只在这里显示一次。如果还没有复制，离开后就找不回来，这个令牌也没法再用。",
+        "confirm": "离开"
+    },
+    "description": "说明：{{text}}",
+    "range": "{{from}} 到 {{to}}",
+    "projectCount_other": "{{count}} 个项目",
+    "addressCount_other": "{{count}} 个地址",
+    "unexpected": "这里不应该出现 {{char}}，前面可能少了逗号或引号。",
+    "syntax": {
+        "unexpected end of JSON input": "内容不完整，缺少结尾。",
+        "it must begin with {": "必须以 { 开头。",
+        "it is not UTF-8": "不是 UTF-8 编码。"
+    }
 }

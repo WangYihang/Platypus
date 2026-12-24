@@ -4,13 +4,15 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
 import StateView from "@/components/StateView";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 import { changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
+import { ApiError } from "@/lib/apiError";
 import { ACCESS_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { qk } from "@/lib/queryKeys";
 import AccessEditor, { type Change } from "@/pages/access/AccessEditor";
 import { type AccessDocument, NEW_TOKEN, writeDocument } from "@/pages/access/document";
 import { asDay } from "@/pages/access/Summary";
+import { SAVED } from "@/pages/access/LeaveGuard";
 import { type AccessData, useAccessData } from "@/pages/access/useAccessData";
 
 import IssuedAccountPATDialog from "../IssuedAccountPATDialog";
@@ -60,6 +62,7 @@ function NewToken({ data, link }: { data: AccessData; link: string }) {
                 before={(doc, change) => (
                     <TemplateCard data={data} permissions={doc.permissions} onChange={(permissions) => change({ permissions })} />
                 )}
+                secret={issued !== null}
                 extra={(doc) => doc.permissions.length > 0 && <ShareLink doc={doc} />}
                 title={t("account:tokens.new.title")}
                 subtitle={t("account:tokens.new.subtitle")}
@@ -69,9 +72,14 @@ function NewToken({ data, link }: { data: AccessData; link: string }) {
                     void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
                 }}
             />
-            <IssuedAccountPATDialog result={issued} onClose={() => void navigate(TOKENS_PATH)} />
+            <IssuedAccountPATDialog result={issued} onClose={() => void navigate(TOKENS_PATH, SAVED)} />
         </>
     );
+}
+
+// The server says in English that the token is revoked or expired.
+function sayOver(e: unknown): never {
+    throw e instanceof ApiError && e.code === "conflict" ? new Error(t("account:tokens.edit.over")) : e;
 }
 
 function ChangeToken({ id, data }: { id: string; data: AccessData }) {
@@ -82,7 +90,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
     // Read once: a later state would take away what is being edited.
     const token = useQuery({
         queryKey: qk.tokenDocument(id),
-        queryFn: () => getTokenDocument(id),
+        queryFn: () => getTokenDocument(id).catch(sayOver),
         staleTime: Infinity,
         gcTime: 0,
     });
@@ -98,12 +106,12 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
             subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(value.expires_at)) })}
             saveLabel={t("common:actions.save")}
             save={async (text) => {
-                await changeToken(id, text, etag);
+                await changeToken(id, text, etag).catch(sayOver);
                 toast.success(t("account:tokens.edit.saved"));
                 void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
-                void navigate(TOKENS_PATH);
+                void navigate(TOKENS_PATH, SAVED);
             }}
-            reload={token.refetch}
+            reload={() => token.refetch({ throwOnError: true })}
         />
     );
 }

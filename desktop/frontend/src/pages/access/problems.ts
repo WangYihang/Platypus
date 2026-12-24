@@ -20,6 +20,23 @@ const CODES = [
     "unknown_project", "only_new", "bad_address", "other_slug", "scopes_bind", "not_there", "own_admin_roles",
 ] as const;
 
+// Values that are words of the server.
+const VALUES: Partial<Record<(typeof CODES)[number], (value: string) => string>> = {
+    wrong_type: (value) => word("access:type", value),
+    out_of_range: (value) => {
+        const [, from, to] = /^(\d+) to (\d+)$/.exec(value) ?? [];
+        return from && to ? t("access:range", { from, to }) : value;
+    },
+    too_large: (value) => {
+        const [, count, what] = /^(\d+) (projects|addresses)$/.exec(value) ?? [];
+        return count && what ? t(what === "projects" ? "access:projectCount" : "access:addressCount", { count: Number(count) }) : value;
+    },
+    syntax: (value) => {
+        const [, char] = /^invalid character '(.+?)' /.exec(value) ?? [];
+        return char ? t("access:unexpected", { char: char === "\\'" ? "'" : char }) : word("access:syntax", value);
+    },
+};
+
 /** What is wrong, in the user's language. */
 export function problemText(p: AccessProblem, projectName: (path: string) => string): string {
     const value = p.value ?? "";
@@ -27,7 +44,7 @@ export function problemText(p: AccessProblem, projectName: (path: string) => str
     const code = CODES.find((c) => c === p.code);
     if (!code) return p.message;
     const text = t(`access:problem.${code}`, {
-        value: code === "wrong_type" ? word("access:type", value) : value,
+        value: VALUES[code]?.(value) ?? value,
         project: projectName(p.path),
     });
     return p.suggestion ? t("access:didYouMean", { what: text, name: p.suggestion }) : text;

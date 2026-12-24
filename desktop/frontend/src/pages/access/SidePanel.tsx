@@ -4,6 +4,7 @@ import Card from "@/components/Card";
 import { Alert } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 import type { AccessProblem, AccessTargetQuery } from "@/lib/api";
+import { cn } from "@/lib/cn";
 
 import Changes from "./Changes";
 import { type AccessDocument, readDocument } from "./document";
@@ -39,7 +40,10 @@ export default function SidePanel(props: Props) {
     const ready = doc !== null && problems?.length === 0 && (!target || changed);
     return (
         <aside className="grid min-w-0 gap-4 lg:sticky lg:top-0">
-            <About {...props} changed={changed} />
+            {/* While the server reads the text, this is about the one before. */}
+            <Live busy={!check.current}>
+                <About {...props} changed={changed} />
+            </Live>
             {asText && !props.formFits && problems && <Alert>{t("access:jsonOff")}</Alert>}
             <Findings
                 text={text}
@@ -54,6 +58,13 @@ export default function SidePanel(props: Props) {
         </aside>
     );
 }
+
+/** What is in it is read out when it has settled. */
+const Live = ({ busy, children }: { busy: boolean; children: ReactNode }) => (
+    <div className={cn("grid gap-4", busy && "opacity-60")} aria-live="polite" aria-busy={busy}>
+        {children}
+    </div>
+);
 
 function About({ target, start, doc, data, title, check, changed }: Props & { changed: boolean }) {
     const t = useT();

@@ -15,6 +15,7 @@ import {
 import { projectHref } from "@/layout/nav";
 import type { AccountPAT, MCPInfo, Project } from "@/lib/api";
 
+import TokenReach from "../tokens/TokenReach";
 import { accessOf } from "./access";
 import { type T, useT } from "@/i18n";
 
@@ -66,6 +67,11 @@ export const agentColumns = ({ t, info, projects, revoke }: Context): CompleteCo
                     <Badge tone="warning" className="ml-2">
                         {t("account:agents.commands")}
                     </Badge>
+                )}
+                {(!pat.all_projects || pat.addresses) && (
+                    <span className="block text-xs text-text-secondary">
+                        <TokenReach token={pat} />
+                    </span>
                 )}
             </span>
         ),

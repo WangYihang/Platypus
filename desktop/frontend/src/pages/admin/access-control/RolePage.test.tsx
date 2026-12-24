@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { createMemoryRouter, RouterProvider } from "react-router-dom";
 
 import { LEVELS } from "@/pages/access/testLevels";
 import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
@@ -49,15 +49,15 @@ beforeEach(() => {
 });
 
 function open(path: string) {
-    renderWithQueryClient(
-        <MemoryRouter initialEntries={[path]}>
-            <Routes>
-                <Route path="/admin/access-control" element={<div>the list</div>} />
-                <Route path="/admin/access-control/new-role" element={<RolePage />} />
-                <Route path="/admin/access-control/roles/:slug" element={<RolePage />} />
-            </Routes>
-        </MemoryRouter>,
+    const router = createMemoryRouter(
+        [
+            { path: "/admin/access-control", element: <div>the list</div> },
+            { path: "/admin/access-control/new-role", element: <RolePage /> },
+            { path: "/admin/access-control/roles/:slug", element: <RolePage /> },
+        ],
+        { initialEntries: [path] },
     );
+    renderWithQueryClient(<RouterProvider router={router} />);
     return userEvent.setup();
 }
 

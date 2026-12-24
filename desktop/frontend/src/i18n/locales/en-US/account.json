@@ -53,7 +53,8 @@
             "title": "Token: {{name}}",
             "subtitle": "The token keeps its secret and its end: {{date}}.",
             "one": "Edit {{name}}",
-            "saved": "Token changed"
+            "saved": "Token changed",
+            "over": "This token is revoked or expired, so it cannot be changed."
         },
         "projects": "Projects",
         "everyProject": "All",
@@ -85,7 +86,8 @@
             "seen": "The server sees you at {{address}}. If that is a proxy, everyone behind it has the same address.",
             "add": "Add it",
             "only": "only from {{addresses}}"
-        }
+        },
+        "olderAll": "Older token: it can do all that you can."
     },
     "agents": {
         "server": {
