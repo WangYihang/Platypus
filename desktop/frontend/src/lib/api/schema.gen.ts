@@ -1435,6 +1435,11 @@ export interface BulkTaskHostResponse {
     hostname: string;
     output?: string;
     /**
+     * Packages is what a check for package updates found on the host, or an
+     * install did. The packages themselves and the log are on a single host only.
+     */
+    packages?: PackageUpdates;
+    /**
      * Plugin is what a plugin install or upgrade came to on the host:
      * the row of the bulk plugin routes, with the scope change to approve
      * (needs_approval) or what the agent lacks (incompatible). Absent
@@ -1478,6 +1483,11 @@ export interface BulkTaskHostView {
     host_id: string;
     hostname: string;
     output?: string;
+    /**
+     * Packages is what a check for package updates found on the host, or an
+     * install did. The packages themselves and the log are on a single host only.
+     */
+    packages?: PackageUpdates;
     /**
      * Plugin is what a plugin install or upgrade came to on the host:
      * the row of the bulk plugin routes, with the scope change to approve
@@ -1540,7 +1550,7 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade";
+    kind: "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | "package_check" | "package_install";
     max_concurrency: number;
     project_id: string;
     /**
@@ -1551,7 +1561,8 @@ export interface BulkTaskView {
      * agent upgrade: target_version and channel. For a plugin install or
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
-     * confirm_scope_change and scope_digest.
+     * confirm_scope_change and scope_digest. For package updates:
+     * security_only, and for an install check_id and restart.
      */
     request?: Record<string, unknown>;
     /** RetryOf is the task this one repeats for some of its hosts. */
@@ -4520,11 +4531,68 @@ export interface PCI {
     vendor_id?: string;
 }
 
+export interface PackageChange {
+    from?: string;
+    name: string;
+    to?: string;
+}
+
+export interface PackageCheck {
+    agent_ids: string[];
+    /** SecurityOnly leaves out every update that is not for security. */
+    security_only?: boolean;
+    /**
+     * Selector is how the hosts were chosen, such as "tag:env=prod". It is
+     * recorded only.
+     */
+    selector?: string;
+}
+
 export interface PackageFileCheck {
     changed_total: number;
     checked_at_unix: number;
     manager: string;
     not_read: number;
+}
+
+export interface PackageInstall {
+    /**
+     * AgentIDs are the hosts of the check to install on. Default: all with
+     * updates.
+     */
+    agent_ids?: string[];
+    /** CheckID is the bulk task of the check, which ended less than a day ago. */
+    check_id: string;
+    /** Restart restarts a host that needs it after the install. */
+    restart?: boolean;
+}
+
+export interface PackageUpdates {
+    added: number;
+    /** Changes are the packages, on a single host only. */
+    changes?: PackageChange[];
+    /** Held are packages held back on the host, which are left as they are. */
+    held?: string[];
+    /**
+     * KeptFiles are configuration files that were changed on the host and
+     * stayed; the package's own version is beside each.
+     */
+    kept_files?: string[];
+    /** ListsFailed: a repository did not answer, so updates may be missing. */
+    lists_failed?: boolean;
+    /** Log is the end of what the package manager wrote, on a single host only. */
+    log?: string;
+    /** Manager is the package manager of the host. */
+    manager?: "apt" | "dnf";
+    /** Phase is what the host does now; absent once it is done. */
+    phase?: "starting" | "refreshing" | "waiting" | "checking" | "installing" | "collecting" | "restarting";
+    removed: number;
+    /** Restart says whether the host needs one after an install, or had it. */
+    restart?: "needed" | "not_needed" | "not_known" | "done";
+    /** Run names the run on the host, for a retry to find it again. */
+    run?: string;
+    /** Updated, Added and Removed count the packages in Changes. */
+    updated: number;
 }
 
 export interface PackageauditFile {

@@ -14,6 +14,7 @@ import { formatBytes } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { clockTime, formatSeconds } from "@/lib/time";
 
+import PackageChanges from "./PackageChanges";
 import { HOST_OUTCOMES, decodeOutput, hostOutcome, hostSentence, outcomeLabel } from "./tasks";
 import { t } from "@/i18n";
 
@@ -61,6 +62,7 @@ export default function HostResultSheet({
                         <div className="flex flex-col gap-4 px-4">
                             <DataList items={facts(kind, host)} />
                             {host.result && <Output result={host.result} errorsFirst={host.state === "failed"} />}
+                            {host.packages && <PackageChanges updates={host.packages} />}
                         </div>
                         <SheetFooter>
                             <Button asChild variant="outline" size="sm" className="w-fit">

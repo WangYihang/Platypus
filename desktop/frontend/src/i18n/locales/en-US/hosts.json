@@ -269,6 +269,19 @@
             "include": "Include {{host}}",
             "noAgent": "no agent: cannot be targeted",
             "offline": "offline: will be reported, not retried"
+        },
+        "updates": {
+            "menu": "Install updates…",
+            "title_one": "Check {{count}} host for updates",
+            "title_other": "Check {{count}} hosts for updates",
+            "submit_one": "Check {{count}} host",
+            "submit_other": "Check {{count}} hosts",
+            "description": "This installs nothing. It shows what would change, and you decide then. For Linux hosts with apt or dnf.",
+            "which": "Which updates",
+            "security": "Security updates",
+            "securityHint": "Only what the repositories mark as a security fix.",
+            "all": "All updates",
+            "allHint": "Everything that has a newer version."
         }
     }
 }

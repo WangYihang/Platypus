@@ -132,6 +132,13 @@ type BulkTasks struct {
 	// Upgrades runs the agent upgrades.
 	Upgrades *AgentUpgrades
 
+	// updatePoll is how often a host is asked how far its package update is.
+	updatePoll time.Duration
+	// updateBack is how long a host may take to come back from a restart.
+	updateBack time.Duration
+	// packages collects the packages of a host again and says whether it
+	// needs a restart.
+	packages func(ctx context.Context, h *storage.Host) string
 	// hosts holds what pushing a plugin to a host needs.
 	hosts *Service
 	// accepted holds the builds of tasks just created here, by task id,
@@ -164,15 +171,18 @@ func NewBulkTasks(db *storage.DB, links *core.AgentLinkService, dist *core.Distr
 	b := &BulkTasks{
 		db: db, links: links, authz: authz.New(db), Runner: "local/" + uuid.NewString(),
 		Upgrades: NewAgentUpgrades(db, links, dist), hosts: &Service{db: db, links: links},
-		pumps: map[string]chan struct{}{}, notices: map[string]bool{},
+		pumps: map[string]chan struct{}{}, notices: map[string]bool{}, updatePoll: 3 * time.Second, updateBack: 10 * time.Minute,
 		probe: func(string) error { return nil },
 	}
 	b.hosts.bulk = b
+	b.packages = b.collectPackages
 	b.kinds = map[string]bulkKind{
-		bulkKindExec:          execBulkKind(links),
-		bulkKindAgentUpgrade:  b.Upgrades.bulkKind(),
-		bulkKindPluginInstall: b.pluginKind(false),
-		bulkKindPluginUpgrade: b.pluginKind(true),
+		bulkKindExec:           execBulkKind(links),
+		bulkKindAgentUpgrade:   b.Upgrades.bulkKind(),
+		bulkKindPluginInstall:  b.pluginKind(false),
+		bulkKindPluginUpgrade:  b.pluginKind(true),
+		bulkKindPackageCheck:   b.packageKind(false),
+		bulkKindPackageInstall: b.packageKind(true),
 	}
 	return b
 }

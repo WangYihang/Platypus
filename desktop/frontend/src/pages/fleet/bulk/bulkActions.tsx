@@ -1,6 +1,6 @@
 import { type ComponentType, type ReactNode, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowUpCircle, Layers, Puzzle, Tag, Terminal } from "lucide-react";
+import { ArrowUpCircle, Layers, PackageCheck, Puzzle, Tag, Terminal } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { useAccess } from "@/lib/useAccess";
 import BulkExecDialog from "./BulkExecDialog";
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkTagDialog from "./BulkTagDialog";
+import BulkUpdatesDialog from "./BulkUpdatesDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
@@ -36,6 +37,7 @@ export interface BulkAction {
 // the menu for a tag filter.
 const BULK_ACTIONS: readonly BulkAction[] = [
     { label: "hosts:bulk.exec.menu", Icon: Terminal, Dialog: BulkExecDialog, needs: "hosts:exec" },
+    { label: "hosts:bulk.updates.menu", Icon: PackageCheck, Dialog: BulkUpdatesDialog, needs: "hosts:exec" },
     { label: "hosts:bulk.tag.menu", Icon: Tag, Dialog: BulkTagDialog, needs: "hosts:annotate" },
     { label: "hosts:bulk.upgrade.menu", Icon: ArrowUpCircle, Dialog: BulkUpgradeDialog, needs: "hosts:upgrade" },
     { label: "hosts:bulk.install.menu", Icon: Puzzle, Dialog: BulkInstallPluginDialog, needs: "plugins:manage" },

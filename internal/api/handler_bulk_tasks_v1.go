@@ -69,6 +69,10 @@ func registerV1BulkTaskRoutes(engine *gin.Engine, ops *operations.Service, rbac 
 	g.GET("/:id/hosts/:seq", getBulkTaskHost(ops))
 	g.POST("/:id/cancel", cancelBulkTask(ops))
 	g.POST("/:id/retry", retryBulkTask(ops))
+
+	updates := engine.Group("/api/v1/projects/:pid/package_updates", rbac.RequireAuth())
+	updates.POST("/check", checkPackageUpdates(ops))
+	updates.POST("/install", installPackageUpdates(ops))
 }
 
 func bulkTaskTarget(c *gin.Context) operations.BulkTaskRequest {
@@ -88,13 +92,13 @@ func writeOpResult(c *gin.Context, status int, body any, err error) {
 //
 // @Summary     List bulk tasks
 // @Description Newest first. Lists only the kinds of task the caller may run
-// @Description (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-// @Description plugin_upgrade plugins:manage); others are left out.
+// @Description (exec, package_check and package_install need hosts:exec, agent_upgrade
+// @Description hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
 // @ID          bulk_task_list
 // @Tags        bulk-tasks
 // @Produce     json
 // @Param       pid    path  string true  "Project ID"
-// @Param       kind   query string false "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade"
+// @Param       kind   query string false "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install"
 // @Param       active query bool   false "unfinished tasks only"
 // @Param       script_id query string false "only the runs of this script"
 // @Param       limit  query int    false "page size (default 50, max 200)"

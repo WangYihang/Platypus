@@ -46,7 +46,7 @@ role lost [reading files](#reading-files).
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
 | `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services and backups; [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**; read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services, renew the control proof token of a host, **bulk run a command**, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |

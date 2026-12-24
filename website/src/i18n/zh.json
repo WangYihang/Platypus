@@ -144,7 +144,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
-    "hash": "64f32bb054440ecf",
+    "hash": "eeb52ca9cdc8c269",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
@@ -180,7 +180,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hosts.md": {
-    "hash": "151ee8611b6a6780",
+    "hash": "82617be2ce5431e7",
     "date": "2026-12-24"
   },
   "docs/zh/inspections.md": {
@@ -208,8 +208,8 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "8b5718a67c000751",
-    "date": "2026-12-23"
+    "hash": "a962a5f792318e29",
+    "date": "2026-12-24"
   },
   "docs/zh/mcp.md": {
     "hash": "cb43423a975b57c7",
@@ -232,7 +232,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "52c812df98e0d5eb",
+    "hash": "fe52bd3f98073ab4",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/SECURITY.md": {

@@ -3995,6 +3995,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -4068,6 +4074,8 @@ definitions:
         - agent_upgrade
         - plugin_install
         - plugin_upgrade
+        - package_check
+        - package_install
         type: string
       max_concurrency:
         type: integer
@@ -4082,7 +4090,8 @@ definitions:
           agent upgrade: target_version and channel. For a plugin install or
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
-          confirm_scope_change and scope_digest.
+          confirm_scope_change and scope_digest. For package updates:
+          security_only, and for an install check_id and restart.
         type: object
       retry_of:
         description: RetryOf is the task this one repeats for some of its hosts.
@@ -7362,6 +7371,17 @@ definitions:
     - at
     - count
     type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageChange:
+    properties:
+      from:
+        type: string
+      name:
+        type: string
+      to:
+        type: string
+    required:
+    - name
+    type: object
   github_com_WangYihang_Platypus_internal_operations.PackageFileCheck:
     properties:
       changed_total:
@@ -7377,6 +7397,75 @@ definitions:
     - checked_at_unix
     - manager
     - not_read
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.PackageUpdates:
+    properties:
+      added:
+        type: integer
+      changes:
+        description: Changes are the packages, on a single host only.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange'
+        type: array
+      held:
+        description: Held are packages held back on the host, which are left as they
+          are.
+        items:
+          type: string
+        type: array
+      kept_files:
+        description: |-
+          KeptFiles are configuration files that were changed on the host and
+          stayed; the package's own version is beside each.
+        items:
+          type: string
+        type: array
+      lists_failed:
+        description: 'ListsFailed: a repository did not answer, so updates may be
+          missing.'
+        type: boolean
+      log:
+        description: Log is the end of what the package manager wrote, on a single
+          host only.
+        type: string
+      manager:
+        description: Manager is the package manager of the host.
+        enum:
+        - apt
+        - dnf
+        type: string
+      phase:
+        description: Phase is what the host does now; absent once it is done.
+        enum:
+        - starting
+        - refreshing
+        - waiting
+        - checking
+        - installing
+        - collecting
+        - restarting
+        type: string
+      removed:
+        type: integer
+      restart:
+        description: Restart says whether the host needs one after an install, or
+          had it.
+        enum:
+        - needed
+        - not_needed
+        - not_known
+        - done
+        type: string
+      run:
+        description: Run names the run on the host, for a retry to find it again.
+        type: string
+      updated:
+        description: Updated, Added and Removed count the packages in Changes.
+        type: integer
+    required:
+    - added
+    - removed
+    - updated
     type: object
   github_com_WangYihang_Platypus_internal_operations.PluginHold:
     properties:
@@ -10708,6 +10797,12 @@ definitions:
         type: string
       output:
         type: string
+      packages:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates'
+        description: |-
+          Packages is what a check for package updates found on the host, or an
+          install did. The packages themselves and the log are on a single host only.
       plugin:
         allOf:
         - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkInstallReply'
@@ -10826,6 +10921,42 @@ definitions:
     - every
     - method
     - plugin_id
+    type: object
+  internal_api.PackageCheck:
+    properties:
+      agent_ids:
+        items:
+          type: string
+        type: array
+      security_only:
+        description: SecurityOnly leaves out every update that is not for security.
+        type: boolean
+      selector:
+        description: |-
+          Selector is how the hosts were chosen, such as "tag:env=prod". It is
+          recorded only.
+        type: string
+    required:
+    - agent_ids
+    type: object
+  internal_api.PackageInstall:
+    properties:
+      agent_ids:
+        description: |-
+          AgentIDs are the hosts of the check to install on. Default: all with
+          updates.
+        items:
+          type: string
+        type: array
+      check_id:
+        description: CheckID is the bulk task of the check, which ended less than
+          a day ago.
+        type: string
+      restart:
+        description: Restart restarts a host that needs it after the install.
+        type: boolean
+    required:
+    - check_id
     type: object
   internal_api.RestFileEntry:
     properties:
@@ -19195,8 +19326,8 @@ paths:
     get:
       description: |-
         Newest first. Lists only the kinds of task the caller may run
-        (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-        plugin_upgrade plugins:manage); others are left out.
+        (exec, package_check and package_install need hosts:exec, agent_upgrade
+        hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
       operationId: bulk_task_list
       parameters:
       - description: Project ID
@@ -19205,7 +19336,7 @@ paths:
         required: true
         type: string
       - description: 'only these kinds, separated by commas: exec, agent_upgrade,
-          plugin_install, plugin_upgrade'
+          plugin_install, plugin_upgrade, package_check, package_install'
         in: query
         name: kind
         type: string
@@ -27393,6 +27524,104 @@ paths:
       summary: Say that a machine is expected
       tags:
       - inventory
+  /api/v1/projects/{pid}/package_updates/check:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Refreshes the package lists of each host and says what an update would change;
+        it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
+        answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+      operationId: package_updates_check
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: hosts and which updates
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageCheck'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, no host or more than 500
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check for package updates
+      tags:
+      - package-updates
+  /api/v1/projects/{pid}/package_updates/install:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        On the hosts where the check found updates: 5 at a time, and none is begun after
+        one failed. Each host works out again what to install, by the rule of the check, and
+        its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+      operationId: package_updates_install
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: the check, and where
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.PackageInstall'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, or a host without updates in the check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such check
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the check still runs, is older than a day, or found nothing
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Install package updates
+      tags:
+      - package-updates
   /api/v1/projects/{pid}/pat-tokens:
     get:
       description: Newest first, without the tokens themselves. Needs hosts:enroll.

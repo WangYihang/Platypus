@@ -6780,7 +6780,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and\nplugin_upgrade plugins:manage); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check and package_install need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -6799,7 +6799,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade",
+                        "description": "only these kinds, separated by commas: exec, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
                         "name": "kind",
                         "in": "query"
                     },
@@ -18562,6 +18562,148 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/package_updates/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refreshes the package lists of each host and says what an update would change;\nit installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The\nanswer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "package-updates"
+                ],
+                "summary": "Check for package updates",
+                "operationId": "package_updates_check",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "hosts and which updates",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PackageCheck"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/package_updates/install": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "On the hosts where the check found updates: 5 at a time, and none is begun after\none failed. Each host works out again what to install, by the rule of the check, and\nits result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "package-updates"
+                ],
+                "summary": "Install package updates",
+                "operationId": "package_updates_install",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the check, and where",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PackageInstall"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or a host without updates in the check",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such check",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the check still runs, is older than a day, or found nothing",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/pat-tokens": {
             "get": {
                 "security": [
@@ -27429,6 +27571,14 @@
                 "output": {
                     "type": "string"
                 },
+                "packages": {
+                    "description": "Packages is what a check for package updates found on the host, or an\ninstall did. The packages themselves and the log are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates"
+                        }
+                    ]
+                },
                 "plugin": {
                     "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
                     "allOf": [
@@ -27526,7 +27676,9 @@
                         "exec",
                         "agent_upgrade",
                         "plugin_install",
-                        "plugin_upgrade"
+                        "plugin_upgrade",
+                        "package_check",
+                        "package_install"
                     ]
                 },
                 "max_concurrency": {
@@ -27536,7 +27688,7 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
                     "type": "object"
                 },
                 "retry_of": {
@@ -31901,6 +32053,23 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PackageChange": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PackageFileCheck": {
             "type": "object",
             "required": [
@@ -31920,6 +32089,90 @@
                     "type": "string"
                 },
                 "not_read": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PackageUpdates": {
+            "type": "object",
+            "required": [
+                "added",
+                "removed",
+                "updated"
+            ],
+            "properties": {
+                "added": {
+                    "type": "integer"
+                },
+                "changes": {
+                    "description": "Changes are the packages, on a single host only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange"
+                    }
+                },
+                "held": {
+                    "description": "Held are packages held back on the host, which are left as they are.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kept_files": {
+                    "description": "KeptFiles are configuration files that were changed on the host and\nstayed; the package's own version is beside each.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "lists_failed": {
+                    "description": "ListsFailed: a repository did not answer, so updates may be missing.",
+                    "type": "boolean"
+                },
+                "log": {
+                    "description": "Log is the end of what the package manager wrote, on a single host only.",
+                    "type": "string"
+                },
+                "manager": {
+                    "description": "Manager is the package manager of the host.",
+                    "type": "string",
+                    "enum": [
+                        "apt",
+                        "dnf"
+                    ]
+                },
+                "phase": {
+                    "description": "Phase is what the host does now; absent once it is done.",
+                    "type": "string",
+                    "enum": [
+                        "starting",
+                        "refreshing",
+                        "waiting",
+                        "checking",
+                        "installing",
+                        "collecting",
+                        "restarting"
+                    ]
+                },
+                "removed": {
+                    "type": "integer"
+                },
+                "restart": {
+                    "description": "Restart says whether the host needs one after an install, or had it.",
+                    "type": "string",
+                    "enum": [
+                        "needed",
+                        "not_needed",
+                        "not_known",
+                        "done"
+                    ]
+                },
+                "run": {
+                    "description": "Run names the run on the host, for a retry to find it again.",
+                    "type": "string"
+                },
+                "updated": {
+                    "description": "Updated, Added and Removed count the packages in Changes.",
                     "type": "integer"
                 }
             }
@@ -36311,6 +36564,14 @@
                 "output": {
                     "type": "string"
                 },
+                "packages": {
+                    "description": "Packages is what a check for package updates found on the host, or an\ninstall did. The packages themselves and the log are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates"
+                        }
+                    ]
+                },
                 "plugin": {
                     "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
                     "allOf": [
@@ -36452,6 +36713,51 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.PackageCheck": {
+            "type": "object",
+            "required": [
+                "agent_ids"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "security_only": {
+                    "description": "SecurityOnly leaves out every update that is not for security.",
+                    "type": "boolean"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PackageInstall": {
+            "type": "object",
+            "required": [
+                "check_id"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "description": "AgentIDs are the hosts of the check to install on. Default: all with\nupdates.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "check_id": {
+                    "description": "CheckID is the bulk task of the check, which ended less than a day ago.",
+                    "type": "string"
+                },
+                "restart": {
+                    "description": "Restart restarts a host that needs it after the install.",
+                    "type": "boolean"
                 }
             }
         },

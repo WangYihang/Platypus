@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PackageCheck } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -6,12 +6,16 @@ import { Link } from "react-router-dom";
 import DataList from "@/components/DataList";
 import Section from "@/components/Section";
 import StateView from "@/components/StateView";
+import { asDialog, lazyPart } from "@/components/lazyPart";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import type { Tone } from "@/layout/theme";
 import { type HostAudit, type InventoryFinding, type PackageAuditItem, type PendingUpdates, packageAudit } from "@/lib/api";
 import { systemOf } from "@/lib/hostSystem";
+import { useHost } from "@/lib/queries/hosts";
 import { qk } from "@/lib/queryKeys";
 import { fromNow } from "@/lib/time";
+import { useAccess } from "@/lib/useAccess";
 import { useTableState } from "@/lib/useTableState";
 
 import type { PluginUIProps } from "../registry";
@@ -34,7 +38,7 @@ import {
     windowsUpdateColumns,
 } from "./packageAuditColumns";
 import { usePackageSummary } from "./usePackageSummary";
-import { locale, t, type TextKey, useT } from "@/i18n";
+import { locale, t, type TextKey, useT, withTexts } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
 const FILTERS = ["flags"] as const;
@@ -51,6 +55,7 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
     const query = useQuery({ queryKey: key, queryFn: () => packageAudit.get(projectID, hostID), enabled: active });
     const summary = usePackageSummary({ projectID, hostID, active: active && !!query.data?.collected });
     const known = summary.data?.items.some((i) => i.updates?.total !== undefined);
+    const manager = summary.data?.items.find((i) => i.updates)?.updates?.manager;
     const updates = useTableState(FILTERS);
     // Searches of their own: ?q= is the updates'.
     const repositories = useTableState(REPO_FILTERS, undefined, "repo");
@@ -97,7 +102,12 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
                         type="update"
                         id="updates"
                         title={t("system:packageAudit.updates.title")}
-                        aside={t(packages ? "system:packageAudit.updates.aside" : "system:packageAudit.windows.aside")}
+                        aside={
+                            <span className="flex flex-wrap items-center gap-3">
+                                {t(packages ? "system:packageAudit.updates.aside" : "system:packageAudit.windows.aside")}
+                                {UPDATED_HERE.includes(manager ?? "") && <InstallUpdates projectID={projectID} hostID={hostID} />}
+                            </span>
+                        }
                         none={t(known ? "system:packageAudit.updates.none" : "system:packageAudit.updates.notKnown")}
                         state={updates}
                         noun="update"
@@ -150,6 +160,27 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
                 />
             )}
         </div>
+    );
+}
+
+const BulkUpdatesDialog = lazyPart(withTexts(() => import("@/pages/fleet/bulk/BulkUpdatesDialog"), "hosts", "plugins"), asDialog);
+
+// The package managers that the server can install updates with.
+const UPDATED_HERE = ["apt", "dnf"];
+
+function InstallUpdates({ projectID, hostID }: Pick<HostProps, "projectID" | "hostID">) {
+    const t = useT();
+    const { can } = useAccess(projectID);
+    const { data: host } = useHost(projectID, hostID);
+    const [open, setOpen] = useState(false);
+    if (!host || !can("hosts:exec")) return null;
+    return (
+        <>
+            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+                {t("hosts:bulk.updates.menu")}
+            </Button>
+            {open && <BulkUpdatesDialog projectID={projectID} hosts={[host]} selector="" open onOpenChange={setOpen} />}
+        </>
     );
 }
 

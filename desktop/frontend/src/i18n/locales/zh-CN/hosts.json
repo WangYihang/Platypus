@@ -242,6 +242,17 @@
             "include": "包括 {{host}}",
             "noAgent": "没有 agent，不能选",
             "offline": "离线：会列在结果里，不会重试"
+        },
+        "updates": {
+            "menu": "安装更新…",
+            "title_other": "检查 {{count}} 台主机的更新",
+            "submit_other": "检查 {{count}} 台主机",
+            "description": "这一步不会安装任何东西，只显示会有哪些改动，之后再由你决定。适用于使用 apt 或 dnf 的 Linux 主机。",
+            "which": "哪些更新",
+            "security": "安全更新",
+            "securityHint": "只装软件源标为安全修复的更新。",
+            "all": "全部更新",
+            "allHint": "所有有新版本的软件包。"
         }
     }
 }

@@ -40,7 +40,7 @@ func (r *ListBulkTasksRequest) scope() Scope { return Scope{Project: r.Project} 
 type BulkTaskView struct {
 	ID        string `json:"id"`
 	ProjectID string `json:"project_id"`
-	Kind      string `json:"kind" enums:"exec,agent_upgrade,plugin_install,plugin_upgrade"`
+	Kind      string `json:"kind" enums:"exec,agent_upgrade,plugin_install,plugin_upgrade,package_check,package_install"`
 	// Title says in one line what the task does.
 	Title string `json:"title"`
 	// State is running until every host has an outcome, then finished.
@@ -75,7 +75,8 @@ type BulkTaskView struct {
 	// agent upgrade: target_version and channel. For a plugin install or
 	// upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
 	// granted_capabilities (for an upgrade: beyond each host's own),
-	// confirm_scope_change and scope_digest.
+	// confirm_scope_change and scope_digest. For package updates:
+	// security_only, and for an install check_id and restart.
 	Request json.RawMessage `json:"request,omitempty" swaggertype:"object"`
 }
 
@@ -148,6 +149,9 @@ type BulkTaskHostView struct {
 	// (needs_approval) or what the agent lacks (incompatible). Absent
 	// before, and for a host the task did not get to.
 	Plugin *BulkInstallReply `json:"plugin,omitempty"`
+	// Packages is what a check for package updates found on the host, or an
+	// install did. The packages themselves and the log are on a single host only.
+	Packages *PackageUpdates `json:"packages,omitempty"`
 }
 
 // BulkTaskHostsPage is one page of a bulk task's hosts.
@@ -319,7 +323,11 @@ func (s *Service) listBulkTaskHosts(ctx context.Context, c *Call, req *ListBulkT
 	}
 	out := &BulkTaskHostsPage{Hosts: make([]BulkTaskHostView, len(hosts)), NextCursor: next}
 	for i, h := range hosts {
-		out.Hosts[i] = bulkTaskHostView(t.Kind, h)
+		v := bulkTaskHostView(t.Kind, h)
+		if v.Packages != nil {
+			v.Packages.Changes, v.Packages.Log = nil, ""
+		}
+		out.Hosts[i] = v
 	}
 	return out, nil
 }
@@ -357,6 +365,8 @@ func bulkTaskHostView(kind string, h *storage.BulkTaskHost) BulkTaskHostView {
 		v.Upgrade = upgradeOutcomeOf(h)
 	case bulkKindPluginInstall, bulkKindPluginUpgrade:
 		v.Plugin = pluginResultOf(h)
+	case bulkKindPackageCheck, bulkKindPackageInstall:
+		v.Packages = packageUpdatesOf(h)
 	}
 	return v
 }
@@ -449,6 +459,8 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 	switch {
 	case plugin:
 		next, err = s.retryPluginTask(ctx, c.Caller, t, agents, req.ScopeApproval)
+	case t.Kind == bulkKindPackageCheck, t.Kind == bulkKindPackageInstall:
+		next, err = s.retryPackageTask(ctx, c.Caller, t, agents)
 	case t.Kind == bulkKindAgentUpgrade:
 		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
 	default:

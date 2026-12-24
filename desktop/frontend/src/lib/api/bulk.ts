@@ -35,6 +35,10 @@ export type BulkTaskRequest = {
     source?: string;
     publisher_key_id?: string;
     granted_capabilities?: string[];
+    /** Of package updates. */
+    security_only?: boolean;
+    restart?: boolean;
+    check_id?: string;
 };
 
 /** One host of a task. Mirrors operations.BulkTaskHostView. */

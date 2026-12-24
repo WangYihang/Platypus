@@ -33,8 +33,10 @@ import { formatSeconds } from "@/lib/time";
 import { useTableState } from "@/lib/useTableState";
 
 import HostResultSheet, { hostTook } from "./HostResultSheet";
+import InstallUpdatesDialog from "./InstallUpdatesDialog";
 import RetryDialog from "./RetryDialog";
 import ScopeApprovalGroups from "./ScopeApprovalGroups";
+import { checkIsOld, isPackageKind } from "./packageUpdates";
 import TaskProgress, { TaskCounts, progressText } from "./TaskProgress";
 import {
     HOST_OUTCOMES,
@@ -146,11 +148,17 @@ function About({ project, task }: { project: Project; task: BulkTask }) {
 
 function Actions({ project, task, onRetried }: { project: Project; task: BulkTask; onRetried: (next: BulkTask) => void }) {
     const qc = useQueryClient();
-    const [open, setOpen] = useState<"cancel" | "retry" | null>(null);
+    const [open, setOpen] = useState<"cancel" | "retry" | "install" | null>(null);
     const waiting = task.counts.queued ?? 0;
     const running = task.counts.running ?? 0;
+    const checked = task.kind === "package_check" && task.state === "finished" && !!task.counts.succeeded;
     return (
         <>
+            {checked && !checkIsOld(task) && (
+                <Button size="sm" onClick={() => setOpen("install")}>
+                    {t("tasks:updates.install.open")}
+                </Button>
+            )}
             {waiting > 0 && (
                 <Button size="sm" variant="outline" onClick={() => setOpen("cancel")}>
                     {t("tasks:cancel.open")}
@@ -178,6 +186,9 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
                     await qc.invalidateQueries({ queryKey: qk.bulkTask(project.id, task.id) });
                 }}
             />
+            {open === "install" && (
+                <InstallUpdatesDialog projectID={project.id} check={task} onClose={() => setOpen(null)} onStarted={onRetried} />
+            )}
             {open === "retry" && (
                 <RetryDialog projectID={project.id} task={task} onClose={() => setOpen(null)} onRetried={onRetried} />
             )}
@@ -188,6 +199,7 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
 function Notices({ task }: { task: BulkTask }) {
     const unknown = task.counts.unknown ?? 0;
     const waiting = outcomeCount(task, "needs_approval");
+    const stopped = task.codes?.stopped ?? 0;
     const noRetry = retryChoices(task).length > 0 && noRetryReason(task);
     return (
         <>
@@ -196,8 +208,16 @@ function Notices({ task }: { task: BulkTask }) {
             )}
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
-                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), t("tasks:unknown.check")].join(t("common:space"))}
+                    {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
                 </Alert>
+            )}
+            {stopped > 0 && (
+                <Alert tone="warning" title={t("tasks:stopped.title", { count: stopped })}>
+                    {t("tasks:stopped.why")}
+                </Alert>
+            )}
+            {task.kind === "package_check" && task.state === "finished" && checkIsOld(task) && (
+                <Alert>{t("tasks:updates.install.old")}</Alert>
             )}
             {waiting > 0 && task.state === "running" && (
                 <Alert>
@@ -234,6 +254,8 @@ function requestFacts(task: BulkTask): DataListItem[] {
         [t("tasks:request.version"), mono(r.version)],
         [t("tasks:request.publisherKey"), mono(r.publisher_key_id)],
         [task.kind === "plugin_upgrade" ? t("tasks:request.newlyGranted") : t("tasks:request.granted"), mono(r.granted_capabilities?.join(", "))],
+        [t("tasks:request.updates"), isPackageKind(task.kind) && t(r.security_only ? "tasks:request.securityOnly" : "tasks:request.allUpdates")],
+        [t("tasks:request.restart"), r.restart && t("tasks:request.restartIfNeeded")],
         [t("tasks:request.selector"), mono(task.selector)],
         [t("tasks:request.concurrency"), t("tasks:request.upTo", { count: task.max_concurrency })],
     ];
@@ -270,7 +292,7 @@ function hostColumns(t: T, task: BulkTask): ServerColumn<BulkTaskHost>[] {
             id: "result",
             header: exec ? t("tasks:column.output") : t("tasks:column.result"),
             phone: "below",
-            className: "w-full max-w-0 text-text-secondary",
+            className: "w-full text-text-secondary md:max-w-0",
             cell: (h) => <Result kind={task.kind} host={h} />,
         },
         { id: "took", header: t("common:column.took"), className: "text-text-secondary tabular-nums", cell: (h) => hostTook(h) ?? "—" },
@@ -283,7 +305,7 @@ function hostColumns(t: T, task: BulkTask): ServerColumn<BulkTaskHost>[] {
 function Result({ kind, host }: { kind: BulkTask["kind"]; host: BulkTaskHost }) {
     const text = host.output ? host.output.split("\n", 1)[0] : hostSentence(kind, host);
     return (
-        <span className={cn("block truncate text-text-secondary", host.output && "font-mono text-xs")} title={host.output || text}>
+        <span className={cn("line-clamp-2 text-text-secondary md:block md:truncate", host.output && "font-mono text-xs")} title={host.output || text}>
             {text}
         </span>
     );

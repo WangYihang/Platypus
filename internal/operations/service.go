@@ -533,6 +533,9 @@ type Service struct {
 	DeleteScript *Op[ScriptRequest, DeletedScript]
 	RunScript    *Op[RunScriptRequest, BulkTaskView]
 
+	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
+	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
+
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
 	UpdateInspection        *Op[UpdateInspectionRequest, InspectionView]
@@ -605,6 +608,7 @@ func New(d Deps) *Service {
 	s.registerAlertChannels()
 	s.registerInspections()
 	s.registerScripts()
+	s.registerPackageUpdates()
 
 	s.registerResumable()
 	s.registerActivities()

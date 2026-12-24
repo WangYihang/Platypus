@@ -1,7 +1,7 @@
 # Saved scripts, schedules and package updates (#615, #616)
 
-**Status:** the scripts of #615 are built, with the [guide](../scripts.md); the updates of #616 are not yet. What was decided is
-[at the end](#decisions), and [what of #615 is left for later](#left-for-later).
+**Status:** both are built, with the guides for [scripts](../scripts.md) and
+[updates](../inventory/software.md#installing-updates). What was decided is [at the end](#decisions), and [what is left for later](#left-for-later).
 
 One engine, the [bulk tasks](../hosts.md#bulk-tasks), for two things: a script that is written once
 and can run by itself, and a button that installs the updates the server already lists.
@@ -91,7 +91,7 @@ This is also the comparison with the run before that #615 asks for: failed now, 
 
 ## Installing updates (#616)
 
-It is a kind of bulk task of its own, `package_update`, with scripts that are part of the server. So the engine is the same, but it is not a row in the
+It is two kinds of bulk task, `package_check` and `package_install`, with a script that is part of the server. So the engine is the same, but it is not a row in the
 list of scripts: nobody can edit it, it has to survive a lost connection, and it has a result that is more than text. No
 plugin changes, as it goes through the same command call.
 
@@ -99,7 +99,7 @@ plugin changes, as it goes through the same command call.
    first task refreshes the package lists on each host and simulates. It installs nothing.
 2. **See.** Its page shows how many packages change on each host, and for a host each package with old and new version, what is new,
    what is held back, and what would be removed.
-3. **Install** on the hosts of that check, if it is not older than a day: 5 at a time, stop after 1 failure, restart or not.
+3. **Install** on the hosts of that check, if it is not older than a day: 5 at a time, stop after 1 failure (both fixed), restart or not.
    The host works the list out again by the same rule, and the result says what really changed.
 4. Afterwards the server collects `package_audit` for that host again, so the finding goes away.
 
@@ -120,9 +120,22 @@ Tried in containers (Debian 11 and 12, Ubuntu 22.04 and 24.04, Rocky Linux 9, Fe
 - It also marks the packages as installed by hand, so they would never be cleaned up. The script marks them `auto` again.
 - `DPkg::Lock::Timeout` waits for the lock of dpkg, but not for that of the lists: `apt-get update` fails at once.
 - `--security` of dnf 5 has to come after `upgrade`.
-- Not tried yet: `systemd-run`, a lost connection, a restart, unattended-upgrades at work, questions about configuration files. They are tests of the build.
 
-**A connection that breaks.** The update does not run under the agent: `systemd-run --unit=platypus-update` starts it, without
+Tried with a server and agents, in containers with and without systemd:
+
+| What happened | Result |
+|---|---|
+| The agent was stopped or killed during the install | The install went on, and succeeded |
+| The server was killed during the install, and started again | `unknown`; the retry found the same run on Ubuntu, Rocky and Fedora |
+| `unattended-upgrades` held the lock | It waited, then installed |
+| A changed configuration file | Kept and named, on Debian and Rocky |
+| A restart was needed: ticked, not ticked | Restarted and came back; said so and did not restart |
+| The host never came back from its restart | `not_back` after 10 minutes |
+| The host was killed during the install | `interrupted`; the retry repaired dpkg and went on |
+
+Not tried: an agent that is upgraded during an install, only its stop and kill; a virtual machine or real hardware.
+
+**A connection that breaks.** The update does not run under the agent: `systemd-run --unit=platypus-update-<time>` starts it, without
 systemd `setsid`. It writes its output and exit code to `/var/lib/platypus-update`. The server asks every few seconds
 until it is done, for up to an hour, and simply goes on when the agent is back. So a restart of the agent does not stop it either.
 If the *server* restarts, the host becomes `unknown`; *Retry* finds the update that runs or ended, and starts no second one.
@@ -130,10 +143,11 @@ If the *server* restarts, the host becomes `unknown`; *Retry* finds the update t
 **Restart.** Never, unless "Restart if needed" is ticked. Then the host restarts when the collection says that it is needed, and counts as done
 when its agent is back within 10 minutes, else as failed (`not_back`), which stops the others. Services: packages restart their own;
 `needrestart` only lists and restarts nothing.
+In a container it is not known whether a restart is needed, so none happens.
 
-**Not possible:** an agent that is not root, and hosts without apt or dnf. The dialog names them and leaves them out. Permission:
-`hosts:exec`. Where security updates cannot be told apart (a dnf repository without advisories), the dialog offers only
-"all".
+**Not possible:** an agent that is not root, and hosts without apt or dnf. They fail in the check, with the reason,
+and the install leaves them out. So does a host whose dnf repositories have no advisories, if only security updates were asked for. Permission:
+`hosts:exec`.
 
 ## Left for later
 
@@ -151,9 +165,9 @@ For updates: choosing single packages, updates on a schedule (the systems have
 
 ## Storage and API
 
-Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` and `stop_after`. 000126 is kept for #616, which may not
-need it. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete), `scripts/{id}/run`; `package-updates/check` and
-`package-updates/install`. Runs are bulk tasks and need no new routes. All of it is in the activity log.
+Migration 000125: table `scripts`; `bulk_tasks` gets `script_id`, `scheduled` and `stop_after`. #616 needs none, so
+000126 is free. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete), `scripts/{id}/run`; `package_updates/check` and
+`package_updates/install`. Runs are bulk tasks and need no new routes. All of it is in the activity log.
 
 ## Pictures
 
@@ -162,8 +176,8 @@ need it. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete
 | Scripts, beside *Tasks* | ![](saved-scripts/1-scripts-1440.webp) | ![](saved-scripts/1-scripts-390.webp) |
 | One script with its runs | ![](saved-scripts/2-script-1440.webp) | ![](saved-scripts/2-script-390.webp) |
 | The form | ![](saved-scripts/3-form-1440.webp) | ![](saved-scripts/3-form-390.webp) |
-| Drawing: what will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
-| Drawing: installing, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
+| What will change | ![](saved-scripts/4-check-1440.webp) | ![](saved-scripts/4-check-390.webp) |
+| Installed, stopped after a failure | ![](saved-scripts/5-install-1440.webp) | ![](saved-scripts/5-install-390.webp) |
 
 ## Decisions
 
@@ -183,6 +197,7 @@ need it. Under `/api/v1/projects/{pid}`: `scripts` (list, create, change, delete
 - Migration 000125 is `000125_scripts.sql`. `TestMigrationLint` is red until those before it are there.
 - `internal/inspections/schedule.go` moved to `internal/schedule`, and the schedule's fields and texts of the web UI to
   `components/ScheduleFields.tsx`, `lib/schedule.ts` and `common:schedule`. A change to the old ones has to go there.
+- `package_check` and `package_install` are two more kinds of bulk task. Code that lists the kinds has to know them.
 - `script_failed` is an alert about no host (`NoHost` in `internal/alerts/kinds.go`). Code that expects a `host_id` in every alert has to allow
   for that, such as one that puts alerts of many hosts into one line.
 - Generate `docs/swagger.*` and `schema.gen.ts` again instead of merging them: `task gen -- swagger`.
