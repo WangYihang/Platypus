@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"time"
 
 	"github.com/WangYihang/Platypus/internal/agent"
 )
@@ -29,6 +30,16 @@ func keepForwardingOff(had []string, off bool) (args []string, kept bool) {
 		return append(slices.Clone(had), noForwardingFlag), false
 	}
 	return had, false
+}
+
+// retry calls f until it succeeds, for as long as within, and returns its last
+// error.
+func retry(within time.Duration, f func() error) error {
+	for deadline := time.Now().Add(within); ; time.Sleep(200 * time.Millisecond) {
+		if err := f(); err == nil || time.Now().After(deadline) {
+			return err
+		}
+	}
 }
 
 // takeOverIdentity makes the agent of the data directory from the one of

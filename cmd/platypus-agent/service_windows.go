@@ -27,6 +27,9 @@ const (
 	serviceDescription = "Connects this computer to its Platypus server, which manages it."
 	// serviceWait is for the service to start or stop.
 	serviceWait = time.Minute
+	// serviceRetry is for a service that is just starting, or that has
+	// stopped but still has its program open.
+	serviceRetry = 15 * time.Second
 	// serviceStopTimeout ends an agent that does not stop by itself.
 	serviceStopTimeout = 15 * time.Second
 
@@ -83,6 +86,11 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	if err := lock.acquire(instanceLockWait); err != nil {
 		return err
 	}
+	// A service that the server refuses, and Windows starts again and again,
+	// keeps its program open. Now, as an error costs no token yet.
+	if err := stopInstalled(m); err != nil {
+		return fmt.Errorf("nothing was installed, and the token can still be used: %w", err)
+	}
 	old := agent.ResolveIdentityDir(opts.DataDir)
 	taken := false
 	if !sameDir(old, data) {
@@ -110,8 +118,14 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	}
 	bin := filepath.Join(program, agentBinaryName())
 	if !sameDir(exe, bin) {
-		if err := copyRunningBinary(exe, bin); err != nil {
-			return fmt.Errorf("copy the agent to %s: %w", program, err)
+		// Windows may have started the service once more by now.
+		if err := retry(serviceRetry, func() error {
+			if err := stopInstalled(m); err != nil {
+				return err
+			}
+			return copyRunningBinary(exe, bin)
+		}); err != nil {
+			return fmt.Errorf("copy the agent to %s: %w. The host is enrolled; the service still has its old program", program, err)
 		}
 	}
 	s, err := registerService(m, bin, data, opts.NoForwarding)
@@ -123,7 +137,7 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 	if err := ending.Start(data); err != nil {
 		return err
 	}
-	if err := s.Start(); err != nil {
+	if err := startService(s); err != nil {
 		return fmt.Errorf("start the service %s: %w", serviceName, err)
 	}
 	if err := waitForState(s, svc.Running); err != nil {
@@ -138,6 +152,46 @@ func installService(m *mgr.Mgr, opts *options.Options, program, data string) err
 		fmt.Printf("platypus-agent: this is the same host as before. The service does not use %s; delete it once the host is online in the web UI\n", old)
 	}
 	return nil
+}
+
+// stopInstalled stops the service, if there is one.
+func stopInstalled(m *mgr.Mgr) error {
+	s, err := m.OpenService(serviceName)
+	if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("open the service %s: %w", serviceName, err)
+	}
+	defer func() { _ = s.Close() }()
+	return stopService(s)
+}
+
+func stopService(s *mgr.Service) error {
+	// Windows refuses it for a moment while the service starts.
+	if err := retry(serviceRetry, func() error {
+		_, err := s.Control(svc.Stop)
+		if errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
+			return nil
+		}
+		return err
+	}); err != nil {
+		return fmt.Errorf("stop the service %s: %w", serviceName, err)
+	}
+	return waitForState(s, svc.Stopped)
+}
+
+// startService starts s anew if Windows was faster: that process may have the
+// settings from before.
+func startService(s *mgr.Service) error {
+	err := s.Start()
+	if !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+		return err
+	}
+	if err := stopService(s); err != nil {
+		return err
+	}
+	return s.Start()
 }
 
 // sameDir reports whether a and b are one existing file or directory.
@@ -264,10 +318,7 @@ func removeService(m *mgr.Mgr, program, data string) error {
 		if err := s.Delete(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
 			return fmt.Errorf("delete the service %s: %w", serviceName, err)
 		}
-		if _, err := s.Control(svc.Stop); err != nil && !errors.Is(err, windows.ERROR_SERVICE_NOT_ACTIVE) {
-			return fmt.Errorf("stop the service %s: %w", serviceName, err)
-		}
-		if err := waitForState(s, svc.Stopped); err != nil {
+		if err := stopService(s); err != nil {
 			return err
 		}
 	}
