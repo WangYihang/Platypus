@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 
 import type { FileEntryDTO } from "../../../platform/App.web";
+import type { CreateActions } from "./AddMenu";
 import type FileContextMenu from "./FileContextMenu";
-import type { FileRights } from "./keymap";
 import { DRIVES, hasModes } from "./paths";
 
 type MenuProps = Omit<ComponentProps<typeof FileContextMenu>, "children">;
@@ -27,11 +27,17 @@ export interface ListingMenuActions {
     openInTerminal?: (entry?: FileEntryDTO) => void;
 }
 
+// What the caller may do to files besides reading them.
+export interface FileRights {
+    canWrite: boolean;
+    canDelete: boolean;
+}
+
 interface FileChanges {
     rename: () => void;
     chmod: () => void;
     move: (from: FileEntryDTO, toDir: string) => void;
-    create: { onNewFile: () => void; onNewFolder: () => void; onUploadHere: () => void };
+    create: CreateActions;
     remove: () => void;
 }
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -44,7 +44,7 @@ import {
 
 import PluginLogsDrawer from "./plugins/PluginLogsDrawer";
 import PublisherBadge from "./plugins/PublisherBadge";
-import UpgradePluginDialog, { usePluginLatest } from "./plugins/UpgradePluginDialog";
+import { usePluginLatest } from "./plugins/usePluginLatest";
 import InstallFromMarketplaceDialog from "./plugins/InstallFromMarketplaceDialog";
 import InstallFromFilesDialog from "./plugins/InstallFromFilesDialog";
 import { viewsNeedingPlugin } from "./views";
@@ -56,7 +56,13 @@ import CapabilityConfirmDialog from "@/components/CapabilityConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
 import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
-import { t, useT } from "@/i18n";
+import { lazyPart } from "@/components/lazyPart";
+import { t, useT, withTexts } from "@/i18n";
+
+const UpgradePluginDialog = lazyPart(withTexts(() => import("./plugins/UpgradePluginDialog"), "plugins"), ({ open, onClose }) => ({
+    open,
+    onOpenChange: (o) => !o && onClose(),
+}));
 
 interface Props {
     projectID: string;
@@ -366,18 +372,22 @@ export default function PluginsTab({
                 onClose={() => setLogsTarget(null)}
             />
 
-            <UpgradePluginDialog
-                open={upgrading !== null}
-                projectID={projectID}
-                agentID={agentID}
-                plugin={upgrading}
-                latest={upgrading ? latestOf(upgrading) : undefined}
-                onClose={() => setUpgrading(null)}
-                onUpgraded={() => {
-                    void queryClient.invalidateQueries({ queryKey });
-                    void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
-                }}
-            />
+            {upgrading && (
+                <Suspense fallback={null}>
+                    <UpgradePluginDialog
+                        open
+                        projectID={projectID}
+                        agentID={agentID}
+                        plugin={upgrading}
+                        latest={latestOf(upgrading)}
+                        onClose={() => setUpgrading(null)}
+                        onUpgraded={() => {
+                            void queryClient.invalidateQueries({ queryKey });
+                            void queryClient.invalidateQueries({ queryKey: ["plugin-updates", projectID] });
+                        }}
+                    />
+                </Suspense>
+            )}
 
             <InstallFromMarketplaceDialog
                 open={installerOpen}

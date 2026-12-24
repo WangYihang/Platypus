@@ -7,6 +7,7 @@
         "components/SecretDialog.tsx": 1,
         "components/StateView.tsx": 1,
         "components/ui/button.tsx": 1,
+        "layout/ShortcutsDialog.tsx": 1,
         "pages/fleet/bulk/BulkInstallPluginDialog.tsx": 1,
         "pages/fleet/ConflictDecisionDialog.tsx": 1,
         "pages/fleet/enroll/EnrollAgentWizard.tsx": 1,

@@ -20,10 +20,6 @@
         "choose": "选择要打开的 shell",
         "openWith": "打开终端，使用"
     },
-    "terminal": "终端",
-    "height": "终端高度",
-    "blocked": "主机离线时不可用",
-    "noSessions": "没有打开的会话",
     "empty": {
         "title": "没有打开的终端",
         "host": "打开后会在 {{host}} 上启动 shell。",
@@ -35,8 +31,8 @@
     "maximize": "最大化",
     "collapseLong": "收起终端",
     "expandLong": "展开终端",
-    "collapse": "收起（Ctrl+`）",
-    "expand": "展开（Ctrl+`）",
+    "collapse": "收起（{{keys}}）",
+    "expand": "展开（{{keys}}）",
     "terminals": "终端",
     "startedShell": "shell：{{shell}}（请求的是 {{asked}}）",
     "hostDefault": "主机默认",
@@ -79,8 +75,5 @@
         "shellForgotten": "{{error}} · 下次会使用主机的默认 shell",
         "shell": "{{shell}} 无法在这台主机上启动"
     },
-    "tooMany": "最多同时打开 {{n}} 个终端，先关闭一个。",
-    "notTyped": "终端打开在默认的文件夹里：这个文件夹的名称含有无法输入到 {{shell}} 的字符。",
-    "notApproved": "先批准这台主机",
-    "hostOffline": "主机离线"
+    "notTyped": "终端打开在默认的文件夹里：这个文件夹的名称含有无法输入到 {{shell}} 的字符。"
 }

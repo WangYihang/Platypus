@@ -239,6 +239,12 @@ test("the pages of the server and of the user", async ({ page }) => {
     await expect(page.getByRole("dialog")).toBeVisible();
     await walk.check("the command palette");
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.keyboard.press("?");
+    // While it fades in, its colours are weaker.
+    await page.getByRole("dialog").evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished)));
+    await walk.check("the keyboard shortcuts");
+    await page.keyboard.press("Escape");
     await page.evaluate(() => localStorage.removeItem("platypus.sessions"));
     await walk.read("/login");
     await walk.read("/onboarding");

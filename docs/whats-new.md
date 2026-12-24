@@ -17,6 +17,8 @@ settings, is in the [changelog](../CHANGELOG.md).
   upgrades the server; with PostgreSQL, make a dump yourself before.
 - **The Swagger UI is gone.** Its address leads to the API reference under *Help*, after a
   sign-in. Programs still get the description at `/swagger/doc.json`.
+- **Two keys changed in the browser**: a new folder is `Alt+N`, and only `Alt` with a number
+  switches servers. The desktop app takes `Ctrl` as well.
 - **The agents need no upgrade** for anything on this page. A terminal in a container from the
   command line needs the new `platypus-cli`.
 
@@ -30,6 +32,13 @@ settings, is in the [changelog](../CHANGELOG.md).
 - [API reference](https://platypus.execve.workers.dev/docs/api-reference/), in Help and on the
   website: every route with its parameters, answers and the permission it needs, and an example
   with curl, the SDKs and `platypus-cli`.
+
+### Work without a mouse
+
+- [Keyboard shortcuts](keyboard.md) for every page: `?` shows those that work there, and
+  `Ctrl+K` also finds sections of the guides.
+- The first page needs less code. On SQLite, a search in a large shell history is about three
+  times as fast.
 
 ### Containers
 

@@ -13,6 +13,7 @@ import PlaceMarker from "./PlaceMarker";
 import { fit, focus, zoom } from "./projection";
 import { useGestures } from "./useGestures";
 import { useT } from "@/i18n";
+import { pressed, useOffered } from "@/lib/shortcuts";
 
 /**
  * HostMap shows places on a flat map or a globe. selected are the ids of
@@ -80,6 +81,7 @@ export default function HostMap({
     }, [engine, open, globe]);
 
     const clusters = useMemo(() => cluster(places, scale), [places, scale]);
+    useOffered("map.move", "map.zoomIn", "map.zoomOut", "map.whole");
     const zoomBy = (factor: number) => engine?.flyTo(zoom(engine.view, factor, 0, 0, engine.size));
 
     return (
@@ -95,12 +97,12 @@ export default function HostMap({
                     pageScrolls ? "touch-pan-y" : "touch-none",
                 )}
                 onKeyDown={(e) => {
-                    if (!engine || e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return;
-                    const step = PAN_KEYS[e.key];
+                    if (!engine || e.target !== e.currentTarget) return;
+                    const step = pressed(e, "map.move") && PAN_KEYS[e.key];
                     if (step) engine.pan(...step);
-                    else if (e.key === "+" || e.key === "=") zoomBy(ZOOM_STEP);
-                    else if (e.key === "-") zoomBy(1 / ZOOM_STEP);
-                    else if (e.key === "0") engine.flyTo(fit(weighted(places), engine.size, globe));
+                    else if (pressed(e, "map.zoomIn")) zoomBy(ZOOM_STEP);
+                    else if (pressed(e, "map.zoomOut")) zoomBy(1 / ZOOM_STEP);
+                    else if (pressed(e, "map.whole")) engine.flyTo(fit(weighted(places), engine.size, globe));
                     else return;
                     e.preventDefault();
                 }}

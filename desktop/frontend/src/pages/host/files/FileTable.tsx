@@ -30,6 +30,8 @@ import {
     TableHead,
     TableRow,
 } from "@/components/ui/table";
+import { useKeepRow } from "@/components/useKeepRow";
+import { KEY_ROW, rowKeyProps, useRowKeys } from "@/components/useRowKeys";
 import StickyTableHeader from "@/components/StickyTableHeader";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
@@ -67,6 +69,8 @@ interface Props {
     // padding; "compact" tightens cell padding + drops the font size
     // a step so a denser screen fits more rows without scroll.
     density?: Density;
+    // Finds the row that gets the keyboard when the one that had it is gone.
+    nextRow?: (lines: HTMLElement[]) => HTMLElement | undefined;
 }
 
 // A row, memoised: its props are the entry, booleans and stable callbacks, so that a
@@ -77,8 +81,8 @@ interface FileRowProps {
     currentPath: string;
     isSelected: boolean;
     isDropTarget: boolean;
+    tabStop: boolean;
     onRowClick: (entry: FileEntryDTO, ev: React.MouseEvent) => void;
-    onRowKey: (entry: FileEntryDTO, ev: React.KeyboardEvent) => void;
     onToggle: (entry: FileEntryDTO) => void;
     onOpen: (entry: FileEntryDTO) => void;
 }
@@ -88,8 +92,8 @@ const FileRow = memo(function FileRow({
     currentPath,
     isSelected,
     isDropTarget,
+    tabStop,
     onRowClick,
-    onRowKey,
     onToggle,
     onOpen,
 }: FileRowProps) {
@@ -103,8 +107,10 @@ const FileRow = memo(function FileRow({
         <TableRow
             ref={drag.setNodeRef}
             {...attrs}
+            {...rowKeyProps(entry.name, tabStop)}
             data-selected={isSelected || undefined}
             className={cn(
+                KEY_ROW,
                 "cursor-pointer select-none",
                 isSelected && "bg-accent",
                 isDropTarget && "outline outline-2 outline-primary",
@@ -112,8 +118,6 @@ const FileRow = memo(function FileRow({
             )}
             onClick={(e) => onRowClick(entry, e)}
             onDoubleClick={() => onOpen(entry)}
-            tabIndex={0}
-            onKeyDown={(e) => onRowKey(entry, e)}
             {...drag.listeners}
         >
             <TableCell>
@@ -161,6 +165,8 @@ function NameCell({ entry, currentPath }: { entry: FileEntryDTO; currentPath: st
     );
 }
 
+const entryName = (e: FileEntryDTO) => e.name;
+
 export default function FileTable({
     entries,
     currentPath,
@@ -171,14 +177,18 @@ export default function FileTable({
     setSorting,
     onInternalMove,
     density = "comfortable",
+    nextRow,
 }: Props) {
     const t = useT();
     const dropTarget = useRowDropTarget(onInternalMove);
-    const { onRowClick, onRowKey, onToggle, onOpenEntry } = useSelectionCallbacks(
+    const { onRowClick, onToggle, onOpenEntry } = useSelectionCallbacks(
         selectedNames,
         setSelectedNames,
         onOpen,
     );
+
+    const keys = useRowKeys({ rows: entries, rowID: entryName, on: true, open: onOpenEntry, select: onToggle });
+    const keep = useKeepRow("files", entries, undefined, nextRow);
 
     const modes = hasModes(currentPath);
     // Column definitions drive the header only (labels, sort toggles,
@@ -309,7 +319,14 @@ export default function FileTable({
                     </TableRow>
                 ))}
             </StickyTableHeader>
-            <TableBody>
+            <TableBody
+                ref={keep.ref}
+                onFocus={(e) => {
+                    keep.onFocus(e);
+                    keys.onFocus(e);
+                }}
+                onKeyDown={keys.onKeyDown}
+            >
                 {entries.map((e) => (
                     <FileRow
                         key={e.name}
@@ -318,7 +335,7 @@ export default function FileTable({
                         isSelected={selectedNames.has(e.name)}
                         isDropTarget={dropTarget === e.name}
                         onRowClick={onRowClick}
-                        onRowKey={onRowKey}
+                        tabStop={e.name === keys.stop}
                         onToggle={onToggle}
                         onOpen={onOpenEntry}
                     />

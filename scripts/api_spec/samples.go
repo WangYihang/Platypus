@@ -51,25 +51,9 @@ func samplesIn(text string) map[string]string {
 
 // addSamples gives the operations their x-samples.
 func addSamples(api *spec.Swagger) error {
-	byOperation := map[string][]sample{}
-	var wrong []error
-	count := map[string]int{}
-	for _, f := range sampleFiles {
-		text, err := os.ReadFile(f.path)
-		if err != nil {
-			return err
-		}
-		for name, source := range samplesIn(string(text)) {
-			byOperation[name] = append(byOperation[name], sample{f.lang, source})
-			if f.sdk {
-				count[name]++
-			}
-		}
-	}
-	for name, n := range count {
-		if n != 3 {
-			wrong = append(wrong, fmt.Errorf("sdk/*/examples: %s is not in all three languages", name))
-		}
+	byOperation, wrong, err := readSamples()
+	if err != nil {
+		return err
 	}
 	for _, item := range api.Paths.Paths {
 		for _, op := range operations(item) {
@@ -84,4 +68,28 @@ func addSamples(api *spec.Swagger) error {
 	}
 	slices.SortFunc(wrong, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
 	return errors.Join(wrong...)
+}
+
+// readSamples reads the samples of each operation, and reports those that an SDK lacks.
+func readSamples() (byOperation map[string][]sample, wrong []error, err error) {
+	byOperation = map[string][]sample{}
+	count := map[string]int{}
+	for _, f := range sampleFiles {
+		text, err := os.ReadFile(f.path)
+		if err != nil {
+			return nil, nil, err
+		}
+		for name, source := range samplesIn(string(text)) {
+			byOperation[name] = append(byOperation[name], sample{f.lang, source})
+			if f.sdk {
+				count[name]++
+			}
+		}
+	}
+	for name, n := range count {
+		if n != 3 {
+			wrong = append(wrong, fmt.Errorf("sdk/*/examples: %s is not in all three languages", name))
+		}
+	}
+	return byOperation, wrong, nil
 }

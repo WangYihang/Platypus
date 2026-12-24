@@ -40,7 +40,7 @@ const keys = new Set([...en.keys()].map(singular));
 const namespaces = new Set([...[...keys].map((k) => k.split(":")[0]), FINDINGS]);
 
 /** What of a text a program fills in: {{values}} and <tags>. */
-const parts = (text: string) => [...new Set(text.match(/\{\{\s*[\w.]+|<\/?\w+/g) ?? [])].sort().join(" ");
+const parts = (text: string) => [...new Set(text.match(/\{\{\s*[\w.]+|<\/?\w+(?=\/?>)/g) ?? [])].sort().join(" ");
 
 describe("the texts in both languages", () => {
     it("have the same files, but for the findings and details", () => {
@@ -94,6 +94,10 @@ const isWordGroup = (node: Node, parents: readonly Node[]) => {
 };
 
 const NAMED = new Map([...SOURCES].map(([file, s]) => [file, named(s.program)]));
+
+it("have < and > as they are: they are no HTML", () => {
+    expect([...en, ...zh].filter(([, text]) => /&(lt|gt|amp|quot|#\d+);/.test(text))).toEqual([]);
+});
 
 // "3 天前" would need a space before it, "几秒前" none.
 it("a relative time comes after punctuation in Chinese", () => {

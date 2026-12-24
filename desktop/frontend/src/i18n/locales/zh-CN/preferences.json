@@ -61,6 +61,10 @@
         "label": "删除前确认",
         "description": "执行删除等无法撤销的操作前先询问。关闭后会直接执行，确信自己不会手滑再关。"
     },
+    "singleKeys": {
+        "label": "单键快捷键",
+        "description": "按 / 转到搜索框，按 ? 查看快捷键。如果容易误触，例如使用语音输入时，可以关闭。"
+    },
     "defaults": {
         "done_other": "已将 {{count}} 项设置恢复为默认值",
         "item": "{{name}}：{{value}}",
@@ -74,6 +78,7 @@
             "cursorBlink": "光标闪烁",
             "scrollback": "回滚行数",
             "confirmDelete": "删除前确认",
+            "singleKeys": "单键快捷键",
             "hostOnline": "主机上线通知"
         },
         "value": {

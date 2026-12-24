@@ -34,11 +34,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   search and a list of the sections. The links of the web UI to guides open there.
   Every guide links to its newest text on the website. The server binary is
   2.9 MB larger (#661).
+- (web) **The web UI works without a mouse.** `?` shows the shortcuts of the page.
+  Tables and the files of a host have arrow keys, `Home`, `End`, `Enter` and `Space`,
+  `/` leads to the search field, and `Ctrl+K` also finds sections of the guides. A new
+  folder in the files is `Alt+N`, as browsers keep `Ctrl+N`; the desktop app takes both.
+  In a browser only `Alt` and a number switch servers, no longer `Ctrl`. **Add** in the
+  files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
+  preferences. See the
+  [guide](docs/keyboard.md) (#664).
 - (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
   UI has it too, for the version of the server (#663).
+
+### Changed (v2.2.0)
+
+- (inventory) A search in the shell history takes a third of the time on SQLite when most
+  commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
+  See [performance](docs/performance.md#known-limits) (#665).
+- (web) Less code before the first page: 261 kB instead of 279 kB. A page of a host needs
+  about 60 kB less on top of that; the file browser, the plugins, the open terminal and the
+  list of transfers come when they are opened (#664).
 
 ### Removed (v2.2.0)
 

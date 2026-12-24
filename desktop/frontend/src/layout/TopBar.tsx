@@ -2,6 +2,7 @@ import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
+import Keys from "@/components/Keys";
 import RefreshButton from "@/components/RefreshButton";
 import StatusDot from "@/components/StatusDot";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import type { Host, Project } from "@/lib/api";
 import type { SessionUser } from "@/lib/auth";
 import { hostName } from "@/lib/hostName";
 import { useHostSuggestions } from "@/lib/queries/hosts";
+import { ariaKeys, keyLabel } from "@/lib/shortcuts";
 import { hostState } from "@/lib/time";
 import { useAccess } from "@/lib/useAccess";
 
@@ -30,12 +32,13 @@ interface Props {
     onAddServer: () => void;
     onManageServers: () => void;
     onSearch: () => void;
+    onShortcuts: () => void;
 }
 
 // TopBar is the first row of the header: where you are (server, project,
 // host, each with its switcher), search, AI agents, refresh, and the user menu. On a phone the
 // server is left to the command palette.
-export default function TopBar({ user, serverURL, inServer, onAddServer, onManageServers, onSearch }: Props) {
+export default function TopBar({ user, serverURL, inServer, onAddServer, onManageServers, onSearch, onShortcuts }: Props) {
     const t = useT();
     const { project, createProject } = useShell();
     const { hostID } = useRouteHost();
@@ -76,7 +79,7 @@ export default function TopBar({ user, serverURL, inServer, onAddServer, onManag
                 <SearchButton onClick={onSearch} />
                 <AgentsLink variant="outline" className="aria-[current=page]:bg-accent max-md:hidden dark:aria-[current=page]:bg-accent" />
                 <RefreshButton />
-                <UserMenu user={user} serverURL={serverURL} />
+                <UserMenu user={user} serverURL={serverURL} onShortcuts={onShortcuts} />
             </div>
         </div>
     );
@@ -170,8 +173,6 @@ function HostCrumb({ project, hostID }: { project: Project; hostID: string }) {
     );
 }
 
-export const isMac = /Mac/i.test(navigator.platform);
-
 function SearchButton({ onClick }: { onClick: () => void }) {
     const t = useT();
     return (
@@ -180,15 +181,14 @@ function SearchButton({ onClick }: { onClick: () => void }) {
             size="sm"
             onClick={onClick}
             data-testid="top-bar-search"
-            aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
+            aria-keyshortcuts={ariaKeys("general.palette")}
             className="font-normal text-text-secondary max-lg:size-8 max-lg:p-0! max-md:size-9 lg:pr-2"
         >
             <Search className="size-3.5!" />
             <span className="w-44 text-left max-lg:sr-only">{t("layout:searchPrompt")}</span>
-            <kbd aria-hidden className="rounded-sm border border-border px-1.5 font-sans text-xs max-lg:hidden">
-                {/* i18n-ignore: keys */}
-                {isMac ? "⌘ K" : "Ctrl K"}
-            </kbd>
+            <span aria-hidden className="max-lg:hidden">
+                <Keys>{keyLabel("general.palette")}</Keys>
+            </span>
         </Button>
     );
 }

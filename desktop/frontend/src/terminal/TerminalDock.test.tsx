@@ -137,7 +137,7 @@ describe("<TerminalDock>", () => {
         await userEvent.click(screen.getByRole("button", { name: /^Terminal/ }));
         expect(OpenTerminal).not.toHaveBeenCalled();
 
-        await userEvent.click(screen.getByRole("button", { name: "Open terminal on web-1" }));
+        await userEvent.click(await screen.findByRole("button", { name: "Open terminal on web-1" }));
         await waitFor(() => expect(OpenTerminal).toHaveBeenCalledTimes(1));
     });
 
@@ -322,6 +322,12 @@ describe("the shell of a terminal (#500)", () => {
         expect(rememberedShell("h1")).toBe("/bin/zsh");
         open();
         await waitFor(() => expect(OpenTerminal).toHaveBeenLastCalledWith("p1", "a1", "/bin/zsh", ""));
+    });
+
+    it("opens the one in a container, not that of the host (#648)", async () => {
+        renderDock();
+        act(() => useTerminals.getState().openShell({ projectID: "p1", host: host(), container: { id: "c1", name: "web" } }));
+        await waitFor(() => expect(OpenTerminal).toHaveBeenCalledWith("p1", "a1", "", "c1"));
     });
 
     it("forgets a remembered shell the host no longer has", async () => {

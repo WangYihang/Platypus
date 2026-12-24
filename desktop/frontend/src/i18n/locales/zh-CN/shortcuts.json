@@ -1,0 +1,46 @@
+{
+    "title": "键盘快捷键",
+    "description": "当前页面可用的快捷键，以及在所有页面通用的快捷键。输入文字时，以及在终端、编辑器和对话框中，单键快捷键不起作用。",
+    "groups": {
+        "list": "列表",
+        "files": "文件",
+        "map": "地图",
+        "general": "通用"
+    },
+    "names": {
+        "list": {
+            "move": "上一行或下一行",
+            "ends": "第一行或最后一行",
+            "open": "打开当前行",
+            "select": "选择当前行"
+        },
+        "files": {
+            "up": "返回上一级目录",
+            "back": "后退",
+            "forward": "前进",
+            "path": "输入路径",
+            "search": "在目录中搜索",
+            "newFolder": "新建文件夹",
+            "rename": "重命名所选文件",
+            "delete": "删除所选文件",
+            "preview": "显示或隐藏预览",
+            "closePreview": "关闭预览",
+            "reload": "重新读取目录",
+            "save": "保存打开的文件"
+        },
+        "map": {
+            "move": "移动地图",
+            "zoomIn": "放大",
+            "zoomOut": "缩小",
+            "whole": "显示所有主机"
+        },
+        "general": {
+            "overview": "键盘快捷键",
+            "palette": "搜索页面、主机和使用指南，或执行操作",
+            "search": "转到页面的搜索框",
+            "terminal": "打开或收起终端",
+            "closeTransfers": "关闭传输列表",
+            "server": "切换到对应编号的服务端"
+        }
+    }
+}

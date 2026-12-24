@@ -200,6 +200,7 @@ function TerminalTab() {
 function BehaviourTab() {
     const t = useT();
     const [confirmDelete, setConfirmDelete] = usePreference("ui.confirmDelete");
+    const [singleKeys, setSingleKeys] = usePreference("ui.singleKeys");
 
     return (
         <Card header={t("preferences:tabs.behaviour")}>
@@ -215,7 +216,15 @@ function BehaviourTab() {
                 />
             </SettingRow>
 
-            <ResetRow keys={["ui.confirmDelete"]} />
+            <SettingRow
+                htmlFor="pref-single-keys"
+                label={t("preferences:singleKeys.label")}
+                description={t("preferences:singleKeys.description")}
+            >
+                <Switch id="pref-single-keys" checked={singleKeys} onCheckedChange={setSingleKeys} />
+            </SettingRow>
+
+            <ResetRow keys={["ui.confirmDelete", "ui.singleKeys"]} />
         </Card>
     );
 }

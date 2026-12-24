@@ -22,10 +22,10 @@ import {
     notificationAvailability,
     requestNotificationPermission,
     showHostOnlineNotification,
-    startHostOnlineNotifications,
 } from "./hostNotifications";
 import type { HostOnlinePayload } from "./notify";
 import { writePreference } from "./preferences";
+import { watchHostsOnline } from "./watchHostsOnline";
 import { nth } from "@/lib/list";
 
 const created: FakeNotification[] = [];
@@ -178,18 +178,16 @@ describe("browser notification permission and display", () => {
         expect(created).toHaveLength(0);
     });
 
-    it("wires host.online events to browser notifications", () => {
+    it("wires host.online events to browser notifications", async () => {
         vi.stubGlobal("Notification", FakeNotification);
         FakeNotification.permission = "granted";
         writePreference("notifications.hostOnline", true);
 
-        const stop = startHostOnlineNotifications();
-        emitHostOnline(baseHost);
-        expect(created).toHaveLength(1);
+        const stop = watchHostsOnline();
         emitHostOnline({ project_id: "p1" }); // malformed: no host_id
-        expect(created).toHaveLength(1);
-        stop();
         emitHostOnline(baseHost);
-        expect(created).toHaveLength(1);
+        await vi.waitFor(() => expect(created).toHaveLength(1));
+        stop();
+        expect(anyListeners.get("host.online")?.size).toBe(0);
     });
 });

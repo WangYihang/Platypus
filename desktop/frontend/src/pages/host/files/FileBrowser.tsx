@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { DndContext } from "@dnd-kit/core";
 import type { SortingState } from "@tanstack/react-table";
 import { PanelRightOpen } from "lucide-react";
@@ -34,8 +34,8 @@ import Split from "@/components/ui/Split";
 import { useViewMode } from "./useViewMode";
 import { useListingView, visiblePageEntries } from "./useListingView";
 import { listingStatusText, needsIncompleteNotice } from "./listingStatus";
-import { allowedChanges, menuTargetsOf, rightsAt, targetMenuProps } from "./listingMenu";
-import { entryNameAt } from "./useRowDropTarget";
+import { allowedChanges, type FileRights, menuTargetsOf, rightsAt, targetMenuProps } from "./listingMenu";
+import { ENTRY_NAME_ATTR, entryNameAt } from "./useRowDropTarget";
 import FilePagination from "./FilePagination";
 import { usePreference } from "../../../lib/preferences";
 import { listTransfers } from "../../../lib/transfers";
@@ -59,7 +59,8 @@ import {
 } from "./dialogs";
 import DriveList from "./DriveList";
 import { DRIVES, isAbsolute, isRoot, joinPath, parentPath, splitCrumbs } from "./paths";
-import { type FileRights, skipShortcut } from "./keymap";
+import { useFileShortcuts } from "./useFileShortcuts";
+import { useNextRow } from "./useNextRow";
 import { useAskedFile } from "./useAskedFile";
 import { useDensity } from "./useDensity";
 import { useDirectory } from "./useDirectory";
@@ -75,6 +76,8 @@ import { copyText } from "@/lib/clipboard";
 import { hasControlChar } from "@/lib/shellWord";
 import StateView from "@/components/StateView";
 import { useT } from "@/i18n";
+import { focusOr } from "@/lib/returnFocus";
+import { searchToRows } from "@/components/useRowKeys";
 
 interface Props extends FileRights {
     projectID: string;
@@ -167,6 +170,7 @@ export default function FileBrowser({
     const { canWrite, canDelete } = rightsAt(dir.path, rights);
     // What the shortcuts below ask of the chrome, see FilesChromeHandle.
     const chromeRef = useRef<FilesChromeHandle>(null);
+    const listingRef = useRef<HTMLDivElement>(null);
 
     // The page as shown: sorted, searched and with dot-files hidden by
     // the agent, or — on agents without browse snapshots — here, over
@@ -196,6 +200,7 @@ export default function FileBrowser({
         });
     });
 
+    const nextRow = useNextRow(visibleEntries, dir.path, selected);
     const sensors = useDragSensors(5);
 
     // Reset selection on cd; preview-open / width state intentionally persists.
@@ -213,12 +218,12 @@ export default function FileBrowser({
     // Reset editMode whenever the previewed entry changes.
     useOnValueChange(previewEntry?.name, () => setEditMode(false));
 
-    const isEditableEntry = useCallback((entry: FileEntryDTO): boolean => {
+    const isEditableEntry = (entry: FileEntryDTO): boolean => {
         if (!canWrite || entry.isDir || entry.isSymlink) return false;
         if (entry.size > SMALL_FILE_LIMIT) return false;
         const k = pickViewerKind(entry.mime, entry.name);
         return k === "text" || k === "markdown";
-    }, [canWrite]);
+    };
 
     const previewKind = useMemo(() => {
         if (!previewEntry) return null;
@@ -228,9 +233,6 @@ export default function FileBrowser({
 
     // Right-click on a row reconciles selection (right-click on an unselected row
     // first selects it; right-click within an existing multi-selection keeps the set).
-    // Stable identity: this is a dependency of the row context menu
-    // and of the keydown effect further down, and both now get a
-    // memoised `dir` and `preview` to hang off.
     const openEntry = useCallback(
         async (entry: FileEntryDTO) => {
             const path = joinPath(dir.path, entry.name);
@@ -411,6 +413,7 @@ export default function FileBrowser({
                 joinPath(dir.path, newName),
             );
             toast.success(t("files:done.renamed", { name: newName }));
+            setSelected(new Set([newName]));
             dir.reload();
         } catch (err) {
             toast.error(t("files:failed.rename", { error: humanizeError(err) }));
@@ -527,68 +530,6 @@ export default function FileBrowser({
         })();
     }
 
-    // The shortcuts of the file browser. Not while the editor is open, where Backspace
-    // edits text, nor in an input.
-    //
-    // dir and preview are dependencies as a whole, which is cheap as both are memoised;
-    // naming single fields once left shortcuts with an old directory.
-    useEffect(() => {
-        function onKey(ev: KeyboardEvent) {
-            if (skipShortcut(ev, preview.open, { canWrite, canDelete })) return;
-            if (ev.key === "Backspace") {
-                ev.preventDefault();
-                goUp();
-            } else if (ev.key === "F2" && onlySelected) {
-                ev.preventDefault();
-                setShowRename(true);
-            } else if (ev.key === "Delete" && selectedEntries.length > 0) {
-                ev.preventDefault();
-                setShowDelete(true);
-            } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "n") {
-                ev.preventDefault();
-                setShowNewFolder(true);
-            } else if (ev.key === " " && onlySelected) {
-                // Quick-Look style toggle: Space opens/closes the preview pane.
-                ev.preventDefault();
-                preview.toggle();
-            } else if (ev.key === "Escape" && preview.open) {
-                ev.preventDefault();
-                preview.close();
-            } else if (ev.key === "Enter" && onlySelected) {
-                ev.preventDefault();
-                void openEntry(onlySelected);
-            } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "l") {
-                // Cmd/Ctrl-L mirrors the browser's "focus location
-                // bar" — opens the path-input mode in the chrome.
-                ev.preventDefault();
-                chromeRef.current?.openPathInput();
-            } else if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "f") {
-                ev.preventDefault();
-                chromeRef.current?.focusFilter();
-            } else if (ev.altKey && ev.key === "ArrowLeft") {
-                ev.preventDefault();
-                if (dir.canBack) dir.back();
-            } else if (ev.altKey && ev.key === "ArrowRight") {
-                ev.preventDefault();
-                if (dir.canForward) dir.forward();
-            } else if (ev.key === "F5") {
-                ev.preventDefault();
-                dir.reload();
-            }
-        }
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [goUp, dir, preview, openEntry, selectedEntries, onlySelected, canWrite, canDelete]);
-
-    const crumbs = splitCrumbs(dir.path, t("files:drives.title"));
-    const statusText = listingStatusText({
-        shown: visibleEntries.length,
-        paging: dir.paging,
-        pageEntries: dir.entries,
-        showHidden,
-        filtering: !!filterTrimmed,
-        selected: selectedEntries,
-    });
     const previewExpanded = preview.open && !!previewEntry;
 
     const change = allowedChanges(
@@ -607,6 +548,43 @@ export default function FileBrowser({
         },
     );
 
+    function closePreview() {
+        // What has the keyboard may go with the preview.
+        const name = CSS.escape(previewEntry?.name ?? "");
+        focusOr(listingRef.current?.querySelector<HTMLElement>(`[${ENTRY_NAME_ATTR}="${name}"]`));
+        preview.close();
+    }
+    useFileShortcuts({
+        active,
+        editing: editMode,
+        previewing: previewExpanded,
+        dir,
+        grid: viewMode === "grid",
+        entries: visibleEntries,
+        selected: selectedEntries,
+        select: setSelected,
+        goUp,
+        openPathInput: () => chromeRef.current?.openPathInput(),
+        openEntry: (entry) => void openEntry(entry),
+        togglePreview: (entry) => {
+            setSelected(new Set([entry.name]));
+            preview.setOpen(!preview.open || entry.name !== onlySelected?.name);
+        },
+        create: change.create,
+        rename: change.rename,
+        remove: change.remove,
+        closePreview,
+    });
+
+    const crumbs = splitCrumbs(dir.path, t("files:drives.title"));
+    const statusText = listingStatusText({
+        shown: visibleEntries.length,
+        paging: dir.paging,
+        pageEntries: dir.entries,
+        showHidden,
+        filtering: !!filterTrimmed,
+        selected: selectedEntries,
+    });
     const listing = (
         <FileContextMenu
             {...targetMenuProps(menuEntry, menuTargets, {
@@ -624,6 +602,7 @@ export default function FileBrowser({
             {...change.create}
         >
             <div
+                ref={listingRef}
                 className={cn(
                     "h-full w-full overflow-auto rounded-md border",
                     dragOver && "bg-accent/40 outline outline-2 outline-primary",
@@ -662,6 +641,7 @@ export default function FileBrowser({
                         setSorting={setSorting}
                         onInternalMove={change.move}
                         density={density}
+                        nextRow={nextRow}
                     />
                 )}
             </div>
@@ -670,7 +650,7 @@ export default function FileBrowser({
 
     return (
         <DndContext sensors={sensors}>
-            <div className="flex h-full min-h-0 flex-col gap-1.5">
+            <div className="flex h-full min-h-0 flex-col gap-1.5" onKeyDown={searchToRows}>
                 <FilesChrome
                     crumbs={crumbs}
                     currentPath={dir.path}
@@ -697,6 +677,7 @@ export default function FileBrowser({
                     setSorting={setSorting}
                     filter={filter}
                     setFilter={setFilter}
+                    create={change.create}
                     handleRef={chromeRef}
                 />
 
@@ -730,7 +711,7 @@ export default function FileBrowser({
                                         previewKind={previewKind}
                                         editMode={editMode}
                                         setEditMode={setEditMode}
-                                        onClose={preview.close}
+                                        onClose={closePreview}
                                         projectID={projectID}
                                         sessionHash={sessionHash}
                                         dirPath={dir.path}

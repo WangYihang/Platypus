@@ -35,7 +35,7 @@ function renderInRouter(ui: React.ReactElement) {
 describe("<UserMenu>", () => {
     it("opens the popover and surfaces Account + Preferences links", async () => {
         const user = userEvent.setup();
-        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" />);
+        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" onShortcuts={vi.fn()} />);
 
         await user.click(screen.getByRole("button", { name: /user menu/i }));
 
@@ -53,7 +53,7 @@ describe("<UserMenu>", () => {
     it("links to the project in the language of the UI, without a referrer", async () => {
         const user = userEvent.setup();
         await setLanguage("zh-CN");
-        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" />);
+        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" onShortcuts={vi.fn()} />);
 
         await user.click(screen.getByRole("button", { name: /用户菜单/ }));
 
@@ -74,7 +74,7 @@ describe("<UserMenu>", () => {
     ])("offers the pages %s may open", async (role, pages) => {
         as.role = role;
         const user = userEvent.setup();
-        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" />);
+        renderInRouter(<UserMenu user={operatorUser} serverURL="https://example/" onShortcuts={vi.fn()} />);
 
         await user.click(screen.getByRole("button", { name: /user menu/i }));
 

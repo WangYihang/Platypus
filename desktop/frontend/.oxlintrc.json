@@ -112,7 +112,7 @@
         "src/components/ui/sonner.tsx",
         "src/components/ui/spinner.tsx",
         "src/i18n/index.ts",
-        "src/i18n/Trans.tsx",
+        "src/i18n/Trans.test.tsx",
         "src/test/setup.ts"
       ],
       "rules": { "eslint/no-restricted-imports": "off" }

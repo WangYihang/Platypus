@@ -1,9 +1,9 @@
 import { Suspense, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { GuideGroup, Pictures } from "../../../vite/guides/types";
 import { apiGroup } from "./api/slug";
 import { Contents, Results } from "./Contents";
+import { type Guides, loadGuides } from "./guides";
 import GuideView from "./GuideView";
 import { useGuidesVersion } from "./useGuidesVersion";
 import "./help.css";
@@ -15,19 +15,14 @@ import Toolbar from "@/components/Toolbar";
 import { Button } from "@/components/ui/button";
 import { useLanguage, useT, withTexts } from "@/i18n";
 
-interface Guides {
-    groups: readonly GuideGroup[];
-    pictures: Pictures;
-}
-
 const withGuides = (load: () => Promise<Guides>) =>
     lazyPart(async () => {
         const { groups, pictures } = await load();
         return { default: () => <Help groups={groups} pictures={pictures} /> };
     });
 const HELP = {
-    "en-US": withGuides(() => import("virtual:guides/en")),
-    "zh-CN": withGuides(() => import("virtual:guides/zh")),
+    "en-US": withGuides(loadGuides["en-US"]),
+    "zh-CN": withGuides(loadGuides["zh-CN"]),
 };
 
 // They read the description of the whole API.

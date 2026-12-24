@@ -30,7 +30,7 @@ vi.mock("@/lib/useAccess", () => ({
         toAccess([{ slug: "files:read", description: "Read files on managed hosts.", held: held.files }]),
 }));
 vi.mock("./host/HostHeader", () => ({ default: () => null }));
-vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> } }));
+vi.mock("./host/plugins/registry", () => ({ HOST_VIEW_COMPONENTS: { files: () => <p>The files</p> }, prepareView: () => {} }));
 
 import HostView from "./HostView";
 

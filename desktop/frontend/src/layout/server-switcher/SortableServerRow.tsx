@@ -22,6 +22,7 @@ import FormDialog from "@/components/FormDialog";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import Field from "@/components/Field";
 import { useT } from "@/i18n";
+import { keyLabel } from "@/lib/shortcuts";
 
 interface Props {
     profile: ServerProfile;
@@ -61,13 +62,7 @@ export default function SortableServerRow({
         setRenameOpen(false);
     };
 
-    const shortcut =
-        index < 9
-            ? (typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
-                  ? "⌘"
-                  : /* i18n-ignore: a key */ "Ctrl") +
-              (index + 1)
-            : null;
+    const shortcut = index < 9 && keyLabel("general.server").replace("1–9", String(index + 1));
 
     const rowStyle: CSSProperties = {
         transform: DndCSS.Transform.toString(transform),

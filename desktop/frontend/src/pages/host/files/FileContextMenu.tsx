@@ -8,6 +8,7 @@ import {
     ContextMenuShortcut,
     ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import { keyLabel } from "@/lib/shortcuts";
 import type { FileEntryDTO } from "@/platform/App.web";
 import { type T, useT } from "@/i18n";
 
@@ -118,8 +119,7 @@ function renderRowItems(
             {cbs.onOpen && (
                 <ContextMenuItem onSelect={cbs.onOpen}>
                     {t("files:menu.open")}
-                    {/* i18n-ignore: keys */}
-                    <ContextMenuShortcut>Enter</ContextMenuShortcut>
+                    <ContextMenuShortcut>{keyLabel("list.open")}</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onEdit && (
@@ -139,7 +139,7 @@ function renderRowItems(
             {single && cbs.onRename && (
                 <ContextMenuItem onSelect={cbs.onRename}>
                     {t("common:actions.rename")}
-                    <ContextMenuShortcut>F2</ContextMenuShortcut>
+                    <ContextMenuShortcut>{keyLabel("files.rename")}</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {single && cbs.onChmod && (
@@ -157,8 +157,7 @@ function renderRowItems(
                     <ContextMenuSeparator />
                     <ContextMenuItem variant="destructive" onSelect={cbs.onDelete}>
                         {t("common:actions.delete")}
-                        {/* i18n-ignore: keys */}
-                        <ContextMenuShortcut>Del</ContextMenuShortcut>
+                        <ContextMenuShortcut>{keyLabel("files.delete")}</ContextMenuShortcut>
                     </ContextMenuItem>
                 </>
             )}
@@ -178,15 +177,12 @@ function renderEmptyItems(
             {cbs.onNewFile && (
                 <ContextMenuItem onSelect={cbs.onNewFile}>
                     {t("files:actions.newFile")}
-                    {/* i18n-ignore: keys */}
-                    <ContextMenuShortcut>Ctrl+N</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onNewFolder && (
                 <ContextMenuItem onSelect={cbs.onNewFolder}>
                     {t("files:actions.newFolder")}
-                    {/* i18n-ignore: keys */}
-                    <ContextMenuShortcut>Ctrl+Shift+N</ContextMenuShortcut>
+                    <ContextMenuShortcut>{keyLabel("files.newFolder")}</ContextMenuShortcut>
                 </ContextMenuItem>
             )}
             {cbs.onUploadHere && (

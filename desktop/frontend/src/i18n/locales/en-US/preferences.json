@@ -61,6 +61,10 @@
         "label": "Confirm before deleting",
         "description": "Show a confirmation dialog before destructive actions. Off skips the prompt — use only if you trust your muscle memory."
     },
+    "singleKeys": {
+        "label": "Single-key shortcuts",
+        "description": "/ goes to the search field and ? shows the shortcuts. Turn this off if you press them by accident, for example when you dictate."
+    },
     "defaults": {
         "done_one": "Reset {{count}} setting to default",
         "done_other": "Reset {{count}} settings to default",
@@ -75,6 +79,7 @@
             "cursorBlink": "cursorBlink",
             "scrollback": "scrollback",
             "confirmDelete": "confirmDelete",
+            "singleKeys": "singleKeys",
             "hostOnline": "hostOnline"
         },
         "value": {

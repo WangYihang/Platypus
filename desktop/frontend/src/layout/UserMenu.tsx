@@ -1,12 +1,15 @@
 import { type ReactNode, useState } from "react";
-import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, Server, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
+import { BookOpen, ExternalLink, Globe, Keyboard, LogOut, MessageSquareWarning, Server, ShieldUser, SlidersHorizontal, SquareCode, User } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
 import { GITHUB_URL, NEW_ISSUE_URL, websiteURL } from "../lib/siteLinks";
 
+import Keys from "@/components/Keys";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { keyLabel } from "@/lib/shortcuts";
+import { usePreference } from "@/lib/preferences";
 import { useAccess } from "@/lib/useAccess";
 import { useLanguage, useT, word } from "@/i18n";
 
@@ -18,13 +21,15 @@ const ITEM = "w-full justify-start px-2 font-normal";
 interface Props {
     user: SessionUser;
     serverURL: string;
+    onShortcuts: () => void;
 }
 
 // UserMenu is the menu behind the user's initials. Account is what the server knows of the
 // user, Preferences what only this browser keeps. Admin is
 // the tab of the server's pages, which a project does not show.
-export default function UserMenu({ user, serverURL }: Props) {
+export default function UserMenu({ user, serverURL, onShortcuts }: Props) {
     const t = useT();
+    const [singleKeys] = usePreference("ui.singleKeys");
     const lang = useLanguage();
     const access = useAccess();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
@@ -69,6 +74,21 @@ export default function UserMenu({ user, serverURL }: Props) {
             {page(SERVERS_HREF, <Server />, t("layout:servers.manage"), "md:hidden")}
             <div className="my-1 border-y border-border py-1">
                 {page("/help", <BookOpen />, t("layout:user.help"))}
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className={`${ITEM} max-md:hidden`}
+                    onClick={() => {
+                        close();
+                        onShortcuts();
+                    }}
+                >
+                    <Keyboard />
+                    {t("layout:user.shortcuts")}
+                    <span aria-hidden className="ml-auto">
+                        {singleKeys && <Keys>{keyLabel("general.overview")}</Keys>}
+                    </span>
+                </Button>
                 {website(websiteURL(lang), <Globe />, t("layout:user.website"))}
                 {website(GITHUB_URL, <SquareCode />, "GitHub")}
                 {website(NEW_ISSUE_URL, <MessageSquareWarning />, t("layout:user.reportProblem"))}

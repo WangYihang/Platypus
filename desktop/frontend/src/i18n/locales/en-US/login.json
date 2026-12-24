@@ -7,7 +7,7 @@
         "bootstrap": "Bootstrap admin"
     },
     "bootstrap": {
-        "intro": "Paste the secret from <mono>&lt;data-dir&gt;/bootstrap.secret</mono> on the server (mode 0600, written on first boot). After the first admin exists this tab stops working.",
+        "intro": "Paste the secret from <mono><data-dir>/bootstrap.secret</mono> on the server (mode 0600, written on first boot). After the first admin exists this tab stops working.",
         "secretLabel": "Server secret",
         "adminUsername": "Admin username",
         "adminPassword": "Admin password",

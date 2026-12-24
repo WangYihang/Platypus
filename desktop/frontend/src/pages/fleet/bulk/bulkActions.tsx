@@ -17,17 +17,16 @@ import { humanizeError } from "@/lib/humanizeError";
 import type { Permission } from "@/lib/permissions";
 import { useAccess } from "@/lib/useAccess";
 
-import BulkConnectDialog from "./BulkConnectDialog";
-import BulkExecDialog from "./BulkExecDialog";
-import BulkTagDialog from "./BulkTagDialog";
-import BulkUpdatesDialog from "./BulkUpdatesDialog";
-import BulkUpgradeDialog from "./BulkUpgradeDialog";
 import { type BulkDialogProps } from "./BulkStartDialog";
 import { selectorLabel } from "./bulkTargets";
 import { type TextKey, useT, withTexts } from "@/i18n";
 
-// It has the marketplace with it, and the list of hosts is large already.
+const BulkConnectDialog = lazyPart(withTexts(() => import("./BulkConnectDialog"), "hosts", "plugins"), asDialog);
+const BulkExecDialog = lazyPart(withTexts(() => import("./BulkExecDialog"), "hosts", "plugins"), asDialog);
 const BulkInstallPluginDialog = lazyPart(withTexts(() => import("./BulkInstallPluginDialog"), "hosts", "plugins"), asDialog);
+const BulkTagDialog = lazyPart(withTexts(() => import("./BulkTagDialog"), "hosts"), asDialog);
+const BulkUpdatesDialog = lazyPart(withTexts(() => import("./BulkUpdatesDialog"), "hosts", "plugins"), asDialog);
+const BulkUpgradeDialog = lazyPart(withTexts(() => import("./BulkUpgradeDialog"), "hosts", "plugins"), asDialog);
 
 export interface BulkAction {
     label: TextKey;

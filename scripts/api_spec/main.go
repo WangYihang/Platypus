@@ -70,33 +70,44 @@ func complete(api *spec.Swagger, needs map[string]access.Need) error {
 	}
 	for path, item := range api.Paths.Paths {
 		for method, op := range operations(item) {
-			say := func(format string, args ...any) {
-				wrong = append(wrong, fmt.Errorf("%s: "+format, append([]any{op.ID}, args...)...))
-			}
 			need, ok := needs[method+" "+pathParameter.ReplaceAllString(path, ":$1")]
 			if !ok {
-				say("internal/server/access/rules.go does not have %s %s", method, path)
-			}
-			if need.Nobody != (len(op.Security) == 0) {
-				say("@Security and internal/server/access/rules.go differ")
+				wrong = append(wrong, fmt.Errorf("%s: internal/server/access/rules.go does not have %s %s", op.ID, method, path))
 			}
 			addNeed(op, need)
-			for _, tag := range op.Tags {
-				if !groups[tag] {
-					say("the group %q has no @tag.name in internal/cmd/server/main.go", tag)
-				}
-			}
-			if webUI, _ := op.Extensions.GetBool("x-web-ui"); webUI {
-				continue // the reference leaves them out
-			}
-			for i := range op.Parameters {
-				if err := addExample(api, op, &op.Parameters[i]); err != nil {
-					say("%w", err)
-				}
+			for _, err := range append(mistakes(op, need, groups), addExamples(api, op)...) {
+				wrong = append(wrong, fmt.Errorf("%s: %w", op.ID, err))
 			}
 		}
 	}
 	return errors.Join(wrong...)
+}
+
+// mistakes compares the annotations of an operation with the rules and the groups.
+func mistakes(op *spec.Operation, need access.Need, groups map[string]bool) []error {
+	var wrong []error
+	if need.Nobody != (len(op.Security) == 0) {
+		wrong = append(wrong, errors.New("@Security and internal/server/access/rules.go differ"))
+	}
+	for _, tag := range op.Tags {
+		if !groups[tag] {
+			wrong = append(wrong, fmt.Errorf("the group %q has no @tag.name in internal/cmd/server/main.go", tag))
+		}
+	}
+	return wrong
+}
+
+func addExamples(api *spec.Swagger, op *spec.Operation) []error {
+	if webUI, _ := op.Extensions.GetBool("x-web-ui"); webUI {
+		return nil // the reference leaves them out
+	}
+	var wrong []error
+	for i := range op.Parameters {
+		if err := addExample(api, op, &op.Parameters[i]); err != nil {
+			wrong = append(wrong, err)
+		}
+	}
+	return wrong
 }
 
 func operations(item spec.PathItem) map[string]*spec.Operation {

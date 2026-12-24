@@ -227,6 +227,10 @@
     "hash": "d88c73f2c27a7b4c",
     "date": "2026-12-24"
   },
+  "docs/zh/keyboard.md": {
+    "hash": "26ab3fcc38bdcb4b",
+    "date": "2026-12-24"
+  },
   "docs/zh/mcp.md": {
     "hash": "65aedd4da6105850",
     "date": "2026-12-24"
@@ -244,8 +248,8 @@
     "date": "2026-12-24"
   },
   "docs/zh/performance.md": {
-    "hash": "4f60b3a3b007a809",
-    "date": "2026-12-23"
+    "hash": "131744fdc05501bd",
+    "date": "2026-12-24"
   },
   "docs/zh/permissions.md": {
     "hash": "25e453227822f539",
@@ -292,7 +296,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {
-    "hash": "6f6d10df817402a1",
+    "hash": "e64334b2072a428b",
     "date": "2026-12-24"
   }
 }
