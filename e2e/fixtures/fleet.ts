@@ -98,7 +98,7 @@ function hosts(): FakeHost[] {
             primary_mac: "02:00:5e:10:0b:11",
             egress_ip: "192.0.2.11",
             public_ipv4: "192.0.2.11",
-            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "德国", province: "黑森州", city: "法兰克福", isp: "Hetzner Online" },
+            public_ipv4_info: { ip: "192.0.2.11", version: 4, country: "Germany", country_code: "DE", province: "Hesse", city: "Frankfurt am Main", isp: "Hetzner Online" },
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],

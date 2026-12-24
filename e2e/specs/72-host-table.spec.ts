@@ -81,7 +81,7 @@ test.describe("the host table", () => {
         const row = (name: string) => table(page).locator("tbody tr").filter({ has: page.getByRole("link", { name }) });
         await expect(row("web-fra-01")).toContainText("12 ms");
         await expect(row("web-fra-01")).toContainText("192.0.2.11");
-        await expect(row("web-fra-01")).toContainText("德国 · 黑森州 · 法兰克福 · Hetzner Online");
+        await expect(row("web-fra-01")).toContainText("Germany · Hesse · Frankfurt am Main · Hetzner Online");
         await expect(row("web-fra-01").getByText("Ubuntu 24.04 amd64").locator("svg")).toHaveAttribute("aria-hidden", "true");
         // It only has a private address.
         await expect(row("ad-ams-01")).not.toContainText("10.8.0.51");

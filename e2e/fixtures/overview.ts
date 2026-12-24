@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import { backendURL } from "./env";
 import { fakeProblems } from "./problems";
 import { topologyOf } from "./topology";
 
@@ -195,7 +196,8 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
     // Alerts have a fixture and specs of their own.
     await page.route(/\/api\/v1\/projects\/[^/]+\/alerts\/summary$/, (route) => reply(route, { open: 0, by_severity: {}, failing_channels: 0 }));
     await page.route(/\/api\/v1\/info$/, async (route) => {
-        const info = (await (await route.fetch()).json()) as object;
+        // Only the browser knows the name the server has in the images.
+        const info = (await (await route.fetch({ url: `${backendURL}/api/v1/info` })).json()) as object;
         return reply(route, { ...info, public_addr: "hub.example.com:7332" });
     });
     return { asked, broken, release };
