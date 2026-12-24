@@ -21,7 +21,7 @@ import (
 // plugins by agent id, scans and audits by host id, all in project A.
 
 var pluginScanOps = []string{
-	"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin",
+	"list_plugins", "plugin_logs", "plugin_compat", "plugin_reports", "uninstall_plugin", "enable_plugin", "install_plugin",
 	"bulk_install_plugin", "plugin_upgrade_preview", "upgrade_plugin", "bulk_upgrade_plugin", "plugin_updates", "security_scan", "get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings", "security_findings_summary",
 	"config_audit", "get_config_audit", "list_config_audits", "list_config_auditors",
 	"search_marketplace", "marketplace_versions", "marketplace_status", "refresh_marketplace",
@@ -41,6 +41,8 @@ func (f *fixture) callPluginScanOp(name string, c *Caller, h *storage.Host) erro
 		_, err = f.svc.PluginLogs.Do(ctx, c, &PluginLogsRequest{HostTarget: byAgent, PluginID: "p"})
 	case "plugin_compat":
 		_, err = f.svc.PluginCompat.Do(ctx, c, &PluginsRequest{HostTarget: byAgent})
+	case "plugin_reports":
+		_, err = f.svc.PluginReports.Do(ctx, c, &PluginsRequest{HostTarget: byAgent})
 	case "uninstall_plugin":
 		_, err = f.svc.UninstallPlugin.Do(ctx, c, &UninstallPluginRequest{HostTarget: byAgent, PluginID: "p"})
 	case "enable_plugin":
@@ -112,7 +114,7 @@ func TestPluginScanOperationsAuthorizationMatrix(t *testing.T) {
 	reads := append(slices.Clone(browse),
 		"get_security_scan", "list_security_scans", "list_security_checks", "list_security_findings", "security_findings_summary",
 		"get_config_audit", "list_config_audits", "list_config_auditors")
-	operator := append(slices.Clone(reads), "security_scan", "config_audit")
+	operator := append(slices.Clone(reads), "security_scan", "config_audit", "plugin_reports")
 	admin := slices.DeleteFunc(slices.Clone(pluginScanOps), func(op string) bool { return op == "refresh_marketplace" })
 	want := map[string][]string{
 		"viewer":       reads,
@@ -174,7 +176,7 @@ func TestPluginScanOperationsCrossProject(t *testing.T) {
 	f := newFixture(t)
 	ctx := context.Background()
 	admin := f.callers["admin"]
-	for _, op := range []string{"list_plugins", "plugin_logs", "plugin_compat", "uninstall_plugin", "enable_plugin", "install_plugin"} {
+	for _, op := range []string{"list_plugins", "plugin_logs", "plugin_compat", "plugin_reports", "uninstall_plugin", "enable_plugin", "install_plugin"} {
 		err := f.callPluginScanOp(op, admin, f.dbB)
 		if KindOf(err) != apierror.CodeForbidden || err.Error() != "agent not in project" {
 			t.Errorf("%s agent of B under A: %v, want agent not in project", op, err)

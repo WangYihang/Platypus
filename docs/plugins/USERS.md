@@ -89,7 +89,9 @@ Most plugins of Platypus are on every host. [Web servers](WEB_SERVERS.md) and
 [Databases](DATABASES.md) come with the server too, but you choose the hosts: **Install** in
 the list *Available* of a host's **Plugins** tab, or the **Marketplace** page under
 *Included with the server*, also when no marketplace is set up. The dialog shows every
-command and path before the install.
+command and path before the install, and everything is ticked: untick what the plugin shall not do.
+**Permissions…** in its menu opens the same dialog again later, and an installed plugin that lacks
+one says so.
 
 New versions come with a new server. A host that has the plugin gets one by itself if it asks for
 nothing more than the installed one. If a command, a path or a permission is new, or the plugin is

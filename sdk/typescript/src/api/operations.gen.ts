@@ -2347,6 +2347,15 @@ export class Operations {
     }
 
     /**
+     * List the plugins of an agent that have a report
+     * The enabled plugins with a method "report". It needs the permission to call
+     * plugins, as the report itself does, and not the one to see all plugins.
+     */
+    pluginReports(pid: string, agentId: string): Promise<t.PluginReports> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugin_reports`);
+    }
+
+    /**
      * List available plugin updates
      * Per plugin and publisher key, from the server's snapshot of what the
      * project's agents reported installed (refreshed on connect and whenever the

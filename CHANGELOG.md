@@ -180,8 +180,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   plugin cannot change, each shown before it is installed, instead of a program with any
   arguments. For Linux hosts, and agents of this release.
 - (plugins) A plugin that has a method `report` can show what it
-  found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
-  to be upgraded.
+  found: *Plugins*, **Show report**, and an entry in the side list of the host for everybody
+  with `rpc:invoke`. `GET …/agents/{id}/plugins` has `methods`, and `GET …/plugin_reports`
+  lists the plugins with a report. Agents have to be upgraded.
 - (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
   addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
   and the share of 5xx answers of the last day. It changes nothing on the host.
@@ -190,7 +191,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   It stores no password and changes nothing.
 - (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
   **Install**, or the marketplace page, also without a marketplace. The commands are shown
-  first. A new server brings new versions; one that asks for more waits for an approval.
+  first, and what may be unticked; *Permissions…* changes it later. A new server brings new versions; one that asks for more waits for an approval.
   `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
   at the enrolment no longer comes back.
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
@@ -293,6 +294,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Fixed (v2.1.0)
 
+- (enrollment) The step *Plugins* offers two choices that are true, the required plugins
+  only or all, instead of six sets that every host got anyway. It fits on a phone.
 - (access) **What gives access or goes on after a request** asks again, with the write
   itself, whether the session or token still works: access tokens, users, roles, members,
   second factors, passwords, projects, secrets, enrollment, settings, alert channels and

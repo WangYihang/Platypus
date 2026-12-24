@@ -500,8 +500,8 @@ are rejected at manifest validation.
 
 ### A page for what your plugin finds
 
-A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host. The
-method is called with `{}`, changes nothing, and answers with a JSON object:
+A plugin with a method `report` gets the button **Show report** on the **Plugins** page of a host, and an entry in
+the side list of the host. The method is called with `{}`, changes nothing, and answers with a JSON object:
 
 ```json
 {"size_bytes": 2048, "disks": [{"level": "warning", "name": "sda", "ends_unix": 1798479636}]}

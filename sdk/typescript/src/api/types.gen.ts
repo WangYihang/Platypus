@@ -5365,6 +5365,10 @@ export interface PluginPublishersJSON {
     publishers: PluginPublisherView[];
 }
 
+export interface PluginReports {
+    plugins: ReportingPlugin[];
+}
+
 export interface PluginRow {
     author: string;
     capabilities: string[] | null;
@@ -6133,6 +6137,11 @@ export interface ReportSection {
 }
 
 export type ReportState = "included" | "not_collected" | "not_permitted" | "left_out" | "failed" | (string & {});
+
+export interface ReportingPlugin {
+    id: string;
+    name: string;
+}
 
 export interface RescanRequest {
     categories?: string[];

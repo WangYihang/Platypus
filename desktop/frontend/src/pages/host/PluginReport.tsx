@@ -11,9 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type T, locale, useT, word } from "@/i18n";
 import type { Tone } from "@/layout/theme";
-import { getPluginReport, listPlugins } from "@/lib/api/agents/plugins";
+import { getPluginReport } from "@/lib/api/agents/plugins";
+import { cn } from "@/lib/cn";
 import { formatBytes } from "@/lib/format";
+import { usePluginReports } from "@/lib/installedPlugins";
 import { formatSeconds } from "@/lib/time";
+
+import { useWhyNot } from "./HostContext";
 
 type Row = Record<string, unknown>;
 
@@ -24,6 +28,9 @@ const MAX_ROWS = 1000;
 const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
 const isEmpty = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 
+/** A path wraps anywhere, so that dates and numbers beside it need not. */
+const isText = (v: unknown) => !isEmpty(v) && typeof v !== "number";
+
 /** errors_percent reads "Errors percent" where there is no word for it. */
 const nameOf = (key: string) => word("pluginReport:key", key, key.charAt(0).toUpperCase() + key.slice(1).replaceAll("_", " "));
 
@@ -31,7 +38,8 @@ const nameOf = (key: string) => word("pluginReport:key", key, key.charAt(0).toUp
 // nothing of the plugin: docs/design/optional-plugin-pages.md.
 export default function PluginReport({ projectID, agentID, pluginID }: { projectID: string; agentID: string; pluginID: string }) {
     const t = useT();
-    const plugins = useQuery({ queryKey: ["agent-plugins", projectID, agentID], queryFn: () => listPlugins(projectID, agentID) });
+    const plugins = usePluginReports(projectID, agentID);
+    const seesAll = !useWhyNot("plugins:read");
     const report = useQuery({
         queryKey: ["plugin-report", projectID, agentID, pluginID],
         queryFn: () => getPluginReport(projectID, agentID, pluginID),
@@ -42,10 +50,12 @@ export default function PluginReport({ projectID, agentID, pluginID }: { project
     return (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
             <div className="grid gap-1">
-                <Link to="?" className="flex w-fit items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary">
-                    <ArrowLeft className="size-3.5" />
-                    {t("pluginReport:back")}
-                </Link>
+                {seesAll && (
+                    <Link to="?" className="flex w-fit items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary">
+                        <ArrowLeft className="size-3.5" />
+                        {t("pluginReport:back")}
+                    </Link>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-lg font-semibold">{t("pluginReport:title", { plugin })}</h2>
                     <Button size="sm" variant="outline" loading={report.isFetching} onClick={() => void report.refetch()}>
@@ -99,7 +109,7 @@ function Rows({ rows }: { rows: Row[] }) {
                     {rows.slice(0, MAX_ROWS).map((row, i) => (
                         <TableRow key={i}>
                             {columns.map((c) => (
-                                <TableCell key={c} className="max-w-120 align-top break-words whitespace-normal">
+                                <TableCell key={c} className={cn("max-w-120 align-top", isText(row[c]) && "min-w-28 wrap-anywhere whitespace-normal")}>
                                     {shown(t, c, row[c])}
                                 </TableCell>
                             ))}

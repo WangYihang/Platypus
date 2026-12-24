@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Settings2, ShieldAlert, ShieldCheck } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 import { font, palette, radius, space } from "../../../../layout/theme";
 import { capabilityMeta, sortCapabilities } from "../../../../lib/capabilities";
@@ -13,11 +13,6 @@ import {
     SystemPlugin,
     listSystemPlugins,
 } from "../../../../lib/api/system_plugins";
-import {
-    BASELINE_PRESETS,
-    BaselinePreset,
-    matchingPreset,
-} from "../../../../lib/baselinePresets";
 import PluginSpecEditor, {
     PluginSpecDraft,
 } from "../../../../components/PluginSpecEditor";
@@ -108,6 +103,7 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
                 display: "flex",
                 flexDirection: "column",
                 gap: space[2],
+                minWidth: 0,
             }}
         >
             <p
@@ -119,59 +115,38 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
             >
                 {t("enrollment:plugins.hint")}
             </p>
-            <PresetGrid
-                catalogIDs={new Set(list.map((p) => p.id))}
-                selected={selected}
-                onPick={(p) =>
-                    setSelectedIDs(
-                        p.pluginIDs.filter((id) =>
-                            list.some((catalog) => catalog.id === id),
-                        ),
-                    )
-                }
-            />
-            <ScrollArea className="max-h-[40vh] pr-1">
-                <ul
-                    style={{
-                        listStyle: "none",
-                        padding: 0,
-                        margin: 0,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: space[1],
-                    }}
-                >
-                    {list.map((p) => {
-                        const spec = value.find((s) => s.plugin_id === p.id);
-                        const isSel = !!spec;
-                        const isExpanded = expanded.has(p.id);
-                        return (
-                            <PluginRow
-                                key={p.id}
-                                plugin={p}
-                                spec={spec}
-                                selected={isSel}
-                                expanded={isExpanded}
-                                onToggleSelected={() => toggle(p.id)}
-                                onToggleExpanded={() =>
-                                    setExpanded((prev) => {
-                                        const next = new Set(prev);
-                                        if (next.has(p.id)) next.delete(p.id);
-                                        else next.add(p.id);
-                                        return next;
-                                    })
-                                }
-                                onSpecChange={(updated) => {
-                                    const next = value.map((s) =>
-                                        s.plugin_id === p.id ? updated : s,
-                                    );
-                                    onChange(next);
-                                }}
-                            />
-                        );
-                    })}
-                </ul>
-            </ScrollArea>
+            <Presets list={list} selected={selected} onPick={setSelectedIDs} />
+            <ul className="grid max-h-[40vh] grid-cols-[minmax(0,1fr)] gap-1 overflow-y-auto pr-1">
+                {list.map((p) => {
+                    const spec = value.find((s) => s.plugin_id === p.id);
+                    const isSel = !!spec;
+                    const isExpanded = expanded.has(p.id);
+                    return (
+                        <PluginRow
+                            key={p.id}
+                            plugin={p}
+                            spec={spec}
+                            selected={isSel}
+                            expanded={isExpanded}
+                            onToggleSelected={() => toggle(p.id)}
+                            onToggleExpanded={() =>
+                                setExpanded((prev) => {
+                                    const next = new Set(prev);
+                                    if (next.has(p.id)) next.delete(p.id);
+                                    else next.add(p.id);
+                                    return next;
+                                })
+                            }
+                            onSpecChange={(updated) => {
+                                const next = value.map((s) =>
+                                    s.plugin_id === p.id ? updated : s,
+                                );
+                                onChange(next);
+                            }}
+                        />
+                    );
+                })}
+            </ul>
             <p style={{ fontSize: font.size.xs, color: palette.textMuted, margin: 0 }}>
                 {selected.length === 0
                     ? t("enrollment:plugins.noneSelected")
@@ -181,55 +156,26 @@ export default function BaselinePluginsStep({ value, onChange }: Props) {
     );
 }
 
-// PresetGrid is the row of "preset" cards above the per-plugin
-// list. Each card shows what the preset bundles in plain English;
-// clicking it sets the operator's selection to the preset's
-// plugin IDs (filtered to what the catalog actually offers, so a
-// preset referencing a plugin the server isn't shipping yet just
-// drops it instead of leaving the operator with a stuck "Install"
-// step downstream).
-function PresetGrid({
-    catalogIDs,
-    selected,
-    onPick,
-}: {
-    catalogIDs: Set<string>;
-    selected: string[];
-    onPick: (p: BaselinePreset) => void;
-}) {
+// Presets are the two choices for most hosts. The plugins that every host gets are not in
+// question, so only the others count.
+function Presets({ list, selected, onPick }: { list: SystemPlugin[]; selected: string[]; onPick: (ids: string[]) => void }) {
     const t = useT();
-    const active = useMemo(
-        () => matchingPreset(selected, catalogIDs),
-        [selected, catalogIDs],
-    );
+    const optional = list.filter((p) => p.optional);
+    const chosen = optional.filter((p) => selected.includes(p.id)).length;
     return (
-        <div
-            role="group"
-            aria-label={t("enrollment:plugins.presets")}
-            style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-                gap: space[2],
-                margin: `${space[2]} 0 ${space[3]}`,
-            }}
-        >
-            {BASELINE_PRESETS.map((p) => {
-                const declaredCount = p.pluginIDs.filter((id) => catalogIDs.has(id)).length;
-                const totalCount = p.pluginIDs.length;
-                const missing = totalCount - declaredCount;
-                return (
-                    <ChoiceCard key={p.id} title={p.label} selected={active?.id === p.id} onClick={() => onPick(p)}>
-                        <span>{p.summary}</span>
-                        <span className="text-text-muted">
-                            {totalCount === 0
-                                ? t("enrollment:plugins.empty")
-                                : missing > 0
-                                  ? t("enrollment:plugins.available", { n: declaredCount, all: totalCount })
-                                  : t("enrollment:plugins.count", { count: declaredCount })}
-                        </span>
-                    </ChoiceCard>
-                );
-            })}
+        <div role="group" aria-label={t("enrollment:plugins.presets")} className="my-2 grid gap-2 sm:grid-cols-2">
+            <ChoiceCard title={t("enrollment:plugins.required.title")} selected={selected.length === 0} onClick={() => onPick([])}>
+                {t("enrollment:plugins.required.what")}
+            </ChoiceCard>
+            {optional.length > 0 && (
+                <ChoiceCard
+                    title={t("enrollment:plugins.all.title")}
+                    selected={chosen === optional.length}
+                    onClick={() => onPick(optional.map((p) => p.id))}
+                >
+                    {t("enrollment:plugins.all.what", { plugins: optional.map((p) => p.name).join(t("common:comma")) })}
+                </ChoiceCard>
+            )}
         </div>
     );
 }
@@ -323,6 +269,7 @@ function PluginRow({
                         <span
                             style={{
                                 display: "flex",
+                                flexWrap: "wrap",
                                 gap: space[2],
                                 alignItems: "center",
                             }}
@@ -336,6 +283,7 @@ function PluginRow({
                             ) : (
                                 <ShieldCheck className="size-3 text-success" />
                             )}
+                            {!plugin.optional && <Badge>{t("enrollment:plugins.everyHost")}</Badge>}
                         </span>
                     </Label>
                     <span

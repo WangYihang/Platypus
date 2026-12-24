@@ -206,7 +206,10 @@
         "enabled": "Enabled",
         "logs": "View logs",
         "report": "Show report",
-        "changeVersion": "Change version…"
+        "changeVersion": "Change version…",
+        "permissions": "Permissions…",
+        "lacks": "Not granted: {{permissions}}",
+        "unknown": "The server has no plugin {{plugin}}."
     },
     "oom": {
         "title": "Ended for lack of memory",

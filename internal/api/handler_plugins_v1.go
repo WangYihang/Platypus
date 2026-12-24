@@ -115,6 +115,7 @@ func RegisterV1AgentPluginRoutes(engine *gin.Engine, h *AgentPluginsHandler, rba
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade_preview", h.UpgradePreview)
 		admin.POST("/:agent_id/plugins/:plugin_id/upgrade", h.Upgrade)
 		admin.GET("/:agent_id/plugin_compat", h.Compat)
+		admin.GET("/:agent_id/plugin_reports", h.Reports)
 		// One build on many agents; beside the other
 		// /agents/bulk routes, but it needs this handler's sources.
 		admin.POST("/bulk/install_plugin", h.BulkInstall)

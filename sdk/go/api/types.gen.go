@@ -5105,6 +5105,10 @@ type PluginPublishersJSON struct {
 
 func (p *PluginPublishersJSON) nextCursor() string { return p.NextCursor }
 
+type PluginReports struct {
+	Plugins []ReportingPlugin `json:"plugins"`
+}
+
 type PluginRow struct {
 	Author         string         `json:"author"`
 	Capabilities   []string       `json:"capabilities"`
@@ -5853,6 +5857,11 @@ const (
 	ReportStateLeftOut      ReportState = "left_out"
 	ReportStateFailed       ReportState = "failed"
 )
+
+type ReportingPlugin struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
 type RescanRequest struct {
 	Categories        []string `json:"categories,omitzero"`

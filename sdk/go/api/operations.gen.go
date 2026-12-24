@@ -3438,6 +3438,13 @@ func (c *Client) PluginLogs(ctx context.Context, pid string, agentID string, plu
 	return call[PluginLogsAnswer](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugins/" + url.PathEscape(pluginID) + "/logs", query: query(q)})
 }
 
+// PluginReports: List the plugins of an agent that have a report
+// The enabled plugins with a method "report". It needs the permission to call
+// plugins, as the report itself does, and not the one to see all plugins.
+func (c *Client) PluginReports(ctx context.Context, pid string, agentID string) (*PluginReports, error) {
+	return call[PluginReports](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/plugin_reports"})
+}
+
 // PluginUpdatesQuery is what PluginUpdates can be asked for.
 type PluginUpdatesQuery struct {
 	// Page size

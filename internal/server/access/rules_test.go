@@ -442,6 +442,7 @@ recordings:read recordings:read-input
 	GET /api/v1/projects/:pid/recordings/:id/cast_with_input
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
+	GET /api/v1/projects/:pid/agents/:agent_id/plugin_reports
 	GET /api/v1/projects/:pid/hosts/:hid/listeners
 	POST /api/v1/projects/:pid/agents/bulk/plugin_call
 	POST /api/v1/projects/:pid/agents/bulk/sys_info

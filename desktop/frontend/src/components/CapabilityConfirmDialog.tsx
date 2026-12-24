@@ -22,7 +22,9 @@ import {
     capabilityMeta,
     matchingCollection,
     sortCapabilities,
+    withoutFamily,
 } from "@/lib/capabilities";
+import { pluginCommand } from "@/lib/pluginCommand";
 import { severityTone } from "@/lib/severity";
 import ChoiceCard from "@/components/ChoiceCard";
 import StateView from "@/components/StateView";
@@ -52,6 +54,10 @@ export interface CapabilityConfirmDialogProps {
     // Why it could not be read.
     error?: unknown;
     onRetry?: () => unknown;
+    // Of a plugin that comes with the server: the families that are ticked at first.
+    ticked?: readonly string[];
+    // The host has the plugin already, and this changes what it may do.
+    installed?: boolean;
     // Called with the operator-approved subset (family-name list)
     // when the operator clicks Install. Cancel doesn't fire this.
     onApprove: (granted: string[]) => Promise<void> | void;
@@ -60,8 +66,9 @@ export interface CapabilityConfirmDialogProps {
 const NOTHING: DeclaredCapability[] = [];
 
 // CapabilityConfirmDialog asks what a plugin may do before it is installed. Each family has
-// a box, with every path, command and host under it; a collection ticks several. Nothing is
-// ticked at first, so a plugin gets only what somebody chose. The agent enforces the entries.
+// a box, with every path, command and host under it; a collection ticks several. Of a plugin
+// by others nothing is ticked at first, so it gets only what somebody chose. The agent
+// enforces the entries.
 export default function CapabilityConfirmDialog({
     open,
     onOpenChange,
@@ -71,6 +78,8 @@ export default function CapabilityConfirmDialog({
     declared: read,
     error,
     onRetry,
+    ticked,
+    installed = false,
     onApprove,
 }: CapabilityConfirmDialogProps) {
     const t = useT();
@@ -79,13 +88,13 @@ export default function CapabilityConfirmDialog({
     // dialog's subject changes — re-using state across opens would
     // surprise an operator who expected each install confirmation to
     // be independent.
-    const [granted, setGranted] = useState<Set<string>>(() => new Set());
+    const [granted, setGranted] = useState<Set<string>>(() => new Set(ticked));
     const [submitting, setSubmitting] = useState(false);
 
     // Reset for another plugin too, not only when the dialog opens.
     useOnValueChange(`${open}:${pluginID}:${pluginVersion}`, () => {
         if (!open) return;
-        setGranted(new Set());
+        setGranted(new Set(ticked));
         setSubmitting(false);
     });
 
@@ -144,7 +153,7 @@ export default function CapabilityConfirmDialog({
                 <DialogHeader>
                     <DialogTitle>
                         <Trans
-                            k="plugins:grant.title"
+                            k={installed ? "plugins:grant.change" : "plugins:grant.title"}
                             parts={{
                                 name: <>{pluginName}</>,
                                 version: (
@@ -156,7 +165,7 @@ export default function CapabilityConfirmDialog({
                         />
                     </DialogTitle>
                     <DialogDescription>
-                        {t("plugins:grant.description")}
+                        {t(ticked ? "plugins:grant.included" : "plugins:grant.description")}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -180,17 +189,22 @@ export default function CapabilityConfirmDialog({
                                         key={cap.family}
                                         cap={cap}
                                         checked={granted.has(cap.family)}
+                                        missing={!!ticked && !granted.has(cap.family)}
                                         onToggle={() => toggle(cap.family)}
                                     />
                                 ))}
                             </ul>
-                            <div className="text-sm font-medium">{t("plugins:grant.orCollection")}</div>
-                            <CollectionsGrid
-                                declaredSet={declaredSet}
-                                activeID={activeCollection?.id ?? null}
-                                onPick={selectCollection}
-                                onClear={clearAll}
-                            />
+                            {!ticked && (
+                                <>
+                                    <div className="text-sm font-medium">{t("plugins:grant.orCollection")}</div>
+                                    <CollectionsGrid
+                                        declaredSet={declaredSet}
+                                        activeID={activeCollection?.id ?? null}
+                                        onPick={selectCollection}
+                                        onClear={clearAll}
+                                    />
+                                </>
+                            )}
                         </div>
                     </ScrollArea>
                 )}
@@ -198,7 +212,7 @@ export default function CapabilityConfirmDialog({
                 <Separator />
                 <div className="text-xs text-muted-foreground px-1">
                     {t("plugins:grant.granted", { n: granted.size, of: sorted.length })}
-                    {activeCollection && (
+                    {!ticked && activeCollection && (
                         <span>{t("plugins:grant.matches", { collection: activeCollection.label })}</span>
                     )}
                 </div>
@@ -217,7 +231,7 @@ export default function CapabilityConfirmDialog({
                         disabled={!read}
                         loading={submitting}
                     >
-                        {t("common:actions.install")}
+                        {t(installed ? "common:actions.save" : "common:actions.install")}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -277,10 +291,13 @@ function CollectionsGrid({
 function CapabilityRow({
     cap,
     checked,
+    missing,
     onToggle,
 }: {
     cap: DeclaredCapability;
     checked: boolean;
+    // Say what does not work without it.
+    missing: boolean;
     onToggle: () => void;
 }) {
     const t = useT();
@@ -303,6 +320,7 @@ function CapabilityRow({
                     </span>
                 </div>
                 <p className="text-xs text-muted-foreground">{meta.summary}</p>
+                {missing && <p className="text-xs text-warning">{withoutFamily(cap.family)}</p>}
                 <ScopeLines cap={cap} />
             </div>
         </li>
@@ -327,7 +345,7 @@ export function ScopeLines({ cap }: { cap: DeclaredCapability }) {
 
 function scopeFor(cap: DeclaredCapability): string[] {
     if (cap.paths && cap.paths.length > 0) return cap.paths;
-    if (cap.commands && cap.commands.length > 0) return cap.commands;
+    if (cap.commands && cap.commands.length > 0) return cap.commands.map(pluginCommand);
     if (cap.hosts && cap.hosts.length > 0) return cap.hosts;
     return [];
 }
