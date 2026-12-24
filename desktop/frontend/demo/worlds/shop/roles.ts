@@ -1,14 +1,16 @@
 // What each kind of host does: its services, containers and files.
 
-import { NIGHTLY, failed, nightlyFile } from "../../world/backup";
+import { plantBackup } from "../../world/parts/backup";
+import { PGDG, postgres, postgresRole } from "../../world/parts/postgres";
+import { NGINX_CONF, fileServer, haproxy, nginx } from "../../world/parts/programs";
 import type { Role, Talk } from "../../world/contract";
 import { plantRepo } from "../../world/git";
-import type { Host, Program } from "../../world/host";
+import type { Host } from "../../world/host";
+import { stamp } from "../../world/host_clock";
 import { hash } from "../../world/random";
-import { BACKUP_TAKES } from "../../world/rhythm";
 import { plant, withMeta } from "../../world/spec";
 import { open as openApp } from "../../world/systems/darwin";
-import { DAY, GB, HOUR, MB, MINUTE, OPENED, ago, iso, stamp } from "../../world/time";
+import { DAY, GB, HOUR, MB, MINUTE, OPENED, ago, iso } from "../../world/time";
 import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, office } from "./events";
 import { BEN } from "./people";
 import { shopConf } from "./visits";
@@ -41,9 +43,6 @@ const TALKS: Record<string, Talk[]> = {
         { by: "stock", every: 25, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z stock of part ${1000 + Math.floor(pick(7) * 8600)} is ${Math.floor(pick(8) * 240)}` },
         { by: "worker", every: 45, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z job ${["mail", "invoice", "stock-sync"][Math.floor(pick(7) * 3)]} done in ${ms(pick, 2600)}ms` },
     ],
-    db: [
-        { by: "postgresql", file: "/var/log/postgresql/postgresql-17-main.log", every: 5 * MINUTE, steady: true, say: ({ at, pick }) => `${iso(at).slice(0, 19).replace("T", " ")} UTC [871] LOG:  checkpoint complete: wrote ${900 + Math.floor(pick(7) * 5200)} buffers (${(0.2 + pick(8)).toFixed(1)}%); 0 WAL file(s) added, 0 removed, ${1 + Math.floor(pick(9) * 4)} recycled` },
-    ],
     files: [{ by: "smbd", every: 13 * MINUTE, say: ({ pick }) => `connect to service projects from 198.51.100.${70 + Math.floor(pick(7) * 25)}` }],
     mail: [
         { by: "postfix", file: "/var/log/maillog", every: 70, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} postfix/smtpd[${2000 + Math.floor(pick(7) * 7000)}]: connect from unknown[${client(pick)}]` },
@@ -59,11 +58,8 @@ const PAGES = ["/", "/", "/products", "/products/42", "/cart", "/login", "/api/s
 const CERTIFICATE = "-----BEGIN CERTIFICATE-----\nThe demo has no certificate here, only its dates.\n-----END CERTIFICATE-----\n";
 const PRIVATE_KEY = "The demo has no key here.\n";
 
-/** The same worker so many times. */
-const times = (count: number, worker: NonNullable<Program["workers"]>[number]) => Array.from({ length: count }, () => worker);
-
 function web(host: Host) {
-    host.add({ name: "nginx.service", description: "A high performance web server and a reverse proxy server", program: { command: "nginx: master process /usr/sbin/nginx", user: "root", cpu: 0.004, memory: 9 * MB, threads: 1, workers: times(host.facts.cores, { command: "nginx: worker process", user: "www-data", cpu: 0.9, memory: 46 * MB, threads: 1 }) }, ports: [{ port: 80 }, { port: 443 }] });
+    nginx(host, 0.9);
     const isNew = host.facts.name === "web-01";
     // ben came to web-02 while it was starting again, and it kept what it had.
     const created = isNew ? DEPLOYED + 33 : DEPLOYED - 19 * DAY - 2117;
@@ -71,7 +67,7 @@ function web(host: Host) {
     const since = Math.max(created, host.facts.bootedAt + 21) + 4;
     host.run({ name: "shop", image, state: "running", created, since, program: { command: "node server.js --port 3000", user: "deploy", cpu: 31, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder: "/srv/shop" });
     host.run({ name: "shop-migrate", image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: "deploy", cpu: 0, memory: 0 }, folder: "/srv/shop" });
-    plant(host.files, "/etc/nginx", { "nginx.conf": "worker_processes auto;\nevents { worker_connections 4096; }\nhttp { include /etc/nginx/conf.d/*.conf; }\n", "conf.d": { "shop.conf": isNew ? withMeta({ at: NGINX_CHANGED }, shopConf(true)) : shopConf(false) }, ssl: { "shop.pem": CERTIFICATE, "shop.key": withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
+    plant(host.files, "/etc/nginx", { "nginx.conf": NGINX_CONF, "conf.d": { "shop.conf": isNew ? withMeta({ at: NGINX_CHANGED }, shopConf(true)) : shopConf(false) }, ssl: { "shop.pem": CERTIFICATE, "shop.key": withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
     plant(host.files, "/srv/shop", withMeta({ owner: "deploy", at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: shop\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, "NODE_ENV=production\nAPI_URL=http://192.0.2.21:8080\nSESSION_SECRET=not-a-real-secret\n") }));
     plantRepo(host, "/srv/shop", { owner: "deploy", at: DEPLOYED - 141 * DAY + 5113, fetched: DEPLOYED - 141 * DAY + 5113, remote: "git@git.example.com:shop/deploy.git" });
     plant(host.files, "/var/www", { shop: { "index.html": "<!doctype html>\n<title>Shop</title>\n", assets: { "app.js": 0.8 * MB, "app.css": 96_000 } } });
@@ -96,48 +92,17 @@ function api(host: Host) {
 }
 
 function db(host: Host) {
-    const postgres = (what: string, cpu: number, memory: number) => ({ command: `postgres: ${what}`, user: "postgres", cpu, memory, threads: 1 });
-    const clients = [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316].map((port, i) => postgres(`shop shop 192.0.2.21(${port}) idle`, 9.5 - i, (0.61 - 0.03 * i) * GB));
-    const workers = [postgres("checkpointer", 1.4, 3.1 * GB), postgres("background writer", 0.6, 2.4 * GB), postgres("walwriter", 0.8, 21 * MB), postgres("autovacuum launcher", 0.02, 9 * MB), postgres("logical replication launcher", 0.01, 8 * MB), ...clients];
-    host.add({ name: "postgresql.service", description: "PostgreSQL RDBMS", program: { command: "/usr/lib/postgresql/17/bin/postgres -D /var/lib/postgresql/17/main", user: "postgres", cpu: 0.1, memory: 212 * MB, threads: 1, workers }, ports: [{ port: 5432 }] });
-    plant(host.files, "/var/lib/postgresql", withMeta({ owner: "postgres", days: 0, mode: 0o750 }, { "17": { main: { base: { shop: 141 * GB, postgres: 7.6 * MB }, pg_wal: { segments: 4.1 * GB }, PG_VERSION: "17\n" } }, backup: withMeta({ mode: 0o750 }, {}) }));
-    plant(host.files, "/var/log/postgresql", withMeta({ owner: "postgres", days: 0 }, { "postgresql-17-main.log": "" }));
-    // Three dumps are kept; the last one is of the night that is over.
-    const last = Math.floor(ago(2.5 * HOUR + BACKUP_TAKES) / DAY) * DAY + 2.5 * HOUR + BACKUP_TAKES;
-    for (const night of [2, 1, 0]) {
-        const at = last - night * DAY - Math.floor(240 * hash(host.seed, night, 91));
-        host.files.put(`/var/lib/postgresql/backup/shop-${iso(at).slice(0, 10)}.dump`, { kind: "file", size: Math.round((9.31 - night * 0.04 + 0.01 * hash(host.seed, night, 92)) * GB), mode: 0o640, owner: "postgres", mtime: at });
-    }
-    plant(host.files, "/etc/cron.d", { "backup-shop": "# Dumps the database of the shop, and keeps the last three.\n30 2 * * * postgres /usr/local/bin/backup-shop /var/lib/postgresql/backup\n" });
-    plant(host.files, "/usr/local/bin", { "backup-shop": withMeta({ mode: 0o755 }, "#!/bin/sh\nset -e\npg_dump --format=custom --file=\"$1/shop-$(date -u +%F).dump\" shop\nls -1t \"$1\"/shop-*.dump | tail -n +4 | xargs -r rm --\n") });
-    const { diskFailed } = host.facts.hardware ?? {};
-    if (diskFailed) {
-        host.log("kernel", "nvme nvme1: Device not ready; aborting reset, CSTS=0x1", 3, diskFailed - 4);
-        host.log("kernel", "md/raid1:md0: Disk failure on nvme1n1p2, disabling device.", 2, diskFailed);
-        host.log("kernel", "md/raid1:md0: Operation continuing on 1 devices.", 2, diskFailed);
-    }
+    postgres(host, PGDG, { name: "shop", from: "192.0.2.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 141 * GB, dump: 9.31 });
 }
 
 function files(host: Host) {
-    host.add({ name: "smbd.service", description: "Samba SMB Daemon", program: { command: "/usr/sbin/smbd --foreground --no-process-group", user: "root", cpu: 0.05, memory: 21 * MB, threads: 1, workers: [["notifyd", 0.05], ["cleanupd", 0.004], ["client [198.51.100.34]", 0.7], ["client [198.51.100.58]", 3.4]].map(([what, cpu]) => ({ command: `smbd: ${what}`, user: "root", cpu: cpu as number, memory: (12 + 6 * (cpu as number)) * MB, threads: 1 })) }, ports: [{ port: 445 }] });
-    host.add({ name: "nfs-server.service", description: "NFS server and services", program: { command: "[nfsd]", user: "root", cpu: 0.3, memory: 0, threads: 1, workers: times(7, { command: "[nfsd]", user: "root", cpu: 0.3, memory: 0, threads: 1 }) }, ports: [{ port: 2049 }] });
-    host.add({ name: "backup.service", description: "Nightly backup of /srv/share", state: "inactive", job: "backup" });
-
+    fileServer(host, [["198.51.100.34", 0.7], ["198.51.100.58", 3.4]]);
     const share = { projects: { "atlas": { "plans.zip": 41 * GB, "scans.tar": 63 * GB }, "harbor": { "models.zip": 58 * GB, "survey.csv": 1.4 * GB } }, media: { "training-videos.tar": 80 * GB }, archive: { "2023.tar.gz": 19 * GB, "2024.tar.gz": 22 * GB } };
     plant(host.files, "/srv/share", withMeta({ days: 6, owner: "ada" }, share));
-    plant(host.files, "/srv/backup", {
-        "README.txt": "nightly/  written every night at 02:30 by backup.service. Keep the last 5.\nold/      copies from before the migration of March 2025.\n          Checked by ada, not needed since 2025-06-30. Can be deleted.\n",
-        nightly: {},
-        old: withMeta({ days: 640 }, { [OLD_BACKUP.split("/").pop()!]: 148 * GB, "share-before-migration-2025-03.sha256": "5f1c0a3be27d94c86e0b7a41d2c9f3586b1e7d40a92c5f8837e6d1b04ca9e253  share-before-migration-2025-03.tar.gz\n" }),
+    plantBackup(host, {
+        days: 640, files: { [OLD_BACKUP.split("/").pop()!]: 148 * GB, "share-before-migration-2025-03.sha256": "5f1c0a3be27d94c86e0b7a41d2c9f3586b1e7d40a92c5f8837e6d1b04ca9e253  share-before-migration-2025-03.tar.gz\n" },
+        text: "nightly/  written every night at 02:30 by backup.service. Keep the last 5.\nold/      copies from before the migration of March 2025.\n          Checked by ada, not needed since 2025-06-30. Can be deleted.\n",
     });
-    // The last night but so many: the job starts at 02:30.
-    const night = (before: number) => (Math.floor(ago(2.5 * HOUR) / DAY) - before) * DAY + 2.5 * HOUR;
-    for (const days of [5, 4, 3, 2, 1]) {
-        host.files.put(`${NIGHTLY}/${nightlyFile(night(days))}`, { kind: "file", size: Math.round(11.6 * GB), mode: 0o600, owner: "root", mtime: night(days) + 1900 });
-    }
-    host.files.dir(NIGHTLY).mtime = night(1);
-    plant(host.files, "/etc/systemd/system", { "backup.service": "[Unit]\nDescription=Nightly backup of /srv/share\n\n[Service]\nType=oneshot\nExecStart=/usr/local/bin/backup /srv/share /srv/backup/nightly\n", "backup.timer": "[Timer]\nOnCalendar=02:30\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n" });
-    failed(host, host.service("backup")!, "No space left on device", night(0));
     host.note = "File server of the office. backup.service writes to /srv/backup/nightly every night; /srv/backup/README.txt says what is kept.";
 }
 
@@ -166,7 +131,7 @@ function metrics(host: Host) {
 }
 
 function edge(host: Host) {
-    host.add({ name: "haproxy.service", description: "HAProxy Load Balancer", program: { command: "/usr/sbin/haproxy -Ws -f /etc/haproxy/haproxy.cfg", user: "root", cpu: 0.01, memory: 12 * MB, threads: 1, workers: [{ command: "/usr/sbin/haproxy -Ws -f /etc/haproxy/haproxy.cfg", user: "haproxy", cpu: 7, memory: 128 * MB, threads: host.facts.cores }] }, ports: [{ port: 80 }, { port: 443 }] });
+    haproxy(host, "/etc/haproxy/haproxy.cfg");
     plant(host.files, "/etc/haproxy", { certs: { "shop.pem": withMeta({ mode: 0o600, days: 78 }, CERTIFICATE) }, "haproxy.cfg": "frontend shop\n    bind :443\n    default_backend web\nbackend web\n    server web-01 192.0.2.11:443 check\n    server web-02 192.0.2.12:443 check\n" });
 }
 
@@ -222,31 +187,28 @@ export const ROLES: Record<string, Role> = {
         talks: TALKS.api, build: api, by: BEN, docker: true, answers: { 8080: { "/health": () => '{"status":"ok"}\n' } },
         looks: ["docker ps", "docker logs --since 10m orders", "docker logs --tail 100 worker", "docker stats --no-stream", "cat /srv/api/compose.yaml", "curl -s http://127.0.0.1:8080/health"],
     },
-    db: {
-        talks: TALKS.db, build: db, nightly: { command: "pg_dump --format=custom shop", user: "postgres" }, accounts: [["postgres", 107, 114, "PostgreSQL administrator", "/var/lib/postgresql", "/bin/bash"]],
-        looks: ["sudo -u postgres psql -c 'select count(*) from pg_stat_activity'", "sudo -u postgres psql -l", "df -h /var/lib/postgresql", "sudo tail -n 50 /var/log/postgresql/postgresql-17-main.log"],
-    },
+    db: { build: db, ...postgresRole(PGDG, "shop", [107, 114]) },
     files: {
-        talks: TALKS.files, build: files, office: true, nightly: { command: "tar --create --gzip --file=/srv/backup/nightly/share.tar.gz /srv/share", user: "root", failed: true }, accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
+        talks: TALKS.files, build: files, hours: "office", nightly: { command: "tar --create --gzip --file=/srv/backup/nightly/share.tar.gz /srv/share", user: "root", failed: true }, accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
         looks: ["sudo smbstatus -b", "ls -l /srv/share/projects", "df -h /srv", "ls /srv/backup/nightly"],
     },
     mail: {
-        talks: TALKS.mail, build: mail, office: true, open: true, certificate: { path: "/etc/pki/tls/certs/mail.pem", name: "mail.example.com", daysLeft: 43 },
+        talks: TALKS.mail, build: mail, hours: "office", open: true, certificate: { path: "/etc/pki/tls/certs/mail.pem", name: "mail.example.com", daysLeft: 43 },
         accounts: [["postfix", 89, 89, "", "/var/spool/postfix"], ["dovecot", 97, 97, "Dovecot IMAP server", "/usr/libexec/dovecot"], ["dovenull", 996, 994, "Dovecot - unauthorized user", "/usr/libexec/dovecot"]],
         looks: ["mailq", "sudo tail -n 60 /var/log/maillog", "sudo postqueue -p", "sudo doveadm who"],
     },
     metrics: { talks: TALKS.metrics, build: metrics, accounts: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]], looks: ["promtool check config /etc/prometheus/prometheus.yml", "du -sh /var/lib/prometheus", "sudo systemctl reload prometheus"] },
-    ci: { build: ci, by: BEN, office: true, docker: true, looks: ["ls -lt builds", "sudo systemctl status ci-runner", "docker system df", "du -sh builds/cache"] },
+    ci: { build: ci, by: BEN, hours: "office", docker: true, looks: ["ls -lt builds", "sudo systemctl status ci-runner", "docker system df", "du -sh builds/cache"] },
     // Its certificate was not renewed.
     edge: {
         talks: TALKS.edge, build: edge, open: true, accounts: [["haproxy", 112, 118, "", "/var/lib/haproxy"]], certificate: { path: "/etc/haproxy/certs/shop.pem", name: "shop.example.com", daysLeft: 12 },
         looks: ["sudo haproxy -c -f /etc/haproxy/haproxy.cfg", "echo 'show stat' | sudo socat stdio /run/haproxy/admin.sock", "sudo systemctl reload haproxy"],
     },
     accounting: {
-        talks: TALKS.accounting, build: accounting, office: true, looks: [], users: [{ name: "dora", fullName: "Dora" }], opened: [["Bookkeeping Server", 8443]], variables: { BOOKS_HOME: "C:\\Program Files\\Bookkeeping" },
+        talks: TALKS.accounting, build: accounting, hours: "office", looks: [], users: [{ name: "dora", fullName: "Dora" }], opened: [["Bookkeeping Server", 8443]], variables: { BOOKS_HOME: "C:\\Program Files\\Bookkeeping" },
         programs: [["Bookkeeping Server", "11.4.2", "msi"], ["Microsoft SQL Server 2022 (64-bit)", "16.0.4225.2", "Programs"], ["Microsoft ODBC Driver 18 for SQL Server", "18.5.1.1", "msi", "18.5.2.1"]],
         tasks: [{ name: "Bookkeeping backup", path: "\\", at: "22:40:00", execute: "C:\\Program Files\\Bookkeeping\\server.exe", arguments: "--backup C:\\Accounting\\Backup" }],
     },
-    pictures: { talks: [], build: pictures, office: true, looks: [], users: [{ name: "emil", fullName: "Emil" }] },
-    pickup: { talks: TALKS.pickup, build: pickup, by: BEN, office: true, looks: ["lpstat -p", "sudo systemctl restart cups", "vcgencmd measure_temp"] },
+    pictures: { talks: [], build: pictures, hours: "office", looks: [], users: [{ name: "emil", fullName: "Emil" }] },
+    pickup: { talks: TALKS.pickup, build: pickup, by: BEN, hours: "office", looks: ["lpstat -p", "sudo systemctl restart cups", "vcgencmd measure_temp"] },
 };

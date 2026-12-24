@@ -8,7 +8,7 @@ import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { hash } from "../world/random";
 import { DAY, HOUR, OPENED, now } from "../world/time";
-import { SMB1 } from "../world/systems/windows";
+import { PASSWORD, SMB1 } from "../world/systems/windows";
 import { fleet, hostsIn } from "../world/world";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
@@ -42,13 +42,16 @@ const categoryOf = (check: string) => CATEGORIES[check.split(".")[0]!] ?? check.
 const sysctl = (key: string, value: number, severity: Severity): Hit => ({ id: `sysctl.${key}`, check: "sysctl.posture", severity, evidence: `${key} = ${value}` });
 
 function insecure(h: Host): Hit[] {
-    if (h.os === "windows") return h.settings.get(SMB1) === "True" ? [{ id: "windows.smb1.server_on", check: "windows.smb1", severity: "medium", evidence: "srv.sys is installed, SMB1 = 1" }] : [];
+    if (h.os === "windows") return [
+        ...(h.settings.has(PASSWORD) ? [{ id: "windows.autologon.password", check: "windows.autologon", severity: "high" as const, evidence: `DefaultPassword is set (its value was not collected), AutoAdminLogon = ${h.settings.get("AutoAdminLogon")}` }] : []),
+        ...(h.settings.get(SMB1) === "True" ? [{ id: "windows.smb1.server_on", check: "windows.smb1", severity: "medium" as const, evidence: "srv.sys is installed, SMB1 = 1" }] : []),
+    ];
     if (!h.linux) return [];
     const { platform } = h.facts.system;
     const hits: Hit[] = [];
     if (!h.facts.hardened) hits.push(sysctl("kernel.kptr_restrict", platform === "debian" ? 0 : 1, "medium"));
     if (!h.facts.hardened) hits.push(sysctl("net.ipv4.conf.all.send_redirects", 1, "low"));
-    if (platform === "rocky") hits.push(sysctl("kernel.dmesg_restrict", 0, "low"));
+    if (h.rpm) hits.push(sysctl("kernel.dmesg_restrict", 0, "low"));
     if (sshSetting(h, "passwordauthentication") === "yes") hits.push({ id: "ssh.password_authentication", check: "ssh.config", severity: "medium", evidence: "/etc/ssh/sshd_config: PasswordAuthentication yes", since: h.facts.passwordsSince });
     if (openToMDS(h)) hits.push({ id: "kernel.mitigations.mds", check: "kernel.mitigations", severity: "high", evidence: `/sys/devices/system/cpu/vulnerabilities/mds = ${MDS}` });
     return hits;

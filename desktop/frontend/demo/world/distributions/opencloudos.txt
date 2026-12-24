@@ -1,0 +1,134 @@
+[base]
+acl 2.4.0-2.oc9
+audit 3.1.2-4.oc9
+basesystem 1-8.oc9 all
+bash 5.2.15-7.oc9
+bash-completion 2.11-6.oc9 all
+bind-utils 9.18.21-10.oc9
+bpftool 6.6.119-53.10.oc9 6.6.165-57.oc9
+bzip2 1.0.8-6.oc9
+ca-certificates 2023.2.60-5.oc9 2026.2.92_v9.0.319-1.oc9 all
+chrony 4.3-5.oc9
+coreutils 9.4-10.oc9
+cracklib 2.9.11-6.oc9
+cronie 1.6.1-6.oc9
+crypto-policies 20230614-9.git027799d.oc9 all
+curl 8.4.0-17.oc9
+dbus 1:1.14.8-4.oc9 1:1.14.8-7.oc9
+device-mapper 1.02.195-7.oc9
+dnf 4.16.2-5.oc9 all
+dracut 059-11.oc9 059-12.oc9
+e2fsprogs 1.47.0-6.oc9
+elfutils-libs 0.190-6.oc9
+expat 2.6.4-11.oc9 2.6.4-12.oc9
+file 5.45-6.oc9
+filesystem 3.16-10.oc9
+findutils 4.9.0-6.oc9
+firewalld 1.2.6-4.oc9 all
+gawk 5.2.2-4.oc9
+glibc 2.38-49.oc9.2 2.38-57.oc9
+glibc-common 2.38-49.oc9.2 2.38-57.oc9
+gmp 6.3.0-4.oc9
+gnupg2 2.4.3-8.oc9
+gnutls 3.8.2-14.oc9
+grep 3.11-6.oc9
+grub2-common 2.12-23.oc9.ap.3 2.12-23.oc9.ap.5 all
+grub2-tools 2.12-23.oc9.ap.3 2.12-23.oc9.ap.5
+gzip 1.12-7.oc9
+iproute 6.6.0-6.oc9
+iptables-nft 1.8.9-5.oc9
+kernel 6.6.119-53.10.oc9 6.6.165-57.oc9
+kernel-core 6.6.119-53.10.oc9 6.6.165-57.oc9
+kernel-modules 6.6.119-53.10.oc9 6.6.165-57.oc9
+kernel-tools 6.6.119-53.10.oc9 6.6.165-57.oc9
+kmod 30-4.oc9
+krb5-libs 1.21.2-8.oc9 1.21.2-10.oc9
+less 633-5.oc9
+libacl 2.4.0-2.oc9
+libcap 2.69-7.oc9
+libcurl 8.4.0-17.oc9
+libdnf 0.70.2-6.oc9
+libffi 3.4.4-6.oc9
+libgcc 12.3.1.8-9.oc9
+libgcrypt 1.10.2-8.oc9
+libselinux 3.5-6.oc9
+libsolv 0.7.24-7.oc9
+libssh 0.10.5-8.oc9
+libstdc++ 12.3.1.8-9.oc9
+libtirpc 1.3.4-3.oc9
+libxcrypt 4.4.36-9.oc9
+libxml2 1:2.11.5-11.oc9
+linux-firmware 20250917-6.oc9 20250917-8.oc9.1 all
+logrotate 3.21.0-4.oc9
+lsof 4.99.4-1.oc9
+lua-libs 5.4.6-4.oc9
+lz4 1.9.4-6.oc9
+lz4-libs 1.9.4-6.oc9
+man-db 2.11.2-3.oc9
+ncurses 6.4-6.oc9
+ncurses-libs 6.4-6.oc9
+net-tools 2.10-8.oc9
+NetworkManager 1.44.2-9.oc9 1.44.2-10.oc9
+NetworkManager-libnm 1.44.2-9.oc9 1.44.2-10.oc9
+nftables 1.0.8-6.oc9
+opencloudos-release 9.6-2.oc9 all
+opencloudos-repos 9.6-2.oc9 all
+openldap 2.6.5-6.oc9
+openssh 9.3p2-16.oc9 9.9p2-4.oc9
+openssh-clients 9.3p2-16.oc9 9.9p2-4.oc9
+openssh-server 9.3p2-16.oc9 9.9p2-4.oc9
+openssl 3.0.12-28.oc9
+openssl-libs 3.0.12-28.oc9
+p11-kit 0.25.0-4.oc9
+pam 1.5.3-12.oc9
+pciutils 3.10.0-4.oc9
+pcre 8.45-10.oc9
+pcre2 10.42-8.oc9
+perl-interpreter 5.36.0-14.oc9
+policycoreutils 3.5-7.oc9
+polkit 123-5.oc9
+popt 1.19-4.oc9
+procps-ng 4.0.4-7.oc9
+psmisc 23.6-4.oc9
+python3 3.11.6-31.oc9.2 3.11.6-31.oc9.6
+python3-dnf 4.16.2-5.oc9 all
+python3-libs 3.11.6-31.oc9.2 3.11.6-31.oc9.6
+readline 8.2-4.oc9
+rpm 4.18.2-4.1.oc9
+rpm-libs 4.18.2-4.1.oc9
+rsync 3.2.7-11.oc9
+rsyslog 8.2312.0-8.oc9 8.2312.0-15.oc9
+sed 4.9-3.oc9
+selinux-policy 40.9-4.oc9.ap.1 all
+selinux-policy-targeted 40.9-4.oc9.ap.1 all
+setup 2.14.5-6.oc9.ap.1 all
+shadow-utils 4.14.3-5.oc9 4.14.3-7.oc9
+sqlite-libs 3.42.0-10.oc9 3.42.0-14.oc9
+sudo 1.9.15p5-7.oc9 1.9.15p5-8.oc9
+systemd 255-20.oc9.ap.9 255-20.oc9.ap.10
+systemd-libs 255-20.oc9.ap.9 255-20.oc9.ap.10
+systemd-udev 255-20.oc9.ap.9 255-20.oc9.ap.10
+tar 1.35-6.oc9
+tuned 2.20.0-6.oc9 2.20.0-7.oc9 all
+tzdata 2026e-1.oc9 all
+unzip 6.0-7.oc9
+util-linux 2.39.1-15.oc9
+vim-common 9.0.2092-24.oc9 9.0.2092-25.oc9
+vim-enhanced 9.0.2092-24.oc9 9.0.2092-25.oc9
+vim-minimal 9.0.2092-24.oc9 9.0.2092-25.oc9
+wget 1.21.3-9.oc9
+which 2.21-6.oc9
+xfsprogs 6.6.0-6.oc9
+xz 5.4.7-8.oc9
+xz-libs 5.4.7-8.oc9
+zip 3.0-6.oc9 3.0-7.oc9
+zlib 1.2.13-9.oc9
+zstd 1.5.5-7.oc9
+[web]
+nginx 1.29.8-1.oc9.ap.2 1.29.8-1.oc9.ap.3
+nginx-core 1.29.8-1.oc9.ap.2 1.29.8-1.oc9.ap.3
+nginx-filesystem 1.29.8-1.oc9.ap.2 1.29.8-1.oc9.ap.3 all
+moby 29.7.0-2.oc9 29.7.0-5.oc9
+containerd 1.7.29-2.oc9 1.7.29-3.oc9
+runc 1.3.3-4.oc9
+container-selinux 2.234.2-1.oc9 all

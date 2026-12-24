@@ -32,7 +32,7 @@ function ofProcess(h: Host, p: Process): Variables {
     const container = h.containers.find((c) => c.pid === p.pid);
     if (container) return ofContainer(h, container);
     if (p.pid === 1) return { HOME: "/", TERM: "linux" };
-    const lang = h.facts.system.family === "rhel" ? "en_US.UTF-8" : "C.UTF-8";
+    const lang = h.rpm ? "en_US.UTF-8" : "C.UTF-8";
     const base = { INVOCATION_ID: hex(`${h.id} ${p.pid} ${p.started}`, 32), JOURNAL_STREAM: `8:${20_000 + p.pid * 7}`, LANG: lang, PATH };
     return p.user === "root" ? base : { ...base, HOME: h.files.find(`/var/lib/${p.user}`) ? `/var/lib/${p.user}` : h.files.find(`/home/${p.user}`) ? `/home/${p.user}` : "/", LOGNAME: p.user, USER: p.user };
 }

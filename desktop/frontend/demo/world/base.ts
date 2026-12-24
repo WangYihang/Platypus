@@ -10,11 +10,6 @@ import { MB } from "./time";
 
 const lines = (...all: string[]) => `${all.join("\n")}\n`;
 
-const rhel = (host: Host) => host.facts.system.family === "rhel";
-
-const osRelease = ({ facts: { system } }: Host) =>
-    lines(`PRETTY_NAME="${system.name}"`, `NAME="${system.name.split(" ")[0]}"`, `VERSION_ID="${system.family === "rhel" ? system.version : system.version.split(".").slice(0, system.platform === "ubuntu" ? 2 : 1).join(".")}"`, `ID=${system.platform}`, `ID_LIKE=${system.family}`);
-
 const fstab = (host: Host) =>
     lines("# <file system> <mount point> <type> <options> <dump> <pass>", ...host.files.disks.map((d) => `${d.device} ${d.mountpoint} ${d.fstype} defaults 0 ${d.mountpoint === "/" ? 1 : 2}`));
 
@@ -24,7 +19,7 @@ const sshd = (host: Host) => {
 };
 
 const cron = (host: Host): Record<string, Spec> =>
-    rhel(host)
+    host.rpm
         ? { crontab: lines("SHELL=/bin/bash", "PATH=/sbin:/bin:/usr/sbin:/usr/bin", "MAILTO=root"), "cron.d": { "0hourly": lines("01 * * * * root run-parts /etc/cron.hourly") }, "cron.daily": { logrotate: script("/usr/sbin/logrotate /etc/logrotate.conf") } }
         : {
               crontab: lines("SHELL=/bin/sh", "17 * * * * root run-parts --report /etc/cron.hourly", "25 6 * * * root run-parts --report /etc/cron.daily", "47 6 * * 7 root run-parts --report /etc/cron.weekly", "52 6 1 * * root run-parts --report /etc/cron.monthly"),
@@ -35,7 +30,7 @@ const script = (command: string) => withMeta({ mode: 0o755 }, lines("#!/bin/sh",
 const etc = (host: Host) => ({
     hostname: lines(host.facts.name),
     hosts: lines("127.0.0.1 localhost", `${host.facts.ip} ${host.facts.name}.example.com ${host.facts.name}`),
-    "os-release": osRelease(host),
+    "os-release": host.facts.system.distribution!.release,
     fstab: fstab(host),
     passwd: passwd(host),
     "machine-id": lines(hex(host.id, 32)),
@@ -63,7 +58,7 @@ const about = (host: Host, bytes: number, salt: number) => Math.round(bytes * (0
 
 /** Where the package manager keeps its things. */
 const packageFiles = (host: Host): Record<string, Spec> =>
-    rhel(host)
+    host.rpm
         ? { cache: { dnf: { "baseos.solv": 31 * MB, "appstream.solv": 74 * MB } }, lib: { rpm: { "rpmdb.sqlite": 118 * MB }, systemd: {} } }
         : { cache: { apt: { archives: { "old-packages.deb": about(host, 164 * MB, 91) } } }, lib: { dpkg: { status: 3.2 * MB }, systemd: {} } };
 
@@ -86,7 +81,7 @@ export function baseFiles(host: Host) {
         usr,
         var: {
             ...packageFiles(host),
-            log: withMeta({ days: 0 }, { [rhel(host) ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, about(host, 1.8 * MB, 93)), [rhel(host) ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, about(host, 11 * MB, 94)), journal: { "system.journal": about(host, 610 * MB, 92) } }),
+            log: withMeta({ days: 0 }, { [host.rpm ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, about(host, 1.8 * MB, 93)), [host.rpm ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, about(host, 11 * MB, 94)), journal: { "system.journal": about(host, 610 * MB, 92) } }),
             tmp: {},
         },
     });
@@ -107,12 +102,12 @@ export function baseServices(host: Host) {
     const root = (command: string, cpu: number, memory: number, threads = 1) => ({ command, user: "root", cpu: cpu || 0.004, memory: memory * MB, threads });
     host.add({ name: "systemd-journald.service", description: "Journal Service", program: root("/usr/lib/systemd/systemd-journald", 0.1, 38) });
     host.add({ name: "systemd-udevd.service", description: "Rule-based Manager for Device Events and Files", program: root("/usr/lib/systemd/systemd-udevd", 0, 9) });
-    host.add({ name: "dbus.service", description: "D-Bus System Message Bus", program: { ...root("/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only", 0.02, 5), user: rhel(host) ? "dbus" : "messagebus" } });
+    host.add({ name: "dbus.service", description: "D-Bus System Message Bus", program: { ...root("/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only", 0.02, 5), user: host.rpm ? "dbus" : "messagebus" } });
     host.add({ name: "systemd-logind.service", description: "User Login Management", program: root("/usr/lib/systemd/systemd-logind", 0.01, 8) });
     host.add({ name: "getty@tty1.service", description: "Getty on tty1", program: root("/sbin/agetty -o -p -- \\u --noclear - linux", 0, 2) });
-    host.add(rhel(host) ? { name: "chronyd.service", description: "NTP client/server", program: { ...root("/usr/sbin/chronyd -F 2", 0, 5), user: "chrony" } } : { name: "systemd-timesyncd.service", description: "Network Time Synchronization", program: { ...root("/usr/lib/systemd/systemd-timesyncd", 0, 7), user: "systemd-timesync" } });
-    const [cron, ssh] = rhel(host) ? ["crond.service", "OpenSSH server daemon"] : ["cron.service", "OpenBSD Secure Shell server"];
-    host.add({ name: cron, description: "Regular background program processing daemon", program: root(`/usr/sbin/${cron.split(".")[0]} ${rhel(host) ? "-n" : "-f"}`, 0, 3) });
+    host.add(host.rpm ? { name: "chronyd.service", description: "NTP client/server", program: { ...root("/usr/sbin/chronyd -F 2", 0, 5), user: "chrony" } } : { name: "systemd-timesyncd.service", description: "Network Time Synchronization", program: { ...root("/usr/lib/systemd/systemd-timesyncd", 0, 7), user: "systemd-timesync" } });
+    const [cron, ssh] = host.rpm ? ["crond.service", "OpenSSH server daemon"] : ["cron.service", "OpenBSD Secure Shell server"];
+    host.add({ name: cron, description: "Regular background program processing daemon", program: root(`/usr/sbin/${cron.split(".")[0]} ${host.rpm ? "-n" : "-f"}`, 0, 3) });
     host.add({ name: host.sshd, description: ssh, program: root("sshd: /usr/sbin/sshd -D [listener]", 0, 8), ports: [{ port: 22 }] });
     if (host.role.docker) {
         host.add({ name: "containerd.service", description: "containerd container runtime", program: root("/usr/bin/containerd", 0.4, 52, 13) });

@@ -4,14 +4,14 @@ import { RULES } from "../world/firewall";
 import { type Package, packagesOf, pending } from "../world/packages";
 import { type Command, type Commands, type Context, Failure, columns, pause } from "./command";
 
-const isRocky = (c: Context) => c.host.facts.system.family === "rhel";
+const hasRpm = (c: Context) => c.host.rpm;
 const suite = (p: Package) => p.from ?? "now";
 
 /** Of the family of the host; the others say what bash says. */
-const only = (rocky: boolean, command: Command): Command => ({
+const only = (rpm: boolean, command: Command): Command => ({
     ...command,
     run: (c) => {
-        if (isRocky(c) !== rocky) throw new Failure(`not there: this host has ${rocky ? "apt and dpkg" : "dnf and rpm"}`, 127);
+        if (hasRpm(c) !== rpm) throw new Failure(`not there: this host has ${rpm ? "apt and dpkg" : "dnf and rpm"}`, 127);
         return command.run(c);
     },
 });

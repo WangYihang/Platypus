@@ -1,6 +1,7 @@
 import { groupsOf, usersOf } from "../world/accounts";
+import { dateOf, dated, stamp } from "../world/host_clock";
 import type { Process } from "../world/host";
-import { DAY, HOUR, MINUTE, now, stamp } from "../world/time";
+import { DAY, HOUR, MINUTE, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options } from "./command";
 
 const KB = 1024;
@@ -145,7 +146,7 @@ export const systemCommands: Commands = {
     whoami: { help: "say who you are", run: (c) => c.out(`${c.env.get("USER")}\n`) },
     hostname: { help: "say the name of the host (-I its address)", run: (c) => c.out(`${c.args[0] === "-I" ? c.host.facts.ip : c.host.facts.name}\n`) },
     nproc: { help: "say how many processors there are", run: (c) => c.out(`${c.host.facts.cores}\n`) },
-    date: { help: "say the time", run: (c) => c.out(c.args[0] === "+%F" ? `${new Date().toISOString().slice(0, 10)}\n` : `${new Date().toUTCString().replace(",", "").replace("GMT", "UTC")}\n`) },
+    date: { help: "say the time", run: (c) => c.out(c.args[0] === "+%F" ? `${dateOf(now())}\n` : `${dated(now())}\n`) },
     mount: { help: "list what is mounted", run: (c) => c.out(c.files.disks.map((d) => `${d.device} on ${d.mountpoint} type ${d.fstype} (rw,relatime)\n`).join("")) },
     pgrep: {
         help: "find processes by name (-f in the whole command)",

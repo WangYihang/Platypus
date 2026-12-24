@@ -1,5 +1,6 @@
 import { type Dir, FileError, type Node, bytesOf, joinPath, nameOf, resolvePath, sizeOf } from "../world/files";
-import { DAY, now, stamp } from "../world/time";
+import { local, stamp, zone } from "../world/host_clock";
+import { DAY, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options } from "./command";
 import { find } from "./find";
 import { df, du } from "./space";
@@ -180,7 +181,7 @@ const stat: Command = {
         each(c, needed(c, c.args), (path) => {
             const n = attempt(`cannot statx '${path}'`, () => c.files.get(at(c, path)));
             const kind = n.kind === "dir" ? "directory" : "regular file";
-            c.out(`  File: ${path}\n  Size: ${sizeOf(n)}\t${kind}\nAccess: (${n.mode.toString(8).padStart(4, "0")}/${modeText(n)})  Uid: ${n.owner}\nModify: ${new Date(n.mtime * 1000).toISOString().replace("T", " ").slice(0, 19)} +0000\n`);
+            c.out(`  File: ${path}\n  Size: ${sizeOf(n)}\t${kind}\nAccess: (${n.mode.toString(8).padStart(4, "0")}/${modeText(n)})  Uid: ${n.owner}\nModify: ${local(n.mtime)} ${zone() === "UTC" ? "+0000" : "+0800"}\n`);
         }),
 };
 

@@ -1,6 +1,6 @@
 import type * as api from "@/lib/api/schema.gen";
 
-import { baseMAC, networkOf } from "../world/address";
+import { baseMAC, macOf, networkOf } from "../world/address";
 import type { Host } from "../world/host";
 import { type Machine, machine } from "../world/machines";
 import { DAY, OPENED, now } from "../world/time";
@@ -19,7 +19,8 @@ const agents = (project: string): (Machine & { host: Host })[] => hostsIn(projec
 const all = (project = ""): (Machine & { host?: Host })[] => [...agents(project), ...othersIn(project)];
 const stateOf = ({ host, router, note }: Machine & { host?: Host }) => (host ? "agent" : router ? "router" : note ? "expected" : "no_agent");
 const seen = (h: Host, m: Machine) => networkOf(m.ip) === networkOf(h.facts.ip) && m.ip !== h.facts.ip;
-const facts = (m: Machine & { host?: Host }) => ({ mac: m.mac, state: stateOf(m), ...(m.madeUp && { made_up: true }), ...(m.router && { router: true }), ...(m.note && { note: m.note }), ...(m.host && { host_id: m.host.id, host_name: m.host.facts.name }) }) satisfies Partial<api.NetworkMachine>;
+const macOfMachine = ({ ip, mac }: Machine) => mac ?? macOf(ip);
+const facts = (m: Machine & { host?: Host }) => ({ mac: macOfMachine(m), state: stateOf(m), ...(m.madeUp && { made_up: true }), ...(m.router && { router: true }), ...(m.note && { note: m.note }), ...(m.host && { host_id: m.host.id, host_name: m.host.facts.name }) }) satisfies Partial<api.NetworkMachine>;
 
 const neighboursOf = (h: Host): api.Neighbour[] =>
     all(h.project.id).filter((m) => seen(h, m)).map((m) => {
@@ -51,7 +52,7 @@ export const neighbourRoutes: Routes = {
     [`GET ${P}/network-machines`]: machines,
     [`PUT ${P}/network-machines/:mac`]: async (c) => {
         const { expected, note } = await c.json<{ expected: boolean; note: string }>();
-        const found = othersIn(c.at.project).find((m) => m.mac === c.at.mac);
+        const found = othersIn(c.at.project).find((m) => macOfMachine(m) === c.at.mac);
         if (!found) throw notFound("machine");
         Object.assign(found, expected ? { note: note || " ", by: USER.username, markedAt: now() } : { note: undefined, by: undefined, markedAt: undefined });
         return {};

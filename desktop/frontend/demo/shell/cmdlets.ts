@@ -1,10 +1,11 @@
 import { listeners } from "../api/listeners";
 import { type Node, nameOf, textOf } from "../world/files";
 import type { Host, Service } from "../world/host";
-import { HOTFIXES, PENDING, SMB1, tasksOf, users } from "../world/systems/windows";
+import { PASSWORD, SMB1, hotfixes, pendingOn, tasksOf, users } from "../world/systems/windows";
 import { GB, MB, now } from "../world/time";
 import { networkOf } from "../world/address";
 import { ahead } from "../world/clock";
+import { world } from "../world/current";
 import type { Arguments, PowerShell } from "./powershell";
 
 export type Row = Record<string, string | number>;
@@ -30,8 +31,7 @@ export class Trouble extends Error {}
 const like = (pattern: string) => new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*").replaceAll("?", ".")}$`, "i");
 const dated = (host: Host, unix: number) => {
     const at = new Date((unix + ahead(host.facts.place.timezone)) * 1000);
-    const hours = at.getUTCHours();
-    return `${at.getUTCMonth() + 1}/${at.getUTCDate()}/${at.getUTCFullYear()} ${hours % 12 || 12}:${String(at.getUTCMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+    return world.windows.date(at.getUTCFullYear(), at.getUTCMonth() + 1, at.getUTCDate(), at.getUTCHours(), String(at.getUTCMinutes()).padStart(2, "0"));
 };
 const asked = ({ rest, named }: Call, ...names: string[]) => names.map((n) => named.get(n)).find(Boolean) ?? rest[0];
 
@@ -70,6 +70,8 @@ const valueOf = (row: Row, name = "") => Object.entries(row).find(([k]) => k.rep
 const rowsOf = (input: Call["input"]): Row[] => (typeof input === "string" ? input.split("\n").filter(Boolean).map((Line) => ({ Line })) : input);
 
 const smb = (h: Host): Row[] => [{ EnableSMB1Protocol: h.settings.get(SMB1)!, EnableSMB2Protocol: "True", RequireSecuritySignature: "False" }];
+
+const LOGON = ["AutoAdminLogon", "DefaultUserName", PASSWORD];
 
 export const CMDLETS: Record<string, Cmdlet> = {
     "Get-Service": { help: "list the services (-Name)", run: (c) => servicesOf(c).map(serviceRow) },
@@ -128,10 +130,10 @@ export const CMDLETS: Record<string, Cmdlet> = {
     "Measure-Object": { help: "count what comes (-Sum Length)", run: (c) => [{ Count: rowsOf(c.input).length, ...(c.named.has("sum") && { Sum: rowsOf(c.input).reduce((sum, r) => sum + (Number(valueOf(r, c.named.get("sum") || c.rest[0])) || 0), 0) }) }] },
     "Get-WinEvent": {
         help: "show the event log, the newest first (-MaxEvents)",
-        run: (c) => c.host.journal.slice(-(Number(c.named.get("maxevents")) || 20)).reverse().map((l) => ({ TimeCreated: dated(c.host, l.at), LevelDisplayName: l.priority <= 3 ? "Error" : l.priority === 4 ? "Warning" : "Information", ProviderName: l.unit, Message: l.message.slice(0, 90) })),
+        run: (c) => c.host.journal.slice(-(Number(c.named.get("maxevents")) || 20)).reverse().map((l) => ({ TimeCreated: dated(c.host, l.at), LevelDisplayName: world.windows.levels[l.priority <= 3 ? 0 : l.priority === 4 ? 1 : 2], ProviderName: l.unit, Message: l.message.slice(0, 90) })),
     },
-    "Get-HotFix": { help: "list the updates that are installed", run: ({ host }) => HOTFIXES.map(([HotFixID, Description]) => ({ Source: host.facts.name.toUpperCase(), Description, HotFixID, InstalledBy: "NT AUTHORITY\\SYSTEM" })) },
-    "Get-WindowsUpdate": { help: "list the updates that wait", run: () => [{ KB: PENDING.kb, Title: PENDING.title }] },
+    "Get-HotFix": { help: "list the updates that are installed", run: ({ host }) => hotfixes(host).map(([HotFixID, Description]) => ({ Source: host.facts.name.toUpperCase(), Description, HotFixID, InstalledBy: "NT AUTHORITY\\SYSTEM" })) },
+    "Get-WindowsUpdate": { help: "list the updates that wait", run: ({ host }) => [pendingOn(host)].flatMap((p) => (p ? [{ KB: p.kb, Title: p.title }] : [])) },
     "Get-ScheduledTask": { help: "list the scheduled tasks", run: (c) => tasksOf(c.host).filter((t) => like(asked(c, "taskname") ?? "*").test(t.name)).map((t) => ({ TaskPath: t.path, TaskName: t.name, State: t.disabled ? "Disabled" : "Ready" })) },
     "Get-LocalUser": { help: "list the accounts", run: ({ host }) => users(host).users.map((u) => ({ Name: u.username, Enabled: u.isLocked ? "False" : "True", FullName: "fullName" in u ? (u.fullName ?? "") : "" })) },
     "Get-NetTCPConnection": { help: "list the ports that wait", run: ({ host }) => listeners(host).map((l) => ({ LocalAddress: l.address, LocalPort: l.port, State: "Listen", OwningProcess: l.owners[0]!.pid })) },
@@ -142,6 +144,15 @@ export const CMDLETS: Record<string, Cmdlet> = {
             const value = named.get(SMB1.toLowerCase());
             if (!value || !/^\$(true|false)$/i.test(value)) throw new Trouble("In the demo only -EnableSMB1Protocol $true or $false can be set.");
             host.settings.set(SMB1, value.toLowerCase() === "$true" ? "True" : "False");
+        },
+    },
+    "Get-ItemProperty": { help: "show the automatic logon: Get-ItemProperty \"HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon\"", run: ({ host }) => LOGON.filter((n) => host.settings.has(n)).map((Name) => ({ Name, Value: host.settings.get(Name)! })) },
+    "Remove-ItemProperty": {
+        help: "delete a value of it (-Name DefaultPassword)",
+        run({ host, named }) {
+            const name = LOGON.find((n) => n.toLowerCase() === named.get("name")?.toLowerCase());
+            if (!name) throw new Trouble("In the demo only the values of the automatic logon are there.");
+            host.settings.delete(name);
         },
     },
     "Where-Object": {
@@ -183,7 +194,7 @@ export const CMDLETS: Record<string, Cmdlet> = {
     whoami: { help: "say who you are", run: () => "nt authority\\system\n" },
     ipconfig: {
         help: "show the network",
-        run: ({ host: { facts: { ip } } }) => `\nWindows IP Configuration\n\nEthernet adapter Ethernet:\n\n   IPv4 Address. . . . . . . . . . . : ${ip}\n   Subnet Mask . . . . . . . . . . . : 255.255.255.0\n   Default Gateway . . . . . . . . . : ${networkOf(ip)}.1\n`,
+        run: ({ host: { facts: { ip } } }) => world.windows.ipconfig(ip, `${networkOf(ip)}.1`),
     },
     "Get-Help": { help: "list what there is", run: () => `This is a small PowerShell on made-up data. It has pipes, ; and Tab.\n${Object.entries(CMDLETS).map(([name, { help }]) => `  ${name.padEnd(27)} ${help}\n`).join("")}` },
     "Clear-Host": { help: "empty the screen", run: () => "\x1b[H\x1b[2J\x1b[3J" },

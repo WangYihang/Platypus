@@ -25,17 +25,17 @@ const ROCKY: Account[] = [
     ["mail", 8, 12, "mail", "/var/spool/mail"], ["operator", 11, 0, "operator", "/root"], ["games", 12, 100, "games", "/usr/games"], ["ftp", 14, 50, "FTP User", "/var/ftp"], ["nobody", 65534, 65534, "Kernel Overflow User", "/"], ["systemd-coredump", 999, 997, "systemd Core Dumper", "/"],
     ["dbus", 81, 81, "System message bus", "/"], ["polkitd", 998, 996, "User for polkitd", "/"], ["tss", 59, 59, "Account used for TPM access", "/"], ["sshd", 74, 74, "Privilege-separated SSH", "/usr/share/empty.sshd"], ["chrony", 997, 995, "chrony system user", "/var/lib/chrony"],
 ];
-const accountsOf = ({ facts: { system }, role }: Host): Account[] => [...(system.family === "rhel" ? ROCKY : DEBIAN), ...(role.accounts ?? []), ...people()];
+const accountsOf = ({ rpm, role }: Host): Account[] => [...(rpm ? ROCKY : DEBIAN), ...(role.accounts ?? []), ...people()];
 
 /** The number of an account that is known by its name only. */
 export const uidOf = (name: string): number => [...ROCKY, ...DEBIAN, ...Object.values(world.roles).flatMap((r) => r.accounts ?? []), ...people()].find(([n]) => n === name)?.[1] ?? 0;
 
 const lines = (all: string[]) => `${all.join("\n")}\n`;
 
-export const passwd = (h: Host) => lines(accountsOf(h).map(([name, uid, gid, text, home, shell = h.facts.system.family === "rhel" ? "/sbin/nologin" : NOLOGIN]) => `${name}:x:${uid}:${gid}:${text}:${home}:${shell}`));
+export const passwd = (h: Host) => lines(accountsOf(h).map(([name, uid, gid, text, home, shell = h.rpm ? "/sbin/nologin" : NOLOGIN]) => `${name}:x:${uid}:${gid}:${text}:${home}:${shell}`));
 
 /** The group whose members may do everything with sudo. */
-export const admins = (h: Host) => (h.facts.system.family === "rhel" ? "wheel" : "sudo");
+export const admins = (h: Host) => (h.rpm ? "wheel" : "sudo");
 
 export function group(h: Host): string {
     const own = accountsOf(h).filter(([name, , gid]) => !["nobody", "sync", "shutdown", "halt", "operator", "sshd", "_apt", "_rpc", "statd"].includes(name) && gid !== 100).map(([name, , gid]) => `${name}:x:${gid}:`);

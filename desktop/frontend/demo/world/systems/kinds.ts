@@ -3,6 +3,8 @@
 
 import type { HostOS } from "@/lib/hostSystem";
 
+import { world } from "../current";
+
 interface Kind {
     /** Who the agent runs as, and where the folders of the accounts are. */
     user: string;
@@ -34,6 +36,9 @@ export const KINDS: Record<HostOS, Kind> = {
     },
     windows: {
         user: "SYSTEM", home: (a) => (a === "SYSTEM" ? "/C:/Windows/System32/config/systemprofile" : `/C:/Users/${a}`), shell: "powershell.exe", login: "powershell.exe",
-        history: "AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt", prompt: (_, at) => `PS ${at}> `, network: "Ethernet", loopback: "Loopback Pseudo-Interface 1", agent: "platypus-agent", memory: 840,
+        history: "AppData/Roaming/Microsoft/Windows/PowerShell/PSReadLine/ConsoleHost_history.txt", prompt: (_, at) => `PS ${at}> `, get network() {
+            return world.windows.network;
+        },
+        loopback: "Loopback Pseudo-Interface 1", agent: "platypus-agent", memory: 840,
     },
 };

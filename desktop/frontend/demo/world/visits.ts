@@ -46,9 +46,9 @@ export function visit(host: string, who: Person, at: number, via: Visit["via"], 
 const ALWAYS = ["uptime", "df -h", "free -m", "sudo journalctl -p err -n 20", "ls -l", "sudo apt list --upgradable", "last -n 5", "top"];
 
 /** Somebody looks at a host over ssh for some minutes. */
-export function look({ facts, role }: Host, who: Person, at: number, pick: (n: number) => number): Visit {
+export function look({ facts, role, rpm }: Host, who: Person, at: number, pick: (n: number) => number): Visit {
     const pool = [...role.looks, ...ALWAYS];
-    const list = facts.system.family === "rhel" ? "dnf check-update" : "apt list --upgradable";
+    const list = rpm ? "dnf check-update" : "apt list --upgradable";
     const steps = Array.from({ length: 2 + Math.floor(pick(14) * 4) }, (_, i): Step => [6 + Math.floor(pick(20 + i) * 95), pool[Math.floor(pick(40 + i) * pool.length)]!.replace("apt list --upgradable", list)]);
     return visit(facts.name, who, at, "ssh", steps);
 }

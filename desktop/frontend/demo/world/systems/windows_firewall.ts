@@ -1,3 +1,4 @@
+import { world } from "../current";
 import type { Host } from "../host";
 
 export interface FirewallRule {
@@ -29,7 +30,7 @@ const OUTBOUND: Row[] = [
 ];
 
 const rule = (direction: "in" | "out") => ([name, protocol, dstPort, profile = ALL, off = false]: Row, i: number): FirewallRule => ({
-    id: `${direction}-${i}`, name, direction, action: "allow", protocol, src: "", dst: "", srcPort: "", dstPort, enabled: !off, profile,
+    id: `${direction}-${i}`, name: world.windows.firewall(name), direction, action: "allow", protocol, src: "", dst: "", srcPort: "", dstPort, enabled: !off, profile,
 });
 
 /** As the system brings them, and those for the ports of its role. */

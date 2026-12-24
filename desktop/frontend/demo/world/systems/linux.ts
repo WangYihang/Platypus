@@ -20,4 +20,4 @@ export function after(host: Host, index: number) {
 export const end = (host: Host) => plant(host.files, host.syslog, withMeta({ days: 0 }, host.journal.filter((l) => l.unit !== host.sshd).slice(-60).map((l) => asText(host, l)).join("")));
 
 /** Every distribution has this job, at 17 minutes past the hour. */
-export const talks = ({ facts }: Host): Talk[] => [{ by: facts.system.family === "rhel" ? "crond" : "cron", every: HOUR, after: 17 * MINUTE + 1, steady: true, say: () => "(root) CMD (cd / && run-parts --report /etc/cron.hourly)" }];
+export const talks = ({ rpm }: Host): Talk[] => [{ by: rpm ? "crond" : "cron", every: HOUR, after: 17 * MINUTE + 1, steady: true, say: () => "(root) CMD (cd / && run-parts --report /etc/cron.hourly)" }];

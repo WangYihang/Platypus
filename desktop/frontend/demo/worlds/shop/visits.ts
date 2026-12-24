@@ -1,6 +1,8 @@
 // What ada and ben did in the terminal, command by command.
 
-import { nightlyFile } from "../../world/backup";
+import { nightlyFile } from "../../world/parts/backup";
+import { type Release, deploy } from "../../world/parts/deploy";
+import { RAID_SEEN } from "../../world/parts/postgres";
 import { type Visit, visit } from "../../world/visits";
 import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, PASSWORDS_ALLOWED, office } from "./events";
 import { ADA, BEN } from "./people";
@@ -10,23 +12,11 @@ const SHOP_AFTER = "    client_max_body_size 20m;";
 export const shopConf = (changed: boolean) =>
     `server {\n    listen 443 ssl;\n    server_name shop.example.com;\n    ssl_certificate /etc/nginx/ssl/shop.pem;\n    ssl_certificate_key /etc/nginx/ssl/shop.key;\n${changed ? SHOP_AFTER : SHOP_BEFORE}\n    location / {\n        proxy_pass http://127.0.0.1:3000;\n        proxy_set_header Host $host;\n    }\n}\n`;
 
-const pulled = (services: string[]) => [`[+] Pulling ${services.length}/${services.length}`, ...services.map((s) => ` \x1b[32m✔\x1b[0m ${s} Pulled`), ""].join("\n");
-const started = (services: string[]) => [`[+] Running ${services.length}/${services.length}`, ...services.map((s, i) => ` \x1b[32m✔\x1b[0m Container ${s}  \x1b[32mStarted\x1b[0m  ${(1.1 + i * 0.7).toFixed(1)}s`), ""].join("\n");
-
-const deploy = (host: string, at: number, folder: string, services: string[], health: [string, string]) =>
-    visit(host, BEN, at, "platypus", [
-        [5, `cd ${folder}`],
-        [4, "grep image compose.yaml", services.map((s) => `    image: registry.example.com/shop/${s}:${OLD_VERSION}\n`).join("")],
-        [14, `sed -i 's/${OLD_VERSION}/${NEW_VERSION}/' compose.yaml`],
-        [6, "docker compose pull -q && docker compose up -d", pulled(services) + started(services)],
-        [31, "docker compose ps --format 'table {{.Name}}\\t{{.Status}}'", `NAME      STATUS\n${services.map((s) => `${(s === "web" ? "shop" : s).padEnd(9)} Up 24 seconds\n`).join("")}`],
-        [9, health[0], health[1]],
-        [12, "exit"],
-    ], { title: `Deploy ${NEW_VERSION} to ${host}` });
+const RELEASE: Release = { who: BEN, registry: "registry.example.com/shop", from: OLD_VERSION, to: NEW_VERSION, title: (host) => `Deploy ${NEW_VERSION} to ${host}` };
 
 export const VISITS: Record<string, () => Visit[]> = {
     "web-01": () => [
-        deploy("web-01", DEPLOYED, "/srv/shop", ["web"], ["curl -s http://127.0.0.1:3000/version", `{"version":"${NEW_VERSION}"}\n`]),
+        deploy(RELEASE, "web-01", DEPLOYED, "/srv/shop", { web: "shop" }, ["curl -s http://127.0.0.1:3000/version", `{"version":"${NEW_VERSION}"}\n`]),
         visit("web-01", BEN, NGINX_CHANGED - 74, "platypus", [
             [7, "tail -n 3 /var/log/nginx/error.log", '[error] 1284#1284: *90211 client intended to send too large body: 11534336 bytes, client: 203.0.113.41, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n[error] 1284#1284: *90764 client intended to send too large body: 9437184 bytes, client: 203.0.113.17, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n[error] 1284#1284: *91150 client intended to send too large body: 12582912 bytes, client: 203.0.113.41, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n'],
             [21, "cd /etc/nginx/conf.d && cp shop.conf /tmp/shop.conf"],
@@ -39,7 +29,7 @@ export const VISITS: Record<string, () => Visit[]> = {
             [7, "exit"],
         ], { title: "Larger photos for the shop" }),
     ],
-    "api-01": () => [deploy("api-01", DEPLOYED_API, "/srv/api", ["orders", "stock", "worker"], ["curl -s http://127.0.0.1:8080/health", '{"status":"ok"}\n'])],
+    "api-01": () => [deploy(RELEASE, "api-01", DEPLOYED_API, "/srv/api", { orders: "orders", stock: "stock", worker: "worker" }, ["curl -s http://127.0.0.1:8080/health", '{"status":"ok"}\n'])],
     "mail-01": () => [
         visit("mail-01", ADA, PASSWORDS_ALLOWED - 41, "platypus", [
             [11, "grep -n PasswordAuthentication /etc/ssh/sshd_config", "3:PasswordAuthentication no\n"],
@@ -52,8 +42,8 @@ export const VISITS: Record<string, () => Visit[]> = {
     ],
     "db-02": () => [
         visit("db-02", ADA, office.workday(17, "09:06:51"), "platypus", [
-            [8, "cat /proc/mdstat", "Personalities : [raid1]\nmd0 : active raid1 nvme0n1p2[0]\n      488253440 blocks super 1.2 [2/1] [U_]\n      bitmap: 3/4 pages [12KB], 65536KB chunk\n\nunused devices: <none>\n"],
-            [19, "mdadm --detail /dev/md0 | grep -E 'State|Devices'", "      Raid Devices : 2\n     Total Devices : 1\n             State : clean, degraded\n    Active Devices : 1\n"],
+            [8, "cat /proc/mdstat", RAID_SEEN.status],
+            [19, "mdadm --detail /dev/md0 | grep -E 'State|Devices'", RAID_SEEN.detail],
             [35, "echo 'New disk ordered, comes in about four weeks' >> /root/notes.txt"],
             [6, "exit"],
         ]),

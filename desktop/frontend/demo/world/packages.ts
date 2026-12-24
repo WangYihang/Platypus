@@ -1,11 +1,6 @@
-// Which packages a host has and which are newer. The lists are what the distributions
-// published: a line is the name, the version, perhaps a newer one, and "all" if it fits every
-// processor. A role adds its own to those of [base].
+// Which packages a host has and which are newer, from the lists of its distribution.
 
 import type { Host } from "./host";
-import debian from "./packages/debian.txt?raw";
-import rocky from "./packages/rocky.txt?raw";
-import ubuntu from "./packages/ubuntu.txt?raw";
 import { BREW } from "./systems/darwin";
 import { PACKAGES } from "./systems/windows";
 
@@ -21,21 +16,15 @@ export interface Package {
     from?: string;
 }
 
-const LISTS: Record<string, string> = { debian, rocky, ubuntu };
-/** The kernel that runs, and the one after it. */
-const KERNELS: Record<string, [running: string, version: string, next: string, nextVersion: string]> = {
-    debian: ["6.1.0-58", "6.1.176-1", "6.1.0-59", "6.1.195-1"],
-    ubuntu: ["6.8.0-155", "6.8.0-155.155", "6.8.0-163", "6.8.0-163.163"],
-};
-const ARCH: Record<string, Record<string, string>> = { rhel: { amd64: "x86_64", arm64: "aarch64", all: "noarch" } };
+const RPM_ARCH: Record<string, string> = { amd64: "x86_64", arm64: "aarch64", all: "noarch" };
 
 export const updatesItself = (h: Host) => !h.facts.updatesByHand;
 
 const sectionOf = (list: string, name: string) => list.split(/^\[/m).find((s) => s.startsWith(`${name}]`))?.split("\n").slice(1).filter(Boolean) ?? [];
 
 function kernelsOf(h: Host): Package[] {
-    const { platform, arch, kernel } = h.facts.system;
-    const [running, version, next, nextVersion] = KERNELS[platform] ?? [];
+    const { platform, arch, kernel, distribution } = h.facts.system;
+    const [running, version, next, nextVersion] = distribution?.kernels ?? [];
     if (!running) return [];
     if (kernel.includes("rpt")) return [{ name: `linux-image-${kernel}`, version: "1:6.12.25-1+rpt1", arch, security: false }];
     const flavour = platform === "ubuntu" ? "generic" : arch;
@@ -50,28 +39,25 @@ function kernelsOf(h: Host): Package[] {
 const elsewhere = (h: Host): Package[] => (h.os === "darwin" ? BREW.map(([name, version, next]) => ({ name, version, next })) : [...PACKAGES, ...(h.role.programs ?? [])].map(([name, version, , next]) => ({ name, version, next }))).map((p) => ({ ...p, arch: "", security: false }));
 
 /** What the packages are asked with. */
-export const managerOf = (h: Host) => (h.os === "windows" ? "Get-Package" : h.os === "darwin" ? "brew" : h.facts.system.family === "rhel" ? "dnf" : "apt");
+export const managerOf = (h: Host) => (h.os === "windows" ? "Get-Package" : h.os === "darwin" ? "brew" : h.rpm ? "dnf" : "apt");
 
 function read(h: Host): Package[] {
-    if (!h.linux) return elsewhere(h);
-    const { role, hardware, system: { platform, family, arch } } = h.facts;
-    const list = LISTS[platform]!;
-    const lines = ["base", role, ...(hardware && role === "db" ? ["metal"] : [])].flatMap((s) => sectionOf(list, s));
+    const { role, hardware, system: { arch, distribution } } = h.facts;
+    if (!distribution) return elsewhere(h);
+    const lines = ["base", role, ...(hardware?.rack ? ["metal"] : [])].flatMap((s) => sectionOf(distribution.list, s));
     const packages = lines.map((line): Package => {
         const words = line.split(" ");
-        const all = words.at(-1) === "all" && !!words.pop();
-        const [name = "", version = "", next] = words;
-        const own = all ? "all" : arch;
-        const found: Package = { name, version, arch: ARCH[family]?.[own] ?? own, security: false };
-        if (!next) return found;
-        const from = platform === "rocky" ? "baseos" : next.includes("pgdg") ? "bookworm-pgdg" : name === "tzdata" ? "bookworm-updates" : platform === "ubuntu" ? "noble-updates" : "bookworm-security";
-        const security = from === "bookworm-security" || (platform === "rocky" && SECURITY_OF_ROCKY.test(name));
+        const own = words.at(-1) === "all" ? words.pop()! : arch;
+        const [name = "", version = "", newer] = words;
+        const found: Package = { name, version, arch: distribution.rpm ? RPM_ARCH[own]! : own, security: false };
+        if (!newer) return found;
+        const next = newer.replace("!", "");
+        const from = distribution.from(name, next);
+        const security = next !== newer || from.endsWith("-security");
         return security && updatesItself(h) ? { ...found, version: next } : { ...found, next, security, from };
     });
     return [...packages, ...kernelsOf(h)].sort((a, b) => (a.name < b.name ? -1 : 1));
 }
-
-const SECURITY_OF_ROCKY = /^(curl|expat|glibc|glibc-common|gnupg2|kernel.*|libcurl|libxml2|openssh.*|openssl.*|python3.*|rsync|sqlite-libs|vim-minimal)$/;
 
 const known = new WeakMap<Host, Package[]>();
 
@@ -86,8 +72,8 @@ export const pending = (h: Host) => packagesOf(h).filter((p) => p.next);
 
 /** The kernels on the disk as uname -r says them, the newest last. */
 export function installedKernels(h: Host): string[] {
-    const { kernel, family } = h.facts.system;
-    if (family === "rhel" || kernel.includes("rpt")) return [kernel];
+    const { kernel } = h.facts.system;
+    if (h.rpm || kernel.includes("rpt")) return [kernel];
     return packagesOf(h).flatMap(({ name }) => /^linux-image-(\d.*)$/.exec(name)?.[1] ?? []);
 }
 /** A newer kernel is there, and the host runs the old one. */

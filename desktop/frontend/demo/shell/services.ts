@@ -1,13 +1,14 @@
 import { type LogLine, type Service, asText } from "../world/host";
+import { local, zone } from "../world/host_clock";
 import { catchUp } from "../world/live";
-import { DAY, HOUR, iso, now } from "../world/time";
+import { DAY, HOUR, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options, pause } from "./command";
 
 /** How long ago, as systemctl says it. */
 function since(unix: number): string {
     const s = Math.max(0, now() - unix);
     const span = s >= 2 * DAY ? `${Math.floor(s / DAY)} days` : s >= HOUR ? `${Math.floor(s / HOUR)}h ${Math.floor((s % HOUR) / 60)}min` : s >= 60 ? `${Math.floor(s / 60)}min ${s % 60}s` : `${s}s`;
-    return `${iso(unix).slice(0, 19).replace("T", " ")} UTC; ${span} ago`;
+    return `${local(unix)} ${zone()}; ${span} ago`;
 }
 
 function serviceOf(c: Context, name: string): Service {
@@ -57,7 +58,7 @@ const systemctl: Command = {
         const [action = "list-units", ...names] = rest;
         if (action === "list-units") return units(c, (s) => (has("failed") ? s.state === "failed" : has("all", "a") || s.state !== "inactive"));
         if (action === "reset-failed") return reset(c, names);
-        if (action === "list-timers") return c.out(c.host.service("backup") ? "NEXT                 UNIT          ACTIVATES\nevery day 02:30 UTC  backup.timer  backup.service\n" : "0 timers listed.\n");
+        if (action === "list-timers") return c.out(c.host.service("backup") ? `NEXT                 UNIT          ACTIVATES\nevery day 02:30 ${zone()}  backup.timer  backup.service\n` : "0 timers listed.\n");
         if (names.length === 0) throw new Failure("Too few arguments.");
         if (["start", "stop", "restart"].includes(action)) return report(c, names, (n) => change(c, action, n));
         if (action === "is-active") return report(c, names, (n) => c.out(`${serviceOf(c, n).state}\n`));

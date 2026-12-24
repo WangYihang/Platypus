@@ -8,11 +8,14 @@ import { DAY, HOUR, MINUTE } from "./time";
 /** What each hour of the day has of the visits, from midnight on, about 1 on average. */
 const HOURS = {
     shop: [0.38, 0.24, 0.16, 0.11, 0.1, 0.13, 0.23, 0.5, 0.84, 1.15, 1.39, 1.48, 1.31, 1.19, 1.34, 1.47, 1.35, 1.24, 1.32, 1.52, 1.61, 1.37, 0.97, 0.63],
+    // Two shifts, each with a break; they change at four.
+    workshop: [0.34, 0.2, 0.17, 0.17, 0.18, 0.24, 0.6, 1.35, 1.82, 1.9, 1.86, 1.62, 1.05, 1.66, 1.78, 1.4, 1.1, 1.6, 1.25, 1.52, 1.55, 1.4, 1.2, 0.7],
     office: [0.12, 0.1, 0.1, 0.1, 0.1, 0.14, 0.32, 0.95, 2.05, 2.5, 2.42, 2.2, 1.25, 1.85, 2.35, 2.3, 1.95, 1.3, 0.62, 0.34, 0.25, 0.2, 0.17, 0.14],
 };
 /** From Sunday on. */
-const DAYS = { shop: [1.16, 0.98, 0.94, 0.96, 0.99, 1.02, 1.12], office: [0.12, 1, 1.05, 1.04, 1, 0.86, 0.16] };
+const DAYS = { shop: [1.16, 0.98, 0.94, 0.96, 0.99, 1.02, 1.12], workshop: [0.24, 1.02, 1.05, 1.04, 1.03, 1, 0.9], office: [0.12, 1, 1.05, 1.04, 1, 0.86, 0.16] };
 
+/** By the clock of the hosts. */
 export const BACKUP_AT = 2.5 * HOUR;
 export const BACKUP_TAKES = 1900;
 

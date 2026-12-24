@@ -2,10 +2,12 @@
 
 import type { Talk } from "../contract";
 import { world } from "../current";
-import type { Host } from "../host";
+import type { Host, System } from "../host";
 import { plant, withMeta } from "../spec";
 import { DAY, GB, HOUR, KB, MB, MINUTE } from "../time";
 import { KINDS } from "./kinds";
+
+export const MACOS: System = { os: "darwin", platform: "darwin", family: "Standalone Workstation", version: "26.7.3", name: "macOS 26.7.3", kernel: "25.6.0", arch: "arm64" };
 
 type Row = [label: string, command: string, megabytes: number, user?: string, port?: number];
 

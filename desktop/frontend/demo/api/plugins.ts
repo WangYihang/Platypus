@@ -71,7 +71,7 @@ const FOR_ADMINS = new Set([22, 135, 3389, 5900, 5985]);
 export function connections(h: Host) {
     const turn = (i: number) => Math.floor((now() + i * 31) / 97);
     // Those of an office host sit in the same network.
-    const [network, first, many] = h.role.office ? [networkOf(h.facts.ip), 70, 25] : ["203.0.113", 20, 200];
+    const [network, first, many] = h.role.hours ? [networkOf(h.facts.ip), 70, 25] : ["203.0.113", 20, 200];
     const peer = (n: number) => `${network}.${first + Math.floor(n * many)}`;
     return listeners(h).filter((l) => l.exposure === "any" && !FOR_ADMINS.has(l.port)).flatMap((l) =>
         Array.from({ length: 2 + Math.floor(hash(h.seed, l.port, turn(0)) * 5) }, (_, i) => ({

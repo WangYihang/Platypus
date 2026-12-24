@@ -7,6 +7,7 @@ import type { Facts, Host } from "./host";
 import type { Machine } from "./machines";
 import type { Person } from "./people";
 import type { ScheduledTask } from "./systems/windows";
+import type { WindowsTexts } from "./systems/windows_texts";
 import type { Visit } from "./visits";
 import type { Weight } from "./watched";
 
@@ -35,8 +36,8 @@ export interface Role {
     looks: string[];
     /** Who mostly looks after it, if not the visitor. */
     by?: Person;
-    /** Busy when an office works, and not when people shop. */
-    office?: boolean;
+    /** When there is something to do, if not when people shop. */
+    hours?: "office" | "workshop";
     docker?: boolean;
     /** Everybody on the internet reaches it. */
     open?: boolean;
@@ -117,7 +118,15 @@ export interface IndexPlugin {
 }
 
 export interface World {
+    /** What the page speaks when this is the world to open. */
+    language: "en" | "zh";
     clock: WorldClock;
+    /** What the clocks of the hosts show. */
+    hostClock: { timezone: string; name: string };
+    /** Its networks, each with the number that its first card has, so that no two are the same. */
+    networks: Record<string, number>;
+    /** What a Windows of that language says. */
+    windows: WindowsTexts;
     people: Person[];
     /** An administrator, so that every page can be seen. */
     visitor: Person;

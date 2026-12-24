@@ -9,7 +9,7 @@ import type { Host } from "../world/host";
 import { packageOf, packagesOf, pending } from "../world/packages";
 import type { Method } from "./plugins";
 
-export const installedPackages: Method = (h) => ({ backend: h.facts.system.family === "rhel" ? "dnf" : "apt", packages: packagesOf(h).map(({ name, version, arch }) => ({ name, version, arch })) });
+export const installedPackages: Method = (h) => ({ backend: h.rpm ? "dnf" : "apt", packages: packagesOf(h).map(({ name, version, arch }) => ({ name, version, arch })) });
 export const upgradable: Method = (h) => ({ updates: pending(h).map((p) => ({ name: p.name, currentVersion: p.version, availableVersion: p.next })) });
 
 const sudoers = (h: Host) =>

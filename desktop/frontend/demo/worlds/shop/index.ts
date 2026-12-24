@@ -1,8 +1,9 @@
 // An online shop for bicycle parts: docs/design/browser-demo.md.
 
-import { NIGHTLY } from "../../world/backup";
+import { NIGHTLY } from "../../world/parts/backup";
 import type { World } from "../../world/contract";
 import { known, machine } from "../../world/machines";
+import { ENGLISH } from "../../world/systems/windows_texts";
 import { DAY, GB, HOUR, MINUTE, OPENED } from "../../world/time";
 import { office } from "./events";
 import { HOSTS } from "./hosts";
@@ -14,7 +15,8 @@ const PEOPLE = [ADA, BEN, CHLOE];
 const expected = known(ADA);
 
 export const shop: World = {
-    clock: office, people: PEOPLE, visitor: ADA, roles: ROLES,
+    language: "en", clock: office, hostClock: { timezone: "UTC", name: "UTC" }, networks: { "192.0.2": 0, "198.51.100": 100, "203.0.113": 200, "192.168.1": 215 }, windows: ENGLISH,
+    people: PEOPLE, visitor: ADA, roles: ROLES,
     projects: [{
         id: "office", name: "Office", people: PEOPLE, hosts: HOSTS, visits: VISITS,
         network: { dns: "192.0.2.53", office: "198.51.100.0/24", servers: "192.0.2.0/24" },

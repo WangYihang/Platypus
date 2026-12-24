@@ -12,44 +12,42 @@ coreutils 8.32-43.el9
 cracklib 2.9.6-28.el9
 cronie 1.5.7-16.el9
 crypto-policies 20260714-1.git65b74f7.el9 all
-curl 7.76.1-43.el9 7.76.1-44.el9_9.1
-cyrus-sasl-lib 2.1.27-22.el9_7
+curl 7.76.1-43.el9 7.76.1-44.el9_9.1!
 dbus 1.12.20-10.el9 1.12.20-10.el9_9.1
 device-mapper 1.02.207-6.el9
 dnf 4.14.0-37.el9.rocky.0.1 all
-dovecot 2.3.16-21.el9_9
 e2fsprogs 1.46.5-8.el9
 elfutils-libs 0.195-1.el9.rocky.0.1
-expat 2.5.0-9.el9_9.8 2.5.0-9.el9_9.11
+expat 2.5.0-9.el9_9.8 2.5.0-9.el9_9.11!
 file 5.39-19.el9
 filesystem 3.16-5.el9
 findutils 4.8.0-7.el9
 firewalld 1.3.4-20.el9_8 all
 gawk 5.1.0-7.el9
-glibc 2.34-290.el9_9.2 2.34-290.el9_9.3
-glibc-common 2.34-290.el9_9.2 2.34-290.el9_9.3
+glibc 2.34-290.el9_9.2 2.34-290.el9_9.3!
+glibc-common 2.34-290.el9_9.2 2.34-290.el9_9.3!
 gmp 6.2.0-13.el9
-gnupg2 2.3.3-5.el9_7 2.3.3-6.el9_9
+gnupg2 2.3.3-5.el9_7 2.3.3-6.el9_9!
 gnutls 3.8.10-9.el9_8 3.8.10-10.el9_9
 grep 3.6-5.el9
 grub2-common 2.06-134.el9.rocky.0.2 2.06-134.el9_9.1.rocky.0.1 all
 gzip 1.12-2.el9_8
 iproute 6.17.0-3.el9
 iptables-nft 1.8.10-11.el9_5
-kernel-core 5.14.0-741.35.1.el9_9 5.14.0-741.38.1.el9_9
-kernel-modules 5.14.0-741.35.1.el9_9 5.14.0-741.38.1.el9_9
+kernel-core 5.14.0-741.35.1.el9_9 5.14.0-741.38.1.el9_9!
+kernel-modules 5.14.0-741.35.1.el9_9 5.14.0-741.38.1.el9_9!
 kmod 28-11.el9
 krb5-libs 1.21.1-10.el9_9.2
 less 590-6.el9
 libacl 2.4.0-2.el9
 libcap 2.48-10.el9_7.1
-libcurl 7.76.1-43.el9 7.76.1-44.el9_9.1
+libcurl 7.76.1-43.el9 7.76.1-44.el9_9.1!
 libgcc 11.5.0-17.el9_9
 libgcrypt 1.10.0-13.el9_8
 libselinux 3.6-4.el9
 libssh 0.10.4-19.el9_8
 libstdc++ 11.5.0-17.el9_9
-libxml2 2.9.13-18.el9_9.1 2.9.13-18.el9_9.2
+libxml2 2.9.13-18.el9_9.1 2.9.13-18.el9_9.2!
 linux-firmware 20261026-161.5.el9_8 20261111-164.1.el9_9 all
 logrotate 3.18.0-12.el9
 lua-libs 5.4.4-4.el9
@@ -59,11 +57,11 @@ ncurses-libs 6.2-12.20210508.el9
 NetworkManager 1.54.4-3.el9
 nftables 1.0.9-9.el9_8
 openldap 2.6.13-1.el9
-openssh 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1
-openssh-clients 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1
-openssh-server 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1
-openssl 3.5.9-1.el9_9 3.5.10-1.el9_9
-openssl-libs 3.5.9-1.el9_9 3.5.10-1.el9_9
+openssh 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1!
+openssh-clients 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1!
+openssh-server 9.9p1-16.el9_9.rocky.0.1 9.9p1-17.el9_9.rocky.0.1!
+openssl 3.5.9-1.el9_9 3.5.10-1.el9_9!
+openssl-libs 3.5.9-1.el9_9 3.5.10-1.el9_9!
 p11-kit 0.26.4-1.el9_8
 pam 1.5.1-29.el9
 pciutils 3.7.0-8.el9
@@ -71,24 +69,23 @@ pcre2 10.40-7.el9_8
 perl-interpreter 5.32.1-484.el9_8
 policycoreutils 3.6-9.el9
 polkit 0.117-16.el9
-postfix 3.5.25-3.el9_8
 procps-ng 3.3.17-15.el9
 psmisc 23.4-3.el9
-python3 3.9.25-17.el9_9 3.9.25-17.el9_9.1
+python3 3.9.25-17.el9_9 3.9.25-17.el9_9.1!
 python3-dnf 4.14.0-37.el9.rocky.0.1 all
-python3-libs 3.9.25-17.el9_9 3.9.25-17.el9_9.1
+python3-libs 3.9.25-17.el9_9 3.9.25-17.el9_9.1!
 readline 8.1-4.el9
 rocky-release 9.9-1.0.el9 9.9-1.1.el9 all
 rpm 4.16.1.3-43.el9_9 4.16.1.3-45.el9_9
 rpm-libs 4.16.1.3-43.el9_9 4.16.1.3-45.el9_9
-rsync 3.2.7-1.el9_8 3.2.7-4.el9_9
+rsync 3.2.7-1.el9_8 3.2.7-4.el9_9!
 rsyslog 8.2604.0-4.el9_9.1
 sed 4.8-10.el9_8
 selinux-policy 38.1.86-1.el9 all
 selinux-policy-targeted 38.1.86-1.el9 all
 setup 2.13.7-10.el9 all
 shadow-utils 4.9-17.el9 4.9-17.el9_9.1
-sqlite-libs 3.34.1-12.el9_9 3.34.1-13.el9_9
+sqlite-libs 3.34.1-12.el9_9 3.34.1-13.el9_9!
 sudo 1.9.17p2-4.el9_9.3
 systemd 252-79.el9_9.1.rocky.0.1 252-79.el9_9.4.rocky.0.1
 systemd-libs 252-79.el9_9.1.rocky.0.1 252-79.el9_9.4.rocky.0.1
@@ -96,10 +93,18 @@ systemd-udev 252-79.el9_9.1.rocky.0.1 252-79.el9_9.4.rocky.0.1
 tar 1.34-13.el9_8
 tzdata 2026f-1.el9_8 all
 util-linux 2.37.4-28.el9_9.1
-vim-minimal 8.2.2637-43.el9_9 8.2.2637-44.el9_9
+vim-minimal 8.2.2637-43.el9_9 8.2.2637-44.el9_9!
 wget 1.21.1-11.el9_8
 which 2.21-30.el9_6
 xfsprogs 6.4.0-10.el9_9
 xz 5.2.5-8.el9_8.1
 xz-libs 5.2.5-8.el9_8.1
 zlib 1.2.11-40.el9
+[mail]
+cyrus-sasl-lib 2.1.27-22.el9_7
+dovecot 2.3.16-21.el9_9
+postfix 3.5.25-3.el9_8
+[backup]
+rsync-daemon 3.2.7-1.el9_8 3.2.7-4.el9_9! all
+nfs-utils 1:2.5.4-45.el9
+rpcbind 1.2.6-7.el9_8.1

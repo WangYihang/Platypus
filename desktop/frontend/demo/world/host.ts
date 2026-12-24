@@ -1,12 +1,15 @@
 import type { HostOS } from "@/lib/hostSystem";
 
 import type { ProjectData, Role } from "./contract";
-import { runBackup } from "./backup";
+import { runBackup } from "./parts/backup";
 import { changed } from "./changes";
+import { world } from "./current";
+import { midnight, sinceMidnight, stamp } from "./host_clock";
+import type { Distribution } from "./distributions/distribution";
 import { hash, hashOf, hex } from "./random";
 import { BACKUP_AT, BACKUP_TAKES, type Rhythm, drift, rhythm, unrest } from "./rhythm";
 import { KINDS } from "./systems/kinds";
-import { DAY, HOUR, MB, MINUTE, OPENED, ago, now, stamp } from "./time";
+import { DAY, HOUR, MB, MINUTE, OPENED, ago, now } from "./time";
 import type { Disk } from "./tree";
 import { Tree } from "./tree";
 import type { Failure, Visit } from "./visits";
@@ -97,6 +100,8 @@ export interface System {
     name: string;
     kernel: string;
     arch: string;
+    /** Of Linux. */
+    distribution?: Distribution;
 }
 
 /** A line of the journal as text, as journalctl and /var/log/syslog have it. */
@@ -127,6 +132,10 @@ export interface Facts {
     mds?: { accepted?: string };
     /** Windows: an old device still needs SMBv1. */
     smb1?: boolean;
+    /** Windows: this account is signed in as it starts, with a password that anybody there can read. */
+    autologon?: string;
+    /** Windows: the update that waits elsewhere is installed. */
+    patched?: boolean;
     /** Somebody went through its settings by hand. */
     hardened?: boolean;
     updatesByHand?: boolean;
@@ -139,7 +148,7 @@ export interface Facts {
 /** What the systems write when a service starts, runs and stops. */
 const SAID: Record<HostOS, (s: Service) => [starting: string, started: string, stopped: string]> = {
     linux: ({ name, description }) => [`Starting ${name} - ${description}...`, `Started ${name} - ${description}.`, `Stopped ${name} - ${description}.`],
-    windows: ({ description }) => ["", `The ${description} service entered the running state.`, `The ${description} service entered the stopped state.`],
+    windows: ({ description }) => ["", world.windows.running(description), world.windows.stopped(description)],
     darwin: ({ name }) => ["", `Successfully spawned ${name.split(".").pop()} because launch job demand`, `service inactive: ${name}`],
 };
 const SAYS: Record<HostOS, (s: Service) => string> = { linux: (s) => s.name, windows: () => "Service Control Manager", darwin: () => "launchd" };
@@ -174,7 +183,7 @@ export class Host {
         readonly role: Role,
         readonly project: ProjectData,
     ) {
-        this.rhythm = rhythm(seed, role.office ? "office" : "shop", facts.place.timezone);
+        this.rhythm = rhythm(seed, role.hours ?? "shop", facts.place.timezone);
         this.files = new Tree(disks, facts.installedAt);
         this.tags = [
             { key: "env", value: facts.env },
@@ -207,13 +216,18 @@ export class Host {
         return this.os === "linux";
     }
 
+    /** Those with dnf and rpm: they also differ in a few names. */
+    get rpm() {
+        return !!this.facts.system.distribution?.rpm;
+    }
+
     get kind() {
         return KINDS[this.os];
     }
 
     /** The name of the service for ssh is not the same everywhere. */
     get sshd() {
-        return this.facts.system.family === "rhel" ? "sshd.service" : "ssh.service";
+        return this.rpm ? "sshd.service" : "ssh.service";
     }
 
     /** What an account typed, the oldest first: through Platypus everybody is who the agent runs as. */
@@ -253,7 +267,7 @@ export class Host {
 
     /** Where the journal is also a file; what sshd says is in one of its own. */
     get syslog() {
-        return this.facts.system.family === "rhel" ? "/var/log/messages" : "/var/log/syslog";
+        return this.rpm ? "/var/log/messages" : "/var/log/syslog";
     }
 
     add(service: Omit<Service, "state" | "since" | "pid"> & Partial<Service>) {
@@ -340,7 +354,7 @@ export class Host {
             busy > 0 && jobs.push({ pid: this.pidAt(began), ppid: 1, name: programName(command), command, user, cpu: busy, busy, memory, started: began });
         start(Math.floor(at / HOUR) * HOUR + 17 * MINUTE + 1, 5 * this.facts.cores * this.rhythm.hourly(at), "run-parts --report /etc/cron.hourly", "root", 3 * MB);
         const { command = "", user = "" } = this.role.nightly ?? {};
-        start(Math.floor(at / DAY) * DAY + BACKUP_AT, 55 * this.backingUp(at), command, user, 38 * MB);
+        start(midnight(at) + BACKUP_AT, 55 * this.backingUp(at), command, user, 38 * MB);
         return jobs;
     }
 
@@ -377,7 +391,7 @@ export class Host {
 
     /** From 0 to 1, how hard the nightly backup is at work. The one that failed ended at once. */
     backingUp(at = now()): number {
-        const since = (at % DAY) - BACKUP_AT;
+        const since = sinceMidnight(at) - BACKUP_AT;
         if (!this.role.nightly || since < 0 || since > BACKUP_TAKES) return 0;
         return this.role.nightly.failed && OPENED - at < DAY ? 0 : 0.75 + 0.25 * hash(this.seed, 8, Math.floor(at / 60));
     }

@@ -3,16 +3,24 @@
 import { clock } from "../clock";
 import type { Talk } from "../contract";
 import { world } from "../current";
-import type { Host, Service } from "../host";
+import type { Host, Service, System } from "../host";
 import { hash } from "../random";
 import { plant, withMeta } from "../spec";
 import { DAY, GB, HOUR, KB, MB, OPENED } from "../time";
 import { KINDS } from "./kinds";
 
+const server = (build: string): System => ({ os: "windows", platform: "Microsoft Windows Server 2022 Standard", family: "Server", version: `10.0.${build} Build ${build}`, name: "Windows Server 2022 Standard", kernel: `10.0.${build} Build ${build}`, arch: "amd64" });
+export const WINDOWS = server("20348.5873");
+/** With the update of this month: Facts.patched. */
+export const WINDOWS_PATCHED = server("20348.6004");
+
 type Row = [name: string, display: string, starts: Service["starts"], command?: string, megabytes?: number, user?: string];
 
 /** The setting of the file sharing, as Set-SmbServerConfiguration has it. */
 export const SMB1 = "EnableSMB1Protocol";
+
+/** Of the automatic logon, below Winlogon in the registry. */
+export const PASSWORD = "DefaultPassword";
 
 const SVCHOST = "C:\\Windows\\System32\\svchost.exe -k ";
 const [LOCAL, NETWORK] = ["LOCAL SERVICE", "NETWORK SERVICE"];
@@ -54,29 +62,29 @@ export function services(h: Host) {
         h.add({ name, description, starts, ...(command ? { program: { command, user, cpu: CPU[name] ?? 0.05, memory: megabytes * MB, threads: 4 + (name.length % 9) } } : { state: "inactive" as const }), ports: PORTS[name]?.map((port) => ({ port })) });
     }
     h.settings.set(SMB1, h.facts.smb1 ? "True" : "False");
+    if (h.facts.autologon) for (const [name, value] of [["AutoAdminLogon", "1"], ["DefaultUserName", h.facts.autologon], [PASSWORD, "not-a-real-password"]] as const) h.settings.set(name, value);
     h.add({ name: KINDS.windows.agent, description: "Platypus agent", starts: "automatic", program: { command: '"C:\\Program Files\\Platypus\\platypus-agent.exe" run', user: "SYSTEM", cpu: 0.3, memory: 41 * MB, threads: 13 } });
     events(h);
 }
 
-const DCOM = "The application-specific permission settings do not grant Local Activation permission for the COM Server application with CLSID {2593F8B9-4EAF-457C-B68A-50F6B8EA6B54} and APPID {15C20B67-12E7-4BB6-92BB-7AFF07997402} to the user NT AUTHORITY\\SYSTEM SID (S-1-5-18) from address LocalHost (Using LRPC) running in the application container Unavailable SID (Unavailable). This security permission can be modified using the Component Services administrative tool.";
-const update = (state: string, title: string) => `Installation ${state}: Windows ${state === "Started" ? "has started installing" : "successfully installed"} the following update: ${title}`;
-const DEFINITIONS = "Security Intelligence Update for Microsoft Defender Antivirus - KB2267602 (Current Channel (Broad))";
+const UPDATER = "Microsoft-Windows-WindowsUpdateClient";
 
 /** What the system writes into its event log while it runs. */
 export const TALKS: Talk[] = [
-    { by: "EventLog", source: "EventLog", every: DAY, after: 11 * HOUR, steady: true, say: ({ at, host }) => `The system uptime is ${at - host.facts.bootedAt} seconds.` },
-    { by: "DcomLaunch", source: "Microsoft-Windows-DistributedCOM", every: 7 * HOUR, steady: true, priority: 4, say: () => DCOM },
-    { by: "W32Time", source: "Microsoft-Windows-Time-Service", every: 17 * HOUR, steady: true, say: ({ host }) => `The time service is now synchronizing the system time with the time source ${host.project.network.dns} (ntp.m|0x9|0.0.0.0:123->${host.project.network.dns}:123).` },
-    { by: "UsoSvc", source: "Microsoft-Windows-WindowsUpdateClient", every: 13 * HOUR, steady: true, say: () => update("Successful", DEFINITIONS) },
-    { by: "Schedule", source: "Service Control Manager", every: 3 * HOUR, steady: true, say: ({ pick }) => `The start type of the Background Intelligent Transfer Service service was changed from ${pick(1) < 0.5 ? "auto start to demand start" : "demand start to auto start"}.` },
+    { by: "EventLog", source: "EventLog", every: DAY, after: 11 * HOUR, steady: true, say: ({ at, host }) => world.windows.uptime(at - host.facts.bootedAt) },
+    { by: "DcomLaunch", source: "Microsoft-Windows-DistributedCOM", every: 7 * HOUR, steady: true, priority: 4, say: () => world.windows.dcom },
+    { by: "W32Time", source: "Microsoft-Windows-Time-Service", every: 17 * HOUR, steady: true, say: ({ host }) => world.windows.synchronized(`${host.project.network.dns} (ntp.m|0x9|0.0.0.0:123->${host.project.network.dns}:123)`) },
+    { by: "UsoSvc", source: UPDATER, every: 13 * HOUR, steady: true, say: () => world.windows.installed(world.windows.definitions) },
+    { by: "Schedule", source: "Service Control Manager", every: 3 * HOUR, steady: true, say: ({ pick }) => world.windows.startType("Background Intelligent Transfer Service", pick(1) < 0.5) },
 ];
 
 /** The log reaches back to the last start. */
 function events(h: Host) {
     const boot = h.facts.bootedAt;
-    h.log("Microsoft-Windows-Kernel-General", `The operating system started at system time ${new Date(boot * 1000).toISOString().replace("Z", "0000000Z").replace(/\.\d+Z$/, ".500000000Z")}.`, 6, boot);
-    h.log("Microsoft-Windows-Kernel-Boot", "The boot type was 0x0.", 6, boot);
-    h.log("EventLog", "The Event log service was started.", 6, boot + 9);
+    if (h.facts.patched) h.log(UPDATER, world.windows.installed(world.windows.pending), 6, boot - 1311);
+    h.log("Microsoft-Windows-Kernel-General", world.windows.started(new Date(boot * 1000).toISOString().replace(/\.\d+Z$/, ".500000000Z")), 6, boot);
+    h.log("Microsoft-Windows-Kernel-Boot", world.windows.bootType, 6, boot);
+    h.log("EventLog", world.windows.logStarted, 6, boot + 9);
 }
 
 const dll = (h: Host, name: string, megabytes: number) => megabytes * MB * (0.98 + 0.04 * hash(h.seed, name.length));
@@ -113,18 +121,18 @@ export interface ScheduledTask {
     disabled?: boolean;
 }
 
-const WINDOWS = "\\Microsoft\\Windows\\";
+const FOLDER = "\\Microsoft\\Windows\\";
 const TASKS: ScheduledTask[] = [
-    { name: "ScheduledDefrag", path: `${WINDOWS}Defrag\\`, trigger: "", execute: "%windir%\\system32\\defrag.exe", arguments: "-c -h -k -g -$" },
-    { name: "Scheduled Start", path: `${WINDOWS}WindowsUpdate\\`, at: "09:41:12", trigger: "MSFT_TaskTimeTrigger", execute: "C:\\Windows\\system32\\sc.exe", arguments: "start wuauserv" },
-    { name: "Schedule Scan", path: `${WINDOWS}UpdateOrchestrator\\`, at: "03:12:00", trigger: "MSFT_TaskTimeTrigger", execute: "%systemroot%\\system32\\usoclient.exe", arguments: "StartScan" },
-    { name: "Windows Defender Scheduled Scan", path: `${WINDOWS}Windows Defender\\`, at: "02:07:31", execute: "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MpCmdRun.exe", arguments: "Scan -ScheduleJob -ScanTrigger 55 -IdleScheduledJob" },
-    { name: "Windows Defender Cache Maintenance", path: `${WINDOWS}Windows Defender\\`, trigger: "", execute: "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MpCmdRun.exe", arguments: "-IdleTask -TaskName WdCacheMaintenance" },
-    { name: "SynchronizeTime", path: `${WINDOWS}Time Synchronization\\`, trigger: "MSFT_TaskWeeklyTrigger", execute: "%windir%\\system32\\sc.exe", arguments: "start w32time task_started", user: LOCAL },
-    { name: "StartComponentCleanup", path: `${WINDOWS}Servicing\\`, trigger: "", execute: "<CimInstance>" },
-    { name: "SilentCleanup", path: `${WINDOWS}DiskCleanup\\`, trigger: "", execute: "%windir%\\system32\\cleanmgr.exe", arguments: "/autoclean /d %systemdrive%", user: "Users" },
-    { name: "Consolidator", path: `${WINDOWS}Customer Experience Improvement Program\\`, trigger: "MSFT_TaskTimeTrigger", execute: "%SystemRoot%\\System32\\wsqmcons.exe", disabled: true },
-    { name: "ServerManager", path: `${WINDOWS}Server Manager\\`, trigger: "MSFT_TaskLogonTrigger", execute: "%windir%\\system32\\ServerManagerLauncher.exe", user: "Administrators" },
+    { name: "ScheduledDefrag", path: `${FOLDER}Defrag\\`, trigger: "", execute: "%windir%\\system32\\defrag.exe", arguments: "-c -h -k -g -$" },
+    { name: "Scheduled Start", path: `${FOLDER}WindowsUpdate\\`, at: "09:41:12", trigger: "MSFT_TaskTimeTrigger", execute: "C:\\Windows\\system32\\sc.exe", arguments: "start wuauserv" },
+    { name: "Schedule Scan", path: `${FOLDER}UpdateOrchestrator\\`, at: "03:12:00", trigger: "MSFT_TaskTimeTrigger", execute: "%systemroot%\\system32\\usoclient.exe", arguments: "StartScan" },
+    { name: "Windows Defender Scheduled Scan", path: `${FOLDER}Windows Defender\\`, at: "02:07:31", execute: "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MpCmdRun.exe", arguments: "Scan -ScheduleJob -ScanTrigger 55 -IdleScheduledJob" },
+    { name: "Windows Defender Cache Maintenance", path: `${FOLDER}Windows Defender\\`, trigger: "", execute: "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\MpCmdRun.exe", arguments: "-IdleTask -TaskName WdCacheMaintenance" },
+    { name: "SynchronizeTime", path: `${FOLDER}Time Synchronization\\`, trigger: "MSFT_TaskWeeklyTrigger", execute: "%windir%\\system32\\sc.exe", arguments: "start w32time task_started", user: LOCAL },
+    { name: "StartComponentCleanup", path: `${FOLDER}Servicing\\`, trigger: "", execute: "<CimInstance>" },
+    { name: "SilentCleanup", path: `${FOLDER}DiskCleanup\\`, trigger: "", execute: "%windir%\\system32\\cleanmgr.exe", arguments: "/autoclean /d %systemdrive%", user: "Users" },
+    { name: "Consolidator", path: `${FOLDER}Customer Experience Improvement Program\\`, trigger: "MSFT_TaskTimeTrigger", execute: "%SystemRoot%\\System32\\wsqmcons.exe", disabled: true },
+    { name: "ServerManager", path: `${FOLDER}Server Manager\\`, trigger: "MSFT_TaskLogonTrigger", execute: "%windir%\\system32\\ServerManagerLauncher.exe", user: "Administrators" },
 ];
 /** Its tasks, those of the role first, with the last and the next run. */
 export function tasksOf(h: Host) {
@@ -135,10 +143,11 @@ export function tasksOf(h: Host) {
     });
 }
 
-/** From the updates that Windows found by itself. */
-export const PENDING = { title: "2026-12 Cumulative Update for Microsoft server operating system version 21H2 for x64-based Systems (KB5133464)", kb: "KB5133464" };
+/** The update of this month: it waits, or it is installed. */
+export const pendingOn = (h: Host) => (h.facts.patched ? undefined : { title: world.windows.pending, kb: MONTHLY });
+const MONTHLY = "KB5133464";
 /** The last ones that were installed. */
-export const HOTFIXES = [["KB5136487", "Security Update"], ["KB5134643", "Security Update"], ["KB5008882", "Update"]] as const;
+export const hotfixes = (h: Host): [string, string][] => [...(h.facts.patched ? [[MONTHLY, "Security Update"] as [string, string]] : []), ["KB5136487", "Security Update"], ["KB5134643", "Security Update"], ["KB5008882", "Update"]];
 
 /** What the list of programs has on each of them: the name, the version and where that is from. */
 export const PACKAGES: [name: string, version: string, from: string, next?: string][] = [

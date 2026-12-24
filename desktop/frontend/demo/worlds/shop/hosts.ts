@@ -1,20 +1,16 @@
 import type { HostRow } from "../../world/contract";
-import type { Place, System } from "../../world/host";
+import { DEBIAN, DEBIAN_ARM, RASPBERRY } from "../../world/distributions/debian";
+import { ROCKY } from "../../world/distributions/rocky";
+import { UBUNTU } from "../../world/distributions/ubuntu";
+import type { Place } from "../../world/host";
+import { MACOS } from "../../world/systems/darwin";
+import { WINDOWS } from "../../world/systems/windows";
 import { CI_LOST, DEPLOYED, DEPLOYED_API, DISK_FAILED, NEW_VERSION, OLD_VERSION, PASSWORDS_ALLOWED, RESTARTED_WEB_02 } from "./events";
 
 const FRANKFURT: Place = { city: "Frankfurt am Main", province: "Hesse", country: "Germany", code: "DE", lat: 50.11, lon: 8.68, timezone: "Europe/Berlin" };
 const AMSTERDAM: Place = { city: "Amsterdam", province: "North Holland", country: "Netherlands", code: "NL", lat: 52.37, lon: 4.9, timezone: "Europe/Amsterdam" };
 const SINGAPORE: Place = { city: "Singapore", province: "Singapore", country: "Singapore", code: "SG", lat: 1.35, lon: 103.82, timezone: "Asia/Singapore" };
 const SAO_PAULO: Place = { city: "São Paulo", province: "São Paulo", country: "Brazil", code: "BR", lat: -23.55, lon: -46.63, timezone: "America/Sao_Paulo" };
-
-// The versions belong together: each kernel is one that its distribution had for this release.
-const UBUNTU: System = { os: "linux", platform: "ubuntu", family: "debian", version: "24.04", name: "Ubuntu 24.04.4 LTS", kernel: "6.8.0-155-generic", arch: "amd64" };
-const DEBIAN: System = { os: "linux", platform: "debian", family: "debian", version: "12.15", name: "Debian GNU/Linux 12 (bookworm)", kernel: "6.1.0-58-amd64", arch: "amd64" };
-const DEBIAN_ARM: System = { ...DEBIAN, kernel: "6.1.0-58-arm64", arch: "arm64" };
-const RASPBERRY: System = { ...DEBIAN_ARM, kernel: "6.12.25+rpt-rpi-v8" };
-const ROCKY: System = { os: "linux", platform: "rocky", family: "rhel", version: "9.9", name: "Rocky Linux 9.9 (Blue Onyx)", kernel: "5.14.0-741.35.1.el9_9.x86_64", arch: "amd64" };
-const WINDOWS: System = { os: "windows", platform: "Microsoft Windows Server 2022 Standard", family: "Server", version: "10.0.20348.5873 Build 20348.5873", name: "Windows Server 2022 Standard", kernel: "10.0.20348.5873 Build 20348.5873", arch: "amd64" };
-const MACOS: System = { os: "darwin", platform: "darwin", family: "Standalone Workstation", version: "26.7.3", name: "macOS 26.7.3", kernel: "25.6.0", arch: "arm64" };
 
 export const HOSTS: HostRow[] = [
     { name: "web-01", role: "web", env: "prod", hardened: true, system: UBUNTU, place: FRANKFURT, ip: "192.0.2.11", cores: 4, memoryGB: 8, latency: 11, installed: [402, "10:21:09"], booted: [38, "05:12:44"], rootGB: 60, deployed: { at: DEPLOYED, containers: ["shop"], from: OLD_VERSION, to: NEW_VERSION } },
