@@ -37,7 +37,7 @@ const now = Date.now();
 const MIN = 60_000;
 const b64 = (s: string) => Buffer.from(s).toString("base64");
 
-const NAMES = ["web-fra-01", "web-fra-02", "web-ams-01", "db-fra-01", "db-fra-02", "cache-fra-01", "edge-sin-03", "mail-ams-01"];
+const NAMES = ["web-fra-01", "web-fra-02", "web-ams-01", "db-fra-01", "files-ams-01", "cache-fra-01", "edge-sin-01", "mail-fra-01"];
 
 function hosts(at: number, ...rows: ({ state: State } & Record<string, unknown>)[]): FakeTaskHost[] {
     return rows.map((r, seq) => ({
@@ -74,7 +74,7 @@ const waiting = (digest: string, path: string) => ({
     plugin: { agent_id: "x", status: "needs_approval", from_version: "1.4.2", scope_change: scopeChange(digest, path) },
 });
 
-const ok = (output: string) => ({ state: "succeeded" as const, exit_code: 0, output });
+const took = (start: number, seconds: number) => ({ started_at_ms: now - 26 * MIN + start * 1000, finished_at_ms: now - 26 * MIN + (start + seconds) * 1000 });
 const LOG = Array.from({ length: 80 }, (_, i) => `${i + 1}: apt: unpacking package ${i + 1} of 80`).join("\n");
 
 function tasks(): FakeTask[] {
@@ -83,13 +83,13 @@ function tasks(): FakeTask[] {
         {
             id: "task-upgrade",
             kind: "agent_upgrade",
-            title: "2.6.0 (stable)",
-            request: { target_version: "2.6.0", channel: "stable" },
+            title: "v2.0.0 (stable)",
+            request: { target_version: "v2.0.0", channel: "stable" },
             created_at_ms: now - 2 * MIN,
             rows: hosts(
                 now - 2 * MIN,
-                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
-                { state: "succeeded", upgrade: { phase: "", resolved_version: "2.6.0" } },
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
+                { state: "succeeded", upgrade: { phase: "", resolved_version: "v2.0.0" } },
                 { state: "running", upgrade: { phase: "PHASE_DOWNLOAD", bytes_done: 48, bytes_total: 100 } },
                 { state: "running", upgrade: { phase: "PHASE_VERIFY" } },
                 { state: "queued" },
@@ -105,15 +105,16 @@ function tasks(): FakeTask[] {
             request: run("apt-get update && apt-get -y upgrade openssl"),
             selector: "tag:env=prod",
             created_at_ms: now - 26 * MIN,
-            finished_at_ms: now - 25 * MIN,
+            finished_at_ms: now - 26 * MIN + 48_300,
             rows: hosts(
                 now - 26 * MIN,
-                ok("Reading package lists..."),
-                ok("Reading package lists..."),
+                { state: "succeeded", exit_code: 0, output: "Processing triggers for libc-bin (2.39-0ubuntu8.6) ...", ...took(0.2, 17.6) },
+                { state: "succeeded", exit_code: 0, output: "openssl is already the newest version (3.0.13-0ubuntu3.7).", ...took(0.2, 6.3) },
                 {
                     state: "failed",
                     code: "exit_nonzero",
                     exit_code: 100,
+                    ...took(0.3, 4.1),
                     output: "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 4711 (unattended-upgr)",
                     result: {
                         stdout: b64(LOG),
@@ -123,10 +124,10 @@ function tasks(): FakeTask[] {
                         stderr_bytes: 97,
                     },
                 },
-                { state: "failed", code: "agent_error", error: "exec: \"sh\": executable file not found in %PATH%" },
+                { state: "failed", code: "agent_error", error: "fork/exec /usr/bin/sh: resource temporarily unavailable", ...took(0.3, 1.2) },
                 { state: "offline" },
                 { state: "offline" },
-                { state: "unknown", code: "no_reply", error: "stream closed before the reply" },
+                { state: "unknown", code: "no_reply", error: "stream closed before the reply", ...took(4.5, 43.8) },
             ),
         },
         {

@@ -842,7 +842,7 @@ tasks:
         vars: { SCRIPT: 'e2e {{.CLI_ARGS}}' }
 
   e2e:screenshots:
-    desc: Retake the images in docs/screenshots and docs/zh/screenshots (nothing else writes them)
+    desc: Retake the images in docs/screenshots and docs/zh/screenshots (all but website-hero.webp)
     summary: |
       Boots the same stack as e2e:run and runs e2e/screenshots/ instead of
       the suite. Look at the images before you commit them. The Chinese ones

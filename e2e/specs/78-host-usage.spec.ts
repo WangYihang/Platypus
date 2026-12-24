@@ -50,7 +50,7 @@ test("the charts have gaps, ranges and a reading under the pointer", async ({ pa
     await expect(page.getByText(/^Less full: \/home 13%/)).toBeVisible();
     await expect(page.getByRole("figure", { name: /^Waiting for: CPU last/ })).toBeVisible();
     const ended = page.getByRole("region", { name: "Ended for lack of memory" });
-    await expect(ended.getByRole("listitem")).toHaveText([/node with 511 MB in container 5fd0a1c3b2e4, at the memory limit/, /postgres with 3\.40 GB/]);
+    await expect(ended.getByRole("listitem")).toHaveText([/node with 5\.90 GB in container 5fd0a1c3b2e4, at the memory limit/, /postgres with 10\.6 GB/]);
 
     await cpu.locator("svg").first().hover();
     await expect(cpu.getByText(/^CPU, at most \d+%/)).toBeVisible();

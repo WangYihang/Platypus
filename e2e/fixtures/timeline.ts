@@ -20,22 +20,24 @@ type Row = { at_us: number; source: string; text: string; user?: string; severit
 
 function rows(hidden: boolean): Row[] {
     const now = seconds();
-    const us = (ago: number) => (now - ago * MIN) * 1e6;
-    const iso = (ago: number) => new Date((now - ago * MIN) * 1000).toISOString();
+    // Within that minute, but not at its start.
+    const at = (ago: number) => now - Math.round(ago * MIN) - ((Math.floor(ago) * 37 + 11) % 59);
+    const us = (ago: number) => at(ago) * 1e6;
+    const iso = (ago: number) => new Date(at(ago) * 1000).toISOString();
     const login = (id: string, ago: number, kind: string, user: string, more: object = {}) => ({
         at_us: us(ago), source: kind.includes("fail") || kind === "invalid_user" ? "failed_logins" : "logins", time: "occurred", clock: "host",
         text: `${user} ${JSON.stringify(more)}`, user,
         login: { id, kind, user, ts_us: us(ago), sources: ["journal"], ...more },
     });
     const failed = Array.from({ length: 6 }, (_, i) =>
-        login(`f${i}`, 131 + i, "login_failed", ["root", "admin", "test"][i % 3]!, { remote_ip: "198.51.100.77", method: "password", success: false, count: i === 0 ? 14 : undefined }),
+        login(`f${i}`, 131 + [0, 0.3, 0.4, 1.2, 1.7, 1.9][i]!, "login_failed", ["root", "admin", "root", "test", "root", "root"][i]!, { remote_ip: "198.51.100.77", method: "password", success: false, count: i === 0 ? 14 : undefined }),
     );
     const command = (id: string, ago: number, text: string, dated = true) => ({
         at_us: us(ago), source: "commands", time: dated ? "occurred" : "seen", clock: dated ? "host" : "server", text, user: "deploy",
-        command: { id, command: text, username: "deploy", shell: dated ? "zsh" : "bash", source_path: "/home/deploy/.zsh_history", entry_index: 1, occurred_at_unix: dated ? now - ago * MIN : 0, first_seen_at_unix: now - ago * MIN },
+        command: { id, command: text, username: "deploy", shell: dated ? "zsh" : "bash", source_path: "/home/deploy/.zsh_history", entry_index: 1, occurred_at_unix: dated ? at(ago) : 0, first_seen_at_unix: at(ago) },
     });
     const session = (id: string, from: number, to?: number) => ({
-        id, project_id: "p", host_id: "host-web", ingress_addr: "hub.example.com:7332", user: "root", remote_addr: "192.0.2.10:41112", version: "2.6.0",
+        id, project_id: "p", host_id: "host-web", ingress_addr: "platypus.example.com:9443", user: "root", remote_addr: "192.0.2.10:41112", version: "v2.0.0",
         connected_at: iso(from), ...(to && { disconnected_at: iso(to) }),
     });
     const connection = (s: ReturnType<typeof session>, online: boolean, ago: number) => ({

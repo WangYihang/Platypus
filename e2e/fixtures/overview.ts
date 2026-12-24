@@ -17,7 +17,7 @@ const oldAgent = (name: string, plugins: string[]) => ({
     agent_id: `agent-${name}`,
     hostname: name,
     online: true,
-    build_version: "2.4.1",
+    build_version: "v2.0.0-rc.3",
     legacy_agent: false,
     outdated: true,
     held_back: true,
@@ -27,7 +27,7 @@ const update = (id: string, version: string, behind: number) => ({
     plugin_id: `com.platypus.${id}`,
     publisher_key_id: "9f2c1ab4",
     publisher_status: "marketplace",
-    installed: [{ version: "1.3.0", hosts: behind }],
+    installed: [{ version: "1.1.0", hosts: behind }],
     latest_version: version,
     hosts_behind: behind,
     online_hosts_behind: behind,
@@ -82,7 +82,7 @@ export function busyProject() {
             scanned_hosts: 18,
         },
         agents: {
-            latest_agent_version: "2.6.0",
+            latest_agent_version: "v2.0.0",
             affected_hosts: 2,
             online_affected_hosts: 2,
             held_back_hosts: 2,
@@ -91,7 +91,7 @@ export function busyProject() {
             held_back_plugins: [],
             hosts: [oldAgent("db-fra-01", ["sys-a", "sys-b"]), oldAgent("db-fra-02", ["sys-b", "sys-c"])],
         },
-        plugins: [update("sys-net-linux", "1.4.0", 6)],
+        plugins: [update("sys-net-linux", "1.1.1", 6)],
         places: {
             places: [
                 place("DE", "Frankfurt", 50.1, 8.7, 8, 7),
@@ -198,7 +198,7 @@ export async function fakeOverview(page: Page, state: OverviewState, options: { 
     await page.route(/\/api\/v1\/info$/, async (route) => {
         // Only the browser knows the name the server has in the images.
         const info = (await (await route.fetch({ url: `${backendURL}/api/v1/info` })).json()) as object;
-        return reply(route, { ...info, public_addr: "hub.example.com:7332" });
+        return reply(route, { ...info, public_addr: "platypus.example.com:9443" });
     });
     return { asked, broken, release };
 }

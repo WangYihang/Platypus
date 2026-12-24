@@ -63,7 +63,7 @@ the host list it can be 2 minutes older. You cannot sort by it. A host that is o
 Agents send once a minute how much CPU, memory, swap, disk and network their host uses, and
 its load (not on Windows).
 
-![Usage of a host over 24 hours: CPU, memory, load and network traffic, with a gap where the agent was off](screenshots/host-usage.webp)
+![Usage of a host over 24 hours: CPU, memory, load and what it waited for, with a gap where the agent was off](screenshots/host-usage.webp)
 
 *Usage* of a host shows it for up to 30 days: the line is the average, the shade the
 maximum. A gap means that nothing was recorded, because the agent was off or offline for more than 10 minutes. The host list has the

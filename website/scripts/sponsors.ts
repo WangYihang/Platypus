@@ -45,8 +45,8 @@ export function levelOn(periods: Period[], day: string) {
     return yearly > 0 ? { level: LEVELS.find((l) => yearly >= l * 100 * 12) ?? 0, yearly } : null;
 }
 
-type Backer = Found & { periods: Period[] };
-/** Everybody who gave money, with the periods of their payments. Without a name: { name: "" }. */
+type Backer = Found & { since: string; periods: Period[] };
+/** Everybody who gave money, with the day of their first payment and the periods that count. Without a name: { name: "" }. */
 export function backers(payments: Payment[]): Backer[] {
     const found = new Map<string, Backer>(), orders = new Set<number>();
     // The newest first: of an order that repeats, only its last payment counts.
@@ -57,9 +57,10 @@ export function backers(payments: Payment[]): Backer[] {
         const backer = found.get(who.slug) ?? {
             key: `opencollective:${who.slug}`, id: `opencollective-${who.slug}`,
             name: known ? name : "", link: known ? cleanLink(who.website) : null, source: known ? imageFrom(who.imageUrl) : null,
-            periods: [],
+            since: "", periods: [],
         };
         found.set(who.slug, backer);
+        backer.since = p.createdAt.slice(0, 10); // the oldest comes last
         if (p.order && p.order.frequency !== "ONETIME") {
             if (orders.has(p.order.legacyId)) continue;
             orders.add(p.order.legacyId);
@@ -67,6 +68,12 @@ export function backers(payments: Payment[]): Backer[] {
         backer.periods.push(periodOf(p));
     }
     return [...found.values()];
+}
+
+/** The years of the first and of the last payment, or null for somebody without payments. */
+export function yearsOf({ since, periods = [] }: Pick<Found, "since" | "periods">): [string, string] | null {
+    const last = periods.map((p) => p.from).sort().at(-1);
+    return since && last ? [since.slice(0, 4), last.slice(0, 4)] : null;
 }
 
 /** The sponsors of a day in the order of the page, each with `level`, which is null when it is over. */

@@ -12,6 +12,7 @@ import { fakeDiskSpace } from "./disk_space";
 import { fakeBackups } from "./backups";
 import { fakeProblems } from "./problems";
 import { fakeVulnerabilities } from "./vulnerabilities";
+import { KILLED, usageBetween } from "./usage";
 import { failedServices, hostServices, serviceLog } from "./services";
 import { fakeMachines } from "./neighbours";
 
@@ -70,9 +71,9 @@ function hosts(): FakeHost[] {
         timezone: "Europe/Berlin",
         cpu_model: "AMD EPYC 9354P",
         current_user: "root",
-        build_version: "2.6.0",
-        build_commit: "4be19d2",
-        build_date: "2026-12-02",
+        build_version: "v2.0.0",
+        build_commit: "61c75f2",
+        build_date: "2026-12-24",
         protocol_version: 7,
         machine_type: "vm",
         product_vendor: "QEMU",
@@ -103,7 +104,7 @@ function hosts(): FakeHost[] {
             public_ipv6: "2001:db8:42::11",
             security_severity_counts: { critical: 0, high: 2, medium: 1, low: 0, info: 4 },
             tags: [{ key: "env", value: "prod" }, { key: "role", value: "web" }, { key: "team", value: "shop" }],
-            usage: { at: now() - 60, cpu: 23.4, memory: 58.2, disk: 88, disk_mount: "/var" },
+            usage: { at: now() - 60, cpu: 36.4, memory: 58.9, disk: 83.9, disk_mount: "/var" },
         },
         {
             ...base,
@@ -171,38 +172,21 @@ const SERVICES = [
     { name: "rsync", cpu: 3.4, memory: 0.2 },
 ];
 
-// usage is a day's rhythm with a busy hour, a file system that fills up,
-// and two hours without the agent.
+// usage is a web server's (usage.ts), with file systems that fill up and
+// what used most in the busy minutes.
 function usage(params: URLSearchParams, host: FakeHost) {
     const [since, until] = ["since", "until"].map((k) => Number(params.get(k)));
     const step = [60, 300, HOUR, 2 * HOUR].find((s) => (until - since) / s < 500)!;
-    const wave = (at: number, seconds: number) => (1 + Math.sin((at / seconds) * 2 * Math.PI)) / 2;
-    const value = (avg: number, peak = 1.4) => ({ avg, max: avg * peak });
     const recorded = host.os === "linux";
-    const points = [];
-    for (let at = Math.ceil(since / step) * step; recorded && at < until; at += step) {
-        const ago = until - at;
-        if (ago > 9 * HOUR && ago < 11 * HOUR) continue;
-        const busy = 0.6 * wave(at, DAY) + 0.4 * wave(at, 5000) * wave(at, 1700);
-        points.push({
-            at,
-            cpu: value(8 + 45 * busy, 1.6),
-            memory: value(52 + 14 * busy, 1.05),
-            swap: value(3 + 2 * wave(at, DAY), 1),
-            load: value(0.4 + 5 * busy),
-            receive: value(4e5 + 6e6 * busy, 1.8),
-            transmit: value(2e5 + 2.5e6 * busy, 2),
-            disks: { "/": 41.2, "/var": Math.max(40, 88 - ago / 40_000), "/boot": 22.4, "/srv/data": 63 + 2 * wave(at, DAY), "/home": 12.6 },
-            cpu_pressure: value(1 + 30 * Math.max(0, busy - 0.5), 2.2),
-            memory_pressure: value(24 * Math.max(0, busy - 0.62), 3),
-            io_pressure: value(2 + 9 * wave(at, 7000), 1.8),
-            services: busy > 0.6 && until - since <= 2 * DAY ? SERVICES : undefined,
-        });
-    }
+    const points = (recorded ? usageBetween(since, until, step) : []).map(({ ago, ...p }) => ({
+        ...p,
+        disks: { "/": 48.9, "/var": 83.9 - ago / 690, "/boot": 33.3, "/srv/shop": 15.6 - ago / 9000, "/home": 12.6 },
+        services: until - since <= 2 * DAY && [p.cpu.max / 90, p.cpu_pressure.max / 20, p.memory_pressure.max / 20].some((v) => v >= 1) ? SERVICES : undefined,
+    }));
     const oom_kills = recorded
         ? [
-              { at: until - 40 * 60, process: "node", pid: 41873, memory_bytes: 511 * 1024 ** 2, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
-              { at: until - 7 * HOUR, process: "postgres", pid: 1182, memory_bytes: 3.4 * 1024 ** 3, service: "postgresql.service", count: 1 },
+              { at: until - KILLED.container * 60, process: "node", pid: 41873, memory_bytes: 5.9 * GB, service: "5fd0a1c3b2e4", container: true, service_limit: true, count: 1 },
+              { at: until - KILLED.database * 60, process: "postgres", pid: 1182, memory_bytes: 10.6 * GB, service: "postgresql.service", count: 1 },
           ].filter((k) => k.at >= since)
         : [];
     return { host_id: host.id, since, until, step_seconds: step, supported: recorded, recording: true, points, oom_kills };
@@ -225,6 +209,62 @@ function moreHosts(n: number): FakeHost[] {
     }));
 }
 
+// The places of the hosts in overview.ts, with the start of their addresses.
+const PLACES: Record<string, [ip: string, code: string, country: string, province: string, city: string, isp: string]> = {
+    fra: ["192.0.2", "DE", "Germany", "Hesse", "Frankfurt am Main", "Hetzner Online"],
+    ams: ["203.0.113", "NL", "Netherlands", "North Holland", "Amsterdam", "Leaseweb"],
+    sin: ["198.51.100", "SG", "Singapore", "Singapore", "Singapore", "DigitalOcean"],
+    sjc: ["198.51.100", "US", "United States", "California", "San Jose", "Linode"],
+    gru: ["203.0.113", "BR", "Brazil", "São Paulo", "São Paulo", "Vultr"],
+};
+const UBUNTU = ["ubuntu", "24.04"], OLDER = ["ubuntu", "22.04"], DEBIAN = ["debian", "12"];
+
+// With the three approved ones of hosts() they are the 18 of overview.ts.
+const PROJECT: [name: string, address: number, ms: number, system: string[], role: string, env: string, away?: number][] = [
+    ["web-fra-02", 12, 11, UBUNTU, "web", "prod"],
+    ["api-fra-01", 21, 13, UBUNTU, "api", "prod"],
+    ["db-fra-01", 31, 12, DEBIAN, "db", "prod"],
+    ["db-fra-02", 32, 14, DEBIAN, "db", "prod"],
+    ["mail-fra-01", 45, 17, DEBIAN, "mail", "prod"],
+    ["metrics-fra-01", 87, 12, UBUNTU, "metrics", "ops"],
+    ["web-ams-01", 18, 21, OLDER, "web", "staging"],
+    ["files-ams-01", 26, 0, DEBIAN, "files", "prod", 26 * HOUR],
+    ["ci-ams-03", 63, 0, UBUNTU, "ci", "dev", 12 * 60],
+    ["edge-sin-01", 14, 168, DEBIAN, "edge", "prod"],
+    ["edge-sin-02", 19, 171, DEBIAN, "edge", "prod"],
+    ["web-sjc-01", 142, 149, UBUNTU, "web", "prod"],
+    ["db-sjc-01", 151, 152, OLDER, "db", "prod"],
+    ["build-mac-01", 173, 157, ["darwin", "15.3"], "ci", "dev"],
+    ["edge-gru-01", 208, 203, DEBIAN, "edge", "prod"],
+];
+
+function projectHosts(): FakeHost[] {
+    const [web] = hosts();
+    return PROJECT.map(([hostname, address, ms, [platform, platform_version], role, env, away]) => {
+        const [net, country_code, country, province, city, isp] = (PLACES[hostname.split("-")[1]!] ?? PLACES.sjc)!;
+        const ip = `${net}.${address}`, mac = platform === "darwin";
+        return {
+            ...web,
+            id: `host-${hostname}`,
+            agent_id: `agent-${hostname}`,
+            hostname,
+            platform,
+            platform_version,
+            ...(mac && { os: "darwin", arch: "arm64", platform_family: "" }),
+            primary_ip: ip,
+            egress_ip: ip,
+            public_ipv4: ip,
+            public_ipv4_info: { ip, version: 4, country, country_code, province, city, isp },
+            public_ipv6: undefined,
+            build_version: hostname.startsWith("db-fra") ? "v2.0.0-rc.3" : "v2.0.0",
+            online: !away,
+            latency_ms: away ? undefined : ms,
+            last_seen_at: iso(away ?? 2),
+            tags: [{ key: "env", value: env }, { key: "role", value: role }],
+        };
+    });
+}
+
 const tagName = (t: FakeTag) => (t.value ? `${t.key}=${t.value}` : t.key);
 
 // What each filter of the host list compares, and each order sorts by.
@@ -232,7 +272,7 @@ const FILTERS: Record<string, (h: FakeHost) => string[]> = {
     status: (h) => [h.approval_status !== "approved" ? h.approval_status : h.online ? "online" : "offline"],
     os: (h) => [String(h.platform)],
     machine_type: (h) => [String(h.machine_type)],
-    agent: (h) => [h.build_version === "2.6.0" ? "current" : "outdated"],
+    agent: (h) => [h.build_version === "v2.0.0" ? "current" : "outdated"],
 };
 const SORTS: Record<string, (h: FakeHost) => string | number> = {
     hostname: (h) => h.hostname,
@@ -269,10 +309,10 @@ const SESSIONS = Array.from({ length: 70 }, (_, i) => ({
     project_id: "p",
     host_id: i % 7 === 3 ? "host-cache" : "host-web",
     host_name: i % 7 === 3 ? "cache-fra-01" : "web-fra-01",
-    ingress_addr: "hub.example.com:7332",
+    ingress_addr: "platypus.example.com:9443",
     user: i % 5 === 2 ? "deploy" : "root",
     remote_addr: `192.0.2.11:${40000 + i}`,
-    version: "2.6.0",
+    version: "v2.0.0",
     connected_at: iso(i * HOUR),
     ...(i === 0 ? {} : { disconnected_at: iso((i - 1) * HOUR) }),
 }));
@@ -331,9 +371,9 @@ const SYSINFO = {
     timezone: "Europe/Berlin",
     default_gateway: "192.0.2.1",
     uptime_seconds: 41 * DAY + 6 * HOUR,
-    build_version: "2.6.0",
-    build_commit: "4be19d2",
-    build_date: "2026-12-02",
+    build_version: "v2.0.0",
+    build_commit: "61c75f2",
+    build_date: "2026-12-24",
     protocol_version: 7,
     chassis_type: "virtual",
     bios_vendor: "SeaBIOS",
@@ -454,7 +494,7 @@ function sshKeys(hidden: boolean, history: boolean) {
 
 function coverage() {
     return {
-        complete_from_unix: now() - 26 * DAY,
+        complete_from_unix: now() - 26 * DAY + 4391,
         complete_to_unix: now() - 2 * HOUR,
         sources: [
             { source: "journal", path: "/var/log/journal", available: true },
@@ -462,7 +502,7 @@ function coverage() {
             { source: "btmp", path: "/var/log/btmp", available: false, reason: "permission_denied" },
         ],
         gaps: [
-            { log: "journal", from_unix: now() - 29 * DAY, to_unix: now() - 26 * DAY, reason: "page limit reached", open: true },
+            { log: "journal", from_unix: now() - 29 * DAY - 9127, to_unix: now() - 26 * DAY + 4391, reason: "page limit reached", open: true },
         ],
     };
 }
@@ -903,15 +943,15 @@ function autostartEntries(params: URLSearchParams, hidden: boolean) {
 function authEvents(params: URLSearchParams, hidden: boolean) {
     const at = (ago: number) => (now() - ago) * 1e6;
     const all = [
-        { id: "e1", kind: "sudo", success: true, user: "ada", target_user: "root", command: "/usr/bin/systemctl restart nginx", ts_us: at(12 * 60), sources: ["journal"] },
-        { id: "e2", kind: "login", success: true, user: "ada", remote_ip: "203.0.113.9", method: "publickey", key_fingerprint: KEY, ts_us: at(14 * 60), sources: ["journal", "wtmp"] },
-        { id: "e3", kind: "invalid_user", success: false, user: hidden ? MASK : "hunter2", user_hidden: hidden, remote_ip: "203.0.113.200", ts_us: at(HOUR), sources: ["journal"] },
-        { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 60), sources: ["journal"] },
-        { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR), seconds: HOUR, end: "logout" } },
-        { id: "e6", kind: "boot", ts_us: at(41 * DAY), sources: ["wtmp"] },
-        { id: "e7", kind: "boot", ts_us: at(60 * DAY), sources: ["wtmp"] },
-        { id: "e8", kind: "shutdown", ts_us: at(60 * DAY + 90), sources: ["wtmp"] },
-        { id: "e9", kind: "boot", ts_us: at(103 * DAY), sources: ["wtmp"] },
+        { id: "e1", kind: "sudo", success: true, user: "ada", target_user: "root", command: "/usr/bin/systemctl restart nginx", ts_us: at(12 * 60 + 8), sources: ["journal"] },
+        { id: "e2", kind: "login", success: true, user: "ada", remote_ip: "203.0.113.9", method: "publickey", key_fingerprint: KEY, ts_us: at(14 * 60 - 19), sources: ["journal", "wtmp"] },
+        { id: "e3", kind: "invalid_user", success: false, user: hidden ? MASK : "hunter2", user_hidden: hidden, remote_ip: "203.0.113.200", ts_us: at(HOUR + 23), sources: ["journal"] },
+        { id: "e4", kind: "login_failed", success: false, user: "root", remote_ip: "203.0.113.200", method: "password", count: 5, ts_us: at(HOUR + 71), sources: ["journal"] },
+        { id: "e5", kind: "login", success: true, user: "deploy", remote_ip: "198.51.100.77", method: "publickey", ts_us: at(5 * HOUR + 247), sources: ["journal", "wtmp"], session: { ended_us: at(4 * HOUR + 101), seconds: HOUR + 146, end: "logout" } },
+        { id: "e6", kind: "boot", ts_us: at(41 * DAY + 6 * HOUR + 412), sources: ["wtmp"] },
+        { id: "e7", kind: "boot", ts_us: at(60 * DAY + 2 * HOUR + 1033), sources: ["wtmp"] },
+        { id: "e8", kind: "shutdown", ts_us: at(60 * DAY + 2 * HOUR + 1121), sources: ["wtmp"] },
+        { id: "e9", kind: "boot", ts_us: at(103 * DAY - 5 * HOUR + 748), sources: ["wtmp"] },
     ];
     const [kind, user, result] = ["kind", "user", "result"].map((k) => params.get(k));
     const events = all.filter(
@@ -937,6 +977,8 @@ export interface FleetOptions {
     empty?: boolean;
     // How many approved hosts there are besides the four.
     more?: number;
+    /** The hosts that the made-up Overview counts, with names and places. */
+    project?: boolean;
     // The project has no hosts.
     noHosts?: boolean;
     // Nobody turned the comparison with known vulnerabilities on.
@@ -945,8 +987,8 @@ export interface FleetOptions {
 
 // fakeFleet answers the host routes of every project on this page.
 export async function fakeFleet(page: Page, options: FleetOptions = {}) {
-    const { role = "admin", noCollectors = false, empty = false, more = 0, noHosts = false, neighbours = true, vulnerabilitiesOff = false } = options;
-    const fleet = noHosts ? [] : [...hosts(), ...moreHosts(more)];
+    const { role = "admin", noCollectors = false, empty = false, more = 0, project = false, noHosts = false, neighbours = true, vulnerabilitiesOff = false } = options;
+    const fleet = noHosts ? [] : [...hosts(), ...(project ? projectHosts() : []), ...moreHosts(more)];
     const calls: string[] = [];
     let filesChecked = false;
     const diskSpace = fakeDiskSpace();
@@ -1021,10 +1063,10 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                         id: `session-${host.id}-${n}`,
                         project_id: "p",
                         host_id: host.id,
-                        ingress_addr: "hub.example.com:7332",
+                        ingress_addr: "platypus.example.com:9443",
                         user: "root",
                         remote_addr: `${String(host.primary_ip)}:4${n}112`,
-                        version: "2.6.0",
+                        version: "v2.0.0",
                         connected_at: iso(n * 5 * HOUR),
                         ...(host.online ? {} : { disconnected_at: host.last_seen_at }),
                     })),

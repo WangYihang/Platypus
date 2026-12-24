@@ -54,7 +54,7 @@ version you need the backup. Read this first:
 ### Not there yet
 
 - **No desktop app to download yet.** Use the web UI, or
-  [build the app](../README.md#build-the-desktop-app) from the source.
+  [build the app](../desktop/README.md#build) from the source.
 - **The Python client** comes to PyPI with v2.1.0. Until then
   [build it from the source](../sdk/python/README.md). Its calls will become fewer
   and shorter by then, so scripts will need changes.
@@ -97,4 +97,6 @@ version 2 as a new program and add each host with **Enroll agent**.
 
 Version 1 gets no more fixes. Its last release,
 [v1.5.1](https://github.com/WangYihang/Platypus/releases/tag/v1.5.1), stays on
-GitHub.
+GitHub. So do the talks about it, at
+[KCon 2019](https://github.com/WangYihang/Presentations/blob/master/2019-08-24%20Introduction%20to%20Platypus%20(KCon)/Introduction%20to%20Platypus%20on%20KCon%202019.pdf) and
+[GCSIS 2021](https://github.com/WangYihang/Presentations/blob/master/2021-04-24%20Introduction%20to%20Platypus%20(GCSIS)/Introduction%20to%20Platypus%20on%20GCSIS%202021.pptx).

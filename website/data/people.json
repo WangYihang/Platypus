@@ -150,6 +150,7 @@
       "id": "opencollective-guest-b542e157",
       "name": "protect",
       "link": null,
+      "since": "2021-07-14",
       "periods": [
         {
           "from": "2024-09-14",
@@ -164,6 +165,7 @@
       "id": "opencollective-guest-cf3babdf",
       "name": "",
       "link": null,
+      "since": "2021-05-03",
       "periods": [
         {
           "from": "2021-05-03",
