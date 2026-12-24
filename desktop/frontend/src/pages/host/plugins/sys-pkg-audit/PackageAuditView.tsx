@@ -55,7 +55,6 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
     const query = useQuery({ queryKey: key, queryFn: () => packageAudit.get(projectID, hostID), enabled: active });
     const summary = usePackageSummary({ projectID, hostID, active: active && !!query.data?.collected });
     const known = summary.data?.items.some((i) => i.updates?.total !== undefined);
-    const manager = summary.data?.items.find((i) => i.updates)?.updates?.manager;
     const updates = useTableState(FILTERS);
     // Searches of their own: ?q= is the updates'.
     const repositories = useTableState(REPO_FILTERS, undefined, "repo");
@@ -105,7 +104,7 @@ export default function PackageAuditView({ projectID, hostID, hostOS, active }: 
                         aside={
                             <span className="flex flex-wrap items-center gap-3">
                                 {t(packages ? "system:packageAudit.updates.aside" : "system:packageAudit.windows.aside")}
-                                {UPDATED_HERE.includes(manager ?? "") && <InstallUpdates projectID={projectID} hostID={hostID} />}
+                                <InstallUpdates {...host} />
                             </span>
                         }
                         none={t(known ? "system:packageAudit.updates.none" : "system:packageAudit.updates.notKnown")}
@@ -168,12 +167,14 @@ const BulkUpdatesDialog = lazyPart(withTexts(() => import("@/pages/fleet/bulk/Bu
 // The package managers that the server can install updates with.
 const UPDATED_HERE = ["apt", "dnf"];
 
-function InstallUpdates({ projectID, hostID }: Pick<HostProps, "projectID" | "hostID">) {
+function InstallUpdates({ projectID, hostID, active }: HostProps) {
     const t = useT();
+    const summary = usePackageSummary({ projectID, hostID, active });
+    const manager = summary.data?.items.find((i) => i.updates)?.updates?.manager ?? "";
     const { can } = useAccess(projectID);
     const { data: host } = useHost(projectID, hostID);
     const [open, setOpen] = useState(false);
-    if (!host || !can("hosts:exec")) return null;
+    if (!host || !can("hosts:exec") || !UPDATED_HERE.includes(manager)) return null;
     return (
         <>
             <Button size="sm" variant="outline" onClick={() => setOpen(true)}>

@@ -56,6 +56,9 @@ export default function ScriptFormPage() {
     return <Form key={id} start={copy ?? EMPTY} />;
 }
 
+const isComplete = ({ name, text, timeout_sec, schedule }: Draft) =>
+    !!name.trim() && !!text.trim() && timeout_sec >= 1 && timeout_sec <= MAX_TIMEOUT_S && scheduleComplete(schedule);
+
 function Form({ script, start }: { script?: Script; start: Draft }) {
     const project = useCurrentProject();
     const client = useQueryClient();
@@ -78,7 +81,7 @@ function Form({ script, start }: { script?: Script; start: Draft }) {
             void navigate(scriptHref(project.slug, saved.id), { replace: true });
         },
     });
-    const complete = !!name.trim() && !!text.trim() && timeout_sec >= 1 && timeout_sec <= MAX_TIMEOUT_S && scheduleComplete(schedule);
+    const complete = isComplete(draft);
     function submit(e: FormEvent) {
         e.preventDefault();
         if (complete && !save.isPending) save.mutate();

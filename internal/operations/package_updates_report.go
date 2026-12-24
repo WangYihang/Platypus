@@ -96,17 +96,21 @@ func parseUpdateReport(out string) updateReport {
 	r.Changes = slices.Concat(r.Changes, dnf.changes(known), changedVersions(was, now))
 	slices.SortStableFunc(r.Changes, func(a, b PackageChange) int { return strings.Compare(a.Name, b.Name) })
 	r.KeptFiles = slices.Compact(slices.Sorted(slices.Values(r.KeptFiles)))
-	for _, c := range r.Changes {
+	r.count()
+	return r
+}
+
+func (p *PackageUpdates) count() {
+	for _, c := range p.Changes {
 		switch {
 		case c.From == "":
-			r.Added++
+			p.Added++
 		case c.To == "":
-			r.Removed++
+			p.Removed++
 		default:
-			r.Updated++
+			p.Updated++
 		}
 	}
-	return r
 }
 
 var aptLine = regexp.MustCompile(`^(Inst|Remv) (\S+)(?: \[([^\]]*)\])?(?: \((\S+))?`)

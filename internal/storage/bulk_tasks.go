@@ -667,10 +667,7 @@ func (r *BulkTasksRepo) SettleLost(ctx context.Context, self string, liveSince, 
 			out[h.TaskID] = false
 		}
 		for id := range out {
-			if err := stopBulkTask(ctx, tx, id, now); err != nil {
-				return err
-			}
-			if out[id], err = finishBulkTask(ctx, tx, id, now); err != nil {
+			if out[id], err = stopOrFinishBulkTask(ctx, tx, id, now); err != nil {
 				return err
 			}
 		}
@@ -680,6 +677,13 @@ func (r *BulkTasksRepo) SettleLost(ctx context.Context, self string, liveSince, 
 		return nil, err
 	}
 	return out, nil
+}
+
+func stopOrFinishBulkTask(ctx context.Context, tx *sql.Tx, id string, now time.Time) (bool, error) {
+	if err := stopBulkTask(ctx, tx, id, now); err != nil {
+		return false, err
+	}
+	return finishBulkTask(ctx, tx, id, now)
 }
 
 // finishBulkTask ends the task when none of its hosts is left to run,

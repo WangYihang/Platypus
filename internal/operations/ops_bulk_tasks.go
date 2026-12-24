@@ -460,24 +460,27 @@ func (s *Service) retryBulkTask(ctx context.Context, c *Call, req *RetryBulkTask
 		return nil, err
 	}
 	c.setMeta("agents", len(agents))
-	var next *BulkTaskView
-	switch {
-	case plugin:
-		next, err = s.retryPluginTask(ctx, c.Caller, t, agents, req.ScopeApproval)
-	case t.Kind == bulkKindPackageCheck, t.Kind == bulkKindPackageInstall:
-		next, err = s.retryPackageTask(ctx, c.Caller, t, agents)
-	case t.Kind == bulkKindAgentUpgrade:
-		next, err = s.retryUpgradeBatch(ctx, c.Caller, t, agents)
-	case t.Kind == bulkKindConnect:
-		next, err = s.retryBulkConnect(ctx, c.Caller, t, agents)
-	default:
-		next, err = s.retryBulkExec(ctx, c.Caller, t, agents)
-	}
+	next, err := s.retryOnAgents(ctx, c.Caller, t, agents, req.ScopeApproval)
 	if err != nil {
 		return nil, err
 	}
 	c.setMeta("task_id", next.ID)
 	return next, nil
+}
+
+func (s *Service) retryOnAgents(ctx context.Context, caller *Caller, t *storage.BulkTask, agents []string, approval ScopeApproval) (*BulkTaskView, error) {
+	switch t.Kind {
+	case bulkKindPluginInstall, bulkKindPluginUpgrade:
+		return s.retryPluginTask(ctx, caller, t, agents, approval)
+	case bulkKindPackageCheck, bulkKindPackageInstall:
+		return s.retryPackageTask(ctx, caller, t, agents)
+	case bulkKindAgentUpgrade:
+		return s.retryUpgradeBatch(ctx, caller, t, agents)
+	case bulkKindConnect:
+		return s.retryBulkConnect(ctx, caller, t, agents)
+	default:
+		return s.retryBulkExec(ctx, caller, t, agents)
+	}
 }
 
 // bulkAgents lists the agents of f's hosts of t that are still in its

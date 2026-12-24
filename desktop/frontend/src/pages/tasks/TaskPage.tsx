@@ -197,15 +197,32 @@ function Actions({ project, task, onRetried }: { project: Project; task: BulkTas
 }
 
 function Notices({ task }: { task: BulkTask }) {
-    const unknown = task.counts.unknown ?? 0;
     const waiting = outcomeCount(task, "needs_approval");
-    const stopped = task.codes?.stopped ?? 0;
     const noRetry = retryChoices(task).length > 0 && noRetryReason(task);
     return (
         <>
             {task.cancelled_at_ms && task.state === "running" && (
                 <Alert>{t("tasks:cancel.stillRunning", { count: task.counts.running ?? 0 })}</Alert>
             )}
+            <Warnings task={task} />
+            {task.kind === "package_check" && task.state === "finished" && checkIsOld(task) && (
+                <Alert>{t("tasks:updates.install.old")}</Alert>
+            )}
+            {waiting > 0 && task.state === "running" && (
+                <Alert>
+                    {t("tasks:approval.later", { count: waiting })}
+                </Alert>
+            )}
+            {noRetry && <Alert>{noRetry}</Alert>}
+        </>
+    );
+}
+
+function Warnings({ task }: { task: BulkTask }) {
+    const unknown = task.counts.unknown ?? 0;
+    const stopped = task.codes?.stopped ?? 0;
+    return (
+        <>
             {unknown > 0 && (
                 <Alert tone="warning" title={t("tasks:unknown.title", { count: unknown })}>
                     {[t("tasks:unknown.lostTouch"), unknownMeaning(task.kind), !isPackageKind(task.kind) && t("tasks:unknown.check")].filter(Boolean).join(t("common:space"))}
@@ -216,15 +233,6 @@ function Notices({ task }: { task: BulkTask }) {
                     {t("tasks:stopped.why")}
                 </Alert>
             )}
-            {task.kind === "package_check" && task.state === "finished" && checkIsOld(task) && (
-                <Alert>{t("tasks:updates.install.old")}</Alert>
-            )}
-            {waiting > 0 && task.state === "running" && (
-                <Alert>
-                    {t("tasks:approval.later", { count: waiting })}
-                </Alert>
-            )}
-            {noRetry && <Alert>{noRetry}</Alert>}
         </>
     );
 }

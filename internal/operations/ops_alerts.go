@@ -243,12 +243,9 @@ func (f *AlertRuleFields) apply(k *alerts.Kind, r *storage.AlertRule) error {
 		r.Params = p.JSON()
 	}
 	if f.Scope != nil {
-		scope, err := checkAlertScope(*f.Scope)
+		scope, err := checkRuleScope(k, *f.Scope)
 		if err != nil {
 			return err
-		}
-		if k.NoHost && scope != (storage.AlertScope{}) {
-			return Errorf(apierror.CodeInvalidArgument, "a rule of this kind is about no hosts and has no scope")
 		}
 		r.Scope = scope
 	}
@@ -276,6 +273,14 @@ func checkAlertSeverity(k *alerts.Kind, severity string) error {
 		return Errorf(apierror.CodeInvalidArgument, "severity %q is not one of %s", severity, strings.Join(alerts.Severities, ", "))
 	}
 	return nil
+}
+
+func checkRuleScope(k *alerts.Kind, scope storage.AlertScope) (storage.AlertScope, error) {
+	scope, err := checkAlertScope(scope)
+	if err == nil && k.NoHost && scope != (storage.AlertScope{}) {
+		err = Errorf(apierror.CodeInvalidArgument, "a rule of this kind is about no hosts and has no scope")
+	}
+	return scope, err
 }
 
 // checkAlertScope returns the scope with its tags as ParseTagFilters

@@ -84,6 +84,10 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 		return nil, err
 	}
 	out.HostsChecked = out.HostsInScope
+	return out, previewKind(ctx, db, r, now, usageEvery, out)
+}
+
+func previewKind(ctx context.Context, db *storage.DB, r rule, now time.Time, usageEvery time.Duration, out *Preview) (err error) {
 	switch r.Kind {
 	case storage.AlertSSHKeyAdded:
 		out.Found, out.Hosts, err = db.Alerts().CountScopeKeys(ctx, r.ProjectID, r.Scope)
@@ -114,7 +118,7 @@ func PreviewRule(ctx context.Context, db *storage.DB, stored storage.AlertRule, 
 	default:
 		err = previewLogins(ctx, db, r, now, out)
 	}
-	return out, err
+	return err
 }
 
 // severities are those that a rule with a MinSeverity wants.
