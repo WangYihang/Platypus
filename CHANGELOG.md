@@ -805,6 +805,8 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (hosts) A new Linux host shows its machine ID as soon as its system plugins
+  are installed, not only after its agent connected a second time (#621).
 - (agents) The install command for Linux, macOS and BSD works when `TMPDIR`
   contains spaces, backslashes or line breaks. The download failed, or the
   script said that the checksum of the agent was wrong.
