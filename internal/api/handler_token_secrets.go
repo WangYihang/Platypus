@@ -53,7 +53,7 @@ type newSecretRequest struct {
 // @Failure     400 {object} errorJSON "old_secret_seconds is not 0 to 604800, or expires_in_days not 1 to 365"
 // @Failure     403 {object} deniedJSON "not a session"
 // @Failure     404 {object} errorJSON "no such token of the caller"
-// @Failure     409 {object} errorJSON "the token is revoked or expired"
+// @Failure     409 {object} errorJSON "the token is revoked or expired, or an older one (scopes_enforced is false) was to get a new end"
 // @Security    BearerAuth
 // @Router      /api/v1/account/pat/{tid}/secret [post]
 func (h *AccountPATHandler) NewSecret(c *gin.Context) {

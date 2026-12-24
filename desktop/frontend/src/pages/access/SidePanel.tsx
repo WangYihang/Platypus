@@ -29,6 +29,9 @@ interface Props extends SaveProps {
     extra?: (doc: AccessDocument) => ReactNode;
 }
 
+/** Whether saving an older token makes its permissions count, also without a change. */
+const makesScopesBind = (check: CheckedText) => check.answer?.warnings.some((w) => w.code === "scopes_bind") ?? false;
+
 // SidePanel says what the document does, or changes, and what is wrong with
 // it; then it can be saved.
 export default function SidePanel(props: Props) {
@@ -37,7 +40,7 @@ export default function SidePanel(props: Props) {
     const problems = check.current ? check.answer?.problems : undefined;
     const changed = text !== start;
     // Without a doc there is no summary, and nobody saves what they were not told.
-    const ready = doc !== null && problems?.length === 0 && (!target || changed);
+    const ready = doc !== null && problems?.length === 0 && (!target || changed || makesScopesBind(check));
     return (
         <aside className="grid min-w-0 gap-4 lg:sticky lg:top-0">
             {/* While the server reads the text, this is about the one before. */}

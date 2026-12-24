@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { type AccountPAT, endOldSecret, type IssueAccountPATResponse, newSecret } from "@/lib/api";
+import { asDay } from "@/pages/access/Summary";
 
 import EndChoice, { USUAL_DAYS } from "./EndChoice";
 import { endsSoon } from "./endsSoon";
@@ -26,11 +27,13 @@ interface Props {
     old: AccountPAT["old_secret"];
     /** The end of the token. */
     end: string;
+    /** An older token can do more than its permissions say, and keeps its end. */
+    older: boolean;
     onIssued: (issued: IssueAccountPATResponse) => void;
 }
 
 // SecretCard gives a token a new secret, and ends the old one.
-export default function SecretCard({ id, old: first, end, onIssued }: Props) {
+export default function SecretCard({ id, old: first, end, older, onIssued }: Props) {
     const t = useT();
     const queryClient = useQueryClient();
     const [old, setOld] = useState(first);
@@ -43,7 +46,7 @@ export default function SecretCard({ id, old: first, end, onIssued }: Props) {
         void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
     };
     const askNew = () => {
-        setDays(endsSoon(end) ? USUAL_DAYS : null);
+        setDays(endsSoon(end) && !older ? USUAL_DAYS : null);
         setAsking("new");
     };
     return (
@@ -98,7 +101,11 @@ export default function SecretCard({ id, old: first, end, onIssued }: Props) {
                         </RadioLine>
                     ))}
                 </RadioGroup.Root>
-                <EndChoice end={end} days={days} onChange={setDays} />
+                {older ? (
+                    <p className="text-sm">{t("account:tokens.secret.olderEnd", { date: asDay(new Date(end)) })}</p>
+                ) : (
+                    <EndChoice end={end} days={days} onChange={setDays} />
+                )}
             </ConfirmDialog>
             <ConfirmDialog
                 open={asking === "end"}

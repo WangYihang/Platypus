@@ -119,11 +119,11 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
                 notice={
                     endsSoon(end) && (
                         <Alert tone="warning">
-                            <Trans k="account:tokens.edit.soon" parts={{ time: <RelativeTime value={end} /> }} />
+                            <Trans k={value.scopes_enforced ? "account:tokens.edit.soon" : "account:tokens.edit.soonOlder"} parts={{ time: <RelativeTime value={end} /> }} />
                         </Alert>
                     )
                 }
-                extra={() => <SecretCard id={id} old={value.old_secret} end={end} onIssued={renewed} />}
+                extra={() => <SecretCard id={id} old={value.old_secret} end={end} older={!value.scopes_enforced} onIssued={renewed} />}
                 before={(doc, change) =>
                     value.scopes_enforced &&
                     value.permission_use && (

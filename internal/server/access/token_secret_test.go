@@ -154,6 +154,22 @@ func TestNewSecretKeepsTheLimits(t *testing.T) {
 	if p, err := s.db.AuthTokens().GetPAT(t.Context(), id); err != nil || p.ScopesEnforced {
 		t.Errorf("%+v, %v", p, err)
 	}
+	// It can do more than its scopes say, so it gets no new end until they bind.
+	newEnd := func() int {
+		return s.do(http.MethodPost, "/api/v1/account/pat/"+id+"/secret", s.owner, `{"expires_in_days":30}`).Code
+	}
+	if code := newEnd(); code != http.StatusConflict {
+		t.Errorf("new end of an older token: %d", code)
+	}
+	if p, err := s.db.AuthTokens().GetPAT(t.Context(), id); err != nil || time.Until(p.ExpiresAt) > time.Hour {
+		t.Errorf("%+v, %v", p, err)
+	}
+	if w := s.do(http.MethodPut, "/api/v1/account/pat/"+id, s.owner, `{"version":1,"kind":"token","name":"older","projects":"all","permissions":["hosts:read"]}`); w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if code := newEnd(); code != http.StatusOK {
+		t.Errorf("new end after saving: %d", code)
+	}
 }
 
 func TestNewSecretRefused(t *testing.T) {

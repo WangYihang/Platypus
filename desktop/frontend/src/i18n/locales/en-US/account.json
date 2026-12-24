@@ -57,7 +57,8 @@
             "one": "Edit {{name}}",
             "saved": "Token changed",
             "over": "This token is revoked or expired, so it cannot be changed.",
-            "soon": "This token ends <time/>. With a new secret you can also give it a later end."
+            "soon": "This token ends <time/>. With a new secret you can also give it a later end.",
+            "soonOlder": "This token ends <time/>. Save its permissions once, then you can give it a later end with a new secret."
         },
         "projects": "Projects",
         "everyProject": "All",
@@ -129,7 +130,8 @@
             "ended": "The old secret has ended",
             "tokenEnds": "When the token ends",
             "keepEnd": "As now: {{date}}",
-            "changeEnd": "Another end"
+            "changeEnd": "Another end",
+            "olderEnd": "The token ends on {{date}} as before. It is an older token that can do more than its permissions say. Save them once, then you can choose another end here."
         }
     },
     "agents": {

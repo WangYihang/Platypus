@@ -390,7 +390,7 @@ describe("changing a token", () => {
 
     it("says that it ends soon, and offers a later end with a new secret", async () => {
         const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
-        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document }, etag: '"1"' });
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document, scopes_enforced: true }, etag: '"1"' });
         const later = new Date(Date.now() + 30 * 86_400_000).toISOString();
         api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: later });
         const user = open("/account/tokens/pat_a");
@@ -409,6 +409,28 @@ describe("changing a token", () => {
         // The next time, the new end is kept.
         await user.click(screen.getByRole("button", { name: "New secret" }));
         expect(screen.getByRole("radio", { name: /As now/ })).toBeChecked();
+    });
+
+    it("keeps the end of an older token, and says why", async () => {
+        const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document, scopes_enforced: false }, etag: '"1"' });
+        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: soon });
+        const user = open("/account/tokens/pat_a");
+        expect(await screen.findByText(/Save its permissions once/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "New secret" }));
+        expect(screen.getByText(/It is an older token that can do more/)).toBeInTheDocument();
+        expect(screen.queryByRole("radio", { name: "Another end" })).toBeNull();
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" }));
+        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 86400, null);
+    });
+
+    it("saves an older token without a change, so that its permissions count", async () => {
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document, scopes_enforced: false }, etag: '"1"' });
+        api.checkAccess.mockResolvedValue({ ...NOTHING, warnings: [{ path: "/permissions", code: "scopes_bind", message: "" }] });
+        const user = open("/account/tokens/pat_a");
+        await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(api.changeToken).toHaveBeenCalledTimes(1);
     });
 
     it("advises nothing before it has watched long enough", async () => {

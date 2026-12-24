@@ -15054,7 +15054,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "409":
-          description: the token is revoked or expired
+          description: the token is revoked or expired, or an older one (scopes_enforced
+            is false) was to get a new end
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

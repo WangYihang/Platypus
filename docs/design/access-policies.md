@@ -290,6 +290,8 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
    the end. Never more than two secrets work: another new one ends the one from
    before the last. Id and limits stay. The owner may choose a new end with the
    bounds of a new token; the old secret does not get longer by it.
+   An older token, whose scopes do not bind yet, keeps its end until its
+   permissions were saved once.
 
    The old hash is in columns of its own (migration 000120), so an older server
    refuses the old secret at once and takes the new one. What is open knows
@@ -335,6 +337,43 @@ Tests of step 1:
 A limited token with `hosts:exec` still has the agent's account on every host of
 its projects (R-2). A preview link made with a token works for 5 minutes from
 any address.
+
+### Before the merge
+
+The branch starts from `main` at 218deeb1 and waits for v2.0.0.
+
+**Migrations.** 000115 (projects), 000117 (addresses), 000119 (used permissions)
+and 000120 (new secret). The numbers between belong to other branches, 000118 to
+#634. `TestMigrationLint` fails until they are all there; if one is given up,
+the later ones need new numbers: in the file names, in this document, and for
+000119 in `permissionUseMigration` (`internal/storage/token_permission_use.go`).
+
+**Generated files.** Do not merge these by hand; take one side and make them anew:
+`docs/swagger.json`, `docs/swagger.yaml` and `schema.gen.ts` with
+`task --force gen -- swagger`, `website/src/i18n/zh.json` with
+`node scripts/zh.ts --done docs/zh/api.md` in `website/`, for each guide whose
+translation was compared.
+`website/data/since.json` follows the git tags (`pnpm since`): with v2.0.0-rc.3 or a
+later tag the docs lint of this branch fails until `main` is merged.
+
+**To do in the merge.**
+
+- v2.0.0 limits new names to 255 characters (`nameFits` in
+  `internal/operations/names.go`, `NAME_MAX` in
+  `desktop/frontend/src/lib/names.ts`). Call it in `applyTokenDocument` and
+  wherever a role document is saved, only for a new or changed name. Put
+  `maxLength` on the name in `TokenFields.tsx` and `RolePage.tsx`, and add a test
+  case for `PUT`.
+- #610 has `session_required` as well: keep one constant and one row in the table
+  of `docs/api.md`.
+
+**What nobody has tried.**
+
+- The Helm chart check, as there was no Helm.
+- The migrations on a copy of a real, large database; only on test data.
+- A rolling update or a rollback in a real cluster. Two servers of different
+  versions (steps 4 and 5) were tried by hand on one machine.
+- The macOS and Windows desktop apps; the pages were looked at in Chromium.
 
 ## Decisions
 

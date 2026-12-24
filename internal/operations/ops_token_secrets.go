@@ -68,6 +68,15 @@ func newEnd(days *int, now time.Time) (time.Time, error) {
 	return now.Add(time.Duration(*days) * 24 * time.Hour).UTC(), nil
 }
 
+// mayGetEnd refuses a new end for an older token that can do more than its
+// scopes say: that is not to go on for another year.
+func mayGetEnd(p *storage.PAT) error {
+	if err := patUsable(p); err != nil || p.ScopesEnforced {
+		return err
+	}
+	return Errorf(apierror.CodeConflict, "an older token gets a new end only after its permissions were saved once; it can get a new secret without expires_in_days")
+}
+
 func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRequest) (*NewPAT, error) {
 	c.setTarget("user_pat", req.TokenID, req.TokenID)
 	life, err := oldSecretLife(req.OldSeconds)
@@ -79,6 +88,10 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err != nil {
 		return nil, err
 	}
+	usable := patUsable
+	if !end.IsZero() {
+		usable = mayGetEnd
+	}
 	var oldUntil time.Time
 	if life > 0 {
 		oldUntil = now.Add(life)
@@ -87,7 +100,7 @@ func (s *Service) newPATSecret(ctx context.Context, c *Call, req *NewPATSecretRe
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "generate secret", Err: err}
 	}
-	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, storage.NewSecret{Hash: hash, OldUntil: oldUntil, End: end}, patUsable)
+	err = s.db.AuthTokens().NewPATSecret(ctx, req.TokenID, storage.NewSecret{Hash: hash, OldUntil: oldUntil, End: end}, usable)
 	var refused *Error
 	switch {
 	case errors.As(err, &refused):
