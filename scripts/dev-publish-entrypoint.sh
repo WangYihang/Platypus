@@ -111,11 +111,11 @@ build_and_sign_plugin() {
     echo "$wasm"
 }
 
-# Marketplace plugins: every examples/plugins/*/ and plugins/optional/*/ that has a Cargo.toml.
+# Marketplace plugins: every examples/plugins/*/ that has a Cargo.toml.
 # The system plugins get their own pass below. Each
 # bundle ships into MARKETPLACE_OUT/plugins/<id>/<version>/ for the
 # operator to pick up via the marketplace UI.
-for plugin_dir in examples/plugins/*/ plugins/optional/*/; do
+for plugin_dir in examples/plugins/*/; do
     plugin_dir="${plugin_dir%/}"
     [ -f "$plugin_dir/Cargo.toml" ] || continue
     wasm=$(build_and_sign_plugin "$plugin_dir") || exit 1

@@ -56,7 +56,6 @@ dist/
 # toolchain dep tree for reproducible CI builds. Compile/sign in the
 # publisher's writable cache via CARGO_TARGET_DIR.
 examples/plugins/*/target/
-plugins/optional/*/target/
 plugins/system/*/target/
 plugins/shared/*/target/
 

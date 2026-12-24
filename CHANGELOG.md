@@ -179,15 +179,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
   plugin cannot change, each shown before it is installed, instead of a program with any
   arguments. For Linux hosts, and agents of this release.
-- (plugins) A plugin that is not built in and has a method `report` can show what it
+- (plugins) A plugin that has a method `report` can show what it
   found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
   to be upgraded.
-- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), an optional plugin: sites and
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
   addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
   and the share of 5xx answers of the last day. It changes nothing on the host.
-- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), a new plugin: connections
   against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
   It stores no password and changes nothing.
+- (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
+  **Install**, or the marketplace page, also without a marketplace. The commands are shown
+  first. A new server brings new versions; one that asks for more waits for an approval.
+  `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
+  at the enrolment no longer comes back.
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
   button of a report and is in the list too. It is a technical report with a
   cover, contents, numbered chapters and tables, references with their pages,

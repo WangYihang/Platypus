@@ -135,7 +135,7 @@ func newAlertChannels(cfg *config.Options, db *storage.DB) *alerts.Channels {
 
 // registerMCP mounts /api/v1/mcp unless --mcp-enabled=false, and
 // what the page that connects AI agents asks for.
-func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, rbac *api.RBAC) {
+func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkService, reg *settings.Registry, systemBundle fs.FS, rbac *api.RBAC) {
 	opts := mcpserver.Options{
 		AllowExec: cfg.MCPAllowExec, AllowActions: cfg.MCPAllowActions, AllowSecretValues: cfg.MCPAllowSecretValues,
 		Version: version.Version,
@@ -148,7 +148,7 @@ func registerMCP(rest *gin.Engine, cfg *config.Options, links *core.AgentLinkSer
 	}
 	api.RegisterMCPInfoRoute(rest, rbac, offer)
 	if cfg.MCPEnabled {
-		api.RegisterMCPRoutes(rest, links, rbac, reg, opts)
+		api.RegisterMCPRoutes(rest, links, rbac, reg, systemBundle, opts)
 	}
 }
 
@@ -463,7 +463,7 @@ func NewEngine(ctx context.Context, cfg *config.Options, db *storage.DB, pkiSvc 
 		hostLogs: hostLogsH, agentLink: agentLinkH,
 	})
 	api.RegisterV2AgentRPCRoutes(rest, agentLinkSvc, rbac)
-	registerMCP(rest, cfg, agentLinkSvc, settingsReg, rbac)
+	registerMCP(rest, cfg, agentLinkSvc, settingsReg, systemBundle, rbac)
 	api.RegisterV1ActivitiesRoutes(rest, activitiesH, rbac)
 	api.RegisterV1CARoutes(rest, caH, rbac)
 	api.RegisterV1TopologyRoutes(rest, topologyH, rbac)

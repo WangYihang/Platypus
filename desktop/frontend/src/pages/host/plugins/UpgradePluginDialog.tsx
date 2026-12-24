@@ -55,6 +55,23 @@ export function usePluginLatest(projectID: string, enabled: boolean) {
 }
 
 
+// useVersions are the versions to choose from, newest first. Of a plugin that comes with
+// the server there is only the one that the server has.
+function useVersions(plugin: InstalledPlugin | null, latest?: string) {
+    const own = plugin?.publisher_status === "system";
+    const versions = useQuery({
+        queryKey: ["marketplace", "versions", plugin?.id],
+        queryFn: () => pluginVersions(plugin?.id ?? ""),
+        enabled: !!plugin && !own,
+        refetchOnWindowFocus: false,
+    });
+    const choices = useMemo(
+        () => (own ? [latest ?? []].flat() : (versions.data ?? []).map((v) => v.version).sort((a, b) => compareVersions(b, a))),
+        [own, latest, versions.data],
+    );
+    return { versions, choices };
+}
+
 // UpgradePluginDialog moves one host's plugin to another marketplace
 // version (#475): newer is an upgrade, older a rollback. It previews
 // the version on the agent (publisher, compatibility and the scope
@@ -83,17 +100,7 @@ export default function UpgradePluginDialog({
     const [picked, setPicked] = useState<string | null>(null);
     useResetOnOpen(open, () => setPicked(null));
     const pluginID = plugin?.id ?? "";
-
-    const versions = useQuery({
-        queryKey: ["marketplace", "versions", pluginID],
-        queryFn: () => pluginVersions(pluginID),
-        enabled: open && !!plugin,
-        refetchOnWindowFocus: false,
-    });
-    const choices = useMemo(
-        () => (versions.data ?? []).map((v) => v.version).sort((a, b) => compareVersions(b, a)),
-        [versions.data],
-    );
+    const { versions, choices } = useVersions(open ? plugin : null, latest);
     const target = picked ?? latest ?? choices.find((v) => v !== plugin?.version) ?? null;
 
     const preview = useQuery({

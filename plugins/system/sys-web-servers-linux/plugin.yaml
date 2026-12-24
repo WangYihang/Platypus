@@ -1,5 +1,5 @@
 api_version: 1
-id: io.github.wangyihang.web-servers
+id: com.platypus.sys-web-servers-linux
 name: Web servers (Nginx, Caddy)
 version: 1.0.0
 author:
@@ -19,7 +19,7 @@ description: |
 
 runtime:
   type: wasm
-  entry: web_servers_linux.wasm
+  entry: sys_web_servers_linux.wasm
   abi: extism/1
   lang: rust
   os_targets: [linux]
@@ -92,6 +92,5 @@ resources:
 
 signature:
   algo: minisign-ed25519
-  # Not signed yet: see README.md.
-  key_id: REPLACE_WITH_YOUR_KEY_ID
-  sig_file: web_servers_linux.wasm.minisig
+  key_id: 5C9C41AD529D87AC
+  sig_file: sys_web_servers_linux.wasm.minisig

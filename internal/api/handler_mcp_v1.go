@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io/fs"
 	"net/http"
 	"slices"
 
@@ -18,8 +19,8 @@ const MCPPath = "/api/v1/mcp"
 
 // RegisterMCPRoutes mounts the MCP server at /api/v1/mcp. The route only
 // authenticates, with the same tokens as the API; the operations do the rest.
-func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, reg *settings.Registry, opts mcpserver.Options) {
-	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Settings: reg, Marketplace: marketplaceCache(rbac.storage)})
+func RegisterMCPRoutes(engine *gin.Engine, links *core.AgentLinkService, rbac *RBAC, reg *settings.Registry, systemBundle fs.FS, opts mcpserver.Options) {
+	ops := operations.New(operations.Deps{DB: rbac.storage, Links: links, Limiter: rbac.RPCThrottle(), Settings: reg, Marketplace: marketplaceCache(rbac.storage), Included: includedVersion(systemBundle)})
 	h := mcpserver.NewHandler(ops, opts)
 	serve := func(c *gin.Context) {
 		caller := restCaller(c)

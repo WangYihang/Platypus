@@ -10,7 +10,7 @@ import { type Package, type SystemPlugin, readTree, short } from "../../scripts/
 import { type Entry, FETCHED, indexed } from "../../scripts/registry.ts";
 import { type Directory, WEB, readChineseDirectory, readPluginIndex } from "./data.ts";
 import { at, must, unique } from "./util.ts";
-import { OS, STATUS, cellOf, limits, needs, plugins as systemPlugins, records, rows, targets } from "./matrix.ts";
+import { OS, STATUS, cellOf, limits, needs, plugins as systemPlugins, records, rows, targets, unsigned } from "./matrix.ts";
 import { type Lang, ZH } from "./i18n.ts";
 import { type Permission, capabilityMeta, permissions, risksIn } from "./permissions.ts";
 import { COLLECTIONS, sortCapabilities } from "../../../desktop/frontend/src/lib/capabilityData.ts";
@@ -106,6 +106,8 @@ for (const e of directory) if (e.kind === "builtin") for (const p of e.packages)
     const texts = { ...(!e.bySystem && { name: p.name }), ...(p.reads && { reads: p.reads }) };
     if (Object.keys(texts).length) english.plugins[short(p.id)] = texts;
 }
+// Those that wait for their signature too, so that the Chinese is there before it.
+for (const { name, platforms: { reads } } of unsigned) if (reads) english.plugins[name] = { reads };
 const inChinese = build(ZH);
 export const directoryIn = (lang: Lang) => (lang === ZH ? inChinese : directory);
 export const pageOf = (id: string) => `/plugins/${must(directory.find((e) => e.packages.some((p) => p.id === id)), `the page of ${id}`).slug}/`;

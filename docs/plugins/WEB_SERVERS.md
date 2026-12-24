@@ -1,6 +1,6 @@
 # Web servers (Nginx, Caddy)
 
-An optional plugin for Linux hosts. It shows:
+A plugin of Platypus for Linux hosts, to install where you need it. It shows:
 
 - the sites of Nginx and Caddy with their addresses
 - whether the configuration is valid
@@ -11,9 +11,10 @@ It changes nothing and stores nothing. It looks when you ask.
 
 ## Install and use
 
-The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
-`commands` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
-permission `rpc:invoke`, and an agent of the same release as the button.
+The plugin comes with the server, but no host gets it by itself. Press **Install** beside it under **Plugins** on
+the host, or start in the **Marketplace** under *Included with the server*, and grant `commands` and `fs.read`
+([more](USERS.md#included-with-the-server)). Then press **Show report**. Installing needs `plugins:manage`, the
+report `rpc:invoke`, and both an agent of v2.1.0 or later.
 
 The agent has to run as root to read most logs and to test Nginx.
 

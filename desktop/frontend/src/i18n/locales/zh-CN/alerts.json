@@ -377,8 +377,6 @@
         "oneHost": "一台主机",
         "tagged": "带标签的主机",
         "allHosts": "所有主机",
-        "chooseHost": "选择主机",
-        "findHost": "查找主机",
         "tag": "标签",
         "tagHint": "键，或键=值。之后加上这个标签的主机也会静音。",
         "rule": "哪条规则",

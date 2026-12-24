@@ -24,6 +24,7 @@ import PluginSpecEditor, {
 import { MarketplacePlugin } from "../../../../lib/api";
 import Mono from "@/components/Mono";
 import StateView from "@/components/StateView";
+import { ScopeLines } from "@/components/CapabilityConfirmDialog";
 import ChoiceCard from "@/components/ChoiceCard";
 import { useT } from "@/i18n";
 
@@ -379,6 +380,14 @@ function PluginRow({
                                 >
                                     {family}
                                 </span>
+                            ))}
+                        </div>
+                    )}
+                    {selected && plugin.optional && (
+                        <div className="mt-1 text-xs text-text-secondary">
+                            {t("plugins:spec.mayRun")}
+                            {plugin.scopes.map((s) => (
+                                <ScopeLines key={s.family} cap={s} />
                             ))}
                         </div>
                     )}

@@ -39,6 +39,8 @@ type fakeSession struct {
 	// installed plugins.
 	scopes  map[string][]*v2pb.PluginCapabilityScope
 	granted map[string][]string
+	// off: the installed plugins are switched off.
+	off bool
 	// installScript maps "plugin_id" → terminal phase to emit on the
 	// install stream. Missing entries default to PHASE_INSTALLED.
 	installScript map[string]v2pb.PluginInstallProgress_Phase
@@ -103,7 +105,7 @@ func (f *fakeSession) serveList() io.ReadWriteCloser {
 	infos := make([]*v2pb.PluginInfo, 0, len(f.installedVersions))
 	for id, ver := range f.installedVersions {
 		infos = append(infos, &v2pb.PluginInfo{
-			Id: id, Version: ver, Enabled: true, PublisherKeyId: f.publisherKeys[id],
+			Id: id, Version: ver, Enabled: !f.off, PublisherKeyId: f.publisherKeys[id],
 			DeclaredScopes: f.scopes[id], Capabilities: f.granted[id],
 		})
 	}
@@ -387,6 +389,51 @@ func TestReconcileSystemPlugins_InstalledByAnotherKey(t *testing.T) {
 	}
 }
 
+// A plugin that not every host gets is never installed by itself. Where
+// somebody installed it, a new version comes by itself, with the permissions
+// it was given, unless it asks for more or was switched off.
+func TestReconcileSystemPlugins_Chosen(t *testing.T) {
+	const id = "com.platypus.sys-databases-linux"
+	root := t.TempDir()
+	stagePublisherKey(t, root)
+	stageBundle(t, root, id, "1.0.1", nil) // asks for sysinfo
+	scopes := func(family string) []*v2pb.PluginCapabilityScope {
+		return []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: family}}
+	}
+	for name, tc := range map[string]struct {
+		version  string
+		declared []*v2pb.PluginCapabilityScope
+		granted  []string
+		off      bool
+		updated  bool
+	}{
+		"not installed":          {},
+		"the same permissions":   {"1.0.0", scopes("sysinfo"), []string{"sysinfo"}, false, true},
+		"with less than it asks": {"1.0.0", scopes("sysinfo"), nil, false, true},
+		"switched off":           {"1.0.0", scopes("sysinfo"), []string{"sysinfo"}, true, false},
+		"asks for more":          {"1.0.0", scopes("fs.read"), []string{"fs.read"}, false, false},
+		"did not say":            {"1.0.0", nil, []string{"sysinfo"}, false, false},
+		"has it already":         {"1.0.1", scopes("sysinfo"), []string{"sysinfo"}, false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sess := &fakeSession{
+				installedVersions: map[string]string{}, off: tc.off,
+				scopes: map[string][]*v2pb.PluginCapabilityScope{id: tc.declared}, granted: map[string][]string{id: tc.granted},
+			}
+			if tc.version != "" {
+				sess.installedVersions[id] = tc.version
+			}
+			if err := reconcileSystemPlugins(t.Context(), sess, "agent-1", nil, "linux", "amd64", os.DirFS(root), nil); err != nil {
+				t.Fatal(err)
+			}
+			installs := slices.DeleteFunc(sess.calls, func(c openCall) bool { return c.op != "install" })
+			if tc.updated != (len(installs) == 1) || tc.updated && !slices.Equal(installs[0].installCaps, tc.granted) {
+				t.Fatalf("installs = %+v, want updated = %v with %v", installs, tc.updated, tc.granted)
+			}
+		})
+	}
+}
+
 func TestReconcileSystemPlugins_VersionMismatchTriggersUpgrade(t *testing.T) {
 	dataDir := t.TempDir()
 	root := filepath.Join(dataDir, "system-plugins")
@@ -553,6 +600,25 @@ func TestMandatorySystemPlugins_Bundled(t *testing.T) {
 			continue
 		}
 		t.Logf("NOT STAGED YET: %s has no signed bundle in the server", id)
+	}
+}
+
+// Every plugin in the source is on every host, or its platforms.yaml says for
+// the website that it is optional.
+func TestSystemPluginsAreMandatoryOrOptional(t *testing.T) {
+	files, _ := filepath.Glob("../../plugins/system/*/platforms.yaml")
+	if len(files) == 0 {
+		t.Fatal("no plugins")
+	}
+	for _, f := range files {
+		text, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := "com.platypus." + filepath.Base(filepath.Dir(f))
+		if optional := strings.Contains(string(text), "\noptional: true\n"); optional == slices.Contains(mandatorySystemPlugins, id) {
+			t.Errorf("%s: optional in platforms.yaml and on every host are both %v", id, optional)
+		}
 	}
 }
 
@@ -848,20 +914,20 @@ func TestReconcileSystemPlugins_RecordsScopeWidening(t *testing.T) {
 	stagePublisherKey(t, root)
 	stageBundle(t, root, "com.platypus.sys-info", "2.0.0", nil)
 	stageBundle(t, root, "com.platypus.sys-process", "2.0.0", nil)
-	stageBundle(t, root, "com.platypus.sys-network", "2.0.0", nil)
+	stageBundle(t, root, "com.platypus.sys-disk-linux", "2.0.0", nil)
 	sysKey := pluginbundle.SystemPublisherKeyID()
 	logOnly := []*v2pb.PluginCapabilityScope{{Family: "log"}}
 	withSysinfo := []*v2pb.PluginCapabilityScope{{Family: "log"}, {Family: "sysinfo"}}
 	sess := &fakeSession{
 		// sys-info 1.0.0 declared only log: 2.0.0 adds sysinfo, granted
 		// by the reconcile. sys-process already had it. The agent has
-		// the same of sys-network, but did not tell its scopes.
-		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0", "com.platypus.sys-network": "1.0.0"},
-		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey, "com.platypus.sys-network": sysKey},
+		// the same of sys-disk-linux, but did not tell its scopes.
+		installedVersions: map[string]string{"com.platypus.sys-info": "1.0.0", "com.platypus.sys-process": "1.0.0", "com.platypus.sys-disk-linux": "1.0.0"},
+		publisherKeys:     map[string]string{"com.platypus.sys-info": sysKey, "com.platypus.sys-process": sysKey, "com.platypus.sys-disk-linux": sysKey},
 		scopes:            map[string][]*v2pb.PluginCapabilityScope{"com.platypus.sys-info": logOnly, "com.platypus.sys-process": withSysinfo},
-		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}, "com.platypus.sys-network": {"log", "sysinfo"}},
+		granted:           map[string][]string{"com.platypus.sys-process": {"log", "sysinfo"}, "com.platypus.sys-disk-linux": {"log", "sysinfo"}},
 	}
-	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process", "com.platypus.sys-network")
+	specs := specsOf("com.platypus.sys-info", "com.platypus.sys-process", "com.platypus.sys-disk-linux")
 	if err := reconcileSystemPlugins(ctx, sess, "agent-w", specs, "linux", "amd64", os.DirFS(root), newPluginGate(ctx, db, "agent-w")); err != nil {
 		t.Fatal(err)
 	}

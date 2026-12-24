@@ -2362,7 +2362,7 @@ export class Operations {
 
     /**
      * Preview a plugin upgrade or rollback
-     * Fetches the version from the marketplace and compares it with the plugin
+     * Fetches the version from the marketplace, or from the server for a plugin that comes with it, and compares it with the plugin
      * the agent runs now (a live list): the scope change over the grant the
      * upgrade would keep (granted families the new version still requests, plus
      * granted_capabilities), whether it needs approval, the publisher key's status
