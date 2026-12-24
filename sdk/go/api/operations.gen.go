@@ -860,16 +860,23 @@ type FSDownloadQuery struct {
 	Exp int64 `url:"exp"`
 	// From fs_preview_token
 	PreviewToken string `url:"preview_token"`
+	// One range of bytes, such as bytes=100-
+	Range string `header:"Range"`
+	// The download to go on with, from the header of its first answer
+	XTransferID string `header:"X-Transfer-Id"`
 }
 
 // FSDownload: Download a file
-// Listed as a transfer, unless it is a request with a Range header for one
-// range, which is answered 206. Both are in the activity log; further ranges
-// of the same file share an entry for 5 minutes. In place of the bearer token
-// it takes exp and preview_token of fs_preview_token. Needs files:read.
+// Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken
+// connection, a request with that ID in the header X-Transfer-Id and Range:
+// bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
+// somebody canceled the transfer, it is a 409. A request for one range without an
+// ID is answered 206 and not listed. All are in the activity log; further ranges of
+// the same file share an entry for 5 minutes. In place of the bearer token it takes
+// exp and preview_token of fs_preview_token. Needs files:read.
 // path: Absolute path on the host
 func (c *Client) FSDownload(ctx context.Context, pid string, agentID string, path string, q *FSDownloadQuery) (*http.Response, error) {
-	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/read", query: query(q, "path", path)})
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/read", query: query(q, "path", path), header: header(q)})
 }
 
 // FSListQuery is what FSList can be asked for.
@@ -1010,15 +1017,20 @@ func (c *Client) FSUploadFinish(ctx context.Context, pid string, agentID string,
 	return call[UploadStatus](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/uploads/" + url.PathEscape(id) + "/finish", body: body})
 }
 
+// FSUploadPartQuery is what FSUploadPart can be asked for.
+type FSUploadPartQuery struct {
+	// sha-256=:<base64>:
+	ContentDigest string `header:"Content-Digest"`
+}
+
 // FSUploadPart: Send the next part of an upload
 // Every part has part_size bytes, the last one what is left. A Content-Digest
 // header with sha-256 is checked. Only who started the upload may send. Needs
 // files:write.
 // offset: Where the part starts: received of the last answer
 // chain: chain of the last answer, or your own over the same bytes
-// contentDigest, if not empty: sha-256=:<base64>:
-func (c *Client) FSUploadPart(ctx context.Context, pid string, agentID string, id string, offset int64, chain string, contentDigest string, body io.Reader) (*UploadStatus, error) {
-	return call[UploadStatus](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/uploads/" + url.PathEscape(id), query: query(nil, "offset", offset, "chain", chain), header: map[string]string{"Content-Digest": contentDigest}, body: body})
+func (c *Client) FSUploadPart(ctx context.Context, pid string, agentID string, id string, offset int64, chain string, q *FSUploadPartQuery, body io.Reader) (*UploadStatus, error) {
+	return call[UploadStatus](ctx, c, request{method: "PUT", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/fs/uploads/" + url.PathEscape(id), query: query(q, "offset", offset, "chain", chain), header: header(q), body: body})
 }
 
 // FSUploadStart: Start an upload in parts

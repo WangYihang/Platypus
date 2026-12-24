@@ -84,7 +84,8 @@ The client repeats a call up to 3 times (`api.WithRetries`) where that is safe: 
 `rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for
 if that is at most a minute; and a read that got no answer. It never repeats a
 change that may have happened, nor one whose body is a stream that cannot be read twice.
-`Upload` asks the server how far it got and goes on from there, for about two minutes without progress.
+`Upload` and `Download` go on where they were, for about two minutes without progress. If the
+file changed meanwhile, that is an error.
 
 ## Versions
 

@@ -29,6 +29,14 @@ const readFrame = 256 << 10
 // an agent that answers a file or archive stream with onRead.
 func readServer(t *testing.T, h2 bool, onRead func(v2pb.StreamType, *v2pb.FileReadRequest, io.ReadWriteCloser)) (*archiveTestAgent, *httptest.Server) {
 	t.Helper()
+	a := readAgent(t, onRead)
+	return a, tlsServer(t, h2, a.registerArchiveRoutes)
+}
+
+// readAgent answers a file or archive stream with onRead, and a stat with
+// a.mtime.
+func readAgent(t *testing.T, onRead func(v2pb.StreamType, *v2pb.FileReadRequest, io.ReadWriteCloser)) *archiveTestAgent {
+	t.Helper()
 	a := setupArchiveAgentWithRead(t, "agent-r", nil)
 	agentConn, serverConn := net.Pipe()
 	sess, err := link.NewServerSession(serverConn)
@@ -47,6 +55,10 @@ func readServer(t *testing.T, h2 bool, onRead func(v2pb.StreamType, *v2pb.FileRe
 			if err != nil {
 				return
 			}
+			if hdr.Type == v2pb.StreamType_STREAM_TYPE_RPC {
+				go a.answerStat(s)
+				continue
+			}
 			var req v2pb.FileReadRequest
 			if hdr.Type == v2pb.StreamType_STREAM_TYPE_FILE_READ {
 				_ = proto.Unmarshal(hdr.Metadata, &req)
@@ -57,15 +69,30 @@ func readServer(t *testing.T, h2 bool, onRead func(v2pb.StreamType, *v2pb.FileRe
 			}()
 		}
 	}()
+	return a
+}
+
+func (a *archiveTestAgent) answerStat(s io.ReadWriteCloser) {
+	defer s.Close()
+	if err := link.ReadFrame(s, &v2pb.RpcRequest{}); err != nil {
+		return
+	}
+	_ = link.WriteFrame(s, &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Stat{Stat: &v2pb.StatResponse{
+		Entry: &v2pb.FileEntry{MtimeUnixNano: a.mtime.Load()},
+	}}})
+}
+
+func tlsServer(t *testing.T, h2 bool, routes func(*gin.Engine)) *httptest.Server {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
-	a.registerArchiveRoutes(r)
+	routes(r)
 	srv := httptest.NewUnstartedServer(r)
 	srv.EnableHTTP2 = h2
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return a, srv
+	return srv
 }
 
 func get(ctx context.Context, t *testing.T, a *archiveTestAgent, srv *httptest.Server, route, rng string) *http.Response {

@@ -53,7 +53,8 @@ func TestGolang(t *testing.T) {
 			"put": {"operationId": "put_row",
 				"parameters": [
 					{"name": "body", "in": "body", "required": true, "schema": {"$ref": "#/definitions/a.Asked"}},
-					{"name": "Content-Digest", "in": "header", "type": "string"}
+					{"name": "Content-Digest", "in": "header", "type": "string"},
+					{"name": "Range", "in": "header", "type": "string"}
 				],
 				"responses": {"204": {"description": "No Content"}}}
 		},
@@ -92,8 +93,9 @@ func TestGolang(t *testing.T) {
 		"type ListRowsQuery struct {\n\tLive *bool `url:\"live\"`\n\tTag []string `url:\"tag\"`\n}\n",
 		"// ListRows: List rows\n// All.\n// from: Where\nfunc (c *Client) ListRows(ctx context.Context, pid string, seq int64, from string, q *ListRowsQuery) (*Page, error) {\n" +
 			"\treturn call[Page](ctx, c, request{method: \"GET\", path: \"/p/\" + url.PathEscape(pid) + \"/rows/\" + strconv.FormatInt(seq, 10), query: query(q, \"from\", from)})\n}\n",
-		"PutRow(ctx context.Context, contentDigest string, body *Asked) error {\n\treturn c.none(",
-		"header: map[string]string{\"Content-Digest\": contentDigest}, body: body})",
+		"type PutRowQuery struct {\n\tContentDigest string `header:\"Content-Digest\"`\n\tRange string `header:\"Range\"`\n}\n",
+		"PutRow(ctx context.Context, q *PutRowQuery, body *Asked) error {\n\treturn c.none(",
+		"query: query(q), header: header(q), body: body})",
 		"GetFile(ctx context.Context) (*http.Response, error) {\n\treturn c.send(",
 		"SendFile(ctx context.Context, body io.Reader) (*SendFileAnswer, error)",
 		"type RunAnswer struct {\n\t// Later\n\tPage *Page\n\tRow *Row\n}\n",

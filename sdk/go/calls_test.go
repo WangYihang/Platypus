@@ -32,17 +32,21 @@ type callCase struct {
 }
 
 type callAnswer struct {
-	Status int             `json:"status"`
-	Body   json.RawMessage `json:"body"`
-	Text   string          `json:"text"`
-	Broken bool            `json:"broken"` // no answer
-	Cut    bool            `json:"cut"`    // it breaks after the text
+	Status  int               `json:"status"`
+	Headers map[string]string `json:"headers"`
+	Body    json.RawMessage   `json:"body"`
+	Text    string            `json:"text"`
+	Broken  bool              `json:"broken"` // no answer
+	Cut     bool              `json:"cut"`    // it breaks after the text
 }
 
 type callRequest struct {
-	Do   string `json:"do"`
-	Body any    `json:"body"` // text for the bytes of a file
+	Do      string            `json:"do"`
+	Headers map[string]string `json:"headers"` // of those in sentHeaders
+	Body    any               `json:"body"`    // text for the bytes of a file
 }
+
+var sentHeaders = []string{"Range", "X-Transfer-Id"}
 
 // callServer gives the answers of a case one after the other.
 type callServer struct {
@@ -57,6 +61,14 @@ func (s *callServer) RoundTrip(r *http.Request) (*http.Response, error) {
 		return s.response(callAnswer{Status: 200, Body: s.projects}), nil
 	}
 	got := callRequest{Do: r.Method + " " + sorted(s.t, r.URL.RequestURI())}
+	for _, name := range sentHeaders {
+		if value := r.Header.Get(name); value != "" {
+			if got.Headers == nil {
+				got.Headers = map[string]string{}
+			}
+			got.Headers[name] = value
+		}
+	}
 	if r.Body != nil {
 		raw, _ := io.ReadAll(r.Body)
 		if r.Header.Get("Content-Type") != "application/json" {
@@ -82,7 +94,11 @@ func (s *callServer) response(a callAnswer) *http.Response {
 	if a.Cut {
 		body = io.MultiReader(body, brokenReader{})
 	}
-	return &http.Response{StatusCode: a.Status, Header: http.Header{}, Body: io.NopCloser(body)}
+	header := http.Header{}
+	for name, value := range a.Headers {
+		header.Set(name, value)
+	}
+	return &http.Response{StatusCode: a.Status, Header: header, Body: io.NopCloser(body)}
 }
 
 type brokenReader struct{}

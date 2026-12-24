@@ -3733,7 +3733,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. Both are in the activity log; further ranges\nof the same file share an entry for 5 minutes. In place of the bearer token\nit takes exp and preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken\nconnection, a request with that ID in the header X-Transfer-Id and Range:\nbytes=N- goes on with it from byte N: 206. If the file changed meanwhile or\nsomebody canceled the transfer, it is a 409. A request for one range without an\nID is answered 206 and not listed. All are in the activity log; further ranges of\nthe same file share an entry for 5 minutes. In place of the bearer token it takes\nexp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"
@@ -3794,6 +3794,18 @@
                         "description": "From fs_preview_token",
                         "name": "preview_token",
                         "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "One range of bytes, such as bytes=100-",
+                        "name": "Range",
+                        "in": "header"
+                    },
+                    {
+                        "type": "string",
+                        "description": "The download to go on with, from the header of its first answer",
+                        "name": "X-Transfer-Id",
+                        "in": "header"
                     }
                 ],
                 "responses": {
@@ -3810,7 +3822,7 @@
                         }
                     },
                     "400": {
-                        "description": "no path",
+                        "description": "no path, or an X-Transfer-Id without Range: bytes=N-",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3822,13 +3834,19 @@
                         }
                     },
                     "404": {
-                        "description": "no such agent in the project, or it is offline",
+                        "description": "no such agent in the project, or it is offline; or the caller has no such download",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     },
                     "408": {
                         "description": "the caller's access ended while it ran",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the download cannot go on: the file changed, or it was canceled",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -3841,6 +3859,12 @@
                     },
                     "502": {
                         "description": "the agent failed, for example because there is no such file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "an earlier request for the download has not ended yet",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }

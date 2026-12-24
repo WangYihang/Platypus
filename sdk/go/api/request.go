@@ -27,15 +27,29 @@ func query(optional any, required ...any) url.Values {
 	for pair := range slices.Chunk(required, 2) {
 		add(values, pair[0].(string), reflect.ValueOf(pair[1]))
 	}
-	if v := reflect.ValueOf(optional); v.IsValid() && !v.IsNil() {
-		v = v.Elem()
-		for i := range v.NumField() {
-			if f := v.Field(i); !f.IsZero() {
-				add(values, v.Type().Field(i).Tag.Get("url"), f)
-			}
+	tagged(optional, "url", func(name string, f reflect.Value) { add(values, name, f) })
+	return values
+}
+
+// header makes the headers of a call from the header tags of that struct.
+func header(optional any) map[string]string {
+	headers := map[string]string{}
+	tagged(optional, "header", func(name string, f reflect.Value) { headers[name] = f.String() })
+	return headers
+}
+
+// tagged calls each for the fields of a struct with this tag that are set.
+func tagged(optional any, tag string, each func(name string, f reflect.Value)) {
+	v := reflect.ValueOf(optional)
+	if !v.IsValid() || v.IsNil() {
+		return
+	}
+	v = v.Elem()
+	for i := range v.NumField() {
+		if name := v.Type().Field(i).Tag.Get(tag); name != "" && !v.Field(i).IsZero() {
+			each(name, v.Field(i))
 		}
 	}
-	return values
 }
 
 func add(values url.Values, name string, v reflect.Value) {
@@ -77,9 +91,7 @@ func (c *Client) newRequest(ctx context.Context, r request) (*http.Request, erro
 		req.Header.Set("Content-Type", "application/json")
 	}
 	for name, value := range r.header {
-		if value != "" {
-			req.Header.Set(name, value)
-		}
+		req.Header.Set(name, value)
 	}
 	req.Header.Set("User-Agent", c.userAgent)
 	if c.token != "" {

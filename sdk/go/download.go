@@ -7,13 +7,18 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 const newFileMode fs.FileMode = 0o666 // less the umask
 
-// Download copies the file remote on the host to local. local appears once all
+// Download copies the file remote on the host to local. It goes on after a
+// broken connection, unless the file changed meanwhile. local appears once all
 // of it is there. If there is one already, the error is fs.ErrExist, unless
 // Replace is given; then it keeps its permissions.
 func (h *Host) Download(ctx context.Context, remote, local string, opts ...CopyOption) error {
@@ -69,18 +74,76 @@ func downloadTarget(local string, replace bool) (string, fs.FileMode, error) {
 	return local, old.Mode().Perm(), nil
 }
 
+// download writes the file remote to to. After a broken connection it goes on
+// where it was; that the file is still the same is for the server to check.
 func (h *Host) download(ctx context.Context, remote string, to io.Writer) error {
 	project, err := h.client.ProjectID(ctx)
 	if err != nil {
 		return err
 	}
-	res, err := h.client.api.FSDownload(ctx, project, h.AgentID, remote, nil)
+	d := &download{api: h.client.api, project: project, agent: h.AgentID, remote: remote, to: to}
+	for try := 0; ; try++ {
+		before := d.at
+		again, err := d.next(ctx)
+		if !again {
+			return err
+		}
+		if d.at > before {
+			try = 0
+		}
+		if try >= copyTries {
+			return err
+		}
+		if err := pause(ctx, min(time.Second<<try, copyMaxPause)); err != nil {
+			return err
+		}
+	}
+}
+
+// download is one download, over one connection after the other.
+type download struct {
+	api                    *api.Client
+	project, agent, remote string
+	to                     io.Writer
+	id                     string // of the transfer
+	at                     int64  // what is written
+}
+
+// next asks for the rest and writes it. again: a later try may work.
+func (d *download) next(ctx context.Context) (again bool, err error) {
+	var q *api.FSDownloadQuery
+	if d.id != "" {
+		q = &api.FSDownloadQuery{XTransferID: d.id, Range: fmt.Sprintf("bytes=%d-", d.at)}
+	}
+	res, err := d.api.FSDownload(ctx, d.project, d.agent, d.remote, q)
 	if err != nil {
-		return err
+		return d.id != "" && passes(ctx, err), err
 	}
 	defer func() { _ = res.Body.Close() }()
-	if _, err := io.Copy(to, res.Body); err != nil {
-		return fmt.Errorf("%s: %w", remote, err)
+	id := res.Header.Get("X-Transfer-Id")
+	if d.id != "" && (id != d.id || res.StatusCode != http.StatusPartialContent) {
+		return false, fmt.Errorf("%s: the connection broke, and this server is too old to go on", d.remote)
 	}
-	return nil
+	d.id = id
+	body := &source{Reader: res.Body}
+	n, err := io.Copy(d.to, body)
+	d.at += n
+	if err != nil {
+		err = fmt.Errorf("%s: %w", d.remote, err)
+	}
+	return body.err != nil && d.id != "" && ctx.Err() == nil, err
+}
+
+// source keeps the error of reading, to tell it from one of writing.
+type source struct {
+	io.Reader
+	err error
+}
+
+func (s *source) Read(p []byte) (int, error) {
+	n, err := s.Reader.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		s.err = err
+	}
+	return n, err
 }

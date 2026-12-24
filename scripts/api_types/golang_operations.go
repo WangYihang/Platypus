@@ -75,10 +75,10 @@ func (w *goWriter) parameters(c *goCall, o *operation) string {
 				typ = "*bool"
 			}
 			fmt.Fprintf(&optional, "%s %s `url:%q`\n", goName(p.Name), typ, p.Name)
-		case p.In == "header" && !p.Required:
-			c.args = append(c.args, arg+" string")
-			c.request = append(c.request, fmt.Sprintf("header: map[string]string{%q: %s}", p.Name, arg))
-			c.notes = append(c.notes, arg+", if not empty: "+p.Description)
+		case p.In == "header" && !p.Required && p.Type == "string":
+			optional.WriteString(goComment(fieldText(&p.schema)))
+			fmt.Fprintf(&optional, "%s string `header:%q`\n", goName(strings.ToLower(p.Name)), p.Name)
+			c.request = []string{"header: header(q)"}
 		case p.In != "body":
 			w.fail("%s: a parameter in %s", o.ID, p.In)
 		}

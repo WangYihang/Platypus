@@ -31,6 +31,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its
   [README](sdk/go/README.md) (#627).
+- (files) **A download goes on after a broken connection** as the same
+  transfer, when a request has the `X-Transfer-Id` of its first answer and
+  `Range: bytes=N-`. If the file changed or the transfer was canceled, it is a
+  409. The Go client does this by itself. See
+  [downloads that go on](docs/transfers.md#downloads-that-go-on) (#627).
 
 ### Changed
 

@@ -156,7 +156,7 @@ token:
 | One command | `exec`: exit code, stdout, stderr; `command.exec` in the activity log | Bytes that are no UTF-8 are damaged. No output while it runs, no input |
 | Many hosts | Bulk tasks: start, follow, cancel, retry; each is in the activity log | Nothing for v1. 500 hosts a call, 16 KiB of output a host. The server does not choose by tag, so the CLI lists the hosts first and names the tag in `selector` |
 | Upload | Parts of 8 MiB that go on after a break or a restart, with a checksum; one entry in the transfers | Nothing for v1 |
-| Download | `fs/read`, also with `Range` | A download that goes on as the same transfer, and an answer that says whether the file changed in between |
+| Download | `fs/read`, also with `Range`; goes on after a break as the same transfer (step E) | – |
 | Folder | Down: `fs/archive` (tar). Up: file by file with `mkdirs` | An archive cannot go on after a break ([why](resumable-upload.md#archive-downloads)) |
 
 **Rule: the CLI has no route of its own around the web UI's.** Permission, recording
@@ -168,7 +168,8 @@ client, and what is missing is added there. Three small changes:
 2. **Downloads that go on**: the first answer has `X-Transfer-Id` already. A later request sends
    it with its `Range`, and the server continues that transfer's row and checks
    size and date of the file; a changed file is a 409. A `Range` without an
-   id stays what it is, the read of a viewer. Until this is built, `cp` starts a broken download again.
+   id stays what it is, the read of a viewer. Built: see [transfers](../transfers.md#downloads-that-go-on). A
+   download that somebody canceled in the list does not go on either: also a 409.
 3. **`exec` for programs**: output byte by byte when asked for. Base64 in the server's answer is
    not enough: the agent hands the output to its `sys-process` plugin as text, so a byte that is
    no UTF-8 is lost on the host already, in bulk tasks too. It takes a field in the protocol, a new
@@ -340,7 +341,7 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | C | Server: code for signing in, and the page *Account → Command line* | M | – |
 | D | Server: end of a terminal with its exit code, its description, test for routes without one | S | – |
 | D2 | Agent, plugin and server: `exec` byte by byte | M | after the CLI, F to K |
-| E | Server: downloads that go on as one transfer | M | – |
+| E | Server: downloads that go on as one transfer. **Done** | M | – |
 | F | CLI: `forward` and `plugin install` use `sdk/go`, one error output, exit codes | S | A, **#594 step 9b** |
 | G | CLI: profiles, key store, `login`, `project`, `host`, `alert`, `problem`, `--json`, completion | L, in two merges | F, C for the browser |
 | H | CLI: `exec` and `task` | M | G |

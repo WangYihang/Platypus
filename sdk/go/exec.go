@@ -54,9 +54,10 @@ func (h *Host) Exec(ctx context.Context, command string, args ...string) (*Resul
 	return out, nil
 }
 
-// Exec starts a program on every host that matches f, at most 500, and does
-// not wait: Results of the task does. Hosts that wait for approval or were
-// rejected are left out. An empty filter is an error; set All for every host.
+// Exec starts a program on every host that matches f, and does not wait:
+// Results of the task does. Hosts that wait for approval or were rejected are
+// left out: compare with Hosts to see which. More than 500 hosts are an error,
+// and none gets the command. So is an empty filter; set All for every host.
 func (c *Client) Exec(ctx context.Context, f Filter, command string, args ...string) (*Task, error) {
 	if err := f.checkForMany(); err != nil {
 		return nil, err

@@ -16610,10 +16610,13 @@ paths:
   /api/v1/projects/{pid}/agents/{agent_id}/fs/read:
     get:
       description: |-
-        Listed as a transfer, unless it is a request with a Range header for one
-        range, which is answered 206. Both are in the activity log; further ranges
-        of the same file share an entry for 5 minutes. In place of the bearer token
-        it takes exp and preview_token of fs_preview_token. Needs files:read.
+        Listed as a transfer, whose ID is in the header X-Transfer-Id. After a broken
+        connection, a request with that ID in the header X-Transfer-Id and Range:
+        bytes=N- goes on with it from byte N: 206. If the file changed meanwhile or
+        somebody canceled the transfer, it is a 409. A request for one range without an
+        ID is answered 206 and not listed. All are in the activity log; further ranges of
+        the same file share an entry for 5 minutes. In place of the bearer token it takes
+        exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
       - description: Project ID
@@ -16651,6 +16654,14 @@ paths:
         in: query
         name: preview_token
         type: string
+      - description: One range of bytes, such as bytes=100-
+        in: header
+        name: Range
+        type: string
+      - description: The download to go on with, from the header of its first answer
+        in: header
+        name: X-Transfer-Id
+        type: string
       produces:
       - application/octet-stream
       - application/json
@@ -16664,7 +16675,7 @@ paths:
           schema:
             type: file
         "400":
-          description: no path
+          description: 'no path, or an X-Transfer-Id without Range: bytes=N-'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "403":
@@ -16672,11 +16683,16 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.deniedJSON'
         "404":
-          description: no such agent in the project, or it is offline
+          description: no such agent in the project, or it is offline; or the caller
+            has no such download
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "408":
           description: the caller's access ended while it ran
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: 'the download cannot go on: the file changed, or it was canceled'
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
         "416":
@@ -16685,6 +16701,10 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
         "502":
           description: the agent failed, for example because there is no such file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: an earlier request for the download has not ended yet
           schema:
             $ref: '#/definitions/internal_api.errorJSON'
       security:

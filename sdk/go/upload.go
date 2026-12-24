@@ -17,13 +17,7 @@ import (
 	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
-const (
-	// uploadTries is how often a part is tried again without any progress. With
-	// the pauses it is about two minutes: a server may restart meanwhile.
-	uploadTries    = 8
-	uploadMaxPause = 30 * time.Second
-	uploadCleanup  = 10 * time.Second
-)
+const uploadCleanup = 10 * time.Second
 
 // Upload copies the file local to remote, an absolute path on the host. It is
 // sent in parts and goes on after a broken connection. remote appears once all
@@ -115,7 +109,7 @@ func (u *upload) sendPart(ctx context.Context, part []byte) error {
 	next := sha256.Sum256(append(bytes.Clone(u.chain), sum[:]...))
 	digest := "sha-256=:" + base64.StdEncoding.EncodeToString(sum[:]) + ":"
 	st, err := u.persist(ctx, func() (*api.UploadStatus, error) {
-		return u.api.FSUploadPart(ctx, u.project, u.agent, u.id, u.at, hex.EncodeToString(u.chain), digest, bytes.NewReader(part))
+		return u.api.FSUploadPart(ctx, u.project, u.agent, u.id, u.at, hex.EncodeToString(u.chain), &api.FSUploadPartQuery{ContentDigest: digest}, bytes.NewReader(part))
 	}, func(st *api.UploadStatus) bool { return st.Received != u.at })
 	if err != nil {
 		return err
@@ -156,8 +150,8 @@ func (u *upload) status(ctx context.Context) func() (*api.UploadStatus, error) {
 // the upload is, and does the step again unless that says that it is done.
 func (u *upload) persist(ctx context.Context, step func() (*api.UploadStatus, error), done func(*api.UploadStatus) bool) (*api.UploadStatus, error) {
 	st, err := step()
-	for try := 0; err != nil && passes(ctx, err) && try < uploadTries; try++ {
-		if pauseErr := pause(ctx, min(time.Second<<try, uploadMaxPause)); pauseErr != nil {
+	for try := 0; err != nil && passes(ctx, err) && try < copyTries; try++ {
+		if pauseErr := pause(ctx, min(time.Second<<try, copyMaxPause)); pauseErr != nil {
 			return nil, pauseErr
 		}
 		now, statusErr := u.status(ctx)()

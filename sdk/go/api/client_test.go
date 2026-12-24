@@ -35,7 +35,7 @@ func TestRequest(t *testing.T) {
 	ctx := t.Context()
 	_, _ = c.ListHosts(ctx, "a/b", &ListHostsQuery{Limit: 200, Tag: []string{"env=prod", "x"}, Desc: new(false)})
 	_, _ = c.FSStat(ctx, "p", "agent", "/a b&c")
-	_, _ = c.FSUploadPart(ctx, "p", "agent", "up", 5, "abc", "", strings.NewReader("bytes"))
+	_, _ = c.FSUploadPart(ctx, "p", "agent", "up", 5, "abc", nil, strings.NewReader("bytes"))
 	_, _ = c.UpdateProject(ctx, "p", &UpdateProjectRequest{AISummariesEnabled: new(false)})
 	_, _ = c.UpdateRole(ctx, "ops", &UpdateRoleRequest{Permissions: []string{}})
 	for i, want := range []struct{ line, kind, body string }{

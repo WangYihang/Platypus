@@ -151,23 +151,43 @@ func TestServerFiles(t *testing.T) {
 	}
 }
 
-// losesAnswer drops the answer to the first part of an upload.
+// losesAnswer drops the answer to the first part of an upload, and breaks the
+// first answer to a download off after 1 MiB.
 type losesAnswer struct {
 	http.RoundTripper
-	lost bool
+	lost, broke bool
 }
 
 func (l *losesAnswer) RoundTrip(r *http.Request) (*http.Response, error) {
 	res, err := l.RoundTripper.RoundTrip(r)
-	if err == nil && r.Method == http.MethodPut && !l.lost {
+	switch {
+	case err != nil:
+	case r.Method == http.MethodPut && !l.lost:
 		l.lost = true
 		_ = res.Body.Close()
 		return nil, io.ErrUnexpectedEOF
+	case strings.HasSuffix(r.URL.Path, "/fs/read") && !l.broke:
+		l.broke = true
+		res.Body = &breaksOff{ReadCloser: res.Body, left: 1 << 20}
 	}
 	return res, err
 }
 
-func TestServerUploadGoesOn(t *testing.T) {
+type breaksOff struct {
+	io.ReadCloser
+	left int
+}
+
+func (b *breaksOff) Read(p []byte) (int, error) {
+	if b.left == 0 {
+		return 0, io.ErrUnexpectedEOF
+	}
+	n, err := b.ReadCloser.Read(p[:min(len(p), b.left)])
+	b.left -= n
+	return n, err
+}
+
+func TestServerCopiesGoOn(t *testing.T) {
 	_, host := serverHost(t)
 	ca, err := os.ReadFile(os.Getenv("PLATYPUS_CA"))
 	if err != nil {
@@ -184,15 +204,27 @@ func TestServerUploadGoesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
+	local, remote, back := filepath.Join(dir, "local"), filepath.Join(dir, "remote"), filepath.Join(dir, "back")
 	content := bytes.Repeat([]byte("0123456789"), 1<<20)
-	if err := os.WriteFile(filepath.Join(dir, "local"), content, 0o600); err != nil {
+	if err := os.WriteFile(local, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.Upload(t.Context(), filepath.Join(dir, "local"), filepath.Join(dir, "remote")); err != nil || !bad.lost {
+	if err := host.Upload(t.Context(), local, remote); err != nil || !bad.lost {
 		t.Fatalf("lost = %v, %v", bad.lost, err)
 	}
-	if got, err := os.ReadFile(filepath.Join(dir, "remote")); err != nil || !bytes.Equal(got, content) {
-		t.Errorf("%d bytes arrived, %v", len(got), err)
+	if err := host.Download(t.Context(), remote, back); err != nil || !bad.broke {
+		t.Fatalf("broke = %v, %v", bad.broke, err)
+	}
+	if got, err := os.ReadFile(back); err != nil || !bytes.Equal(got, content) {
+		t.Errorf("%d bytes came back, %v", len(got), err)
+	}
+	project, err := c.ProjectID(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.API().ListTransfers(t.Context(), project, &api.ListTransfersQuery{Direction: "download", Q: dir})
+	if err != nil || len(list.Items) != 1 || list.Items[0].Status != "done" || list.Items[0].BytesTransferred != int64(len(content)) {
+		t.Errorf("transfers = %+v, %v; want one", list, err)
 	}
 }
 

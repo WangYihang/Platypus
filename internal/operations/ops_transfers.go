@@ -138,6 +138,10 @@ func (s *Service) cancelTransfer(ctx context.Context, c *Call, _ *CancelTransfer
 	if s.cancels == nil {
 		return nil, Errorf(apierror.CodeNotConfigured, "transfer cancel not configured")
 	}
+	// First, so that the client cannot go on with it in between.
+	if err := s.db.FileTransfers().ForbidResume(ctx, ft.ID); err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "cancel transfer", Err: err}
+	}
 	inFlight := ft.Status == storage.TransferStatusPending || ft.Status == storage.TransferStatusRunning
 	if !s.cancels.CancelAnywhere(ft.ID, inFlight) {
 		// The row exists but nothing runs it: most often the
@@ -169,6 +173,16 @@ func NewTransferRecorder(db *storage.DB) *TransferRecorder { return &TransferRec
 // Create inserts the row of a starting transfer.
 func (r *TransferRecorder) Create(ctx context.Context, ft *storage.FileTransfer) error {
 	return r.db.FileTransfers().Create(ctx, ft)
+}
+
+// Get returns the row of transfer id, or storage.ErrNotFound.
+func (r *TransferRecorder) Get(ctx context.Context, id string) (*storage.FileTransfer, error) {
+	return r.db.FileTransfers().Get(ctx, id)
+}
+
+// Resume makes the row of a download run again, from bytes on.
+func (r *TransferRecorder) Resume(ctx context.Context, id string, bytes int64) error {
+	return r.db.FileTransfers().Resume(ctx, id, bytes)
 }
 
 // UpdateProgress records the bytes moved so far.

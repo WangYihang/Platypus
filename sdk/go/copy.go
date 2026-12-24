@@ -1,5 +1,14 @@
 package platypus
 
+import "time"
+
+const (
+	// copyTries is how often a copy tries to go on without any progress. With
+	// the pauses it is about two minutes: a server may restart meanwhile.
+	copyTries    = 8
+	copyMaxPause = 30 * time.Second
+)
+
 // CopyOption changes Upload and Download.
 type CopyOption func(*copyOptions)
 

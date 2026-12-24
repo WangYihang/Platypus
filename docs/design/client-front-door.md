@@ -57,10 +57,13 @@ The CLI uses `API` for signing in, installing plugins and the details of an aler
   would mean something else there.
 - `ProjectID` is new, since most operations of `API` need the ID.
 - `InstallCommand` checks the server's certificate, as the [hardening guide](../hardening.md) wants. For a server with its own
-  authority, `SkipTLSVerify()` must be asked for.
+  authority, `SkipTLSVerify()` must be asked for. The web UI skips the check at first and says so beside the switch: a new
+  server has a certificate of its own, which no new host knows, and somebody reads the command before running it. A program
+  puts it into cloud-init, where nobody looks.
 - A tag without its value (`role=`) is an error. The server takes it as `role`, any value: with an empty variable a
   command would reach more hosts than meant.
-- `Exec` on many hosts leaves out hosts that wait for approval.
+- `Exec` on many hosts leaves out hosts that wait for approval, and its text says so. More than 500 hosts are an error.
+- Optional headers are fields of the query struct, like optional questions: a new one then changes no signature.
 - `host.Dial` needs the connections of a tunnel, that is yamux, protobuf and two packages of the server. It comes with the CLI's
   port forwarding, or not at all if the CLI can keep its own.
 
@@ -340,7 +343,7 @@ places that name 2.0.0 for PyPI have to change: the client's README, the changel
 |---|---|---|
 | The mark on 29 operations, a sentence in the API guide, the three places for PyPI | S | before v2.0.0 |
 | Go: generated part into `api`, the calls with tests, against a real server too | L | after |
-| E, as decided: downloads that go on, used by `Download` | M | after |
+| E, as decided: downloads that go on, used by `Download`. **Done** | M | after |
 | Python: the calls, bytes for uploads | M | after Go |
 | TypeScript, with step L | M | last |
 
