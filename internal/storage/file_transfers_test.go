@@ -3,8 +3,10 @@ package storage_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
@@ -144,6 +146,19 @@ func TestFileTransfers_FinishWithError(t *testing.T) {
 	}
 	if got.Status != storage.TransferStatusFailed || got.ErrorMessage != "permission denied" {
 		t.Fatalf("got status=%q err=%q", got.Status, got.ErrorMessage)
+	}
+
+	// The text can come from the host, as long as it likes.
+	if err := db.FileTransfers().Finish(ctx, tr.ID,
+		storage.TransferStatusFailed, 100, 100, "a\x00"+strings.Repeat("é", 1<<20), time.Now().UTC()); err != nil {
+		t.Fatalf("Finish: %v", err)
+	}
+	got, err = db.FileTransfers().Get(ctx, tr.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if n := len(got.ErrorMessage); n < 4000 || n > 4096 || !strings.HasPrefix(got.ErrorMessage, "a\uFFFDé") || !utf8.ValidString(got.ErrorMessage) {
+		t.Errorf("stored %d bytes: %.20q", n, got.ErrorMessage)
 	}
 }
 

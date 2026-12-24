@@ -85,7 +85,7 @@ func (s *chunkStream) next() (*v2pb.FileChunk, error) {
 	}
 	s.ended = ch.Eof
 	if ch.Error != "" {
-		return ch, errors.New(ch.Error)
+		return ch, operations.AgentError(ch.Error)
 	}
 	return ch, nil
 }

@@ -3,11 +3,14 @@ package operations
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
 
@@ -261,5 +264,13 @@ func TestCollectFile_Incomplete(t *testing.T) {
 		if _, data, err := collectFile(t.Context(), &s, 9); err == nil {
 			t.Errorf("%s: %q without an error", name, data)
 		}
+	}
+}
+
+func TestAgentError_LongText(t *testing.T) {
+	err := AgentError(CodePluginNotInstalled + ": com.example.x " + strings.Repeat("é", 1<<20))
+	var missing *PluginNotInstalled
+	if n := len(err.Error()); n > maxStoredText || !utf8.ValidString(err.Error()) || !errors.As(err, &missing) || missing.PluginID != "com.example.x" {
+		t.Errorf("%d bytes, %+v", n, missing)
 	}
 }
