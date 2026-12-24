@@ -102,12 +102,7 @@ func (e *Ender) clean(left *leftovers, last bool) {
 		left.failed(e.Data, err)
 	} else {
 		defer func() { _ = root.Close() }()
-		if command, err := root.ReadFile("reboot-command"); err == nil {
-			e.reboot = strings.TrimSpace(string(command))
-		}
-		for _, file := range e.DropUploads() {
-			left.add(file, "failed", "the part file of an upload")
-		}
+		e.prepareData(left, root)
 	}
 	for _, name := range []string{"platypus-agent", ".platypus-agent.tmp"} {
 		e.removeOurs(left, e.host.cronDir, name, e.ourJob)
@@ -121,11 +116,26 @@ func (e *Ender) clean(left *leftovers, last bool) {
 	}
 	e.removeProgram(left)
 	if last {
-		for _, dir := range append(e.dirs(), own) {
-			// Fails if something is still in it.
-			if fi, err := os.Lstat(dir); err == nil && fi.IsDir() {
-				_ = os.Remove(dir)
-			}
+		removeEmpty(append(e.dirs(), own))
+	}
+}
+
+// prepareData reads what clean needs from the data directory, and ends the
+// uploads, whose files are elsewhere.
+func (e *Ender) prepareData(left *leftovers, root *os.Root) {
+	if command, err := root.ReadFile("reboot-command"); err == nil {
+		e.reboot = strings.TrimSpace(string(command))
+	}
+	for _, file := range e.DropUploads() {
+		left.add(file, "failed", "the part file of an upload")
+	}
+}
+
+// removeEmpty deletes those of dirs with nothing in them.
+func removeEmpty(dirs []string) {
+	for _, dir := range dirs {
+		if fi, err := os.Lstat(dir); err == nil && fi.IsDir() {
+			_ = os.Remove(dir)
 		}
 	}
 }
@@ -274,19 +284,9 @@ func (e *Ender) removeProgram(left *leftovers) {
 	inside = filepath.ToSlash(inside)
 	ours := e.OwnProgram || err == nil && filepath.IsLocal(inside) && matches(made, inside)
 	if !ours || e.OwnProgram {
-		// An upgrade left these, maybe one of another agent with this program.
-		beside, _ := filepath.Glob(quoteGlob(e.Program) + ".[0-9]*.new")
-		for _, file := range append(beside, e.Program+".bak", e.Program+".new") {
-			if fi, err := os.Lstat(file); err == nil && fi.Mode().IsRegular() {
-				if ours {
-					left.failed(file, os.Remove(file))
-				} else {
-					left.add(file, "program", "")
-				}
-			}
-		}
+		e.removeUpgrades(left, ours)
 	}
-	if fi, err := os.Lstat(e.Program); err != nil || !fi.Mode().IsRegular() {
+	if !isRegular(e.Program) {
 		return
 	}
 	if !ours {
@@ -304,6 +304,26 @@ func (e *Ender) removeProgram(left *leftovers) {
 		return
 	}
 	left.add(moved, "restart", "")
+}
+
+// removeUpgrades deletes what an upgrade left beside the program, or names it:
+// if the program is not ours, it may be of another agent that runs it.
+func (e *Ender) removeUpgrades(left *leftovers, ours bool) {
+	beside, _ := filepath.Glob(quoteGlob(e.Program) + ".[0-9]*.new")
+	for _, file := range append(beside, e.Program+".bak", e.Program+".new") {
+		switch {
+		case !isRegular(file):
+		case ours:
+			left.failed(file, os.Remove(file))
+		default:
+			left.add(file, "program", "")
+		}
+	}
+}
+
+func isRegular(file string) bool {
+	fi, err := os.Lstat(file) //nolint:gosec // G703: our program and what is beside it, and only looked at
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // quoteGlob is p as a pattern that matches only p. Windows has no quoting
