@@ -184,7 +184,10 @@ func (s *AgentLinkService) GetWithSessionID(agentID string) (sess *link.Session,
 		}
 		return sess, sessionID, true
 	}
-	return s.remoteLookup(agentID)
+	if sess, sessionID, ok = s.remoteLookup(agentID); ok {
+		return sess, sessionID, true
+	}
+	return s.GetLocal(agentID) // it may have connected here meanwhile
 }
 
 // mover is optionally implemented by RemoteLinks: whether a draining

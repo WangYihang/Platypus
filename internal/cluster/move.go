@@ -148,9 +148,9 @@ func (n *Node) movingSession(agentID string, e moveEntry) *link.Session {
 
 // awaitAgent opens a raw stream to agentID once it holds a link on a
 // replica other than from (this one included), polling until until or
-// ctx ends.
+// ctx ends. An open that has begun may take longer than until.
 func (n *Node) awaitAgent(ctx context.Context, agentID, from string, until time.Time) (io.ReadWriteCloser, error) {
-	ctx, cancel := context.WithDeadline(ctx, until)
+	wait, cancel := context.WithDeadline(ctx, until)
 	defer cancel()
 	t := time.NewTicker(movePoll)
 	defer t.Stop()
@@ -159,7 +159,7 @@ func (n *Node) awaitAgent(ctx context.Context, agentID, from string, until time.
 			return st, err
 		}
 		select {
-		case <-ctx.Done():
+		case <-wait.Done():
 			metrics.ClusterForward("out", "agent_stream", "move_timeout")
 			return nil, ErrNotHere
 		case <-t.C:

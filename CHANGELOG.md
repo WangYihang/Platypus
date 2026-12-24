@@ -805,6 +805,8 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (server) During an upgrade with several servers, a request for a host that was
+  just connecting to its new server could fail with "agent not connected".
 - (server) **A project that ever had a connected host can be deleted** (it
   answered 500). Its hosts and recordings go, with their files, and its agents
   are disconnected; the activity log stays. The project whose CA signs the

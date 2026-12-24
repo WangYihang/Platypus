@@ -35,6 +35,22 @@ func TestAgentLinkService_GetMissing(t *testing.T) {
 	}
 }
 
+// landing is the other replicas while an agent connects to this one: none has
+// its link, and it is here before they have answered.
+type landing struct{ land func() }
+
+func (l landing) Lookup(string) (*link.Session, string, bool) { l.land(); return nil, "", false }
+func (landing) RemoteIDs() []string                           { return nil }
+
+func TestAgentLinkService_GetWhileTheAgentConnects(t *testing.T) {
+	s := NewAgentLinkService()
+	sess := &link.Session{}
+	s.SetCluster(nil, landing{func() { s.Register("a-1", sess) }})
+	if got, ok := s.Get("a-1"); !ok || got != sess {
+		t.Fatalf("Get = %p, %v; want %p", got, ok, sess)
+	}
+}
+
 func TestAgentLinkService_Unregister(t *testing.T) {
 	s := NewAgentLinkService()
 	sess := &link.Session{}
