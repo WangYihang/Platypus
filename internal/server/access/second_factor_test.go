@@ -232,6 +232,12 @@ func (u *factorUser) forget() {
 	must(u.t, err)
 }
 
+func (u *factorUser) id() string {
+	found, err := u.db.Users().GetByUsername(u.t.Context(), u.name)
+	must(u.t, err)
+	return found.ID
+}
+
 // unlock lets the time of a lock pass.
 func (u *factorUser) unlock() {
 	_, err := u.db.ExecContext(u.t.Context(), `UPDATE user_totp SET locked_until_ms = 0`)
@@ -371,13 +377,20 @@ func TestWrongCodesLock(t *testing.T) {
 	if a := u.login(u.code(0)); a.RetryAfter != "60" {
 		t.Errorf("after six: %s, %s", a, a.RetryAfter)
 	}
+	// Else whoever knows the password guesses without a limit.
 	pw := "li-has-a-new-Passw0rd"
 	if a := u.send(http.MethodPatch, "/auth/password", u.session, map[string]string{"old_password": u.pw, "new_password": pw}); a.Status != http.StatusNoContent {
 		t.Fatal(a)
 	}
 	u.pw = pw
+	if a := u.login(u.code(0)); !a.is(429, "rate_limited", "locked") {
+		t.Errorf("one's own password change ends the lock: %s", a)
+	}
+	if a := u.send(http.MethodPatch, "/users/"+u.id(), u.sessionOf(t, u.root.ID), map[string]string{"password": pw}); a.Status != http.StatusOK {
+		t.Fatal(a)
+	}
 	if a := u.login(u.code(0)); a.Status != http.StatusOK {
-		t.Errorf("a new password does not end the lock: %s", a)
+		t.Errorf("a reset by an administrator does not end the lock: %s", a)
 	}
 }
 

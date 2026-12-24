@@ -130,27 +130,13 @@ func (r *UserRepo) Count(ctx context.Context) (int, error) {
 	return n, err
 }
 
-// UpdatePasswordHash also ends the lock after wrong second-factor codes: they
-// were guessed with the old password.
 func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	res, err := tx.ExecContext(ctx,
+	res, err := r.db.ExecContext(ctx,
 		`UPDATE users SET password_hash = ? WHERE id = ?`, hash, id)
 	if err != nil {
 		return err
 	}
-	if err := expectOneRow(res); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx,
-		`UPDATE user_totp SET failures = 0, locked_until_ms = 0 WHERE user_id = ?`, id); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return expectOneRow(res)
 }
 
 func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role) error {
