@@ -13,7 +13,7 @@
 # refuses to install when the signature cannot be checked.
 #
 # Environment:
-#   PLATYPUS_VERSION         release tag (default: the newest v2+ release, pre-releases included)
+#   PLATYPUS_VERSION         release tag (default: the newest final v2+ release)
 #   PLATYPUS_INSTALL_DIR     where the binary goes (default /usr/local/bin)
 #   PLATYPUS_RELEASE_PUBKEY  another base64 release public key, for a fork;
 #                            a signature is required then
@@ -68,7 +68,9 @@ detect_platform() {
 resolve_version() {
   [ -n "${PLATYPUS_VERSION:-}" ] && { VERSION="$PLATYPUS_VERSION"; return; }
   fetch "https://api.github.com/repos/$REPO/releases?per_page=30" "$TMP/releases.json"
-  VERSION="$(sed -n 's/.*"tag_name": *"\(v[2-9][0-9.]*[^"]*\)".*/\1/p' "$TMP/releases.json" | head -n 1)"
+  sed -n 's/.*"tag_name": *"\(v[2-9][0-9.]*[^"]*\)".*/\1/p' "$TMP/releases.json" >"$TMP/tags"
+  # A pre-release has a "-" in its tag. It is taken only while there is no final release.
+  VERSION="$({ grep -v -e - "$TMP/tags" || cat "$TMP/tags"; } | head -n 1)"
   [ -n "$VERSION" ] || die "could not find a v2 release; set PLATYPUS_VERSION"
 }
 

@@ -19,9 +19,10 @@ const Releases = z.array(z.object({
     assets: z.array(z.object({ name: z.string(), size: z.number(), digest: z.string().nullish() })),
 }));
 
-/** The newest release of version 2 or later in GitHub's list, or an error. */
+/** The newest final release of version 2 or later in GitHub's list, a pre-release while there is none, or an error. */
 export function newest(answer: unknown): Release {
-    const r = checked(Releases, answer, "the answer").find((x) => !x.draft && /^v([2-9]|\d\d)[\w.-]*$/.test(x.tag_name));
+    const all = checked(Releases, answer, "the answer").filter((x) => !x.draft && /^v([2-9]|\d\d)[\w.-]*$/.test(x.tag_name));
+    const r = all.find((x) => !x.prerelease) ?? all[0];
     if (!r) throw new Error("no release of version 2 in the answer");
     const files = r.assets.map((a) => ({ name: a.name, size: a.size, sha256: a.digest?.replace(/^sha256:/, "") ?? "" }));
     for (const f of files) if (!/^[\w.-]+$/.test(f.name) || !(f.size > 0) || !/^[0-9a-f]{64}$/.test(f.sha256)) throw new Error(`${r.tag_name}: "${f.name}" has no size or sha256`);

@@ -118,6 +118,34 @@ func TestInstallScriptKey(t *testing.T) {
 	}
 }
 
+// TestInstallScriptNewest: without a version it takes the newest final v2
+// release, and a pre-release only while there is no final one.
+func TestInstallScriptNewest(t *testing.T) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("install.sh supports linux and darwin")
+	}
+	for want, tags := range map[string][]string{
+		"v2.0.1":      {"v2.1.0-rc.2", "v2.0.1", "v2.1.0-rc.1", "v2.0.0", "v1.6.0"},
+		"v2.0.0-rc.3": {"v2.0.0-rc.3", "v2.0.0-rc.2", "v1.6.0"},
+	} {
+		list := "["
+		for _, tag := range tags {
+			list += fmt.Sprintf("\n  {\n    \"tag_name\": %q,\n  }", tag)
+		}
+		tools := t.TempDir()
+		// Gives the list of releases, and no file of any release.
+		curl := "#!/bin/sh\nfor a; do case $a in https://api.github.com/*) printf '%s' '" + list + "' >\"$5\"; exit;; esac; done\nexit 22\n"
+		if err := os.WriteFile(filepath.Join(tools, "curl"), []byte(curl), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "../install.sh")
+		cmd.Env = append(os.Environ(), "PATH="+tools+":"+os.Getenv("PATH"), "PLATYPUS_VERSION=", "PLATYPUS_INSTALL_DIR="+t.TempDir())
+		if out, _ := cmd.CombinedOutput(); !strings.Contains(string(out), "platypus-server "+want+" for ") {
+			t.Errorf("of %v: %s, want %s", tags, out, want)
+		}
+	}
+}
+
 // TestInstallScriptUnsigned: without OpenSSL 3 the release installs, and
 // a warning is the last line on stderr; PLATYPUS_REQUIRE_SIGNATURE refuses.
 func TestInstallScriptUnsigned(t *testing.T) {
