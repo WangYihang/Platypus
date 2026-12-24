@@ -137,8 +137,8 @@ func TestIssueAgentCert_ValidChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("IssueAgentCert: %v", err)
 	}
-	if res.Serial != 1 {
-		t.Fatalf("first serial = %d; want 1", res.Serial)
+	if res.Serial <= 0 {
+		t.Fatalf("first serial = %d; want a positive one", res.Serial)
 	}
 
 	// Parse both PEMs. Leaf's issuer must match the CA's subject, and
@@ -267,8 +267,7 @@ func TestIssueAgentLeafFromCSR_RejectsNonEd25519(t *testing.T) {
 	}
 }
 
-// Second issue gets serial=2, lands in issued_certs, both rows visible
-// via ListByProject newest-first.
+// Each serial is above the last, and ListByProject lists the newest first.
 func TestIssueAgentCert_AllocatesIncrementingSerial(t *testing.T) {
 	svc, db, admin, proj := setup(t)
 	ctx := context.Background()
@@ -292,9 +291,37 @@ func TestIssueAgentCert_AllocatesIncrementingSerial(t *testing.T) {
 	if len(rows) != 3 {
 		t.Fatalf("issued count = %d; want 3", len(rows))
 	}
-	// Descending serial → newest first
-	if rows[0].Serial != 3 || rows[2].Serial != 1 {
-		t.Fatalf("serial order = [%d..%d]; want [3..1]", rows[0].Serial, rows[2].Serial)
+	if rows[0].Serial <= rows[1].Serial || rows[1].Serial <= rows[2].Serial {
+		t.Fatalf("serials = %d, %d, %d; want the newest, highest first", rows[0].Serial, rows[1].Serial, rows[2].Serial)
+	}
+}
+
+// A database put back from an older copy does not give out a serial that was
+// issued after the copy; a clock that is behind still counts up.
+func TestIssueAgentCert_SerialAfterRestore(t *testing.T) {
+	svc, db, admin, proj := setup(t)
+	ctx := context.Background()
+	if _, err := svc.EnsureCA(ctx, proj.ID, admin.ID); err != nil {
+		t.Fatal(err)
+	}
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	issue := func(counter int64) int64 {
+		t.Helper()
+		if _, err := db.ExecContext(ctx, `UPDATE project_ca SET serial_counter = ? WHERE project_id = ?`, counter, proj.ID); err != nil {
+			t.Fatal(err)
+		}
+		res, err := svc.IssueAgentCert(ctx, pki.IssueInput{ProjectID: proj.ID, AgentID: "a", AgentPubKey: pub})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Serial
+	}
+	if got, start := issue(10), int64(1_700_000_000_000); got < start {
+		t.Fatalf("serial after the counter went back to 10 = %d, want the time in milliseconds", got)
+	}
+	ahead := time.Now().Add(time.Hour).UnixMilli()
+	if got := issue(ahead); got != ahead+1 {
+		t.Fatalf("serial with the clock behind = %d, want %d", got, ahead+1)
 	}
 }
 

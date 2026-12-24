@@ -100,8 +100,8 @@ func TestIssueAgentCert_InactiveParent(t *testing.T) {
 		t.Fatalf("issued rows = %d, %v; want only the parent", len(rows), err)
 	}
 	next, err := svc.IssueAgentCert(ctx, pki.IssueInput{ProjectID: proj.ID, AgentID: "a", AgentPubKey: pub})
-	if err != nil || next.Serial != first.Serial+1 {
-		t.Fatalf("next serial = %v, %v; want %d (refused renewals use none)", next, err, first.Serial+1)
+	if err != nil || next.Serial <= first.Serial {
+		t.Fatalf("next serial = %v, %v; want one above %d", next, err, first.Serial)
 	}
 }
 
