@@ -133,6 +133,10 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(-2*window), nil); err != nil {
 		t.Fatal(err)
 	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("told too soon after the last: %+v", got)
+	}
+	now = now.Add(presenceSpacing)
 	got = poll()
 	if len(got) != 1 || got[0].Event != EventHostOffline || !strings.Contains(got[0].Title, "主机下线") {
 		t.Fatalf("offline transition = %+v", got)
@@ -142,6 +146,22 @@ func TestHostPresenceMonitor_OnlineOfflineTransitions(t *testing.T) {
 	}
 	if got := poll(); len(got) != 0 {
 		t.Fatalf("offline repeated %+v", got)
+	}
+
+	// In a mute the bot is quiet, and after it compares with what it told last.
+	mute := storage.AlertMute{ProjectID: storage.DefaultProjectID, HostID: host.ID, CreatedBy: "u", StartsAt: now.UnixMilli(), EndsAt: now.Add(time.Hour).UnixMilli()}
+	if err := db.Alerts().CreateMute(ctx, &mute, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Hosts().TouchLastSeen(ctx, "agent-1", now.Add(time.Hour), nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := poll(); len(got) != 0 {
+		t.Fatalf("told in a mute: %+v", got)
+	}
+	now = now.Add(time.Hour)
+	if got := poll(); len(got) != 1 || got[0].Event != EventHostOnline {
+		t.Fatalf("after the mute: %+v", got)
 	}
 
 	// Pending hosts never produce presence notifications.

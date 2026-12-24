@@ -17,9 +17,12 @@ const (
 	sendInterval = 5 * time.Second
 	// sendAtOnce is how many channels are sent to at the same time.
 	sendAtOnce = 8
-	// maxListed is how many alerts, and how many hosts, a message lists. It
-	// gives the number of all of them.
+	// maxListed is how many lines a text has, and how many alerts, and
+	// hosts, a JSON message. Both give the number of all of them.
 	maxListed = 50
+	// maxRead is how many alerts, and hosts, are read to put the same into
+	// one line.
+	maxRead = 5_000
 )
 
 // Channels sends alerts to the channels of their rules. Run is for the
@@ -137,11 +140,11 @@ func (w *Channels) sendNext(ctx context.Context, channelID string) error {
 	if err != nil || delivery == "" {
 		return err
 	}
-	listed, total, err := repo.DeliveryAlerts(ctx, delivery, maxListed)
+	listed, total, err := repo.DeliveryAlerts(ctx, delivery, maxRead)
 	if err != nil {
 		return err
 	}
-	hosts, hostsAll, err := repo.DeliveryHosts(ctx, delivery, maxListed)
+	hosts, hostsAll, err := repo.DeliveryHosts(ctx, delivery, maxRead)
 	if err != nil {
 		return err
 	}

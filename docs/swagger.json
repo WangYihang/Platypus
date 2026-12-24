@@ -7572,6 +7572,282 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/alert_mutes": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What holds back messages about alerts now or will, and what did in the last 90\ndays: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read\nare left out.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "List mutes",
+                "operationId": "list_alert_mutes",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "leave out those that are over",
+                        "name": "current",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only those for this host, also by a tag or for all hosts",
+                        "name": "host_id",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMutesPage"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:ack. Alerts open and end as always, but channels are not told until\nthe mute ends; then they hear of what is still open. host_id or tag says which\nhosts, rule_id which rule; what is absent means all. A login after failed attempts\nis told all the same unless its rule is named. A mute lasts 30 days at most, and\nbegins now or at most 30 days ahead. Without a rule it also holds back that hosts\ngo online or offline.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Mute alerts for a while",
+                "operationId": "create_alert_mute",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "What to mute and until when",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project, host or rule",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many mutes as it may have",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/alert_mutes/{id}": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:ack. What is still open is told with the next message. A mute that\nhas not begun is deleted.",
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "End a mute now",
+                "operationId": "end_alert_mute",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Mute ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such mute",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the mute is over",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Needs alerts:ack. It must not be over.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "alerts"
+                ],
+                "summary": "Change when a mute ends",
+                "operationId": "move_alert_mute_end",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Mute ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "The new end",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such mute",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the mute is over",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/alert_rules": {
             "get": {
                 "security": [
@@ -27940,6 +28216,89 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.AlertMuteView": {
+            "type": "object",
+            "required": [
+                "created_at_ms",
+                "created_by",
+                "ends_at_ms",
+                "id",
+                "starts_at_ms"
+            ],
+            "properties": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "created_by": {
+                    "type": "string"
+                },
+                "created_by_name": {
+                    "type": "string"
+                },
+                "default_name": {
+                    "description": "DefaultName: the rule has the name that its kind gives it.",
+                    "type": "boolean"
+                },
+                "ended_by": {
+                    "description": "EndedBy is who ended it early.",
+                    "type": "string"
+                },
+                "ended_by_name": {
+                    "type": "string"
+                },
+                "ends_at_ms": {
+                    "type": "integer"
+                },
+                "host_id": {
+                    "description": "HostID or Tag, a key or key=value, says which hosts it is for; without\nboth it is for all.",
+                    "type": "string"
+                },
+                "hostname": {
+                    "description": "Hostname is absent when the host is deleted.",
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "rule_id": {
+                    "description": "RuleID is absent for all rules.",
+                    "type": "string"
+                },
+                "rule_kind": {
+                    "type": "string"
+                },
+                "rule_name": {
+                    "description": "RuleName and RuleKind are absent when the rule is deleted.",
+                    "type": "string"
+                },
+                "starts_at_ms": {
+                    "type": "integer"
+                },
+                "tag": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.AlertMutesPage": {
+            "type": "object",
+            "required": [
+                "mutes"
+            ],
+            "properties": {
+                "mutes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AlertMuteView"
+                    }
+                },
+                "next_cursor": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.AlertRuleChannel": {
             "type": "object",
             "required": [
@@ -28211,6 +28570,10 @@
                     ]
                 },
                 "last_seen_at_ms": {
+                    "type": "integer"
+                },
+                "muted_until_ms": {
+                    "description": "MutedUntilMs is set while messages about the alert are held back.",
                     "type": "integer"
                 },
                 "opened_at_ms": {
@@ -30260,6 +30623,37 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.CreateAlertMuteRequest": {
+            "type": "object",
+            "required": [
+                "ends_at_ms"
+            ],
+            "properties": {
+                "ends_at_ms": {
+                    "description": "EndsAtMs is at most 30 days after the start.",
+                    "type": "integer"
+                },
+                "host_id": {
+                    "description": "HostID or Tag, a key or key=value, says which hosts; without both it is\nall of the project.",
+                    "type": "string"
+                },
+                "reason": {
+                    "description": "Reason says why, at most 500 bytes.",
+                    "type": "string"
+                },
+                "rule_id": {
+                    "description": "RuleID is the only rule to mute. Without it all are, except for a login\nafter failed attempts.",
+                    "type": "string"
+                },
+                "starts_at_ms": {
+                    "description": "StartsAtMs is now when absent, and at most 30 days ahead.",
+                    "type": "integer"
+                },
+                "tag": {
+                    "type": "string"
                 }
             }
         },
@@ -34269,6 +34663,18 @@
                 },
                 "max": {
                     "type": "number"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.MoveAlertMuteEndRequest": {
+            "type": "object",
+            "required": [
+                "ends_at_ms"
+            ],
+            "properties": {
+                "ends_at_ms": {
+                    "description": "EndsAtMs is at most 30 days after the start.",
+                    "type": "integer"
                 }
             }
         },

@@ -115,8 +115,16 @@ function isEndedAgent(m: Capture): boolean {
     return /status of (404|502)/.test(m.text) && !!m.location?.endsWith("/sysinfo");
 }
 
+/** The IDs of hosts that a test deletes while their page is open: the page may
+ *  hear of it, and ask for the host again, before it leaves. */
+export const deletedHosts = new Set<string>();
+
+function isDeletedHost(m: Capture): boolean {
+    return /status of 404/.test(m.text) && deletedHosts.has(m.location?.match(/\/hosts\/([\w-]+)(\/sessions)?$/)?.[1] ?? "");
+}
+
 function isIgnored(m: Capture): boolean {
-    return isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
+    return isDeletedHost(m) || isEndedAgent(m) || isTooOldForChecks(m) || isUploadQuestion(m) || isStopQuestion(m) || isGoneFile(m) || isUploadWaiting(m) || isUnknownMember(m) || isRefusedBackupCheck(m) || isRefusedCredential(m) || isRefusedView(m) || IGNORE_PATTERNS.some((re) => re.test(m.text));
 }
 
 /** Lets the page read and write the clipboard, as each engine wants it. */

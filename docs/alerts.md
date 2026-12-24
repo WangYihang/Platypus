@@ -65,7 +65,7 @@ Admins can change each rule, switch it off, and add up to 50 of the same kinds. 
 cannot be deleted.
 
 - **Hosts:** a rule is for all hosts, or for those with a tag, or without one. To keep one host quiet,
-  tag it `alerts=off` and leave out that tag in the rules.
+  tag it `alerts=off` and leave out that tag in the rules. For a while, [mute it](#mutes).
 - **Preview** shows what a rule would find in the data of the server. For logins and memory that is the
   last 7 days.
 - **When you switch a rule off, its alerts end.** Any other change leaves open alerts as they are.
@@ -128,6 +128,35 @@ more, [use a webhook](alert-webhook.md).
 Alerts are kept for ever. To delete finished ones after some days, set `alerts.retention_days` under
 *Admin → Settings*.
 
+## Mutes
+
+Before maintenance, mute the alerts of a host for two hours: **nobody is woken, and it ends by itself.** Alerts are
+recorded as always and are in the list at once, only messages are held back.
+
+Choose *Mute…* on an alert or a rule, *Mute alerts…* in the menu of a host, or *Alerts → Mutes*:
+
+- **Hosts:** one, those with a tag, or all of the project. A host that gets the tag later is muted too.
+- **Rule:** one, or all. **Login after failed attempts is sent all the same**, unless you choose that rule:
+  maintenance does not cause it, and an intruder may.
+- **Time:** from now or a later time, at most 30 days ahead and 30 days long.
+
+![The mutes of a project: two that are running, one that is planned and one that somebody ended early](screenshots/alert-mutes.webp)
+
+When the mute ends:
+
+| What happened meanwhile | Message |
+|---|---|
+| An alert opened and is still open | one, with all others |
+| It opened and is over or was acknowledged | none |
+| An alert that you were told of before is over | "is over" |
+| A host went offline and is back | none |
+
+- To stop a rule for good, switch it off instead. That also ends its alerts.
+- You can end a mute early or move its end. When several are for an alert, it is quiet until the last one ends.
+- Only a mute of all rules holds back [hosts going online and offline](#hosts-online-and-offline), also those that the
+  [bot for the whole server](notifications.md) tells of. Tests and [other events](#other-events) are always sent.
+- Mutes stay in the list for 90 days after their end. A project can have 100 that are not over.
+
 ## Channels
 
 1. Add a channel under *Alerts → Channels* and send a test. You need to be an admin of the project.
@@ -145,8 +174,10 @@ key fingerprints.** When messages do not arrive, a red note over the alerts tell
 
 - One message when an alert opens, and one when it has been over for 10 minutes. Nothing when somebody
   acknowledges it.
-- At most one message in 30 seconds, with everything since the last one. It lists up to 50 alerts and
-  says how many there are.
+- At most one message in 30 seconds, with everything since the last one, the most severe first. It has
+  up to 50 lines and says how many alerts there are.
+- The same on three or more hosts is one line: `12 hosts offline: web-01, web-02, web-03 and 9 more`. The same means one
+  rule, severity and subject, such as a disk or a service. JSON messages list each alert, up to 50.
 - If the receiver does not answer, or answers 408, 429 or 5xx, the server tries 8 times in about 12 hours. Any other error ends it at
   once. The alert shows what became of its messages, and an admin can send a failed one again there.
 - A message can arrive twice if the server stops at the wrong moment.
@@ -318,11 +349,11 @@ again later and never sends directly. Without a proxy, a host name in that setti
 | Permission | Allows | Held by |
 |---|---|---|
 | `hosts:read` | read alerts and rules | viewer, operator, admin |
-| `alerts:ack` | acknowledge alerts | operator, admin |
+| `alerts:ack` | acknowledge and mute alerts | operator, admin |
 | `alerts:manage` | change rules and channels, send a test, send a failed message again | admin |
 
 You see only alerts about data that you may read: keys, health, services, backups, vulnerabilities, new things and
 watched files need `inventory:read`, the two login rules `inventory:history`. The activity log has who
-acknowledged an alert or changed a rule or channel.
+acknowledged or muted an alert or changed a rule or channel.
 
 Scripts can use the [REST API](api.md), and AI agents can read alerts and rules ([MCP](mcp.md#tools)).

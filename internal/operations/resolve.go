@@ -171,6 +171,7 @@ const (
 	ObjectAlertRule       = "alert rule"
 	ObjectAlertChannel    = "channel"
 	ObjectAlertDelivery   = "delivery"
+	ObjectAlertMute       = "mute"
 	ObjectInspection      = "inspection"
 	ObjectInspectionRun   = "inspection run"
 	ObjectTunnel          = "tunnel"
@@ -213,7 +214,7 @@ func (s *Service) objectByID(ctx context.Context, ref *ObjectRef) (string, any, 
 		return rec.ProjectID, rec, nil
 	}
 	switch ref.Kind {
-	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery:
+	case ObjectAlert, ObjectAlertRule, ObjectAlertChannel, ObjectAlertDelivery, ObjectAlertMute:
 		return s.alertObjectByID(ctx, ref)
 	case ObjectInspection, ObjectInspectionRun:
 		return s.inspectionObjectByID(ctx, ref)
@@ -243,8 +244,8 @@ func (s *Service) inspectionObjectByID(ctx context.Context, ref *ObjectRef) (str
 	return i.ProjectID, i, nil
 }
 
-// alertObjectByID is objectByID for alerts, their rules, channels and
-// deliveries.
+// alertObjectByID is objectByID for alerts, their rules, channels,
+// deliveries and mutes.
 func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, any, error) {
 	switch ref.Kind {
 	case ObjectAlertRule:
@@ -265,6 +266,12 @@ func (s *Service) alertObjectByID(ctx context.Context, ref *ObjectRef) (string, 
 			return "", nil, lookupError(err, ref.Kind, "load delivery")
 		}
 		return projectID, d, nil
+	case ObjectAlertMute:
+		m, err := s.db.Alerts().Mute(ctx, ref.ID)
+		if err != nil {
+			return "", nil, lookupError(err, ref.Kind, "load mute")
+		}
+		return m.ProjectID, m, nil
 	}
 	a, err := s.db.Alerts().Get(ctx, ref.ID)
 	if err != nil {

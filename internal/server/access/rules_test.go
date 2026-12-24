@@ -140,6 +140,9 @@ admin:users
 	PATCH /api/v1/users/:id
 	GET /api/v1/users/roles
 alerts:ack
+	POST /api/v1/projects/:pid/alert_mutes
+	DELETE /api/v1/projects/:pid/alert_mutes/:id
+	PATCH /api/v1/projects/:pid/alert_mutes/:id
 	POST /api/v1/projects/:pid/alerts/acknowledge
 alerts:manage
 	GET /api/v1/projects/:pid/alert_channels
@@ -231,6 +234,7 @@ hosts:manage
 hosts:read
 	GET /api/v1/projects/:pid/agent_upgrades/summary
 	GET /api/v1/projects/:pid/agents/:agent_id/sys
+	GET /api/v1/projects/:pid/alert_mutes
 	GET /api/v1/projects/:pid/alert_rules
 	GET /api/v1/projects/:pid/alerts
 	GET /api/v1/projects/:pid/alerts/:id

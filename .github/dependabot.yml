@@ -10,11 +10,14 @@ version: 2
 # ecosystem is reviewable; nine separate PRs is what left #340 open long
 # enough that Dependabot stopped rebasing it and it had to be resolved
 # by hand.
+#
+# Updates go to dev, like all work (CONTRIBUTING.md). GitHub reads this file from main.
 
 updates:
   # ---------- Go ----------
   - package-ecosystem: gomod
     directory: "/"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -36,6 +39,7 @@ updates:
 
   - package-ecosystem: gomod
     directory: "/desktop"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -56,6 +60,7 @@ updates:
   # ---------- Python (the tools of sdk/python) ----------
   - package-ecosystem: pip
     directory: "/sdk/python"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -70,6 +75,7 @@ updates:
   # ---------- npm ----------
   - package-ecosystem: npm
     directory: "/desktop/frontend"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -123,6 +129,7 @@ updates:
 
   - package-ecosystem: npm
     directory: "/e2e"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -136,6 +143,7 @@ updates:
 
   - package-ecosystem: npm
     directory: "/website"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -149,6 +157,7 @@ updates:
 
   - package-ecosystem: npm
     directory: "/sdk/typescript"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -173,6 +182,7 @@ updates:
       - "/plugins/optional/*"
       - "/plugins/system/*"
       - "/plugins/shared/*"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -188,6 +198,7 @@ updates:
   # Pinned by digest in the Dockerfile.
   - package-ecosystem: docker
     directory: "/"
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -203,6 +214,7 @@ updates:
   # Pinned by commit; Dependabot moves the commit and the version comment.
   - package-ecosystem: github-actions
     directory: "/"
+    target-branch: dev
     schedule:
       interval: monthly
     commit-message:

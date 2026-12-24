@@ -421,6 +421,39 @@ export interface AlertDeliveryView {
     state: "pending" | "sent" | "failed" | (string & {});
 }
 
+export interface AlertMuteView {
+    created_at_ms: number;
+    created_by: string;
+    created_by_name?: string;
+    /** DefaultName: the rule has the name that its kind gives it. */
+    default_name?: boolean;
+    /** EndedBy is who ended it early. */
+    ended_by?: string;
+    ended_by_name?: string;
+    ends_at_ms: number;
+    /**
+     * HostID or Tag, a key or key=value, says which hosts it is for; without
+     * both it is for all.
+     */
+    host_id?: string;
+    /** Hostname is absent when the host is deleted. */
+    hostname?: string;
+    id: string;
+    reason?: string;
+    /** RuleID is absent for all rules. */
+    rule_id?: string;
+    rule_kind?: string;
+    /** RuleName and RuleKind are absent when the rule is deleted. */
+    rule_name?: string;
+    starts_at_ms: number;
+    tag?: string;
+}
+
+export interface AlertMutesPage {
+    mutes: AlertMuteView[];
+    next_cursor?: string;
+}
+
 export interface AlertRuleChannel {
     id: string;
     name: string;
@@ -559,6 +592,8 @@ export interface AlertView {
     id: string;
     kind: "ssh_key_added" | "login_after_failures" | "finding_new" | "login_failures" | "host_offline" | "host_indirect" | "usage_high" | "host_health" | "service_failed" | "backup_problem" | "vulnerability_new" | "oom_kill" | "item_new" | "file_changed" | "machine_changed" | (string & {});
     last_seen_at_ms: number;
+    /** MutedUntilMs is set while messages about the alert are held back. */
+    muted_until_ms?: number;
     opened_at_ms: number;
     project_id: string;
     resolved_at_ms?: number;
@@ -2129,6 +2164,26 @@ export interface ContainersRefreshed {
 export interface CrashDump {
     mtime_unix?: number;
     path: string;
+}
+
+export interface CreateAlertMuteRequest {
+    /** EndsAtMs is at most 30 days after the start. */
+    ends_at_ms: number;
+    /**
+     * HostID or Tag, a key or key=value, says which hosts; without both it is
+     * all of the project.
+     */
+    host_id?: string;
+    /** Reason says why, at most 500 bytes. */
+    reason?: string;
+    /**
+     * RuleID is the only rule to mute. Without it all are, except for a login
+     * after failed attempts.
+     */
+    rule_id?: string;
+    /** StartsAtMs is now when absent, and at most 30 days ahead. */
+    starts_at_ms?: number;
+    tag?: string;
 }
 
 export interface CreateHostReportRequest {
@@ -4769,6 +4824,11 @@ export interface Module {
     taints?: string;
     truncated?: boolean;
     used_by?: string[];
+}
+
+export interface MoveAlertMuteEndRequest {
+    /** EndsAtMs is at most 30 days after the start. */
+    ends_at_ms: number;
 }
 
 export interface Neighbour {

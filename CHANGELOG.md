@@ -198,6 +198,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
   that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
   See [containers](docs/inventory/software.md#container-logs).
+- (ui, server) **Mute alerts for a while** (#614), such as during maintenance: of a host, of
+  hosts with a tag or of the project, for one rule or all, now or planned. Alerts are
+  recorded as always, but nobody gets a message. The mute ends by itself, and what is still
+  open is sent then. Whoever may acknowledge alerts may mute them. The bot for the whole server
+  (`--feishu-webhook`) is quiet about muted hosts too. In the API: `alert_mutes`. See
+  [mutes](docs/alerts.md#mutes).
 
 ### Changed (v2.1.0)
 
@@ -231,6 +237,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permission you have.
 - (ui) Opening *Containers* of a host collects them again when the last time is over
   a minute ago, for those with `inventory:refresh`. The state says since when.
+- (server) **The same alert on three or more hosts is one line** in the messages of channels, such as
+  "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
+  whole server sends one message instead of one per host, and at most every 30 seconds; with a
+  template of your own it is still one per host.
 
 ### Fixed (v2.1.0)
 

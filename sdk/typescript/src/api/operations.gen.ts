@@ -375,6 +375,19 @@ export class Operations {
     }
 
     /**
+     * Mute alerts for a while
+     * Needs alerts:ack. Alerts open and end as always, but channels are not told until
+     * the mute ends; then they hear of what is still open. host_id or tag says which
+     * hosts, rule_id which rule; what is absent means all. A login after failed attempts
+     * is told all the same unless its rule is named. A mute lasts 30 days at most, and
+     * begins now or at most 30 days ahead. Without a rule it also holds back that hosts
+     * go online or offline.
+     */
+    createAlertMute(pid: string, body: t.CreateAlertMuteRequest): Promise<t.AlertMuteView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/alert_mutes`, { body });
+    }
+
+    /**
      * Create an alert rule
      * Needs alerts:manage and the permission to read what the kind watches. What is
      * absent is as in the built-in rule of the kind, so a kind whose built-in rule is
@@ -580,6 +593,15 @@ export class Operations {
      */
     enablePlugin(pid: string, agentId: string, pluginId: string, body: t.EnableRequest): Promise<{ enabled?: boolean; plugin_id?: string; status?: string }> {
         return this.#http.json("PATCH", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/plugins/${encodeURIComponent(pluginId)}`, { body });
+    }
+
+    /**
+     * End a mute now
+     * Needs alerts:ack. What is still open is told with the next message. A mute that
+     * has not begun is deleted.
+     */
+    endAlertMute(pid: string, id: string): Promise<void> {
+        return this.#http.none("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/alert_mutes/${encodeURIComponent(id)}`);
     }
 
     /**
@@ -1501,6 +1523,16 @@ export class Operations {
     }
 
     /**
+     * List mutes
+     * What holds back messages about alerts now or will, and what did in the last 90
+     * days: the running, the planned, then those that are over. Mutes of a rule whose kind the caller may not read
+     * are left out.
+     */
+    listAlertMutes(pid: string, query?: ListAlertMutesQuery): Promise<t.AlertMutesPage> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/alert_mutes`, { query });
+    }
+
+    /**
      * List alert rules
      * The built-in rules first, one per kind, then the others by age. Rules on
      * SSH keys are listed for callers with inventory:read, those on logins for
@@ -2208,6 +2240,14 @@ export class Operations {
     /** List the versions of a marketplace plugin */
     marketplaceVersions(id: string): Promise<{ versions?: t.PluginRow[] }> {
         return this.#http.json("GET", `/api/v1/marketplace/plugins/${encodeURIComponent(id)}/versions`);
+    }
+
+    /**
+     * Change when a mute ends
+     * Needs alerts:ack. It must not be over.
+     */
+    moveAlertMuteEnd(pid: string, id: string, body: t.MoveAlertMuteEndRequest): Promise<t.AlertMuteView> {
+        return this.#http.json("PATCH", `/api/v1/projects/${encodeURIComponent(pid)}/alert_mutes/${encodeURIComponent(id)}`, { body });
     }
 
     /**
@@ -3489,6 +3529,18 @@ export interface ListAlertChannelDeliveriesQuery {
 
 /** What listAlertChannels can be asked for. */
 export interface ListAlertChannelsQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
+}
+
+/** What listAlertMutes can be asked for. */
+export interface ListAlertMutesQuery {
+    /** leave out those that are over */
+    current?: boolean;
+    /** only those for this host, also by a tag or for all hosts */
+    host_id?: string;
     /** page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */

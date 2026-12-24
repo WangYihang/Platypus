@@ -2,8 +2,8 @@
 title: Platypus 2.0.0
 description: What Platypus 2 is, what you can do with it, what to know before upgrading from v2.0.0-rc.1, and what has not been tested.
 # The day of the release, such as 2026-12-31. The build refuses this placeholder once draft is false.
-date: YYYY-MM-DD
-draft: true
+date: 2026-12-24
+draft: false
 ---
 
 Platypus manages your own hosts from the browser. It consists of a server and an agent that runs on each host.

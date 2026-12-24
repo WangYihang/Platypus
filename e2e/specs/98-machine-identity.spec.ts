@@ -2,7 +2,7 @@ import { canPretend, spawnAgent } from "../fixtures/agent";
 import { createProject, listProjectHosts, waitForCommands } from "../fixtures/api";
 import { loginAsAdmin } from "../fixtures/auth";
 import { backendURL, baseURL } from "../fixtures/env";
-import { expect, test } from "../fixtures/test";
+import { deletedHosts, expect, test } from "../fixtures/test";
 
 const token = process.env.PLATYPUS_E2E_ADMIN_TOKEN!;
 const A = { uuid: "4c4c4544-0051-3510-8052-b4c04f4a4d32", serial: "2Q55JM2" };
@@ -37,6 +37,7 @@ test("a machine is recognised by its hardware", async ({ page }) => {
         await expect(page.getByTestId("host-reinstalled")).toContainText("Same hardware ID, new system.");
         await expect(page.getByText(A.uuid)).toBeVisible();
         await page.getByTestId("host-reinstalled").getByRole("button", { name: "Choose…" }).click();
+        deletedHosts.add(again.id);
         await page.getByTestId("host-conflict-replace").click();
         await expect(page).toHaveURL(new RegExp(`/hosts/${old.id}`));
         await waitForCommands(backendURL, token, project.id, old.id);

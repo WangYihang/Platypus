@@ -336,6 +336,9 @@ func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool
 	if !ok {
 		cur = nil
 	}
+	if ctx.Err() != nil {
+		return cur, ok // who asked has left, which says nothing about the session
+	}
 	h.mu.Lock()
 	h.checked[key] = notifyCheck{p: cur, ok: ok, at: now}
 	h.mu.Unlock()

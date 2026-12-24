@@ -184,6 +184,13 @@ test("alert channels", async ({ page }) => {
     await shoot(page, "alert-channels-phone", page.getByText("tickets.example.com:8443"));
 });
 
+test("alert mutes", async ({ page }) => {
+    await fakeAlerts(page, { mutes: ["New memory", "Power test in the data center", "Rebuilding the index"] });
+    await page.setViewportSize({ width: 1440, height: 640 });
+    await page.goto(`${PROJECT}/alerts/mutes`);
+    await shoot(page, "alert-mutes", page.getByText("Rebuilding the index"));
+});
+
 test("transfers", async ({ page }) => {
     await fakeTransfers(page);
     await page.goto(`${PROJECT}/activity/transfers`);

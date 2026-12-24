@@ -380,6 +380,39 @@ type AlertDeliveryView struct {
 	State string `json:"state"`
 }
 
+type AlertMuteView struct {
+	CreatedAtMs   int64  `json:"created_at_ms"`
+	CreatedBy     string `json:"created_by"`
+	CreatedByName string `json:"created_by_name,omitzero"`
+	// DefaultName: the rule has the name that its kind gives it.
+	DefaultName bool `json:"default_name,omitzero"`
+	// EndedBy is who ended it early.
+	EndedBy     string `json:"ended_by,omitzero"`
+	EndedByName string `json:"ended_by_name,omitzero"`
+	EndsAtMs    int64  `json:"ends_at_ms"`
+	// HostID or Tag, a key or key=value, says which hosts it is for; without
+	// both it is for all.
+	HostID string `json:"host_id,omitzero"`
+	// Hostname is absent when the host is deleted.
+	Hostname string `json:"hostname,omitzero"`
+	ID       string `json:"id"`
+	Reason   string `json:"reason,omitzero"`
+	// RuleID is absent for all rules.
+	RuleID   string `json:"rule_id,omitzero"`
+	RuleKind string `json:"rule_kind,omitzero"`
+	// RuleName and RuleKind are absent when the rule is deleted.
+	RuleName   string `json:"rule_name,omitzero"`
+	StartsAtMs int64  `json:"starts_at_ms"`
+	Tag        string `json:"tag,omitzero"`
+}
+
+type AlertMutesPage struct {
+	Mutes      []AlertMuteView `json:"mutes"`
+	NextCursor string          `json:"next_cursor,omitzero"`
+}
+
+func (p *AlertMutesPage) nextCursor() string { return p.NextCursor }
+
 type AlertRuleChannel struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -503,8 +536,10 @@ type AlertView struct {
 	Hostname string `json:"hostname"`
 	ID       string `json:"id"`
 	// One of: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed
-	Kind           string `json:"kind"`
-	LastSeenAtMs   int64  `json:"last_seen_at_ms"`
+	Kind         string `json:"kind"`
+	LastSeenAtMs int64  `json:"last_seen_at_ms"`
+	// MutedUntilMs is set while messages about the alert are held back.
+	MutedUntilMs   int64  `json:"muted_until_ms,omitzero"`
 	OpenedAtMs     int64  `json:"opened_at_ms"`
 	ProjectID      string `json:"project_id"`
 	ResolvedAtMs   int64  `json:"resolved_at_ms,omitzero"`
@@ -2024,6 +2059,22 @@ type ContainersRefreshed struct {
 type CrashDump struct {
 	MtimeUnix int64  `json:"mtime_unix,omitzero"`
 	Path      string `json:"path"`
+}
+
+type CreateAlertMuteRequest struct {
+	// EndsAtMs is at most 30 days after the start.
+	EndsAtMs int64 `json:"ends_at_ms"`
+	// HostID or Tag, a key or key=value, says which hosts; without both it is
+	// all of the project.
+	HostID *string `json:"host_id,omitzero"`
+	// Reason says why, at most 500 bytes.
+	Reason *string `json:"reason,omitzero"`
+	// RuleID is the only rule to mute. Without it all are, except for a login
+	// after failed attempts.
+	RuleID *string `json:"rule_id,omitzero"`
+	// StartsAtMs is now when absent, and at most 30 days ahead.
+	StartsAtMs *int64  `json:"starts_at_ms,omitzero"`
+	Tag        *string `json:"tag,omitzero"`
 }
 
 type CreateHostReportRequest struct {
@@ -4546,6 +4597,11 @@ type Module struct {
 	Taints     string      `json:"taints,omitzero"`
 	Truncated  bool        `json:"truncated,omitzero"`
 	UsedBy     []string    `json:"used_by,omitzero"`
+}
+
+type MoveAlertMuteEndRequest struct {
+	// EndsAtMs is at most 30 days after the start.
+	EndsAtMs int64 `json:"ends_at_ms"`
 }
 
 type Neighbour struct {
