@@ -442,19 +442,22 @@ func (a *Authorizer) noteUse(p *Principal, action Action, res Resource) {
 	if p == nil || !p.Token || p.TokenID == "" || !scoped(action) {
 		return
 	}
-	uses := a.db.PermissionUses()
-	uses.Used(p.TokenID, string(action))
-	uses.Used(p.TokenID, res.Grants...)
-	for _, perms := range res.ProjectGrants {
-		uses.Used(p.TokenID, perms...)
+	perms := append([]string{string(action)}, res.Grants...)
+	for _, grants := range res.ProjectGrants {
+		perms = append(perms, grants...)
+	}
+	for _, perm := range perms {
+		if knownPermissions[perm] {
+			a.db.PermissionUses().Used(p.TokenID, perm)
+		}
 	}
 }
 
 // noteRefusal notes a denial that names the permission p lacks. Another
 // reason, such as a project outside the limits, says nothing of permissions.
 func (a *Authorizer) noteRefusal(p *Principal, err error) {
-	if perm := PermissionOf(err); perm != "" && p != nil && p.Token && p.TokenID != "" {
-		a.db.PermissionUses().Refused(p.TokenID, string(perm))
+	if perm := string(PermissionOf(err)); knownPermissions[perm] && p != nil && p.Token && p.TokenID != "" {
+		a.db.PermissionUses().Refused(p.TokenID, perm)
 	}
 }
 
