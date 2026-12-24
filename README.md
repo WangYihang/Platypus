@@ -37,10 +37,8 @@ The hosts, users and findings in the pictures are examples.
 - Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security), [changes and watched files](./docs/inventory/changes.md), [packages with known vulnerabilities](./docs/inventory/software.md#known-vulnerabilities)
 - [Inspections](./docs/inspections.md): a set of checks for many hosts, with the results of each run kept
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
-- [Tags and bulk actions](./docs/hosts.md#bulk-actions): run a command, [install updates](./docs/inventory/software.md#installing-updates), upgrade agents or install a plugin on many hosts
-- [Saved scripts](./docs/scripts.md), run by hand or on a schedule
-- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn)
-- [Hosts behind other hosts](./docs/hosts-behind-hosts.md): manage a host that cannot reach the server, through one that can
+- [Bulk actions](./docs/hosts.md#bulk-actions) on many hosts: commands, [saved scripts](./docs/scripts.md) by hand or on a schedule, [updates](./docs/inventory/software.md#installing-updates), agent upgrades and plugins
+- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, or to [all of that network as with a VPN](./docs/port-forwarding.md#a-whole-network-as-with-a-vpn), and [hosts that reach the server only through another host](./docs/hosts-behind-hosts.md)
 - [Plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - [Roles](./docs/permissions.md) for each project, and a [second factor](./docs/hardening.md#a-second-factor) to sign in
 - A [REST API](./docs/api.md) with clients in [Python](./sdk/python/README.md), [Go](./sdk/go/README.md) and [TypeScript](./sdk/typescript/README.md), and an [MCP server](./docs/mcp.md) for AI clients

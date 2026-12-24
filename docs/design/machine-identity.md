@@ -120,8 +120,6 @@ Metrics, logs and traces have none.
 
 ## How it looks
 
-Drawings in Chinese, 1440 and 390 wide: folder `634` on `claude/634-shots`.
-
 - **Offer**: as in #624, with the reason: *Same hardware ID, new system*, or
   *Same model and serial number*.
 - **Host page**: *Hardware ID* and *Serial number* below *Machine ID*.

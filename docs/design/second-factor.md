@@ -2,8 +2,7 @@
 
 **Status: being built.** This is the first step: the codes of an authenticator
 app (TOTP). Passkeys come later. What was decided is in
-[Decisions](#decisions). Drawings, in Chinese, at 1440 and 390 px: branch
-`claude/610-second-factor-shots`.
+[Decisions](#decisions).
 
 **In short.** A user scans a QR code with an authenticator app. From then on
 signing in takes the password and a code of six digits. Ten recovery codes
