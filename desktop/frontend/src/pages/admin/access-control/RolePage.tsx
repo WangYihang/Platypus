@@ -8,7 +8,6 @@ import StateView from "@/components/StateView";
 import { Input } from "@/components/ui/input";
 import { translated, useT } from "@/i18n";
 import { changeRole, createRole, getRoleDocument } from "@/lib/api";
-import { ROLE_JSON_DOCS_URL } from "@/lib/docsLinks";
 import { NAME_MAX } from "@/lib/names";
 import { qk } from "@/lib/queryKeys";
 import AccessEditor from "@/pages/access/AccessEditor";
@@ -35,7 +34,7 @@ function useCommon(data: AccessData, saved: string) {
             kind: "role" as const,
             data,
             back: { to: ROLES_PATH, label: t("layout:nav.accessControl") },
-            docsURL: ROLE_JSON_DOCS_URL,
+            guide: "roleJSON" as const,
         },
         done: () => {
             toast.success(saved);

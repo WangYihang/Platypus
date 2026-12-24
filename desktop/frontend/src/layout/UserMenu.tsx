@@ -3,7 +3,8 @@ import { BookOpen, ExternalLink, Globe, LogOut, MessageSquareWarning, Server, Sh
 import { Link, useNavigate } from "react-router-dom";
 
 import { SessionUser, logout } from "../lib/auth";
-import { GITHUB_URL, NEW_ISSUE_URL, websiteDocsURL, websiteURL } from "../lib/docsLinks";
+import { GITHUB_URL, NEW_ISSUE_URL, websiteURL } from "../lib/docsLinks";
+import { useGuideURL } from "../lib/useGuideURL";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -26,6 +27,7 @@ interface Props {
 export default function UserMenu({ user, serverURL }: Props) {
     const t = useT();
     const lang = useLanguage();
+    const guideURL = useGuideURL();
     const access = useAccess();
     const initials = (user.username || "?").slice(0, 2).toUpperCase();
     const [menuOpen, setMenuOpen] = useState(false);
@@ -38,7 +40,7 @@ export default function UserMenu({ user, serverURL }: Props) {
     }
 
     const links = [
-        { href: websiteDocsURL(lang), icon: <BookOpen />, text: t("layout:user.docs") },
+        { href: guideURL("install"), icon: <BookOpen />, text: t("layout:user.docs") },
         { href: websiteURL(lang), icon: <Globe />, text: t("layout:user.website") },
         { href: GITHUB_URL, icon: <SquareCode />, text: "GitHub" },
         { href: NEW_ISSUE_URL, icon: <MessageSquareWarning />, text: t("layout:user.reportProblem") },

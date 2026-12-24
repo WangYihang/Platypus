@@ -15,4 +15,10 @@ const { missing: t } = words("pages", langOf(Astro.url.pathname.slice(BASE.lengt
       <p class="lead" set:html={t.p} />
     </div>
   </div>
+  {/* A link of the web UI to the docs of a version that the site does not have
+      (yet), or no longer: the same page of main. */}
+  <script is:inline>
+    const page = location.pathname.match(/^(.*\/docs)\/v\d[^/]*(\/.+)$/);
+    if (page) location.replace(page[1] + page[2] + location.hash);
+  </script>
 </Base>

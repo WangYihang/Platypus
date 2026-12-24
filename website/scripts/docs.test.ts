@@ -5,7 +5,8 @@ import path from "node:path";
 
 import { read } from "../src/lib/data.ts";
 import { joined } from "../src/lib/docs.ts";
-import { corrections, published, related, wrongCorrections } from "../src/lib/guides.ts";
+import { GUIDES } from "../../desktop/frontend/src/lib/docsLinks.ts";
+import { corrections, idsOf, published, related, slugOf, translated, wrongCorrections } from "../src/lib/guides.ts";
 
 // A missing section stops the build (src/lib/related.ts).
 test("every guide leads on to others", () => {
@@ -21,6 +22,16 @@ test("every guide leads on to others", () => {
         const links = new Set([...read(`docs/${file}`).matchAll(/\]\(([^)\s:#]+\.md)/g)].map((m) => path.posix.join(path.posix.dirname(file), m[1] ?? "")));
         links.delete(file);
         assert.ok([...links].filter((f) => published.has(f)).length >= 3, `${file} has links to fewer than 3 other guides: add it to "related" in data/docs.yaml`);
+    }
+});
+
+// The docs of a release are those of the tree it was made from, so this holds for them too.
+test("every guide that the web UI links to is there, in both languages, with its section", () => {
+    for (const link of Object.values(GUIDES)) {
+        const [page, id] = link.split("/#");
+        const file = [...published].find((f) => slugOf(f) === page?.replace(/\/$/, ""));
+        assert.ok(file && translated.includes(file), `${link}: no such page in both languages`);
+        assert.ok(!id || idsOf(read(`docs/${file}`)).includes(id), `${link}: docs/${file} has no such heading`);
     }
 });
 

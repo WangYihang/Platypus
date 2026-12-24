@@ -81,8 +81,9 @@ preflight_publish() {
     || die "HEAD is not tagged $VERSION: git tag -s $VERSION -m $VERSION"
   [ "$(git ls-remote origin "refs/tags/$VERSION" | cut -f1)" = "$(git rev-parse "refs/tags/$VERSION")" ] \
     || die "GitHub does not have this tag $VERSION: git push origin $VERSION"
-  if ! grep -qx "appVersion: $VERSION" "$CHART_DIR/Chart.yaml" || ! grep -qF "$VERSION" "$NOTES_SOURCE"; then
-    die "$CHART_DIR/Chart.yaml or $NOTES_SOURCE does not name $VERSION: scripts/set-release.sh $VERSION, before the tag"
+  if ! grep -qx "appVersion: $VERSION" "$CHART_DIR/Chart.yaml" || ! grep -qF "$VERSION" "$NOTES_SOURCE" ||
+    ! grep -qF "tag: $VERSION," website/data/docs.yaml; then
+    die "$CHART_DIR/Chart.yaml, $NOTES_SOURCE or website/data/docs.yaml does not name $VERSION: scripts/set-release.sh $VERSION, before the tag"
   fi
   [ -f "$PUB_FILE" ] || die "$PUB_FILE is missing: run \`task release:keygen\` once and commit $PUB_FILE (docs/releasing.md)"
   RELEASE_SIGNING_KEY="${RELEASE_SIGNING_KEY:-scripts/.release-signing.secret}"

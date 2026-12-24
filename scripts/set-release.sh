@@ -33,6 +33,10 @@ sed -i "s/^## Unreleased\$/## $new ($(date +%F))/" CHANGELOG.md
 sed -i -e "s/^  - heading: Unreleased\$/  - heading: $new/" -e "s/^    slug: next\$/    slug: $new/" website/data/changelog.yaml
 sed -i "s/^What the next release has/What $new has/" docs/whats-new.md
 sed -i "s/^这里列出下一个版本有、/这里列出 $new 有、/" docs/zh/whats-new.md
+# The web UI of a release links to the docs of its minor version on the website.
+minor=${new%-*} && minor=${minor%.*}
+sed -i -e "/^  - { id: $minor, /d" \
+  -e "/^  - { id: main, /a\\  - { id: $minor, path: docs/$minor, tag: $new, label: ${new#v} }" website/data/docs.yaml
 # -f: go-task compares only the inputs, and would keep an output that was reverted.
 scripts/task -f gen -- helm
 
