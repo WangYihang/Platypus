@@ -45,6 +45,8 @@ list=$(go list ./...)
 # shellcheck disable=SC2086
 PLATYPUS_SKIP_POSTGRES=1 PLATYPUS_SKIP_S3=1 go test -short $list | sed -e '/(cached)$/d' -e '/\[no test files\]$/d'
 
+if touched '^(sdk/|docs/swagger)'; then (cd sdk/go && go vet ./... && go test ./...); fi
+
 if touched '^desktop/([^f]|f[^r])'; then
 	scripts/task test -- desktop
 else
@@ -66,4 +68,4 @@ else
 	not_run+=("the web tests, as the web UI did not change: task test -- ts")
 fi
 if touched '^(website|docs)/'; then not_run+=("the website and the guides: task lint -- docs"); fi
-if touched '^sdk/python/|^docs/swagger'; then not_run+=("the Python client: task test -- python"); fi
+if touched '^sdk/|^docs/swagger'; then not_run+=("the Python client, and the Go client with a server: task test -- python"); fi

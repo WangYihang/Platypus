@@ -76,3 +76,11 @@ def test_reads_match_the_spec(server: Server) -> None:
             wrong.append(f"{name}: {e}")
     assert not wrong, "\n".join(wrong)
     assert read > 40
+
+
+def test_go_client(server: Server) -> None:
+    """The Go client (sdk/go) against the same server."""
+    env = {"PLATYPUS_URL": server.address, "PLATYPUS_TOKEN": server.token, "PLATYPUS_CA": server.ca_file, "PLATYPUS_SESSION": server.session_token}
+    command = ["go", "test", "-count=1", "-run", "^TestServer", "-v", "."]
+    done = subprocess.run(command, cwd=SPEC.parent.parent / "sdk" / "go", env={**os.environ, **env}, capture_output=True, text=True)
+    assert done.returncode == 0 and "--- PASS: TestServer" in done.stdout, done.stdout + done.stderr

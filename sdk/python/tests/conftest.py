@@ -29,6 +29,7 @@ class Server:
     project: str
     client: Client
     session: Client  # signed in as the admin
+    session_token: str
 
 
 def wait(what: str, ready: Callable[[], T | None], process: "subprocess.Popen[bytes]", log: Path) -> T:
@@ -111,7 +112,7 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
                 )
             )
             wait("the agent", lambda: [h for h in client.list_hosts(project).hosts or [] if h.online], started[1], log)
-            yield Server(f"https://{where}", str(ca), token, project, client, session)
+            yield Server(f"https://{where}", str(ca), token, project, client, session, signed_in)
         finally:
             for process in reversed(started):
                 process.terminate()

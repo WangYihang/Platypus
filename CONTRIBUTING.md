@@ -137,7 +137,8 @@ At the top:
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
 - `examples`: plugins
-- `sdk/python`: the Python client, generated from `docs/swagger.json`
+- `sdk/python`, `sdk/go`: the Python and Go clients, generated from
+  `docs/swagger.json`; `sdk/cases.json` says what each does with an answer
 - `docs`: the guides and the API description
 - `website`: the official website, see [its design](docs/design/website.md)
 - `deploy`: Docker Compose, Helm, dashboards

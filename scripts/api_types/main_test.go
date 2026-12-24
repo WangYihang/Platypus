@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-func TestGenerate(t *testing.T) {
-	got, err := generate([]byte(`{"definitions": {
+func TestTypescript(t *testing.T) {
+	d, err := parse([]byte(`{"definitions": {
 		"internal_api.hostRow": {"type": "object", "description": "One host.", "required": ["id", "tags"], "properties": {
 			"id": {"type": "string"},
 			"tags": {"type": "array", "x-nullable": true, "items": {"$ref": "#/definitions/storage.Item"}},
@@ -22,6 +22,7 @@ func TestGenerate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := typescript(d)
 	for _, want := range []string{
 		"/** One host. */\nexport interface HostRow {\n",
 		"    id: string;\n",
@@ -39,12 +40,13 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
-func TestGenerateRefuses(t *testing.T) {
+func TestParseRefuses(t *testing.T) {
 	for name, spec := range map[string]string{
 		"a keyword it does not know": `{"definitions": {"a.B": {"type": "object", "oneOf": []}}}`,
 		"two types with one name":    `{"definitions": {"a.ListItem": {}, "a.List-a_Item": {}, "a.Item": {}}}`,
+		"an unknown word of a route": `{"paths": {"/a": {"get": {"operationId": "a", "deprecated": true}}}}`,
 	} {
-		if _, err := generate([]byte(spec)); err == nil {
+		if _, err := parse([]byte(spec)); err == nil {
 			t.Errorf("accepted %s", name)
 		}
 	}

@@ -159,7 +159,7 @@ tasks:
         vars: { SCOPES: '{{.SCOPES}}' }
 
   test:
-    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop ts python]'
+    desc: 'Plugin cargo tests, Go (race), desktop Go, frontend  [-- rust go desktop sdk-go ts python]'
     summary: |
       Scopes, in run order:
         rust     cargo test in every plugin crate
@@ -173,17 +173,18 @@ tasks:
                  harness starts; they fail without one unless PLATYPUS_SKIP_S3=1
         go-merge, go-nightly  the two parts of `go`, see test:merge
         desktop  go test -race over desktop/internal
+        sdk-go   vet and tests of the Go client (sdk/go), without a server
         ts       vitest over desktop/frontend
-        python   the Python client (sdk/python), with a server and an agent built
-                 from source; only when asked for (needs Python 3.11 and Java 11)
+        python   the Python client (sdk/python), and the Go client too, with a
+                 server and an agent built from source; only when asked for (needs Python 3.11 and Java 11)
         s3       only the S3 tests (not in the default set; `go` covers
                  them): PLATYPUS_TEST_S3_URL, else a pinned MinIO container
                  (needs docker); fails when neither works
         postgres only the PostgreSQL pass of the storage suite and
                  migrate-to-postgres (not in the default set; `go` covers it)
     vars:
-      ALL: rust go go-merge go-nightly desktop ts python s3 postgres
-      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop ts"}}'
+      ALL: rust go go-merge go-nightly desktop sdk-go ts python s3 postgres
+      SCOPES: '{{.SCOPES | default .ARGS | default "rust go desktop sdk-go ts"}}'
       BAD: '{{if not .FROM_CHECK}}{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -233,6 +234,7 @@ tasks:
       - task: _test:rust
       - task: _test:desktop
       - task: _test:go-merge
+      - task: _test:sdk-go
       - task: _lint:python
       - task: _test:python
       - cd website && pnpm install --frozen-lockfile && pnpm test
@@ -291,7 +293,7 @@ tasks:
         if: '{{has .ITEM (splitList " " .SCOPES)}}'
 
   check:
-    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop ts docs python complexity vulns]'
+    desc: 'Everything to run before pushing: lint, test, web UI build, vulns  [-- rust go desktop sdk-go ts docs python complexity vulns]'
     summary: |
       CI does not run for this repo, so `task check` is the gate to run
       before pushing. In order:
@@ -300,15 +302,15 @@ tasks:
                       oxlint, docs typecheck, complexity ratchet
         task build:targets  Go for four of the platforms of a release; all of
                       them, as CI does it, is `task build:targets` alone
-        task test     cargo test, go test -race, desktop Go, vitest
+        task test     cargo test, go test -race, desktop Go, the Go client, vitest
         web UI        production bundle (vite build), and the desktop app's
         vulns         known vulnerabilities in the dependencies (see vulns)
       Arguments narrow every step to the same scopes. The Python client
       (`-- python`) is checked only when asked for. The slower build-only
       steps (docs site build, desktop package, Docker images) stay separate.
     vars:
-      ALL: rust go desktop ts docs python complexity vulns
-      SCOPES: '{{.ARGS | default "rust go desktop ts docs complexity vulns"}}'
+      ALL: rust go desktop sdk-go ts docs python complexity vulns
+      SCOPES: '{{.ARGS | default "rust go desktop sdk-go ts docs complexity vulns"}}'
       BAD: '{{range splitList " " .SCOPES}}{{if and . (not (has . (splitList " " $.ALL)))}}{{.}} {{end}}{{end}}'
     preconditions: *scopes
     cmds:
@@ -348,7 +350,8 @@ tasks:
       Scopes (each skipped when its inputs are unchanged):
         proto    pkg/proto/v2/*.pb.go from proto/v2 (needs protoc + protoc-gen-go)
         swagger  docs/swagger.{yaml,json} (swag, pinned),
-                 and the types of the web UI's API from them
+                 and from them the types of the web UI's API and
+                 the Go client (sdk/go)
         config   docs/configuration.md from the option structs
         helm     deploy/grafana copied into the Helm chart, and
                  deploy/kustomize/base rendered from it (needs helm)
@@ -1233,6 +1236,13 @@ tasks:
     cmds:
       - '{{.GO}} test -race -count=1 -timeout=120s ./internal/...'
 
+  _test:sdk-go:
+    internal: true
+    dir: sdk/go
+    cmds:
+      - '{{.GO}} vet ./...'
+      - '{{.GO}} test {{.RACE}} -count=1 ./...'
+
   _test:ts:
     internal: true
     dir: desktop/frontend
@@ -1270,6 +1280,7 @@ tasks:
     cmds:
       - '{{.GO}} vet ./...'
       - '{{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...'
+      - cd sdk/go && {{.GO_RUN_TOOL}} github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...
       # Reject destructive statements in new migrations (first piece of #438,
       # zero-downtime rolling upgrades); see docs/design/postgres.md.
       - internal/storage/migrations/lint.sh
@@ -1298,8 +1309,8 @@ tasks:
       - deploy/compose/check-config.sh
       - deploy/helm/check.sh
 
-  # Regenerates swagger into build/ and fails when docs/ or the types of the
-  # UI differ, so a handler annotation change cannot land without
+  # Regenerates swagger into build/ and fails when docs/, the types of the UI
+  # or the Go client differ, so a handler annotation change cannot land without
   # `task gen -- swagger`.
   # swag's output is deterministic for a given tree.
   _lint:swagger:
@@ -1314,14 +1325,15 @@ tasks:
       - docs/swagger.json
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
+      - sdk/go/*.gen.go
     vars:
       OUT: '{{.BUILD_DIR}}/swagger-check/docs'
     cmds:
       - rm -rf {{.OUT}}
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
-      - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts'
+      - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts -go {{.OUT}}'
       - |
-        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}}; do
+        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/*.gen.go; do
           if ! cmp -s "{{.OUT}}/${f##*/}" "$f"; then
             echo "$f is stale: run scripts/task gen -- swagger and commit the result" >&2
             exit 1
@@ -1431,7 +1443,7 @@ tasks:
       - pkg/**/*.go
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
-    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}']
+    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/*.gen.go]
     cmds:
       - '{{.SWAG_INIT}} --output docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'

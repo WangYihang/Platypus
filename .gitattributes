@@ -21,6 +21,7 @@
 
 # Generated — collapse them in diffs and exclude from language stats.
 pkg/proto/**/*.pb.go        linguist-generated=true
+sdk/go/*.gen.go             linguist-generated=true
 desktop/frontend/pnpm-lock.yaml   linguist-generated=true -diff
 e2e/pnpm-lock.yaml                linguist-generated=true -diff
 website/pnpm-lock.yaml            linguist-generated=true -diff
