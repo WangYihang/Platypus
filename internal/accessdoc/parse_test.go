@@ -182,9 +182,13 @@ func TestIs(t *testing.T) {
 		`{"Version":1,"name":"ci"}`: true, `{"name":"ci","projects":["web"]}`: true, `{"name":"ci","Projects":["web"]}`: true,
 		`{"name":"ci"`: false, `[]`: false, ``: false,
 	} {
-		if got := accessdoc.Is([]byte(text)); got != want {
+		if got := accessdoc.Is([]byte(text), accessdoc.KindRole); got != want {
 			t.Errorf("%s: %v", text, got)
 		}
+	}
+	// A token has scopes in the other body, so permissions are of a document.
+	if !accessdoc.Is([]byte(`{"name":"ci","permissions":["hosts:read"]}`), accessdoc.KindToken) {
+		t.Error("a token without version and kind is taken for the other body")
 	}
 }
 

@@ -144,6 +144,22 @@ func TestTokenDocuments(t *testing.T) {
 	}
 }
 
+// A document that is broken or has no head is refused: as the other body it
+// would make a token or role without the limits it has.
+func TestBrokenDocuments(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	doc := tokenText(`["here"]`, `["hosts:read"]`)
+	for _, text := range []string{doc + "}", doc + ",", `{"name":"x"}` + doc, `{"name":"x","permissions":["hosts:read"]}`} {
+		if w := s.do(http.MethodPost, "/api/v1/account/pat", root, text); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", text, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/admin/roles", root, roleText("x", `["hosts:read"]`)+"}"); w.Code != http.StatusBadRequest {
+		t.Errorf("role: %d %s", w.Code, w.Body)
+	}
+}
+
 func roleText(slug, permissions string) string {
 	return `{"version":1,"kind":"role","slug":"` + slug + `","name":"` + slug + `","is_global":true,"is_project":true,"permissions":` + permissions + `}`
 }

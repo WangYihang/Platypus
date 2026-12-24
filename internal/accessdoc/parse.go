@@ -47,16 +47,20 @@ func (p *Parsed) PermissionPath(perm string) string { return p.permissions[perm]
 // ProjectPath is the path of the entry with slug.
 func (p *Parsed) ProjectPath(slug string) string { return p.projects[slug] }
 
-// Is reports whether body is meant as a document rather than as the request
-// of today, which has other fields. A field written wrongly counts as well,
-// so that a limit is never taken for something to ignore.
-func Is(body []byte) bool {
+// Is reports whether body is meant as a document of kind rather than as the
+// request of today, which has other fields. A field written wrongly counts as
+// well, so that a limit is never taken for something to ignore.
+func Is(body []byte, kind string) bool {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(body, &fields) != nil {
 		return false
 	}
+	own := []string{"version", "kind", "projects", "hosts", "addresses", "expires_in_days"}
+	if kind == KindToken {
+		own = append(own, "permissions") // today's request has scopes; a role has permissions in both
+	}
 	for name := range fields {
-		for _, own := range []string{"version", "kind", "projects", "hosts", "addresses", "expires_in_days"} {
+		for _, own := range own {
 			if strings.EqualFold(name, own) {
 				return true
 			}

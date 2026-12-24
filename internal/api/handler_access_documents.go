@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -30,7 +32,12 @@ func readAccessBody(c *gin.Context, kind string, plain any) (*accessdoc.Parsed, 
 	if err != nil {
 		return nil, err
 	}
-	if accessdoc.Is(body) {
+	// gin reads the first value only: a document with a comma too many after
+	// it would count as a plain body without any limit.
+	if !json.Valid(body) {
+		return nil, errors.New("not one JSON value")
+	}
+	if accessdoc.Is(body, kind) {
 		return operations.ParseAccessDocument(body, kind), nil
 	}
 	return nil, binding.JSON.BindBody(body, plain)
