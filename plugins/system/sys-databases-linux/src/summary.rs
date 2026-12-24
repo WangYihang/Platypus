@@ -74,17 +74,30 @@ impl Summary {
 pub fn summary(host: &dyn Host, commands: &dyn FixedCommands) -> Summary {
     let mut out = Summary::default();
     let running = processes(host);
-    let runs = |names: &[&str]| names.iter().any(|n| running.contains(*n));
-    if runs(&["postgres"]) {
+    let postgres = running.runs(&["postgres"]);
+    let mysql = running.runs(&["mysqld", "mariadbd"]);
+    let redis = running.runs(&["redis-server", "valkey-server"]);
+    if postgres == Some(true) {
         postgresql::ask(host, commands, &mut out);
     }
-    if runs(&["mysqld", "mariadbd"]) {
+    if mysql == Some(true) {
         mysql::ask(commands, &mut out);
     }
-    if runs(&["redis-server", "valkey-server"]) {
+    if redis == Some(true) {
         redis::ask(commands, &mut out);
     }
-    if out.servers.is_empty() && out.notes.is_empty() {
+    let unseen: Vec<&str> = [
+        ("PostgreSQL", postgres),
+        ("MySQL, MariaDB", mysql),
+        ("Redis", redis),
+    ]
+    .iter()
+    .filter(|(_, runs)| runs.is_none())
+    .map(|(name, _)| *name)
+    .collect();
+    if let Some(why) = running.hidden.filter(|_| !unseen.is_empty()) {
+        out.notes.push(note(&unseen.join(", "), why));
+    } else if out.servers.is_empty() && out.notes.is_empty() {
         out.notes
             .push(note("PostgreSQL, MySQL, MariaDB, Redis", "none_running"));
     }
@@ -136,6 +149,18 @@ mod tests {
         assert_eq!(
             out.notes,
             [note("PostgreSQL, MySQL, MariaDB, Redis", "none_running")]
+        );
+    }
+
+    #[test]
+    fn does_not_say_none_where_it_may_not_look() {
+        let blind = collector::fake::FakeHost::new(|_| false);
+        assert_eq!(
+            summary(&blind, &Programs::default()).notes,
+            [note(
+                "PostgreSQL, MySQL, MariaDB, Redis",
+                "processes_not_granted"
+            )]
         );
     }
 

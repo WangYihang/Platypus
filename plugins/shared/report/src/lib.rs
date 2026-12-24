@@ -37,16 +37,57 @@ pub fn now(host: &dyn Host) -> Option<i64> {
     Some(booted + up as i64)
 }
 
-/// processes are the names of all that runs, also in containers.
-pub fn processes(host: &dyn Host) -> BTreeSet<String> {
-    let entries = host.list("/proc", 100_000).map(|(entries, _)| entries);
-    entries
-        .unwrap_or_default()
-        .iter()
-        .filter(|e| e.name.bytes().all(|b| b.is_ascii_digit()))
-        .filter_map(|e| host.read_text(&format!("/proc/{}/comm", e.name)).ok())
-        .map(|name| name.trim().to_string())
-        .collect()
+/// What runs, also in containers.
+#[derive(Default)]
+pub struct Processes {
+    names: BTreeSet<String>,
+    /// Why there may be more than names.
+    pub hidden: Option<&'static str>,
+}
+
+impl Processes {
+    /// None: none of them was seen, but not all could be looked at.
+    pub fn runs(&self, any: &[&str]) -> Option<bool> {
+        match any.iter().any(|n| self.names.contains(*n)) {
+            false if self.hidden.is_some() => None,
+            seen => Some(seen),
+        }
+    }
+}
+
+pub fn processes(host: &dyn Host) -> Processes {
+    let hidden = |e: &HostError| match e {
+        HostError::OutOfScope => "processes_not_granted",
+        _ => "processes_hidden",
+    };
+    let mut out = Processes::default();
+    let entries = match host.list("/proc", 100_000) {
+        Ok((entries, _)) => entries,
+        Err(e) => {
+            out.hidden = Some(hidden(&e));
+            return out;
+        }
+    };
+    // Every host has a process 1. Mounted with hidepid, /proc leaves out those
+    // of other users.
+    if !entries.iter().any(|e| e.name == "1") {
+        out.hidden = Some("processes_hidden");
+    }
+    for e in entries {
+        if !e.name.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        match host.read_text(&format!("/proc/{}/comm", e.name)) {
+            Ok(name) => {
+                out.names.insert(name.trim().to_string());
+            }
+            Err(e @ (HostError::OutOfScope | HostError::PermissionDenied)) => {
+                out.hidden = Some(hidden(&e));
+            }
+            Err(_) => {} // it ended meanwhile
+        }
+    }
+    out
 }
 
 /// Something that is not known, and why. The web UI has words for the code.
@@ -88,6 +129,30 @@ mod tests {
             .file("/proc/uptime", "60.52 100.1\n");
         assert_eq!(now(&host), Some(1_700_000_060));
         assert_eq!(now(&FakeHost::new(|_| true)), None);
+    }
+
+    #[test]
+    fn what_was_not_seen_may_run() {
+        let host = |scope| {
+            FakeHost::new(scope)
+                .file("/proc/1/comm", "init\n")
+                .file("/proc/2/comm", "redis\n")
+        };
+        let of = |host: FakeHost| {
+            let all = processes(&host);
+            (all.runs(&["redis"]), all.runs(&["nginx"]), all.hidden)
+        };
+        assert_eq!(of(host(|_| true)), (Some(true), Some(false), None));
+        assert_eq!(
+            of(host(|_| false)),
+            (None, None, Some("processes_not_granted"))
+        );
+        let hidden = (Some(true), None, Some("processes_hidden"));
+        let refused = host(|_| true).error("/proc/1/comm", HostError::PermissionDenied);
+        let left_out = FakeHost::new(|_| true).file("/proc/2/comm", "redis\n");
+        assert_eq!([of(refused), of(left_out)], [hidden, hidden]);
+        let ended = host(|_| true).error("/proc/1/comm", HostError::NotFound);
+        assert_eq!(of(ended).2, None);
     }
 
     #[test]
