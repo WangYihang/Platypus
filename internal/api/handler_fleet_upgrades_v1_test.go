@@ -587,9 +587,11 @@ func TestFleetBulkUpgrade_Permissions(t *testing.T) {
 		t.Fatalf("first = %+v", done)
 	}
 	// Once finished, the agent can be upgraded again.
-	if b := e.startBatch(t, body); b.Items[0].State != upgradeItemQueued {
-		t.Fatalf("third batch = %+v", b)
+	third := e.startBatch(t, body)
+	if third.Items[0].State != upgradeItemQueued {
+		t.Fatalf("third batch = %+v", third)
 	}
+	e.waitBatch(t, third.ID) // it uses the database, which closes after this
 }
 
 // fakeLinkAgent dials the real agent-link endpoint and answers what
