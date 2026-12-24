@@ -57,9 +57,4 @@ comments:
   translation: "Translation: "
 people:
   contributors: Contributors
-  sponsors: Sponsors
-  more: '<a href="/sponsor/">Sponsor page</a>'
-  none: 'Past sponsors, the levels and other ways to help are on the <a href="/sponsor/">sponsor page</a>.'
-  # The names follow.
-  past: 'Thanks to the <a href="/sponsor/">past sponsors</a>: '
-  comma: ", "
+  become: Become a sponsor

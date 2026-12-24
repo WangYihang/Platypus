@@ -5,6 +5,7 @@ v1:
   crumb: Version 1
   h1: Version 1 has ended
   p: "Version 1 was a reverse shell manager. It gets no more fixes, and its documentation describes that program only. Version 2 is a different program: an agent and a server for administering your own hosts. There is no upgrade from one to the other."
+  more: '<a href="/docs/whats-new/#if-you-know-version-1">What is different for those who know version 1</a>, and <a href="/features/">what version 2 can do</a>.'
   start: Start with version 2
   source: Version 1.5.1 on GitHub
 missing:

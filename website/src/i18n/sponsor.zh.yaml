@@ -11,12 +11,10 @@ use: 这些钱用于服务器和域名、测试设备（例如测试 macOS 和 W
 sponsors:
   h: 赞助者
   past: 曾经的赞助者
-  also: 还有：
-  comma: 、
   years: "[from] 年到 [to] 年"
   year: "[from] 年"
-  one: 一位没有留名的赞助者
-  more: "[n] 位没有留名的赞助者"
+  unnamed: 匿名
+  people: "[n] 位"
 # 等级由 scripts/sponsors.ts 计算。
 levels:
   h: 赞助等级
@@ -24,11 +22,11 @@ levels:
     - { h: 每月 100 美元, p: 在首页和本页显示大 Logo，排在最前面。 }
     - { h: 每月 25 美元, p: 在首页和本页显示中等大小的 Logo。 }
     - { h: 每月 5 美元, p: 在首页和本页显示名字和小头像。 }
-    - { h: 每月不到 5 美元, p: 在本页列出名字。 }
+    - { h: 每月不到 5 美元, p: 在首页和本页显示名字和小头像，没有链接。 }
   rules:
     - 名字、头像和 Logo 取自 Open Collective 上的个人或组织资料。前三个等级会链接到资料里填写的网站。
     - 一次性捐款从捐款当天起按 12 个月平摊：一次捐 300 美元，相当于一年内每月 25 美元。按年付款的也除以 12。网站不是每天更新，所以变动可能要过几天才会显示。
-    - 赞助结束后，名字和头像会一直保留在本页的“曾经的赞助者”里，Logo 展示位和链接到期撤下。
+    - 赞助结束后，名字和头像会一直保留在首页和本页的“曾经的赞助者”里，Logo 展示位和链接到期撤下。
     - '如果不想公开，请登录 Open Collective，捐款时选择 <a href="https://documentation.opencollective.com/giving-to-collectives/contributing">Incognito</a>（匿名），这样只会公开金额。'
     - 项目可以谢绝赞助，也可以不展示不合适的名字、Logo 或链接。赞助者不能决定开发什么功能。
 other:
@@ -37,6 +35,6 @@ other:
     - h: 报告问题
       p: '请写明你做了什么、出现了什么结果，以及使用的版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试
-      p: 'agent 有 Windows 版和 macOS 版，但这两个系统上都还没有测试记录。需要测试的内容列在 <a href="{repository}/issues/489">issue 489</a> 里，测试结果也可以写在那里。'
+      p: 'agent 有 Windows 版和 macOS 版，但这两个系统上都还没有测试记录。需要测试的内容列在 <a href="{repository}/issues/489">issue 489</a> 里，测试结果也可以写在那里。已有的测试结果见<a href="/platforms/">兼容性</a>。'
     - h: 翻译
       p: '网页界面有中英文两种语言，本站的大部分页面也有中文版。文字都在代码仓库里：<a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">网页界面</a>、<a href="{repository}/tree/main/website/src/i18n">网站</a>和<a href="{repository}/tree/main/docs/zh">文档</a>。欢迎通过 <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a> 提交修改或新的翻译。'

@@ -6,6 +6,7 @@ v1:
   crumb: 第 1 版
   h1: 第 1 版已经停止维护
   p: 第 1 版是一个反弹 shell 管理工具，不会再有修复，它的文档也只适用于那个程序。第 2 版是另一个程序，由服务端和 agent 组成，用来管理你自己的主机。第 1 版不能升级到第 2 版。
+  more: '<a href="/docs/whats-new/#if-you-know-version-1">和第 1 版有什么不同</a>，<a href="/features/">第 2 版有哪些功能</a>。'
   start: 开始使用第 2 版
   source: GitHub 上的 1.5.1 版
 missing:

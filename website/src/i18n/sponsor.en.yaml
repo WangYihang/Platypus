@@ -11,12 +11,10 @@ use: The money pays for servers and the domain, for devices to test on, such as 
 sponsors:
   h: Sponsors
   past: Past sponsors
-  also: "Also:"
-  comma: ", "
   years: "[from] to [to]"
   year: "[from]"
-  one: One person who gave no name
-  more: "[n] people who gave no name"
+  unnamed: Anonymous
+  people: "[n] people"
 # The levels are worked out in scripts/sponsors.ts.
 levels:
   h: What is shown
@@ -24,11 +22,11 @@ levels:
     - { h: 100 USD a month, p: "A large logo on the first page and here, before all others." }
     - { h: 25 USD a month, p: "A medium logo on the first page and here." }
     - { h: 5 USD a month, p: "Name and small picture on the first page and here." }
-    - { h: Less than 5 USD a month, p: "The name on this page." }
+    - { h: Less than 5 USD a month, p: "Name and small picture on the first page and here, without a link." }
   rules:
     - "Names, pictures and logos come from the profile on Open Collective. On the first three levels they link to the website that is given there."
     - "A one-off donation is spread over 12 months, from the day it was given: 300 USD at once counts as 25 USD a month for a year. A yearly payment is divided by 12 too. The website is not updated every day, so a change can take some days to appear."
-    - "When a sponsorship ends, the name and the picture stay on this page, under “Past sponsors”. The place for a logo and the link end with it."
+    - "When a sponsorship ends, the name and the picture stay on the first page and here, under “Past sponsors”. The place for a logo and the link end with it."
     - 'If you do not want to be shown, log in on Open Collective and choose <a href="https://documentation.opencollective.com/giving-to-collectives/contributing">Incognito</a> when you give. Then only the amount is public.'
     - "The project can decline a sponsor, and can leave out a name, a logo or a link that does not fit. Sponsors do not decide what is built."
 other:
@@ -37,6 +35,6 @@ other:
     - h: Report bugs
       p: 'Write down what you did, what happened and which version you use. <a href="{repository}/issues/new/choose">Report a bug on GitHub</a>. Please report security problems <a href="{repository}/blob/main/SECURITY.md">in private</a>.'
     - h: Test on Windows and macOS
-      p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there.'
+      p: 'There are agents for Windows and macOS, but nobody has recorded a test on either system. <a href="{repository}/issues/489">Issue 489</a> lists what has to be tried, and you can write your results there. <a href="/platforms/">Compatibility</a> shows what was tested so far.'
     - h: Translate
       p: 'The web interface is in English and Chinese, and so are most pages of this website. The texts are in the repository: <a href="{repository}/tree/main/desktop/frontend/src/i18n/locales">web interface</a>, <a href="{repository}/tree/main/website/src/i18n">website</a> and <a href="{repository}/tree/main/docs/zh">guides</a>. Send corrections and new translations as a <a href="{repository}/blob/main/CONTRIBUTING.md">pull request</a>.'

@@ -101,6 +101,7 @@ features:
   how: 方式
   testedOn: 测试系统
   plugin: 插件
+  guide: 文档
   soon: 即将提供
   soonP: 已经写好，但还没有签名，所以服务端里仍是上一个版本。
   needs: 需要{needs}。

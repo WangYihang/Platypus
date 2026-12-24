@@ -15,7 +15,7 @@ copy: "Copy the sha256 of {file}"
 programs:
   server:
     h: Server
-    p: The server contains the web interface and a database. It is installed once, and the agents connect to it.
+    p: 'The server contains the web interface and a database. It is installed once, and the agents connect to it. Next: <a href="/docs/install/#one-file">install it</a> and <a href="/docs/install/#add-the-first-host">add the first host</a>, or <a href="/docs/upgrading/">upgrade</a> the one you have.'
   agent:
     h: Agent
     p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'

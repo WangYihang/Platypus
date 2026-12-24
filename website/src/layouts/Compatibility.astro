@@ -11,7 +11,8 @@ import { langOf } from "../lib/i18n.ts";
 import { short } from "../../scripts/plugins.ts";
 import type { Os, Run, Target } from "../lib/data.ts";
 import { OS, type Row, STATUSES, cellOf, count, groups, runs, targets } from "../lib/matrix.ts";
-import { at, keys, must, unique } from "../lib/util.ts";
+import { guideLinks } from "../lib/related.ts";
+import { at, keys, listOf, must, unique } from "../lib/util.ts";
 import { fill, words } from "../lib/words.ts";
 import { BASE } from "../../site.config.ts";
 
@@ -28,6 +29,7 @@ const notes = (row: Row) => {
   for (const x of targets) for (const n of cellOf(row, x).notes.map(own.note)) by.set(n, [...(by.get(n) ?? []), x]);
   return [...by].map(([text, on]) => ({ text, on: on.length === targets.filter((x) => x.os === "linux").length && on.every((x) => x.os === "linux") ? "Linux" : on.map((x) => x.name).join(t.comma) }));
 };
+const guides = new Map(await Promise.all(groups.flatMap((g) => g.rows).map(async (r) => [r.id, await guideLinks(listOf(r.guide), lang)] as const)));
 const testedOn = (row: Row) => unique(targets.flatMap((x) => cellOf(row, x).test?.release ?? []));
 const reads = (r: Row): { os?: Os[]; reads: string | undefined; needs: string[] | undefined }[] => (r.plugins.length ? r.plugins.map((p) => ({ os: p.os, needs: p.platforms.needs, reads: plugins[short(p.id)]?.reads ?? p.platforms.reads })) : r.sources);
 const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => x.result !== "skip"); return fill(t.tests.of, { n: all.filter((x) => x.result === "pass").length, all: all.length }); };
@@ -98,6 +100,7 @@ const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => 
                   {notes(r).map((n) => <><dt>{n.on}</dt><dd>{n.text}</dd></>)}
                   {testedOn(r).length > 0 && <><dt>{t.features.testedOn}</dt><dd>{testedOn(r).join(t.comma)}</dd></>}
                   {r.plugins.length > 0 && <><dt>{t.features.plugin}</dt><dd>{r.plugins.map((p, i) => <>{i > 0 && ", "}<a class="mono" href={`${pageOf(p.id)}#${short(p.id)}`}>{short(p.id)}</a></>)}</dd></>}
+                  {guides.get(r.id)?.length ? <><dt>{t.features.guide}</dt><dd>{guides.get(r.id)?.map((x, i) => <>{i > 0 && t.comma}<a href={x.href}>{x.text}</a></>)}</dd></> : null}
                   {r.unsigned.length > 0 && <><dt>{t.features.soon}</dt><dd>{r.unsigned.join(", ")}{lang === "en" ? ": " : "："}{t.features.soonP}</dd></>}
                 </dl>
               </td></tr>
@@ -255,6 +258,8 @@ const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => 
   .row svg { flex: none; color: var(--color-text-secondary); }
   .row button[aria-expanded="true"] > svg { transform: rotate(90deg); }
   .on { display: none; }
+  /* A link leads here; the name of the row is above it. */
+  .about { scroll-margin-top: 56px; }
   .about td { padding: 4px 8px 20px 30px; }
   dl { display: grid; grid-template-columns: 160px minmax(0, 72ch); gap: 8px 24px; }
   dt { color: var(--color-text-secondary); }
@@ -291,6 +296,7 @@ const passed = (r: Run) => { const all = Object.values(r.results).filter((x) => 
     .matrix .row th button { padding-inline: 8px 0; }
     .matrix .row:hover > * { background: none; }
     .on { display: inline; order: 2; }
+    .about { scroll-margin-top: 170px; }
     .about td { padding-left: 8px; }
     .about dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
     .about dd { margin-bottom: 10px; }

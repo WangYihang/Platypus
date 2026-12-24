@@ -15,7 +15,7 @@ copy: 复制 {file} 的 sha256
 programs:
   server:
     h: 服务端
-    p: 服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。
+    p: '服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。接下来：<a href="/docs/install/#one-file">安装服务端</a>、<a href="/docs/install/#add-the-first-host">添加第一台主机</a>，或者<a href="/docs/upgrading/">升级</a>已有的服务端。'
   agent:
     h: Agent
     p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统和处理器上测试过，见<a href="/platforms/">兼容性</a>。'

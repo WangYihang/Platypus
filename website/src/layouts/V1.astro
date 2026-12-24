@@ -12,6 +12,7 @@ const { v1: t } = words("pages", langOf(Astro.url.pathname.slice(BASE.length)));
     <div class="page-head">
       <h1>{t.h1}</h1>
       <p class="lead">{t.p}</p>
+      <p set:html={t.more} />
       <p><a class="btn primary" href="/quickstart/">{t.start}</a> <a class="btn" href={`${REPOSITORY}/tree/v1.5.1`}>{t.source}</a></p>
     </div>
   </div>
