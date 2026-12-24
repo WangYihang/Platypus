@@ -703,7 +703,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 func TestFleetUpgrade_EndToEnd_BlocksClearAfterReadvertise(t *testing.T) {
 	const (
 		agentID  = "agent-e2e"
-		pluginID = "com.example.paged"
+		pluginID = "com.platypus.sys-net-linux"
 	)
 	ctx := context.Background()
 	db, err := storage.Open(":memory:")
