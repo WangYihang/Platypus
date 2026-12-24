@@ -232,3 +232,61 @@ func TestServerAlertsAndProblems(t *testing.T) {
 		}
 	}
 }
+
+func TestServerExec(t *testing.T) {
+	s := useServer(t)
+	s.signIn(t)
+	name := s.host.Name
+	for what, c := range map[string]struct {
+		args        []string
+		code        int
+		out, errOut string // parts
+	}{
+		"one host":          {[]string{name, "--", "sh", "-c", "echo out; echo err >&2; exit 7"}, 7, "out\n", "err\n"},
+		"a shell":           {[]string{name, "--shell", "--", "echo a | tr a b"}, 0, "b\n", ""},
+		"flags of its own":  {[]string{name, "--", "echo", "--json", "--"}, 0, "--json --\n", ""},
+		"no such program":   {[]string{name, "--", "/no/such"}, exitNotRun, "", "did not run"},
+		"no such host":      {[]string{"nobody", "--", "true"}, exitNotRun, "", "not found"},
+		"every host":        {[]string{"--all", "--yes", "--", "echo", "hi"}, 0, name + " | hi\n", "1 succeeded."},
+		"it fails on some":  {[]string{"--all", "--yes", "--shell", "--", "echo x; exit 3"}, exitNotAll, name + " | x\n", "exit code 3"},
+		"nobody to ask":     {[]string{"--all", "--", "true"}, exitUsage, "", "--yes"},
+		"no host has it":    {[]string{"--tag", "no-such-tag", "--yes", "--", "true"}, exitNotFound, "", "none matches"},
+		"an empty tag":      {[]string{"--tag", "role=", "--yes", "--", "true"}, exitUsage, "", "no value"},
+		"no command":        {[]string{name}, exitUsage, "", "two dashes"},
+		"no hosts":          {[]string{"--", "true"}, exitUsage, "", "no hosts"},
+		"hosts and a tag":   {[]string{name, "--all", "--", "true"}, exitUsage, "", "either"},
+		"the same host two": {[]string{name, s.host.ID, "--", "echo", "\x1b[31mred"}, 0, name + " | [31mred\n", "1 succeeded."},
+	} {
+		r := cli(t, "", append([]string{"exec"}, c.args...)...)
+		if r.code != c.code || !strings.Contains(r.out, c.out) || c.out == "" && r.out != "" || !strings.Contains(r.errOut, c.errOut) {
+			t.Errorf("%s: %+v", what, r)
+		}
+	}
+	got := decode[[]execResult](t, ok(t, "exec", name, "--json", "--", "echo", "hi"))
+	if len(got) != 1 || got[0].Stdout != "hi\n" || got[0].State != "succeeded" || got[0].HostID != s.host.ID {
+		t.Errorf("as JSON: %+v", got)
+	}
+}
+
+func TestServerTasks(t *testing.T) {
+	s := useServer(t)
+	s.signIn(t)
+	id := strings.TrimSpace(ok(t, "exec", "--all", "--yes", "--detach", "--shell", "--", "sleep 1; echo done; exit 4"))
+	if r := cli(t, "", "task", "follow", id, "--json"); r.code != exitNotAll || decode[[]execResult](t, r.out)[0].ExitCode != 4 {
+		t.Errorf("follow: %+v", r)
+	}
+	if got := decode[api.BulkTaskView](t, ok(t, "task", "show", id, "--json")); got.ID != id || got.State != "finished" || got.Selector != "all" {
+		t.Errorf("show: %+v", got)
+	}
+	if out := ok(t, "task", "show", id); !strings.Contains(out, "1 failed") {
+		t.Errorf("show: %s", out)
+	}
+	if r := cli(t, "", "task", "retry", id); r.code != exitNotAll || !strings.Contains(r.out, " | done") {
+		t.Errorf("retry: %+v", r)
+	}
+	again := strings.TrimSpace(ok(t, "task", "retry", id, "--detach"))
+	ok(t, "task", "cancel", again)
+	if out := ok(t, "task", "list"); !strings.Contains(out, again) || !strings.Contains(out, id) {
+		t.Errorf("list: %s", out)
+	}
+}

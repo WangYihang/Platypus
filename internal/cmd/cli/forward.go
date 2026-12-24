@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -77,24 +76,11 @@ func (c *forwardCmd) tunnels() (*tunnelAPI, error) {
 // those.
 func askCode(ctx context.Context, in io.Reader, out io.Writer) (string, error) {
 	_, _ = fmt.Fprint(out, "Code from the web UI: ")
-	type answer struct {
-		line string
-		err  error
+	code, err := readLine(ctx, in)
+	if err == nil && code == "" {
+		err = usagef("no code")
 	}
-	got := make(chan answer, 1)
-	go func() {
-		line, err := bufio.NewReader(in).ReadString('\n')
-		got <- answer{line, err}
-	}()
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case a := <-got:
-		if code := strings.TrimSpace(a.line); code != "" {
-			return code, nil
-		}
-		return "", errors.New("no code")
-	}
+	return code, err
 }
 
 // forwardSpec is one -L or -D: where to listen, and for -L where to.

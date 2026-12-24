@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"time"
 
@@ -81,6 +85,44 @@ func (rc *runContext) printLines(lines [][]string) error {
 // say tells the user something that is no result.
 func (rc *runContext) say(format string, args ...any) {
 	_, _ = fmt.Fprintln(rc.errOut, printable(fmt.Sprintf(format, args...)))
+}
+
+// confirm asks a question. Without somebody to answer it, --yes is needed.
+func (rc *runContext) confirm(question string) error {
+	if !rc.terminal {
+		return usagef("without a terminal to answer in, add --yes: %s", question)
+	}
+	_, _ = fmt.Fprint(rc.errOut, printable(question)+" [y/N] ")
+	answer, err := readLine(rc, rc.in)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(answer, "y") && !strings.EqualFold(answer, "yes") {
+		return &exitError{exitFailed, errors.New("nothing was done")}
+	}
+	return nil
+}
+
+// readLine reads one line of what the user types, or ends with ctx.
+func readLine(ctx context.Context, in io.Reader) (string, error) {
+	type answer struct {
+		line string
+		err  error
+	}
+	got := make(chan answer, 1)
+	go func() {
+		line, err := bufio.NewReader(in).ReadString('\n')
+		if errors.Is(err, io.EOF) {
+			err = nil
+		}
+		got <- answer{strings.TrimSpace(line), err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", ctx.Err()
+	case a := <-got:
+		return a.line, a.err
+	}
 }
 
 // pages are the rows of all pages of a list.

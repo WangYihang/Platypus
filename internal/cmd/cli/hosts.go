@@ -50,11 +50,7 @@ func (c *hostListCmd) Run(rc *runContext) error {
 	if err != nil {
 		return err
 	}
-	rows, err := pages(func(cursor string) (*api.HostListResponse, error) {
-		return client.API().ListHosts(rc, project, &api.ListHostsQuery{
-			Tag: c.Tag, Status: c.Status, Q: c.Query, Limit: pageSize, Cursor: cursor,
-		})
-	}, func(p *api.HostListResponse) []api.HostResponse { return p.Hosts })
+	rows, err := listHosts(rc, client, project, &api.ListHostsQuery{Tag: c.Tag, Status: c.Status, Q: c.Query})
 	if err != nil {
 		return err
 	}

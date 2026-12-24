@@ -31,6 +31,8 @@ type commands struct {
 	Host     hostCmd    `cmd:"" help:"List hosts, and show one."`
 	Alert    alertCmd   `cmd:"" help:"List, show and acknowledge alerts."`
 	Problem  problemCmd `cmd:"" help:"List what is broken on hosts now."`
+	Exec     execCmd    `cmd:"" help:"Run a command on hosts."`
+	Task     taskCmd    `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
 	Forward  forwardCmd `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`
 	Plugin   pluginCmd  `cmd:"" help:"Plugin author tooling: keygen, sign, verify, validate."`
 
@@ -61,6 +63,7 @@ func run(rc *runContext, args []string) int {
 	if len(args) > 0 && args[0] == completeCommand {
 		return rc.complete(parser.Model.Node, args[1:])
 	}
+	args = rc.takeCommand(args)
 	kctx, err := parser.Parse(args)
 	if err != nil {
 		rc.json = wantsJSON(args) // kong did not get as far as the flag
@@ -83,6 +86,20 @@ type runContext struct {
 	out, errOut io.Writer
 	terminal    bool // somebody is there to answer a question
 	json        bool // the result is for a program
+	command     []string
+}
+
+// takeCommand keeps what is after the first "--" of exec: a command for hosts,
+// in which nothing is a flag of ours.
+func (rc *runContext) takeCommand(args []string) []string {
+	if len(args) == 0 || args[0] != "exec" {
+		return args
+	}
+	if end := slices.Index(args, "--"); end >= 0 {
+		rc.command = args[end+1:]
+		return args[:end]
+	}
+	return args
 }
 
 // jsonFlag is for a command whose result a program may want.

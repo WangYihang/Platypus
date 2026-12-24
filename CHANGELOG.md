@@ -43,6 +43,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `--json` for scripts and exit codes that say what went wrong, several
   profiles, and completion for bash, zsh, fish and PowerShell. `forward` and
   `plugin install` use the sign-in too and take a project by name (#628).
+- (cli) **`platypus-cli exec`** runs a command on one host, on several, on those
+  with a tag or on all, and `task` lists, follows, cancels and repeats what runs
+  on many (#629).
 
 ### Changed
 
