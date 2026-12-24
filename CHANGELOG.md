@@ -24,6 +24,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   keeps its id, name, tags and history, or keep both. Copies of a machine that
   are online together are left alone. Before, the new host stayed beside the
   old one, marked *Weak identity*. That mark now says whose machine id it is.
+- (agents, inventory, alerts) **Hosts on one machine are recognised by its hardware**
+  (#634): agents report the UUID in the firmware and the serial number when they
+  enroll and connect. A host whose system was installed again can replace the old one,
+  also while it waits for approval. A clone on other hardware is not taken
+  for it any more. It is only a hint: approval stays as it is, and a person decides.
+  A host that moves to another machine gets an entry in the timeline, and there is an
+  alert rule for it, off by default. Seeing and searching the values takes
+  `inventory:secrets`. See
+  [how a machine is recognised](docs/agent-link.md#how-a-machine-is-recognised).
 - (alerts) **A webhook can send the details of a host**, so another system
   can take in a host by itself when it comes online: IP addresses, MAC address,
   tags, operating system, hardware and agent version, in `details` of a host

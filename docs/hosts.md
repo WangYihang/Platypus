@@ -31,7 +31,8 @@ change, but not the text of the note.
 
 ## Searching, filtering and sorting
 
-Search finds text in the name, system, platform and IP address of a host. You can filter by state,
+Search finds text in the name, system, platform and IP address of a host, and with `inventory:secrets`
+in its hardware ID and serial number. You can filter by state,
 system, machine type, tag and hosts whose agent is outdated. The address of the page has all of it, so you
 can bookmark or share a view.
 

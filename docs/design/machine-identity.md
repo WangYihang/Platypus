@@ -1,6 +1,6 @@
 # Recognising a machine by its hardware (#634)
 
-**Status: proposed.** For after v2.0.0, on top of #624. Today a host is known by
+**Status: agent and server are built, the web UI is not yet.** For after v2.0.0, on top of #624. Today a host is known by
 the ID of its operating system. That ID is new after an installation, and the
 same on every clone. This adds the ID of the hardware. It is **a hint, never a
 proof**: what a host reports is its own claim, and a person decides.
@@ -14,7 +14,10 @@ proof**: what a host reports is its own claim, and a person decides.
 - **The serial number counts only on physical machines.** An OpenStack operator
   can give all VMs of a server the server's serial number (`sysinfo_serial`).
 - **What two hosts report that are online together counts for neither.** It is a
-  copy or a value of the vendor. This also covers junk that no list knows.
+  copy or a value of the vendor. This also covers junk that no list knows. An offer
+  therefore needs that every other host with the value stopped before the new one
+  came, or within an hour after. This is looked at again whenever somebody opens the
+  page and when the host is replaced.
 - **Junk is no value**: empty, one repeated character, `To be filled by O.E.M.`,
   `Default string`, `System Serial Number`, `0123456789` and the like, and
   `03000200-0400-0500-0006-000700080009`.
@@ -23,7 +26,8 @@ proof**: what a host reports is its own claim, and a person decides.
   `02:fc:00:00:00:01`, and Linux calls that its permanent address.
 - One hardware ID can be written in two ways: Linux and Windows read the first three
   groups in a different byte order on firmware before SMBIOS 2.6, as on Azure
-  generation 1. The server stores the smaller of the two.
+  generation 1. The server stores the ID as reported, so it equals that of
+  `dmidecode`, and compares both spellings.
 
 ## Where the values come from
 
@@ -66,7 +70,8 @@ still misses one, the host below is online too, so the ID counts for neither.
 **Installed again.** The offer of #624 stays as it is: other host offline or
 archived, replace or keep both, *keep both* is remembered, a removed host is never
 offered. New is that the hardware ID is enough. If the machine ID points to
-one host and the hardware ID to another, the hardware ID decides.
+one host and the hardware ID to another, the hardware ID decides. *Replace* and *Keep
+both* are as in #624; a host that waits for approval can carry the hint too.
 
 The agent sends the values **when it enrolls**, and again with each connection.
 The hardware plugin of Linux runs only after the approval, so whoever approves
@@ -76,7 +81,7 @@ says nothing of a match, so nobody can use a token to ask which machines exist.
 
 **Clones.** With #624 a new clone works at once, and is asked about if the
 original is offline. If both report a hardware ID and these differ, it is not
-asked about any more. This is safe: the clone stays a host of its own, with nothing of the
+asked about any more, and its page says whose clone it is. This is safe: the clone stays a host of its own, with nothing of the
 original. Who lies about the hardware hides only a hint. An older agent that sends
 the machine ID of another host when it enrolls waits for approval as before, since
 it reports no hardware.
@@ -92,8 +97,8 @@ the machine leaves out the serial number then, so that there are not two.
 
 **Finding and counting.** The search of the host list finds a hardware ID or
 serial number. Above the list: *41 hosts, 38 machines*, with a filter for machines
-that have several hosts. A host without values counts as a machine of its own; a
-container counts as none.
+that have several hosts. A host without values counts as a machine of its own, and so
+does each of several that are online together; a container counts as none.
 
 ## What stays as it is
 
@@ -143,16 +148,13 @@ to edit.
 Before the release: clone and move a VM on Hyper-V, VMware and AWS, and look at a
 physical machine with each system.
 
-## Decisions for the owner
+## Decisions
 
-1. **Does the agent report before the approval?** Example: somebody installs web-01
-   again. With yes, *Approvals* says "same hardware ID as web-01". But the serial
-   number of a machine that you then reject was on the server until you did:
-   *Reject* deletes it. Recommended: yes.
-2. **No hint for agents without root on Linux?** Example: a developer runs the agent
-   as a normal user on a laptop and installs the system again: a new host, no offer. Only the
-   MAC address could help, and it would also match a USB network adapter that went
-   to a colleague. Recommended: no hint.
+1. **The agent reports before the approval** (owner), so whoever approves sees the
+   hint. *Reject* deletes what the machine reported.
+2. **No hint for agents without root on Linux.** The page of such a host says why.
+   Only the MAC address could help, and it would also match a USB network adapter
+   that went to a colleague.
 
 ## Sources
 
