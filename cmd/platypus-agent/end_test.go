@@ -21,11 +21,10 @@ func TestStayStopped(t *testing.T) {
 		t.Fatal(err)
 	}
 	opts := &options.Options{DataDir: dir, Token: "plt_x"}
-	t.Setenv("PLATYPUS_ARTIFACT_BASE", "")
 	if !stayStopped(opts) {
 		t.Error("a token alone starts it")
 	}
-	t.Setenv("PLATYPUS_ARTIFACT_BASE", "https://platypus.example")
+	opts.SelfDelete = true
 	if stayStopped(opts) || ending.Stopped(dir) != "" {
 		t.Error("an install command does not start it")
 	}

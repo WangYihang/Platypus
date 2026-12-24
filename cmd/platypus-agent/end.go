@@ -14,11 +14,12 @@ import (
 )
 
 // stayStopped reports whether the agent must not start: it was stopped from
-// the server. An install command lifts that. A token alone does not: it may be
-// in what starts the agent at boot. Windows starts only the service by itself.
+// the server. An install command, known by --self-delete, lifts that. A token
+// alone does not: it may be in what starts the agent at boot. On Windows only
+// the service, which has none, starts by itself.
 func stayStopped(opts *options.Options) bool {
 	data := agent.ResolveIdentityDir(opts.DataDir)
-	if opts.Token != "" && (os.Getenv("PLATYPUS_ARTIFACT_BASE") != "" || runtime.GOOS == "windows") {
+	if opts.Token != "" && (opts.SelfDelete || runtime.GOOS == "windows") {
 		if err := ending.Start(data); err != nil {
 			fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())
 		}
