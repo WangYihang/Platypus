@@ -5,6 +5,7 @@ import Stage from "../components/Stage.astro";
 import { readPeople, readRelease } from "../lib/data.ts";
 import { inLang, langOf, ui } from "../lib/i18n.ts";
 import { picture } from "../lib/pictures.ts";
+import { withCommits } from "../lib/contributors.ts";
 import { shownAs } from "../lib/sponsors.ts";
 import { landing, words } from "../lib/words.ts";
 import { BASE, RELEASE, REPOSITORY } from "../../site.config.ts";
@@ -19,7 +20,7 @@ const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const newest = readRelease();
 const { contributors, sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
-const { sponsors: of } = words("sponsor", lang, { repository: REPOSITORY });
+const sponsor = words("sponsor", lang, { repository: REPOSITORY });
 const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1) });
 ---
 <Base title={t.title} description={t.description}>
@@ -42,25 +43,19 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
 
   <Screens t={t.screens} pictures={screens.map((name) => picture(name, lang))} all={inLang(lang, "/features/")} pause={t.stage.pause} play={t.stage.play} />
 
-  <Voices t={t.comments} lang={lang} />
+  <Voices t={t.comments} lang={lang} pause={t.stage.pause} play={t.stage.play} />
 
   <section class="wrap people">
     <h2>{t.people.contributors}</h2>
-    <People people={contributors} />
+    <People lit people={withCommits(contributors, t.people)} free={{ href: inLang(lang, "/sponsor/#other"), name: t.people.next }} />
   </section>
-  {sponsors.length > 0 && (
-    <section class="wrap people sponsors">
-      <div>
-        <h2>{now.length > 0 ? of.h : of.past}</h2>
-        <p class="small soft"><a href={inLang(lang, "/sponsor/")}>{t.people.become}</a></p>
-      </div>
-      <div>
-        {now.length > 0 && <Sponsors sponsors={sponsors} t={of} />}
-        {now.length > 0 && past.length > 0 && <h3>{of.past}</h3>}
-        {past.length > 0 && <People people={shownAs(past, of)} />}
-      </div>
-    </section>
-  )}
+  <section class="wrap people sponsors">
+    <h2>{sponsor.sponsors.h}</h2>
+    <p class="small soft"><a href={inLang(lang, "/sponsor/")}>{t.people.become}</a></p>
+    <Sponsors sponsors={now} t={sponsor} to={inLang(lang, "/sponsor/")} />
+    {past.length > 0 && <h3>{sponsor.sponsors.past}</h3>}
+    {past.length > 0 && <People people={shownAs(past, sponsor.sponsors)} />}
+  </section>
 </Base>
 <style>
   .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px 64px; align-items: start; padding-block: 48px 72px; }
@@ -72,17 +67,15 @@ const t = landing(lang, { version: newest.tag.slice(1), release: RELEASE.slice(1
   .ways .btn { min-height: 46px; padding: 10px 22px; font-size: 16px; }
   h1 { font-size: clamp(52px, 6.6vw, 88px); line-height: 1.05; }
   .sub { margin-top: 10px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; }
-  .people { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 24px 64px; align-items: start; margin-top: 112px; }
-  .people > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  .people > div:first-child { gap: 8px; }
+  .people { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; margin-top: 112px; }
+  h2 + p { margin-top: -16px; }
   .sponsors { margin-top: 72px; }
-  h3 { font-size: 16px; font-weight: 500; }
+  h3 { margin: 8px 0 -8px; font-size: 16px; font-weight: 500; }
   .people:last-child { margin-bottom: 112px; }
   .people :global(p a) { color: var(--color-text-primary); }
   @media (max-width: 900px) {
-    .hero, .people { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-    .hero { padding-block: 40px; }
-    .people { gap: 24px; margin-top: 64px; }
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 40px; }
+    .people { margin-top: 64px; }
     .sponsors { margin-top: 48px; }
     .people:last-child { margin-bottom: 72px; }
   }

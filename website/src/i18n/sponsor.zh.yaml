@@ -15,23 +15,28 @@ sponsors:
   year: "[from] 年"
   unnamed: 匿名
   people: "[n] 位"
+  # 空位上的文字。
+  logo: 你的 Logo
+  name: 你的名字
 # 等级由 scripts/sponsors.ts 计算。
 levels:
   h: 赞助等级
   items:
-    - { h: 每月 100 美元, p: 在首页和本页显示大 Logo，排在最前面。 }
-    - { h: 每月 25 美元, p: 在首页和本页显示中等大小的 Logo。 }
-    - { h: 每月 5 美元, p: 在首页和本页显示名字和小头像。 }
+    - { h: 每月 100 美元, p: 在首页和本页显示大 Logo，放在带皇冠和全息反光的金色卡片上，卡片会随鼠标转动，排在最前面。 }
+    - { h: 每月 25 美元, p: 在首页和本页显示中等大小的 Logo，放在带钻石的银色卡片上，卡片会随鼠标转动。 }
+    - { h: 每月 5 美元, p: 在首页和本页显示名字和小头像，头像带旋转的铜色光环。 }
     - { h: 每月不到 5 美元, p: 在首页和本页显示名字和小头像，没有链接。 }
   rules:
     - 名字、头像和 Logo 取自 Open Collective 上的个人或组织资料。前三个等级会链接到资料里填写的网站。
-    - 一次性捐款从捐款当天起按 12 个月平摊：一次捐 300 美元，相当于一年内每月 25 美元。按年付款的也除以 12。网站不是每天更新，所以变动可能要过几天才会显示。
+    - 一次性捐款从捐款当天起按 12 个月平摊：一次捐 300 美元，相当于一年内每月 25 美元。按年付款的也除以 12。网站每天自动更新一次，所以变动一般在一天内显示。
     - 赞助结束后，名字和头像会一直保留在首页和本页的“曾经的赞助者”里，Logo 展示位和链接到期撤下。
     - '如果不想公开，请登录 Open Collective，捐款时选择 <a href="https://documentation.opencollective.com/giving-to-collectives/contributing">Incognito</a>（匿名），这样只会公开金额。'
     - 项目可以谢绝赞助，也可以不展示不合适的名字、Logo 或链接。赞助者不能决定开发什么功能。
 other:
   h: 其他帮助方式
   items:
+    - h: 修改代码
+      p: '如何编译、测试和提交修改，见 <a href="{repository}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>（英文）。待解决的问题在 <a href="{repository}/issues">issues</a> 里。'
     - h: 报告问题
       p: '请写明你做了什么、出现了什么结果，以及使用的版本。<a href="{repository}/issues/new/choose">在 GitHub 上提交问题</a>。安全漏洞请<a href="{repository}/blob/main/SECURITY.md">私下报告</a>。'
     - h: 在 Windows 和 macOS 上测试

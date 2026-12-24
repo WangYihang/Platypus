@@ -1,6 +1,7 @@
 ---
 // The sponsor page in both languages; its words are in src/i18n/.
 import Base from "./Base.astro";
+import Emblem from "../components/Emblem.astro";
 import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import { readPeople } from "../lib/data.ts";
@@ -9,6 +10,7 @@ import { shownAs } from "../lib/sponsors.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
+const GIVE = "https://opencollective.com/platypus";
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
 const { sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
@@ -19,17 +21,15 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
       <h1>{t.h1}</h1>
       <p class="lead">{t.lead}</p>
       <p class="use">{t.use}</p>
-      <p><a class="btn primary" href="https://opencollective.com/platypus">{t.button}</a></p>
+      <p><a class="btn primary" href={GIVE}>{t.button}</a></p>
     </div>
-    {now.length > 0 && (
-      <section>
-        <h2>{t.sponsors.h}</h2>
-        <Sponsors sponsors={sponsors} t={t.sponsors} />
-      </section>
-    )}
+    <section>
+      <h2>{t.sponsors.h}</h2>
+      <Sponsors sponsors={now} t={t} to={GIVE} />
+    </section>
     <section>
       <h2>{t.levels.h}</h2>
-      <dl>{t.levels.items.map((x) => <div><dt>{x.h}</dt><dd>{x.p}</dd></div>)}</dl>
+      <dl>{t.levels.items.map((x, i) => <div><dt>{x.h}{i < 2 && <span class:list={["mark", { crown: i === 0 }]}><Emblem metal={i === 0 ? "gold" : "silver"} /></span>}</dt><dd>{x.p}</dd></div>)}</dl>
       {t.levels.rules.map((rule) => <p class="soft rule" set:html={rule} />)}
     </section>
     {past.length > 0 && (
@@ -38,7 +38,7 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
         <People people={shownAs(past, t.sponsors)} />
       </section>
     )}
-    <section>
+    <section id="other">
       <h2>{t.other.h}</h2>
       <dl>{t.other.items.map((x) => <div><dt>{x.h}</dt><dd set:html={x.p} /></div>)}</dl>
     </section>
@@ -48,7 +48,9 @@ const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s)
   section { margin-top: 64px; display: grid; gap: 16px; }
   dl { border-top: 1px solid var(--color-border); }
   dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 4px 48px; padding-block: 18px; border-bottom: 1px solid var(--color-border); }
-  dt { font-weight: 500; }
+  dt { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+  .mark { width: 20px; }
+  .crown { width: 28px; }
   dd { color: var(--color-text-secondary); max-width: 75ch; }
   dd :global(a) { color: var(--color-text-primary); }
   .use, .rule { max-width: 75ch; }

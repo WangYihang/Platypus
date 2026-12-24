@@ -57,4 +57,9 @@ comments:
   translation: "Translation: "
 people:
   contributors: Contributors
+  maintainer: Maintainer
+  # What a contributor did: "[n] commits, first in [year]".
+  commits: "[n] commits, first in [year]"
+  commit: 1 commit, in [year]
+  next: Become the next contributor
   become: Become a sponsor

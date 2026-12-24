@@ -11,10 +11,13 @@
 #   opencollective:someone-else: { picture: false, link: false }
 #   opencollective:a-company: { logo: a-company.png, level: 100, until: 2027-06-30 }
 #
+# "maintainer: true" says so below the name of a contributor.
+#
 # "level" is 100, 25, 5 or 0 and holds up to and including the day "until";
 # then the level is worked out from the payments again. "logo" is a file in
 # data/logos/ (PNG, JPEG, GIF or WebP).
 changes:
+  github:WangYihang: { maintainer: true }
   # GitHub lists the AI assistant as a user.
   github:claude: { leave_out: true }
 

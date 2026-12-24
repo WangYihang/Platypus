@@ -12,7 +12,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import path from "node:path";
 import { z } from "astro/zod";
 import sharp from "sharp";
-import { type Comment, Person, type Picture, WEB, checked, readComments, readJson, readYaml } from "../src/lib/data.ts";
+import { REPOSITORY } from "../site.config.ts";
+import { type Comment, Contributor, Person, type Picture, WEB, checked, readComments, readJson, readYaml } from "../src/lib/data.ts";
 import { reason } from "../src/lib/util.ts";
 import { github, inTime, writeJson } from "./github.ts";
 import { LEVELS, type Payment, Payments, backers, ranked, yearsOf } from "./sponsors.ts";
@@ -30,13 +31,13 @@ export type Period = z.infer<typeof Period>;
 const Given = z.object({ level: z.number(), until: z.string() });
 type Given = z.infer<typeof Given>;
 /** Somebody as GitHub, Open Collective, a file of data/ or the saved copy has them. Only the copy knows its pictures. */
-export interface Found { key: string; id: string; name: string; link: string | null; source?: string | null; logo?: string | undefined; picture?: Picture | null; since?: string | undefined; periods?: Period[]; set?: Given | undefined }
+export interface Found { key: string; id: string; name: string; link: string | null; source?: string | null; logo?: string | undefined; picture?: Picture | null; since?: string | undefined; periods?: Period[]; set?: Given | undefined; commits?: number | undefined; first?: string | undefined; maintainer?: boolean | undefined }
 
-const Saved = z.array(Person.extend({ key: z.string(), since: z.string().optional(), periods: z.array(Period).optional(), set: Given.optional() }));
+const Saved = z.array(Contributor.extend({ key: z.string(), since: z.string().optional(), periods: z.array(Period).optional(), set: Given.optional() }));
 const Copy = z.object({ contributors: Saved, sponsors: Saved, commenters: Saved });
 
 const Level = z.object({ level: z.number().optional(), until: z.union([z.string(), z.date()]).optional() });
-const Change = Level.extend({ leave_out: z.boolean().optional(), name: z.string().optional(), link: z.union([z.string(), z.literal(false)]).optional(), picture: z.literal(false).optional(), logo: z.string().optional() });
+const Change = Level.extend({ leave_out: z.boolean().optional(), name: z.string().optional(), link: z.union([z.string(), z.literal(false)]).optional(), picture: z.literal(false).optional(), logo: z.string().optional(), maintainer: z.boolean().optional() });
 const ByHand = Level.extend({ id: z.string(), name: z.string(), link: z.string().optional(), logo: z.string().optional() });
 /** What data/people.yaml says. */
 const Corrections = z.object({ changes: z.record(z.string(), Change).nullish(), sponsors: z.array(ByHand).nullish() });
@@ -58,16 +59,35 @@ export function imageFrom(link: unknown) {
     return PICTURES.includes(host) && (host !== PICTURES[1] || /^\/[\w-]+\/[0-9a-f]{6,}\//.test(pathname)) ? url : null;
 }
 
-const Contributor = z.object({ type: z.literal("User"), login: z.string().regex(/^[\w-]{1,40}$/), id: z.int(), avatar_url: z.unknown().optional() });
+const Listed = z.object({ type: z.literal("User"), login: z.string().regex(/^[\w-]{1,40}$/), id: z.int(), avatar_url: z.unknown().optional(), contributions: z.int().positive().optional() });
 /** The people in GitHub's answer, without bots, in its order. */
 export function contributors(answer: unknown): Found[] {
     const list = checked(z.array(z.unknown()), answer, "the list of contributors");
     // A full page may have another one after it, which nobody asked for.
     if (list.length === 100) throw new Error("more than one page in the answer");
-    const people = list.flatMap((p) => Contributor.safeParse(p).data ?? [])
-        .map((p) => ({ key: `github:${p.login}`, id: `github-${p.id}`, name: p.login, link: `https://github.com/${p.login}`, source: imageFrom(p.avatar_url) }));
+    const people = list.flatMap((p) => Listed.safeParse(p).data ?? [])
+        .map((p) => ({ key: `github:${p.login}`, id: `github-${p.id}`, name: p.login, link: `${REPOSITORY}/commits?author=${p.login}`, source: imageFrom(p.avatar_url), commits: p.contributions }));
     if (!people.length) throw new Error("nobody in the answer");
     return people;
+}
+
+const Commits = z.array(z.object({ commit: z.object({ author: z.object({ date: z.string().regex(/^\d{4}-/) }) }) }));
+/** The year of the first of `commits` commits, from GitHub's last page of them. Undefined when that page does not end where the number says. */
+export function firstYear(answer: unknown, commits: number) {
+    const list = checked(Commits, answer, "the list of commits");
+    if (list.length !== ((commits - 1) % 100) + 1) return undefined;
+    return list.map((c) => c.commit.author.date).sort()[0]?.slice(0, 4);
+}
+
+/** The year does not change, so GitHub is asked only about people who are not in the saved copy. Without an answer there is no year. */
+async function withYears(people: Found[], saved: Found[]) {
+    return Promise.all(people.map(async (p) => {
+        const known = saved.find((s) => s.id === p.id)?.first;
+        if (known || !p.commits) return { ...p, first: known };
+        try {
+            return { ...p, first: firstYear(await github(`/commits?author=${p.key.slice("github:".length)}&per_page=100&page=${Math.ceil(p.commits / 100)}`), p.commits) };
+        } catch (e) { console.log(`people: the first commit of ${p.id}: ${reason(e)}`); return p; }
+    }));
 }
 
 /** Who wrote the comments on the first page. GitHub serves the picture of an account by its number. */
@@ -87,6 +107,7 @@ export function corrected(people: Found[], changes: z.infer<typeof Corrections>[
             ...p, name,
             link: bare || c.link === false ? null : c.link ? cleanLink(c.link) : p.link,
             ...(bare || c.picture === false ? { source: null, picture: null } : {}),
+            ...(c.maintainer ? { maintainer: true } : {}),
             ...(c.logo && !bare ? { logo: c.logo } : {}),
             ...(c.level === undefined ? {} : { set: until(c, p.key) }),
         }];
@@ -199,7 +220,7 @@ async function people(dir: string, mayUseSaved: boolean) {
         return result;
     };
     const [c, s, w] = await Promise.all([
-        read("contributors", async () => contributors(await github("/contributors?per_page=100")), [], false),
+        read("contributors", async () => withYears(contributors(await github("/contributors?per_page=100")), saved.contributors), [], false),
         read("sponsors", async () => backers(await payments()), added(sponsors), true),
         read("commenters", () => commenters(readComments()), [], false, "data/comments.yaml"),
     ]);

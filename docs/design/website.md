@@ -259,6 +259,15 @@ The build is a folder of static files, so every option works and moving later is
 
 **Cloudflare Workers** serves the site for now, since GitHub Actions has no runners. It is connected to the repository and publishes main by itself: root directory `website`, build command `pnpm build`, deploy command `npx wrangler deploy` and the build variable `NODE_VERSION` 26. GitHub Pages would need `SITE_URL=https://wangyihang.github.io/Platypus`, or styles and pictures are looked for in the wrong place. Everything else is in `website/wrangler.jsonc`.
 
+**The daily build** brings the figures, the contributors, the sponsors and the newest release up to date. `website/worker.ts` asks for it once a day, at the time in `wrangler.jsonc`. It needs two values, both of the type *Secret*, in the settings of the Worker `platypus` at Cloudflare:
+
+| Name | Where | Value | Without it |
+| --- | --- | --- | --- |
+| `DEPLOY_HOOK_URL` | *Settings > Variables and Secrets* | The address of a [deploy hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) for the branch `main`, made in *Settings > Builds > Deploy Hooks*. Whoever has it can start builds | A build only after a push |
+| `GITHUB_TOKEN` | *Settings > Build > Build variables and secrets* | A [fine-grained token](https://github.com/settings/personal-access-tokens/new) with read-only access to public repositories and no other permission | GitHub often refuses, and the build takes the copies in `data/` |
+
+When the token has expired, the log of the build says `GitHub answered 401`, and the build takes the copies too.
+
 **Old addresses** of guides that left the website lead to their file on GitHub, by `website/public/_redirects`. Cloudflare reads that file, GitHub Pages does not. `pnpm check` looks whether the files exist.
 
 ## Decisions

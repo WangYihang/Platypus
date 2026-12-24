@@ -1,0 +1,27 @@
+---
+// The marks of the two highest levels of sponsors: a crown and a cut stone.
+// Metals.astro has the gradients. The words beside a mark say the level.
+interface Props { metal: "gold" | "silver" }
+const { metal } = Astro.props;
+---
+{metal === "gold" ? (
+  <svg viewBox="0 0 64 54" aria-hidden="true">
+    <path d="M9 41 4.5 15 19 26.5 32 6.5l13 20L59.5 15 55 41z" fill="url(#metal-gold)" />
+    <path d="M32 6.5v34.5h23l4.5-26L45 26.5z" fill="#6b4700" opacity=".28" />
+    <path d="M19 26.5 32 6.5 26 41H9z" fill="#fff" opacity=".22" />
+    <path d="M9 41h46l-1 9.5H10z" fill="url(#metal-gold-band)" />
+    <g fill="url(#metal-gold)"><circle cx="4.8" cy="13" r="4" /><circle cx="32" cy="5.6" r="5" /><circle cx="59.2" cy="13" r="4" /></g>
+    <g fill="#fffbe6"><circle cx="3.6" cy="11.8" r="1.2" /><circle cx="30.4" cy="4" r="1.6" /><circle cx="58" cy="11.8" r="1.2" /></g>
+    <path d="m32 42 4 3.7-4 3.7-4-3.7z" fill="#fff" /><path d="M32 42v7.4l4-3.7z" fill="#bfe3ff" />
+    <g fill="#7a5200" opacity=".7"><circle cx="19" cy="45.7" r="1.7" /><circle cx="45" cy="45.7" r="1.7" /></g>
+  </svg>
+) : (
+  <svg viewBox="0 0 48 44" aria-hidden="true">
+    <path d="M12 3h24l10 13-22 26L2 16z" fill="url(#metal-silver)" />
+    <path d="M12 3 2 16h12zM24 3l-10 13h20z" fill="#fff" opacity=".55" />
+    <path d="M36 3 46 16H34zM34 16h12L24 42z" fill="#39424f" opacity=".35" />
+    <path d="M2 16h12l10 26z" fill="#fff" opacity=".18" />
+    <path d="M12 3 14 16 24 3l10 13 2-13M2 16h44M14 16l10 26 10-26" fill="none" stroke="#fff" stroke-width=".8" opacity=".75" />
+  </svg>
+)}
+<style>svg { display: block; width: 100%; height: auto; overflow: visible; }</style>

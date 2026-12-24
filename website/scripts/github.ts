@@ -1,4 +1,5 @@
-// Questions to GitHub while the site is built. Anonymous, so GitHub may refuse.
+// Questions to GitHub while the site is built. Without GITHUB_TOKEN they are
+// anonymous, and GitHub often refuses those from Cloudflare's shared machines.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { z } from "astro/zod";
@@ -17,9 +18,15 @@ export async function inTime<T>(who: string, get: (signal: AbortSignal) => Promi
     return Promise.race([get(AbortSignal.timeout(LIMIT)), late]).finally(() => clearTimeout(timer));
 }
 
+/** The token goes to GitHub's API only. One with other characters is left out: the error of fetch would print it. */
+export function headersFor(url: string, token = process.env.GITHUB_TOKEN ?? ""): Record<string, string> {
+    const accept = "application/vnd.github+json", known = /^\w+$/.test(token.trim()) && new URL(url).origin === "https://api.github.com";
+    return known ? { accept, authorization: `Bearer ${token.trim()}` } : { accept };
+}
+
 /** GitHub's answer about the repository, or an error after ten seconds. */
 export const github = (what: string) => inTime("GitHub", async (signal): Promise<unknown> => {
-    const answer = await fetch(API + what, { headers: { accept: "application/vnd.github+json" }, signal });
+    const answer = await fetch(API + what, { headers: headersFor(API + what), signal });
     if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
     return answer.json();
 });
