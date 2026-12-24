@@ -30,6 +30,10 @@ steps for each deployment.
   version. They have the mark `x-web-ui` in the API description, `swagger.yaml`:
   see whether your scripts use one. See
   [what stays stable](api.md#what-stays-stable).
+- **A reverse proxy that sets only `X-Real-IP`** needs a change: it must write
+  `X-Forwarded-For` itself, or remove the one that the client sent. Otherwise a
+  client can claim any address in the activity log and for the sign-in
+  limit. See [hardening](hardening.md#tls).
 - **The last global admin** can no longer be deleted or get another role: the
   answer is 409.
 - **The Python client** comes to PyPI with v2.1.0. Until then
@@ -56,6 +60,9 @@ steps for each deployment.
 
 ## What works now
 
+- What you type or paste right after opening a terminal arrives. The first
+  characters were lost until the connection was there, and the rest of the
+  command ran.
 - An enrollment token with *Restrict to machine* (updated agent). It refused every host.
 - The page of a host shows the new version of its agent within seconds after an
   upgrade, and no longer calls a current agent outdated.
@@ -63,4 +70,4 @@ steps for each deployment.
   data of a plugin that lacks a permission name that permission.
 - The [activity log](transfers.md) has every change of a file, and reads of a part of
   a file, such as a video in the browser. An open video has to be opened again
-  after the upgrade.
+  after the upgrade. With PostgreSQL, rows with unusual text are no longer missing.

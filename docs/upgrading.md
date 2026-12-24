@@ -101,7 +101,8 @@ the upgrade is closed with the "connection moved" message; reopen it.
 
 The [usual steps](#upgrading-the-server) are enough: back up, replace the
 server, then use **Upgrade…** on one host, and on the others when it is fine.
-No setting has to change. Look at your scripts first:
+No setting of Platypus has to change. If your reverse proxy sets only `X-Real-IP`,
+read [hardening](hardening.md#tls) first. Look at your scripts too:
 [what is new](whats-new.md#before-you-upgrade) names what they may no longer do.
 
 **The database**: migration 000112 adds one empty column to the hosts. It
