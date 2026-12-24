@@ -221,6 +221,8 @@ And for every host:
 ## Run the server
 
 - The web UI is in Chinese as well as English.
+- The marketplace shows every command, path and address that a
+  [plugin](plugins/USERS.md) may use before you install it.
 - A [Python client](../sdk/python/README.md) for the REST API, from the source.
 - [Hardening](hardening.md): what to do before the server faces an untrusted
   network.
