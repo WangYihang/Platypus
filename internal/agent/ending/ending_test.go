@@ -388,3 +388,14 @@ func TestUnitOf(t *testing.T) {
 		}
 	}
 }
+
+func TestHoldsOneProgram(t *testing.T) {
+	for name, want := range map[string]bool{
+		"docker": true, "podman": true, "kubepods": true, "oci": true,
+		"": false, "lxc": false, "lxc-libvirt": false, "systemd-nspawn": false, "openvz": false, "wsl": false,
+	} {
+		if got := holdsOneProgram(name); got != want {
+			t.Errorf("%q: %v, want %v", name, got, want)
+		}
+	}
+}

@@ -103,9 +103,18 @@ func mainPID(unit string, ofUser bool) int {
 }
 
 func inContainer() bool {
-	name, yes := agent.DetectContainer("/")
-	// These are whole systems, whose programs run as elsewhere.
-	return yes && name != "lxc" && name != "systemd-nspawn"
+	name, _ := agent.DetectContainer("/")
+	return holdsOneProgram(name)
+}
+
+// holdsOneProgram tells the containers of one program from whole systems, as
+// lxc, systemd-nspawn, openvz and wsl, whose programs run as elsewhere.
+func holdsOneProgram(name string) bool {
+	switch name {
+	case "docker", "podman", "containerd", "kubepods", "oci":
+		return true
+	}
+	return false
 }
 
 func systemctl(args ...string) (string, error) {

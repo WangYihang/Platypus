@@ -66,6 +66,8 @@ interface SpawnAgentOpts {
     waitTimeoutMs?: number; // default 15_000
     // A home directory of its own; the others share ~/.platypus/proof.json.
     ownHome?: boolean;
+    // Run it as on a host, also where the tests run in a cloud sandbox.
+    asOnHost?: boolean;
     // What the agent finds instead of this machine's; see canPretend.
     machine?: Machine;
 }
@@ -80,6 +82,9 @@ interface Machine {
  *  and an agent in a container does not look at the machine. */
 export const canPretend = () => !fs.existsSync("/.dockerenv") && spawnSync("unshare", ["-rm", "mount", "-t", "tmpfs", "none", "/sys/class"]).status === 0;
 
+// Cloud sandboxes say in this file that they are a container.
+const NO_CONTAINER = "{ [ ! -e /run/systemd/container ] || mount --bind /dev/null /run/systemd/container; }";
+
 // pretend is the command before the agent's that puts files of its own over the
 // machine's.
 function pretend({ machineID, uuid, serial }: Machine): string[] {
@@ -93,8 +98,7 @@ function pretend({ machineID, uuid, serial }: Machine): string[] {
     const mounts = [
         'mount --bind "$0/class" /sys/class',
         'mount --bind "$0/machine-id" /etc/machine-id',
-        // It says that this is a container, as cloud sandboxes do.
-        "{ [ ! -e /run/systemd/container ] || mount --bind /dev/null /run/systemd/container; }",
+        NO_CONTAINER,
         'exec "$@"',
     ].join(" && ");
     return ["unshare", "-rm", "sh", "-c", mounts, dir];
@@ -123,7 +127,12 @@ export async function spawnAgent(opts: SpawnAgentOpts): Promise<AgentHandle> {
     const env = opts.ownHome
         ? { ...creds.trustEnv, HOME: fs.mkdtempSync(path.join(os.tmpdir(), "platypus-e2e-home-")) }
         : creds.trustEnv;
-    const handle = launch(args, agentHome, env, opts.labelForLogs || "agent", opts.machine && pretend(opts.machine));
+    const before = opts.machine
+        ? pretend(opts.machine)
+        : opts.asOnHost && fs.existsSync("/run/systemd/container") && canPretend()
+          ? ["unshare", "-rm", "sh", "-c", `${NO_CONTAINER} && exec "$@"`, "sh"]
+          : undefined;
+    const handle = launch(args, agentHome, env, opts.labelForLogs || "agent", before);
     if (opts.waitForHost !== false) {
         await waitForHosts(
             backendURL,
