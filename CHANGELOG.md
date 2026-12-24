@@ -805,6 +805,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (hosts) A host page does not call an agent outdated when the release was
+  published without the leading "v" (it said "v0.0.2, outdated, latest
+  0.0.2"), or when the agent is newer than the release.
 - (hosts) An open host page shows the new version of the agent within seconds
   after an upgrade. It kept the old one, with "outdated", until it was loaded
   again.
