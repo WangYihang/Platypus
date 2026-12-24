@@ -1588,6 +1588,9 @@
    "report_collection_off": {
     "text": "自动采集已关闭。"
    },
+   "report_collector": {
+    "text": "{{reason}}"
+   },
    "report_held_back": {
     "text": "没有安装采集器：{{reason}}。"
    },

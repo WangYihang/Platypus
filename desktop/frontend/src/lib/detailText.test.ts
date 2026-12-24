@@ -4,7 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import { loadTexts, setLanguage } from "@/i18n";
 
 import examples from "../../../../internal/translate/testdata/details.json";
-import { detailText } from "./detailText";
+import { detailText, reasonText } from "./detailText";
 
 afterEach(() => setLanguage("en-US"));
 
@@ -16,4 +16,6 @@ it("says the details of problems as the server does", async () => {
     expect(Object.fromEntries(Object.keys(examples).map((sent) => [sent, detailText(sent)]))).toEqual(examples);
     expect(detailText("No file matches /b/*.gz.")).toBe("没有文件匹配 /b/*.gz。");
     expect(detailText("mds: Vulnerable: no microcode.")).toBe("mds: Vulnerable: no microcode.");
+    expect(reasonText("permission denied")).toBe("没有权限");
+    expect(reasonText("it broke; permission denied")).toBe("it broke; permission denied");
 });

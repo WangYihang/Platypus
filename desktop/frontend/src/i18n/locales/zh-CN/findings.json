@@ -1402,6 +1402,9 @@
         "report_check_partial": {
             "text": "检查 {{check}} 没有覆盖全部内容。"
         },
+        "report_collector": {
+            "text": "{{reason}}"
+        },
         "report_collection_failed": {
             "text": "最近一次采集失败：{{error}}"
         },

@@ -49,6 +49,10 @@ function byForm(sent: string): string | undefined {
     return undefined;
 }
 
+/** Why something failed, in the user's language if it has a form. It is often
+ *  text of a program, which must stay whole. */
+export const reasonText = (sent: string) => byForm(sent) ?? sent;
+
 /** What the server says about a problem, in the user's language. Text of
  *  programs, and all in English, stays as it was sent. */
 export function detailText(sent: string): string {

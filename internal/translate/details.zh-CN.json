@@ -78,6 +78,26 @@
         ["running %s, installed %s", "正在运行 %s，已安装 %s"],
         ["Vulnerable", "存在漏洞"]
     ],
+    "collectors": [
+        ["the containers and images of %s: %w", "%s 的容器和镜像：%s"],
+        ["the images could not be listed: %w", "无法列出镜像：%s"],
+        ["not inspected: %w", "没有查看：%s"],
+        ["not asked, as that could start it: no running dockerd found (%s)", "没有查询，因为查询可能会启动它：没有找到正在运行的 dockerd（%s）"],
+        ["not asked: crictl leads to cri-dockerd here, whose containers are Docker's. For another service, set runtime-endpoint in /etc/crictl.yaml", "没有查询：这里的 crictl 连接到 cri-dockerd，其中的容器属于 Docker。要查询其他服务，请在 /etc/crictl.yaml 中设置 runtime-endpoint"],
+        ["the docker command here runs podman", "这里的 docker 命令运行的是 podman"],
+        ["the agent's user may not run it", "agent 的用户无权运行它"],
+        ["no answer within 10 seconds", "10 秒内没有响应"],
+        ["permission denied", "没有权限"],
+        ["permission denied, history not collected", "没有权限，没有采集命令历史"],
+        ["permission denied, environment not collected", "没有权限，没有采集环境变量"],
+        ["%s is not installed", "没有安装 %s"],
+        ["the pending updates are not known: %w", "无法得知有哪些待安装的更新：%s"],
+        ["the keys in the RPM database are not known: %w", "无法得知 RPM 数据库中的密钥：%s"],
+        ["the state of the firewall is not known: %w", "无法得知防火墙的状态：%s"],
+        ["the agent sees no network card, as in a container: it cannot tell which machines are on the host's networks", "agent 看不到网卡（例如在容器中运行时），无法判断哪些机器在主机所在的网络上"],
+        ["%d addresses left out, those that answered longest ago", "省略了 %s 个最久没有响应的地址"],
+        ["%d entries left out, which are no address", "省略了 %s 个不是地址的条目"]
+    ],
     "around": [
         ["... and %d more", "……以及另外 %s 项"],
         ["%s (ZFS): %w", "%s（ZFS）：%s"],

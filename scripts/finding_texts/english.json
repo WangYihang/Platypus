@@ -1408,6 +1408,9 @@
         "report_collection_off": {
             "text": "Automatic collection is off."
         },
+        "report_collector": {
+            "text": "{{reason}}"
+        },
         "report_held_back": {
             "text": "The collector is not installed: {{reason}}."
         },
