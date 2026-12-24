@@ -5567,7 +5567,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse"
+                            "$ref": "#/definitions/v2pb.SysInfoResponse"
                         }
                     },
                     "403": {
@@ -13350,7 +13350,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse"
+                            "$ref": "#/definitions/v2pb.ProcessListResponse"
                         }
                     },
                     "403": {
@@ -14953,7 +14953,7 @@
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse"
+                            "$ref": "#/definitions/v2pb.SysInfoResponse"
                         }
                     },
                     "403": {
@@ -35094,421 +35094,6 @@
                 }
             }
         },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport": {
-            "type": "object",
-            "properties": {
-                "features": {
-                    "description": "Protocol features that are not host functions, e.g.\n\"plugin_continuation\" (the #404 continuation field on typed RPCs).",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "host_functions": {
-                    "description": "Names of the host functions the agent registers in the wasm\nimport namespace \"platypus\" (e.g. \"host_fs_listdir_page\"). Derived\nfrom the agent's registration table, never hand-maintained.",
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition": {
-            "type": "object",
-            "properties": {
-                "device": {
-                    "type": "string"
-                },
-                "fstype": {
-                    "type": "string"
-                },
-                "label": {
-                    "description": "The volume's name, which only Windows reports.",
-                    "type": "string"
-                },
-                "mountpoint": {
-                    "type": "string"
-                },
-                "total_bytes": {
-                    "type": "integer"
-                },
-                "used_bytes": {
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo": {
-            "type": "object",
-            "properties": {
-                "bus_id": {
-                    "description": "PCI bus id where applicable",
-                    "type": "string"
-                },
-                "driver": {
-                    "description": "driver module name, e.g. \"nvidia\", \"amdgpu\"",
-                    "type": "string"
-                },
-                "driver_version": {
-                    "type": "string"
-                },
-                "index": {
-                    "description": "vendor-local ordinal (nvidia-smi index)",
-                    "type": "integer"
-                },
-                "model": {
-                    "description": "brand / product name",
-                    "type": "string"
-                },
-                "utilization_pct": {
-                    "description": "0 = unknown",
-                    "type": "number"
-                },
-                "uuid": {
-                    "description": "vendor-provided uuid if any",
-                    "type": "string"
-                },
-                "vendor": {
-                    "description": "\"NVIDIA\" | \"AMD\" | \"Intel\" | \"Apple\" | ...",
-                    "type": "string"
-                },
-                "vram_total_bytes": {
-                    "description": "0 = unknown",
-                    "type": "integer"
-                },
-                "vram_used_bytes": {
-                    "description": "0 = unknown",
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface": {
-            "type": "object",
-            "properties": {
-                "addrs": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "flags": {
-                    "type": "string"
-                },
-                "is_loopback": {
-                    "type": "boolean"
-                },
-                "is_up": {
-                    "type": "boolean"
-                },
-                "mac": {
-                    "type": "string"
-                },
-                "mtu": {
-                    "type": "integer"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "outside": {
-                    "description": "Others on the network can see it: a card, something on top of one (a\nbridge, bond or VLAN), or what the default route goes through. Not the\nbridges and pairs that only connect containers inside the host.",
-                    "type": "boolean"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo": {
-            "type": "object",
-            "properties": {
-                "cmdline": {
-                    "type": "string"
-                },
-                "cpu_percent": {
-                    "type": "number"
-                },
-                "created_at_unix": {
-                    "type": "integer"
-                },
-                "mem_percent": {
-                    "type": "number"
-                },
-                "name": {
-                    "type": "string"
-                },
-                "num_threads": {
-                    "type": "integer"
-                },
-                "pid": {
-                    "type": "integer"
-                },
-                "ppid": {
-                    "type": "integer"
-                },
-                "rss_bytes": {
-                    "type": "integer"
-                },
-                "status": {
-                    "description": "gopsutil Status() string, e.g. \"S\", \"R\"",
-                    "type": "string"
-                },
-                "user": {
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.ProcessListResponse": {
-            "type": "object",
-            "properties": {
-                "error": {
-                    "type": "string"
-                },
-                "processes": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.ProcessInfo"
-                    }
-                },
-                "total_count": {
-                    "description": "Total process count before top_n slicing; useful for the UI to\nshow \"30 of 412 processes\".",
-                    "type": "integer"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.SysInfoResponse": {
-            "type": "object",
-            "properties": {
-                "agent_support": {
-                    "description": "What this agent binary can run (#406). Set by the agent itself,\nnot by the sys-info plugin, and set even when `error` is: the\nserver needs it to decide which plugin versions it may push, and\na missing sys-info plugin is one of the things it then fixes.\nAbsent on agents built before #406; the server treats those as\n\"legacy\" (see internal/plugincompat).",
-                    "allOf": [
-                        {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.AgentSupport"
-                        }
-                    ]
-                },
-                "arch": {
-                    "type": "string"
-                },
-                "bios_vendor": {
-                    "type": "string"
-                },
-                "bios_version": {
-                    "type": "string"
-                },
-                "boot_time_unix": {
-                    "description": "Uptime / boot.",
-                    "type": "integer"
-                },
-                "build_commit": {
-                    "description": "short git SHA, from pkg/version.Commit",
-                    "type": "string"
-                },
-                "build_date": {
-                    "description": "RFC3339, from pkg/version.Date",
-                    "type": "string"
-                },
-                "build_version": {
-                    "description": "Agent build identity, mirrors EnrollRequest fields. Sent on\nevery SysInfo refresh so the host row stays in sync across\nself-upgrades / manual binary swaps.",
-                    "type": "string"
-                },
-                "chassis_type": {
-                    "description": "Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. \"10\"\n(Notebook), \"23\" (Rack Mount). Empty when unavailable.",
-                    "type": "string"
-                },
-                "container_runtime": {
-                    "description": "Container runtime when machine_type==\"container\": \"docker\" |\n\"kubepods\" | \"containerd\" | \"lxc\" | \"podman\" | \"wsl\" | \"\".",
-                    "type": "string"
-                },
-                "cpu_mhz": {
-                    "type": "number"
-                },
-                "cpu_model": {
-                    "description": "brand string of CPU 0",
-                    "type": "string"
-                },
-                "cpu_percent": {
-                    "type": "number"
-                },
-                "current_user": {
-                    "description": "Identity.",
-                    "type": "string"
-                },
-                "default_gateway": {
-                    "description": "Networking (rich).",
-                    "type": "string"
-                },
-                "disk_total": {
-                    "type": "integer"
-                },
-                "disk_used": {
-                    "type": "integer"
-                },
-                "disks": {
-                    "description": "Disks (rich).",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.DiskPartition"
-                    }
-                },
-                "error": {
-                    "type": "string"
-                },
-                "gpus": {
-                    "description": "Graphics adapters. Static fields populated via /sys or WMI on all\nplatforms; runtime stats (utilization, VRAM used) come from\nnvidia-smi when it's on PATH.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.GPUInfo"
-                    }
-                },
-                "hostname": {
-                    "type": "string"
-                },
-                "interfaces": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.NetworkInterface"
-                    }
-                },
-                "kernel_version": {
-                    "type": "string"
-                },
-                "load1": {
-                    "description": "Load (Linux/macOS). Zero on Windows.",
-                    "type": "number"
-                },
-                "load15": {
-                    "type": "number"
-                },
-                "load5": {
-                    "type": "number"
-                },
-                "machine_id": {
-                    "type": "string"
-                },
-                "machine_type": {
-                    "description": "Coarse classification of what the agent runs on. One of:\n\"container\" | \"vm\" | \"bare_metal\" | \"laptop\" | \"desktop\" | \"unknown\".\nDerived agent-side from container markers (cgroup, /.dockerenv),\ngopsutil's VirtualizationSystem, and the SMBIOS chassis type.",
-                    "type": "string"
-                },
-                "mem_available": {
-                    "description": "Memory breakdown.",
-                    "type": "integer"
-                },
-                "mem_free": {
-                    "type": "integer"
-                },
-                "mem_total": {
-                    "type": "integer"
-                },
-                "mem_used": {
-                    "type": "integer"
-                },
-                "network_interfaces": {
-                    "description": "Deprecated: prefer `interfaces`. Kept for wire compat: keyed by\ninterface name, value is a comma-separated CIDR list.",
-                    "type": "object",
-                    "additionalProperties": {
-                        "type": "string"
-                    }
-                },
-                "num_cpu": {
-                    "description": "Hardware.",
-                    "type": "integer"
-                },
-                "num_cpu_physical": {
-                    "description": "physical core count (0 if unknown)",
-                    "type": "integer"
-                },
-                "os": {
-                    "type": "string"
-                },
-                "platform": {
-                    "description": "Platform identification.",
-                    "type": "string"
-                },
-                "platform_family": {
-                    "description": "\"debian\", \"rhel\", \"bsd\", ...",
-                    "type": "string"
-                },
-                "platform_version": {
-                    "description": "\"22.04\", \"14.1\", \"10.0.19045\", ...",
-                    "type": "string"
-                },
-                "primary_ip": {
-                    "description": "source IP chosen for an outbound route",
-                    "type": "string"
-                },
-                "primary_mac": {
-                    "type": "string"
-                },
-                "process_count": {
-                    "description": "Process / user session count.",
-                    "type": "integer"
-                },
-                "product_name": {
-                    "description": "e.g. \"PowerEdge R740\", \"MacBookPro18,1\"",
-                    "type": "string"
-                },
-                "product_vendor": {
-                    "description": "e.g. \"Dell Inc.\", \"Apple Inc.\"",
-                    "type": "string"
-                },
-                "protocol_version": {
-                    "description": "mirrors EnrollRequest.protocol_version",
-                    "type": "integer"
-                },
-                "public_ip": {
-                    "description": "legacy single-family probe; kept for older agents",
-                    "type": "string"
-                },
-                "public_ipv4": {
-                    "description": "Dual-stack public-IP probes. Each is the agent's apparent address\nas observed by an external resolver over the corresponding\ntransport, so both can be populated when the host has working v4\nand v6 egress (different addresses, different geo). Empty when the\nfamily has no usable egress or the probe failed within the tight\ntimeout. New agents fill these instead of public_ip; the server\nbackfills public_ip as a copy of whichever is set so older clients\nstill get something.",
-                    "type": "string"
-                },
-                "public_ipv6": {
-                    "type": "string"
-                },
-                "sampled_at_unix": {
-                    "description": "When the snapshot was captured, agent-side wall clock.",
-                    "type": "integer"
-                },
-                "swap_total": {
-                    "type": "integer"
-                },
-                "swap_used": {
-                    "type": "integer"
-                },
-                "timezone": {
-                    "description": "IANA tz name, e.g. \"Asia/Shanghai\"",
-                    "type": "string"
-                },
-                "uptime_seconds": {
-                    "type": "integer"
-                },
-                "users": {
-                    "description": "Logged-in users.",
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_WangYihang_Platypus_pkg_proto_v2.UserSession"
-                    }
-                },
-                "virtualization": {
-                    "description": "\"kvm\", \"docker\", \"wsl\", \"\" (bare metal)",
-                    "type": "string"
-                }
-            }
-        },
-        "github_com_WangYihang_Platypus_pkg_proto_v2.UserSession": {
-            "type": "object",
-            "properties": {
-                "host": {
-                    "type": "string"
-                },
-                "started_at": {
-                    "type": "integer"
-                },
-                "terminal": {
-                    "type": "string"
-                },
-                "user": {
-                    "type": "string"
-                }
-            }
-        },
         "internal_api.AlertAcknowledgeRequest": {
             "type": "object",
             "required": [
@@ -40574,6 +40159,421 @@
             ],
             "properties": {
                 "ticket": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2pb.AgentSupport": {
+            "type": "object",
+            "properties": {
+                "features": {
+                    "description": "Protocol features that are not host functions, e.g.\n\"plugin_continuation\" (the #404 continuation field on typed RPCs).",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "host_functions": {
+                    "description": "Names of the host functions the agent registers in the wasm\nimport namespace \"platypus\" (e.g. \"host_fs_listdir_page\"). Derived\nfrom the agent's registration table, never hand-maintained.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "v2pb.DiskPartition": {
+            "type": "object",
+            "properties": {
+                "device": {
+                    "type": "string"
+                },
+                "fstype": {
+                    "type": "string"
+                },
+                "label": {
+                    "description": "The volume's name, which only Windows reports.",
+                    "type": "string"
+                },
+                "mountpoint": {
+                    "type": "string"
+                },
+                "total_bytes": {
+                    "type": "integer"
+                },
+                "used_bytes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "v2pb.GPUInfo": {
+            "type": "object",
+            "properties": {
+                "bus_id": {
+                    "description": "PCI bus id where applicable",
+                    "type": "string"
+                },
+                "driver": {
+                    "description": "driver module name, e.g. \"nvidia\", \"amdgpu\"",
+                    "type": "string"
+                },
+                "driver_version": {
+                    "type": "string"
+                },
+                "index": {
+                    "description": "vendor-local ordinal (nvidia-smi index)",
+                    "type": "integer"
+                },
+                "model": {
+                    "description": "brand / product name",
+                    "type": "string"
+                },
+                "utilization_pct": {
+                    "description": "0 = unknown",
+                    "type": "number"
+                },
+                "uuid": {
+                    "description": "vendor-provided uuid if any",
+                    "type": "string"
+                },
+                "vendor": {
+                    "description": "\"NVIDIA\" | \"AMD\" | \"Intel\" | \"Apple\" | ...",
+                    "type": "string"
+                },
+                "vram_total_bytes": {
+                    "description": "0 = unknown",
+                    "type": "integer"
+                },
+                "vram_used_bytes": {
+                    "description": "0 = unknown",
+                    "type": "integer"
+                }
+            }
+        },
+        "v2pb.NetworkInterface": {
+            "type": "object",
+            "properties": {
+                "addrs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "flags": {
+                    "type": "string"
+                },
+                "is_loopback": {
+                    "type": "boolean"
+                },
+                "is_up": {
+                    "type": "boolean"
+                },
+                "mac": {
+                    "type": "string"
+                },
+                "mtu": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "outside": {
+                    "description": "Others on the network can see it: a card, something on top of one (a\nbridge, bond or VLAN), or what the default route goes through. Not the\nbridges and pairs that only connect containers inside the host.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "v2pb.ProcessInfo": {
+            "type": "object",
+            "properties": {
+                "cmdline": {
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "created_at_unix": {
+                    "type": "integer"
+                },
+                "mem_percent": {
+                    "type": "number"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "num_threads": {
+                    "type": "integer"
+                },
+                "pid": {
+                    "type": "integer"
+                },
+                "ppid": {
+                    "type": "integer"
+                },
+                "rss_bytes": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "gopsutil Status() string, e.g. \"S\", \"R\"",
+                    "type": "string"
+                },
+                "user": {
+                    "type": "string"
+                }
+            }
+        },
+        "v2pb.ProcessListResponse": {
+            "type": "object",
+            "properties": {
+                "error": {
+                    "type": "string"
+                },
+                "processes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.ProcessInfo"
+                    }
+                },
+                "total_count": {
+                    "description": "Total process count before top_n slicing; useful for the UI to\nshow \"30 of 412 processes\".",
+                    "type": "integer"
+                }
+            }
+        },
+        "v2pb.SysInfoResponse": {
+            "type": "object",
+            "properties": {
+                "agent_support": {
+                    "description": "What this agent binary can run (#406). Set by the agent itself,\nnot by the sys-info plugin, and set even when `error` is: the\nserver needs it to decide which plugin versions it may push, and\na missing sys-info plugin is one of the things it then fixes.\nAbsent on agents built before #406; the server treats those as\n\"legacy\" (see internal/plugincompat).",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/v2pb.AgentSupport"
+                        }
+                    ]
+                },
+                "arch": {
+                    "type": "string"
+                },
+                "bios_vendor": {
+                    "type": "string"
+                },
+                "bios_version": {
+                    "type": "string"
+                },
+                "boot_time_unix": {
+                    "description": "Uptime / boot.",
+                    "type": "integer"
+                },
+                "build_commit": {
+                    "description": "short git SHA, from pkg/version.Commit",
+                    "type": "string"
+                },
+                "build_date": {
+                    "description": "RFC3339, from pkg/version.Date",
+                    "type": "string"
+                },
+                "build_version": {
+                    "description": "Agent build identity, mirrors EnrollRequest fields. Sent on\nevery SysInfo refresh so the host row stays in sync across\nself-upgrades / manual binary swaps.",
+                    "type": "string"
+                },
+                "chassis_type": {
+                    "description": "Raw SMBIOS chassis type as a string (DMTF spec 3.3.4.1), e.g. \"10\"\n(Notebook), \"23\" (Rack Mount). Empty when unavailable.",
+                    "type": "string"
+                },
+                "container_runtime": {
+                    "description": "Container runtime when machine_type==\"container\": \"docker\" |\n\"kubepods\" | \"containerd\" | \"lxc\" | \"podman\" | \"wsl\" | \"\".",
+                    "type": "string"
+                },
+                "cpu_mhz": {
+                    "type": "number"
+                },
+                "cpu_model": {
+                    "description": "brand string of CPU 0",
+                    "type": "string"
+                },
+                "cpu_percent": {
+                    "type": "number"
+                },
+                "current_user": {
+                    "description": "Identity.",
+                    "type": "string"
+                },
+                "default_gateway": {
+                    "description": "Networking (rich).",
+                    "type": "string"
+                },
+                "disk_total": {
+                    "type": "integer"
+                },
+                "disk_used": {
+                    "type": "integer"
+                },
+                "disks": {
+                    "description": "Disks (rich).",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.DiskPartition"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "gpus": {
+                    "description": "Graphics adapters. Static fields populated via /sys or WMI on all\nplatforms; runtime stats (utilization, VRAM used) come from\nnvidia-smi when it's on PATH.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.GPUInfo"
+                    }
+                },
+                "hostname": {
+                    "type": "string"
+                },
+                "interfaces": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.NetworkInterface"
+                    }
+                },
+                "kernel_version": {
+                    "type": "string"
+                },
+                "load1": {
+                    "description": "Load (Linux/macOS). Zero on Windows.",
+                    "type": "number"
+                },
+                "load15": {
+                    "type": "number"
+                },
+                "load5": {
+                    "type": "number"
+                },
+                "machine_id": {
+                    "type": "string"
+                },
+                "machine_type": {
+                    "description": "Coarse classification of what the agent runs on. One of:\n\"container\" | \"vm\" | \"bare_metal\" | \"laptop\" | \"desktop\" | \"unknown\".\nDerived agent-side from container markers (cgroup, /.dockerenv),\ngopsutil's VirtualizationSystem, and the SMBIOS chassis type.",
+                    "type": "string"
+                },
+                "mem_available": {
+                    "description": "Memory breakdown.",
+                    "type": "integer"
+                },
+                "mem_free": {
+                    "type": "integer"
+                },
+                "mem_total": {
+                    "type": "integer"
+                },
+                "mem_used": {
+                    "type": "integer"
+                },
+                "network_interfaces": {
+                    "description": "Deprecated: prefer `interfaces`. Kept for wire compat: keyed by\ninterface name, value is a comma-separated CIDR list.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "num_cpu": {
+                    "description": "Hardware.",
+                    "type": "integer"
+                },
+                "num_cpu_physical": {
+                    "description": "physical core count (0 if unknown)",
+                    "type": "integer"
+                },
+                "os": {
+                    "type": "string"
+                },
+                "platform": {
+                    "description": "Platform identification.",
+                    "type": "string"
+                },
+                "platform_family": {
+                    "description": "\"debian\", \"rhel\", \"bsd\", ...",
+                    "type": "string"
+                },
+                "platform_version": {
+                    "description": "\"22.04\", \"14.1\", \"10.0.19045\", ...",
+                    "type": "string"
+                },
+                "primary_ip": {
+                    "description": "source IP chosen for an outbound route",
+                    "type": "string"
+                },
+                "primary_mac": {
+                    "type": "string"
+                },
+                "process_count": {
+                    "description": "Process / user session count.",
+                    "type": "integer"
+                },
+                "product_name": {
+                    "description": "e.g. \"PowerEdge R740\", \"MacBookPro18,1\"",
+                    "type": "string"
+                },
+                "product_vendor": {
+                    "description": "e.g. \"Dell Inc.\", \"Apple Inc.\"",
+                    "type": "string"
+                },
+                "protocol_version": {
+                    "description": "mirrors EnrollRequest.protocol_version",
+                    "type": "integer"
+                },
+                "public_ip": {
+                    "description": "legacy single-family probe; kept for older agents",
+                    "type": "string"
+                },
+                "public_ipv4": {
+                    "description": "Dual-stack public-IP probes. Each is the agent's apparent address\nas observed by an external resolver over the corresponding\ntransport, so both can be populated when the host has working v4\nand v6 egress (different addresses, different geo). Empty when the\nfamily has no usable egress or the probe failed within the tight\ntimeout. New agents fill these instead of public_ip; the server\nbackfills public_ip as a copy of whichever is set so older clients\nstill get something.",
+                    "type": "string"
+                },
+                "public_ipv6": {
+                    "type": "string"
+                },
+                "sampled_at_unix": {
+                    "description": "When the snapshot was captured, agent-side wall clock.",
+                    "type": "integer"
+                },
+                "swap_total": {
+                    "type": "integer"
+                },
+                "swap_used": {
+                    "type": "integer"
+                },
+                "timezone": {
+                    "description": "IANA tz name, e.g. \"Asia/Shanghai\"",
+                    "type": "string"
+                },
+                "uptime_seconds": {
+                    "type": "integer"
+                },
+                "users": {
+                    "description": "Logged-in users.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/v2pb.UserSession"
+                    }
+                },
+                "virtualization": {
+                    "description": "\"kvm\", \"docker\", \"wsl\", \"\" (bare metal)",
+                    "type": "string"
+                }
+            }
+        },
+        "v2pb.UserSession": {
+            "type": "object",
+            "properties": {
+                "host": {
+                    "type": "string"
+                },
+                "started_at": {
+                    "type": "integer"
+                },
+                "terminal": {
+                    "type": "string"
+                },
+                "user": {
                     "type": "string"
                 }
             }
