@@ -45,18 +45,17 @@ gh auth status                              # "Logged in to github.com", scope r
 6. **Name the version** everywhere, then look at the difference:
 
    ```bash
+   (cd website && pnpm install)
    scripts/set-release.sh $VERSION
    git diff
    ```
 
-   Then, in `website/`:
-
-   ```bash
-   pnpm install && pnpm zh:done && pnpm zh:done docs/zh/{deploy-compose,deploy-kubernetes,whats-new}.md
-   ```
+   It stops when a Chinese page of the site does not follow its English.
 7. **Commit and tag, and push only the tag.** Nothing starts from it. `main`
    follows in step 11: its Compose file and pages name images that are not
-   there yet.
+   there yet. Until then merge nothing into `main`, or that push is refused.
+   If the commit was made on another branch and picked from there,
+   `git rev-parse <commit>^{tree}` must say the same for both.
 
    ```bash
    git commit -am "chore(release): $VERSION"
@@ -73,6 +72,8 @@ a version cannot be made again.
   and `git describe` says `v2.0.0-rc.2`.
 - Nothing else pushes images to `ghcr.io/wangyihang/platypus-server` and
   `-agent` with this version or `latest`: it would replace those of the release.
+  Builds of `main` get only the tag `main-<commit>`. Run the two `docker run` of
+  step 9 again an hour after the release.
 - Release immutability is off (**Settings → General → Releases**): the desktop
   packages are added after the release is public, and GitHub refuses that when
   it is on.
@@ -93,8 +94,8 @@ a version cannot be made again.
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | PLATYPUS_INSTALL_DIR=/tmp sh
-   docker run --rm ghcr.io/wangyihang/platypus-server:$VERSION --version
-   docker run --rm ghcr.io/wangyihang/platypus-agent:$VERSION --version
+   docker run --rm --pull always ghcr.io/wangyihang/platypus-server:$VERSION --version
+   docker run --rm --pull always ghcr.io/wangyihang/platypus-agent:$VERSION --version
    helm show chart oci://ghcr.io/wangyihang/charts/platypus --version ${VERSION#v}
    ```
 
@@ -122,6 +123,10 @@ a version cannot be made again.
     pnpm build && pnpm check   # ends with "every file … is in v2.0.0-rc.2"
     cd .. && git commit -am "docs(website): $VERSION" && git push origin main
     ```
+
+    `test:platforms` needs Linux. Elsewhere leave it out; `pnpm check` then stops
+    at `no test of $VERSION`, so run what follows it in the script `check` of
+    `website/package.json` by hand, and add the result later.
 
     Cloudflare builds and publishes the website from `main` by itself, without
     GitHub Actions; when the build fails, the website stays as it was. Add the
