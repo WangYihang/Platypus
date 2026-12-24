@@ -26,11 +26,12 @@ case "$*" in
   "inspect -f {{.State"*) echo "${STATE:-restarting 3}" ;;
   *"upgrade-check --help") ;;
   *"upgrade-check"*) printf 'from=v1\nto=v2\nimage=sha256:new\nback=%s\nneed_mb=1\n' "${BACK:-plain}" ;;
-  *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data ;;
+  *" backup --no-encryption") echo backup >>log; [ -z "${NO_BACKUP:-}" ] || exit 1; echo data
+    [ "${CTRL_C:-}" != backup ] || kill -INT "$PPID" ;;
   *" restore --replace") echo "restore $(cat)" >>log; rm -f changed ;;
   "compose up "*)
     echo "up $version" >>log
-    [ -z "${CTRL_C:-}" ] || kill -INT "$PPID"
+    [ "${CTRL_C:-}" != up ] || kill -INT "$PPID"
     case "$version" in
       v2*) [ -z "${CONTRACT:-}" ] || touch changed; [ -z "${BROKEN:-}" ] ;;
       *) [ ! -e changed ] ;;
@@ -55,6 +56,7 @@ expect() {
   # shellcheck disable=SC2086 # several arguments
   sh "$SCRIPT" $ARGS >out 2>&1 || code=$?
   steps=$(paste -sd, log 2>/dev/null || true)
+  if ls platypus-*.part >/dev/null 2>&1; then steps="$steps,half a backup left"; fi
   if [ "$code $steps $(cat .env)" = "$2 $3 $(printf %b "$4")" ]; then
     echo "ok    $1"
   else
@@ -77,6 +79,7 @@ ARGS=--yes BROKEN=1 STATE="running 0" expect "a long migration is not stopped" 1
 ARGS=--yes NO_BACKUP=1 expect "no backup, no upgrade" 1 "backup" "$same"
 ARGS=--yes FIXED=v1 expect "fixed version in the Compose file" 1 "" "$same"
 ARGS=--yes HASH=other expect "started with other files" 1 "" "$same"
-ARGS=--yes BROKEN=1 CTRL_C=1 expect "interrupted: says so, and stops" 1 "backup,up v2@sha256:new" "$new"
+ARGS=--yes BROKEN=1 CTRL_C=up expect "interrupted: says so, and stops" 1 "backup,up v2@sha256:new" "$new"
+ARGS=--yes CTRL_C=backup expect "interrupted while backing up" 1 "backup" "$same"
 ARGS=--yes OTHER=two expect "another server came up" 1 "backup,up v2@sha256:new" "$new"
 exit "$failed"

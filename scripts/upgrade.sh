@@ -218,6 +218,7 @@ main() {
   if [ -n "${BACKUP:-}" ]; then
     step "Backing up"
     TAKEN=$(date '+%Y-%m-%d %H:%M:%S')
+    trap 'rm -f "$BACKUP.part"; die "interrupted; nothing was changed"' HUP INT TERM
     "${KIND}_server" backup --no-encryption >"$BACKUP.part" || { rm -f "$BACKUP.part"; die "no backup, so no upgrade; nothing was changed"; }
     mv "$BACKUP.part" "$BACKUP"
   fi

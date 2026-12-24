@@ -60,6 +60,7 @@ func Restore(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if l.database == "" && len(old) > 0 && !opts.Replace {
 		return nil, fmt.Errorf("the server has files already, such as %s: stop it, and use --replace to move them into a folder %s<time>", old[0], asidePrefix)
 	}
+	removeOldWork(l.dataDir)
 	work, err := os.MkdirTemp(l.dataDir, workPrefix)
 	if err != nil {
 		return nil, err

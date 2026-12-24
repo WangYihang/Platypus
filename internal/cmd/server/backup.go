@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 
@@ -185,8 +186,20 @@ func restoreBackup(ctx context.Context, cfg *config.Options, cmd restoreCmd, std
 	return nil
 }
 
-// password returns the password, asked twice for a new backup.
-func (p passwordFlags) password(ctx context.Context, say io.Writer, twice bool) (string, error) {
+// minPassword is for a new backup: whoever has the file can try passwords for
+// ever.
+const minPassword = 12
+
+func checkNewPassword(pw string) error {
+	if utf8.RuneCountInString(pw) < minPassword {
+		return fmt.Errorf("the password needs at least %d characters", minPassword)
+	}
+	return nil
+}
+
+// password returns the password. The one of a new backup is checked, and asked
+// twice.
+func (p passwordFlags) password(ctx context.Context, say io.Writer, forNew bool) (string, error) {
 	pw := p.Password
 	if p.PasswordFile != "" {
 		if pw != "" {
@@ -199,15 +212,18 @@ func (p passwordFlags) password(ctx context.Context, say io.Writer, twice bool) 
 		pw = string(bytes.TrimRight(raw, "\r\n"))
 	}
 	if pw != "" {
+		if forNew {
+			return pw, checkNewPassword(pw)
+		}
 		return pw, nil
 	}
 	if p.PasswordFile != "" {
 		return "", errors.New(p.PasswordFile + " is empty")
 	}
-	return askPassword(ctx, say, twice)
+	return askPassword(ctx, say, forNew)
 }
 
-func askPassword(ctx context.Context, say io.Writer, twice bool) (string, error) {
+func askPassword(ctx context.Context, say io.Writer, forNew bool) (string, error) {
 	// Not standard input: that may be the backup.
 	tty, err := os.Open("/dev/tty")
 	if err != nil {
@@ -232,7 +248,10 @@ func askPassword(ctx context.Context, say io.Writer, twice bool) (string, error)
 	if pw == "" {
 		return "", errors.New("the password is empty")
 	}
-	if twice {
+	if forNew {
+		if err := checkNewPassword(pw); err != nil {
+			return "", err
+		}
 		again, err := ask("Once more: ")
 		if err != nil {
 			return "", err
