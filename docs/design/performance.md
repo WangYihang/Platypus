@@ -279,10 +279,28 @@ changes a day are about 2 MB a host and year.
 
 ### Two searches without an index
 
-- **Shell history**: every command of the project is read, 1.1 to 1.9 s alone with
-  1.5 million commands on SQLite and 0.4 s on PostgreSQL. An index would take
-  78 MB (SQLite) or 112 MB (PostgreSQL) and does not help much with common
-  words, so there is none.
+- **Shell history**: every command of the project is read. PostgreSQL does so with several
+  processes. SQLite went from the index to each command in the table; now it reads the table
+  from start to end when the project has a third of it or more (#665). The first page of 200,
+  median of 7 to 9 searches, all entries in memory unless said otherwise:
+
+  | Records in the database | Word | SQLite before | SQLite now | PostgreSQL |
+  | --- | --- | --- | --- | --- |
+  | 1 million, one project | in 15% of the commands | 1,474 ms | 438 ms | 247 ms |
+  | | in 518 commands | 2,594 ms | 945 ms | 450 ms |
+  | | in none | 1,517 ms | 464 ms | 586 ms |
+  | the same, nothing in memory | in 15% | 4.5 s | 0.9 s | |
+  | | in 518 commands | 6.4 s | 1.4 s | |
+  | 1 million, 64% in the project | in 15% | 974 ms | 320 ms | 181 ms |
+  | 1 million, 10% in the project | in 15% | 133 ms | 135 ms | 84 ms |
+  | 1 million, 1% in the project | in 15% | 8 ms | 10 ms | 8 ms |
+
+  From 10 to 15% on the table is faster to count, but a rare word needs it twice, once to count
+  and once for the page. From a third on nothing is slower than before. The part is estimated
+  from the rowids, and too low where many entries were deleted: then it stays as it was. An
+  index of trigrams was measured too, and not built: 60 MB more for 1 million commands on SQLite
+  and 109 MB on PostgreSQL, and no help for words of two letters. People who may not see
+  passwords in commands still wait 2 s, as the server reads each match to decide.
 - **A value in the environment that no host has**: every environment is read,
   0.5 to 0.8 s with 1,000 hosts on SQLite, 1.1 s on PostgreSQL.
 

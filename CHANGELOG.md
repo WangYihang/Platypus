@@ -17,13 +17,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `/` leads to the search field, and `Ctrl+K` also finds sections of the guides. A new
   folder in the files is `Alt+N`, as browsers keep `Ctrl+N`; the desktop app takes both.
   In a browser only `Alt` and a number switch servers, no longer `Ctrl`. **Add** in the
-  files has *Upload*, *New folder* and *New file*. See the
+  files has *Upload*, *New folder* and *New file*. `/` and `?` can be switched off in the
+  preferences. See the
   [guide](docs/keyboard.md) (#664).
 - (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
   `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
   UI has it too, for the version of the server (#663).
+
+### Changed (v2.2.0)
+
+- (inventory) A search in the shell history takes a third of the time on SQLite when most
+  commands are in one project: 0.4 to 1 s with 1 million commands instead of 1.5 to 2.6 s.
+  See [performance](docs/performance.md#known-limits) (#665).
 
 ### Removed (v2.2.0)
 
