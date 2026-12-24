@@ -24,19 +24,21 @@ information and receive alerts in the browser.
 | **[Terminal](./docs/terminal.md)** | **[SSH audit](./docs/inventory/access.md#ssh-audit)** |
 | <img src="docs/screenshots/host-terminal.webp" width="480" alt="A terminal on a host with a few commands, open below the list of ports the host listens on"> | <img src="docs/screenshots/host-ssh.webp" width="480" alt="The SSH audit of a host: two findings above the effective settings of sshd"> |
 | **[Resource usage](./docs/hosts.md#usage)** | **[Bulk task](./docs/hosts.md#bulk-tasks)** |
-| <img src="docs/screenshots/host-usage.webp" width="480" alt="The usage of a host over 24 hours: CPU, memory, load and network traffic"> | <img src="docs/screenshots/bulk-task.webp" width="480" alt="A bulk task: one command on seven hosts, with the outcome and exit code of each"> |
+| <img src="docs/screenshots/host-usage.webp" width="480" alt="The usage of a host over 24 hours: CPU, memory, load and what it waited for"> | <img src="docs/screenshots/bulk-task.webp" width="480" alt="A bulk task: one command on seven hosts, with the outcome and exit code of each"> |
 
 The hosts, users and findings in the pictures are examples.
 
 ## What it does
 
 - [Terminals](./docs/terminal.md) in the browser, with recordings, and [file transfers](./docs/transfers.md)
+- An [overview](./docs/hosts.md#the-project-overview) of the hosts, with a [map](./docs/hosts.md#the-host-map) and a topology
 - [Host information](./docs/host-inventory.md): services, open ports, hardware, containers, environment variables, command history, logins
-- Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security)
+- A [timeline](./docs/host-timeline.md) of what happened on a host, and a [report](./docs/host-report.md) of what is stored about it
+- Security checks: [SSH settings and keys](./docs/inventory/access.md), [ports that other hosts can reach](./docs/inventory/network.md#network-security), [changes and watched files](./docs/inventory/changes.md)
+- [Inspections](./docs/inspections.md): a set of checks for many hosts, with the results of each run kept
 - [Alerts](./docs/alerts.md) by Slack, Telegram, email, phone push or webhook
 - [Tags and bulk actions](./docs/hosts.md#bulk-actions): run a command, upgrade agents or install a plugin on many hosts
-- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network
-- [Plugins](./docs/plugins/USERS.md): signed, and run in a WebAssembly sandbox
+- [Port forwarding](./docs/port-forwarding.md) to a service in a host's network, and [plugins](./docs/plugins/USERS.md), signed and run in a WebAssembly sandbox
 - A [REST API](./docs/api.md) with a [Python client](./sdk/python/README.md), and an [MCP server](./docs/mcp.md) for AI clients
 
 ## Quick start
