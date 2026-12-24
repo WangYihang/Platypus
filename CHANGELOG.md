@@ -469,6 +469,12 @@ What to do before you upgrade, and what is new, in short:
   enrolls the host anew when the server refuses the certificate that is there.
   *Archive* is now for offline hosts only in the web UI. See
   [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host).
+- (agents, web) **A host whose agent was installed again can replace the old
+  one** (#624). The page of the new host offers it while a host with the same
+  machine id is offline or archived, and you choose: replace that one, which
+  keeps its id, name, tags and history, or keep both. Copies of a machine that
+  are online together are left alone. Before, the new host stayed beside the
+  old one, marked *Weak identity*.
 
 - (plugins) The server can use the official plugin directory (#552), a signed
   list of reviewed plugins by other people. The directory is not open yet, so
