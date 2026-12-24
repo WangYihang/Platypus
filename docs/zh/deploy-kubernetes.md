@@ -177,7 +177,7 @@ server:
 ### 浏览器响应头
 
 服务端在每个响应里都会带上自己的 `Content-Security-Policy`（只允许来自服务端的脚本，禁止其他页面嵌入）、
-`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff` 和 `Referrer-Policy: same-origin`。从主机读取的文件，
+`X-Frame-Options: DENY`、`X-Content-Type-Options: nosniff`、`Referrer-Policy: same-origin` 和 `Cross-Origin-Opener-Policy: same-origin`。从主机读取的文件，
 一律作为下载发送（`Content-Disposition: attachment`）。请让代理原样传递这些响应头。
 如果代理再加一条更严格的策略，两条会同时生效，网页界面可能因此无法正常使用。
 
