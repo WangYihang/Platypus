@@ -23,7 +23,7 @@ export const imageID = (image: string) => hex(image, 64);
 function container(h: Host, c: Container, seq: number): api.Container {
     return {
         seq, id: h.containerID(c), name: c.name, image: c.image, image_id: `sha256:${imageID(c.image)}`, state: c.state, command: c.program.command, runtime: "docker", user: c.program.user,
-        created: iso(c.created), started: iso(c.state === "running" ? c.since : c.created), finished: c.state === "running" ? "" : iso(c.since), restart: "unless-stopped", networks: ["shop"],
+        created: iso(c.created), started: iso(c.state === "running" ? c.since : c.created), finished: c.state === "running" ? "" : iso(c.since), restart: "unless-stopped", networks: [`${c.folder.split("/").pop()}_default`],
         ports: c.port ? [{ container_port: c.port.container, host_port: c.port.host, host_ip: "127.0.0.1", protocol: "tcp" }] : [],
         cap_add: [], cap_drop: [], devices: [], flags: [], host_namespaces: [], labels: [], mounts: [], privileged: false, read_only_rootfs: false, security: [],
     };
@@ -34,7 +34,7 @@ function containers(h: Host): api.HostContainers {
     return {
         ...collected(h), project_id: h.project.id, policy_mode: "masked", findings: [], warnings: [], containers_total: h.containers.length, images_total: images(h).length,
         states: Object.fromEntries([...states].map(([state, all]) => [state, all.length])),
-        runtimes: [h.containers.length > 0 ? { runtime: "docker", status: "ok", version: packageOf(h, "docker.io")?.version.split("-")[0] } : { runtime: "docker", status: "missing" }],
+        runtimes: [h.containers.length > 0 ? { runtime: "docker", status: "ok", version: (packageOf(h, "docker.io") ?? packageOf(h, "moby"))?.version.split("-")[0] } : { runtime: "docker", status: "missing" }],
     };
 }
 

@@ -6,9 +6,12 @@ writes static files to `dist-demo/`, for any folder of any website.
 - `world/`: the engine: hosts with their files, disks, processes and services.
   All answers and all output of the terminal are computed from here. It knows no
   name and no event. `live.ts` has what goes on while the page is open, and
-  `systems/` what differs between Linux, Windows and macOS.
+  `systems/` what differs between Linux, Windows and macOS, `distributions/`
+  what differs between those of Linux, and `parts/` what worlds share: a
+  database, a file server with its backup, an online shop with a release.
 - `worlds/`: the data, a folder for each world. `world/contract.ts` says what a
-  world has. It is loaded only when it is chosen.
+  world has. English opens `shop`, Chinese opens `group`, and only the one that
+  is chosen is loaded. Another language starts the demo again, after a question.
 - `api/`: the answers of the server, typed by the generated API schema. A
   request without an answer is refused, and noted in `window.unanswered`.
 - `shell/`: the shells in the terminal: bash and zsh, and a small PowerShell.

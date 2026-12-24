@@ -78,10 +78,14 @@ export function options(args: readonly string[], known: string): Options {
     return { has: (...n) => n.some((name) => found.has(name)), value: (...n) => n.map((name) => found.get(name)).find((v) => v !== undefined), rest };
 }
 
+/** Chinese characters take two places in a terminal. */
+export const width = (text: string) => text.length + (text.match(/[\u2e80-\uffef]/g)?.length ?? 0);
+export const padding = (text: string, to: number) => " ".repeat(Math.max(0, to - width(text)));
+
 /** Lines of columns: those named in right are aligned to the right. */
 export function columns(rows: string[][], right: readonly number[] = []): string {
-    const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => r[i]?.length ?? 0)));
-    const cell = (text: string, i: number, last: boolean) => (right.includes(i) ? text.padStart(widths[i]!) : last ? text : text.padEnd(widths[i]!));
+    const widths = (rows[0] ?? []).map((_, i) => Math.max(...rows.map((r) => width(r[i] ?? ""))));
+    const cell = (text: string, i: number, last: boolean) => (right.includes(i) ? padding(text, widths[i]!) + text : last ? text : text + padding(text, widths[i]!));
     return rows.map((r) => `${r.map((text, i) => cell(text, i, i === r.length - 1)).join(" ")}\n`).join("");
 }
 

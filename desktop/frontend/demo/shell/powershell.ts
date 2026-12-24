@@ -7,7 +7,7 @@ import { catchUp } from "../world/live";
 import { inside, outside } from "../world/paths";
 import { now } from "../world/time";
 import { CMDLETS, type Row, Trouble } from "./cmdlets";
-import { pause } from "./command";
+import { padding, pause, width } from "./command";
 import type { Completion } from "./complete";
 import type { Screen } from "./shell";
 
@@ -126,8 +126,8 @@ function table(rows: Row[]): string {
     const names = Object.keys(rows[0]!).filter((n) => !n.startsWith("_"));
     const right = names.map((n) => typeof rows[0]![n] === "number");
     const cell = (value: Row[string] | undefined) => String(value ?? "");
-    const widths = names.map((n) => Math.max(n.length, ...rows.map((r) => cell(r[n]).length)));
-    const row = (cells: string[]) => `${cells.map((c, i) => (right[i] ? c.padStart(widths[i]!) : c.padEnd(widths[i]!))).join(" ").trimEnd()}\n`;
+    const widths = names.map((n) => Math.max(n.length, ...rows.map((r) => width(cell(r[n])))));
+    const row = (cells: string[]) => `${cells.map((c, i) => (right[i] ? padding(c, widths[i]!) + c : c + padding(c, widths[i]!))).join(" ").trimEnd()}\n`;
     return `\n${row(names)}${row(names.map((n) => "-".repeat(n.length)))}${rows.map((r) => row(names.map((n) => cell(r[n])))).join("")}\n`;
 }
 

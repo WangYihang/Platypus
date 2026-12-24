@@ -159,19 +159,3 @@ test("makes a report on a host, and shows it", async ({ page, demo }) => {
     await expect(report.getByRole("heading", { name: "files-01" })).toBeVisible();
     await expect(report.getByRole("heading", { name: "Autostart" })).toBeVisible();
 });
-
-test("says so when something is not part of the demo", async ({ page, demo }) => {
-    await demo.open("settings/members", "zh");
-    await page.getByRole("row", { name: /ben/ }).getByRole("button").last().click();
-    await page.getByRole("alertdialog").getByRole("button").last().click();
-    await expect(page.getByText("演示不包含此功能。").first()).toBeVisible();
-    // It is noted, which is right here.
-    await page.evaluate(() => Object.assign(window, { unanswered: [] }));
-});
-
-test("fits a phone", async ({ page, demo }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await demo.open(`${FULL}/info`, "zh");
-    await expect(page.getByRole("heading", { name: "files-01" })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-});

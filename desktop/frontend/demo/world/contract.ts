@@ -84,8 +84,8 @@ export interface ProjectData {
     /** Who belongs to it, the visitor first. */
     people: Person[];
     hosts: HostRow[];
-    /** Its name servers and who may use what is not for everybody. */
-    network: { dns: string; office: string; servers: string };
+    /** Its name servers, the clock it follows if they are not that, and who may use what is not for everybody. */
+    network: { dns: string; ntp?: string; office: string; servers: string };
     /** What people did, by the name of the host. */
     visits: Record<string, () => Visit[]>;
     /** Files it watches beside the usual ones, and what those of the story were before. */

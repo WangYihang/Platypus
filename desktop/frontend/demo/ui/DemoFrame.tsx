@@ -2,7 +2,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link, Outlet } from "react-router-dom";
 
-import { useLanguage } from "@/i18n";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { setLanguage, useLanguage } from "@/i18n";
 
 import { texts } from "../texts";
 import { onChange } from "../world/changes";
@@ -52,12 +53,29 @@ function useFreshPages() {
     }, [client]);
 }
 
+const isOther = (lang: string) => !lang.startsWith(world.language);
+const [OWN, NAMES] = [world.language === "zh" ? "zh-CN" : "en-US", { "en-US": "en", "zh-CN": "zh" }] as const;
+
+/** Another language is another world, and that begins anew. */
+function OtherWorld() {
+    const lang = useLanguage();
+    const text = texts(lang);
+    const open = () => {
+        const url = new URL(location.href);
+        url.searchParams.set("lang", NAMES[lang]);
+        url.hash = "";
+        location.assign(url);
+    };
+    return <ConfirmDialog open={isOther(lang)} onOpenChange={(stays) => stays || void setLanguage(OWN)} title={text.otherWorld} description={text.otherWorldText} confirmLabel={text.again} onConfirm={open} />;
+}
+
 /** The app below that line: its shell takes the height that is left, not that of the window. */
 export default function DemoFrame() {
     useFreshPages();
     return (
         <div className="flex h-dvh flex-col overflow-hidden bg-main">
             <DemoBar />
+            <OtherWorld />
             <div className="min-h-0 flex-1 overflow-auto *:h-full!">
                 <Outlet />
             </div>

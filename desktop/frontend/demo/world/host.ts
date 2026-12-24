@@ -166,6 +166,8 @@ export class Host {
     failures: Failure[] = [];
     note = "";
     noteAt = ago(20 * DAY);
+    /** Who wrote it, if not the visitor. */
+    noteBy?: string;
     /** Until when its logs are written; live.ts goes on from there. */
     toldUntil = 0;
     /** What somebody can change that is in no file. */

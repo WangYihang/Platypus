@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built; the [Chinese world](#the-chinese-world) is approved and not built. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** both worlds are built, the shop and the [Chinese one](#the-chinese-world). Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 
@@ -142,7 +142,7 @@ English opens the shop, Chinese opens this group. The engine is the same; a worl
 | 赵立新 | zhaolx | Operator in 生产基地 only | 车间信息化 |
 | 周敏 | zhoum | Viewer | 内部审计，只读 |
 
-Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two shifts from Monday to Saturday, the online shop is busiest in the evening. 元旦, 春节 (from the calendar of the browser), 劳动节 and 国庆节 are holidays; days moved by the yearly notice are not known to the demo.
+Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two shifts from Monday to Saturday, the online shop is busiest in the evening. 元旦, 春节, 端午节, 中秋节 (the last three from the calendar of the browser), 劳动节 and 国庆节 are holidays; 清明节 and the days moved by the yearly notice are not known to the demo. The clocks of the hosts show CST.
 
 ### Three projects
 
@@ -162,10 +162,10 @@ Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two s
 | 电商业务 | web-01, web-02 | OpenCloudOS 9 | 商城, in Docker containers |
 | | api-01 | Ubuntu 24.04 | 订单与库存, in containers |
 | | db-01 | Debian 12 | PostgreSQL |
-| | edge-01 | Alpine | 入口代理 |
+| | edge-01 | Debian 12 | 入口代理 |
 | | mac-design | macOS | 商品图片 |
 
-The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS, and the page says so as the product does. No Podman on these hosts. Of Windows only Server 2022 is tested; the system of the three hosts of the workshop stands in one place, to be changed when Windows 10 and 11 are.
+v2.0.0 has no page of known vulnerabilities. OpenCloudOS publishes no advisories, so the page of updates says for it, as the product does, that it is not known which updates close a hole. edge-01 was planned with Alpine, which would leave several pages empty in v2.0.0. No Podman on these hosts. Of Windows only Server 2022 is tested; the system of the three hosts of the workshop stands in one place (`WORKSHOP` in `worlds/group/hosts.ts`), to be changed when Windows 10 and 11 are.
 
 ### The stories
 
@@ -181,5 +181,5 @@ The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS,
 
 ### Decided
 
-1. The name is 衡栎集团. It stands in one place, so that it can be changed.
+1. The name is 衡栎集团. It stands in `worlds/group/name.ts` only, so that it can be changed.
 2. Addresses: `10.x` for the two inner projects, documentation ranges for the cloud and everything public.

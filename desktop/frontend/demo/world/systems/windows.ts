@@ -70,11 +70,13 @@ export function services(h: Host) {
 
 const UPDATER = "Microsoft-Windows-WindowsUpdateClient";
 
+const ntp = ({ project: { network: { dns, ntp: server = dns } } }: Host) => `${server} (ntp.m|0x9|0.0.0.0:123->${server}:123)`;
+
 /** What the system writes into its event log while it runs. */
 export const TALKS: Talk[] = [
     { by: "EventLog", source: "EventLog", every: DAY, after: 11 * HOUR, steady: true, say: ({ at, host }) => world.windows.uptime(at - host.facts.bootedAt) },
     { by: "DcomLaunch", source: "Microsoft-Windows-DistributedCOM", every: 7 * HOUR, steady: true, priority: 4, say: () => world.windows.dcom },
-    { by: "W32Time", source: "Microsoft-Windows-Time-Service", every: 17 * HOUR, steady: true, say: ({ host }) => world.windows.synchronized(`${host.project.network.dns} (ntp.m|0x9|0.0.0.0:123->${host.project.network.dns}:123)`) },
+    { by: "W32Time", source: "Microsoft-Windows-Time-Service", every: 17 * HOUR, steady: true, say: ({ host }) => world.windows.synchronized(ntp(host)) },
     { by: "UsoSvc", source: UPDATER, every: 13 * HOUR, steady: true, say: () => world.windows.installed(world.windows.definitions) },
     { by: "Schedule", source: "Service Control Manager", every: 3 * HOUR, steady: true, say: ({ pick }) => world.windows.startType("Background Intelligent Transfer Service", pick(1) < 0.5) },
 ];

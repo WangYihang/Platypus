@@ -123,7 +123,7 @@ function processes(h: Host, query: URLSearchParams): api.ProcessListResponse {
     return { processes: all.sort((a, b) => by(a) - by(b)).slice(0, Number(query.get("top")) || 500), total_count: all.length };
 }
 
-const annotations = (h: Host): api.HostAnnotationsResult => ({ can_edit: true, note: { note: h.note, ...(h.note && { updated_by: USER.username, updated_at_unix: h.noteAt }) }, tags: h.tags });
+const annotations = (h: Host): api.HostAnnotationsResult => ({ can_edit: true, note: { note: h.note, ...(h.note && { updated_by: h.noteBy ?? USER.username, updated_at_unix: h.noteAt }) }, tags: h.tags });
 
 const KINDS: [kind: api.InventoryKindStatus["kind"], plugin: string][] = [
     ["environment", "env"], ["command_history", "command-history"], ["ssh_audit", "ssh-audit"], ["auth_events", "logins"], ["autostart", "autostart"], ["containers", "containers"], ["credential_files", "credential-files"],
@@ -153,10 +153,12 @@ export const hostRoutes: Routes = {
     [`GET ${HOST}/processes`]: (c) => processes(liveHost(c), c.query),
     [`GET ${HOST}/control-proof`]: (c) => proof(hostOf(c)),
     [`GET ${HOST}/inventory/status`]: (c) => inventoryStatus(hostOf(c)),
+    // Forwarding is off, as it is until somebody turns it on.
+    [`GET ${HOST}/logs`]: (): api.HostLogsResponse => ({ entries: [], forwarding: { level: "off", streaming: false, supported: true } }),
     [`GET ${HOST}/annotations`]: (c) => annotations(hostOf(c)),
     [`PUT ${HOST}/note`]: async (c) => {
         const host = hostOf(c);
-        Object.assign(host, { note: (await c.json<{ note: string }>()).note, noteAt: now() });
+        Object.assign(host, { note: (await c.json<{ note: string }>()).note, noteAt: now(), noteBy: undefined });
         return annotations(host).note;
     },
     [`POST ${HOST}/tags`]: async (c) => {

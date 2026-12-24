@@ -1,6 +1,7 @@
 import type * as api from "@/lib/api/schema.gen";
 import type { HostEnvFile, HostEnvProcess, HostEnvSnapshot } from "@/lib/api/hosts";
 
+import { world } from "../world/current";
 import { logins, uidOf } from "../world/accounts";
 import { textOf } from "../world/files";
 import type { Container, Host, Process } from "../world/host";
@@ -32,7 +33,7 @@ function ofProcess(h: Host, p: Process): Variables {
     const container = h.containers.find((c) => c.pid === p.pid);
     if (container) return ofContainer(h, container);
     if (p.pid === 1) return { HOME: "/", TERM: "linux" };
-    const lang = h.rpm ? "en_US.UTF-8" : "C.UTF-8";
+    const lang = !h.rpm ? "C.UTF-8" : world.language === "zh" ? "zh_CN.UTF-8" : "en_US.UTF-8";
     const base = { INVOCATION_ID: hex(`${h.id} ${p.pid} ${p.started}`, 32), JOURNAL_STREAM: `8:${20_000 + p.pid * 7}`, LANG: lang, PATH };
     return p.user === "root" ? base : { ...base, HOME: h.files.find(`/var/lib/${p.user}`) ? `/var/lib/${p.user}` : h.files.find(`/home/${p.user}`) ? `/home/${p.user}` : "/", LOGNAME: p.user, USER: p.user };
 }
