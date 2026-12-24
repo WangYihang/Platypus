@@ -184,15 +184,9 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 	if err := checkChangeFilter(req.Kinds, req.Changes, req.Severities); err != nil {
 		return nil, err
 	}
-	since, until := req.SinceUnix, req.UntilUnix
-	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
-		return nil, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
-	}
-	if until == 0 {
-		until = s.now().Add(timelineAhead).Unix()
-	}
-	if since == 0 && strings.TrimSpace(req.Query) != "" {
-		since = max(until-timelineSearchDays*24*3600, 0)
+	since, until, err := s.timelineRange(req)
+	if err != nil {
+		return nil, err
 	}
 	canSee, err := s.canSeeValues(ctx, c)
 	if err != nil {
@@ -217,6 +211,21 @@ func (s *Service) timelineFilter(ctx context.Context, c *Call, req *HostTimeline
 		User: req.User, ActorID: actor.ActorUserID, Query: req.Query, PrivateNames: canSee, FullCommands: fullCommands,
 		NotActions: s.timelineNotActions(), Visible: visibleMatches(req.Query, pol, false), PageOpts: page,
 	}, nil
+}
+
+// timelineRange is the time that req asks for, in Unix seconds.
+func (s *Service) timelineRange(req *HostTimelineRequest) (since, until int64, err error) {
+	since, until = req.SinceUnix, req.UntilUnix
+	if since < 0 || until < 0 || since > maxAuthUnix || until > maxAuthUnix {
+		return 0, 0, Errorf(apierror.CodeInvalidArgument, "since and until must be Unix times in seconds")
+	}
+	if until == 0 {
+		until = s.now().Add(timelineAhead).Unix()
+	}
+	if since == 0 && strings.TrimSpace(req.Query) != "" {
+		since = max(until-timelineSearchDays*24*3600, 0)
+	}
+	return since, until, nil
 }
 
 // timelineNotActions are the actions the timeline leaves out: the views of a
