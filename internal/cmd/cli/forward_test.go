@@ -227,7 +227,7 @@ func start(t *testing.T, s *tunnelServer, code string, cmd forwardCmd) *running 
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // no profiles
 	ctx, cancel := context.WithCancel(t.Context())
 	r := &running{stop: cancel, done: make(chan error, 1)}
-	cmd.Server = s.URL
+	cmd.Server = given(s.URL)
 	if code == "" {
 		cmd.Token, cmd.Host = "pat_x", "h"
 	}

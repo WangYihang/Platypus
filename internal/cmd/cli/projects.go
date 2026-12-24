@@ -38,7 +38,7 @@ type projectUseCmd struct {
 }
 
 func (c *projectUseCmd) Run(rc *runContext) error {
-	conn := connection{Profile: c.Profile, Project: c.Name}
+	conn := connection{Profile: given(c.Profile), Project: given(c.Name)}
 	a, err := conn.account()
 	if err != nil {
 		return err

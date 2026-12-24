@@ -117,9 +117,9 @@ func candidates(ctx context.Context, node *kong.Node, before []string, current s
 func (c *connection) take(name, value string) {
 	switch name {
 	case "profile":
-		c.Profile = value
+		c.Profile = given(value)
 	case "project":
-		c.Project = value
+		c.Project = given(value)
 	}
 }
 

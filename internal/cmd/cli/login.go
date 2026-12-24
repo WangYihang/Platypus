@@ -244,7 +244,7 @@ func (c *logoutCmd) Run(rc *runContext) error {
 
 // revoke ends the token of a profile. One that is not valid any more is fine.
 func revoke(ctx context.Context, name string) error {
-	client, err := (&connection{Profile: name}).client()
+	client, err := (&connection{Profile: given(name)}).client()
 	if err != nil {
 		return err
 	}

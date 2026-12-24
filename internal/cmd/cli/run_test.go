@@ -106,6 +106,21 @@ func TestErrorAsJSON(t *testing.T) {
 	}
 }
 
+// A script with a variable that is not set must not work somewhere else.
+func TestEmptyFlag(t *testing.T) {
+	home(t)
+	t.Setenv("PLATYPUS_SERVER", apiServer(t, 200, `{"hosts":[]}`))
+	t.Setenv("PLATYPUS_TOKEN", "pat_x")
+	for _, flag := range []string{"--project", "--profile", "--server", "--token"} {
+		if r := cli(t, "", "host", "list", flag, ""); r.code != exitUsage || !strings.Contains(r.errOut, "empty") {
+			t.Errorf("%s: %+v", flag, r)
+		}
+	}
+	if r := cli(t, "", "host", "list"); r.code != 0 {
+		t.Errorf("empty variables: %+v", r)
+	}
+}
+
 // Which server and token a command uses.
 func TestConnection(t *testing.T) {
 	home(t)

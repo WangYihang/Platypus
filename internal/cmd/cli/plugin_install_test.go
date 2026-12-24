@@ -119,7 +119,7 @@ func runInstall(t *testing.T, fs *fakeServer, grant string, paths ...string) (st
 	t.Helper()
 	var out bytes.Buffer
 	cmd := pluginInstallCmd{
-		connection: connection{Server: fs.URL, Token: "pat_test", CA: fs.caPath, Project: "Web"},
+		connection: connection{Server: given(fs.URL), Token: "pat_test", CA: fs.caPath, Project: "Web"},
 		Agent:      "a1", Grant: grant, Timeout: 10e9, Paths: paths,
 	}
 	err := cmd.Run(&runContext{Context: t.Context(), out: &out})

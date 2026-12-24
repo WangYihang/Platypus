@@ -177,7 +177,7 @@ platypus-cli alert list --json | jq -r '.[] | select(.severity == "critical").ti
 每次登录是一个 profile，名称是服务端的名称，或由 `login --profile NAME` 指定。
 `platypus-cli profile list` 列出它们，`profile use NAME` 切换；`--profile NAME` 或
 `PLATYPUS_PROFILE` 只对一条命令生效。同样，`project use NAME` 选择项目，
-`--project NAME` 或 `PLATYPUS_PROJECT` 只指定一次。
+`--project NAME` 或 `PLATYPUS_PROJECT` 只指定一次。变量没有设置而使 `--project` 或 `--profile` 为空时，会报错。
 
 `PLATYPUS_SERVER` 和 `PLATYPUS_TOKEN` 优先于 profile。profile 的令牌不会发送到其他地址。
 

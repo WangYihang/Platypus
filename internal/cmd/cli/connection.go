@@ -27,11 +27,22 @@ var errNotSignedIn = errors.New("not signed in: use platypus-cli login, or set P
 // connection says which server to talk to and as whom: the flags and the
 // environment, and what they leave out from the profile.
 type connection struct {
-	Profile string `env:"PLATYPUS_PROFILE" complete:"profile" group:"Connection" help:"The sign-in to use, by name; without it the one in use."`
-	Server  string `env:"PLATYPUS_SERVER" group:"Connection" help:"Server URL, e.g. https://platypus.example.com, in place of a sign-in."`
-	Token   string `env:"PLATYPUS_TOKEN" group:"Connection" help:"Personal access token (pat_...) for --server; prefer the environment variable to the flag, which other users can see in the process list."`
-	Project string `env:"PLATYPUS_PROJECT" group:"Connection" help:"Project, by name or ID."`
+	Profile given  `env:"PLATYPUS_PROFILE" complete:"profile" group:"Connection" help:"The sign-in to use, by name; without it the one in use."`
+	Server  given  `env:"PLATYPUS_SERVER" group:"Connection" help:"Server URL, e.g. https://platypus.example.com, in place of a sign-in."`
+	Token   given  `env:"PLATYPUS_TOKEN" group:"Connection" help:"Personal access token (pat_...) for --server; prefer the environment variable to the flag, which other users can see in the process list."`
+	Project given  `env:"PLATYPUS_PROJECT" group:"Connection" help:"Project, by name or ID."`
 	CA      string `name:"ca" env:"PLATYPUS_CA" placeholder:"FILE" group:"Connection" help:"PEM file of a CA to trust for the server's certificate, in addition to the system roots."`
+}
+
+// given is a flag that cannot be empty: --project "$P" without P would work
+// in another project than meant. An empty environment variable is none.
+type given string
+
+func (g given) Validate() error {
+	if g == "" {
+		return usagef("the value is empty")
+	}
+	return nil
 }
 
 // account is what a connection comes to.
@@ -48,14 +59,14 @@ func (c *connection) account() (*account, error) {
 	if c.Token != "" && c.Server == "" {
 		return nil, usagef("there is a token (PLATYPUS_TOKEN), but no server for it: set PLATYPUS_SERVER too")
 	}
-	a := &account{server: c.Server, token: c.Token, project: c.Project}
+	a := &account{server: string(c.Server), token: string(c.Token), project: string(c.Project)}
 	var ca []byte
 	if c.Token == "" {
 		store, err := profile.Open()
 		if err != nil {
 			return nil, err
 		}
-		if ca, err = a.fromProfile(store, c.Profile); err != nil {
+		if ca, err = a.fromProfile(store, string(c.Profile)); err != nil {
 			return nil, err
 		}
 	}
