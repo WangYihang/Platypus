@@ -126,3 +126,17 @@ test("a token for some addresses works only from there", async ({ page, request 
     await expect(page.getByRole("row", { name: /office/ })).toContainText("only from 127.0.0.1, 203.0.113.0/24");
     expect((await read()).status()).toBe(200);
 });
+
+test("a form with changes asks before it is left, also with Back", async ({ page }) => {
+    await page.goto("/account/tokens");
+    await page.getByRole("link", { name: "Issue token" }).click();
+    await page.getByLabel("Name", { exact: true }).fill("half done");
+    const question = page.getByRole("alertdialog", { name: "Leave this page?" });
+    await page.goBack();
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("half done");
+    await page.goBack();
+    await question.getByRole("button", { name: "Leave" }).click();
+    await expect(page).toHaveURL(/\/account\/tokens$/);
+});
