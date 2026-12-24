@@ -32,7 +32,7 @@ func (h *Host) Download(ctx context.Context, remote, local string, opts ...CopyO
 	if err != nil {
 		return err
 	}
-	err = errors.Join(h.download(ctx, remote, f), f.Close())
+	err = errors.Join(h.download(ctx, remote, f, o.progress), f.Close())
 	if err == nil && mode != newFileMode {
 		err = os.Chmod(part, mode) // without the umask
 	}
@@ -76,12 +76,12 @@ func downloadTarget(local string, replace bool) (string, fs.FileMode, error) {
 
 // download writes the file remote to to. After a broken connection it goes on
 // where it was; that the file is still the same is for the server to check.
-func (h *Host) download(ctx context.Context, remote string, to io.Writer) error {
+func (h *Host) download(ctx context.Context, remote string, to io.Writer, progress func(done, total int64)) error {
 	project, err := h.client.ProjectID(ctx)
 	if err != nil {
 		return err
 	}
-	d := &download{api: h.client.api, project: project, agent: h.AgentID, remote: remote, to: to}
+	d := &download{api: h.client.api, project: project, agent: h.AgentID, remote: remote, to: to, progress: progress}
 	for try := 0; ; try++ {
 		before := d.at
 		again, err := d.next(ctx)
@@ -106,7 +106,8 @@ type download struct {
 	project, agent, remote string
 	to                     io.Writer
 	id                     string // of the transfer
-	at                     int64  // what is written
+	at, size               int64  // what is written, and will be
+	progress               func(done, total int64)
 }
 
 // next asks for the rest and writes it. again: a later try may work.
@@ -124,14 +125,23 @@ func (d *download) next(ctx context.Context) (again bool, err error) {
 	if d.id != "" && (id != d.id || res.StatusCode != http.StatusPartialContent) {
 		return false, fmt.Errorf("%s: the connection broke, and this server is too old to go on", d.remote)
 	}
-	d.id = id
+	if d.id = id; d.at == 0 {
+		d.size = res.ContentLength
+		d.progress(0, d.size)
+	}
 	body := &source{Reader: res.Body}
-	n, err := io.Copy(d.to, body)
-	d.at += n
+	_, err = io.Copy(d, body)
 	if err != nil {
 		err = fmt.Errorf("%s: %w", d.remote, err)
 	}
 	return body.err != nil && d.id != "" && ctx.Err() == nil, err
+}
+
+func (d *download) Write(p []byte) (int, error) {
+	n, err := d.to.Write(p)
+	d.at += int64(n)
+	d.progress(d.at, d.size)
+	return n, err
 }
 
 // source keeps the error of reading, to tell it from one of writing.

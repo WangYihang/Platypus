@@ -209,10 +209,19 @@ func TestServerCopiesGoOn(t *testing.T) {
 	if err := os.WriteFile(local, content, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := host.Upload(t.Context(), local, remote); err != nil || !bad.lost {
+	// The progress starts at 0, only grows, also after a loss, and ends at the size.
+	last, size := int64(-1), int64(len(content))
+	progress := OnProgress(func(done, total int64) {
+		if done < last || last < 0 && done != 0 || total != size {
+			t.Errorf("progress %d of %d after %d", done, total, last)
+		}
+		last = done
+	})
+	if err := host.Upload(t.Context(), local, remote, progress); err != nil || !bad.lost || last != size {
 		t.Fatalf("lost = %v, %v", bad.lost, err)
 	}
-	if err := host.Download(t.Context(), remote, back); err != nil || !bad.broke {
+	last = -1
+	if err := host.Download(t.Context(), remote, back, progress); err != nil || !bad.broke || last != size {
 		t.Fatalf("broke = %v, %v", bad.broke, err)
 	}
 	if got, err := os.ReadFile(back); err != nil || !bytes.Equal(got, content) {

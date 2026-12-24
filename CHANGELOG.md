@@ -48,6 +48,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   on many (#629).
 - (cli) **`platypus-cli terminal`** opens a shell on a host in your terminal, and
   ends with its exit code (#629).
+- (cli) **`platypus-cli cp`** copies files and directories to a host, and from
+  hosts to your computer. It replaces a file only with `--force` (#629).
 
 ### Changed
 

@@ -1,0 +1,124 @@
+package cli
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
+)
+
+func (cp *copying) upload(sources []place, target place) error {
+	host, err := cp.client.Host(cp, target.host)
+	if err != nil {
+		return err
+	}
+	entry, err := cp.remoteEntry(cp, host, target.path)
+	if err != nil {
+		return err
+	}
+	if strings.HasSuffix(target.path, "/") && !isDir(entry) {
+		return usagef("%s:%s is not a directory", target.host, target.path)
+	}
+	for _, s := range sources {
+		info, err := os.Stat(s.path)
+		if err != nil {
+			return err
+		}
+		if info.IsDir() && !cp.recursive {
+			return usagef("%s is a directory: add -r", s.path)
+		}
+		base, err := localBase(s.path)
+		if err != nil {
+			return err
+		}
+		to, err := cp.place(target.path, isDir(entry), len(sources) > 1, base, remoteJoin)
+		if err != nil {
+			return err
+		}
+		if info.IsDir() {
+			err = cp.uploadDir(host, s.path, to)
+		} else {
+			err = cp.uploadFile(host, s.path, to, info, len(sources) == 1)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// localBase is the name of the copy. A path that ends in a dot means what is
+// in the directory.
+func localBase(path string) (string, error) {
+	if path == "." || strings.HasSuffix(filepath.ToSlash(path), "/.") {
+		return ".", nil
+	}
+	whole, err := filepath.Abs(path)
+	return filepath.Base(whole), err
+}
+
+func remoteJoin(dir, name string) string {
+	if name == "." {
+		return dir
+	}
+	return strings.TrimRight(dir, "/") + "/" + name
+}
+
+func (cp *copying) uploadFile(host *platypus.Host, local, remote string, info fs.FileInfo, alone bool) error {
+	opts, done := cp.options(local)
+	runs := info.Mode()&0o111 != 0 && host.OS != "windows"
+	if runs && cp.force { // one that is replaced keeps its permissions
+		old, err := cp.remoteEntry(cp, host, remote)
+		if err != nil {
+			return err
+		}
+		runs = old == nil
+	}
+	err := host.Upload(cp, local, remote, opts...)
+	done()
+	if err != nil {
+		return cp.fileError(host.Name+":"+remote, err, alone)
+	}
+	if !runs {
+		return nil
+	}
+	now, err := cp.remoteEntry(cp, host, remote)
+	if err != nil || now == nil || !now.ModeKnown {
+		return err
+	}
+	mode := fs.FileMode(now.Mode & 0o777) //nolint:gosec // G115: nine bits
+	return cp.client.API().FSChmod(cp, cp.project, host.AgentID, remote, int64(runnable(mode)))
+}
+
+// uploadDir copies what is in the directory local. Directories that are there
+// already are fine.
+func (cp *copying) uploadDir(host *platypus.Host, local, remote string) error {
+	return filepath.WalkDir(local, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		inside, err := filepath.Rel(local, path)
+		if err != nil {
+			return err
+		}
+		to := remoteJoin(remote, filepath.ToSlash(inside))
+		if path == local || d.IsDir() {
+			return cp.client.API().FSMkdir(cp, cp.project, host.AgentID, to, &api.FSMkdirQuery{Mkdirs: new(true)})
+		}
+		info, err := os.Stat(path) // of what a link leads to
+		switch {
+		case err != nil && d.Type()&fs.ModeSymlink != 0:
+			cp.leave(path, "the link leads nowhere")
+		case err != nil:
+			return err
+		case !info.Mode().IsRegular():
+			cp.leave(path, "it is not a file")
+		default:
+			return cp.uploadFile(host, path, to, info, false)
+		}
+		return nil
+	})
+}

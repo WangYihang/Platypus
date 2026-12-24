@@ -41,7 +41,7 @@ func (h *Host) Upload(ctx context.Context, local, remote string, opts ...CopyOpt
 	if err != nil {
 		return err
 	}
-	u := &upload{api: h.client.api, project: project, agent: h.AgentID, replace: o.replace, chain: make([]byte, sha256.Size)}
+	u := &upload{api: h.client.api, project: project, agent: h.AgentID, replace: o.replace, progress: o.progress, chain: make([]byte, sha256.Size)}
 	if err := u.start(ctx, filepath.Base(local), remote, before.Size()); err != nil {
 		return err
 	}
@@ -72,6 +72,7 @@ type upload struct {
 	api                *api.Client
 	project, agent, id string
 	replace            bool
+	progress           func(done, total int64)
 	partSize, size     int64
 	at                 int64  // what the host has
 	chain              []byte // the checksum of that (api.UploadStatus)
@@ -91,6 +92,7 @@ func (u *upload) start(ctx context.Context, name, remote string, size int64) err
 
 func (u *upload) send(ctx context.Context, f io.ReaderAt) error {
 	buf := make([]byte, min(u.partSize, u.size))
+	u.progress(0, u.size)
 	for u.at < u.size {
 		part := buf[:min(u.partSize, u.size-u.at)]
 		if n, err := f.ReadAt(part, u.at); n < len(part) {
@@ -99,6 +101,7 @@ func (u *upload) send(ctx context.Context, f io.ReaderAt) error {
 		if err := u.sendPart(ctx, part); err != nil {
 			return err
 		}
+		u.progress(u.at, u.size)
 	}
 	return nil
 }

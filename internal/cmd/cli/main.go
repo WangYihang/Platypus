@@ -32,6 +32,7 @@ type commands struct {
 	Alert    alertCmd    `cmd:"" help:"List, show and acknowledge alerts."`
 	Problem  problemCmd  `cmd:"" help:"List what is broken on hosts now."`
 	Exec     execCmd     `cmd:"" help:"Run a command on hosts."`
+	Cp       cpCmd       `cmd:"" help:"Copy files and directories to a host, or from hosts."`
 	Terminal terminalCmd `cmd:"" help:"Open a terminal on a host."`
 	Task     taskCmd     `cmd:"" help:"List, follow, cancel and repeat what runs on many hosts."`
 	Forward  forwardCmd  `cmd:"" help:"Forward ports, or a SOCKS proxy, through a host."`

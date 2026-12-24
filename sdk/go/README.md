@@ -33,7 +33,7 @@ fmt.Print(result.Stdout)
 | `Task`, `Tasks` | A task from before; all of them |
 | `task.Results`, `Cancel`, `Retry` | The result of each host as it comes; stop it; again where it failed |
 | `host.Exec` | Runs a command and waits for it |
-| `host.Upload`, `Download` | Copy a file |
+| `host.Upload`, `Download` | Copy a file; `OnProgress` says how far it is |
 | `host.Files`, `ReadFile` | A directory; the contents of a small file |
 | `host.Terminal` | A shell in a terminal; `WithShell` chooses it |
 | `Alerts`, `Acknowledge`, `Problems` | What needs attention |
