@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"io/fs"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -51,14 +52,53 @@ type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
 
-func TestSendRange_ClosedStream(t *testing.T) {
-	var out bytes.Buffer
-	s := &streamCtx{wire: &out, fileRead: true}
-	s.writeClosed.Store(true)
-	pctx := &pluginCtx{}
-	pctx.setActiveStream(s)
-	env := pctx.sendRange(t.Context(), strings.NewReader("content"), fsReadRangeRequest{Length: 7})
-	if env.Ok || env.Error != "stream_write_closed" || out.Len() != 0 {
-		t.Errorf("%+v, %d bytes", env, out.Len())
+// The header and the contents agree, however long the file is by the time it is
+// read. What cannot be read at all is refused before the header, for the plugin
+// to say so in its own.
+func TestSendRange(t *testing.T) {
+	info := fakeInfo{size: 7}
+	for name, tc := range map[string]struct {
+		r           io.ReadSeeker
+		writeClosed bool
+		want        string // the contents
+		err         string
+	}{
+		"same":       {r: strings.NewReader("content"), want: "content"},
+		"longer now": {r: strings.NewReader("content and more"), want: "content"},
+		"unreadable": {r: brokenFile{}, err: "read: broken disk"},
+		"closed":     {r: strings.NewReader("content"), writeClosed: true, err: "stream_write_closed"},
+	} {
+		var out bytes.Buffer
+		s := &streamCtx{wire: &out, fileRead: true}
+		s.writeClosed.Store(tc.writeClosed)
+		pctx := &pluginCtx{}
+		pctx.setActiveStream(s)
+		env := pctx.sendRange(t.Context(), tc.r, info, fsReadRangeRequest{Length: 100})
+		if tc.err != "" {
+			if env.Ok || env.Error != tc.err || env.Data != nil || out.Len() != 0 {
+				t.Errorf("%s: %+v, %d bytes", name, env, out.Len())
+			}
+			continue
+		}
+		var h v2pb.FileReadResponse
+		var c v2pb.FileChunk
+		if err := errors.Join(link.ReadFrame(&out, &h), link.ReadFrame(&out, &c)); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if h.GetSize() != 7 || h.GetMode() != 0o640 || string(c.GetData()) != tc.want || !c.GetEof() || !env.Ok {
+			t.Errorf("%s: %v, %v, %+v", name, &h, &c, env)
+		}
 	}
 }
+
+type brokenFile struct{ io.Seeker }
+
+func (brokenFile) Read([]byte) (int, error) { return 0, errors.New("broken disk") }
+
+type fakeInfo struct {
+	fs.FileInfo
+	size int64
+}
+
+func (i fakeInfo) Size() int64       { return i.size }
+func (i fakeInfo) Mode() fs.FileMode { return 0o640 }

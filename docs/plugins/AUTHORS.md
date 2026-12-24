@@ -131,7 +131,7 @@ manifest (and operator confirmation at install time):
 | `host_net_relay`                | `net.dial`  | Connect a connection to the current stream until one side closes |
 | `host_net_close`                | `net.dial` or `net.listen` | Close a connection or a listener    |
 | `host_net_listen`               | `net.listen` | Listen on an allowlisted TCP address; returns a handle |
-| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener: takes the handle, or `{"handle": 1, "timeout_ms": 30000}`. Returns `accept_timeout` after 10 s unless set, then call it again |
+| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener: takes the handle, or `{"handle": 1, "timeout_ms": 30000}`. Returns `accept_timeout` after 10 s unless set, then call it again. The time limit of the plugin's call (`max_invocation_ms`) runs on while it waits |
 | `host_stream_read` / `host_stream_write` / `host_stream_close` | none | Read, write and end the stream the method was called for (see [streams](../design/streaming-abi.md), a draft) |
 
 Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
@@ -149,25 +149,29 @@ PDK; consult its docs.
 
 ### Sending a file to the stream
 
-A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent send the
-contents, which is some ten times faster than reading and writing each piece.
-First write the `FileReadResponse`, then call `host_fs_read_range` with
-`to_stream`:
+A plugin that serves `STREAM_TYPE_FILE_READ` can let the agent answer, which is
+some ten times faster than reading and writing each piece. Write nothing
+yourself and call `host_fs_read_range` once, with `to_stream`:
 
 ```json
 {"path": "/var/log/big.log", "offset": 0, "length": 1073741824, "to_stream": true}
 ```
 
-The agent checks the path as always, sends at most `length` bytes as
-`FileChunk`s, the last one with `eof`, and answers `{"sent": 1073741824}`. A
-file that ends early is sent as far as it goes. When reading fails, no chunk has
-`eof`, and the answer has the error and `sent`: write the last chunk yourself,
-with the error.
+The agent checks the path as always. It sends the `FileReadResponse` with size
+and mode, then at most `length` bytes (0: up to the end) as `FileChunk`s, the
+last one with `eof`, and answers `{"sent": 1073741824}`. Bytes that are added to
+the file meanwhile are not sent.
 
-An older agent ignores `to_stream` and returns the first 256 KiB as `data`,
-without `sent`. Send those yourself and ask for the rest, and your plugin works
-with every agent. The feature `fs_read_to_stream` tells them apart, but you
-need not require it.
+If the answer is an error, look at `sent`:
+
+- Without it nothing was sent: write a `FileReadResponse` with the error.
+- With it the header and so many bytes were sent: write a last `FileChunk` with
+  the error and `eof`.
+
+An older agent ignores `to_stream` and returns the first 256 KiB as `data`, with
+`size` and `mode` but without `sent`. Send the header and the data yourself and
+ask for the rest, and your plugin works with every agent. The feature
+`fs_read_to_stream` tells them apart, but you need not require it.
 
 ### Running commands and capturing output
 

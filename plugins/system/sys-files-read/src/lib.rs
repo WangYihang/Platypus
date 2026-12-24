@@ -156,8 +156,8 @@ struct ReadRangeArgs {
     path: String,
     offset: i64,
     length: i64,
-    // The agent sends the range to the stream itself. Older ones do not
-    // know this and return its first bytes.
+    // The agent answers the stream itself, header and range. Older ones do
+    // not know this and return the first bytes of the range.
     #[serde(skip_serializing_if = "is_false")]
     to_stream: bool,
 }
@@ -862,43 +862,35 @@ pub fn read(input: Vec<u8>) -> FnResult<()> {
         return Ok(());
     }
 
-    // Every range read reports size and mode, so one byte is enough to know
-    // them, and whether the file can be read, before the header is sent.
-    let probe = call_read_range(&req.path, 0, 1, false);
-    if !probe.ok {
-        write_read_header(0, 0, &probe.error)?;
+    // The agent sends header and contents. An older one returns the first
+    // piece, with the size and the mode, and the rest goes through here.
+    let mut offset = req.offset.max(0);
+    let env = call_read_range(&req.path, offset, req.length.max(0), true);
+    let mut resp: ReadRangeResp = serde_json::from_value(env.data).unwrap_or_default();
+    if !env.ok {
+        match resp.sent {
+            None => write_read_header(0, 0, &env.error)?,
+            Some(n) => write_file_chunk(&[], true, &env.error, offset + n)?,
+        }
         return Ok(());
     }
-    let probe_resp: ReadRangeResp = serde_json::from_value(probe.data).unwrap_or_default();
-    let total_size = probe_resp.size;
-    let mode = probe_resp.mode;
-
-    let mut offset = req.offset.max(0);
-    if offset > total_size {
-        offset = total_size;
+    if resp.sent.is_some() {
+        return Ok(());
     }
+
+    let total_size = resp.size;
+    offset = offset.min(total_size);
     let mut remaining = total_size - offset;
-    if req.length > 0 && req.length < remaining {
-        remaining = req.length;
+    if req.length > 0 {
+        remaining = remaining.min(req.length);
     }
-
-    write_read_header(total_size, mode, "")?;
-
-    while remaining > 0 {
-        // The agent sends all of it, the last chunk included. An older one
-        // returns a piece, which is sent from here.
-        let env = call_read_range(&req.path, offset, remaining, true);
-        let resp: ReadRangeResp = serde_json::from_value(env.data).unwrap_or_default();
-        if !env.ok {
-            write_file_chunk(&[], true, &env.error, offset + resp.sent.unwrap_or(0))?;
-            return Ok(());
-        }
-        if resp.sent.is_some() {
-            return Ok(());
-        }
-        let bytes = STANDARD
+    write_read_header(total_size, resp.mode, "")?;
+    loop {
+        let mut bytes = STANDARD
             .decode(&resp.data)
             .map_err(|e| WithReturnCode::new(Error::msg(format!("base64: {e}")), 2))?;
+        // Files of /proc say 0 and have contents.
+        bytes.truncate(remaining.min(bytes.len() as i64) as usize);
         let n = bytes.len() as i64;
         offset += n;
         remaining -= n;
@@ -907,9 +899,13 @@ pub fn read(input: Vec<u8>) -> FnResult<()> {
         if is_eof {
             return Ok(());
         }
+        let env = call_read_range(&req.path, offset, remaining, false);
+        if !env.ok {
+            write_file_chunk(&[], true, &env.error, offset)?;
+            return Ok(());
+        }
+        resp = serde_json::from_value(env.data).unwrap_or_default();
     }
-    write_file_chunk(&[], true, "", offset)?;
-    Ok(())
 }
 
 #[derive(Default)]

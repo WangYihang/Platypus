@@ -77,11 +77,13 @@ type rangeAnswer struct {
 }
 
 // askRange returns what came over the stream, whether its last chunk had eof,
-// and what the plugin got as the answer.
-func askRange(t *testing.T, reg *plugin.Registry, typ v2pb.StreamType, args rangeArgs) (got []byte, eof bool, a rangeAnswer) {
+// and what the plugin got as the answer. size is that of the header, -1
+// without one.
+func askRange(t *testing.T, reg *plugin.Registry, typ v2pb.StreamType, args rangeArgs) (size int64, got []byte, eof bool, a rangeAnswer) {
 	t.Helper()
 	meta, _ := json.Marshal(args)
 	s := openRaw(t.Context(), t, reg, typ, meta)
+	size = -1
 	for {
 		var n uint32
 		if err := binary.Read(s, binary.BigEndian, &n); err != nil {
@@ -94,19 +96,27 @@ func askRange(t *testing.T, reg *plugin.Registry, typ v2pb.StreamType, args rang
 		if json.Unmarshal(frame, &a) == nil {
 			break
 		}
+		if size < 0 {
+			var h v2pb.FileReadResponse
+			if err := proto.Unmarshal(frame, &h); err != nil || h.GetMode() == 0 {
+				t.Fatalf("header %v, %v", &h, err)
+			}
+			size = h.GetSize()
+			continue
+		}
 		var c v2pb.FileChunk
 		if err := proto.Unmarshal(frame, &c); err != nil || eof {
 			t.Fatalf("a chunk after the last one, or none: %v", err)
 		}
 		got, eof = append(got, c.GetData()...), c.GetEof()
-		if c.GetSourceBytesSoFar() != args.Offset+int64(len(got)) {
+		if c.GetSourceBytesSoFar() != min(args.Offset, size)+int64(len(got)) {
 			t.Errorf("source_bytes_so_far = %d after %d bytes from %d", c.GetSourceBytesSoFar(), len(got), args.Offset)
 		}
 	}
 	if err := s.ended(t, reg); err != nil {
 		t.Error(err)
 	}
-	return got, eof, a
+	return size, got, eof, a
 }
 
 func TestReadRange_ToStream(t *testing.T) {
@@ -134,20 +144,21 @@ func TestReadRange_ToStream(t *testing.T) {
 		"a whole chunk":      {path, 0, 256 * kib, content[:256*kib]},
 		"more than there is": {path, 500 * kib, 1 << 40, content[500*kib:]},
 		"ends at a chunk":    {path, 600*kib - 256*kib, 1 << 40, content[600*kib-256*kib:]},
+		"no length":          {path, 500 * kib, 0, content[500*kib:]},
 		"behind the end":     {path, 1 << 40, 10, nil},
 		"sparse":             {sparse, 0, 600 * kib, make([]byte, 600*kib)},
 	} {
-		got, eof, a := askRange(t, reg, v2pb.StreamType_STREAM_TYPE_FILE_READ, rangeArgs{tc.path, tc.offset, tc.length, true})
-		if !bytes.Equal(got, tc.want) || !eof {
-			t.Errorf("%s: %d bytes, eof %v; want %d", name, len(got), eof, len(tc.want))
+		size, got, eof, a := askRange(t, reg, v2pb.StreamType_STREAM_TYPE_FILE_READ, rangeArgs{tc.path, tc.offset, tc.length, true})
+		if size != 600*kib || !bytes.Equal(got, tc.want) || !eof {
+			t.Errorf("%s: size %d, %d bytes, eof %v; want %d", name, size, len(got), eof, len(tc.want))
 		}
 		if !a.Ok || a.Data.Sent == nil || *a.Data.Sent != int64(len(tc.want)) {
 			t.Errorf("%s: answer %+v", name, a)
 		}
 	}
 	// As before without the field.
-	got, _, a := askRange(t, reg, v2pb.StreamType_STREAM_TYPE_FILE_READ, rangeArgs{path, 0, 1 << 40, false})
-	if len(got) != 0 || a.Data.Sent != nil || !bytes.Equal(a.Data.Data, content[:256*kib]) {
+	size, got, _, a := askRange(t, reg, v2pb.StreamType_STREAM_TYPE_FILE_READ, rangeArgs{path, 0, 1 << 40, false})
+	if size != -1 || len(got) != 0 || a.Data.Sent != nil || !bytes.Equal(a.Data.Data, content[:256*kib]) {
 		t.Errorf("without to_stream: %d bytes on the stream, %d returned", len(got), len(a.Data.Data))
 	}
 }
@@ -173,7 +184,7 @@ func TestReadRange_ToStreamRefusals(t *testing.T) {
 		"directory":       {read, rangeArgs{dir, 0, 6, true}, "is_directory"},
 		"missing":         {read, rangeArgs{filepath.Join(dir, "none"), 0, 6, true}, "open"},
 		"negative offset": {read, rangeArgs{filepath.Join(dir, "file"), -1, 6, true}, "invalid_range"},
-		"no length":       {read, rangeArgs{filepath.Join(dir, "file"), 0, 0, true}, "invalid_range"},
+		"negative length": {read, rangeArgs{filepath.Join(dir, "file"), 0, -1, true}, "invalid_range"},
 		"other stream": {
 			v2pb.StreamType_STREAM_TYPE_FILE_ARCHIVE, rangeArgs{filepath.Join(dir, "file"), 0, 6, true}, "stream_not_file_read",
 		},
@@ -186,8 +197,8 @@ func TestReadRange_ToStreamRefusals(t *testing.T) {
 		cases["link"] = refusal{read, rangeArgs{link, 0, 6, true}, "path_not_in_allowlist"}
 	}
 	for name, tc := range cases {
-		got, eof, a := askRange(t, reg, tc.typ, tc.args)
-		if len(got) != 0 || eof || a.Ok || !strings.Contains(a.Error, tc.want) {
+		size, got, eof, a := askRange(t, reg, tc.typ, tc.args)
+		if size != -1 || len(got) != 0 || eof || a.Ok || a.Data.Sent != nil || !strings.Contains(a.Error, tc.want) {
 			t.Errorf("%s: sent %q, eof %v, answer %+v; want %s", name, got, eof, a, tc.want)
 		}
 	}
@@ -206,7 +217,7 @@ func TestReadRange_ToStreamEnds(t *testing.T) {
 		defer cancel()
 		meta, _ := json.Marshal(rangeArgs{path, 0, mib, true})
 		s := openRaw(ctx, t, reg, v2pb.StreamType_STREAM_TYPE_FILE_READ, meta)
-		if err := link.ReadFrame(s, &v2pb.FileChunk{}); err != nil {
+		if err := link.ReadFrame(s, &v2pb.FileReadResponse{}); err != nil {
 			t.Fatal(err)
 		}
 		time.Sleep(pastLimit)

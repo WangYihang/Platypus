@@ -6,16 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/WangYihang/Platypus/internal/link"
 	v2pb "github.com/WangYihang/Platypus/pkg/proto/v2"
 )
 
 // The contents of a file past the plugin.
 //
-// host_fs_read_range with "to_stream" sends the range to the FILE_READ stream
-// that the plugin serves, instead of returning it: the plugin decides, the
+// host_fs_read_range with "to_stream" answers the FILE_READ stream that the
+// plugin serves, header and range, instead of returning the range: the plugin decides, the
 // agent moves the bytes. A range that a plugin reads itself is copied, encoded
 // as base64 in JSON and decoded for every 256 KiB, which limits a download to
 // some 20 MiB/s, and to 2 where wazero has no compiler.
@@ -33,8 +35,11 @@ type fsSendResponse struct {
 
 var errNotFileRead = errors.New("stream_not_file_read")
 
-// sendRange sends the range of req from f, which openFSRead checked and opened.
-func (pctx *pluginCtx) sendRange(ctx context.Context, f io.ReadSeeker, req fsReadRangeRequest) envelope {
+// sendRange answers a FILE_READ from f, which openFSRead checked and opened: the
+// header, then the range of req. info is of f itself, so that the size in the
+// header and the contents are of the same file whatever its name leads to by
+// now. An error without data means that nothing was sent, not even the header.
+func (pctx *pluginCtx) sendRange(ctx context.Context, f io.ReadSeeker, info fs.FileInfo, req fsReadRangeRequest) envelope {
 	s := pctx.activeStream()
 	if s == nil || s.wire == nil || !s.fileRead {
 		return failed(errNotFileRead.Error())
@@ -42,16 +47,31 @@ func (pctx *pluginCtx) sendRange(ctx context.Context, f io.ReadSeeker, req fsRea
 	if s.writeClosed.Load() {
 		return failed("stream_write_closed")
 	}
-	if req.Offset < 0 || req.Length <= 0 {
+	if req.Offset < 0 || req.Length < 0 {
 		return failed("invalid_range")
 	}
-	if _, err := f.Seek(req.Offset, io.SeekStart); err != nil {
-		return failed("seek: " + err.Error())
+	offset := min(req.Offset, info.Size())
+	length := info.Size() - offset
+	if req.Length > 0 {
+		length = min(length, req.Length)
+	}
+	if length > 0 {
+		// The header is the place for a file that cannot be read at all.
+		if _, err := f.Read(make([]byte, 1)); err != nil && !errors.Is(err, io.EOF) {
+			return failed("read: " + err.Error())
+		}
+		if _, err := f.Seek(offset, io.SeekStart); err != nil {
+			return failed("seek: " + err.Error())
+		}
 	}
 	s.clock.pause()
-	sent, err := sendChunks(ctx, s.wire, f, req.Offset, req.Length)
-	moved := sent > 0
-	s.clock.resume(&moved)
+	moved := true
+	defer s.clock.resume(&moved)
+	sent := int64(0)
+	err := link.WriteFrame(s.wire, &v2pb.FileReadResponse{Size: info.Size(), Mode: posixMode(info.Mode())})
+	if err == nil {
+		sent, err = sendChunks(ctx, s.wire, f, offset, length)
+	}
 	env := okData(fsSendResponse{Sent: sent})
 	if err != nil {
 		env.Ok, env.Error = false, err.Error()

@@ -149,7 +149,7 @@ type fsReadRangeRequest struct {
 	// from offset", clamped at maxFileReadRangeBytes per call so a
 	// single call can't blow the wasm memory limit.
 	Length int64 `json:"length"`
-	// ToStream sends the whole range to the active stream instead, see
+	// ToStream sends header and range to the active stream instead, see
 	// host_fs_send.go.
 	ToStream bool `json:"to_stream"`
 }
@@ -205,7 +205,7 @@ func (pctx *pluginCtx) hostFSReadRange(ctx context.Context, p *extism.CurrentPlu
 		return
 	}
 	if req.ToStream {
-		returnEnvelope(p, stack, pctx.sendRange(ctx, f, req))
+		returnEnvelope(p, stack, pctx.sendRange(ctx, f, st, req))
 		return
 	}
 	want := req.Length

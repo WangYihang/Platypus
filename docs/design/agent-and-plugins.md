@@ -106,6 +106,22 @@ In the plugin host alone, without a server and TLS, the prototype did:
 It needs a new agent and `sys-files-read` 1.3.0. Archives are packed in the
 plugin and gain nothing.
 
+*A file that changes during a download.* The server asks for a file in pieces
+of 32 MiB, and the agent opens it anew for each. Within a piece, size and
+contents are of the same open file. Between two pieces:
+
+| The file | The download |
+|---|---|
+| gets longer, like a log | has the size it had at the start |
+| gets shorter than that size | fails |
+| is replaced by one of the same size or longer | goes on with the new file, unnoticed |
+
+This was so before. To notice the last case, the agent would have to return which
+file it opened. The time of the last change is not enough: every log would fail.
+The number of the file is not cheap: it needs a new field in the protocol and code
+for each system, and some file systems, such as sshfs, may give a file a new number at
+any time. So it is not built.
+
 **2. Take traces, log export and Pyroscope out of released agents** (1 to 2
 days, by build tag). They need gRPC and most of OpenTelemetry. The server keeps
 them.
