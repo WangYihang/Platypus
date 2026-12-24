@@ -612,7 +612,13 @@
         "before": "之前",
         "after": "之后",
         "cut": "只保存了开头部分。",
-        "otherMachine": "换了机器"
+        "otherMachine": "换了机器",
+        "title": {
+            "Kernel": "内核",
+            "Processor": "处理器",
+            "Memory": "内存",
+            "Machine": "主机硬件"
+        }
     },
     "time": {
         "host": "{{at}}（主机时间）",

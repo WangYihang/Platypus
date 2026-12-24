@@ -304,6 +304,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
 - (ui) On a phone, the page of a bulk task shows the result of each host.
+- (ui) On a phone each security check can be run again, and long titles are whole in the
+  timeline and in dialogs. The menu of servers shows whole names and addresses.
+- (ui) In Chinese: the built-in roles, the facts in a comparison of hosts, the reasons for
+  a restart, and the checks named on the overview. The backup page says that a backup counts
+  once it is downloaded.
 
 ## v2.0.0 (2026-12-24)
 
