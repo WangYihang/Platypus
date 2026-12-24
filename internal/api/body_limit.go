@@ -48,6 +48,9 @@ type bodyRule struct {
 	// its size has no limit, or that of limit for its declared length, and
 	// the handler ends a client that is silent.
 	streamed bool
+	// sealed bodies are encrypted, so any bytes are right. All other ones that
+	// are not streamed are JSON.
+	sealed bool
 }
 
 // bodyRules names, by method and route, what does not take the default
@@ -57,7 +60,7 @@ var bodyRules = map[string]bodyRule{
 	"POST /api/v1/auth/bootstrap": {limit: signInBodyLimit},
 	"POST /api/v1/auth/refresh":   {limit: signInBodyLimit},
 	"POST /api/v1/auth/token":     {limit: signInBodyLimit},
-	"POST /api/v1/agents/enroll":  {limit: maxEnrollRequestBytes},
+	"POST /api/v1/agents/enroll":  {limit: maxEnrollRequestBytes, sealed: true},
 
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins":   {limit: pluginBodyLimit, slow: true},
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin": {limit: pluginBodyLimit, slow: true},
@@ -87,7 +90,7 @@ func limitBodies(timeout time.Duration) gin.HandlerFunc {
 		if rule.streamed {
 			return
 		}
-		body := &limitedBody{ReadCloser: http.MaxBytesReader(c.Writer, req.Body, rule.limit), left: req.ContentLength}
+		body := &limitedBody{ReadCloser: http.MaxBytesReader(c.Writer, req.Body, rule.limit), left: req.ContentLength, sealed: rule.sealed}
 		if !rule.slow {
 			// Not every ResponseWriter has deadlines (tests); the size is
 			// bounded all the same.
@@ -112,11 +115,13 @@ func answerBodyFailure(c *gin.Context, named bool, limit int64) {
 	}
 }
 
-// refuseBody is the one answer to a body that is too large or too slow. It
-// names the option of the limit, unless the route is named in bodyRules.
+// refuseBody is the one answer to a body that is too large, too slow or holds
+// a NUL. It names the option of the limit, unless the route is named in bodyRules.
 func refuseBody(c *gin.Context, code apierror.Code, named bool, limit int64) {
 	msg := "request body too large"
 	switch {
+	case code == apierror.CodeInvalidArgument:
+		msg = `the JSON body holds a NUL (\u0000)`
 	case code == apierror.CodeRequestTimeout:
 		msg = "request body took too long"
 	case !named:
@@ -128,7 +133,8 @@ func refuseBody(c *gin.Context, code apierror.Code, named bool, limit int64) {
 	writeCode(c, code, "%s", msg)
 }
 
-// bodyFailure is the error code of a body that went over its limit. Reading
+// bodyFailure is the error code of a body that went over its limit or holds a
+// NUL. Reading
 // such a body panics with it, back to limitBodies: some handlers take a
 // body that they cannot parse for one that was left out, and the others
 // would each have to tell this from a syntax error.
@@ -142,6 +148,9 @@ type limitedBody struct {
 	// done takes the deadline off the connection, so that it bounds the
 	// body and not the answer.
 	done func()
+
+	sealed bool
+	nul    nulEscape
 }
 
 func (b *limitedBody) Read(p []byte) (int, error) {
@@ -152,6 +161,8 @@ func (b *limitedBody) Read(p []byte) (int, error) {
 		panic(bodyFailure(apierror.CodeTooLarge))
 	case errors.Is(err, os.ErrDeadlineExceeded):
 		panic(bodyFailure(apierror.CodeRequestTimeout))
+	case !b.sealed && b.nul.in(p[:n]):
+		panic(bodyFailure(apierror.CodeInvalidArgument))
 	}
 	declared := b.left > 0
 	b.left -= int64(n)

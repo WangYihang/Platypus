@@ -32,3 +32,20 @@ func TestSignInWithAnyUserAgent(t *testing.T) {
 	}
 	t.Error("no session with the cleaned User-Agent")
 }
+
+// Both databases refuse a NUL in a name alike: with 400, and nothing is made.
+func TestNULInANameIsRefused(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	for path, body := range map[string]string{
+		"/api/v1/projects":    `{"name":"a\u0000","slug":"nul"}`,
+		"/api/v1/users":       `{"username":"a\u0000","password":"Corr3ct-horse","role":"viewer"}`,
+		"/api/v1/account/pat": `{"name":"a\u0000","scopes":["hosts:read"]}`,
+		"/api/v1/auth/login":  `{"username":"a\u0000","password":"x"}`,
+		"/api/v1/mcp":         `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"a\u0000"}}`,
+	} {
+		if w := s.do(http.MethodPost, path, root, body); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "holds a NUL") {
+			t.Errorf("%s: %d %s", path, w.Code, w.Body)
+		}
+	}
+}
