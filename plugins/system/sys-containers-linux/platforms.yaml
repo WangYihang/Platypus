@@ -5,6 +5,7 @@ needs: [a container runtime]
 probe:
   # A container that is created but not started, from an image with one file.
   seed: |
+    command -v podman >/dev/null || { echo "skip: the distribution has no Podman, which this test uses"; exit; }
     case $(podman info 2>&1) in
       *"Cgroups v1 not supported"*) echo "skip: Podman 6 does not start on the test machine, which has cgroups v1"; exit ;;
       *"libpod_lock: operation not supported"*) echo "skip: Podman does not start in the emulator"; exit ;;

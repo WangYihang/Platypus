@@ -6,6 +6,11 @@ targets:
   - { id: ubuntu, os: linux, name: Ubuntu, image: "ubuntu:24.04", setup: "apt-get update -qq && apt-get install -y -qq --no-install-recommends nftables libcap2-bin openssh-server podman" }
   - { id: rhel, os: linux, name: RHEL family, image: "rockylinux:9", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
   - { id: fedora, os: linux, name: Fedora, image: "fedora:43", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
+  - { id: openeuler, os: linux, name: openEuler, image: "openeuler/openeuler:24.03-lts-sp4", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman" }
+  - { id: anolis8, os: linux, name: Anolis OS 8, image: "openanolis/anolisos:8", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman tar" }
+  - { id: anolis23, os: linux, name: Anolis OS 23, image: "openanolis/anolisos:23.5", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server tar" }
+  - { id: opencloudos8, os: linux, name: OpenCloudOS 8, image: "opencloudos/opencloudos:8.8", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server podman tar" }
+  - { id: opencloudos9, os: linux, name: OpenCloudOS 9, image: "opencloudos/opencloudos:9.0", setup: "dnf install -y -q --setopt=install_weak_deps=False nftables libcap openssh-server tar" }
   - { id: suse, os: linux, name: openSUSE, image: "opensuse/leap:15.6", setup: "zypper -n -q install nftables libcap-progs openssh podman tar" }
   - { id: arch, os: linux, name: Arch, image: "archlinux:latest", setup: "pacman -Sy --noconfirm --needed nftables openssh podman" }
   - { id: alpine, os: linux, name: Alpine, image: "alpine:3.22", setup: "apk add -q nftables libcap openssh podman", lacks: [systemd] }
