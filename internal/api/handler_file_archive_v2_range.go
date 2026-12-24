@@ -80,14 +80,17 @@ func parseSingleByteRange(h string) (byteRangeSpec, bool) {
 }
 
 // serveFsReadRange answers a request for one range: 206 with the slice, or 416
-// with the real size when it begins past the end (RFC 7233). It is not
-// recorded as a transfer, as a media player asks for dozens.
+// with the real size when it begins past the end (RFC 7233). It is not listed
+// as a transfer, as a media player asks for dozens; the activity log has one
+// row for them.
 func serveFsReadRange(
 	c *gin.Context,
+	deps FileArchiveDeps,
 	files *operations.HostFiles,
-	agentID, path string,
+	path string,
 	spec byteRangeSpec,
 ) {
+	agentID := c.Param("agent_id")
 	// Suffix range needs the file size before we can compute the
 	// request offset, so peek with a one-byte read whose only purpose
 	// is the FileReadResponse header. The agent ships the header as
@@ -153,11 +156,13 @@ func serveFsReadRange(
 		end = size - 1
 	}
 	contentLen := end - offset + 1
+	contentRange := fmt.Sprintf("bytes %d-%d/%d", offset, end, size)
+	deps.Activity.PartRead(restGrantCaller(c), files.Host, path, contentRange)
 
 	c.Header("Content-Type", "application/octet-stream")
 	c.Header("Content-Disposition", fileAttachment(path))
 	c.Header("Accept-Ranges", "bytes")
-	c.Header("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, end, size))
+	c.Header("Content-Range", contentRange)
 	c.Header("Content-Length", fmt.Sprintf("%d", contentLen))
 	c.Status(http.StatusPartialContent)
 

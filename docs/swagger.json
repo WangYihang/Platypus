@@ -3612,7 +3612,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. In place of the bearer token it takes exp\nand preview_token of fs_preview_token. Needs files:read.",
+                "description": "Listed as a transfer, unless it is a request with a Range header for one\nrange, which is answered 206. Both are in the activity log; further ranges\nof the same file share an entry for 5 minutes. In place of the bearer token\nit takes exp and preview_token of fs_preview_token. Needs files:read.",
                 "produces": [
                     "application/octet-stream",
                     "application/json"

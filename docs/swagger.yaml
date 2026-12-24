@@ -16463,8 +16463,9 @@ paths:
     get:
       description: |-
         Listed as a transfer, unless it is a request with a Range header for one
-        range, which is answered 206. In place of the bearer token it takes exp
-        and preview_token of fs_preview_token. Needs files:read.
+        range, which is answered 206. Both are in the activity log; further ranges
+        of the same file share an entry for 5 minutes. In place of the bearer token
+        it takes exp and preview_token of fs_preview_token. Needs files:read.
       operationId: fs_download
       parameters:
       - description: Project ID

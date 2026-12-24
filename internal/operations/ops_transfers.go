@@ -184,7 +184,8 @@ func (r *TransferRecorder) Finish(ctx context.Context, id, status string, bytes,
 // outcome the opening operation leaves to it (AuditSpec.FailuresOnly).
 // A nil *TransferAudit records nothing.
 type TransferAudit struct {
-	rec *activity.Recorder
+	rec   *activity.Recorder
+	parts partReads
 }
 
 // NewTransferAudit returns a TransferAudit writing through rec.

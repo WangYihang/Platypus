@@ -4,6 +4,12 @@ Every upload and download has an entry in the drawer behind **Transfers**, at
 the bottom right, and under *Activity › Transfers*. Both show how far it is
 and have the same buttons.
 
+A video or a PDF that you view in the browser is read in parts, and so is a
+file when a download program asks for one range of bytes. These reads are not
+in the list of transfers. The activity log has them as `download.file`, with
+the first range: one entry for each file and reader in 5 minutes, however many
+parts are read.
+
 ![The transfers of a project: an upload that waits for its file with the buttons Choose file and Cancel, one that waits for its owner, a failed one that can be started again, and two that are done](screenshots/transfers.webp)
 
 ## Uploads that go on

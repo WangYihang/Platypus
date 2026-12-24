@@ -49,6 +49,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   says why.
 - (hosts) A new Linux host shows its machine ID as soon as its system plugins
   are installed, not only after its agent connected a second time (#621).
+- (files) The activity log has reads of one range of a file too, as
+  `download.file` with the range, for example of a video in the browser. Further
+  ranges of the same file share the entry for 5 minutes. They are still not in
+  the list of transfers. See [transfers](docs/transfers.md).
 
 ## v2.0.0-rc.2 (2026-12-24)
 
