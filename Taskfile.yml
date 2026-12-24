@@ -245,6 +245,7 @@ tasks:
       - task: _test:ts
       - task: _desktop:bundle
       - task: e2e:run
+        vars: { CLI_ARGS: '' }
 
   lint:
     desc: 'Plugin warnings, vet + golangci-lint, tsc + oxlint, complexity  [-- rust go desktop ts docs python complexity]'
