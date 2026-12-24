@@ -78,6 +78,10 @@ type leftovers struct {
 }
 
 func (l *leftovers) add(path, reason, message string) {
+	// The first reason counts: a directory that cannot be opened fails twice.
+	if slices.ContainsFunc(l.list, func(have *v2pb.AgentLeftover) bool { return have.Path == path }) {
+		return
+	}
 	if len(l.list) == maxLeft {
 		l.more++
 		return

@@ -299,7 +299,7 @@ func TestAnotherDataDirectory(t *testing.T) {
 			}
 			r := h.do(ask(action))
 			h.Finish()
-			if name == "stop" && r.GetError() != "failed" || name == "remove" && !slices.Contains(left(r, h), "failed root/.platypus/agent") {
+			if name == "stop" && r.GetError() != "failed" || name == "remove" && !slices.Equal(left(r, h), []string{"failed root/.platypus/agent", "not_ours etc/cron.d/platypus-agent"}) {
 				t.Errorf("answer %v", r)
 			}
 			for _, p := range []string{"active", "agent.lock", "precious"} {
