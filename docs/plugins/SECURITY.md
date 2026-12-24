@@ -71,7 +71,7 @@ Capabilities are a small, fixed set defined in
 `internal/pluginbundle/manifest.go`:
 
 ```
-log         kv          sysinfo     exec        fs.read
+log         kv          sysinfo     exec        commands    fs.read
 fs.write    net.http    process     net.dial    net.listen
 ```
 
@@ -210,9 +210,20 @@ The optional plugin for [web servers](WEB_SERVERS.md) may run `nginx` and `caddy
 `/etc/nginx` and `/etc/caddy`, which can hold passwords. It returns names, addresses and paths from
 them. The permission would allow `nginx -s stop`.
 
-The optional plugin for [databases](DATABASES.md) may run `runuser`, `psql` and the client of MySQL. **That is
-as strong as a root shell** when the agent is root: `runuser` starts any program, and the clients have `\!`.
-The plugin only runs the queries in its source. Install it from a publisher you would give root.
+The optional plugin for [databases](DATABASES.md) has no `exec`: it asks for fixed commands.
+
+## Fixed commands (`commands`)
+
+`capabilities.commands` lists whole command lines, with the user and a time limit. The plugin says a name; it can
+change or add nothing. Before an installation each is shown as one line, and an upgrade that changes one
+needs a new approval. It does not include `exec`. Linux agents only ([design](../design/fixed-commands.md)).
+
+- The program, and each directory and link on the way, must belong to root and be writable by nobody else. The agent
+  starts the file it checked. Set-user-id programs are refused; for a script its interpreter is checked too.
+- The command has no terminal, no input, and only `PATH`, `LC_ALL=C` and `HOME=/dev/null` in its environment.
+- To run it as another user, the agent must run as root.
+
+Read the lines all the same: `sh -c` with a harmful script is a fixed command too, and the plugin sees all the output.
 
 The login collector (`sys-logins-linux`, a mandatory system plugin) may
 run `/usr/bin/journalctl` and `/bin/journalctl`, which can read the whole

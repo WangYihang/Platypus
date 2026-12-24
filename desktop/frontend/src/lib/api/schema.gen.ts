@@ -1574,7 +1574,7 @@ export interface CaResponse {
     serial_counter: number;
 }
 
-export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen";
+export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "commands" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen";
 
 export interface CapabilityScope {
     commands?: string[];

@@ -305,11 +305,11 @@ function CapabilityRow({
                 </div>
                 <p className="text-xs text-muted-foreground">{meta.summary}</p>
                 {scopeLines.length > 0 && (
-                    <ul className="flex flex-col gap-0.5 mt-1">
+                    <ul className="flex flex-col gap-1.5 mt-1">
                         {scopeLines.map((line, i) => (
                             <li
                                 key={i}
-                                className="text-xs font-mono text-foreground/80 break-all"
+                                className="text-xs font-mono text-foreground/80 wrap-anywhere"
                             >
                                 {line === "*" ? t("plugins:grant.anything") : line}
                             </li>

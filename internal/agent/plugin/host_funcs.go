@@ -112,6 +112,8 @@ func (pctx *pluginCtx) buildHostFunctions() []extism.HostFunction {
 			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostFSRename),
 		pctx.newHostFunc("host_exec", []api.ValueType{api.ValueTypeI64},
 			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostExec),
+		pctx.newHostFunc("host_command", []api.ValueType{api.ValueTypeI64},
+			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostCommand),
 		pctx.newHostFunc("host_uname", []api.ValueType{},
 			[]api.ValueType{api.ValueTypeI64}, (*pluginCtx).hostUname),
 		pctx.newHostFunc("host_home_dir", []api.ValueType{},

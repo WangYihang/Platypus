@@ -120,6 +120,7 @@ manifest (and operator confirmation at install time):
 | `host_fs_delete`                | `fs.write`  | Delete a file, with `recursive` a directory and all in it |
 | `host_fs_rename`                | `fs.write`  | Rename or move; both paths must be allowlisted     |
 | `host_exec`                     | `exec`      | Run a command from the manifest's exact-path list  |
+| `host_command`                  | `commands`  | Run a command line of the manifest by its name (Linux, see below) |
 | `host_uname`                    | `sysinfo`   | Operating system and architecture; returns `{"os": "...", "arch": "...", "go_version": "..."}` |
 | `host_home_dir`                 | `sysinfo`   | Home directory of the agent process user; returns `{"home": "..."}` |
 | `host_http`                     | `net.http`  | Not available yet: always returns `capability_denied` |
@@ -176,6 +177,28 @@ truncated flags. If your plugin *must* have the cap enforced or must
 read the truncated flags, require the `exec_max_output` feature flag
 (see below). If you only want to lower the default as insurance and can
 live with an older agent ignoring it, you need not require it.
+
+### Fixed commands
+
+If you know the arguments when you write the plugin, prefer `commands` to `exec`: the operator approves whole
+command lines, not a program with any arguments.
+
+```yaml
+runtime: { os_targets: [linux] }            # and type, entry, abi as always
+requires_features: [fixed_commands]
+capabilities:
+  commands:
+    - name: postgresql-sizes
+      program: [/usr/bin/psql]              # the first that exists
+      args: ["-X", "-w", "-c", "SELECT 1"]  # printable ASCII only
+      user: postgres                        # optional; then the agent has to be root
+      timeout_seconds: 8                    # 1 to 60
+      max_output_kb: 256                    # 1 to 4096, for stdout and stderr each
+```
+
+`host_command` takes the name as a plain string and answers like `host_exec`. An error with
+`cannot_switch_user` says that the agent is not root, `unsafe_program` that others than root could
+change the program, *no such file* that none of them exists ([rules](SECURITY.md#fixed-commands-commands)).
 
 ### Listing directories
 
@@ -333,6 +356,7 @@ requires_features:
   - typed_response_unknown_fields   # agent ignores unknown response fields
   - plugin_continuation             # agent knows the resumable-job field
   - exec_max_output                 # host_exec enforces max_output_bytes + truncated flags
+  - fixed_commands                  # host_command; required with capabilities.commands
   - fs_stat_owner                   # host_fs_stat / listdir entries carry uid and gid (unix)
 ```
 
@@ -348,7 +372,7 @@ function is impossible to do. Out of the box:
 - **No filesystem syscalls** beyond `host_fs_*`.
 - **No network** beyond `host_net_*`, and only to and from the
   addresses in the manifest. `host_http` does not work yet.
-- **No commands** beyond the manifest's lists for `exec` and `process`.
+- **No commands** beyond the manifest's lists for `exec`, `commands` and `process`.
 - **No threads** (pure single-threaded execution).
 - **No clocks beyond what extism's runtime provides.**
 

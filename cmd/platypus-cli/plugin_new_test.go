@@ -127,6 +127,7 @@ func TestPluginNew_WithCapabilities_RendersAllowlists(t *testing.T) {
 		{"kv", "kv"},
 		{"sysinfo", "sysinfo"},
 		{"exec", "exec"},
+		{"commands", "commands"},
 		{"fs.read", "fs.read"},
 		{"fs.write", "fs.write"},
 		{"net.http", "net.http"},

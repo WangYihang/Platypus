@@ -88,6 +88,8 @@ func SupportedFeatures() []string {
 	if runtime.GOOS == "linux" {
 		// NeighboursRequest (internal/agent/neighbours).
 		features = append(features, plugincompat.FeatureNeighbours)
+		// host_command (internal/agent/plugin/host_command.go).
+		features = append(features, plugincompat.FeatureFixedCommands)
 	}
 	return features
 }

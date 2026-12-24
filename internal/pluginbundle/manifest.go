@@ -10,13 +10,14 @@ import "gopkg.in/yaml.v3"
 type CapabilityID string
 
 const (
-	CapLog     CapabilityID = "log"      // host_log; granted implicitly to every plugin
-	CapKV      CapabilityID = "kv"       // host_kv_get/put under plugin's own namespace
-	CapSysInfo CapabilityID = "sysinfo"  // host_uname: read-only host snapshot (os/arch)
-	CapExec    CapabilityID = "exec"     // host_exec; requires Capabilities.Exec.Commands allowlist
-	CapFSRead  CapabilityID = "fs.read"  // host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
-	CapFSWrite CapabilityID = "fs.write" // host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
-	CapNetHTTP CapabilityID = "net.http" // host_http; requires Capabilities.NetHTTP.Hosts
+	CapLog      CapabilityID = "log"      // host_log; granted implicitly to every plugin
+	CapKV       CapabilityID = "kv"       // host_kv_get/put under plugin's own namespace
+	CapSysInfo  CapabilityID = "sysinfo"  // host_uname: read-only host snapshot (os/arch)
+	CapExec     CapabilityID = "exec"     // host_exec; requires Capabilities.Exec.Commands allowlist
+	CapCommands CapabilityID = "commands" // host_command: whole command lines of Capabilities.Commands; does not include CapExec
+	CapFSRead   CapabilityID = "fs.read"  // host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
+	CapFSWrite  CapabilityID = "fs.write" // host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
+	CapNetHTTP  CapabilityID = "net.http" // host_http; requires Capabilities.NetHTTP.Hosts
 	// CapProcess gates streaming process spawn. It is apart from CapExec,
 	// which runs a short command and returns its output: this is an
 	// interactive terminal, an operator's full shell.
@@ -38,13 +39,13 @@ const (
 // for each capability checks at its start that it covers this list.
 var AllCapabilityIDs = []CapabilityID{
 	CapLog, CapKV, CapSysInfo,
-	CapExec, CapFSRead, CapFSWrite,
+	CapExec, CapCommands, CapFSRead, CapFSWrite,
 	CapNetHTTP, CapProcess, CapNetDial, CapNetListen,
 }
 
 // AllCapabilities returns the same list as a fresh slice so
 // callers can sort / filter without mutating the package-level
-// authority. Cheap (10 entries); allocates once per call.
+// authority. Cheap (11 entries); allocates once per call.
 func AllCapabilities() []CapabilityID {
 	out := make([]CapabilityID, len(AllCapabilityIDs))
 	copy(out, AllCapabilityIDs)
@@ -217,6 +218,7 @@ type ManifestSchema struct {
 
 type ManifestCapabilities struct {
 	Exec      *CapExecSpec      `yaml:"exec,omitempty"`
+	Commands  CapCommandsSpec   `yaml:"commands,omitempty"`
 	FSRead    *CapFSReadSpec    `yaml:"fs.read,omitempty"`
 	FSWrite   *CapFSWriteSpec   `yaml:"fs.write,omitempty"`
 	NetHTTP   *CapNetHTTPSpec   `yaml:"net.http,omitempty"`

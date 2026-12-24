@@ -46,7 +46,7 @@
 权限（capability）是一组固定的、数量不多的项目，定义在 `internal/pluginbundle/manifest.go`：
 
 ```
-log         kv          sysinfo     exec        fs.read
+log         kv          sysinfo     exec        commands    fs.read
 fs.write    net.http    process     net.dial    net.listen
 ```
 
@@ -135,8 +135,19 @@ FIFO、套接字和设备会被拒绝，错误是 `not_regular_file`。
 [Web 服务器](WEB_SERVERS.md)可选插件可以运行 `nginx` 和 `caddy`，并读取可能含有密码的 `/etc/nginx` 和 `/etc/caddy`。
 它只返回其中的名称、地址和路径。但这个权限也允许 `nginx -s stop`。
 
-[数据库](DATABASES.md)可选插件可以运行 `runuser`、`psql` 和 MySQL 的客户端。当 agent 是 root 时，**这等同于 root shell**：
-`runuser` 可以启动任何程序，这些客户端还有 `\!`。插件只运行源代码里的查询。请只安装你愿意授予 root 权限的发布者的版本。
+[数据库](DATABASES.md)可选插件不使用 `exec`，它要求的是固定命令。
+
+## 固定命令（`commands`）
+
+`capabilities.commands` 列出完整的命令行，以及用户和时间限制。插件只能说出命令的名称，不能修改或添加任何内容。
+安装之前，每条命令显示为一行；升级时如果改动了某一条，需要重新批准。它不包括 `exec`，只适用于 Linux agent（[设计](../design/fixed-commands.md)）。
+
+- 程序，以及通往它的每个目录和链接，都必须属于 root，并且其他人不能写入。agent 启动的就是它检查过的文件。
+  set-user-id 程序会被拒绝；对于脚本，还会检查它的解释器。
+- 命令没有终端，没有输入，环境变量只有 `PATH`、`LC_ALL=C` 和 `HOME=/dev/null`。
+- 要以另一个用户运行，agent 必须以 root 运行。
+
+仍然要阅读这些命令：带有有害脚本的 `sh -c` 也是固定命令，而且插件能看到全部输出。
 
 登录的采集插件（`sys-logins-linux`，必装的系统插件）可以运行 `/usr/bin/journalctl` 和 `/bin/journalctl`。
 agent 以 root 运行时，它们能读取整个系统日志，而不只是插件要查询的 sshd、sudo 和 su 的条目。

@@ -8861,6 +8861,7 @@ definitions:
     - kv
     - sysinfo
     - exec
+    - commands
     - fs.read
     - fs.write
     - net.http
@@ -8869,6 +8870,8 @@ definitions:
     - net.listen
     type: string
     x-enum-comments:
+      CapCommands: 'host_command: whole command lines of Capabilities.Commands; does
+        not include CapExec'
       CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
       CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
       CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
@@ -8881,6 +8884,8 @@ definitions:
     - host_kv_get/put under plugin's own namespace
     - 'host_uname: read-only host snapshot (os/arch)'
     - host_exec; requires Capabilities.Exec.Commands allowlist
+    - 'host_command: whole command lines of Capabilities.Commands; does not include
+      CapExec'
     - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
     - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
     - host_http; requires Capabilities.NetHTTP.Hosts
@@ -8892,6 +8897,7 @@ definitions:
     - CapKV
     - CapSysInfo
     - CapExec
+    - CapCommands
     - CapFSRead
     - CapFSWrite
     - CapNetHTTP
