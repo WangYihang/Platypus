@@ -74,6 +74,7 @@ as `other`. If the database does not answer, the metrics that come from it are m
 | `platypus_resumable_segments_total` | `outcome` = `ok`, `agent_offline`, `plugin_error`, `transient_error`, `refused` | Their parts. `refused`: upgrade the agent. |
 | `platypus_resumable_jobs_failed_total` | | Jobs that failed. |
 | `platypus_db_schema_version` | | Version of the database structure. |
+| `platypus_last_backup_timestamp_seconds` | | When the server was last [backed up](backup.md). Missing before the first time. |
 | `platypus_db_file_size_bytes` | `file` = `db`, `wal` | Size of the SQLite files. |
 | `platypus_db_query_duration_seconds` | `query` | Time of the server's own small queries, a hint how fast the database is. |
 | `platypus_log_ingest_lines_total` | `level`, `source` = `agent`, `plugin` | [Log lines](#agent-log-forwarding) received from agents. |

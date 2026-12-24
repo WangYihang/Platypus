@@ -7,6 +7,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added
 
+- (server) **Back up and restore the server with one command** (#620):
+  `platypus-server backup` writes the database, the files and the keys into one
+  file while the server runs, and `platypus-server restore` checks it and puts it back.
+  The file is encrypted with a password; **without the password the backup is
+  worthless**. Administrators see a warning when the last backup is more than 7 days
+  old (`backup.warn_days`, 0 = never), and there is the metric
+  `platypus_last_backup_timestamp_seconds`. PostgreSQL stays with `pg_dump`. See
+  [backing up and restoring](docs/backup.md).
 - (agents, web) **Stop an agent, or remove a host with its agent** (#608), in
   the menu of the host's page, or with `POST …/hosts/:hid/stop` and
   `…/remove`. It takes `hosts:manage`. A stopped agent stays stopped after a

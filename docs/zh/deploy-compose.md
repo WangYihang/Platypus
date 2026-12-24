@@ -50,8 +50,8 @@ cd Platypus/deploy/compose
    sudo chown 65532:65532 secrets/ca.kek
    ```
 
-   现在就备份这个文件，不要和数据卷的备份放在一起（见[下文](#备份和恢复)）。没有它，CA 私钥就没了，
-   所有已注册的 agent 也跟着失效。
+   没有这个文件，CA 私钥就没了，所有已注册的 agent 也跟着失效。[备份](backup.md)里包含它；
+   第一次备份之前，请在别的地方保存一份副本。
 
 3. 启动，并等到状态变为健康：
 
@@ -172,7 +172,7 @@ secrets:
 
 ## 升级
 
-1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，并[备份](#备份和恢复)数据卷。
+1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，并[备份](backup.md)服务端。
 2. 换成新版本的 `deploy/` 目录，因为配置和仪表盘可能有变化。`.env`、`secrets/` 和你自己的
    `docker-compose.override.yml` 不在 Git 里，会原样保留：
 
@@ -199,32 +199,8 @@ secrets:
 
 ## 备份和恢复
 
-完整的备份有两部分，必须放在**不同**的地方：数据卷（数据库、录像、TLS 密钥、agent 连接用的密钥）和 KEK。
-同时拿到两者的人，能解开所有 CA 私钥；丢了 KEK，CA 私钥也就没了。
-
-数据卷叫 `platypus_platypus_data`（Compose 项目名是 `platypus`）。要得到一致的 SQLite 数据库副本，
-请先停止服务端：
-
-```bash
-docker compose stop platypus-server
-docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
-  tar czf /backup/platypus-data-$(date +%F).tar.gz -C /data .
-docker compose start platypus-server
-chmod 600 platypus-data-*.tar.gz
-```
-
-备份文件写在当前目录，里面有密码哈希和密钥，请随后把它移到你存放备份的地方。
-
-恢复时使用全新的数据卷，并把做这份备份时使用的 KEK 放在 `secrets/ca.kek`：
-
-```bash
-docker compose down
-docker volume rm platypus_platypus_data
-docker compose up --no-start
-docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
-  tar xzpf /backup/platypus-data-<date>.tar.gz -C /data
-docker compose up -d --wait
-```
+`platypus-server backup` 在服务端运行时，把数据和 KEK 写进一个加密的文件，`restore` 再把它们放回去。
+在 Compose 里怎么用，以及每晚自动备份的脚本，见[备份和恢复服务端](backup.md)。
 
 ## 可观测性 profile
 

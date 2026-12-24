@@ -25,7 +25,7 @@ When old data is deleted, the file does not get smaller. New data uses the free
 space inside it first, so normally there is nothing to do.
 
 To give the space back to the disk, make a
-[backup](deploy-compose.md#backup-and-restore), stop the server, and run this as the
+[backup](backup.md), stop the server, and run this as the
 user of the server:
 
 ```sh
@@ -80,4 +80,4 @@ already has data; `--truncate` **replaces that data**.
 ## Upgrades
 
 The server changes the structure of the database itself when a new version
-starts. Make a backup before: see [upgrading](upgrading.md).
+starts. Make a [backup](backup.md) before: see [upgrading](upgrading.md).

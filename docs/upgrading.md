@@ -27,9 +27,7 @@ Whatever the deployment:
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one; coming from v2.0.0-rc.1, start with
    [what is new](whats-new.md#before-you-upgrade).
-2. Back up the database and the KEK
-   ([Compose](deploy-compose.md#backup-and-restore),
-   [Kubernetes](deploy-kubernetes.md#backup-and-restore)).
+2. [Back up the server](backup.md), with one command while it runs.
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
@@ -80,8 +78,7 @@ Compose's `stop_grace_period` is 40 s, the chart's
 
 ## Single binary
 
-Take the backup while the server is stopped: `/var/lib/platypus`, and
-`/etc/platypus/ca.kek` to another place. Then install the new release over
+[Back up](backup.md) first. Then install the new release over
 the old one with the script of the [quickstart](quickstart.md#1-get-the-binary):
 
 ```bash

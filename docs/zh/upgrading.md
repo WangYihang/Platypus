@@ -21,8 +21,7 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容。如果从 v2.0.0-rc.1 升级，
    先看[新版本有什么变化](whats-new.md#升级之前)。
-2. 备份数据库和 KEK（[Compose](deploy-compose.md#备份和恢复)、
-   [Kubernetes](deploy-kubernetes.md#备份和恢复)）。
+2. [备份服务端](backup.md)：一条命令，不用停止服务端。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
@@ -53,7 +52,7 @@ Compose 的 `stop_grace_period` 是 40 秒，chart 的 `terminationGracePeriodSe
 
 ## 单个文件
 
-在服务端停止期间做备份：备份 `/var/lib/platypus`，并把 `/etc/platypus/ca.kek` 备份到另一个地方。然后用
+先[备份](backup.md)。然后用
 [快速开始](quickstart.md#1-获取程序)里的脚本，把新版本装到旧版本的位置：
 
 ```bash

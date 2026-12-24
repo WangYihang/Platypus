@@ -1,10 +1,10 @@
 # Backup, upgrade and the notice of a new version
 
-**Status: proposed.** [#620](https://github.com/WangYihang/Platypus/issues/620) backup and restore, [#640](https://github.com/WangYihang/Platypus/issues/640) upgrade, [#639](https://github.com/WangYihang/Platypus/issues/639) notice, in this order, all after v2.0.0.
+**Status: accepted.** Backup and restore are built; the rest is not yet. [#620](https://github.com/WangYihang/Platypus/issues/620) backup and restore, [#640](https://github.com/WangYihang/Platypus/issues/640) upgrade, [#639](https://github.com/WangYihang/Platypus/issues/639) notice, in this order, all after v2.0.0.
 
 ## In short
 
-- `platypus-server backup` writes one `.tar.gz` to stdout or a file while the server runs. The keys in it are encrypted with a password.
+- `platypus-server backup` writes one encrypted file to stdout or a path while the server runs.
 - `platypus-server restore` reads it into a stopped server.
 - `scripts/upgrade.sh` runs on the machine, outside the container: back up, change the version, wait, and go back by itself.
 - The server asks GitHub once a day for the newest release. It tells administrators and does nothing else.
@@ -32,46 +32,47 @@ On 4 cores, December 2026, with data of `scripts/loadtest` (1,000 hosts). The co
 | `PLATYPUS_VERSION=v2.0.0-rc.2@sha256:…` in `.env` | Compose accepts it: version and exact image in one value |
 | Image `v2.0.0-rc.1` on ghcr.io | **Is not rc.1**: it reports `main-9daf17f9`, built on 24 December. The tag was moved |
 
-Not tried: the systemd way (no systemd in the test machine), arm64, a real S3 bucket.
+Tried after building: the commands of the guide in Compose, with systemd (in a container) and in Kubernetes (kind). Not tried: arm64, a real S3 bucket.
 
 ## Backup
 
 ```bash
-docker compose exec -T platypus-server platypus-server backup --password-stdin < password > platypus.tar.gz
-sudo platypus-server backup --data-dir /var/lib/platypus --ca-kek-file /etc/platypus/ca.kek -o platypus.tar.gz
-kubectl exec platypus-0 -- platypus-server backup …   # as in Compose
+docker compose exec -T -e PLATYPUS_BACKUP_PASSWORD platypus-server platypus-server backup > platypus.tar.gz.age
+sudo platypus-server backup --data-dir /var/lib/platypus --ca-kek-file /etc/platypus/ca.kek -o platypus.tar.gz.age
+kubectl exec -i platypus-0 -- platypus-server backup --password-file /dev/stdin < password > platypus.tar.gz.age
 ```
 
-The command runs beside the server, as a second process, and needs nothing from it.
+The command runs beside the server, as a second process, and needs nothing from it. The file is a tar.gz inside one [age](https://age-encryption.org) file:
 
 ```
 backup.json          version, schema, time, a mark of the KEK, what is left out and why
 platypus.db          made with VACUUM INTO
 files/…              the data directory
-keys.age             ca.kek and key.pem, encrypted with the password
+keys/                ca.kek, cert.pem and key.pem
 SHA256SUMS           last, as it is made while writing; `sha256sum -c` reads it
 ```
 
 - **Files.** Everything in the data directory except a short list, so that a folder that comes later is not forgotten. Left out: what the server fetches or makes again (`release-cache`, `geo`, `spool`), `bootstrap.secret`, and `recordings` unless `--recordings` is given. Plugins and your own `releases/` are in.
 - **Order.** The database first, then the files. A file deleted in between is only missing; a recording without its file already answers `410 Gone`.
 - **Space.** The copy of the database lies in the data directory for a moment, because `/tmp` in the container has 64 MB. The command checks the free space first and deletes the copy also after an error.
-- **Keys.** The command reads the KEK from where the server has it, so it works for a Compose secret, a systemd credential and a key in the data directory. Without a password it stops; `--without-keys` makes a backup without them and says so. A forgotten password cannot be recovered.
-- **The rest is not encrypted.** The database has password hashes, and the tokens of alert channels in the clear. The file gets mode 0600, and the guide says so (question 1).
+- **Keys.** The command reads the KEK from where the server has it, so it works for a Compose secret, a systemd credential and a key in the data directory. Without a password it stops. A forgotten password cannot be recovered; the command says so before and after.
+- **The whole file is encrypted** (question 1): the database has password hashes, and the tokens of alert channels in the clear. `--no-encryption` is for the short-lived backup of the upgrade: without the keys, mode 0600.
+- **A backup that breaks off** has no end that age accepts, and no SHA256SUMS. `restore` refuses it (tried with a client that was killed).
 - **PostgreSQL.** We leave the database to `pg_dump`. It must be at least as new as the PostgreSQL server, our image has none, and managed databases have backups of their own. `backup` then stops and shows the `pg_dump` command; `--without-database` writes the rest. Dump the database first.
-- **S3.** Files in the bucket are not copied. `backup.json` and the output name the bucket. Versioning or replication of the bucket is the right tool.
-- **Library.** `filippo.io/age`, which adds one more module (`filippo.io/hpke`). Its own program opens `keys.age` without Platypus. gzip and tar are in Go; zstd saved 7% and is not on every machine.
+- **S3.** Files in the bucket are not copied. `backup.json` and the output name the bucket. The output has the version, the time and the schema too, so nobody has to open the file for them. Versioning or replication of the bucket is the right tool.
+- **Library.** `filippo.io/age`, which adds one more module (`filippo.io/hpke`). Its own program opens the backup without Platypus. gzip and tar are in Go; zstd saved 7% and is not on every machine.
 
 ### A schedule, and the warning
 
 The schedule belongs to cron or a systemd timer on the machine; the guide has one line for each. A backup that the server puts on its own disk is lost with that disk.
 
-After a complete backup the command stores the time in the database. *Admin* shows it, and warns after 7 days (a setting, 0 switches it off). There is a metric too. Who makes snapshots of the volume instead switches the warning off.
+After a complete backup the command stores the time in the database. *Admin → Server status* shows it, and the status bar warns after 7 days (a setting, 0 switches it off). There is a metric too. Who makes snapshots of the volume instead switches the warning off.
 
 ## Restore
 
 ```bash
 docker compose stop platypus-server
-docker compose run --rm -T --no-deps platypus-server restore --password-file … < platypus.tar.gz
+docker compose run --rm -T --no-deps -e PLATYPUS_BACKUP_PASSWORD platypus-server restore < platypus.tar.gz.age
 docker compose up -d --wait
 ```
 
@@ -87,7 +88,7 @@ It unpacks next to the data, checks everything, and only then moves it into plac
 | A checksum is wrong, or the end is missing | Refuses, changes nothing |
 | The KEK of this server is not that of the backup | Refuses, and shows how to get the right one |
 
-A container cannot write its own secret. So `platypus-server backup key < platypus.tar.gz` asks for the password and prints the KEK, for `secrets/ca.kek` or a Kubernetes secret. `backup.json` holds a value derived from the KEK, which tells nothing about it, so the comparison needs no password.
+A container cannot write its own secret. So `platypus-server restore --print-kek < platypus.tar.gz.age` prints the KEK, for `secrets/ca.kek` or a Kubernetes secret. Where the server makes its own KEK (`quick/compose.yaml`), `restore` writes it. `backup.json` holds a value derived from the KEK, which tells nothing about it, to compare the two.
 
 **Several replicas** have PostgreSQL and S3. Scale to 0, `pg_restore`, put the KEK back, scale up. `restore` is not needed there, and the guide says so.
 
@@ -113,7 +114,7 @@ We take the script and keep it thin. What needs thought is a Go command of the *
 2. `upgrade-check`: signature, free space, both versions, how many migrations wait, whether going back would need the backup, and whether agents in `/data/releases` win over those of the image.
 3. Say what will happen: the versions, the size and place of the backup, how long the server is away, the link to "Before you upgrade" of the release, whether going back loses data. Then ask, on the terminal. `--yes` is for people who have read `--dry-run`.
 4. Pull by digest while the old server runs.
-5. Back up with `--without-keys`, since the KEK does not move. No password is needed.
+5. Back up with `--no-encryption`, since the KEK does not move. No password is needed.
 6. Change the version, `docker compose up -d --wait`, and compare `/api/v1/version`.
 7. Say what is left to do: upgrade the agents.
 
@@ -160,16 +161,16 @@ One small loss remains: rows that the new version wrote in a new format in that 
 
 ## Order of work, and tests
 
-1. `backup`, `restore`, `backup key`, the time of the last backup, guides in both languages.
+1. `backup`, `restore`, the time of the last backup, guides in both languages.
 2. `release.json` in `release.sh`, so that the release that brings the upgrade has it.
 3. `upgrade-check` and `upgrade.sh`, Compose first, then systemd.
 4. The notice.
 
 Few and exact tests in Go: a backup taken during writes and restored; each refusal of the table; which release is shown to whom. One test in containers, as in the table above: a good upgrade, a version that does not start, one with a contract migration.
 
-## Questions for the owner
+## Decided by the owner
 
-1. **Encrypt only the keys, or the whole file?** Recommended: only the keys, as the issue says. The file opens with ordinary tools and can be checked without a password, but whoever has it reads the inventory and the tokens of alert channels.
-2. **PostgreSQL: leave the database to `pg_dump`?** Recommended: yes. The one command is then complete for SQLite only.
-3. **Is the notice on by default?** Recommended: yes. It sends nothing but shows GitHub the server's address once a day. Off by default would reach few of those who need a security fix.
-4. **The image `v2.0.0-rc.1` on ghcr.io is a build of `main`. Put the right one back?** Recommended: yes, if its digest is still there; otherwise delete the tag. In any case find out what pushed it, as it would hit v2.0.0 in the same way.
+1. **The whole backup is encrypted**, not only the keys: backups go to other places, and one password covers all.
+2. **PostgreSQL stays with `pg_dump`.**
+3. **The notice is on by default**, with a switch.
+4. **The image tag `v2.0.0-rc.1`** was moved by hand and gets deleted. Nothing pushes there by itself.
