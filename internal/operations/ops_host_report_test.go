@@ -14,6 +14,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/inventory"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // reportFixture has data of every section on host web of project A.
@@ -141,7 +142,7 @@ func TestHostReportSecrets(t *testing.T) {
 	secrets := []string{"raw-secret", autostartSecret, sshSecret, "hunter2-containers", "token=abc", typedPassword, "tok_matched"}
 	for _, role := range []string{"admin", "operator", "viewer"} {
 		raw := asJSON(f.report(t, f.callers[role], CreateHostReportRequest{}))
-		for _, secret := range append(secrets, "/bin/x", "echo 1", "--token=", "serve", `"value":"v"`) {
+		for _, secret := range append(secrets, "/bin/x", "echo 1", "--token=", "serve --", `"value":"v"`) {
 			if strings.Contains(raw, secret) {
 				t.Errorf("%s without commands sees %q", role, secret)
 			}
@@ -170,7 +171,7 @@ func TestHostReportSecrets(t *testing.T) {
 
 	// Without inventory:secrets there are no commands, as in the views.
 	limited := f.report(t, historyReader(t, f), CreateHostReportRequest{Commands: true})
-	if raw := asJSON(limited); limited.Redaction != inventory.RedactAll || strings.Contains(raw, "backup --token") || strings.Contains(raw, "serve") {
+	if raw := asJSON(limited); limited.Redaction != inventory.RedactAll || strings.Contains(raw, "backup --token") || strings.Contains(raw, "serve --") {
 		t.Errorf("without inventory:secrets: %s", raw)
 	}
 }
@@ -393,5 +394,37 @@ func TestHostReportIsRecorded(t *testing.T) {
 		if meta := auditMeta(t, f, rec, action); meta["report_id"] != row.ID || meta["format"] != format {
 			t.Errorf("%s: %v", action, meta)
 		}
+	}
+}
+
+// A report says what made it, and not which plugin collects what the caller
+// may not see.
+func TestHostReportVersions(t *testing.T) {
+	f := reportFixture(t)
+	var installed []storage.ReportedPlugin
+	for _, id := range []string{"com.platypus.sys-pkg-linux", "com.platypus.sys-security", "com.platypus.sys-config-audit", "com.platypus.sys-files"} {
+		installed = append(installed, storage.ReportedPlugin{PluginID: id, Version: "1.2.3", Enabled: true})
+	}
+	if err := f.db.HostPlugins().ReplaceReported(context.Background(), f.hostA.ID, installed, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	row := f.makeReport(t, f.callers["admin"], CreateHostReportRequest{})
+	sections := func(r *HostReport) string {
+		if r.ID != row.ID || r.ServerVersion != version.Version {
+			t.Errorf("report %q of server %q", r.ID, r.ServerVersion)
+		}
+		var out []string
+		for _, c := range r.Collectors {
+			out = append(out, c.PluginID+" "+c.Version+" "+strings.Join(c.Sections, "+"))
+		}
+		slices.Sort(out)
+		return strings.Join(out, ", ")
+	}
+	const seen = "com.platypus.sys-config-audit 1.2.3 config, "
+	if got := sections(f.readReport(t, f.callers["admin"], row.ID)); got != seen+"com.platypus.sys-pkg-linux 1.2.3 packages, com.platypus.sys-security 1.2.3 findings" {
+		t.Errorf("admin: %s", got)
+	}
+	if got := sections(f.readReport(t, historyReader(t, f), row.ID)); got != seen+"com.platypus.sys-security 1.2.3 findings" {
+		t.Errorf("without rpc:invoke: %s", got)
 	}
 }

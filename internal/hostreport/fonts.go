@@ -12,8 +12,11 @@ import (
 	"codeberg.org/go-pdf/fpdf"
 )
 
-// WenQuanYi Micro Hei: fonts/README.md.
+// Noto Serif CJK for text, WenQuanYi Micro Hei for headings, for code and for
+// the characters that the first lacks: fonts/README.md.
 var (
+	//go:embed fonts/serif.ttf.gz
+	serifFont []byte
 	//go:embed fonts/sans.ttf.gz
 	sansFont []byte
 	//go:embed fonts/mono.ttf.gz

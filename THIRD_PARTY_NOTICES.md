@@ -35,6 +35,10 @@ Laboratory, the University of Tokyo. Used under the
 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). Changed: see
 [its README](internal/hostreport/fonts/README.md).
 
+The same directory has Noto Serif CJK SC 2.002, Copyright 2017-2023 Adobe, under
+the [SIL Open Font License 1.1](internal/hostreport/fonts/OFL.txt). Changed: see
+the README.
+
 ## Maps and locations
 
 | Data | Where | Source and licence |

@@ -10,54 +10,58 @@ import (
 
 // paper is what the layout draws on: pages with a place on the last one.
 type paper struct {
-	pdf        *fpdf.Fpdf
-	sans, mono *face
-	y          float64
-	// tight is for rows without lines between them.
-	tight bool
-	// size is that of the text in tables.
-	size  float64
+	pdf               *fpdf.Fpdf
+	language          Language
+	serif, sans, mono *face
+	y                 float64
+	// size is that of the text in tables, tables how many there are.
+	size   float64
+	tables int
+	// running is the chapter, runs what the head of each page has.
+	running string
+	runs    map[int]string
+	// links and pages are of the places with an ID; later are the lines
+	// with a page number, which is known at the end.
 	links map[string]int
-	// pages are the sections' first pages, pageCells the places in the
-	// contents that have them.
-	pages     map[string]int
-	pageCells []pageCell
+	pages map[string]int
+	later []laterLine
 }
 
-type pageCell struct {
-	page     int
-	right, y float64
-	section  string
+type laterLine struct {
+	page       int
+	x, y, size float64
+	right      bool
+	glyphs     []glyph
 }
 
-func newPaper(d *document) (*paper, error) {
+func newPaper(b *book) (*paper, error) {
 	f := fpdf.New("P", "pt", "A4", "")
 	f.SetAutoPageBreak(false, 0)
-	f.SetTitle(showInvisible(d.Footer), true)
-	f.SetLang(string(d.Language))
+	f.SetTitle(showInvisible(b.Footer), true)
+	f.SetLang(string(b.Language))
 	f.SetCreator("Platypus", true)
 	// The same report gives the same file.
-	f.SetCreationDate(d.Made)
-	f.SetModificationDate(d.Made)
+	f.SetCreationDate(b.Made)
+	f.SetModificationDate(b.Made)
 	f.SetCatalogSort(true)
-	p := &paper{pdf: f, size: tableSize, links: map[string]int{}, pages: map[string]int{}}
-	var err error
-	if p.sans, err = newFace(f, "sans", sansFont); err != nil {
-		return nil, err
+	p := &paper{pdf: f, language: b.Language, size: tableSize, runs: map[int]string{}, links: map[string]int{}, pages: map[string]int{}}
+	for _, font := range []struct {
+		face   **face
+		name   string
+		packed []byte
+	}{{&p.serif, "serif", serifFont}, {&p.sans, "sans", sansFont}, {&p.mono, "mono", monoFont}} {
+		var err error
+		if *font.face, err = newFace(f, font.name, font.packed); err != nil {
+			return nil, err
+		}
 	}
-	if p.mono, err = newFace(f, "mono", monoFont); err != nil {
-		return nil, err
-	}
-	for _, s := range slices.Concat(d.Sections, d.Appendix) {
-		p.links[s.ID] = f.AddLink()
-	}
-	p.newPage()
 	return p, nil
 }
 
 func (p *paper) newPage() {
 	p.pdf.AddPage()
 	p.y = marginTop
+	p.runs[p.pdf.PageNo()] = p.running
 }
 
 func (p *paper) fill(x, y, w, h float64, c colour) {
@@ -65,11 +69,20 @@ func (p *paper) fill(x, y, w, h float64, c colour) {
 	p.pdf.Rect(x, y, w, h, "F")
 }
 
-// set draws a line of text whose top is at y.
+// set puts a line of text whose top is at y.
 func (p *paper) set(x, y float64, gs []glyph, size float64) {
+	if slices.ContainsFunc(gs, func(g glyph) bool { return g.pageOf != "" }) {
+		p.later = append(p.later, laterLine{page: p.pdf.PageNo(), x: x, y: y, size: size, glyphs: gs})
+		return
+	}
+	p.draw(x, y, gs, size)
+}
+
+// draw draws the glyphs in runs that look the same.
+func (p *paper) draw(x, y float64, gs []glyph, size float64) {
 	for len(gs) > 0 {
 		g := gs[0]
-		n := slices.IndexFunc(gs, func(o glyph) bool { return o.style != g.style || o.face != g.face })
+		n := slices.IndexFunc(gs, func(o glyph) bool { return o.style != g.style || o.face != g.face || o.link != g.link })
 		if n < 0 {
 			n = len(gs)
 		}
@@ -77,7 +90,11 @@ func (p *paper) set(x, y float64, gs []glyph, size float64) {
 		for i, o := range gs[:n] {
 			run[i] = o.r
 		}
-		c := colourOf(g.style)
+		c, width := colourOf(g.style), widthOf(gs[:n])
+		if g.link != "" {
+			c = linked
+			p.pdf.Link(x, y, width, size*leading, p.link(g.link))
+		}
 		p.pdf.SetFont(g.face.name, "", size)
 		p.pdf.SetTextColor(c[0], c[1], c[2])
 		if isBold(g.style) {
@@ -90,37 +107,71 @@ func (p *paper) set(x, y float64, gs []glyph, size float64) {
 		if isBold(g.style) {
 			p.pdf.SetTextRenderingMode(0)
 		}
-		x += widthOf(gs[:n])
+		x += width
 		gs = gs[n:]
 	}
 }
 
-// mark makes this the place of a section, for links and the reader's list
-// of sections.
-func (p *paper) mark(title, id string) {
-	p.pdf.Bookmark(title, 0, p.y)
-	p.pdf.SetLink(p.links[id], p.y, -1)
+func (p *paper) link(id string) int {
+	if _, ok := p.links[id]; !ok {
+		p.links[id] = p.pdf.AddLink()
+	}
+	return p.links[id]
+}
+
+// mark makes this the place with the ID.
+func (p *paper) mark(id string) {
+	p.pdf.SetLink(p.link(id), p.y, -1)
 	p.pages[id] = p.pdf.PageNo()
 }
 
 // finish writes what needs the number of pages, and then the file.
 func (p *paper) finish(w io.Writer, footer string) error {
-	const size, y = 7.5, pageHeight - 34
-	for _, c := range p.pageCells {
-		p.pdf.SetPage(c.page)
-		p.setRight(c.right, c.y, fmt.Sprint(p.pages[c.section]), plain, tableSize)
+	for _, l := range p.later {
+		p.goTo(l.page)
+		gs := p.withPages(l.glyphs, l.size)
+		if l.right {
+			l.x -= widthOf(gs)
+		}
+		p.draw(l.x, l.y, gs, l.size)
 	}
+	const size = 8.0
 	total := p.pdf.PageCount()
-	name := p.wrap(styled(footer, soft), size, textWidth-80, false)
-	for i := 1; i <= total; i++ {
-		p.pdf.SetPage(i)
-		p.set(marginX, y, name[0], size)
-		p.setRight(pageWidth-marginX, y, fmt.Sprintf("%d / %d", i, total), soft, size)
+	name := p.wrap(styled(footer, soft), size, textWidth-80, false)[0]
+	for i := 2; i <= total; i++ { // not on the cover
+		p.goTo(i)
+		p.logo(marginX, 36, 11)
+		p.set(marginX+16, 36, p.glyphs(line{{Text: "Platypus", Style: strong}}, size), size)
+		p.setRight(36, styled(p.runs[i], soft), size)
+		p.fill(marginX, 52, textWidth, .4, ink)
+		p.set(marginX, pageHeight-44, name, size)
+		p.setRight(pageHeight-44, styled(fmt.Sprintf("%d / %d", i, total), soft), size)
 	}
 	return p.pdf.Output(w)
 }
 
-func (p *paper) setRight(right, y float64, s string, st style, size float64) {
-	gs := p.glyphs(styled(s, st), size)
-	p.set(right-widthOf(gs), y, gs, size)
+// goTo goes back to a page. The library leaves out a colour that it set last,
+// even if that was on another page.
+func (p *paper) goTo(page int) {
+	p.pdf.SetPage(page)
+	p.pdf.SetFillColor(255, 255, 255)
+}
+
+// withPages has the page numbers in place of the room left for them.
+func (p *paper) withPages(gs []glyph, size float64) []glyph {
+	var out []glyph
+	for i, g := range gs {
+		switch {
+		case g.pageOf == "":
+			out = append(out, g)
+		case i == 0 || gs[i-1].pageOf != g.pageOf:
+			out = append(out, p.glyphs(line{{Text: fmt.Sprint(p.pages[g.pageOf]), Style: g.style, Link: g.link}}, size)...)
+		}
+	}
+	return out
+}
+
+func (p *paper) setRight(y float64, l line, size float64) {
+	gs := p.glyphs(l, size)
+	p.set(pageWidth-marginX-widthOf(gs), y, gs, size)
 }

@@ -73,9 +73,15 @@ func reportPages[T any](limit int, read func(page storage.PageOpts) ([]T, string
 // HostReport is a report on one host. A section that is not in it has no
 // field; Sections says why.
 type HostReport struct {
-	SchemaVersion   int    `json:"schema_version"`
-	GeneratedAtUnix int64  `json:"generated_at_unix"`
-	GeneratedBy     string `json:"generated_by"`
+	SchemaVersion int `json:"schema_version"`
+	// ID is that of the stored report.
+	ID string `json:"id,omitempty"`
+	// ServerVersion made it, Collectors are the plugins that its data is
+	// from; absent in reports of older servers.
+	ServerVersion   string            `json:"server_version,omitempty"`
+	Collectors      []ReportCollector `json:"collectors,omitempty"`
+	GeneratedAtUnix int64             `json:"generated_at_unix"`
+	GeneratedBy     string            `json:"generated_by"`
 	// Commands: commands are in it, as far as GeneratedBy may see them.
 	Commands bool `json:"commands"`
 	// Values: values of environment variables are in it.
@@ -99,6 +105,15 @@ type HostReport struct {
 	Listeners   *ReportItems               `json:"listeners,omitempty"`
 	Services    *ReportItems               `json:"services,omitempty"`
 	Packages    *ReportItems               `json:"packages,omitempty"`
+}
+
+// ReportCollector is a plugin that collects data of the report. Version is
+// the one installed when the report was made: which one collected the data is
+// not stored.
+type ReportCollector struct {
+	PluginID string   `json:"plugin_id"`
+	Version  string   `json:"version"`
+	Sections []string `json:"sections"`
 }
 
 // ReportHost is the host itself.

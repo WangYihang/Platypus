@@ -16,7 +16,11 @@ type writer struct {
 }
 
 func newDocument(r *operations.HostReport, l Language) *document {
-	w := writer{l, r}
+	return writer{l, r}.document()
+}
+
+func (w writer) document() *document {
+	l, r := w.Language, w.r
 	d := &document{
 		Language: l, Kind: l.t("Host report"), Title: cmp.Or(r.Host.Hostname, r.Host.ID),
 		Head: w.head(), ContentsTitle: l.t("Contents"), Contents: w.contents(), Made: time.Unix(r.GeneratedAtUnix, 0),
@@ -43,8 +47,13 @@ func inAppendix(sec *operations.ReportSection) bool {
 }
 
 func (w writer) head() []block {
+	return append([]block{para(w.presence()), para(w.origin())}, w.host()...)
+}
+
+// host is what is known of the host itself.
+func (w writer) host() []block {
 	h := &w.r.Host
-	out := []block{para(w.presence()), para(w.origin())}
+	var out []block
 	if len(h.Tags) > 0 {
 		tags := line{}
 		for _, t := range h.Tags {
@@ -52,7 +61,7 @@ func (w writer) head() []block {
 			if t.Value != "" {
 				name += "=" + t.Value
 			}
-			tags = append(tags, span{name, tag}, span{Text: " "})
+			tags = append(tags, span{Text: name, Style: tag}, span{Text: " "})
 		}
 		out = append(out, para(tags))
 	}
@@ -62,7 +71,7 @@ func (w writer) head() []block {
 	list := block{Kind: facts}
 	add := func(name, value string, st style) {
 		if value != "" {
-			list.Rows = append(list.Rows, []cell{txt(name), one(span{value, st})})
+			list.Rows = append(list.Rows, []cell{txt(name), one(span{Text: value, Style: st})})
 		}
 	}
 	for _, f := range h.Facts {
@@ -85,13 +94,13 @@ func (w writer) presence() line {
 	project := span{Text: w.t(". Project %s.", h.Project)}
 	switch {
 	case h.ArchivedAtUnix != 0 && h.ArchivedBy != "":
-		return line{{w.t("Archived"), strong}, {Text: w.t(" on %s by %s", formatTime(h.ArchivedAtUnix), h.ArchivedBy) + seen}, project}
+		return line{{Text: w.t("Archived"), Style: strong}, {Text: w.t(" on %s by %s", formatTime(h.ArchivedAtUnix), h.ArchivedBy) + seen}, project}
 	case h.ArchivedAtUnix != 0:
-		return line{{w.t("Archived"), strong}, {Text: w.t(" on %s", formatTime(h.ArchivedAtUnix)) + seen}, project}
+		return line{{Text: w.t("Archived"), Style: strong}, {Text: w.t(" on %s", formatTime(h.ArchivedAtUnix)) + seen}, project}
 	case h.Online:
 		return line{{Text: w.t("Online")}, project}
 	}
-	return line{{w.t("Offline"), strong}, {Text: seen}, project}
+	return line{{Text: w.t("Offline"), Style: strong}, {Text: seen}, project}
 }
 
 // origin says who made the report, when and with which options.
@@ -105,24 +114,24 @@ func (w writer) origin() line {
 	out := styled(made+gap, soft)
 	option := func(on bool, with, without string) {
 		if on {
-			out = append(out, span{w.t(with), strong}, span{Text: gap})
+			out = append(out, span{Text: w.t(with), Style: strong}, span{Text: gap})
 		} else {
-			out = append(out, span{w.t(without) + gap, soft})
+			out = append(out, span{Text: w.t(without) + gap, Style: soft})
 		}
 	}
 	option(r.Commands, "Commands are in this report.", "Commands were left out.")
 	option(r.Values, "Values of environment variables are in this report.", "Values of environment variables were left out.")
 	if r.Commands || r.Values {
-		out = append(out, span{w.count(r.MaskedValues, "%s secret was masked, by patterns, which can miss some.", "%s secrets were masked, by patterns, which can miss some.") + gap, soft})
+		out = append(out, span{Text: w.count(r.MaskedValues, "%s secret was masked, by patterns, which can miss some.", "%s secrets were masked, by patterns, which can miss some.") + gap, Style: soft})
 	}
-	return append(out, span{w.t("All times are UTC."), soft})
+	return append(out, span{Text: w.t("All times are UTC."), Style: soft})
 }
 
 func (w writer) contents() block {
 	out := block{Kind: table, Columns: []column{
 		{Name: w.t("Section"), Share: 2}, {Name: w.t("Data from"), Share: 1.4}, {Name: w.t("Shown"), Number: true, Share: 1.3}, {Name: w.t("State"), Share: 4},
 	}}
-	appendix := [][]cell{{one(span{w.t("Appendix: lists"), strong}), {}, {}, {}}}
+	appendix := [][]cell{{one(span{Text: w.t("Appendix: lists"), Style: strong}), {}, {}, {}}}
 	for i := range w.r.Sections {
 		sec := &w.r.Sections[i]
 		name, state, shown := txt(w.sectionTitle(sec)), w.state(sec), ""
@@ -194,10 +203,10 @@ func (w writer) section(sec *operations.ReportSection) []block {
 	if sec.Old || sec.Incomplete || len(sec.Notes) > 0 {
 		warn := block{Kind: warning}
 		if sec.Old {
-			warn.Line = append(warn.Line, span{w.t("Old data.") + w.t(" "), strong})
+			warn.Line = append(warn.Line, span{Text: w.t("Old data.") + w.t(" "), Style: strong})
 		}
 		if sec.Incomplete {
-			warn.Line = append(warn.Line, span{w.t("Incomplete."), strong})
+			warn.Line = append(warn.Line, span{Text: w.t("Incomplete."), Style: strong})
 		}
 		for _, n := range w.notes(sec) {
 			warn.Items = append(warn.Items, text(n))

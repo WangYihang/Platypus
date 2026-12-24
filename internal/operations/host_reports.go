@@ -233,6 +233,20 @@ func (s *Service) getHostReport(ctx context.Context, c *Call, req *StoredHostRep
 	return s.openHostReport(ctx, c, stored)
 }
 
+// collectorsOf leaves out those of sections that the caller may not see.
+func collectorsOf(all []ReportCollector, sections []ReportSection) []ReportCollector {
+	var out []ReportCollector
+	for _, c := range all {
+		c.Sections = slices.DeleteFunc(c.Sections, func(name string) bool {
+			return !slices.ContainsFunc(sections, func(s ReportSection) bool { return s.Section == name && s.State == ReportIncluded })
+		})
+		if len(c.Sections) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // openHostReport reads a stored report as the caller may see it now.
 func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.HostReport) (*HostReport, error) {
 	if stored.Format > hostReportFormat {
@@ -264,7 +278,8 @@ func (s *Service) openHostReport(ctx context.Context, c *Call, stored *storage.H
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "read report", Err: err}
 	}
-	out.Sections = sections
+	out.ID, out.Sections = stored.ID, sections
+	out.Collectors = collectorsOf(out.Collectors, sections)
 	return out, s.hideReportRows(ctx, c, out)
 }
 

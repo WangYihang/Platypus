@@ -29660,6 +29660,12 @@
                 "autostart": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry"
                 },
+                "collectors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCollector"
+                    }
+                },
                 "commands": {
                     "description": "Commands: commands are in it, as far as GeneratedBy may see them.",
                     "type": "boolean"
@@ -29687,6 +29693,10 @@
                 },
                 "host": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost"
+                },
+                "id": {
+                    "description": "ID is that of the stored report.",
+                    "type": "string"
                 },
                 "listeners": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -29719,6 +29729,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
                     }
+                },
+                "server_version": {
+                    "description": "ServerVersion made it, Collectors are the plugins that its data is\nfrom; absent in reports of older servers.",
+                    "type": "string"
                 },
                 "services": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -32119,6 +32133,28 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AgentSupervisor"
                         }
                     ]
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ReportCollector": {
+            "type": "object",
+            "required": [
+                "plugin_id",
+                "sections",
+                "version"
+            ],
+            "properties": {
+                "plugin_id": {
+                    "type": "string"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
                 }
             }
         },

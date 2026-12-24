@@ -3071,6 +3071,7 @@ export interface HostPlacesResult {
 export interface HostReport {
     alerts?: ReportListAlertView;
     autostart?: ReportListReportEntry;
+    collectors?: ReportCollector[];
     /** Commands: commands are in it, as far as GeneratedBy may see them. */
     commands: boolean;
     config?: ReportListReportLeak;
@@ -3081,6 +3082,8 @@ export interface HostReport {
     generated_by: string;
     history?: ReportHistory;
     host: ReportHost;
+    /** ID is that of the stored report. */
+    id?: string;
     listeners?: ReportItems;
     logins?: AuthEventsSummary;
     masked_values: number;
@@ -3090,6 +3093,11 @@ export interface HostReport {
     redaction: Redaction;
     schema_version: number;
     sections: ReportSection[];
+    /**
+     * ServerVersion made it, Collectors are the plugins that its data is
+     * from; absent in reports of older servers.
+     */
+    server_version?: string;
     services?: ReportItems;
     ssh?: ReportSSH;
     /** Values: values of environment variables are in it. */
@@ -5158,6 +5166,12 @@ export interface RemovedHost {
 export interface ReplaceHostRequest {
     reason?: string;
     replace_host_id: string;
+}
+
+export interface ReportCollector {
+    plugin_id: string;
+    sections: string[];
+    version: string;
 }
 
 export interface ReportCommand {

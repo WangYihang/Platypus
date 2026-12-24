@@ -12,27 +12,44 @@ type glyph struct {
 	style style
 	face  *face
 	w     float64
+	// link and pageOf are those of its span.
+	link, pageOf string
 }
+
+// pageRoom is what a page number takes until it is known.
+const pageRoom = "0000"
 
 // glyphs sets a line in size. Characters that no font has are written out,
 // such as \u1f680, since a box or nothing would hide them.
 func (p *paper) glyphs(l line, size float64) []glyph {
 	var out []glyph
 	for _, s := range l {
-		first := p.sans
-		if strings.HasPrefix(string(s.Style), string(code)) {
-			first = p.mono
+		if s.PageOf != "" {
+			s.Text = pageRoom
 		}
+		first := p.faceOf(s.Style)
 		missing := func(r rune) bool { return !p.sans.has(r) && !first.has(r) }
 		for _, r := range escape(showInvisible(strings.ReplaceAll(s.Text, "\t", "    ")), func(r rune) bool { return r != '\n' && missing(r) }) {
 			f := first
 			if !f.has(r) {
 				f = p.sans
 			}
-			out = append(out, glyph{r, s.Style, f, f.width(r) * size})
+			out = append(out, glyph{r: r, style: s.Style, face: f, w: f.width(r) * size, link: s.Link, pageOf: s.PageOf})
 		}
 	}
 	return out
+}
+
+// faceOf: headings and words that stand out are in the sans-serif face, as
+// Chinese papers have them.
+func (p *paper) faceOf(s style) *face {
+	switch {
+	case strings.HasPrefix(string(s), string(code)):
+		return p.mono
+	case isBold(s):
+		return p.sans
+	}
+	return p.serif
 }
 
 // wrap breaks text into lines of width. Line breaks of the text count only if

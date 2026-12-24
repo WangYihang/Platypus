@@ -12,6 +12,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/sentence"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // Host reports: what the server has stored about one host, in one
@@ -176,11 +177,35 @@ func (s *Service) makeHostReport(ctx context.Context, c *Call, req *CreateHostRe
 		sec.Secrets = b.hasSecrets(kind)
 		included = append(included, kind.name)
 	}
+	if b.out.Collectors, err = s.reportCollectors(ctx, c.Host, included); err != nil {
+		return nil, nil, err
+	}
 	b.out.Redaction, b.out.MaskedValues = b.red.Level(), b.masked+b.red.Masked()
 	if b.values != nil {
 		b.out.MaskedValues += b.values.Masked()
 	}
 	return b.out, included, nil
+}
+
+// reportCollectors are the installed plugins that collect the sections.
+func (s *Service) reportCollectors(ctx context.Context, h *storage.Host, sections []string) ([]ReportCollector, error) {
+	installed, err := s.db.HostPlugins().ReportedByHost(ctx, h.ID)
+	if err != nil {
+		return nil, &Error{Kind: apierror.CodeInternal, Msg: "load installed plugins", Err: err}
+	}
+	var out []ReportCollector
+	for _, p := range installed {
+		c := ReportCollector{PluginID: p.PluginID, Version: p.Version}
+		for _, kind := range reportSections {
+			if slices.Contains(sections, kind.name) && inventory.ReportPlugin(kind.name, kind.kind, h.OS) == p.PluginID {
+				c.Sections = append(c.Sections, kind.name)
+			}
+		}
+		if len(c.Sections) > 0 {
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 // hasSecrets reports whether the section has what its author saw only
@@ -251,7 +276,7 @@ func (s *Service) reportHead(ctx context.Context, c *Call, req *CreateHostReport
 	}
 	names := map[string]string{}
 	out := &HostReport{
-		SchemaVersion: hostReportFormat, GeneratedAtUnix: now.Unix(),
+		SchemaVersion: hostReportFormat, GeneratedAtUnix: now.Unix(), ServerVersion: version.Version,
 		GeneratedBy: s.username(ctx, c.Caller.UserID, names), Commands: req.Commands, Values: req.Values,
 		Host: ReportHost{
 			ID: h.ID, Hostname: h.Hostname, ProjectID: h.ProjectID, Project: project.Name,

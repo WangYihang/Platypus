@@ -63,7 +63,7 @@ func about[T any](w writer, l operations.ReportList[T]) []block {
 	var out []block
 	if l.Cut() {
 		out = append(out, para(line{
-			{w.t("%s of %s shown", number(len(l.Items)), number(l.Total)), strong}, {Text: w.t(", %s.", w.t(l.Order))},
+			{Text: w.t("%s of %s shown", number(len(l.Items)), number(l.Total)), Style: strong}, {Text: w.t(", %s.", w.t(l.Order))},
 		}))
 	}
 	if len(l.Items) == 0 {
@@ -97,7 +97,7 @@ func (w writer) severity(s string) span {
 	case "critical", "high", "medium", "low":
 		st = style("sev " + s)
 	}
-	return span{w.word("severity", s), st}
+	return span{Text: w.word("severity", s), Style: st}
 }
 
 func (w writer) findings(f *operations.ReportFindings) []block {
@@ -107,7 +107,7 @@ func (w writer) findings(f *operations.ReportFindings) []block {
 	for i := range f.Items {
 		it := &f.Items[i]
 		t := w.findingText(it)
-		b := []block{{Kind: heading, Line: line{w.severity(it.Severity), {Text: " " + t.title + " "}, {it.CheckID, softCode}}}}
+		b := []block{{Kind: heading, Line: line{w.severity(it.Severity), {Text: " " + t.title + " "}, {Text: it.CheckID, Style: softCode}}}}
 		if t.description != "" {
 			b = append(b, para(text(t.description)))
 		}
@@ -115,11 +115,18 @@ func (w writer) findings(f *operations.ReportFindings) []block {
 			b = append(b, block{Kind: preformatted, Line: styled(it.Evidence, code)})
 		}
 		if t.remediation != "" {
-			b = append(b, para(line{{w.t("Fix: "), strong}, {Text: t.remediation}}))
+			b = append(b, para(line{{Text: w.t("Fix: "), Style: strong}, {Text: t.remediation}}))
 		}
 		out = append(out, block{Kind: finding, Blocks: b})
 	}
 	return out
+}
+
+func (w writer) alertTitle(a *operations.AlertView) string {
+	if a.Texts == nil {
+		return a.Title
+	}
+	return w.sentences(a.Title, a.Texts.Title)
 }
 
 func (w writer) alerts(l *operations.ReportList[operations.AlertView]) []block {
@@ -130,7 +137,7 @@ func (w writer) alerts(l *operations.ReportList[operations.AlertView]) []block {
 		if texts == nil {
 			texts = &storage.AlertTexts{}
 		}
-		what := txt(w.sentences(a.Title, texts.Title))
+		what := txt(w.alertTitle(&a))
 		what.add(w.sentences(a.Detail, texts.Detail), soft)
 		state := w.word("alert_state", a.State)
 		if a.AcknowledgedByName != "" {
@@ -140,27 +147,37 @@ func (w writer) alerts(l *operations.ReportList[operations.AlertView]) []block {
 	})
 }
 
-// config has places with the same problem and fix once: a secret in the
-// environment is in each process that got it.
-func (w writer) config(l *operations.ReportList[operations.ReportLeak]) []block {
-	type problem struct{ risk, category, title, remediation string }
-	var problems []problem
-	places := map[problem][]line{}
-	for i := range l.Items {
-		k := &l.Items[i]
+// problem is one of the configuration files with all places that have it: a
+// secret in the environment is in each process that got it.
+type problem struct {
+	risk, category, title, remediation string
+	places                             []line
+}
+
+func (w writer) problems(leaks []operations.ReportLeak) []*problem {
+	var out []*problem
+	for i := range leaks {
+		k := &leaks[i]
 		t := w.leakText(k)
-		p := problem{k.Risk, k.Category, t.title, t.remediation}
-		if places[p] == nil {
-			problems = append(problems, p)
+		at := slices.IndexFunc(out, func(p *problem) bool {
+			return p.risk == k.Risk && p.category == k.Category && p.title == t.title && p.remediation == t.remediation
+		})
+		if at < 0 {
+			at = len(out)
+			out = append(out, &problem{risk: k.Risk, category: k.Category, title: t.title, remediation: t.remediation})
 		}
-		places[p] = append(places[p], styled(k.Location, code))
+		out[at].places = append(out[at].places, styled(k.Location, code))
 	}
+	return out
+}
+
+func (w writer) config(l *operations.ReportList[operations.ReportLeak]) []block {
 	out := append([]block{softPara(w.t("Where they are. The secrets themselves are not in this report."))}, about(w, *l)...)
-	for _, p := range problems {
+	for _, p := range w.problems(l.Items) {
 		out = append(out, block{Kind: finding, Blocks: []block{
-			{Kind: heading, Line: line{w.severity(p.risk), {Text: " " + p.title + " "}, {p.category, softCode}}},
-			para(line{{w.t("Fix: "), strong}, {Text: p.remediation}}),
-			{Kind: list, Items: places[p]},
+			{Kind: heading, Line: line{w.severity(p.risk), {Text: " " + p.title + " "}, {Text: p.category, Style: softCode}}},
+			para(line{{Text: w.t("Fix: "), Style: strong}, {Text: p.remediation}}),
+			{Kind: list, Items: p.places},
 		}})
 	}
 	return out
@@ -294,12 +311,12 @@ func (w writer) autostart(l *operations.ReportList[operations.ReportEntry]) []bl
 	return listed(w, *l, tabled(cols...), func(e operations.ReportEntry) []cell {
 		name := line{{Text: e.Name}}
 		if !e.Enabled {
-			name = append(name, span{" " + w.t("(off)"), soft})
+			name = append(name, span{Text: " " + w.t("(off)"), Style: soft})
 		}
-		name = append(name, span{" " + withLine(e.Path, e.Line), softCode})
+		name = append(name, span{Text: " " + withLine(e.Path, e.Line), Style: softCode})
 		row := []cell{
 			txt(w.word("autostart_kind", e.Kind)), one(name...), txt(e.User),
-			one(span{Text: w.word("autostart_trigger", e.Trigger) + " "}, span{e.Schedule, code}),
+			one(span{Text: w.word("autostart_trigger", e.Trigger) + " "}, span{Text: e.Schedule, Style: code}),
 		}
 		if w.r.Commands {
 			commands := cell{}
@@ -366,7 +383,7 @@ func (w writer) environment(l *operations.ReportList[operations.ReportEnvVar]) [
 		if v.Files > 0 {
 			uses += w.count(v.Files, "%s file", "%s files")
 		}
-		return []cell{one(span{v.Name, code}, span{" " + uses, soft})}
+		return []cell{one(span{Text: v.Name, Style: code}, span{Text: " " + uses, Style: soft})}
 	})...)
 }
 
@@ -402,6 +419,6 @@ func (w writer) items(l *operations.ReportItems) []block {
 		out = append(out, softPara(w.t("From %s.", l.Source)))
 	}
 	return append(out, listed(w, l.ReportList, block{Kind: list}, func(f operations.HostFact) []cell {
-		return []cell{one(span{Text: f.Name}, span{" " + f.Value, soft})}
+		return []cell{one(span{Text: f.Name}, span{Text: " " + f.Value, Style: soft})}
 	})...)
 }

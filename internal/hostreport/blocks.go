@@ -22,6 +22,9 @@ type (
 	span struct {
 		Text  string
 		Style style
+		// Link is the ID of a place in the PDF that it leads to. PageOf
+		// is one whose page number is the text.
+		Link, PageOf string
 	}
 	line []span
 )
@@ -53,6 +56,9 @@ type block struct {
 	Columns []column
 	Rows    [][]cell
 	Blocks  []block
+	// Only the PDF has these. ID and Number are for a finding: refer to it
+	// by them. Caption is that of a table.
+	ID, Number, Caption string
 }
 
 type column struct {
@@ -63,11 +69,10 @@ type column struct {
 	Share float64
 }
 
-// cell has lines. Link is the section it leads to, PageOf the one whose page
-// it has on paper.
+// cell has lines. Link is the section it leads to.
 type cell struct {
-	Lines        []line
-	Link, PageOf string
+	Lines []line
+	Link  string
 }
 
 type section struct {
@@ -105,7 +110,7 @@ func one(spans ...span) cell { return cell{Lines: []line{spans}} }
 
 func txt(s string) cell { return one(span{Text: s}) }
 
-func mono(s string) cell { return one(span{s, code}) }
+func mono(s string) cell { return one(span{Text: s, Style: code}) }
 
 // lines is a cell with a line for each text.
 func lines(st style, texts ...string) cell {

@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"fmt"
 	"io"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -69,7 +70,7 @@ func TestPDFOfALargeReport(t *testing.T) {
 	names := regexp.MustCompile(`(?m)^APP_SETTING_\d+$`)
 	withRows, rows := 0, 0
 	for i, page := range pages {
-		if !strings.Contains(page, fmt.Sprintf("\n%d / %d\n", i+1, len(pages))) {
+		if i > 0 && !strings.Contains(page, fmt.Sprintf("\n%d / %d\n", i+1, len(pages))) {
 			t.Errorf("page %d has no number", i+1)
 		}
 		if n := len(names.FindAllString(page, -1)); n > 0 {
@@ -81,20 +82,6 @@ func TestPDFOfALargeReport(t *testing.T) {
 	}
 	if withRows < 10 || rows != 500 {
 		t.Errorf("%d variables on %d pages", rows, withRows)
-	}
-	// The contents say on which page a section starts.
-	m := regexp.MustCompile(`(?s)\n软件包\n(.*)`).FindStringSubmatch(pages[0])
-	if m == nil {
-		t.Fatalf("no packages in the contents: %s", pages[0])
-	}
-	start := 0
-	for i, page := range pages[1:] {
-		if strings.Contains(page, "\n软件包\n") {
-			start = i + 2
-		}
-	}
-	if start == 0 || !strings.Contains(pages[0], fmt.Sprintf("\n%d\n", start)) {
-		t.Errorf("packages start on page %d, which the contents do not say: %s", start, pages[0])
 	}
 	all := strings.Join(pages, "")
 	for _, want := range []string{"王小明", "每日报表", "バックアップ", `\u1f680`, "root 可以用密码登录"} {
@@ -136,16 +123,66 @@ func TestUsualReportIsShort(t *testing.T) {
 	r.Packages = &operations.ReportItems{ReportList: reported("", 0, packages...)}
 
 	pages := pagesOf(t, pdf(t, r, English))
-	appendix := slices.IndexFunc(pages, func(p string) bool { return strings.HasPrefix(p, "Appendix: lists\n") })
-	if appendix < 0 || appendix > 2 || len(pages) > 10 {
+	appendix := slices.IndexFunc(pages, func(p string) bool { return strings.HasPrefix(p, "Appendix A  Section packages\n") })
+	if appendix < 0 || appendix > 7 || len(pages) > 14 {
 		t.Fatalf("%d pages, the appendix after %d", len(pages), appendix)
 	}
 	first, rest := strings.Join(pages[:appendix], ""), strings.Join(pages[appendix:], "")
 	if strings.Count(first, "Rotate it.") != 1 || strings.Count(first, "env=API_TOKEN") != 60 {
 		t.Error("the secret is not one problem with 60 places")
 	}
-	if !strings.Contains(first, "\nSection listeners\n") || strings.Contains(first, "libexample") || strings.Count(rest, "libexample") != 800 {
+	if !strings.Contains(first, "\n3.2  Section listeners\n") || strings.Contains(first, "libexample") || strings.Count(rest, "libexample") != 800 {
 		t.Error("a list is in the wrong part")
+	}
+}
+
+// Each reference has the page on which its target is, and leads somewhere.
+func TestReferences(t *testing.T) {
+	r := large()
+	r.Findings.Items[0].CheckID = "package_audit.security_updates_pending"
+	r.Sections[1].Incomplete = true
+	r.Sections = append(r.Sections, operations.ReportSection{Section: "ssh", Title: "SSH", State: operations.ReportIncluded})
+	r.SSH = &operations.ReportSSH{}
+	file := pdf(t, r, Chinese)
+	pages := pagesOf(t, file)
+	reference := regexp.MustCompile(`(?:第 ([0-9.]+) 节|(附录 [A-Z]))，第 (\d+) 页`)
+	seen := map[string]bool{}
+	for i, page := range pages {
+		for _, m := range reference.FindAllStringSubmatch(strings.ReplaceAll(page, "\n", ""), -1) {
+			target := m[1] + m[2]
+			seen[target] = true
+			// After the cover and the contents, its heading is the first text with its number.
+			at := 3 + slices.IndexFunc(pages[2:], func(p string) bool { return strings.Contains("\n"+p, "\n"+target+"  ") })
+			if m[3] != fmt.Sprint(at) {
+				t.Errorf("page %d: %s, but it is on page %d", i+1, m[0], at)
+			}
+		}
+	}
+	for _, want := range []string{"2.1.1", "3.2", "4.1", "附录 E"} {
+		if !seen[want] {
+			t.Errorf("nothing refers to %s", want)
+		}
+	}
+	// A link without a target would lead to page 0, which has the object 1.
+	if !bytes.Contains(file, []byte("/Dest [")) || bytes.Contains(file, []byte("/Dest [1 0 R")) {
+		t.Error("a link leads nowhere")
+	}
+	// The contents have the page of each chapter.
+	for _, m := range regexp.MustCompile(`(?m)^((?:附录 [A-Z]|\d)  .+)$`).FindAllString(pages[1], -1) {
+		at := 3 + slices.IndexFunc(pages[2:], func(p string) bool { return strings.Contains("\n"+p, "\n"+m+"\n") })
+		if at < 3 || !strings.Contains(pages[1], fmt.Sprintf("\n%d\n", at)) {
+			t.Errorf("%s is on page %d, which the contents do not say", m, at)
+		}
+	}
+}
+
+func TestWebsiteOfTheQRCode(t *testing.T) {
+	config, err := os.ReadFile("../../website/site.config.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(config), `"`+website+`"`) {
+		t.Errorf("website/site.config.ts does not have %s", website)
 	}
 }
 
@@ -188,14 +225,14 @@ func TestPDFIsTheSameEachTime(t *testing.T) {
 }
 
 func TestWrap(t *testing.T) {
-	p, err := newPaper(&document{Language: Chinese})
+	p, err := newPaper(&book{Language: Chinese})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ text, want string }{
-		{"one two three", "one two |three"},
+		{"one two three", "one two|three"},
 		{"/usr/share/doc", "/usr/|share/|doc"},
-		{"WWWWWWWWW", "WWWW|WWWW|W"},
+		{"WWWWWWWWW", "WWW|WWW|WWW"},
 		{"商城前端，服务器", "商城前|端，服务|器"}, // no line starts with the comma
 	} {
 		var got []string

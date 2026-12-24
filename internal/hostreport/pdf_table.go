@@ -1,0 +1,199 @@
+package hostreport
+
+import "math"
+
+const cellGap = 8.0
+
+// columns has short texts in columns, read from left to right.
+func (p *paper) columns(b *block) {
+	n := 4
+	if b.Caption == "" { // the places of a problem
+		n = 3
+		defer func(size float64) { p.size = size }(p.size)
+		p.size = 7.5
+	}
+	n = max(1, min(n, len(b.Items)))
+	rows := make([][]cell, 0, len(b.Items)/n+1)
+	for i := 0; i < len(b.Items); i += n {
+		row := make([]cell, n)
+		for j := range min(n, len(b.Items)-i) {
+			row[j] = cell{Lines: []line{b.Items[i+j]}}
+		}
+		rows = append(rows, row)
+	}
+	p.table(b.Caption, make([]column, n), rows)
+}
+
+// facts are two names with their values in a row.
+func (p *paper) facts(b *block) {
+	rows := make([][]cell, 0, len(b.Rows)/2+1)
+	for i := 0; i < len(b.Rows); i += 2 {
+		row := make([]cell, 4)
+		for j, pair := range b.Rows[i:min(i+2, len(b.Rows))] {
+			row[2*j], row[2*j+1] = cell{Lines: []line{styled(pair[0].Lines[0][0].Text, soft)}}, pair[1]
+		}
+		rows = append(rows, row)
+	}
+	p.table(b.Caption, []column{{Share: 1}, {Share: 2.2}, {Share: 1}, {Share: 2.2}}, rows)
+}
+
+// grid is a table being drawn, with lines as in papers: above, below its head
+// and at the end. One without a caption, inside a finding, has none.
+type grid struct {
+	*paper
+	cols   []column
+	widths []float64
+	head   []wrapped
+	ruled  bool
+}
+
+// table repeats its head on each page. A row that does not fit goes to the
+// next one, a tall one is split.
+func (p *paper) table(caption string, cols []column, rows [][]cell) {
+	g := &grid{paper: p, cols: cols, widths: make([]float64, len(cols)), ruled: caption != ""}
+	sum, names := 0.0, make([]cell, len(cols))
+	hasHead := false
+	for i, c := range cols {
+		g.widths[i] = c.Share
+		if c.Share == 0 {
+			g.widths[i] = 1
+		}
+		sum += g.widths[i]
+		names[i] = cell{Lines: []line{styled(c.Name, strong)}}
+		hasHead = hasHead || c.Name != ""
+	}
+	for i := range g.widths {
+		g.widths[i] *= textWidth / sum
+	}
+	if hasHead {
+		g.head = g.wrapRow(names)
+	}
+	p.need(8 * p.size * leading)
+	if g.ruled {
+		p.caption(caption)
+	}
+	g.top()
+	for _, r := range rows {
+		cells := g.wrapRow(r)
+		if tall := g.height(cells); p.y+tall > pageEnd && tall < (pageEnd-marginTop)/3 {
+			g.next()
+		}
+		g.row(cells)
+	}
+	g.rule(.8)
+	p.gap(9)
+}
+
+func (p *paper) caption(s string) {
+	p.gap(5)
+	p.tables++
+	const size = 8.5
+	for _, gs := range p.wrap(line{{Text: p.language.t("Table %d", p.tables) + "  ", Style: strong}, {Text: s}}, size, textWidth, false) {
+		p.set(marginX+(textWidth-widthOf(gs))/2, p.y, gs, size)
+		p.gap(size * leading)
+	}
+	p.gap(2)
+}
+
+func (g *grid) rule(h float64) {
+	if g.ruled {
+		g.fill(marginX, g.y, textWidth, h, ink)
+	}
+}
+
+func (g *grid) top() {
+	g.rule(.8)
+	if g.head != nil {
+		g.gap(1)
+		g.row(g.head)
+		g.rule(.4)
+	}
+	g.gap(1)
+}
+
+func (g *grid) next() {
+	g.rule(.4)
+	g.newPage()
+	g.top()
+}
+
+type wrapped [][]glyph
+
+func (g *grid) wrapRow(r []cell) []wrapped {
+	out := make([]wrapped, len(r))
+	for i, c := range r {
+		for _, l := range c.Lines {
+			if c.Link != "" {
+				l = leadsTo(l, c.Link)
+			}
+			out[i] = append(out[i], g.wrap(l, g.size, g.widths[i]-cellGap, false)...)
+		}
+	}
+	return out
+}
+
+// pad is above and below a row.
+func (g *grid) pad() float64 {
+	if g.head == nil {
+		return .4
+	}
+	return 1.3
+}
+
+func (g *grid) height(r []wrapped) float64 {
+	n := 1
+	for _, c := range r {
+		n = max(n, len(c))
+	}
+	return float64(n)*g.size*leading + 2*g.pad()
+}
+
+func (g *grid) row(cells []wrapped) {
+	h := g.size * leading
+	g.gap(g.pad())
+	for at := 0; ; {
+		n := max(1, int(math.Floor((pageEnd-g.y-g.pad())/h)))
+		x, more, drawn := marginX, false, 1
+		for i, c := range cells {
+			part := c[min(at, len(c)):min(at+n, len(c))]
+			g.cell(part, x, g.widths[i]-cellGap, g.cols[i].Number)
+			drawn, more = max(drawn, len(part)), more || len(c) > at+n
+			x += g.widths[i]
+		}
+		g.gap(float64(drawn) * h)
+		if at += n; !more {
+			break
+		}
+		g.next()
+		g.gap(g.pad())
+	}
+	g.gap(g.pad())
+}
+
+// cell draws lines, at the right if it has a number.
+func (g *grid) cell(lines [][]glyph, x, width float64, number bool) {
+	for i, gs := range lines {
+		left := x
+		if number {
+			left += width - widthOf(gs)
+		}
+		g.set(left, g.y+float64(i)*g.size*leading, gs, g.size)
+	}
+}
+
+func leadsTo(l line, id string) line {
+	out := make(line, len(l))
+	for i, s := range l {
+		out[i] = s
+		out[i].Link = id
+	}
+	return out
+}
+
+func widthOf(gs []glyph) float64 {
+	w := 0.0
+	for _, g := range gs {
+		w += g.w
+	}
+	return w
+}

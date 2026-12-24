@@ -207,3 +207,18 @@ func readPaged[T any](ctx context.Context, call listCall, method string, add fun
 	}
 	return total, nil
 }
+
+// ReportPlugin is the plugin that collects a section of a host report. kind
+// is that of an inventory kind or a host list; scans have none.
+func ReportPlugin(section, kind, os string) string {
+	switch section {
+	case "findings":
+		return pluginForOS(map[string]string{"": "com.platypus.sys-security", "windows": "com.platypus.sys-security-windows"}, os)
+	case "config":
+		return "com.platypus.sys-config-audit"
+	}
+	if spec, ok := hostListSpecs[kind]; ok {
+		return pluginForOS(spec.plugins, os)
+	}
+	return PluginFor(kind, os)
+}
