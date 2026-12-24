@@ -263,7 +263,11 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 		return nil, errInvalidCredentials()
 	}
 	c.setTarget("user", u.ID, u.Username)
-	factor, mustSetUp, err := s.loginFactor(ctx, c, u, req.Code)
+	before, err := s.secondFactorOf(ctx, u.ID)
+	if err != nil {
+		return nil, err
+	}
+	factor, mustSetUp, err := s.loginFactor(ctx, c, u, before, req.Code)
 	if err != nil {
 		return nil, err // ends the attempt as LoginUnchecked: the password was right, the user is not in
 	}
@@ -279,17 +283,33 @@ func (s *Service) login(ctx context.Context, c *Call, req *LoginRequest) (*NewSe
 	if err != nil {
 		return nil, err
 	}
+	if err := s.sameFactor(ctx, c, u.ID, before, out.Session.TokenID); err != nil {
+		return nil, err
+	}
 	out.Factor, out.MustSetUp = factor, mustSetUp
 	return out, nil
 }
 
-// loginFactor asks for the second factor of a user whose password was right.
-// It returns nil for a user without one, and whether they must set one up.
-func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, code string) (*usedFactor, bool, error) {
-	f, err := s.secondFactorOf(ctx, u.ID)
-	if err != nil {
-		return nil, false, err
+// sameFactor ends a new session if the second factor changed since before: a
+// change ends the sessions it sees, and may have missed this one.
+func (s *Service) sameFactor(ctx context.Context, c *Call, userID string, before *storage.SecondFactor, sessionID string) error {
+	now, err := s.secondFactorOf(ctx, userID)
+	if err == nil && (now == nil) == (before == nil) && (now == nil || now.CreatedAt.Equal(before.CreatedAt)) {
+		return nil
 	}
+	if rerr := s.db.AuthTokens().Revoke(ctx, sessionID, userID, "second factor changed", time.Now().UTC()); rerr != nil {
+		return &Error{Kind: apierror.CodeInternal, Msg: "revoke session", Err: rerr}
+	}
+	if err != nil {
+		return err
+	}
+	loginFailed(c, "factor_changed", "the second factor changed during the sign-in")
+	return refuseCode(apierror.CodeSecondFactorRequired, CodeMissing, "the second factor has just changed: sign in again", now)
+}
+
+// loginFactor asks for the second factor f, if any, of a user whose password was right.
+// It returns nil for a user without one, and whether they must set one up.
+func (s *Service) loginFactor(ctx context.Context, c *Call, u *user.User, f *storage.SecondFactor, code string) (*usedFactor, bool, error) {
 	if f == nil {
 		must, err := s.mustHaveSecondFactor(ctx, u)
 		return nil, must, err
