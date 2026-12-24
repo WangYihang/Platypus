@@ -109,8 +109,10 @@ test("runs in a frame without storage", async ({ page, demo: _ }) => {
 const PAGES = [
     "overview", "hosts", "hosts/map", "hosts/topology", "alerts/list", "alerts/rules", "alerts/channels", "hosts/host-ci-01/info", "hosts/host-db-02/hardware",
     ...["", "/problems", "/backups", "/compare?host=host-web-01&host=host-web-02", "/file-changes", "/machines"].map((v) => `inventory${v}`),
-    ...["sessions", "events", "recordings", "tasks", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections",
-    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours"].map((v) => `hosts/host-web-01/${v}`),
+    ...["sessions", "events", "recordings", "tasks", "transfers"].map((v) => `activity/${v}`), "security", "security/inspections", "hosts/archived",
+    ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding"].map((v) => `settings/${v}`),
+    ...["account/tokens", "account/ai-agents", "account/ai-agents/connect", "marketplace", ...["users", "access-control", "settings", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
+    ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding"].map((v) => `hosts/host-web-01/${v}`),
 ];
 for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
@@ -122,19 +124,35 @@ for (const at of PAGES) {
     });
 }
 
-test.describe("what is not in the demo", () => {
-    for (const at of ["settings/members", "hosts/enrollment/install"]) {
-        test(at, async ({ page, demo }) => {
-            await demo.open(at, "zh");
-            await expect(page.getByText("演示不包含此功能。")).toBeVisible();
-        });
-    }
+test("runs one command on the hosts that are chosen", async ({ page, demo }) => {
+    await demo.open("hosts");
+    for (const host of ["web-01", "web-02", "ci-01"]) await page.getByRole("row", { name: new RegExp(host) }).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Run command…", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox").first().fill("curl -s http://127.0.0.1:3000/version");
+    await dialog.getByRole("textbox", { name: "Type 3 to confirm" }).fill("3");
+    await dialog.getByRole("button", { name: "Run on 3 hosts" }).click();
+    await expect(page.getByRole("row", { name: /web-01/ })).toContainText("2.14.0");
+    await expect(page.getByRole("row", { name: /web-02/ })).toContainText("2.13.2");
+    await expect(page.getByRole("row", { name: /ci-01/ })).toContainText("Offline");
 });
 
-test("says that reports are not in the demo", async ({ page, demo }) => {
+test("makes a report on a host, and shows it", async ({ page, demo }) => {
     await demo.open(`${FULL}/info`);
     await page.getByRole("button", { name: "Report", exact: true }).click();
-    await expect(page.getByRole("dialog")).toContainText("This is not part of the demo.");
+    await page.getByRole("dialog").getByRole("button", { name: "Create report" }).click();
+    const report = page.locator("#main").frameLocator("iframe");
+    await expect(report.getByRole("heading", { name: "files-01" })).toBeVisible();
+    await expect(report.getByRole("heading", { name: "Autostart" })).toBeVisible();
+});
+
+test("says so when something is not part of the demo", async ({ page, demo }) => {
+    await demo.open("settings/members", "zh");
+    await page.getByRole("row", { name: /ben/ }).getByRole("button").last().click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect(page.getByText("演示不包含此功能。").first()).toBeVisible();
+    // It is noted, which is right here.
+    await page.evaluate(() => Object.assign(window, { unanswered: [] }));
 });
 
 test("fits a phone", async ({ page, demo }) => {

@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type * as api from "@/lib/api/schema.gen";
 
 import { Shell } from "../shell/shell";
+import type { Host } from "../world/host";
 import { pending } from "../world/packages";
 import { fleet, hostByID } from "../world/world";
 import { page } from "./pages";
@@ -52,6 +53,49 @@ describe("the pages agree with the host", () => {
         await get("/agents/agent-web-01/fs/mkdir?path=/srv/new", { method: "POST" });
         const { items } = await get<api.ListActivitiesResponse>("/activities?category=file&limit=1");
         expect(items[0]).toMatchObject({ action: "file.mkdir", actor_name: "ada", target_label: "web-01", meta: { path: "/srv/new" } });
+    });
+});
+
+describe("one command on many hosts", () => {
+    const finished = (id: string) => vi.waitFor(async () => {
+        const task = await get<api.BulkTaskView>(`/bulk_tasks/${id}`);
+        expect(task.state).toBe("finished");
+        return task;
+    }, { timeout: 5000 });
+    const run = (hosts: Host[], command: string) => get<api.BulkTaskView>("/agents/bulk/exec", { method: "POST", body: JSON.stringify({ agent_ids: hosts.map((h) => h.agentID), command, shell: true }) });
+
+    it("runs in the shell of each, and says which have no such command or do not answer", async () => {
+        const { id } = await run(fleet, "docker ps -q");
+        expect(await finished(id)).toMatchObject({ hosts: 13, counts: { succeeded: 3, failed: 9, offline: 1 }, codes: { "failed:exit_nonzero": 9 } });
+        const { hosts } = await get<api.BulkTaskHostsResponse>(`/bulk_tasks/${id}/hosts?state=succeeded`);
+        expect(hosts.map((h) => h.hostname)).toEqual(["web-01", "web-02", "api-01"]);
+    });
+
+    it("finds the host that has the old version", async () => {
+        const { id } = await run(fleet.filter((h) => h.facts.role === "web"), "curl -s http://127.0.0.1:3000/version");
+        await finished(id);
+        const { hosts } = await get<api.BulkTaskHostsResponse>(`/bulk_tasks/${id}/hosts`);
+        expect(hosts.map((h) => h.output)).toEqual(['{"version":"2.14.0"}', '{"version":"2.13.2"}']);
+    });
+});
+
+describe("a report", () => {
+    const make = (options: object) => get<api.HostReportRow>("/hosts/host-api-01/reports", { method: "POST", body: JSON.stringify({ commands: false, values: false, ...options }) });
+    const read = async (id: string, format: string) => (await fetch(`${SERVER}${PROJECT}/hosts/host-api-01/reports/${id}?format=${format}`)).text();
+
+    it("has only the chosen sections, and commands only when asked for", async () => {
+        const without = await make({ sections: ["processes", "history"] });
+        expect(without.sections).toEqual(["history", "processes"]);
+        expect(await read(without.id, "json")).not.toContain("containerd.sock");
+        expect(await read((await make({ commands: true })).id, "json")).toContain("containerd.sock");
+    });
+
+    it("is a page on which text from the host is text", async () => {
+        hostByID("host-api-01")!.note = "<img src=x onerror=alert(1)>";
+        const page = await read((await make({ commands: true, values: true })).id, "html");
+        expect(page).toContain("[redacted]");
+        expect(page).toContain("&lt;img src=x onerror=alert(1)&gt;");
+        expect(page).not.toMatch(/<img|<script|undefined|\[object/);
     });
 });
 

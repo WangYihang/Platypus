@@ -8,9 +8,6 @@ const at = (file: string) => path.resolve(import.meta.dirname, file);
 /** Modules of the product that the demo has one of its own for, except for the demo's own code. */
 const REPLACED: Record<string, string> = {
     [at("src/platform/router.ts")]: at("demo/ui/router.tsx"),
-    [at("src/pages/host/plugins/registry.tsx")]: at("demo/ui/hostViews.tsx"),
-    [at("src/pages/host/ReportDialog.tsx")]: at("demo/ui/ReportNotInDemo.tsx"),
-    [at("src/layout/GatedOutlet.tsx")]: at("demo/ui/AnyOutlet.tsx"),
 };
 
 const replace: Plugin = {

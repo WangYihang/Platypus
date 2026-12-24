@@ -6,10 +6,10 @@ import { type Command, type Commands, type Context, Failure, columns, each, huma
 
 const KB = 1024;
 
-/** The part of the CPU a process used just now, and altogether as minutes:seconds. */
-function cpuOf(c: Context, p: Process): { percent: string; time: string } {
+/** The CPU time of a process so far, as minutes:seconds. */
+function cpuTime(p: Process): string {
     const seconds = Math.floor(((now() - p.started) * p.cpu) / 100);
-    return { percent: (p.cpu * c.host.activity()).toFixed(1), time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` };
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 const memory = (c: Context, p: Process) => ((p.memory / c.host.facts.memory) * 100).toFixed(1);
@@ -29,14 +29,12 @@ const ps: Command = {
         const shell = Number(c.env.get("$"));
         const all = processes(c);
         if (asked.includes("u")) {
-            const rows = all.map((p) => {
-                const { percent, time } = cpuOf(c, p);
-                return [p.user, String(p.pid), percent, memory(c, p), String(Math.round((p.memory * 2.6) / KB)), String(Math.round(p.memory / KB)), "?", p.cpu * c.host.activity() > 50 ? "Rl" : "Ss", started(p.started), time, p.command];
-            });
+            // As ps has it, %CPU is the average since the start; top has the one of now.
+            const rows = all.map((p) => [p.user, String(p.pid), p.cpu.toFixed(1), memory(c, p), String(Math.round((p.memory * 2.6) / KB)), String(Math.round(p.memory / KB)), "?", p.cpu * c.host.activity() > 50 ? "Rl" : "Ss", started(p.started), cpuTime(p), p.command]);
             return c.out(columns([["USER", "PID", "%CPU", "%MEM", "VSZ", "RSS", "TTY", "STAT", "START", "TIME", "COMMAND"], ...rows], [1, 2, 3, 4, 5, 9]));
         }
         if (/[eA]/.test(asked)) {
-            const rows = all.map((p) => [p.user, String(p.pid), String(p.ppid), "0", started(p.started), "?", cpuOf(c, p).time, p.command]);
+            const rows = all.map((p) => [p.user, String(p.pid), String(p.ppid), "0", started(p.started), "?", cpuTime(p), p.command]);
             return c.out(columns([["UID", "PID", "PPID", "C", "STIME", "TTY", "TIME", "CMD"], ...rows], [1, 2, 3, 6]));
         }
         const own = all.filter((p) => p.pid === shell || p.ppid === shell);
@@ -64,10 +62,7 @@ const top: Command = {
         const busy = c.host.cpuPercent();
         c.out(`top -${uptimeLine(c)}Tasks: ${all.length} total, ${all.filter((p) => p.cpu > 50).length || 1} running\n`);
         c.out(`%Cpu(s): ${(busy * 0.8).toFixed(1)} us, ${(busy * 0.2).toFixed(1)} sy, ${(100 - busy).toFixed(1)} id\nMiB Mem : ${mib(total)} total, ${mib((total - used) * 0.4)} free, ${mib(used)} used, ${mib((total - used) * 0.6)} buff/cache\n\n`);
-        const rows = all.slice(0, 20).map((p) => {
-            const { percent, time } = cpuOf(c, p);
-            return [String(p.pid), p.user.slice(0, 8), human(p.memory).toLowerCase(), percent, memory(c, p), time, p.name];
-        });
+        const rows = all.slice(0, 20).map((p) => [String(p.pid), p.user.slice(0, 8), human(p.memory).toLowerCase(), (p.cpu * c.host.activity()).toFixed(1), memory(c, p), cpuTime(p), p.name]);
         c.out(columns([["PID", "USER", "RES", "%CPU", "%MEM", "TIME+", "COMMAND"], ...rows], [0, 2, 3, 4, 5]));
     },
 };

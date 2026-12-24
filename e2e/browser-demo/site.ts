@@ -9,7 +9,7 @@ const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javas
 export const SITE = "https://site.example.com/some/folder/";
 
 interface Demo {
-    /** Opens a page of the project, by its path. */
+    /** Opens a page of the project, or one of the server with a / before it. */
     open: (at: string, lang?: "en" | "zh") => Promise<void>;
 }
 
@@ -30,7 +30,7 @@ export const test = base.extend<{ demo: Demo }>({
             const headers = { "Access-Control-Allow-Origin": "*", "Content-Type": TYPES[path.extname(name)] ?? "application/octet-stream" };
             await route.fulfill({ headers, body: await readFile(path.join(FILES, name)) });
         });
-        await use({ open: async (at, lang = "en") => void (await page.goto(`${SITE}?lang=${lang}#/projects/office/${at}`)) });
+        await use({ open: async (at, lang = "en") => void (await page.goto(`${SITE}?lang=${lang}#${at.startsWith("/") ? at : `/projects/office/${at}`}`)) });
         expect(wrong).toEqual([]);
         for (const frame of page.frames()) expect(await unanswered(frame)).toEqual([]);
     },

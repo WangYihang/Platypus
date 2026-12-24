@@ -23,7 +23,7 @@ interface Fact {
     value: string;
 }
 
-function facts(h: Host): Fact[] {
+export function factsOf(h: Host): Fact[] {
     const { system, place, cores, memory, hardware } = h.facts;
     return Object.entries({
         "Operating system": "linux", Platform: system.platform, "Platform version": system.version, Kernel: system.kernel, Architecture: system.arch, "Time zone": place.timezone, CPU: cpuModel(h), "CPU cores": String(cores), Memory: `${(memory / GB).toFixed(1)} GiB`,
@@ -32,7 +32,7 @@ function facts(h: Host): Fact[] {
 }
 
 const SECTIONS: Record<string, (h: Host) => Fact[]> = {
-    facts,
+    facts: factsOf,
     tags: (h) => h.tags.map((t) => ({ name: t.key, value: t.value ?? "" })),
     environment: (h) => variablesOf(h).map((v) => ({ kind: v.source, group: v.process ?? v.path, name: v.name, value: v.value })),
     processes: (h) => h.processes().map((p) => ({ name: p.name, value: `${p.user}: ${p.command}` })),

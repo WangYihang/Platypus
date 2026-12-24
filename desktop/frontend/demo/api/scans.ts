@@ -62,9 +62,9 @@ function leaks(h: Host): Hit[] {
 function kept(name: string, find: (h: Host) => Hit[]) {
     const scan = (h: Host, at: number, hits: Hit[]): Scan => ({ id: `${name}-${h.facts.name}-${at}`, at, took: Math.round(700 + 2100 * hash(h.seed, at)), hits: hits.sort(bySeverity) });
     const scans = new Map(fleet.map((h) => {
-        const last = Math.min(h.lastSeen(), OPENED) - Math.floor((0.4 + 5 * hash(h.seed, 71)) * HOUR);
+        const last = Math.min(h.lastSeen(), OPENED) - Math.floor((0.4 + 5 * hash(h.seed, 71, name.length)) * HOUR);
         const hits = find(h);
-        const all = [0, 1, 2, 3, 4, 5, 6].map((n) => last - n * DAY - Math.floor(hash(h.seed, 72, n) * 240));
+        const all = [0, 1, 2, 3, 4, 5, 6].map((n) => last - n * DAY - Math.floor(hash(h.seed, 72, n, name.length) * 240));
         return [h.id, all.map((at) => scan(h, at, hits.filter((f) => (f.since ?? 0) <= at)))];
     }));
     const of = (h: Host) => scans.get(h.id)!;
@@ -85,6 +85,7 @@ function kept(name: string, find: (h: Host) => Hit[]) {
 const security = kept("scan", insecure);
 const config = kept("audit", leaks);
 
+export const scannedAt = { findings: (h: Host) => security.of(h)[0]!.at, config: (h: Host) => config.of(h)[0]!.at };
 export const latestFindings = (h: Host): (Found & { since?: number })[] => security.of(h)[0]!.hits;
 
 const REFERENCES = ["https://www.kernel.org/doc/html/latest/admin-guide/sysctl/index.html"];

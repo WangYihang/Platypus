@@ -1,0 +1,49 @@
+import type * as api from "@/lib/api/schema.gen";
+
+import type { Host } from "../world/host";
+import { iso, now } from "../world/time";
+import { USER } from "./about";
+import { page } from "./pages";
+import { HOST, type Routes, hostOf, notFound } from "./server";
+import type { Options } from "./report_data";
+
+interface Report {
+    row: api.HostReportRow;
+    data: api.HostReport;
+}
+const reports: Report[] = [];
+
+async function make(h: Host, options: Options): Promise<api.HostReportRow> {
+    const { reportOn } = await import("./report_data");
+    const data = await reportOn(h, options);
+    const sections = data.sections.filter((s) => s.state === "included").map((s) => s.section);
+    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, commands: options.commands, values: options.values, created_at_ms: Date.now(), created_by: USER.id, created_by_name: USER.username, can_delete: true, size_bytes: JSON.stringify(data).length };
+    reports.unshift({ row, data });
+    return row;
+}
+
+function reportOf(id = "") {
+    const report = reports.find((r) => r.row.id === id);
+    if (!report) throw notFound("report");
+    return report;
+}
+
+export const reportRoutes: Routes = {
+    [`GET ${HOST}/report/contents`]: async (c): Promise<api.HostReportContents> => ({ can_see_values: true, online: hostOf(c).online, sections: (await import("./report_data")).sectionsOf(hostOf(c)) }),
+    [`GET ${HOST}/reports`]: (c): api.HostReportsPage => {
+        const { items, total, next_cursor } = page(reports.filter((r) => r.row.host_id === hostOf(c).id).map((r) => r.row), c.query);
+        return { reports: items, total, next_cursor, retention_days: 0 };
+    },
+    [`POST ${HOST}/reports`]: async (c) => make(hostOf(c), await c.json<Options>()),
+    [`GET ${HOST}/reports/:report`]: async (c) => {
+        const { data } = reportOf(c.at.report);
+        const json = c.query.get("format") === "json";
+        const file = `${data.host.hostname}-${iso(now()).slice(0, 10)}.${json ? "json" : "html"}`;
+        const headers = { "Content-Type": json ? "application/json" : "text/html", "Content-Disposition": `attachment; filename="${file}"` };
+        return new Response(json ? JSON.stringify(data, null, 2) : (await import("./report_page")).pageOf(data), { headers });
+    },
+    [`DELETE ${HOST}/reports/:report`]: (c) => {
+        reports.splice(reports.indexOf(reportOf(c.at.report)), 1);
+        return undefined;
+    },
+};

@@ -15,9 +15,12 @@ writes static files to `dist-demo/`, for any folder of any website.
 The people, hosts and events, and which highlight is shown where, are in
 `docs/design/browser-demo.md`.
 
-To add a page: answer its requests in `api/`, name it in `ui/router.tsx` or
-`ui/hostViews.tsx`, and add it to `PAGES` in `e2e/browser-demo/demo.spec.ts`.
-In `e2e/`, `pnpm run browser-demo` tests the built files.
+To add a page: answer its requests in `api/`, and add it to `PAGES` in
+`e2e/browser-demo/demo.spec.ts`. `task e2e:browser-demo` builds the files and
+tests them.
+
+`api/catalog/` has the permissions, roles and settings of the server, as its
+migrations and `internal/settings` have them.
 
 A frame with `sandbox="allow-scripts"` alone has no origin and may not load
 modules from a server without CORS headers. For that,

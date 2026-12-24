@@ -4,13 +4,25 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
+import { now } from "../world/time";
 import { PROJECT } from "../world/world";
 import { type Found, bySeverity, countSeverities, finding } from "./findings";
 import { lets, page } from "./pages";
-import { HOST, type Routes, hostOf } from "./server";
+import { HOST, type Routes, hostOf, liveHost } from "./server";
+
+const refreshed = new Map<string, number>();
 
 /** What is stored of a host is as new as its last word. */
-export const collectedAt = (h: Host) => h.lastSeen() - 30 - (h.seed * 173) % 1500;
+export const collectedAt = (h: Host) => Math.max(h.lastSeen() - 30 - (h.seed * 173) % 1500, refreshed.get(h.id) ?? 0);
+
+/** The same routes, of which those that collect again need the host, and move the time. */
+export function collecting(routes: Routes): Routes {
+    const again = Object.entries(routes).filter(([route]) => route.startsWith(`POST ${HOST}/`) && route.endsWith("/refresh"));
+    return { ...routes, ...Object.fromEntries(again.map(([route, answer]): [string, Routes[string]] => [route, (c) => {
+        refreshed.set(liveHost(c).id, now());
+        return answer(c);
+    }])) };
+}
 export const collected = (h: Host) => ({ host_id: h.id, collected: true, collected_at_unix: collectedAt(h), incomplete: false });
 
 interface Item {

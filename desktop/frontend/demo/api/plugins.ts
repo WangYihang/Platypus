@@ -14,9 +14,9 @@ const id = (name: string) => `com.platypus.sys-${name}`;
 /** All that the views of a host may need: then none of them asks to install one. */
 const IDS = [...new Set(HOST_VIEWS.flatMap((view) => viewPlugins(view, "linux") ?? []))];
 
-const installed = (): api.InstalledPlugin[] =>
-    IDS.map((plugin) => ({
-        id: plugin, name: plugin.split(".").pop()!, version: "2.0.0", author: "Platypus", enabled: true, granted_capabilities: [], install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
+const installed = async (): Promise<api.InstalledPlugin[]> =>
+    (await import("./plugin_catalog")).CATALOG.filter((p) => IDS.includes(p.id)).map((p) => ({
+        id: p.id, name: p.name, version: p.version, author: "Platypus", enabled: true, granted_capabilities: p.capabilities, install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
     }));
 
 export type Method = (h: Host, asked: Record<string, unknown>) => object;
@@ -101,7 +101,7 @@ function call(agent: string, body: api.BulkPluginCallRequest): api.BulkPluginCal
 }
 
 export const pluginRoutes: Routes = {
-    [`GET ${AGENT}/plugins`]: (c) => (hostOf(c), { plugins: installed() }),
+    [`GET ${AGENT}/plugins`]: async (c) => (hostOf(c), { plugins: await installed() }),
     [`GET ${AGENT}/plugin_compat`]: (): api.PluginCompatJSON => ({ agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] }),
     [`GET ${P}/plugins/updates`]: () => ({ updates: [] }),
     "GET /api/v1/system-plugins": (): api.SystemPluginsResponse => ({ plugins: [] }),

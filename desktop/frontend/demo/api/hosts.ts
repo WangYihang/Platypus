@@ -2,8 +2,9 @@ import type * as api from "@/lib/api/schema.gen";
 
 import { baseMAC } from "../world/address";
 import type { Host } from "../world/host";
-import { hex } from "../world/random";
-import { DAY, OPENED, iso, now } from "../world/time";
+import { ADA } from "../world/people";
+import { hash, hex } from "../world/random";
+import { DAY, HOUR, OPENED, iso, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
 import { USER, VERSION } from "./about";
 import { collectedAt } from "./audits";
@@ -22,7 +23,7 @@ const info = (h: Host, ip = publicIP(h), { place } = h.facts): api.Info => ({ ip
 const machineType = (h: Host) => (h.facts.hardware ? "physical" : "vm");
 
 /** When its agent came: Platypus is younger than most of the hosts. */
-export const joined = (h: Host) => Math.max(h.facts.installedAt + 2210, OPENED - 207 * DAY + h.seed * 1931);
+export const joined = (h: Host) => Math.max(h.facts.installedAt + 2210, OPENED - 207 * DAY + h.seed * 1931 + Math.floor(hash(h.seed, 95) * 1900));
 
 /** What an answer about the host and one about its system have in common. */
 const system = (h: Host) => ({
@@ -38,11 +39,18 @@ export function hostView(h: Host): api.HostResponse {
     return {
         ...system(h), id: h.id, agent_id: h.agentID, project_id: PROJECT, approval_status: "approved", approval_decided_by: USER.id,
         approval_decided_at: iso(joined(h)), first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()), online: h.online,
-        fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: false, mem_total_bytes: h.facts.memory,
+        fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
         tags: h.tags, ...(h.online && { latency_ms: h.facts.latency }),
         usage: { at: h.lastSeen(), cpu: h.cpuPercent(h.lastSeen()), memory: (h.memoryUsed(h.lastSeen()) / h.facts.memory) * 100, disk: percent, disk_mount: disk.mountpoint },
     };
+}
+
+/** The host before web-01: replaced, and kept for its recordings. */
+function archived(): api.HostResponse {
+    const at = OPENED - 96 * DAY - 5 * HOUR - 1342;
+    const { usage: _usage, latency_ms: _latency, ...web } = hostView(fleet.find((h) => h.facts.name === "web-01")!);
+    return { ...web, id: "host-web-old", agent_id: "agent-web-old", hostname: "web-old", primary_ip: "192.0.2.10", egress_ip: "192.0.2.10", online: false, last_seen_at: iso(at - 3 * HOUR - 517), archived_at: iso(at), archived_by: ADA.id, archived_reason: "Replaced by web-01 and web-02" };
 }
 
 const SORTS: Record<string, (h: api.HostResponse) => string | number> = {
@@ -131,6 +139,7 @@ const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, proje
 
 export const hostRoutes: Routes = {
     [`GET ${P}/hosts`]: ({ query }) => list(query),
+    [`GET ${P}/hosts/archived`]: () => ({ hosts: [archived()] }),
     [`GET ${P}/hosts/filters`]: facets,
     [`GET ${HOST}`]: (c) => hostView(hostOf(c)),
     [`GET ${HOST}/sysinfo`]: (c) => sysinfo(liveHost(c)),

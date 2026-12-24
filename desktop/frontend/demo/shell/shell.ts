@@ -11,7 +11,7 @@ export interface Screen {
     columns: number;
 }
 
-const MISSING = /^(apt|apt-get|awk|curl|dig|gzip|make|perl|python3?|scp|screen|ssh|su|tar|tmux|wget|xargs|yum|crontab|git|dmesg|passwd|useradd|for|while|if)$/;
+const MISSING = /^(apt|apt-get|awk|dig|gzip|make|perl|python3?|scp|screen|ssh|su|tar|tmux|wget|xargs|yum|crontab|git|dmesg|passwd|useradd|for|while|if)$/;
 
 interface Streams {
     input?: string;

@@ -2,7 +2,7 @@
 
 import { HAS_DOCKER, admins, group, passwd } from "./accounts";
 import type { Host } from "./host";
-import { hex } from "./random";
+import { hash, hex } from "./random";
 import { type Spec, plant, withMeta } from "./spec";
 import { PASSWORDS_ALLOWED } from "./story";
 import { MB, MINUTE, ago } from "./time";
@@ -67,11 +67,14 @@ export function stamp(unix: number): string {
     return `${month} ${day} ${time}`;
 }
 
+/** What differs from host to host without a reason that anybody knows. */
+const about = (host: Host, bytes: number, salt: number) => Math.round(bytes * (0.35 + 1.9 * hash(host.seed, salt)));
+
 /** Where the package manager keeps its things. */
 const packageFiles = (host: Host): Record<string, Spec> =>
     rhel(host)
         ? { cache: { dnf: { "baseos.solv": 31 * MB, "appstream.solv": 74 * MB } }, lib: { rpm: { "rpmdb.sqlite": 118 * MB }, systemd: {} } }
-        : { cache: { apt: { archives: { "old-packages.deb": 164 * MB } } }, lib: { dpkg: { status: 3.2 * MB }, systemd: {} } };
+        : { cache: { apt: { archives: { "old-packages.deb": about(host, 164 * MB, 91) } } }, lib: { dpkg: { status: 3.2 * MB }, systemd: {} } };
 
 export function baseFiles(host: Host) {
     plant(host.files, "/", {
@@ -88,7 +91,7 @@ export function baseFiles(host: Host) {
         usr,
         var: {
             ...packageFiles(host),
-            log: withMeta({ days: 0 }, { [rhel(host) ? "messages" : "syslog"]: syslog(host), [rhel(host) ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, 1.8 * MB), [rhel(host) ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, 11 * MB), journal: { "system.journal": 176 * MB } }),
+            log: withMeta({ days: 0 }, { [rhel(host) ? "messages" : "syslog"]: syslog(host), [rhel(host) ? "secure" : "auth.log"]: withMeta({ mode: 0o640 }, about(host, 1.8 * MB, 93)), [rhel(host) ? "messages-1" : "syslog.1"]: withMeta({ days: 1 }, about(host, 11 * MB, 94)), journal: { "system.journal": about(host, 610 * MB, 92) } }),
             tmp: {},
         },
     });

@@ -46,6 +46,12 @@ const ACTIONS: Record<string, (c: Call, body: Record<string, unknown>) => What> 
     [`PATCH ${P}/recordings/:recording`]: (c) => ({ category: "session", action: "recording.update", target_type: "recording", target_id: c.at.recording }),
     [`POST ${HOST}/security-scan`]: (c) => ({ category: "agent", action: "security.scan", ...on(hostByID(c.at.host)!) }),
     [`POST ${HOST}/file-integrity/accept`]: (c) => ({ category: "agent", action: "file_integrity.accept", ...on(hostByID(c.at.host)!) }),
+    [`POST ${P}/agents/bulk/exec`]: (_, { command, agent_ids: ids }) => ({ category: "command", action: "command.exec.bulk", meta: { command, hosts: (ids as string[]).length } }),
+    [`POST ${HOST}/reports`]: (c) => ({ category: "agent", action: "host.report.create", ...on(hostByID(c.at.host)!) }),
+    [`PUT ${P}/tunnel_policy`]: (_, meta) => ({ category: "project", action: "tunnel.policy.set", meta }),
+    "POST /api/v1/account/pat": (_, { name }) => ({ category: "admin", action: "pat.issue", target_label: String(name) }),
+    "DELETE /api/v1/account/pat/:token": (c) => ({ category: "admin", action: "pat.revoke", target_id: c.at.token }),
+    [`PUT ${P}/problems/expected`]: (_, meta) => ({ category: "project", action: "problems.expect", meta }),
     [`POST ${P}/inspections/:inspection/run`]: (c) => ({ category: "project", action: "inspection.run", target_type: "inspection", target_id: c.at.inspection }),
 };
 

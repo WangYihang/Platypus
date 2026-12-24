@@ -1,21 +1,14 @@
 import type * as api from "@/lib/api/schema.gen";
-import type { Permission } from "@/lib/permissions";
 
 import type { Host } from "../world/host";
 import { DAY, HOUR, OPENED, iso, now } from "../world/time";
 import { PROJECT, fleet } from "../world/world";
 import { USER, VERSION } from "./about";
 import { joined } from "./hosts";
+import { HELD, PERMISSIONS } from "./permissions";
 import { places } from "./places";
 import { P, type Routes } from "./server";
 import { sessions } from "./sessions";
-
-// The visitor is an administrator, so that every page can be seen.
-const HELD: Permission[] = [
-    "activity:read", "admin:roles", "admin:settings", "admin:users", "alerts:ack", "alerts:manage", "files:delete", "files:read", "files:write", "hosts:annotate", "hosts:enroll",
-    "hosts:exec", "hosts:manage", "hosts:read", "hosts:scan", "hosts:upgrade", "inventory:accept", "inventory:history", "inventory:policy", "inventory:read", "inventory:refresh",
-    "plugins:manage", "plugins:read", "projects:create", "projects:delete", "projects:settings", "rpc:invoke", "tunnels:open",
-];
 
 /** When the project was made, and when its server was last started. */
 export const STARTED = OPENED - 207 * DAY - 4 * HOUR - 1187;
@@ -59,7 +52,7 @@ function topology(): api.TopologySnapshot {
     };
 }
 
-const access = (): { permissions: api.PermissionAccess[] } => ({ permissions: HELD.map((slug) => ({ slug, description: slug, held: true })) });
+const access = (): { permissions: api.PermissionAccess[] } => ({ permissions: PERMISSIONS.map(({ slug, description }) => ({ slug, description, held: HELD.includes(slug) })) });
 
 export const projectRoutes: Routes = {
     "GET /api/v1/auth/info": (): api.AuthInfo => ({ product: "platypus", admin_bootstrapped: true }),
@@ -80,5 +73,4 @@ export const projectRoutes: Routes = {
     [`GET ${P}/agent_upgrades/summary`]: (): api.UpgradeSummary => ({
         latest_agent_version: VERSION, affected_hosts: 0, online_affected_hosts: 0, held_back_hosts: 0, outdated_hosts: 0, held_back_plugin_count: 0, held_back_plugins: [], hosts: [],
     }),
-    [`GET ${P}/bulk_tasks`]: (): api.BulkTasksResponse => ({ tasks: [] }),
 };

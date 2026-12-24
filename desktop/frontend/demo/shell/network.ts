@@ -1,6 +1,7 @@
 import { connections } from "../api/plugins";
 import { listeners } from "../api/listeners";
 import { baseMAC } from "../world/address";
+import type { Host } from "../world/host";
 import { hash } from "../world/random";
 import { fleet } from "../world/world";
 import { type Command, type Commands, Failure, columns, options, pause } from "./command";
@@ -53,4 +54,25 @@ const ping: Command = {
     },
 };
 
-export const networkCommands: Commands = { ip, ss, ping };
+const version = (image: string) => image.split(":").pop()!;
+/** What the services of the shop answer, by the port on the host. */
+const ANSWERS: Record<number, Record<string, (h: Host) => string>> = {
+    3000: { "/version": (h) => `{"version":"${version(h.containers.find((c) => c.name === "shop")!.image)}"}\n`, "/": () => "<!doctype html><title>Bicycle parts</title>\n" },
+    8080: { "/health": () => '{"status":"ok"}\n' },
+};
+
+const curl: Command = {
+    help: "ask a service on this host (-s, -I): http://127.0.0.1:3000/version on web-01",
+    run(c) {
+        const { has, rest } = options(c.args, "s S f I L");
+        const [, name = "", port = 80, path = "/"] = /^(?:https?:\/\/)?([^:/]+)(?::(\d+))?(\/.*)?$/.exec(rest[0] ?? "") ?? [];
+        if (!name) throw new Failure("try 'curl --help' for more information", 2);
+        if (!["127.0.0.1", "localhost", c.host.facts.ip].includes(name)) throw new Failure(`(6) Could not resolve host: ${name}. The demo has no network`, 6);
+        if (!listeners(c.host).some((l) => l.port === Number(port))) throw new Failure(`(7) Failed to connect to ${name} port ${port}: Connection refused`, 7);
+        const answer = ANSWERS[Number(port)]?.[path]?.(c.host);
+        if (has("I")) return c.out(`HTTP/1.1 ${answer ? "200 OK" : "404 Not Found"}\nContent-Length: ${answer?.length ?? 0}\n\n`);
+        c.out(answer ?? "404 page not found\n");
+    },
+};
+
+export const networkCommands: Commands = { ip, ss, ping, curl };
