@@ -805,6 +805,11 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (agent) **Cancelling one request no longer disconnects the host.** If a
+  request was cancelled at the moment it was sent, for example by closing the
+  page, the agent dropped its whole connection: open terminals and transfers of
+  that host ended, and other requests failed until it was back. It happened
+  mostly with several servers. Upgrade the agents for this.
 - (server) During an upgrade with several servers, a request for a host that was
   just connecting to its new server could fail with "agent not connected".
 - (server) **A project that ever had a connected host can be deleted** (it
