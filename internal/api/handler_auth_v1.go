@@ -66,7 +66,7 @@ func publicCaller(c *gin.Context) *operations.Caller {
 type bootstrapRequest struct {
 	Secret   string `json:"secret" binding:"required"`
 	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required" minLength:"8"`
 }
 
 type loginRequest struct {
@@ -76,7 +76,7 @@ type loginRequest struct {
 
 type changePasswordRequest struct {
 	OldPassword string `json:"old_password" binding:"required"`
-	NewPassword string `json:"new_password" binding:"required"`
+	NewPassword string `json:"new_password" binding:"required" minLength:"8"`
 	// RevokeTokens also revokes the caller's personal access tokens.
 	RevokeTokens bool `json:"revoke_tokens,omitempty"`
 }

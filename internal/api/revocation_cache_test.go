@@ -57,7 +57,7 @@ func newRevocationEnv(t *testing.T) *revocationEnv {
 
 func (e *revocationEnv) seedUser(t *testing.T, role user.Role) *user.User {
 	t.Helper()
-	hash, err := user.HashPassword("old-pw")
+	hash, err := user.HashPassword("old-password")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +154,7 @@ func TestRevocation_OwnPasswordChange(t *testing.T) {
 	e.primed(t, other, sessionsPath)
 
 	e.expect(t, http.StatusNoContent, "PATCH", "/api/v1/auth/password", current,
-		map[string]string{"old_password": "old-pw", "new_password": "new-pw"})
+		map[string]string{"old_password": "old-password", "new_password": "new-password"})
 	e.expect(t, http.StatusUnauthorized, "GET", sessionsPath, other, nil)
 	e.expect(t, http.StatusOK, "GET", sessionsPath, current, nil)
 }
@@ -166,7 +166,7 @@ func TestRevocation_AdminPasswordReset(t *testing.T) {
 	tok := mintSessionForTest(t, e.db, target)
 	e.primed(t, tok, sessionsPath)
 
-	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"password": "reset-pw"})
+	e.expect(t, http.StatusOK, "PATCH", "/api/v1/users/"+target.ID, admin, map[string]string{"password": "reset-password"})
 	e.expect(t, http.StatusUnauthorized, "GET", sessionsPath, tok, nil)
 }
 

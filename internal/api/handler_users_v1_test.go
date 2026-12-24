@@ -63,7 +63,7 @@ func TestUsersCreateAndList(t *testing.T) {
 
 	w := probeReqWithPath(r, "POST", "/api/v1/users", admin, map[string]string{
 		"username": "bob",
-		"password": "hunter2",
+		"password": "correct-horse",
 		"role":     "operator",
 	})
 	if w.Code != http.StatusCreated {
@@ -92,7 +92,7 @@ func TestUsersCreate_DuplicateUsername(t *testing.T) {
 	r, db := usersTestSetup(t)
 	admin := tokenFor(t, db, user.RoleAdmin)
 
-	body := map[string]string{"username": "bob", "password": "x", "role": "operator"}
+	body := map[string]string{"username": "bob", "password": "correct-horse", "role": "operator"}
 	w := probeReqWithPath(r, "POST", "/api/v1/users", admin, body)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("first create status=%d", w.Code)
@@ -108,7 +108,7 @@ func TestUsersCreate_InvalidRole(t *testing.T) {
 	admin := tokenFor(t, db, user.RoleAdmin)
 
 	w := probeReqWithPath(r, "POST", "/api/v1/users", admin, map[string]string{
-		"username": "bob", "password": "x", "role": "superuser",
+		"username": "bob", "password": "correct-horse", "role": "superuser",
 	})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d; want 400", w.Code)
@@ -120,7 +120,7 @@ func TestUsersUpdateRole(t *testing.T) {
 	admin := tokenFor(t, db, user.RoleAdmin)
 
 	probeReqWithPath(r, "POST", "/api/v1/users", admin, map[string]string{
-		"username": "bob", "password": "x", "role": "operator",
+		"username": "bob", "password": "correct-horse", "role": "operator",
 	})
 	bob, _ := db.Users().GetByUsername(testCtx(), "bob")
 
@@ -141,7 +141,7 @@ func TestUsersDelete(t *testing.T) {
 	admin := tokenFor(t, db, user.RoleAdmin)
 
 	probeReqWithPath(r, "POST", "/api/v1/users", admin, map[string]string{
-		"username": "bob", "password": "x", "role": "viewer",
+		"username": "bob", "password": "correct-horse", "role": "viewer",
 	})
 	bob, _ := db.Users().GetByUsername(testCtx(), "bob")
 

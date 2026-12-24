@@ -27,6 +27,15 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (JSON)* in the web UI, still `json` in the API, and its dialog shows an example
   of the messages. See [webhooks](docs/alert-webhook.md).
 
+### Changed
+
+- (server) **A new password has at least 8 characters**, also when it is set
+  through the API: for a new user, a reset, a change of one's own, and the
+  first admin. A shorter one is a 400 `invalid_argument`. Passwords set before
+  go on working. A first start with a shorter
+  `PLATYPUS_BOOTSTRAP_ADMIN_PASSWORD` stops and says so; a server that has a
+  user starts as before.
+
 ### Fixed
 
 - (inventory) When a plugin was installed without a permission that it asks

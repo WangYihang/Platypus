@@ -36,7 +36,7 @@ func (h *UsersHandler) WithUserChangeHook(fn func(userID string)) *UsersHandler 
 
 type createUserRequest struct {
 	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Password string `json:"password" binding:"required" minLength:"8"`
 	Role     string `json:"role" binding:"required"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.

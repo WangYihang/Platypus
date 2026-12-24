@@ -138,8 +138,8 @@ example `command.exec.bulk`, `service.control.bulk` or
 A new user:
 
 1. Open *Admin → Users* and choose **New user**.
-2. Enter a name and a first password. Leave the global role at **Viewer**:
-   by itself it shows no project.
+2. Enter a name and a first password of at least 8 characters. Leave the
+   global role at **Viewer**: by itself it shows no project.
 3. Under *Projects* choose **Add project**, then the project and the role
    in it. Repeat for more projects.
 4. **Create**. The user and all of their projects are saved together, or
