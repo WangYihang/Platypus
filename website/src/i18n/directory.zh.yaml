@@ -71,7 +71,7 @@ limits:
   sys-services-darwin: [只能控制系统域的任务，不能控制用户的任务。]
   terminal: [使用 ConPTY，需要 Windows 10 1809 或 Server 2019。不能使用 sz 和 rz。]
   usage: [没有平均负载。]
-  upgrade: [agent 在这里无法自己重启，因此会拒绝升级。请在主机上停止它，再运行一条新的安装命令。]
+  upgrade: [只有作为服务运行的 agent 才能自动升级，安装命令会把它设为服务。手动启动的 agent 会拒绝升级。]
   file-caps: [文件的 capabilities 是 Linux 的功能。]
 needs:
   Homebrew: Homebrew

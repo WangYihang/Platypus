@@ -3,16 +3,12 @@
 Which plugin answers an RPC on which operating system. The macOS
 plugins have unit tests but no recorded run on a real host yet.
 
-The Windows plugins ran on 2026-12-23 on Windows Server 2022 (Core,
+The Windows plugins ran on 2026-12-24 on Windows Server 2022 (Core,
 evaluation) in QEMU without KVM, a machine that
 [`scripts/windows-vm.sh`](../../scripts/windows-vm.sh) sets up. PowerShell
 alone takes 11 seconds to start on that emulated CPU, so most collectors ran
 with ten times their time limit; whether the limits suit a real Windows is
-not known. Two plugins are not among the recorded results:
-`sys-tasks-windows` 1.0.2 lists nothing when one task has failed (fixed in
-1.0.3), and `sys-firewall-windows` 1.0.1 needed more than five minutes (1.0.2
-reads all filters at once). Windows 10 and 11, ARM and real hardware are not
-tested.
+not known. Windows 10 and 11, ARM and real hardware are not tested.
 
 ## Naming convention
 
