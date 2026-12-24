@@ -26,7 +26,10 @@ func TestParsePlace(t *testing.T) {
 		{in: `C:\Temp\a`, want: place{path: `C:\Temp\a`}},
 		{in: `C:\Temp\a`, windows: true, want: place{path: `C:\Temp\a`}},
 		{in: "C:/Temp/a", windows: true, want: place{path: "C:/Temp/a"}},
-		{in: "c:/Temp/a", want: place{"c", "/Temp/a"}}, // a host may have one letter
+		{in: "c:/Temp/a", want: place{"c", "/Temp/a"}},                         // a host may have one letter
+		{in: `C:\my files"`, windows: true, want: place{path: `C:\my files\`}}, // was "C:\my files\"
+		{in: `web-1:C:\my files"`, windows: true, want: place{"web-1", `C:\my files\`}},
+		{in: `/tmp/a"`, want: place{path: `/tmp/a"`}},
 		{in: `dir\a:b`, windows: true, want: place{path: `dir\a:b`}},
 		{in: "web-1:file", bad: true},
 		{in: "web-1:", bad: true},

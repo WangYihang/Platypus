@@ -40,6 +40,9 @@ var driveLetter = regexp.MustCompile(`^[A-Za-z]:($|[\\/])`)
 // parsePlace: the host is what is before the first colon, unless there is a
 // slash before that, or it is the letter of a drive.
 func parsePlace(s string, windows bool) (place, error) {
+	if dir, ok := strings.CutSuffix(s, `"`); ok && windows {
+		s = dir + `\` // "C:\my files\" arrives so: the last \ made the quote a part of the name
+	}
 	host, path, hasHost := strings.Cut(s, ":")
 	if s == "" || hasHost && host == "" {
 		return place{}, usagef("%q is no file", s)
