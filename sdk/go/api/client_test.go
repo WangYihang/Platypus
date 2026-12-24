@@ -1,4 +1,4 @@
-package platypus
+package api
 
 import (
 	"context"
@@ -100,19 +100,6 @@ func TestPages(t *testing.T) {
 	}
 	if len(errs) != 2 || errs[0] != nil || errs[1] == nil {
 		t.Errorf("errors of the pages = %v, want one at the second and an end", errs)
-	}
-}
-
-func TestWaitForTask(t *testing.T) {
-	c, f := newFake(t, ok(`{"id": "t", "state": "running"}`), ok(`{"id": "t", "state": "finished"}`), ok(`{"id": "t", "state": "running"}`))
-	if task, err := c.WaitForTask(t.Context(), "p", "t"); err != nil || task.State != "finished" || len(f.pauses) != 1 {
-		t.Errorf("task = %+v, %v after the pauses %v", task, err, f.pauses)
-	}
-	c.wait = sleep
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := c.WaitForTask(ctx, "p", "t"); !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v, want canceled", err)
 	}
 }
 

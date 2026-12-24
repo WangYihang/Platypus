@@ -1,7 +1,7 @@
 # A small library in front (#627)
 
 **Status: accepted** (2026-12-24), with all three [questions](#questions) answered as recommended. The marks on the
-operations of the web UI are done, the rest is not built yet. It changes section 3 of
+operations of the web UI and the Go library are done, but for `host.Dial`. It changes section 3 of
 [The command line and the client libraries](cli-and-sdk.md#3-the-clients).
 
 **In short.** Today every operation of the API is a method of the client: 312. In their place come
@@ -50,6 +50,19 @@ today's Python examples. A call that is missing can come in any release; one tha
 
 **Only in Go**, as the CLI needs them: `host.Terminal` and `host.Dial`, which reaches a port through the host.
 The CLI uses `API` for signing in, installing plugins and the details of an alert.
+
+**What building Go changed:**
+
+- `Problems` has a filter of its own (kind, severity, host, tag): a problem has no status, and the text of a host's filter
+  would mean something else there.
+- `ProjectID` is new, since most operations of `API` need the ID.
+- `InstallCommand` checks the server's certificate, as the [hardening guide](../hardening.md) wants. For a server with its own
+  authority, `SkipTLSVerify()` must be asked for.
+- A tag without its value (`role=`) is an error. The server takes it as `role`, any value: with an empty variable a
+  command would reach more hosts than meant.
+- `Exec` on many hosts leaves out hosts that wait for approval.
+- `host.Dial` needs the connections of a tunnel, that is yamux, protobuf and two packages of the server. It comes with the CLI's
+  port forwarding, or not at all if the CLI can keep its own.
 
 ## Before and after
 
@@ -332,7 +345,7 @@ places that name 2.0.0 for PyPI have to change: the client's README, the changel
 | TypeScript, with step L | M | last |
 
 The CLI loses about as much as Go gains: names, pages, tasks and copies would be written there otherwise. The cases in
-`sdk/cases.json` get the behaviour of the 21 calls, so the three languages cannot drift apart.
+`sdk/calls.json` have the behaviour of the 21 calls, so the three languages cannot drift apart.
 
 ## Questions
 

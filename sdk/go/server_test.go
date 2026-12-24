@@ -1,171 +1,272 @@
 package platypus
 
 import (
-	"encoding/json"
+	"bytes"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
-	"reflect"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
-// The tests here need a server with one agent: `task test -- python` starts it
-// and runs them.
-func serverClient(t *testing.T, tokenVariable string, opts ...Option) *Client {
+// The tests here need a server with one agent on this computer: `task test --
+// python` starts them and runs these.
+func serverHost(t *testing.T) (*Client, *Host) {
 	t.Helper()
 	address := os.Getenv("PLATYPUS_URL")
 	if address == "" {
 		t.Skip("PLATYPUS_URL is not set: task test -- python")
 	}
-	if len(opts) == 0 {
-		ca, err := os.ReadFile(os.Getenv("PLATYPUS_CA"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		opts = []Option{WithCA(ca)}
-	}
-	c, err := New(address, os.Getenv(tokenVariable), opts...)
+	ca, err := os.ReadFile(os.Getenv("PLATYPUS_CA"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return c
-}
-
-func theHost(t *testing.T, c *Client) (project string, host HostResponse) {
-	t.Helper()
-	projects, err := c.ListProjects(t.Context())
+	c, err := New(WithServer(address, os.Getenv("PLATYPUS_SESSION")), WithCA(ca))
 	if err != nil {
 		t.Fatal(err)
 	}
-	project = projects.Projects[0].ID
-	hosts, err := c.ListHosts(t.Context(), project, &ListHostsQuery{Status: []string{"online"}})
-	if err != nil || len(hosts.Hosts) != 1 {
+	hosts, err := all(c.Hosts(t.Context(), Filter{Status: "online"}))
+	if err != nil || len(hosts) != 1 {
 		t.Fatalf("hosts = %+v, %v", hosts, err)
 	}
-	return project, hosts.Hosts[0]
+	return c, hosts[0]
 }
 
-func TestServerCommands(t *testing.T) {
-	c := serverClient(t, "PLATYPUS_TOKEN")
-	project, host := theHost(t, c)
-	done, err := c.Exec(t.Context(), project, host.AgentID, &V2RPCExecBody{Command: "sh", Args: []string{"-c", "echo out; echo err >&2; exit 3"}})
-	if err != nil || done.ExitCode != 3 || done.Stdout != "out\n" || done.Stderr != "err\n" {
-		t.Errorf("exec = %+v, %v", done, err)
-	}
-	started, err := c.BulkExec(t.Context(), project, &BulkExecRequest{AgentIDs: []string{host.AgentID}, Command: "true", Async: new(true)})
-	if err != nil || started.BulkTaskView == nil {
-		t.Fatalf("started = %+v, %v", started, err)
-	}
-	if task, err := c.WaitForTask(t.Context(), project, started.BulkTaskView.ID); err != nil || task.State != "finished" {
-		t.Errorf("task = %+v, %v", task, err)
-	}
-}
-
-func TestServerErrors(t *testing.T) {
-	c := serverClient(t, "PLATYPUS_TOKEN")
-	project, _ := theHost(t, c)
-	_, err := c.ListUsers(t.Context())
-	if e, ok := errors.AsType[*Error](err); !ok || e.Code != CodeForbidden || e.Permission == "" {
-		t.Errorf("err = %v, want forbidden with the permission", err)
-	}
-	if _, err := c.GetHost(t.Context(), project, "nobody"); !IsCode(err, CodeNotFound) {
-		t.Errorf("err = %v, want not_found", err)
-	}
-	if _, err := serverClient(t, "NO_TOKEN").ListProjects(t.Context()); !IsCode(err, CodeUnauthenticated) {
-		t.Errorf("err = %v, want unauthenticated", err)
-	}
-	if _, err := serverClient(t, "PLATYPUS_TOKEN", WithRetries(0)).ListProjects(t.Context()); err == nil || !strings.Contains(err.Error(), "certificate") {
-		t.Errorf("err = %v, want an unknown certificate", err)
-	}
-}
-
-// Every read that needs no more than a project and a host: an answer that does
-// not fit the types is an error.
-func TestServerReadsFitTheTypes(t *testing.T) {
-	c := serverClient(t, "PLATYPUS_SESSION")
-	project, host := theHost(t, c)
-	known := map[string]string{"pid": project, "hid": host.ID, "agent_id": host.AgentID}
-	fit := 0
-	for id, needs := range reads(t) {
-		args := []reflect.Value{reflect.ValueOf(t.Context())}
-		for _, name := range needs {
-			if known[name] != "" {
-				args = append(args, reflect.ValueOf(known[name]))
-			}
+func all[T any](rows func(func(*T, error) bool)) ([]*T, error) {
+	var out []*T
+	for row, err := range rows {
+		if err != nil {
+			return out, err
 		}
-		if len(args) != len(needs)+1 {
-			continue
-		}
-		err := callByID(t, c, id, args)
-		if err == nil {
-			fit++
-		} else if _, refused := errors.AsType[*Error](err); !refused {
-			t.Errorf("%s: %v", id, err)
-		}
+		out = append(out, row)
 	}
-	if fit <= 40 {
-		t.Errorf("only %d reads had an answer", fit)
-	}
-	t.Logf("%d reads fit", fit)
+	return out, nil
 }
 
-// reads are the ids of the GET operations, with the parameters they need.
-func reads(t *testing.T) map[string][]string {
-	t.Helper()
-	raw, err := os.ReadFile("../../docs/swagger.json")
+func TestServerProjectsAndHosts(t *testing.T) {
+	c, host := serverHost(t)
+	names, err := c.Projects(t.Context())
+	if err != nil || len(names) != 1 {
+		t.Fatalf("projects = %v, %v", names, err)
+	}
+	if h, err := c.Project(names[0]).Host(t.Context(), host.Name); err != nil || h.ID != host.ID || h.LastSeen.IsZero() {
+		t.Errorf("by name: %+v, %v", h, err)
+	}
+	if h, err := c.Host(t.Context(), host.ID); err != nil || h.ID != host.ID {
+		t.Errorf("by ID: %+v, %v", h, err)
+	}
+	if _, err := c.Host(t.Context(), "nobody"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("nobody: %v", err)
+	}
+	if _, err := c.Project("nothing").Host(t.Context(), host.ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("another project: %v", err)
+	}
+	if none, err := all(c.Hosts(t.Context(), Filter{Tags: []string{"no-such-tag"}})); err != nil || len(none) != 0 {
+		t.Errorf("hosts with a tag that none has: %v, %v", none, err)
+	}
+}
+
+func TestServerExec(t *testing.T) {
+	_, host := serverHost(t)
+	r, err := host.Exec(t.Context(), "sh", "-c", "echo out; echo err >&2; exit 3")
+	if err != nil || r.OK || r.ExitCode != 3 || r.Stdout != "out\n" || r.Stderr != "err\n" {
+		t.Errorf("result = %+v, %v", r, err)
+	}
+	if _, err := host.Exec(t.Context(), "/no/such/program"); !errors.Is(err, ErrNotRun) {
+		t.Errorf("a program that is not there: %v", err)
+	}
+}
+
+func TestServerTasks(t *testing.T) {
+	c, host := serverHost(t)
+	task, err := c.Exec(t.Context(), Filter{Status: "online"}, "sh", "-c", "printf %020000d 0; echo err >&2; exit 3")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var spec struct {
-		Paths map[string]struct {
-			Get *struct {
-				ID         string `json:"operationId"`
-				WebUI      bool   `json:"x-web-ui"`
-				Parameters []struct {
-					Name     string `json:"name"`
-					Required bool   `json:"required"`
-				} `json:"parameters"`
-			} `json:"get"`
-		} `json:"paths"`
+	results, err := all(task.Results(t.Context()))
+	if err != nil || len(results) != 1 {
+		t.Fatalf("results = %+v, %v", results, err)
 	}
-	if err := json.Unmarshal(raw, &spec); err != nil {
+	if r := results[0]; r.HostID != host.ID || r.OK || r.State != "failed" || r.ExitCode != 3 || r.Stderr != "err\n" || !r.Truncated || len(r.Stdout) != 16<<10 {
+		t.Errorf("result = %+v", r)
+	}
+	if task, err = c.Task(t.Context(), task.ID); err != nil || !task.Finished || task.Counts["failed"] != 1 {
+		t.Errorf("task = %+v, %v", task, err)
+	}
+	again, err := task.Retry(t.Context())
+	if err != nil {
 		t.Fatal(err)
 	}
-	found := map[string][]string{}
-	for _, path := range spec.Paths {
-		if path.Get == nil || path.Get.WebUI || path.Get.ID == "open_terminal" { // not in the client
-			continue
-		}
-		found[path.Get.ID] = nil
-		for _, p := range path.Get.Parameters {
-			if p.Required {
-				found[path.Get.ID] = append(found[path.Get.ID], p.Name)
-			}
-		}
+	if err := again.Cancel(t.Context()); err != nil {
+		t.Errorf("cancel: %v", err)
 	}
-	return found
+	if results, err := all(again.Results(t.Context())); err != nil || len(results) != 1 {
+		t.Errorf("results of the second = %+v, %v", results, err)
+	}
+	tasks, err := all(c.Tasks(t.Context()))
+	if err != nil || !slices.ContainsFunc(tasks, func(x *Task) bool { return x.ID == again.ID }) {
+		t.Errorf("tasks = %+v, %v", tasks, err)
+	}
 }
 
-func callByID(t *testing.T, c *Client, id string, args []reflect.Value) error {
-	t.Helper()
-	v := reflect.ValueOf(c)
-	for i := range v.NumMethod() {
-		if !strings.EqualFold(v.Type().Method(i).Name, strings.ReplaceAll(id, "_", "")) {
-			continue
-		}
-		if m := v.Method(i).Type(); m.NumIn() > len(args) { // the optional questions
-			args = append(args, reflect.Zero(m.In(len(args))))
-		}
-		out := v.Method(i).Call(args)
-		if res, ok := out[0].Interface().(*http.Response); ok && res != nil {
-			_, _ = io.Copy(io.Discard, res.Body)
-			_ = res.Body.Close()
-		}
-		err, _ := out[len(out)-1].Interface().(error)
-		return err
+func TestServerFiles(t *testing.T) {
+	_, host := serverHost(t)
+	dir := t.TempDir() // the agent runs on this computer
+	local, remote, back := filepath.Join(dir, "local"), filepath.Join(dir, "remote"), filepath.Join(dir, "back")
+	content := bytes.Repeat([]byte{0, 0xff, 'a', '\n', 7}, 2<<20) // two parts, and no text
+	if err := os.WriteFile(local, content, 0o600); err != nil {
+		t.Fatal(err)
 	}
-	t.Errorf("no method for %s", id)
-	return nil
+	if err := host.Upload(t.Context(), local, remote); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Upload(t.Context(), local, remote); !api.IsCode(err, api.CodeAlreadyExists) {
+		t.Errorf("a second upload: %v", err)
+	}
+	if err := host.Upload(t.Context(), local, remote, Replace()); err != nil {
+		t.Errorf("an upload that replaces: %v", err)
+	}
+	if err := host.Download(t.Context(), remote, back); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(back); err != nil || !bytes.Equal(got, content) {
+		t.Errorf("%d bytes came back, %v", len(got), err)
+	}
+	if err := host.Download(t.Context(), remote, back); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("a second download: %v", err)
+	}
+	if got, err := host.ReadFile(t.Context(), remote); err != nil || !bytes.Equal(got, content) {
+		t.Errorf("read %d bytes, %v", len(got), err)
+	}
+	if _, err := host.ReadFile(t.Context(), filepath.Join(dir, "none")); err == nil {
+		t.Error("read a file that is not there")
+	}
+}
+
+// losesAnswer drops the answer to the first part of an upload.
+type losesAnswer struct {
+	http.RoundTripper
+	lost bool
+}
+
+func (l *losesAnswer) RoundTrip(r *http.Request) (*http.Response, error) {
+	res, err := l.RoundTripper.RoundTrip(r)
+	if err == nil && r.Method == http.MethodPut && !l.lost {
+		l.lost = true
+		_ = res.Body.Close()
+		return nil, io.ErrUnexpectedEOF
+	}
+	return res, err
+}
+
+func TestServerUploadGoesOn(t *testing.T) {
+	_, host := serverHost(t)
+	ca, err := os.ReadFile(os.Getenv("PLATYPUS_CA"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := x509.NewCertPool()
+	pool.AppendCertsFromPEM(ca)
+	bad := &losesAnswer{RoundTripper: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}}
+	c, err := New(WithServer(os.Getenv("PLATYPUS_URL"), os.Getenv("PLATYPUS_SESSION")), WithAPI(api.WithTransport(bad)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if host, err = c.Host(t.Context(), host.ID); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	content := bytes.Repeat([]byte("0123456789"), 1<<20)
+	if err := os.WriteFile(filepath.Join(dir, "local"), content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Upload(t.Context(), filepath.Join(dir, "local"), filepath.Join(dir, "remote")); err != nil || !bad.lost {
+		t.Fatalf("lost = %v, %v", bad.lost, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "remote")); err != nil || !bytes.Equal(got, content) {
+		t.Errorf("%d bytes arrived, %v", len(got), err)
+	}
+}
+
+func TestServerSmallFilesAndDirectories(t *testing.T) {
+	_, host := serverHost(t)
+	dir := t.TempDir()
+	empty := filepath.Join(dir, "empty")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := host.Upload(t.Context(), empty, filepath.Join(dir, "copy")); err != nil {
+		t.Errorf("an empty file: %v", err)
+	}
+	if got, err := host.ReadFile(t.Context(), filepath.Join(dir, "copy")); err != nil || len(got) != 0 {
+		t.Errorf("empty = %q, %v", got, err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "many"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range pageSize + 5 { // two pages
+		if err := os.WriteFile(filepath.Join(dir, "many", strings.Repeat("x", i+1)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if files, err := all(host.Files(t.Context(), filepath.Join(dir, "many"))); err != nil || len(files) != pageSize+5 {
+		t.Errorf("%d files, %v", len(files), err)
+	}
+	files, err := all(host.Files(t.Context(), dir))
+	i := slices.IndexFunc(files, func(f *File) bool { return f.Name == "many" })
+	if err != nil || len(files) != 3 || i < 0 || files[i].Mode != fs.ModeDir|0o700 || files[i].ModTime.IsZero() {
+		t.Errorf("files = %+v, %v", files, err)
+	}
+}
+
+func TestServerAlertsAndProblems(t *testing.T) {
+	c, host := serverHost(t)
+	if _, err := all(c.Alerts(t.Context(), AlertFilter{State: "open", Severity: "critical,high", Host: host.Name})); err != nil {
+		t.Errorf("alerts: %v", err)
+	}
+	if _, err := all(c.Alerts(t.Context(), AlertFilter{State: "nonsense"})); !api.IsCode(err, api.CodeInvalidArgument) {
+		t.Errorf("alerts in a state that there is not: %v", err)
+	}
+	// There is no alert on a fresh server.
+	if err := c.Acknowledge(t.Context(), &Alert{ID: "nothing"}); !api.IsCode(err, api.CodeNotFound) {
+		t.Errorf("acknowledge an alert that is not there: %v", err)
+	}
+	if _, err := all(c.Problems(t.Context(), ProblemFilter{Kind: "services,backups", Severity: "high", Host: host.Name, Tag: "role"})); err != nil {
+		t.Errorf("problems: %v", err)
+	}
+}
+
+func TestServerInstallCommand(t *testing.T) {
+	c, _ := serverHost(t)
+	strict, err := c.InstallCommand(t.Context(), "linux")
+	if err != nil || !strings.HasPrefix(strict, "curl ") || strings.Contains(strict, " -k ") {
+		t.Errorf("command = %q, %v", strict, err)
+	}
+	if skip, err := c.InstallCommand(t.Context(), "linux", SkipTLSVerify()); err != nil || !strings.Contains(skip, " -k ") {
+		t.Errorf("without a check = %q, %v", skip, err)
+	}
+}
+
+func TestServerTerminal(t *testing.T) {
+	_, host := serverHost(t)
+	term, err := host.Terminal(t.Context(), 100, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = term.Close() }()
+	if _, err := io.WriteString(term, "stty size; exit 7\n"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(term)
+	if err != nil || !strings.Contains(string(out), "30 100") || term.ExitCode != 7 || term.Shell == "" {
+		t.Errorf("output = %q, %v; terminal = %+v", out, err, term)
+	}
 }

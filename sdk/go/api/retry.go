@@ -1,4 +1,4 @@
-package platypus
+package api
 
 import (
 	"context"

@@ -27,6 +27,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (JSON)* in the web UI, still `json` in the API, and its dialog shows an example
   of the messages. See [webhooks](docs/alert-webhook.md).
 
+- (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
+  for hosts, commands, files, terminals and alerts, and every other operation
+  of the API behind `client.API()`. See its
+  [README](sdk/go/README.md) (#627).
+
 ### Changed
 
 - (api) 29 operations that only serve pages of the web UI, such as

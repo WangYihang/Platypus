@@ -1325,7 +1325,7 @@ tasks:
       - docs/swagger.json
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
-      - sdk/go/*.gen.go
+      - sdk/go/api/*.gen.go
     vars:
       OUT: '{{.BUILD_DIR}}/swagger-check/docs'
     cmds:
@@ -1333,7 +1333,7 @@ tasks:
       - '{{.SWAG_INIT}} --quiet --output {{.OUT}}'
       - '{{.GO}} run ./scripts/api_types -from {{.OUT}}/swagger.json -to {{.OUT}}/schema.gen.ts -go {{.OUT}}'
       - |
-        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/*.gen.go; do
+        for f in docs/swagger.json docs/swagger.yaml {{.API_TYPES}} sdk/go/api/*.gen.go; do
           if ! cmp -s "{{.OUT}}/${f##*/}" "$f"; then
             echo "$f is stale: run scripts/task gen -- swagger and commit the result" >&2
             exit 1
@@ -1443,7 +1443,7 @@ tasks:
       - pkg/**/*.go
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
-    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/*.gen.go]
+    generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/api/*.gen.go]
     cmds:
       - '{{.SWAG_INIT}} --output docs'
       - '{{.GO}} run ./scripts/api_types -to {{.API_TYPES}}'

@@ -1,4 +1,4 @@
-package platypus
+package api
 
 import (
 	"context"
@@ -80,7 +80,7 @@ type wantError struct {
 
 // TestCases runs sdk/cases.json, which every client has to pass.
 func TestCases(t *testing.T) {
-	raw, err := os.ReadFile("../cases.json")
+	raw, err := os.ReadFile("../../cases.json")
 	if err != nil {
 		t.Fatal(err)
 	}

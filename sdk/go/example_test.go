@@ -4,49 +4,62 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 
 	platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 )
 
-// Lists the hosts of a project. The token needs projects:read and hosts:read.
+// The hosts that are offline. The token needs projects:read and hosts:read.
 func Example() {
 	ctx := context.Background()
-	client, err := platypus.New("https://platypus.example.com", os.Getenv("PLATYPUS_TOKEN"))
+	client, err := platypus.New() // PLATYPUS_SERVER and PLATYPUS_TOKEN
 	if err != nil {
 		log.Fatal(err)
 	}
-	pages := platypus.Pages(func(cursor string) (*platypus.HostListResponse, error) {
-		return client.ListHosts(ctx, "my-project", &platypus.ListHostsQuery{Limit: 200, Cursor: cursor})
-	})
-	for page, err := range pages {
+	for host, err := range client.Hosts(ctx, platypus.Filter{Status: "offline"}) {
 		if err != nil {
 			log.Fatal(err)
 		}
-		for _, host := range page.Hosts {
-			fmt.Println(host.Hostname, host.Online)
-		}
+		fmt.Println(host.Name, host.LastSeen)
 	}
 }
 
-func ExampleClient_WaitForTask() {
+// A command on every host with a tag.
+func ExampleClient_Exec() {
 	ctx := context.Background()
-	client, err := platypus.New("https://platypus.example.com", os.Getenv("PLATYPUS_TOKEN"))
+	client, err := platypus.New()
 	if err != nil {
 		log.Fatal(err)
 	}
-	started, err := client.BulkExec(ctx, "my-project", &platypus.BulkExecRequest{
-		AgentIDs: []string{"agent-1", "agent-2"}, Command: "uptime", Async: new(true),
-	})
-	if platypus.IsCode(err, platypus.CodeForbidden) {
-		log.Fatal("the token lacks hosts:exec")
-	}
+	task, err := client.Exec(ctx, platypus.Filter{Tags: []string{"role=web"}}, "uptime")
 	if err != nil {
 		log.Fatal(err)
 	}
-	task, err := client.WaitForTask(ctx, "my-project", started.BulkTaskView.ID)
+	for r, err := range task.Results(ctx) {
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(r.Host, r.State, r.ExitCode, r.Error, r.Stdout)
+	}
+}
+
+// An operation of the API that has no call of its own.
+func ExampleClient_API() {
+	ctx := context.Background()
+	client, err := platypus.New()
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(task.Counts)
+	project, err := client.ProjectID(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	host, err := client.Host(ctx, "web-1")
+	if err != nil {
+		log.Fatal(err)
+	}
+	list, err := client.API().ListHostContainers(ctx, project, host.ID, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(len(list.Containers))
 }

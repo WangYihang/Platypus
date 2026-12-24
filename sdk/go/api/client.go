@@ -1,10 +1,14 @@
-// Package platypus is a client for the REST API of a Platypus server of
-// version 2. Every operation of the API is a method of Client.
+// Package api has every operation of the REST API of a Platypus server of
+// version 2 as a method of Client. Most programs need only the package
+// platypus above it, whose API method gives a Client.
+//
+// The operations keep their names as the API does. The names of the types come
+// from the server's code and may change in a minor version.
 //
 // In an answer, a field that the server did not send is empty. In a request,
 // a field that may be left out is a pointer, and nil leaves it out: new(false)
 // is not the same as nil.
-package platypus
+package api
 
 import (
 	"crypto/tls"

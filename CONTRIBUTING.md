@@ -139,7 +139,8 @@ At the top:
 - `plugins`: the plugins the product ships, and the crates they share
 - `examples`: two plugins to learn from
 - `sdk/python`, `sdk/go`: the Python and Go clients, generated from
-  `docs/swagger.json`; `sdk/cases.json` says what each does with an answer
+  `docs/swagger.json`; `sdk/cases.json` says what each does with an answer,
+  `sdk/calls.json` what each call sends and returns
 - `docs`: the guides and the API description
 - `website`: the official website, see [its design](docs/design/website.md)
 - `deploy`: Docker Compose, Helm, dashboards

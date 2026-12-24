@@ -4,7 +4,7 @@ For programs that use a [Platypus](https://github.com/WangYihang/Platypus) serve
 of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
 first: tokens, error codes, limits and what stays stable are the same here.
 
-It needs Go 1.26 or newer and no other module. From version 2.1.0 on:
+It needs Go 1.26 or newer. From version 2.1.0 on:
 
 ```sh
 go get github.com/WangYihang/Platypus/sdk/go/v2
@@ -15,42 +15,84 @@ go get github.com/WangYihang/Platypus/sdk/go/v2
 ```go
 import platypus "github.com/WangYihang/Platypus/sdk/go/v2"
 
-client, err := platypus.New("https://platypus.example.com", token)
+client, err := platypus.New() // PLATYPUS_SERVER and PLATYPUS_TOKEN
 // …
-host, err := client.GetHost(ctx, project, hostID)
-if platypus.IsCode(err, platypus.CodeNotFound) {
-	// …
-}
+host, err := client.Host(ctx, "web-1")
+// …
+result, err := host.Exec(ctx, "uname", "-r")
+// …
+fmt.Print(result.Stdout)
 ```
 
-* **Every operation of the API is a method** of `Client`. `list_hosts` in
-  [swagger.yaml](https://github.com/WangYihang/Platypus/blob/main/docs/swagger.yaml) is `ListHosts`.
-* **In an answer**, a field that the server did not send is empty. Times are text, as the API sends them.
-* **In a request**, a field that may be left out is a pointer, and nil leaves it
-  out: `new(false)` turns a setting off, nil keeps it. An empty list is sent, nil is not.
-* **Lists**: `Pages` asks for one page after the other.
-* **Downloads and exports** return the `*http.Response`; close its body.
-* **Bulk tasks**: start one with `Async: new(true)`, then `WaitForTask`.
-* **Time limits** come from the context. Without one, a call waits 330 seconds for its answer.
-* **A server with its own certificate authority** needs `WithCA(pem)`, the
+| Call | What it does |
+|---|---|
+| `New`, `Projects`, `Project` | Connect; the names of the projects; the same client for another one |
+| `Hosts`, `Host` | Hosts by tag, text or status; one by its name or ID |
+| `InstallCommand` | The command that adds a new host |
+| `Exec` | Starts a command on many hosts, as a task |
+| `Task`, `Tasks` | A task from before; all of them |
+| `task.Results`, `Cancel`, `Retry` | The result of each host as it comes; stop it; again where it failed |
+| `host.Exec` | Runs a command and waits for it |
+| `host.Upload`, `Download` | Copy a file |
+| `host.Files`, `ReadFile` | A directory; the contents of a small file |
+| `host.Terminal` | A shell in a terminal |
+| `Alerts`, `Acknowledge`, `Problems` | What needs attention |
+| `API`, `ProjectID` | Every operation of the API, and the ID that most of them need |
+
+* **The server** comes from `PLATYPUS_SERVER`, `PLATYPUS_TOKEN`, `PLATYPUS_PROJECT` and `PLATYPUS_CA`, or from
+  `WithServer(address, token)`, which reads none of them. With only one project, it needs no name.
+* **Lists** are loops over all pages: `for host, err := range client.Hosts(ctx, filter)`.
+* **`Exec` on many hosts needs a filter.** `Filter{All: true}` is every host. A tag without its value, such as
+  `role=` from an empty variable, is an error.
+* **An exit code other than 0 is a result**, no error. A command that did not run is one, `ErrNotRun`. A command
+  may take 5 minutes. Its output is text: copy a file for bytes.
+* **`Upload` and `Download` do not replace a file** without `Replace()`. The file appears once it is complete.
+* **Time limits** come from the context.
+* **A server with its own certificate authority** needs `PLATYPUS_CA` or `WithCA(pem)`, the
   authority's certificate and not only the server's own. The web UI offers it under
   **AI agents**. There is no option that turns the check off: whoever is in
   between could read the token. For the same reason `http://` works only for this computer.
 
+### Every other operation
+
+The package `api` has them all: `list_hosts` in
+[swagger.yaml](https://github.com/WangYihang/Platypus/blob/main/docs/swagger.yaml) is `ListHosts`.
+
+```go
+project, err := client.ProjectID(ctx)
+// …
+list, err := client.API().ListHostContainers(ctx, project, host.ID, nil)
+```
+
+* **In an answer**, a field that the server did not send is empty. Times are text, as the API sends them.
+* **In a request**, a field that may be left out is a pointer, and nil leaves it
+  out: `new(false)` turns a setting off, nil keeps it. An empty list is sent, nil is not.
+* **Lists**: `api.Pages` asks for one page after the other.
+* **Downloads and exports** return the `*http.Response`; close its body.
+
 ### Errors
 
-A refusal or a failure of the server is an `*Error` with `Status`, `Code`, `Message`
-and, for `CodeForbidden`, `Permission`. Without an answer it is the error of `net/http`.
+A refusal or a failure of the server is a `*platypus.Error` with `Status`, `Code`, `Message`
+and, for `api.CodeForbidden`, `Permission`. Without an answer it is the error of `net/http`.
 
-The client repeats a call up to 3 times (`WithRetries`) where that is safe: after
+```go
+if api.IsCode(err, api.CodeOffline) { … }
+if errors.Is(err, platypus.ErrNotFound) { … } // no host has the name
+```
+
+The client repeats a call up to 3 times (`api.WithRetries`) where that is safe: after
 `rate_limited`, `unavailable` and `request_timeout`, with the pause the server asks for
 if that is at most a minute; and a read that got no answer. It never repeats a
 change that may have happened, nor one whose body is a stream that cannot be read twice.
+`Upload` asks the server how far it got and goes on from there, for about two minutes without progress.
 
 ## Versions
 
 The client has the version of the server it was made from. It works with every
 later server of the same major version; for new operations, take a newer client.
+
+The calls above stay as they are within version 2. The operations of `API` keep their names as the API does, but
+**the names of their types may change in a minor version**: they come from the server's code.
 
 ## Licence
 
@@ -59,9 +101,10 @@ the server included, is under the LGPL 3.0.
 
 ## Work on it
 
-The files `*.gen.go` come from `docs/swagger.json` with `scripts/api_types`. They are in
+The files `api/*.gen.go` come from `docs/swagger.json` with `scripts/api_types`. They are in
 git, because Go fetches the module from there. The rest is written by hand.
-`sdk/cases.json` says what every client does with an answer; the tests read it.
+`sdk/cases.json` says what every client does with an answer, `sdk/calls.json` what each call sends and
+returns; the tests read them.
 
 ```sh
 scripts/task gen -- swagger   # after a change of the API

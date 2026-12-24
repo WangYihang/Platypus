@@ -1,5 +1,5 @@
 // api_types writes from docs/swagger.json the types of the web UI's API and
-// the operations and types of the Go client (sdk/go), so that what the server
+// the operations and types of the Go client (sdk/go/api), so that what the server
 // says about an answer is said once, in Go. Run it with `task gen -- swagger`;
 // the UI gives the types its own names in desktop/frontend/src/lib/api.
 //
@@ -21,7 +21,7 @@ import (
 func main() {
 	from := flag.String("from", "docs/swagger.json", "the API description")
 	to := flag.String("to", "desktop/frontend/src/lib/api/schema.gen.ts", "the TypeScript file to write")
-	goDir := flag.String("go", "sdk/go", "the directory for the Go files")
+	goDir := flag.String("go", "sdk/go/api", "the directory for the Go files")
 	flag.Parse()
 	if err := run(*from, *to, *goDir); err != nil {
 		log.Fatal("api_types: ", err)
