@@ -244,7 +244,7 @@
         },
         "notKept": "Not kept",
         "moreAddresses": "and {{n}} more",
-        "madeUp": "\", made up\"",
+        "madeUp": ", made up",
         "madeUpWhy": "Software chose this MAC, not the maker of a network card: a virtual machine, a container, or a phone that hides its own. It may come back with another one, as a new row.",
         "addresses": "Addresses",
         "manyAddresses": "Many addresses",
