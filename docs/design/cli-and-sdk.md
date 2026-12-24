@@ -368,6 +368,23 @@ description, so the second one generates it anew. After G #628 is useful, after 
 
 **Not here:** the CLI for administration (users, roles, settings), a Terraform provider, host to host copies, terminals that survive a lost connection.
 
+## Before the merge
+
+This branch waits until v2.0.0 is out. The merge has to look at these:
+
+- **The migration** is `000114_download_resume.sql`. 000113 belongs to a repair for v2.0.0. Until that is on
+  `main`, the migration lint, and with it `TestMigrationLint`, reports the gap. If `main` has a 000114 by
+  then, the lint says that too.
+- **Files that are generated**: on a conflict take those of `main`, then run `scripts/task gen -- proto swagger`,
+  which also writes the types of the web UI and the Go and TypeScript clients. New fields of `main` in `rpc.proto` could
+  have taken the numbers of `raw`, `stdout_truncated` and `stderr_truncated` in `ExecRequest` and `ExecResponse`.
+- **New operations of `main`** need a description. Those only for the web UI are marked `x-web-ui`, see
+  [the calls](client-front-door.md).
+- **The changelog**: our entries move from the section of v2.0.0 to that of v2.1.0. The guides say v2.1.0 already.
+- **Codes for the command line** name their server now. `forward` of a `platypus-cli` before this does not take them.
+- **Not tried yet**: the workflows `npm.yaml` and `pypi.yaml`, a whole `release.sh`, Homebrew and Scoop, the CLI on
+  Windows and macOS, `exec` with `raw` on Windows, and an agent of v2.0.0 with the new server.
+
 ## Decisions
 
 1. **Our own small generator writes the Go and TypeScript code**, inside `scripts/api_types`. A new field changes 2 lines
