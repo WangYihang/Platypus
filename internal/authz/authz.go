@@ -170,13 +170,7 @@ const (
 
 // serverAction reports whether action is a server permission: the
 // global role must hold it, whatever the project.
-func serverAction(action Action) bool {
-	switch action {
-	case ProjectsCreate, ProjectsDelete, AdminUsers, AdminRoles, AdminSettings:
-		return true
-	}
-	return false
-}
+func serverAction(action Action) bool { return slices.Contains(serverActions, action) }
 
 // agentAction reports whether action is one only agents perform.
 func agentAction(action Action) bool { return action == AgentEnroll || action == AgentLink }
