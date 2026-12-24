@@ -54,11 +54,11 @@ func TestComplete(t *testing.T) {
 		t.Errorf("nothing is wrong with tag_host: %v", err)
 	}
 	op := api.Paths.Paths["/hosts/{hid}"].Post
-	got, err := json.Marshal([]any{op.Extensions, op.Parameters[0].Example, op.Parameters[1].Example})
+	got, err := json.Marshal([]any{op.Extensions, op.Parameters[0].Extensions, op.Parameters[1].Example})
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `[{"x-example":{"host_ids":["3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53"],"key":"env","kind":"own","value":"prod"},"x-permissions":["hosts:annotate"],"x-session-only":true},"3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53",null]`
+	const want = `[{"x-example":{"host_ids":["3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53"],"key":"env","kind":"own","value":"prod"},"x-permissions":["hosts:annotate"],"x-session-only":true},{"x-example":"3f2b8c1d-5a64-4e0f-9b7a-2d1c6e8f4a53"},null]`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}

@@ -23,7 +23,7 @@ type documented struct {
 		Name     string `json:"name"`
 		In       string `json:"in"`
 		Required bool   `json:"required"`
-		Example  any    `json:"example"`
+		Example  any    `json:"x-example"`
 	} `json:"parameters"`
 }
 

@@ -1368,6 +1368,9 @@ tasks:
       - docs/swagger.yaml
       - docs/swagger.json
       - scripts/api_spec/*.go
+      - sdk/*/examples/reference*
+      - sdk/go/examples/reference/main.go
+      - internal/cmd/cli/testdata/reference.sh
       - scripts/api_types/*.go
       - '{{.API_TYPES}}'
       - sdk/go/api/*.gen.go
@@ -1489,6 +1492,9 @@ tasks:
       - internal/**/*.go
       - pkg/**/*.go
       - scripts/api_spec/*.go
+      - sdk/*/examples/reference*
+      - sdk/go/examples/reference/main.go
+      - internal/cmd/cli/testdata/reference.sh
       - scripts/api_types/*.go
       - exclude: '**/*_test.go'
     generates: [docs/swagger.yaml, docs/swagger.json, '{{.API_TYPES}}', sdk/go/api/*.gen.go, sdk/typescript/src/api/*.gen.ts]

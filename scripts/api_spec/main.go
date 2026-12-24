@@ -1,6 +1,7 @@
 // api_spec completes the API description that swag writes, swagger.json and
 // swagger.yaml, with what the annotations do not say: what a caller needs, from
-// the rules that internal/server/access tests, and an example of each request.
+// the rules that internal/server/access tests, an example of each request, and
+// code for those that the SDKs and platypus-cli have a call for.
 // Run it with `task gen -- swagger`.
 package main
 
@@ -41,7 +42,7 @@ func run(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := complete(&api, needs); err != nil {
+	if err := errors.Join(complete(&api, needs), addSamples(&api)); err != nil {
 		return err
 	}
 	out, err := json.MarshalIndent(&api, "", "    ")

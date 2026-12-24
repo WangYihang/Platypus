@@ -34,6 +34,7 @@ type operation struct {
 	Administrator any `json:"x-administrator"`
 	SessionOnly   any `json:"x-session-only"`
 	BodyExample   any `json:"x-example"`
+	CodeSamples   any `json:"x-samples"`
 
 	method, path string
 
@@ -58,6 +59,7 @@ type parameter struct {
 	Required         bool    `json:"required"`
 	Schema           *schema `json:"schema"` // of a body
 	CollectionFormat string  `json:"collectionFormat"`
+	RequestExample   any     `json:"x-example"`
 }
 
 type response struct {

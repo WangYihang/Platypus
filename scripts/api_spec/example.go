@@ -38,19 +38,22 @@ func addExample(api *spec.Swagger, op *spec.Operation, p *spec.Parameter) error 
 	if p.In == "body" {
 		return addBody(api, op, p)
 	}
-	if !p.Required || p.Example != nil {
-		return nil
-	}
+	value := p.Example
 	switch {
+	case value != nil || !p.Required:
 	case len(p.Enum) > 0:
-		p.Example = p.Enum[0]
+		value = p.Enum[0]
 	case p.In == "path" && ids[p.Name] != "":
-		p.Example = ids[p.Name]
+		value = ids[p.Name]
 	case p.Name == "host" && p.Type == "array":
-		p.Example = []any{ids["hid"], otherHost}
+		value = []any{ids["hid"], otherHost}
 	default:
 		return fmt.Errorf("no example(…) for the parameter %s", p.Name)
 	}
+	if value != nil {
+		p.AddExtension("x-example", value)
+	}
+	p.Example = nil // Swagger 2.0 has it in a schema only
 	return nil
 }
 
