@@ -3,6 +3,7 @@ package plugin
 import (
 	"os"
 	"strconv"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -10,6 +11,10 @@ import (
 // dirSearchFlag opens a directory for lookups below it only, which needs
 // no read permission on it.
 const dirSearchFlag = unix.O_PATH
+
+// readWait limits the reads of files that make a reader wait for data, though
+// they are regular ones: /proc/kmsg, trace_pipe. Others do not know a deadline.
+var readWait = 10 * time.Second
 
 // chmodAt changes the mode of name in dirfd and refuses a link.
 // fchmodat takes AT_SYMLINK_NOFOLLOW only from Linux 6.6 on, and

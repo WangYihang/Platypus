@@ -140,7 +140,7 @@ func goFileMode(m uint32) fs.FileMode {
 // openPlainAt opens name in dirfd, refusing links and special files.
 // The type is looked at before the open, because opening a device can
 // have side effects, and again on the opened file. With O_NONBLOCK the
-// open does not wait; the flag is cleared afterwards.
+// open does not wait; the flag is cleared afterwards, except with readWait.
 func openPlainAt(dirfd int, name, path string, flags int, perm uint32) (*os.File, error) {
 	if i, err := lstatAt(dirfd, name); err == nil && i.mode&fs.ModeSymlink == 0 && specialFile(i.mode) {
 		return nil, errNotRegularFile
@@ -154,14 +154,19 @@ func openPlainAt(dirfd int, name, path string, flags int, perm uint32) (*os.File
 	if err == nil && specialFile(goFileMode(uint32(st.Mode))) { //nolint:unconvert // see lstatAt
 		err = errNotRegularFile
 	}
-	if err == nil {
+	limited := readWait > 0 && flags&unix.O_ACCMODE == unix.O_RDONLY
+	if err == nil && !limited {
 		err = unix.SetNonblock(fd, false)
 	}
 	if err != nil {
 		_ = unix.Close(fd)
 		return nil, err
 	}
-	return os.NewFile(uintptr(fd), path), nil
+	f := os.NewFile(uintptr(fd), path)
+	if limited {
+		_ = f.SetReadDeadline(time.Now().Add(readWait)) // an error: its reads never wait
+	}
+	return f, nil
 }
 
 // openFileChecked opens the checked path for reading. A directory opens
