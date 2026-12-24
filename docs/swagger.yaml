@@ -13432,7 +13432,7 @@ definitions:
         type: string
       session_count:
         description: |-
-          Counts.
+          Counts over all projects, absent for a token for chosen projects.
 
           SessionCount stays as the legacy "live agent count" alias for
           backwards-compat with older clients; new fields are
@@ -13455,15 +13455,10 @@ definitions:
     - date
     - git_repo
     - goroutines
-    - host_count
-    - live_host_count
-    - live_session_count
     - mem_alloc_bytes
     - public_addr
-    - session_count
     - started_at
     - started_at_unix
-    - total_session_count
     - version
     type: object
   internal_api.setHostNoteBody:
@@ -15585,6 +15580,10 @@ paths:
                   $ref: '#/definitions/internal_api.authSessionItem'
                 type: array
             type: object
+        "403":
+          description: a token for chosen projects
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
       security:
       - BearerAuth: []
       summary: List where you are signed in
@@ -15659,7 +15658,8 @@ paths:
     get:
       description: Returns the server's build version/commit/date, process start time,
         public ingress address, runtime stats (goroutines, memory), and cross-project
-        host/session counts. Intended for 1 Hz status-bar polling.
+        host/session counts, which a token for chosen projects does not get. Intended
+        for 1 Hz status-bar polling.
       operationId: get_server_info
       produces:
       - application/json

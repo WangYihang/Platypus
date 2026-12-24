@@ -105,4 +105,20 @@ func TestTokenForOneProjectReadsNoAccountActivity(t *testing.T) {
 	}
 }
 
+// Nor does it get the counts over all projects or the sessions of its owner.
+func TestTokenForOneProjectGetsNoServerCounts(t *testing.T) {
+	s := newAccessServer(t)
+	limited := s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{s.here.id}}, "projects:read")
+	for token, open := range map[string]bool{limited: false, s.token(t, s.root.ID, "projects:read"): true, s.sessionOf(t, s.root.ID): true} {
+		w := s.do(http.MethodGet, "/api/v1/info", token, "")
+		if w.Code != http.StatusOK || strings.Contains(w.Body.String(), "_count") != open || !strings.Contains(w.Body.String(), `"version"`) {
+			t.Errorf("info, want counts: %v: %d %s", open, w.Code, w.Body)
+		}
+		w = s.do(http.MethodGet, "/api/v1/auth/sessions", token, "")
+		if (w.Code == http.StatusOK) != open || !open && !strings.Contains(w.Body.String(), "session_required") {
+			t.Errorf("sessions, want them: %v: %d %s", open, w.Code, w.Body)
+		}
+	}
+}
+
 func discard[T any](_ T, err error) error { return err }

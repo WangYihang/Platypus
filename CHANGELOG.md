@@ -12,8 +12,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   changed now, without a new secret. Both are under *Account → Tokens*, and in the
   API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
   /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
-  everywhere, as before. During a rolling update, a server of the version before
-  refuses limited tokens. See
+  everywhere, as before. A limited token also gets no list of your sessions and
+  no counts over all projects from `GET /api/v1/info`. During a rolling update, a
+  server of the version before refuses limited tokens. See
   [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
 - (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
   the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single

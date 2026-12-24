@@ -1566,6 +1566,12 @@
                                 }
                             }
                         }
+                    },
+                    "403": {
+                        "description": "a token for chosen projects",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
                     }
                 }
             }
@@ -1674,7 +1680,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts. Intended for 1 Hz status-bar polling.",
+                "description": "Returns the server's build version/commit/date, process start time, public ingress address, runtime stats (goroutines, memory), and cross-project host/session counts, which a token for chosen projects does not get. Intended for 1 Hz status-bar polling.",
                 "produces": [
                     "application/json"
                 ],
@@ -39724,15 +39730,10 @@
                 "date",
                 "git_repo",
                 "goroutines",
-                "host_count",
-                "live_host_count",
-                "live_session_count",
                 "mem_alloc_bytes",
                 "public_addr",
-                "session_count",
                 "started_at",
                 "started_at_unix",
-                "total_session_count",
                 "version"
             ],
             "properties": {
@@ -39770,7 +39771,7 @@
                     "type": "string"
                 },
                 "session_count": {
-                    "description": "Counts.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
+                    "description": "Counts over all projects, absent for a token for chosen projects.\n\nSessionCount stays as the legacy \"live agent count\" alias for\nbackwards-compat with older clients; new fields are\nLiveSessionCount / TotalSessionCount and HostCount /\nLiveHostCount.",
                     "type": "integer"
                 },
                 "started_at": {
