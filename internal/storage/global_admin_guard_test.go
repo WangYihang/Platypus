@@ -115,7 +115,12 @@ func TestRoleUpdateKeepsProjectAdmins(t *testing.T) {
 	if err := db.Roles().Create(ctx, boss, []string{adminPerm, "projects:read"}); err != nil {
 		t.Fatal(err)
 	}
-	lose := func() error { return db.Roles().Update(ctx, boss, []string{"projects:read"}, adminPerm) }
+	lose := func() error {
+		return db.Roles().Edit(ctx, storage.RoleEdit{Slug: "boss", AdminPerm: adminPerm, Change: func(r *storage.Role) error {
+			r.Permissions = []string{"projects:read"}
+			return nil
+		}})
+	}
 	owner := seedUser(t, db, "owner", user.RoleAdmin)
 	a, b := seedUser(t, db, "alice", user.RoleViewer), seedUser(t, db, "bob", user.RoleViewer)
 	p, q := seedProject(t, db, "p", "P", owner), seedProject(t, db, "q", "Q", owner)

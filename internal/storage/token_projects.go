@@ -27,7 +27,7 @@ func (r *AuthTokenRepo) tokenProjects(ctx context.Context, tokenID string, all b
 // projectsOf are the project ids of the limited tokens that where selects,
 // by token.
 func (r *AuthTokenRepo) projectsOf(ctx context.Context, where string, args ...any) (map[string][]string, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT token_id, project_id FROM token_projects `+where+` ORDER BY token_id, project_id`, args...)
+	rows, err := r.db.QueryContext(ctx, `SELECT token_id, project_id FROM token_projects `+where+` ORDER BY token_id, project_id`, args...) //nolint:gosec // G202: where is one of two literals
 	if err != nil {
 		return nil, err
 	}
