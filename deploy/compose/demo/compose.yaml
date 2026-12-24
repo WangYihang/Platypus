@@ -53,7 +53,7 @@ services:
   # The Platypus server with the web interface.
   server:
     <<: *limits
-    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.2
+    image: ghcr.io/wangyihang/platypus-server:v2.0.0-rc.3
     user: "65532:65532" # not root
     read_only: true
     tmpfs: ["/tmp:size=64m,mode=1777"]

@@ -49,6 +49,22 @@ test("Ctrl+` opens and closes it anywhere, and starts no shell", async ({ page }
     expect(await shellsStarted()).toBe(before);
 });
 
+test("what is typed before the connection is there arrives", async ({ page }) => {
+    let connect = () => {};
+    const typed = new Promise<void>((resolve) => (connect = resolve));
+    // The page's socket opens when this is through.
+    await page.routeWebSocket(/\/terminal\/ws/, async (ws) => {
+        await typed;
+        ws.connectToServer();
+    });
+    await openButton(page).click();
+    // The terminal takes the keyboard by itself.
+    await expect(page.locator(".xterm-helper-textarea")).toBeFocused();
+    await page.keyboard.type("echo early-$((40+2))\n");
+    connect();
+    await expect(rows(page)).toContainText("early-42");
+});
+
 test("a shell outlives navigation and collapsing, and closing it asks", async ({ page }) => {
     const before = await shellsStarted();
     await openButton(page).click();

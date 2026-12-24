@@ -78,7 +78,7 @@ You need:
 
    ```bash
    helm install platypus oci://ghcr.io/wangyihang/charts/platypus \
-     --version 2.0.0-rc.2 -n platypus -f platypus-values.yaml
+     --version 2.0.0-rc.3 -n platypus -f platypus-values.yaml
    kubectl -n platypus rollout status statefulset/platypus
    ```
 
@@ -444,8 +444,7 @@ The settings involved (`server.shutdownGraceSeconds`,
 `rollout.partition` for a canary) and the rules that make two versions
 coexist are in [upgrading](upgrading.md).
 
-Migrations only go forward. To go back to an older version, restore
-the backup taken before the upgrade.
+How to go back to an older version is there too. Always make the backup first.
 
 ## Backup and restore
 

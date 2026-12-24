@@ -34,6 +34,8 @@ agent 用连接内部的一个固定密钥识别服务端（见 [agent 连接的
 - **使用反向代理或 Ingress**，配公开受信任的证书：Compose 有[反向代理 profile](deploy-compose.md#反向代理-profile)，
   Kubernetes 有 [Ingress](deploy-kubernetes.md#tls-终止)。不要对外开放服务端自己的端口。在 `PLATYPUS_TRUSTED_PROXIES`
   里写上这个代理，而且只写它：登录限速和活动日志会从它的请求头里读取客户端地址。
+  代理必须自己设置 `X-Forwarded-For`，或者删掉客户端发来的。nginx 里写
+  `proxy_set_header X-Forwarded-For $remote_addr;`。如果只设置了 `X-Real-IP`，客户端就能冒充任何地址。
 - **使用你自己的证书**：把 `cert.pem`（包含证书链）和 `key.pem`（权限 0600，运行服务端的用户能读）放进数据目录。
   证书必须包含 `--external-addr` 里的主机名。服务端不会修改这两个文件，续期后的文件会在一分钟内生效。
   如果证书来自私有 CA，续期时请用同一个 CA：agent 信任的是安装时使用的那个 CA。

@@ -46,7 +46,7 @@ Before you start:
 - Sign your own plugins again before you upgrade the server.
 - There are no new agents for MIPS and 32-bit FreeBSD. Installed ones keep running.
 
-The [upgrade guide](../../docs/upgrading.md) has the steps. There is also a [longer list of changes](../../docs/whats-new.md#before-you-upgrade).
+The [upgrade guide](../../docs/upgrading.md) has the steps. There is also a [longer list of changes](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
 
 ## What is missing or not tested
 

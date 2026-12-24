@@ -25,15 +25,18 @@ setup needs PostgreSQL and S3 object storage
 Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
-   new one; coming from v2.0.0-rc.1, start with
-   [what is new](whats-new.md#before-you-upgrade).
+   new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
+   from v2.0.0-rc.1, start with
+   [what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
 2. [Back up the server](backup.md), with one command while it runs.
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
-Migrations only go forward. To go back to an older version, restore the
-backup taken before the upgrade.
+**Going back.** Always make the backup: a migration cannot be undone. From
+v2.0.0-rc.3 to v2.0.0-rc.2 [you do not need it](#from-v200-rc2-to-v200-rc3)
+unless the data is damaged: start the old version on the same database, and
+nothing is lost. To go back between other versions, restore the backup.
 
 ## With one command
 
@@ -167,6 +170,24 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.0.0-rc.2 to v2.0.0-rc.3
+
+The [usual steps](#upgrading-the-server) are enough: back up, replace the
+server, then use **Upgrade…** on one host, and on the others when it is fine.
+No setting of Platypus has to change. If your reverse proxy sets only `X-Real-IP`,
+read [hardening](hardening.md#tls) first. Look at your scripts too:
+[what is new](whats-new.md#before-you-upgrade) names what they may no longer do.
+
+**The database**: migration 000112 adds one empty column to the hosts. It
+takes a moment, also with many hosts, and several replicas can be updated one
+after the other.
+
+**Back to v2.0.0-rc.2**: start the old version on the same database, SQLite or
+PostgreSQL. Nothing is lost, as the new column does not disturb it. Agents
+that were upgraded stay as they are and work with the older server. Restore
+the backup only if the data is damaged: what happened since then is lost, and a
+host that was added since has to be installed again.
 
 ## Migrations that take long
 

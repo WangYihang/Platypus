@@ -6,16 +6,40 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.0.0-rc.3
+    slug: v2.0.0-rc.3
     en:
       new:
         - "Stop an agent, or remove a host together with its agent, from the page of the host. The agent must be upgraded. See [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host)."
         - "A webhook can send the details of a host to another system, for example when the host comes online. See [webhooks](docs/alert-webhook.md)."
+        - "When the agent of a host was installed again, the page of the new host offers to replace the old one, which keeps its name, tags and history. See [when an agent was installed again](docs/agent-link.md#when-an-agent-was-installed-again)."
+        - "An enrollment token that is restricted to a machine works. It refused every host."
+        - "What you type right after opening a terminal arrives. The first characters could be lost."
+      upgrade:
+        - "Back up the database and the key that encrypts the CA (the KEK). The change of the database takes a moment."
+        - "After the server, upgrade the agents with Upgrade… in the web UI, first on one host. Coming from v2.0.0-rc.1, read the part about v2.0.0-rc.2 below first."
+        - "If your reverse proxy sets only `X-Real-IP`, it must also write `X-Forwarded-For` itself or remove it. See [hardening](docs/hardening.md#tls)."
+      breaking:
+        - "An access token no longer changes the account of its owner: not the password, the sessions or other tokens. The answer is 403 with the code `session_required`."
+        - "A new password has at least 8 characters, also through the API and for the first admin. Passwords that are set already go on working."
+        - "28 operations of the API are only for the web UI and may change in any version. They have the mark `x-web-ui`. See [what stays stable](docs/api.md#what-stays-stable)."
+        - "The Python client comes to PyPI with v2.1.0. Its calls will become fewer and shorter until then."
     zh:
       new:
         - "可以在主机的页面上停止 agent，或者把主机和它的 agent 一起移除。需要先升级 agent。参见[停止 agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host)。"
         - "Webhook 可以把主机的详细信息发给其他系统，例如在主机上线时。参见 [webhook](docs/alert-webhook.md)。"
+        - "重新安装 agent 以后，新主机的页面会提示替换旧主机，旧主机的名称、标签和历史都会保留。参见[重新安装 agent 之后](docs/agent-link.md#when-an-agent-was-installed-again)。"
+        - "限定机器的注册令牌现在可以使用。以前它会拒绝所有主机。"
+        - "打开终端后马上输入的内容会完整送达，以前开头的字符可能丢失。"
+      upgrade:
+        - "先备份数据库和加密 CA 的密钥（KEK）。这次改动数据库只需要一瞬间。"
+        - "升级服务端以后，在网页界面里用“升级…”升级 agent，先升级一台。从 v2.0.0-rc.1 升级时，请先看下面 v2.0.0-rc.2 的内容。"
+        - "如果你的反向代理只设置了 `X-Real-IP`，它还必须自己设置 `X-Forwarded-For`，或者删掉客户端发来的。见[安全加固](docs/hardening.md#tls)。"
+      breaking:
+        - "访问令牌不能再修改它的所有者的账号，包括密码、会话和其他令牌。这类请求返回 403，`code` 是 `session_required`。"
+        - "新密码至少要有 8 个字符，通过 API 设置的密码和第一个管理员的密码也一样。以前设置的密码可以继续使用。"
+        - "有 28 个 API 操作只供网页界面使用，任何版本都可能改动，它们带有 `x-web-ui` 标记。见[哪些内容保持不变](docs/api.md#what-stays-stable)。"
+        - "Python 客户端从 v2.1.0 开始发布到 PyPI。到那时，它的调用会更少、更短。"
   - heading: v2.0.0-rc.2
     slug: v2.0.0-rc.2
     en:

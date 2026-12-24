@@ -13,7 +13,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/WangYihang/Platypus.git
-    targetRevision: v2.0.0-rc.2
+    targetRevision: v2.0.0-rc.3
     path: deploy/helm/platypus
     helm:
       releaseName: platypus

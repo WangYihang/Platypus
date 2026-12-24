@@ -46,7 +46,7 @@ Linux 主机还有一份[资产清单](../../../docs/host-inventory.md)，包括
 - 自己写的插件要重新签名，在升级服务端之前做。
 - 不再提供 MIPS 和 32 位 FreeBSD 的新版 agent，已经装好的可以继续运行。
 
-升级步骤见[升级指南](../../../docs/upgrading.md)，更多变化见[这份列表](../../../docs/whats-new.md#before-you-upgrade)。
+升级步骤见[升级指南](../../../docs/upgrading.md)，更多变化见[这份列表](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/zh/whats-new.md#升级之前)。
 
 ## 还没有的功能和没测过的地方
 

@@ -36,7 +36,7 @@ You need Docker with the Compose plugin (`docker compose version`) and
 the Compose file, its configuration and the Grafana dashboards):
 
 ```bash
-git clone --depth 1 --branch v2.0.0-rc.2 https://github.com/WangYihang/Platypus
+git clone --depth 1 --branch v2.0.0-rc.3 https://github.com/WangYihang/Platypus
 cd Platypus/deploy/compose
 ```
 
@@ -153,7 +153,7 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 
 | `.env` variable | Default | Meaning |
 |---|---|---|
-| `PLATYPUS_VERSION` | `v2.0.0-rc.2` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
+| `PLATYPUS_VERSION` | `v2.0.0-rc.3` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
 | `PLATYPUS_IMAGE` | `ghcr.io/wangyihang/platypus-server` | Image repository, for a mirror. |
 | `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | `host:port` agents dial. |
 | `PLATYPUS_AGENT_HOSTNAMES` | | Other names agents may dial, comma-separated. |
@@ -233,9 +233,8 @@ drains for up to `PLATYPUS_SHUTDOWN_GRACE` (20 s): in-flight requests
 finish, agents are told to reconnect, and a terminal still open at the
 end is closed with a "connection moved" message (reopen it). Database
 migrations run at start; `/readyz`, and so the healthcheck, fails until
-they have. Agents reconnect on their own. Migrations only go forward: to
-go back to an older version, restore the backup taken before the
-upgrade. More in [upgrading](upgrading.md).
+they have. Agents reconnect on their own. How to go
+back to an older version, and more, is in [upgrading](upgrading.md).
 
 ## Backup and restore
 

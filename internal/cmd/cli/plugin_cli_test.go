@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -158,7 +159,7 @@ func TestCLI_KeygenRefusesOverwriteWithoutForce(t *testing.T) {
 	dir := t.TempDir()
 	skPath := filepath.Join(dir, "sk")
 	pkPath := filepath.Join(dir, "pk")
-	if err := os.WriteFile(skPath, []byte("placeholder"), 0o600); err != nil {
+	if err := os.WriteFile(skPath, []byte("placeholder"), 0o644); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	rc := &runContext{Context: context.Background()}
@@ -169,6 +170,9 @@ func TestCLI_KeygenRefusesOverwriteWithoutForce(t *testing.T) {
 	// With --force, succeeds.
 	if err := (&pluginKeygenCmd{OutSecret: skPath, OutPublic: pkPath, Force: true}).Run(rc); err != nil {
 		t.Errorf("with --force: %v", err)
+	}
+	if info, err := os.Stat(skPath); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("the secret key: %v, %v", info.Mode(), err)
 	}
 }
 
