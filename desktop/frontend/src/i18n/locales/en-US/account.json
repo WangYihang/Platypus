@@ -34,17 +34,31 @@
         "never": "Never",
         "isRevoked": "revoked",
         "new": {
-            "title": "Issue personal access token",
-            "description": "The plaintext appears once after creation — copy it before closing the next dialog.",
+            "title": "New token",
+            "subtitle": "Scripts and programs use a token to act as you. It can never do more than you.",
             "example": "e.g. ci-runner",
-            "permissions": "your permissions",
-            "noPermissions": "Your role doesn't grant any permissions — there's nothing to scope a token to. Ask an admin to update your role.",
-            "days": "Expires in (days)"
+            "days": "Valid for (days)",
+            "where": "Projects it works in",
+            "all": "Every project I am in, also later ones",
+            "chosen": "Only chosen projects",
+            "search": "Search projects",
+            "notIn": "Not found, or you are not in it",
+            "noProjects": "You are in no project yet."
         },
         "issued": {
             "title": "Token issued",
             "description": "It can never be retrieved again — issue a new one if you lose it."
-        }
+        },
+        "edit": {
+            "title": "Token: {{name}}",
+            "subtitle": "The token keeps its secret and its end: {{date}}.",
+            "one": "Edit {{name}}",
+            "saved": "Token changed"
+        },
+        "projects": "Projects",
+        "everyProject": "All",
+        "noProject": "None",
+        "older": "Older token: its scopes count only over MCP."
     },
     "agents": {
         "server": {

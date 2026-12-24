@@ -15,6 +15,7 @@ export * from "./enrollment";
 export * from "./enrollment_presets";
 export * from "./account";
 export * from "./rbac";
+export * from "./access";
 export * from "./install";
 export * from "./activities";
 export * from "./topology";

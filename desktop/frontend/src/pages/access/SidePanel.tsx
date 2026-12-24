@@ -1,0 +1,69 @@
+import Card from "@/components/Card";
+import { Alert } from "@/components/ui/alert";
+import { useT } from "@/i18n";
+import type { AccessProblem, AccessTargetQuery } from "@/lib/api";
+
+import Changes from "./Changes";
+import type { AccessDocument } from "./document";
+import Findings from "./Findings";
+import SaveButtons, { type SaveProps } from "./SaveButtons";
+import Summary from "./Summary";
+import type { CheckedText } from "./useAccessCheck";
+import type { AccessData } from "./useAccessData";
+
+interface Props extends SaveProps {
+    target?: AccessTargetQuery;
+    start: string;
+    text: string;
+    /** Null while the text is nothing the form can show. */
+    doc: AccessDocument | null;
+    data: AccessData;
+    title: string;
+    asText: boolean;
+    formFits: boolean;
+    check: CheckedText;
+    explain: (problem: AccessProblem) => string;
+}
+
+// SidePanel says what the document does, or changes, and what is wrong with
+// it; then it can be saved.
+export default function SidePanel(props: Props) {
+    const { target, start, text, data, asText, check, explain } = props;
+    const t = useT();
+    const problems = check.current ? check.answer?.problems : undefined;
+    const changed = text !== start;
+    return (
+        <aside className="grid min-w-0 gap-4 lg:sticky lg:top-0">
+            <About {...props} changed={changed} />
+            {asText && !props.formFits && problems && <Alert>{t("access:jsonOff")}</Alert>}
+            <Findings
+                text={text}
+                check={check}
+                asText={asText}
+                allPermissions={data.all}
+                explain={explain}
+                exec={check.answer?.added.includes("hosts:exec") ?? false}
+            />
+            <SaveButtons {...props} ready={problems?.length === 0 && (!target || changed)} />
+        </aside>
+    );
+}
+
+function About({ target, doc, data, title, check, changed }: Props & { changed: boolean }) {
+    const t = useT();
+    const { levels, held, describe, projectNames } = data;
+    if (target) {
+        return (
+            <Card header={t("access:changes")}>
+                <Changes answer={check.answer} changed={changed} describe={describe} projectNames={projectNames} />
+            </Card>
+        );
+    }
+    return (
+        doc && (
+            <Card header={doc.name || title}>
+                <Summary doc={doc} levels={levels} held={held} projectNames={projectNames} />
+            </Card>
+        )
+    );
+}

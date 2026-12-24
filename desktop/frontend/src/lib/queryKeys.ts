@@ -150,6 +150,10 @@ export const qk = {
     accountPATs: (includeRevoked: boolean) =>
         ["accountPATs", includeRevoked] as const,
     accountPAT: (id: string) => ["accountPAT", id] as const,
+    accessLevels: () => ["accessLevels"] as const,
+    accessCheck: (target: object | undefined, text: string) => ["accessCheck", target, text] as const,
+    roleDocument: (slug: string) => ["accessDocument", "role", slug] as const,
+    tokenDocument: (id: string) => ["accessDocument", "token", id] as const,
     mcpInfo: () => ["mcpInfo"] as const,
 
     // The prefix of all about a project's alerts and alert rules.

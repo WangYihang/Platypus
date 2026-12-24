@@ -1,0 +1,177 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import { ApiError } from "@/lib/apiError";
+import { LEVELS } from "@/pages/access/testLevels";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
+
+const api = vi.hoisted(() => ({
+    getAccessLevels: vi.fn(),
+    getAccess: vi.fn(),
+    listMyPermissions: vi.fn(),
+    listProjects: vi.fn(),
+    checkAccess: vi.fn(),
+    createToken: vi.fn(),
+    changeToken: vi.fn(),
+    getTokenDocument: vi.fn(),
+}));
+vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u", role: "viewer" }) }));
+vi.mock("@uiw/react-codemirror", () => ({
+    default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+        <textarea aria-label="text" value={value} onChange={(e) => onChange(e.target.value)} />
+    ),
+}));
+
+import TokenPage from "./TokenPage";
+
+const NOTHING = { problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [] };
+const held = ["hosts:read", "hosts:annotate", "hosts:exec", "files:read"];
+
+beforeEach(() => {
+    vi.resetAllMocks();
+    api.getAccessLevels.mockResolvedValue(LEVELS);
+    api.getAccess.mockResolvedValue([{ slug: "hosts:exec", description: "Run commands.", held: true }]);
+    api.listMyPermissions.mockResolvedValue(held);
+    api.listProjects.mockResolvedValue([
+        { id: "1", slug: "web", name: "Web" },
+        { id: "2", slug: "shop", name: "Shop" },
+    ]);
+    api.checkAccess.mockResolvedValue(NOTHING);
+});
+
+function open(path: string) {
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/account/tokens" element={<div>the list</div>} />
+                <Route path="/account/tokens/new" element={<TokenPage />} />
+                <Route path="/account/tokens/:tokenID" element={<TokenPage />} />
+            </Routes>
+        </MemoryRouter>,
+    );
+    return userEvent.setup();
+}
+
+const row = (kind: string) => within(screen.getByRole("radiogroup", { name: kind }));
+
+describe("a new token", () => {
+    it("has nothing chosen, and is made from what is chosen in the form", async () => {
+        const user = open("/account/tokens/new");
+        await user.type(await screen.findByLabelText("Name"), "ci");
+        expect(screen.getByRole("radio", { name: /Every project/ })).not.toBeChecked();
+        expect(screen.getByRole("radio", { name: /Only chosen/ })).not.toBeChecked();
+        expect(row("Hosts").getByRole("radio", { name: "None" })).toBeChecked();
+
+        await user.click(screen.getByRole("radio", { name: /Only chosen/ }));
+        await user.click(screen.getByRole("checkbox", { name: /Shop/ }));
+        await user.click(row("Hosts").getByRole("radio", { name: "Change" }));
+        expect(row("Files").getByRole("radio", { name: "Change" })).toBeDisabled();
+        expect(screen.getByText("Works only in Shop")).toBeInTheDocument();
+        expect(screen.queryByText("For the whole server")).toBeNull();
+
+        const doc = { version: 1, kind: "token", name: "ci", projects: ["shop"], permissions: ["hosts:annotate", "hosts:read"], expires_in_days: 90 };
+        const text = JSON.stringify(doc, null, 2);
+        await waitFor(() => expect(api.checkAccess).toHaveBeenLastCalledWith(text, undefined));
+        api.createToken.mockResolvedValue({ token_id: "pat_a", token: "pat_a.SECRET", name: "ci", scopes: doc.permissions, expires_at: "2099-01-01T00:00:00Z" });
+        const create = screen.getByRole("button", { name: "Issue token" });
+        await waitFor(() => expect(create).toBeEnabled());
+        await user.click(create);
+        expect(api.createToken).toHaveBeenCalledWith(text);
+        expect(await screen.findByText("pat_a.SECRET")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /saved/i }));
+        expect(await screen.findByText("the list")).toBeInTheDocument();
+    });
+
+    it("cannot be made with problems, and says what is missing", async () => {
+        api.checkAccess.mockResolvedValue({
+            ...NOTHING,
+            problems: [
+                { path: "/name", line: 4, code: "empty", value: "name", message: "" },
+                { path: "", code: "missing", value: "projects", message: "" },
+                { path: "/x", code: "of_the_future", message: "something new" },
+            ],
+        });
+        open("/account/tokens/new");
+        expect(await screen.findByText("Still missing: the name and the projects.")).toBeInTheDocument();
+        expect(screen.getByText("something new")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Issue token" })).toBeDisabled();
+    });
+
+    it("keeps to the JSON while the form cannot show it", async () => {
+        const user = open("/account/tokens/new");
+        await screen.findByLabelText("Name");
+        await user.click(screen.getByRole("tab", { name: "JSON" }));
+        const text = await screen.findByLabelText("text");
+        api.checkAccess.mockResolvedValue({ ...NOTHING, problems: [{ path: "/hosts", line: 1, code: "unknown_field", value: "hosts", message: "" }] });
+        await user.clear(text);
+        await user.click(text);
+        await user.paste('{"version":1,"kind":"token","name":"ci","projects":"all","permissions":["files:*"],"hosts":{}}');
+        expect(await screen.findByText("Correct 1 place first.")).toBeInTheDocument();
+        await user.click(screen.getByRole("tab", { name: "Form" }));
+        expect(screen.getByLabelText("text")).toBeInTheDocument();
+        expect(screen.getByText(/files:\* is saved as the 3 permissions/)).toBeInTheDocument();
+
+        api.checkAccess.mockResolvedValue(NOTHING);
+        await user.clear(text);
+        await user.click(text);
+        await user.paste('{"version":1,"kind":"token","name":"ci","projects":"all","permissions":["files:*"]}');
+        await user.click(screen.getByRole("tab", { name: "Form" }));
+        expect(await screen.findByLabelText("Name")).toHaveValue("ci");
+        expect(row("Files").getByRole("radio", { name: "Change" })).toBeChecked();
+        expect(screen.getByRole("group", { name: "For the whole server" })).toBeInTheDocument();
+    });
+});
+
+describe("changing a token", () => {
+    const document = { version: 1, kind: "token", name: "deploy", projects: ["gone", "web"], permissions: ["hosts:read"] };
+
+    beforeEach(() => {
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: "2099-01-01T00:00:00Z", document }, etag: '"1"' });
+    });
+
+    it("shows what changes, and what the server warns of", async () => {
+        api.checkAccess.mockResolvedValue({
+            ...NOTHING,
+            added: ["hosts:exec"],
+            projects_removed: ["web"],
+            warnings: [
+                { path: "/permissions", code: "scopes_bind", message: "" },
+                { path: "/projects/1", code: "not_there", value: "hosts:exec", message: "" },
+            ],
+        });
+        const user = open("/account/tokens/pat_a");
+        expect(await screen.findByText("Nothing yet.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+        expect(screen.queryByLabelText("Valid for (days)")).toBeNull();
+        // A project the user is no longer in can be taken away.
+        expect(screen.getByRole("checkbox", { name: /gone/ })).toBeChecked();
+
+        await user.click(screen.getByRole("checkbox", { name: /Run commands/ }));
+        expect(await screen.findByText("Project Web")).toBeInTheDocument();
+        expect(screen.getByLabelText("Added")).toBeInTheDocument();
+        expect(screen.getByText(/This is an older token/)).toBeInTheDocument();
+        expect(screen.getByText(/In Web the token can do less/)).toBeInTheDocument();
+        expect(screen.getByText(/often as root/)).toBeInTheDocument();
+        const save = screen.getByRole("button", { name: "Save" });
+        await waitFor(() => expect(save).toBeEnabled());
+        await user.click(save);
+        expect(api.changeToken).toHaveBeenCalledWith("pat_a", expect.stringContaining('"hosts:exec"'), '"1"');
+        expect(await screen.findByText("the list")).toBeInTheDocument();
+    });
+
+    it("offers the state of now when somebody else has saved", async () => {
+        api.changeToken.mockRejectedValue(new ApiError(409, '{"error":"x","code":"changed_meanwhile"}'));
+        const user = open("/account/tokens/pat_a");
+        await user.type(await screen.findByLabelText("Name"), "2");
+        const save = screen.getByRole("button", { name: "Save" });
+        await waitFor(() => expect(save).toBeEnabled());
+        await user.click(save);
+        expect(await screen.findByText("Somebody saved it after you opened it.")).toBeInTheDocument();
+        api.getTokenDocument.mockResolvedValue({ value: { name: "new", expires_at: "2099-01-01T00:00:00Z", document: { ...document, name: "new" } }, etag: '"2"' });
+        await user.click(screen.getByRole("button", { name: "Load again" }));
+        await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue("new"));
+    });
+});

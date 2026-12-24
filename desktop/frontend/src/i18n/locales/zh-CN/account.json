@@ -34,17 +34,31 @@
         "never": "从未",
         "isRevoked": "已吊销",
         "new": {
-            "title": "创建个人访问令牌",
-            "description": "令牌内容只在创建后显示一次，关闭下一个对话框前先复制好。",
+            "title": "创建令牌",
+            "subtitle": "脚本和程序用令牌以你的身份操作。它能做的事不会超过你。",
             "example": "例如 ci-runner",
-            "permissions": "你的权限",
-            "noPermissions": "你的角色没有任何权限，令牌也就没有可选的权限范围。可以找管理员调整你的角色。",
-            "days": "有效期（天）"
+            "days": "有效期（天）",
+            "where": "在哪些项目里可以用",
+            "all": "我所在的所有项目，包括以后加入的",
+            "chosen": "只在选中的项目",
+            "search": "搜索项目",
+            "notIn": "找不到，或者你不在里面",
+            "noProjects": "你还没有加入任何项目。"
         },
         "issued": {
             "title": "令牌已创建",
             "description": "之后无法再查看，丢了只能重新创建。"
-        }
+        },
+        "edit": {
+            "title": "令牌：{{name}}",
+            "subtitle": "令牌的密钥和到期时间不变，{{date}} 到期。",
+            "one": "编辑 {{name}}",
+            "saved": "已修改令牌"
+        },
+        "projects": "项目",
+        "everyProject": "全部",
+        "noProject": "无",
+        "older": "旧令牌：权限范围只在 MCP 里起作用。"
     },
     "agents": {
         "server": {

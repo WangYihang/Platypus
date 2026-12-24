@@ -57,8 +57,8 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 
 ### 只用于指定项目的令牌
 
-令牌可以只在你的部分项目里有效。这样的令牌看不到其他项目的任何内容，也没有针对整个服务端的权限，
-例如 `admin:users` 或 `projects:create`，即使你自己有。创建时，用一份 JSON 文档代替上面的字段：
+令牌可以只在你的部分项目里有效：在*账号 → 令牌 → 创建令牌*里选择项目，或使用 API。这样的令牌看不到其他项目的任何内容，也没有针对整个服务端的权限，
+例如 `admin:users` 或 `projects:create`，即使你自己有。使用 API 创建时，用一份 JSON 文档代替上面的字段；网页的 *JSON* 视图里是同样的内容：
 
 ```json
 {

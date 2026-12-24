@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Plus, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
@@ -12,15 +13,13 @@ import { FIXED_TABLE } from "../../lib/useTableState";
 import RelativeTime from "@/components/RelativeTime";
 import {
     type AccountPAT,
-    type IssueAccountPATResponse,
     listAccountPATs,
     revokeAccountPAT,
 } from "../../lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import IssueAccountPATDialog from "./IssueAccountPATDialog";
-import IssuedAccountPATDialog from "./IssuedAccountPATDialog";
+import { NEW_TOKEN_PATH, tokenPath } from "./tokens/paths";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -30,8 +29,6 @@ import Trans from "@/i18n/Trans";
 export default function AccountTokensTab() {
     const t = useT();
     const [includeRevoked, setIncludeRevoked] = useState(false);
-    const [issueOpen, setIssueOpen] = useState(false);
-    const [lastIssued, setLastIssued] = useState<IssueAccountPATResponse | null>(null);
     const [pendingRevoke, setPendingRevoke] = useState<AccountPAT | null>(null);
 
     const tokens = useQuery({
@@ -64,9 +61,11 @@ export default function AccountTokensTab() {
             </p>
             <Toolbar
                 actions={
-                    <Button size="sm" onClick={() => setIssueOpen(true)}>
-                        <Plus className="size-3.5" />
-                        {t("account:tokens.issue")}
+                    <Button asChild size="sm">
+                        <Link to={NEW_TOKEN_PATH}>
+                            <Plus className="size-3.5" />
+                            {t("account:tokens.issue")}
+                        </Link>
                     </Button>
                 }
             >
@@ -94,23 +93,6 @@ export default function AccountTokensTab() {
                 }
             />
 
-            <IssueAccountPATDialog
-                open={issueOpen}
-                onOpenChange={(o) => {
-                    setIssueOpen(o);
-                    if (!o) refresh();
-                }}
-                onIssued={(r) => {
-                    setLastIssued(r);
-                    setIssueOpen(false);
-                    refresh();
-                }}
-            />
-            <IssuedAccountPATDialog
-                result={lastIssued}
-                onClose={() => setLastIssued(null)}
-            />
-
             <ConfirmDialog
                 open={pendingRevoke !== null}
                 onOpenChange={(o) => !o && setPendingRevoke(null)}
@@ -133,7 +115,13 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         primary: true,
         cell: (pat) => (
             <>
-                {pat.name}
+                {isOver(pat) ? (
+                    pat.name
+                ) : (
+                    <Link to={tokenPath(pat.token_id)} aria-label={t("account:tokens.edit.one", { name: pat.name })} className="hover:underline">
+                        {pat.name}
+                    </Link>
+                )}
                 {pat.description && <div className="text-xs font-normal text-text-secondary">{pat.description}</div>}
             </>
         ),
@@ -142,8 +130,20 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         id: "scopes",
         header: t("account:tokens.scopes"),
         phone: "below",
-        className: "font-mono text-xs whitespace-normal text-text-secondary",
-        cell: (pat) => pat.scopes.join(" "),
+        className: "text-xs whitespace-normal text-text-secondary",
+        cell: (pat) => (
+            <>
+                <span className="font-mono">{pat.scopes.join(" ")}</span>
+                {!pat.scopes_enforced && <div>{t("account:tokens.older")}</div>}
+            </>
+        ),
+    },
+    {
+        id: "projects",
+        header: t("account:tokens.projects"),
+        phone: "below",
+        className: "whitespace-normal text-text-secondary",
+        cell: (pat) => (pat.all_projects ? t("account:tokens.everyProject") : pat.projects?.join(", ") || t("account:tokens.noProject")),
     },
     {
         id: "last_used",
@@ -178,3 +178,6 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
             ),
     },
 ];
+
+// A revoked or expired token cannot be changed.
+const isOver = (pat: AccountPAT) => pat.revoked || Date.parse(pat.expires_at) <= Date.now();

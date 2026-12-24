@@ -68,9 +68,11 @@ It can also be made with the API: `POST /api/v1/account/pat` with `name`,
 
 ### Tokens for chosen projects
 
-A token can work in some of your projects only. Then it sees nothing of the
+A token can work in some of your projects only: choose them under *Account →
+Tokens → Issue token*, or in the API. Then it sees nothing of the
 others, and it has no permission for the whole server, such as `admin:users` or
-`projects:create`, even if you do. Send a document in place of the fields above:
+`projects:create`, even if you do. In the API,
+send a document in place of the fields above; the page has the same under *JSON*:
 
 ```json
 {

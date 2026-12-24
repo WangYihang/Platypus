@@ -167,7 +167,8 @@ more than you do. A user without a project can sign in and sees none.
 ## Roles as JSON
 
 A role can be written as a document, to keep it in Git or to copy it to
-another server:
+another server. The page of a role shows it under *JSON*, where you can also
+paste one:
 
 ```json
 {

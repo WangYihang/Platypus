@@ -1,0 +1,91 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+import { LEVELS } from "@/pages/access/testLevels";
+import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
+
+const api = vi.hoisted(() => ({
+    getAccessLevels: vi.fn(),
+    getAccess: vi.fn(),
+    listMyPermissions: vi.fn(),
+    listProjects: vi.fn(),
+    checkAccess: vi.fn(),
+    createRole: vi.fn(),
+    changeRole: vi.fn(),
+    getRoleDocument: vi.fn(),
+}));
+const user = vi.hoisted(() => ({ id: "u", role: "admin" }));
+vi.mock("@/lib/api", () => api);
+vi.mock("@/lib/auth", () => ({ getSessionUser: () => user }));
+
+import RolePage from "./RolePage";
+
+const role = (slug: string, builtin: boolean, permissions: string[]) => ({
+    value: {
+        slug,
+        name: slug,
+        is_builtin: builtin,
+        permissions,
+        document: { version: 1, kind: "role", slug, name: slug, is_global: true, is_project: true, permissions },
+    },
+    etag: '"1"',
+});
+
+beforeEach(() => {
+    vi.resetAllMocks();
+    user.role = "admin";
+    api.getAccessLevels.mockResolvedValue(LEVELS);
+    // Without a project only those for the server are held.
+    api.getAccess.mockResolvedValue([
+        { slug: "admin:users", description: "Manage users.", held: true },
+        { slug: "hosts:read", description: "See hosts.", held: false },
+    ]);
+    api.checkAccess.mockResolvedValue({ problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [] });
+    api.getRoleDocument.mockImplementation((slug: string) =>
+        Promise.resolve(slug === "lead" ? role("lead", false, ["admin:roles", "hosts:read"]) : role(slug, slug === "operator", ["files:read"])),
+    );
+});
+
+function open(path: string) {
+    renderWithQueryClient(
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/admin/access-control" element={<div>the list</div>} />
+                <Route path="/admin/access-control/new-role" element={<RolePage />} />
+                <Route path="/admin/access-control/roles/:slug" element={<RolePage />} />
+            </Routes>
+        </MemoryRouter>,
+    );
+    return userEvent.setup();
+}
+
+const choice = (kind: string, name: string) => within(screen.getByRole("radiogroup", { name: kind })).getByRole("radio", { name });
+
+it("lets an admin give everything", async () => {
+    const u = open("/admin/access-control/roles/deployer");
+    await screen.findByLabelText("Name");
+    await u.click(choice("Hosts", "Change"));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toBeEnabled());
+    await u.click(screen.getByRole("button", { name: "Save" }));
+    expect(api.changeRole).toHaveBeenCalledWith("deployer", expect.stringContaining('"hosts:manage"'), '"1"');
+    expect(await screen.findByText("the list")).toBeInTheDocument();
+});
+
+it("offers others only what their own role has", async () => {
+    user.role = "lead";
+    open("/admin/access-control/new-role");
+    await screen.findByLabelText("Slug");
+    expect(choice("Hosts", "View")).toBeEnabled();
+    expect(choice("Hosts", "Change")).toBeDisabled();
+    expect(choice("Files", "View")).toBeDisabled();
+});
+
+it("keeps the name of a built-in role, and where it can be given", async () => {
+    open("/admin/access-control/roles/operator");
+    expect(await screen.findByLabelText("Name")).toBeDisabled();
+    expect(screen.getAllByRole("checkbox", { name: /Assignable/ }).every((c) => (c as HTMLInputElement).disabled)).toBe(true);
+    expect(screen.queryByLabelText("Slug")).toBeNull();
+    expect(choice("Files", "None")).toBeEnabled();
+});

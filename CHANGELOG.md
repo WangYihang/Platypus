@@ -9,12 +9,17 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 - (tokens) **An access token can be limited to chosen projects.** It sees nothing
   of the others and has no permission for the whole server. A token can also be
-  changed now, without a new secret. For now in the API: `POST
-  /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
+  changed now, without a new secret. Both are under *Account → Tokens*, and in the
+  API: `POST /api/v1/account/pat` takes a JSON document with `projects`, and `PUT
   /api/v1/account/pat/{id}` changes a token. Tokens you have keep working
   everywhere, as before. During a rolling update, a server of the version before
   refuses limited tokens. See
   [tokens for chosen projects](docs/api.md#tokens-for-chosen-projects).
+- (roles, tokens, web) **Roles and tokens have pages of their own**, in place of
+  the dialogs. For each kind of thing you choose *None*, *View*, *Change* or single
+  permissions, and beside it stands what the token can do, or what your change
+  adds and removes. *JSON* shows the same as text to copy, paste and edit, with
+  each mistake in its line.
 - (roles) **A role as a JSON document**, for `POST /api/v1/admin/roles` and `PUT
   /api/v1/admin/roles/{slug}`. `POST /api/v1/access/check` says what is wrong with
   a document and what it would change, and `GET /api/v1/access/schema.json` helps an
