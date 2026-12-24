@@ -106,6 +106,12 @@ export const allFindingTexts = () =>
 export const translated = (group: TextGroup, id: string, sent: string) =>
     language() === "en-US" ? sent : word(group, id, sent);
 
+const DETAILS = "details";
+
+/** The forms of details of problems by group, each in English and Chinese;
+ *  none in English. For lib/detailText. */
+export const detailForms = () => i18n.getResourceBundle(language(), DETAILS) as Record<string, [string, string][]> | undefined;
+
 const files = import.meta.glob<object>("./locales/*/*.json", { import: "default" });
 
 const used = new Set<Namespace>(FRAME_TEXTS);
@@ -114,9 +120,10 @@ let next: Language = "en-US";
 
 async function load(lang: Language, namespaces: Iterable<Namespace>) {
     await Promise.all(
-        [...namespaces].map(async (ns) => {
+        // The details of problems go with the findings.
+        [...namespaces].flatMap((ns) => (ns === "findings" ? [ns, DETAILS] : ns)).map(async (ns) => {
             const file = files[`./locales/${lang}/${ns}.json`];
-            // Findings have no file in English.
+            // Findings and details have no file in English.
             if (file && !i18n.hasResourceBundle(lang, ns)) i18n.addResourceBundle(lang, ns, await file());
         }),
     );

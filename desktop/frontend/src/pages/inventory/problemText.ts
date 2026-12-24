@@ -1,5 +1,6 @@
 import type { Problem } from "@/lib/api";
 import type { InventoryKind } from "@/lib/inventoryKinds";
+import { detailText } from "@/lib/detailText";
 import { findingText, findingsTitled } from "@/lib/findingText";
 import { nth } from "@/lib/list";
 
@@ -17,4 +18,4 @@ export const problemsTitled = (q: string) => findingsTitled(q).filter((id) => PR
 /** Which thing it is, and what the host says about it. */
 export const problemDetail = (p: Problem) =>
     // Most details start with the name.
-    [p.detail?.includes(p.name ?? "") ? "" : p.name, p.detail].filter(Boolean).join(": ");
+    [p.detail?.includes(p.name ?? "") ? "" : p.name, p.detail && detailText(p.detail)].filter(Boolean).join(": ");

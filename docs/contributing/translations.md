@@ -104,8 +104,10 @@ their own are in `internal/alerts/words.go`, and those of the server's Feishu bo
 in `internal/notify/words.go`, each with its English and Chinese side by side:
 `translate.Both("Open host", "查看主机")`. The details of
 problems, which `internal/hostfacts` writes and the database keeps in English, have
-their forms in `internal/translate/details.go`; the tests of the collectors name those
-that are missing. After adding a kind of alert or an event:
+their forms in `details.json` beside `findings.json`, for the web UI (`lib/detailText`)
+and, copied by `go test ./scripts/finding_texts -update`, for the server. The tests of the
+collectors name those that are missing. A form needs an example in
+`internal/translate/testdata/details.json`, with which both are tested. After adding a kind of alert or an event:
 
 1. Give it an example in `internal/alerts/words_test.go`; the test names the kinds
    and events that have none, and the lines without Chinese.

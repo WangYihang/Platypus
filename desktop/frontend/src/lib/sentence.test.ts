@@ -24,6 +24,15 @@ it("says a text of the server in the language of the user, by its codes", async 
     expect(sentences("SSH login as root", [{ code: "finding", values: { id: "ssh.permit_root_login" } }])).toMatch(/\p{Script=Han}/u);
 });
 
+it("writes lists and details of problems as Chinese does", async () => {
+    await loadTexts("findings");
+    await setLanguage("zh-CN");
+    const said = (code: string, values: Record<string, string>) => sentences("sent", [{ code, values }]);
+    expect(said("and_more", { names: "nginx, redis, cron", more: "1" })).toBe("nginx、redis、cron，以及另外 1 个。");
+    expect(said("busiest", { addresses: "203.0.113.9 (60), 203.0.113.12 (4)" })).toBe("失败最多的地址：203.0.113.9（60 次）、203.0.113.12（4 次）。");
+    expect(said("problem_detail", { detail: "sda: 24 sectors cannot be read" })).toBe("sda：24 个扇区无法读取。");
+});
+
 it("keeps what was sent when a code or a value is missing or unknown", async () => {
     await loadTexts("findings");
     await setLanguage("zh-CN");

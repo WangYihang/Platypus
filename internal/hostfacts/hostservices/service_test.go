@@ -57,7 +57,7 @@ func TestFailedServices(t *testing.T) {
 			}
 			got = append(got, p.Detail)
 			if chinese, known := translate.Chinese.Detail(p.Detail); !known {
-				t.Errorf("internal/translate/details.go lacks a form of %q: %q", p.Detail, chinese)
+				t.Errorf("the Chinese details.json lacks a form of %q: %q", p.Detail, chinese)
 			}
 		}
 		if !slices.Equal(got, want) {
@@ -94,7 +94,7 @@ func TestReasonsInChinese(t *testing.T) {
 	reasons = append(reasons, "x.service: exec-condition, after 2 automatic restarts", "x.service: automatic restarts in the last 15 minutes: 4")
 	for _, reason := range reasons {
 		if chinese, known := translate.Chinese.Detail(reason); !known {
-			t.Errorf("internal/translate/details.go lacks a form of %q: %q", reason, chinese)
+			t.Errorf("the Chinese details.json lacks a form of %q: %q", reason, chinese)
 		}
 	}
 }

@@ -430,8 +430,8 @@ and `event_notices` (id, channel_id, event, at, data, due_at, delivery_id), wher
 Each channel has a language, English or Chinese (#644); JSON is always English. An
 alert is stored once, in English and as codes with values
 (`internal/sentence`), and put into the language of the channel when a message is
-sent. Details of problems have no codes in the database: their closed list of forms is in
-`internal/translate/details.go`, and text of programs stays as it is.
+sent. Details of problems have no codes in the database: their closed list of forms, for
+the web UI and the server, is `details.json` beside `findings.json`, and text of programs stays as it is.
 
 ![1440 wide: the form of a new channel in Chinese, with the language of its messages](alert-language/desktop.webp)
 

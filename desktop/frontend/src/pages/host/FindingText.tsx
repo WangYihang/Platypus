@@ -1,6 +1,7 @@
 import { useT } from "@/i18n";
 
 import Mono from "@/components/Mono";
+import { detailText } from "@/lib/detailText";
 import { findingText } from "@/lib/findingText";
 import { font, palette } from "@/layout/theme";
 
@@ -14,6 +15,10 @@ interface Finding {
     references?: string[];
 }
 
+// Of these the server writes the evidence itself, a detail in each line.
+const evidence = (f: Finding) =>
+    /^(hardware|services)\./.test(f.check_id) ? f.evidence.split("\n").map(detailText).join("\n") : f.evidence;
+
 // FindingText is what a security finding says: what is wrong, where, and
 // what to do.
 export default function FindingText({ finding }: { finding: Finding }) {
@@ -22,7 +27,7 @@ export default function FindingText({ finding }: { finding: Finding }) {
     return (
         <>
             <DetailBlock label={t("security:details.description")} body={f.description} />
-            <DetailBlock label={t("security:details.evidence")} body={f.evidence} mono />
+            <DetailBlock label={t("security:details.evidence")} body={evidence(f)} mono />
             <DetailBlock label={t("security:details.remediation")} body={f.remediation} />
             {f.references && f.references.length > 0 && (
                 <div style={{ fontSize: font.size.xs }}>

@@ -70,7 +70,7 @@ func TestRules(t *testing.T) {
 			}
 			for _, p := range Problems([]*storage.AuditItem{it}, strings.ToUpper) {
 				if chinese, known := translate.Chinese.Detail(p.Detail); !known && p.Problem != "module_unsigned" && p.Problem != "cpu_vulnerable" {
-					t.Errorf("internal/translate/details.go lacks a form of %q: %q", p.Detail, chinese)
+					t.Errorf("the Chinese details.json lacks a form of %q: %q", p.Detail, chinese)
 				}
 			}
 			if !slices.Equal(got, c.want) || !slices.Equal(flags, c.want) {
@@ -95,7 +95,7 @@ func TestDisksInChinese(t *testing.T) {
 		}
 		for _, p := range found {
 			if chinese, known := translate.Chinese.Detail(p.Detail); !known {
-				t.Errorf("internal/translate/details.go lacks a form of %q: %q", p.Detail, chinese)
+				t.Errorf("the Chinese details.json lacks a form of %q: %q", p.Detail, chinese)
 			}
 		}
 	}

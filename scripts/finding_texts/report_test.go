@@ -11,6 +11,28 @@ import (
 // reports and alert messages: Go cannot embed files of another module.
 const webUICopy = "internal/translate/web-ui.zh-CN.json"
 
+// detailForms are the forms of the details of problems, in the web UI and for
+// the server.
+const (
+	detailForms     = "desktop/frontend/src/i18n/locales/zh-CN/details.json"
+	detailFormsCopy = "internal/translate/details.zh-CN.json"
+)
+
+func TestServerHasTheDetailsOfTheWebUI(t *testing.T) {
+	want, err := os.ReadFile(root + detailForms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *update {
+		if err := os.WriteFile(root+detailFormsCopy, want, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := os.ReadFile(root + detailFormsCopy); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("%s is not up to date (%v); run: go test ./scripts/finding_texts -update", detailFormsCopy, err)
+	}
+}
+
 // reportWords are groups of words of the web UI by their names in the server.
 // Those with value_ are for the values of sentences.
 var reportWords = map[string][]string{

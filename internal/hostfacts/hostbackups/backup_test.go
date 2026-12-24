@@ -103,7 +103,7 @@ func inChinese(t *testing.T, b *Backup) {
 	t.Helper()
 	detail := strings.TrimSuffix(b.Detail, ".")
 	if chinese, known := translate.Chinese.Detail(detail); !known && detail != "" && detail != "was small" {
-		t.Errorf("internal/translate/details.go lacks a form of %q: %q", detail, chinese)
+		t.Errorf("the Chinese details.json lacks a form of %q: %q", detail, chinese)
 	}
 }
 

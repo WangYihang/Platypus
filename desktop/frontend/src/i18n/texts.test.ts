@@ -10,8 +10,9 @@ const FILES: Record<string, object> = import.meta.glob("./locales/*/*.json", { i
 type Texts = Map<string, string>;
 
 // Only in Chinese: English shows what the server and plugins sent. A test in
-// scripts/finding_texts compares the two.
+// scripts/finding_texts compares the two. The details are loaded with them.
 const FINDINGS = "findings";
+const CHINESE_ONLY = [FINDINGS, "details"];
 
 function flat(value: object, prefix: string, into: Texts): Texts {
     for (const [key, v] of Object.entries(value)) {
@@ -26,7 +27,7 @@ const texts = (lang: string): Texts => {
     const all: Texts = new Map();
     for (const [path, content] of Object.entries(FILES)) {
         const [, l, ns] = /locales\/([^/]+)\/(\w+)\.json$/.exec(path)!;
-        if (l === lang && ns !== FINDINGS) flat(content, `${ns}:`, all);
+        if (l === lang && !CHINESE_ONLY.includes(ns!)) flat(content, `${ns}:`, all);
     }
     return all;
 };
@@ -42,9 +43,9 @@ const namespaces = new Set([...[...keys].map((k) => k.split(":")[0]), FINDINGS])
 const parts = (text: string) => [...new Set(text.match(/\{\{\s*[\w.]+|<\/?\w+/g) ?? [])].sort().join(" ");
 
 describe("the texts in both languages", () => {
-    it("have the same files, but for the findings", () => {
+    it("have the same files, but for the findings and details", () => {
         const of = (lang: string) => Object.keys(FILES).flatMap((p) => (p.includes(lang) ? [p.slice(p.lastIndexOf("/") + 1, -5)] : []));
-        expect(of("zh-CN").sort()).toEqual([...of("en-US"), FINDINGS].sort());
+        expect(of("zh-CN").sort()).toEqual([...of("en-US"), ...CHINESE_ONLY].sort());
     });
 
     it("have the same keys", () => {

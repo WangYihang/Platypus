@@ -1,15 +1,24 @@
 import { findingTexts, translated, word } from "@/i18n";
 
 import type { Sentence } from "./api/schema.gen";
+import { detailText } from "./detailText";
 import { findingText } from "./findingText";
 import { severityLabel } from "./severity";
 
-/** The names of values that are words themselves. */
+// Sentences are translated only for Chinese.
+const list = (names: string) => names.replaceAll(", ", "、");
+
+/** The names of values that are words themselves, lists or details. */
 const WORDS: Record<string, (id: string) => string> = {
     severity: severityLabel,
     item: (id) => word("alerts:item", id),
     kind: (id) => word("inventory:kind", id),
     finding: (id) => findingText<{ title?: string }>(id, {}).title ?? id,
+    detail: detailText,
+    names: list,
+    hosts: list,
+    // i18n-ignore: how often, after an address
+    addresses: (all) => list(all).replace(/ \((\d+)\)/g, "（$1 次）"),
 };
 
 /** A text of the server in the user's language. In English, and when one of
