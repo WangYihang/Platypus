@@ -40,6 +40,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   every host whose agent had renewed its certificate since the copy was made (about every
   60 days), so the agent had to be installed again. Hosts that were added after the
   copy still need that.
+- (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
+  and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
 - (server) New names of users, projects, roles and access tokens have 255 characters at
   most, with a clear message. Very long ones were an internal error on PostgreSQL.
 - (server) An install link whose download failed no longer leaves an enrollment

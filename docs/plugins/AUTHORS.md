@@ -131,7 +131,7 @@ manifest (and operator confirmation at install time):
 | `host_net_relay`                | `net.dial`  | Connect a connection to the current stream until one side closes |
 | `host_net_close`                | `net.dial` or `net.listen` | Close a connection or a listener    |
 | `host_net_listen`               | `net.listen` | Listen on an allowlisted TCP address; returns a handle |
-| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener        |
+| `host_net_accept`               | `net.listen` | Wait for the next connection to a listener: takes the handle, or `{"handle": 1, "timeout_ms": 30000}`. Returns `accept_timeout` after 10 s unless set, then call it again |
 | `host_stream_read` / `host_stream_write` / `host_stream_close` | none | Read, write and end the stream the method was called for (see [streams](../design/streaming-abi.md), a draft) |
 
 Bind them from Rust with `extism_pdk::host_fn!`. If you make hundreds of
