@@ -191,6 +191,13 @@ describe("a link", () => {
         expect(screen.getByText("A link filled in this form")).toBeInTheDocument();
     });
 
+    // Whoever opens it did not choose them, so the summary must name them.
+    it("cannot bring a permission for the whole server unseen", async () => {
+        open(link({ permissions: ["admin:users", "hosts:read"] }));
+        expect(await screen.findByText("A link filled in this form")).toBeInTheDocument();
+        expect(screen.getByText(/\(admin:users\)$/, { selector: "li" })).toBeInTheDocument();
+    });
+
     it("fills in nothing if it has something unknown", async () => {
         open(link({ addresses: ["203.0.113.0/24"] }));
         expect(await screen.findByText(/nothing was filled in/)).toBeInTheDocument();
