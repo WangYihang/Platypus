@@ -138,7 +138,7 @@ function mutes([memory, power, index]: readonly [string, string, string]): FakeM
 }
 
 function channels() {
-    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], settings: ["url"], ...over });
+    const channel = (id: string, name: string, kind: string, target: string, over: object) => ({ id, name, kind, target, enabled: true, host_events: false, events: [] as string[], language: "en-US", settings: ["url"], ...over });
     return [
         channel("w1", "On-call channel", "slack", "hooks.slack.example", { host_events: true, last_ok_at_ms: Date.now() - 14 * MIN }),
         channel("w2", "Ticket system", "json", "tickets.example.com:8443", {

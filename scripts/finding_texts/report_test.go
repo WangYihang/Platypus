@@ -8,10 +8,10 @@ import (
 )
 
 // webUICopy has the Chinese of the web UI that the server needs for host
-// reports: Go cannot embed files of another module.
-const webUICopy = "internal/hostreport/texts/web-ui.zh-CN.json"
+// reports and alert messages: Go cannot embed files of another module.
+const webUICopy = "internal/translate/web-ui.zh-CN.json"
 
-// reportWords are groups of words of the web UI by their names in reports.
+// reportWords are groups of words of the web UI by their names in the server.
 // Those with value_ are for the values of sentences.
 var reportWords = map[string][]string{
 	"section":           {"host", "report", "sections"},
@@ -23,6 +23,9 @@ var reportWords = map[string][]string{
 	"autostart_kind":    {"system", "autostart", "kinds"},
 	"autostart_trigger": {"system", "autostart", "triggers"},
 	"autostart_flag":    {"system", "autostart", "flags"},
+	"alert_kind":        {"alerts", "kind"},
+	"task_kind":         {"tasks", "kind"},
+	"task_outcome":      {"tasks", "outcome"},
 	"value_severity":    {"common", "severity"},
 	"value_item":        {"alerts", "item"},
 	"value_kind":        {"inventory", "kind"},

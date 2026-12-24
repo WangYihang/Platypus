@@ -24,8 +24,9 @@
 | `--feishu-webhook-secret` | `PLATYPUS_FEISHU_WEBHOOK_SECRET` | 可选，机器人开启“签名校验”时的签名密钥。 |
 | `--feishu-webhook-secret-file` | `PLATYPUS_FEISHU_WEBHOOK_SECRET_FILE` | 从文件读取签名密钥。 |
 | `--web-url` | `PLATYPUS_WEB_URL` | 网页界面对外的地址，用来生成主机链接。留空则使用 `https://<external-addr>`。如果前面有反向代理，或者浏览器访问的地址和 `--external-addr` 不同，请明确设置。 |
-| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` | 通知标题的 Go `text/template` 模板。留空则使用内置的中文标题。 |
-| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` | 通知正文的 Go `text/template` 模板。留空则使用内置的中文正文。 |
+| `--notify-language` | `PLATYPUS_NOTIFY_LANGUAGE` | 内置消息的语言：`zh-CN`（默认）或 `en-US`。 |
+| `--notify-title-template` | `PLATYPUS_NOTIFY_TITLE_TEMPLATE` | 通知标题的 Go `text/template` 模板。留空则使用内置标题，语言由 `--notify-language` 决定。 |
+| `--notify-body-template` | `PLATYPUS_NOTIFY_BODY_TEMPLATE` | 通知正文的 Go `text/template` 模板。留空则使用内置正文，语言由 `--notify-language` 决定。 |
 
 webhook URL 和签名密钥都需要保密，生产环境请优先使用带 `_FILE` 的变量。
 消息模板就是普通的 Go 模板，没有自定义函数，所以 `if`、`else`、`and`、`ne`、`not` 和字段访问都可以用。
@@ -39,7 +40,7 @@ webhook URL 和签名密钥都需要保密，生产环境请优先使用带 `_FI
 - 正文：由 `--notify-body-template` 生成，格式是飞书的 `lark_md` markdown。默认正文用粗体标出各项名称，
   包括主机、项目、系统、CPU、内存、磁盘、资源快照时间、agent、用户、IP、地理位置和运营商、运行时长和时间，
   还有由 10 个方块组成的彩色用量条，达到 70% 时变红；
-- 分隔线和按钮：**查看主机**，点击后打开主机页面
+- 分隔线和按钮：**查看主机**（英文为 *Open host*），点击后打开主机页面
   `<web-url>/projects/<project-slug>/hosts/<host-id>/files`。
 
 CPU、内存和磁盘用量是主机最近一次刷新 SysInfo 时的快照，不是实时数据。上线通知一般显示刚刷新的快照；
@@ -51,6 +52,7 @@ CPU、内存和磁盘用量是主机最近一次刷新 SysInfo 时的快照，�
 
 IP 的地理位置和运营商来自 ip2region 的 v4/v6 数据，和网页界面用的是同一份（放在服务端程序旁边，
 或者下载到 `<data-dir>/geo`）。私有、环回、链路本地和 CGNAT 地址没有地理位置；如果缺少 xdb 文件，通知里只显示 IP 地址。
+数据里的地名是中文，所以两种语言的消息里都是中文地名。
 
 ## 模板字段
 
@@ -88,15 +90,16 @@ IP 的地理位置和运营商来自 ip2region 的 v4/v6 数据，和网页界�
 
 ## 示例
 
-使用默认的中文标题和正文：
+使用内置的消息，这里是英文；不写 `notify-language` 就是中文：
 
 ```yaml
 external-addr: platypus.example.com:9443
 web-url: https://platypus.example.com
 feishu-webhook-file: /run/secrets/feishu_webhook
+notify-language: en-US
 ```
 
-简短的英文模板：
+用模板写更短的消息：
 
 ```bash
 PLATYPUS_NOTIFY_TITLE_TEMPLATE='{{if .Online}}[Platypus] Host online{{else}}[Platypus] Host offline{{end}}'

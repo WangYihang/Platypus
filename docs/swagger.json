@@ -28680,6 +28680,14 @@
                     "description": "HostEvents has the channel told of hosts that go online or offline.",
                     "type": "boolean"
                 },
+                "language": {
+                    "description": "Language is that of the messages, en-US for a new channel that names\nnone. json has no other: it is for programs.",
+                    "type": "string",
+                    "enum": [
+                        "en-US",
+                        "zh-CN"
+                    ]
+                },
                 "name": {
                     "type": "string"
                 },
@@ -28716,6 +28724,7 @@
                 "host_events",
                 "id",
                 "kind",
+                "language",
                 "name",
                 "project_id",
                 "settings",
@@ -28767,6 +28776,14 @@
                         "gotify",
                         "bark",
                         "discord"
+                    ]
+                },
+                "language": {
+                    "description": "Language is that of its messages. Those of json are always in English.",
+                    "type": "string",
+                    "enum": [
+                        "en-US",
+                        "zh-CN"
                     ]
                 },
                 "last_error": {
@@ -40115,6 +40132,14 @@
                         "gotify",
                         "bark",
                         "discord"
+                    ]
+                },
+                "language": {
+                    "description": "Language is that of the messages, en-US for a new channel that names\nnone. json has no other: it is for programs.",
+                    "type": "string",
+                    "enum": [
+                        "en-US",
+                        "zh-CN"
                     ]
                 },
                 "name": {

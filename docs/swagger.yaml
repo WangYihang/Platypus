@@ -2529,6 +2529,14 @@ definitions:
       host_events:
         description: HostEvents has the channel told of hosts that go online or offline.
         type: boolean
+      language:
+        description: |-
+          Language is that of the messages, en-US for a new channel that names
+          none. json has no other: it is for programs.
+        enum:
+        - en-US
+        - zh-CN
+        type: string
       name:
         type: string
       settings:
@@ -2594,6 +2602,13 @@ definitions:
         - bark
         - discord
         type: string
+      language:
+        description: Language is that of its messages. Those of json are always in
+          English.
+        enum:
+        - en-US
+        - zh-CN
+        type: string
       last_error:
         description: |-
           LastError is why the last message did not arrive, absent once one
@@ -2632,6 +2647,7 @@ definitions:
     - host_events
     - id
     - kind
+    - language
     - name
     - project_id
     - settings
@@ -11205,6 +11221,14 @@ definitions:
         - gotify
         - bark
         - discord
+        type: string
+      language:
+        description: |-
+          Language is that of the messages, en-US for a new channel that names
+          none. json has no other: it is for programs.
+        enum:
+        - en-US
+        - zh-CN
         type: string
       name:
         type: string

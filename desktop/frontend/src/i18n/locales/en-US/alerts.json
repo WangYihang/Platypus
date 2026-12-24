@@ -181,6 +181,7 @@
         "unavailable": "{{kind}} is not available",
         "unavailableWhy": "The reason: {{why}}.",
         "setUp": "How to set it up",
+        "language": "Language of the messages",
         "hostEvents": "Tell when a host goes online or offline",
         "hostEventsHint": "Offline is told after a minute without contact. If a rule for offline hosts sends here too, an outage is told twice: at once, and as an alert after the minutes of the rule.",
         "serverBot": "This server also has its own bot, which is told of all hosts.",

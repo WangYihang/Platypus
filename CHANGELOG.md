@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.2.0)
+
+- (alerts) **Alert channels in English or Chinese**: each channel has a language
+  for its messages, mails and tests. Existing channels stay English, and so does
+  *Webhook (JSON)*. The server's Feishu bot stays Chinese; `--notify-language`
+  (`PLATYPUS_NOTIFY_LANGUAGE`) set to `en-US` makes it English. Migration 000127
+  (#644).
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/cryptobox"
 	"github.com/WangYihang/Platypus/internal/notify"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 )
 
 // Channels that alerts are sent to. All of it needs alerts:manage.
@@ -38,6 +39,8 @@ type AlertChannelView struct {
 	// or the recipients of mails.
 	Target  string `json:"target"`
 	Enabled bool   `json:"enabled"`
+	// Language is that of its messages. Those of json are always in English.
+	Language string `json:"language" enums:"en-US,zh-CN"`
 	// HostEvents: it is told of hosts that go online or offline.
 	HostEvents bool `json:"host_events"`
 	// Events are the other events it is told of.
@@ -132,6 +135,9 @@ func (r *ListAlertChannelsRequest) scope() Scope { return Scope{Project: r.Proje
 type AlertChannelFields struct {
 	Name    *string `json:"name,omitempty"`
 	Enabled *bool   `json:"enabled,omitempty"`
+	// Language is that of the messages, en-US for a new channel that names
+	// none. json has no other: it is for programs.
+	Language *string `json:"language,omitempty" enums:"en-US,zh-CN"`
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitempty"`
 	// Events are the other events the channel is told of, [] for none. To
@@ -247,7 +253,7 @@ func alertDeliveryView(d storage.AlertDelivery) AlertDeliveryView {
 
 func (s *Service) alertChannelView(ctx context.Context, w *storage.AlertChannel, names map[string]string) AlertChannelView {
 	return AlertChannelView{
-		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, HostEvents: w.HostEvents,
+		ID: w.ID, ProjectID: w.ProjectID, Name: w.Name, Kind: w.Kind, Target: w.Target, Enabled: w.Enabled, Language: string(w.Language), HostEvents: w.HostEvents,
 		Settings: append([]string{}, w.Settings...), Events: append([]string{}, w.Events...),
 		LastOKMs: w.LastOKAt, LastError: w.LastError, LastErrorAtMs: w.LastErrorAt, CreatedAtMs: w.CreatedAt,
 		UpdatedAtMs: w.UpdatedAt, UpdatedBy: w.UpdatedBy, UpdatedByName: s.username(ctx, w.UpdatedBy, names),
@@ -295,6 +301,21 @@ func (s *Service) listAlertChannelDeliveries(ctx context.Context, c *Call, req *
 	return out, nil
 }
 
+func applyLanguage(f *AlertChannelFields, w *storage.AlertChannel) error {
+	if f.Language == nil {
+		return nil
+	}
+	l, known := translate.Parse(*f.Language)
+	if !known {
+		return Errorf(apierror.CodeInvalidArgument, "language must be %s or %s", translate.English, translate.Chinese)
+	}
+	if w.Kind == alerts.ChannelJSON && l != translate.English {
+		return Errorf(apierror.CodeInvalidArgument, "language: the messages of json channels are for programs and always in English")
+	}
+	w.Language = l
+	return nil
+}
+
 // applyChannel checks and trims the fields and sets them on w.
 func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *storage.AlertChannel) error {
 	if s.channels == nil {
@@ -308,6 +329,9 @@ func (s *Service) applyChannel(ctx context.Context, f *AlertChannelFields, w *st
 	}
 	if f.Enabled != nil {
 		w.Enabled = *f.Enabled
+	}
+	if err := applyLanguage(f, w); err != nil {
+		return err
 	}
 	check := s.channels.CheckChange
 	if w.ID == "" {
@@ -346,6 +370,7 @@ func auditChannel(c *Call, w *storage.AlertChannel, before string, f *AlertChann
 	c.setMeta("kind", w.Kind)
 	c.setMeta("target", w.Target)
 	c.setMeta("enabled", w.Enabled)
+	c.setMeta("language", string(w.Language))
 	c.setMeta("host_events", w.HostEvents)
 	c.setMeta("events", w.Events)
 	c.setMeta("settings_changed", slices.Sorted(maps.Keys(f.Settings)))
@@ -415,7 +440,7 @@ func channelStoreError(err error, msg string) error {
 }
 
 func (s *Service) createAlertChannel(ctx context.Context, c *Call, req *CreateAlertChannelRequest) (*AlertChannelView, error) {
-	w := &storage.AlertChannel{ProjectID: c.Resource.ProjectID, Kind: req.Kind, Enabled: true}
+	w := &storage.AlertChannel{ProjectID: c.Resource.ProjectID, Kind: req.Kind, Enabled: true, Language: translate.English}
 	if err := s.applyChannel(ctx, &req.AlertChannelFields, w); err != nil {
 		return nil, err
 	}
@@ -443,7 +468,7 @@ func (s *Service) changedAlertChannel(ctx context.Context, c *Call, id string) (
 func (s *Service) updateAlertChannel(ctx context.Context, c *Call, req *UpdateAlertChannelRequest) (*AlertChannelView, error) {
 	w := c.Object.(*storage.AlertChannel)
 	c.setTarget("alert_channel", w.ID, w.Name)
-	if req.Name == nil && req.Enabled == nil && req.HostEvents == nil && req.Events == nil && len(req.Settings) == 0 {
+	if req.Name == nil && req.Enabled == nil && req.Language == nil && req.HostEvents == nil && req.Events == nil && len(req.Settings) == 0 {
 		return nil, Errorf(apierror.CodeInvalidArgument, "nothing to change")
 	}
 	before := w.Target

@@ -254,8 +254,12 @@ type AlertChannelCreateRequest struct {
 	// HostEvents has the channel told of hosts that go online or offline.
 	HostEvents *bool `json:"host_events,omitzero"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
-	Kind string  `json:"kind"`
-	Name *string `json:"name,omitzero"`
+	Kind string `json:"kind"`
+	// Language is that of the messages, en-US for a new channel that names
+	// none. json has no other: it is for programs.
+	// One of: en-US, zh-CN
+	Language *string `json:"language,omitzero"`
+	Name     *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -299,8 +303,12 @@ type AlertChannelFields struct {
 	// hosts:enroll.
 	Events []string `json:"events,omitzero"`
 	// HostEvents has the channel told of hosts that go online or offline.
-	HostEvents *bool   `json:"host_events,omitzero"`
-	Name       *string `json:"name,omitzero"`
+	HostEvents *bool `json:"host_events,omitzero"`
+	// Language is that of the messages, en-US for a new channel that names
+	// none. json has no other: it is for programs.
+	// One of: en-US, zh-CN
+	Language *string `json:"language,omitzero"`
+	Name     *string `json:"name,omitzero"`
 	// Settings depend on the kind. All but telegram and email have url;
 	// json, feishu and dingtalk may have signing_key: the key of the HMAC,
 	// and the bot's signing secret. json may have host_details, "true" for
@@ -328,6 +336,9 @@ type AlertChannelView struct {
 	ID         string `json:"id"`
 	// One of: json, slack, feishu, telegram, wecom, dingtalk, email, ntfy, gotify, bark, discord
 	Kind string `json:"kind"`
+	// Language is that of its messages. Those of json are always in English.
+	// One of: en-US, zh-CN
+	Language string `json:"language"`
 	// LastError is why the last message did not arrive, absent once one
 	// arrived again.
 	LastError     string `json:"last_error,omitzero"`

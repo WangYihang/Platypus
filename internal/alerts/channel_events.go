@@ -2,7 +2,6 @@ package alerts
 
 import (
 	"cmp"
-	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -11,25 +10,13 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// eventWords say what happened, for one and for many.
-var eventWords = map[string][2]string{
-	storage.EventHostPending:            {"host waits for approval", "hosts wait for approval"},
-	storage.EventHostApproved:           {"host approved", "hosts approved"},
-	storage.EventBulkTaskEnded:          {"bulk task ended", "bulk tasks ended"},
-	storage.EventTerminalOpened:         {"terminal opened", "terminals opened"},
-	storage.EventPluginInstalled:        {"plugin installed", "plugins installed"},
-	storage.EventPluginUpgraded:         {"plugin upgraded", "plugins upgraded"},
-	storage.EventEnrollmentTokenCreated: {"enrollment token created", "enrollment tokens created"},
-	storage.EventInspectionEnded:        {"inspection ended", "inspections ended"},
-}
-
-func countedEvents(parts []string, events []storage.ChannelEvent) []string {
+func (m message) countedEvents(parts []string) []string {
 	n := map[string]int{}
-	for _, e := range events {
+	for _, e := range m.events {
 		n[e.Event]++
 	}
 	for _, event := range storage.ChannelEvents {
-		parts = counted(parts, n[event], eventWords[event][0], eventWords[event][1])
+		parts = m.counted(parts, n[event], eventWords[event].number)
 	}
 	return parts
 }
@@ -39,52 +26,51 @@ func (m message) has(event string) bool {
 }
 
 // eventLine is such as "[terminal opened] web-1, by alice, 2026-12-22 16:40 UTC".
-func eventLine(e storage.ChannelEvent) string {
+func (m message) eventLine(e storage.ChannelEvent) string {
+	l := m.language
 	var about []string
 	if t := e.Task; t != nil {
-		counts := make([]string, 0, len(t.Hosts))
+		about = append(about, l.Word("task_kind", t.Kind, t.Kind)+colon.In(l)+taskResult(l, t.Result))
 		for _, state := range storage.BulkStates {
 			if n := t.Hosts[state]; n > 0 {
-				counts = append(counts, fmt.Sprintf("%d %s", n, state))
+				about = append(about, taskHosts(l, n, state))
 			}
 		}
-		about = append(about, t.Kind+": "+t.Result, strings.Join(counts, ", "))
 	}
 	if p := e.Plugin; p != nil {
 		about = append(about, p.ID+" "+p.Version)
 		if p.FromVersion != "" {
-			about = append(about, "before "+p.FromVersion)
+			about = append(about, beforeVersion.In(l, p.FromVersion))
 		}
 	}
-	if e.Token != nil {
-		about = append(about, strings.ReplaceAll(e.Token.Type, "_", " ")+" "+e.Token.ID)
+	if t := e.Token; t != nil {
+		about = append(about, tokenTypes[t.Type].In(l)+" "+t.ID)
 	}
 	if i := e.Inspection; i != nil {
-		about = append(about, inspectionWords(i)...)
+		about = m.inspectionWords(about, i)
 	}
 	if e.Host != nil {
 		about = append(about, e.Host.Name)
 	}
 	if e.Conflict {
-		about = append(about, "looks like a host that exists")
+		about = append(about, likeAnother.In(l))
 	}
 	switch {
 	case e.Automatic:
-		about = append(about, "by its token")
+		about = append(about, byToken.In(l))
 	case e.Actor.Type == "user":
-		about = append(about, "by "+cmp.Or(e.Actor.Name, e.Actor.ID))
+		about = append(about, byUser.In(l, cmp.Or(e.Actor.Name, e.Actor.ID)))
 	}
 	about = append(slices.DeleteFunc(about, func(s string) bool { return s == "" }), utc(time.UnixMilli(e.At)))
-	return "[" + eventWords[e.Event][0] + "] " + strings.Join(about, ", ")
+	return "[" + eventWords[e.Event].label.In(l) + "] " + strings.Join(about, comma.In(l))
 }
 
-func inspectionWords(i *storage.EventInspection) []string {
-	words := []string{fmt.Sprintf("%s: %d of %d hosts failed", i.Name, i.HostsFailed, i.Hosts)}
+func (m message) inspectionWords(words []string, i *storage.EventInspection) []string {
+	words = append(words, hostsFailed.In(m.language, i.Name, i.HostsFailed, i.Hosts))
 	if i.Result == "failed" {
-		words = append(words, "given up before the last host")
+		words = append(words, givenUp.In(m.language))
 	}
-	words = counted(words, i.NewlyFailed, "check newly failed", "checks newly failed")
-	return counted(words, i.Fixed, "fixed", "fixed")
+	return m.counted(m.counted(words, i.NewlyFailed, newlyFailed), i.Fixed, fixedChecks)
 }
 
 // eventPath is the page of the project that shows more.

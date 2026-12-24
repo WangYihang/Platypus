@@ -17,6 +17,7 @@ export type { Namespace, TextGroup, TextKey };
 // i18n-ignore: each language in its own words
 export const LANGUAGES = { "en-US": "English", "zh-CN": "简体中文" } as const;
 export type Language = keyof typeof LANGUAGES;
+export const LANGUAGE_OPTIONS = Object.entries(LANGUAGES).map(([value, label]) => ({ value, label }));
 
 // What the frame around every page says. Its English is part of the code: no
 // request before the first page, and something to show if the other language

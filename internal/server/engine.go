@@ -38,6 +38,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/server/sysplugins"
 	"github.com/WangYihang/Platypus/internal/settings"
 	"github.com/WangYihang/Platypus/internal/storage"
+	"github.com/WangYihang/Platypus/internal/translate"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 	"github.com/WangYihang/Platypus/internal/webui"
 	"github.com/WangYihang/Platypus/pkg/version"
@@ -98,7 +99,9 @@ func startHostPresenceNotifications(cfg *config.Options, db *storage.DB, cl *Clu
 		return
 	}
 	feishu := notify.NewFeishuWebhook(cfg.FeishuWebhook, cfg.FeishuWebhookSecret, nil)
+	language, _ := translate.Parse(cmp.Or(cfg.NotifyLanguage, string(translate.Chinese))) // checked by config.Options.Check
 	monitor, err := notify.NewHostPresenceMonitor(db, feishu, notify.HostPresenceConfig{
+		Language:      language,
 		WebURL:        cfg.WebURL,
 		TitleTemplate: cfg.NotifyTitleTemplate,
 		BodyTemplate:  cfg.NotifyBodyTemplate,

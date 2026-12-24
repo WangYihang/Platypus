@@ -182,11 +182,16 @@ test("the real server keeps the URL of a channel to itself", async ({ page }) =>
     await page.getByRole("option", { name: "Telegram" }).click();
     await expect(dialog.getByText("How to set it up")).toBeVisible();
     await dialog.getByLabel("Name").fill("Chat");
+    await dialog.getByRole("combobox", { name: "Language of the messages" }).click();
+    await page.getByRole("option", { name: "简体中文" }).click();
     await dialog.getByLabel("Bot token").fill("123456789:AAEmade-up-token-of-no-bot");
     await dialog.getByLabel("Chat id").fill("-1001234567890");
     await dialog.getByRole("button", { name: "Add channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).toContainText("Telegram · -1001234567890");
     await expect(page.locator("body")).not.toContainText("made-up-token");
+    await page.getByRole("button", { name: "Edit Chat" }).click();
+    await expect(dialog.getByRole("combobox", { name: "Language of the messages" })).toHaveText("简体中文");
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Delete Chat" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete channel" }).click();
     await expect(page.getByTestId("alert-channels-table")).not.toContainText("Telegram");
