@@ -52,5 +52,10 @@ test("a correction names a release, pages it has and a section of main", () => {
 
 test("Chinese lines are joined, but no list item or block with the line before", () => {
     assert.equal(joined("第一行，\n第二行"), "第一行，第二行");
+    for (const [text, line] of [
+        ["保存在服务端\n不在了", "保存在服务端不在了"], ["> 服务端\n> 不在了\n> 也行", "> 服务端不在了也行"], ["> 命令，\n> 点击", "> 命令，点击"],
+        ["一条\n“新的”\n告警", "一条“新的”告警"], ["见\n**粗体**\n和\n[链接](a.md)\n里", "见**粗体**和[链接](a.md)里"],
+    ] as const) assert.equal(joined(text), line);
+    for (const text of ["一段\n> 引用", "> 一段\n>\n> 二段", "**一句。**\n下一句", "使用\nagent"]) assert.equal(joined(text), text);
     for (const next of ["* 一项", "- 一项", "2. 一项", "> 引用", "| 表 |", "```sh", "# 标题"]) assert.equal(joined(`说明：\n${next}`), `说明：\n${next}`);
 });
