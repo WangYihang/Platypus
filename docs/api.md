@@ -175,7 +175,7 @@ lists that page differently (`offset`, or a higher `limit`) say so in
 | Hosts in one bulk call | 500 |
 | A new password | at least 8 characters, else a 400 `invalid_argument`. Older passwords go on working. |
 | Size of a request body | 1 MiB, or what the operator set with `--max-request-size`; 16 KiB to sign in, 96 MiB for a plugin, no limit for a file written to a host. A larger one is a 413 `too_large`. |
-| A new name of a user, project, role or token | 255 characters, else a 400 `invalid_argument`. Longer ones from before stay usable. |
+| A new name of a user, project, role, token or preset, and a new description of an enrollment token | 255 characters, else a 400 `invalid_argument`. Longer ones from before stay usable. |
 | Text in a request | UTF-8 without NUL. A NUL in the path, the query or a JSON body (`\u0000`) is a 400 `invalid_argument`. The content of files may hold any byte. |
 | Time to send a request body | 30 seconds, except for a plugin or a file. Then the answer is a 408 `request_timeout`. |
 | Time a command may take | 30 seconds unless `timeout_ms` says otherwise, at most 5 minutes |
