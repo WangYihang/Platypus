@@ -1,8 +1,8 @@
 # The command line and the client libraries (#627)
 
-**Status: proposed** (2026-12-24). Covers #628 to #632 and what is left of #548.
-Nothing here is built except what "What exists" names. The [questions](#questions-for-the-owner)
-at the end are open; the text assumes the recommended answers.
+**Status: accepted** (2026-12-24). Covers #628 to #632 and what is left of #548.
+Nothing here is built except what "What exists" names. The [decisions](#decisions)
+are at the end.
 
 * [In short](#in-short)
 * [What exists](#what-exists)
@@ -12,7 +12,7 @@ at the end are open; the text assumes the recommended answers.
 * [4. Languages and publishing](#4-languages-and-publishing)
 * [5. How a change of the API is found](#5-how-a-change-of-the-api-is-found)
 * [6. Order of work](#6-order-of-work)
-* [Questions for the owner](#questions-for-the-owner)
+* [Decisions](#decisions)
 
 ## In short
 
@@ -20,7 +20,7 @@ at the end are open; the text assumes the recommended answers.
   hosts, alerts, commands, a terminal and files.
 - The terminal, the uploads and the bulk tasks of the server work for a program as they are.
   Missing are a sign-in with a code, the exit code of a shell, and downloads
-  that go on and are in the activity log.
+  that go on.
 - Three libraries: Python (exists), Go (the CLI uses it) and TypeScript. A guide
   for all others.
 - The Go and TypeScript code comes from our own small generator, `scripts/api_types`,
@@ -156,7 +156,7 @@ token:
 | One command | `exec`: exit code, stdout, stderr; `command.exec` in the activity log | Bytes that are no UTF-8 are damaged. No output while it runs, no input |
 | Many hosts | Bulk tasks: start, follow, cancel, retry; each is in the activity log | Nothing for v1. 500 hosts a call, 16 KiB of output a host. The server does not choose by tag, so the CLI lists the hosts first and names the tag in `selector` |
 | Upload | Parts of 8 MiB that go on after a break or a restart, with a checksum; one entry in the transfers | Nothing for v1 |
-| Download | `fs/read`, also with `Range` | **A request with `Range` writes no transfer and no activity row** (measured), and nothing says whether the file changed in between |
+| Download | `fs/read`, also with `Range` | A download that goes on as the same transfer, and an answer that says whether the file changed in between |
 | Folder | Down: `fs/archive` (tar). Up: file by file with `mkdirs` | An archive cannot go on after a break ([why](resumable-upload.md#archive-downloads)) |
 
 **Rule: the CLI has no route of its own around the web UI's.** Permission, recording
@@ -168,8 +168,7 @@ client, and what is missing is added there. Three small changes:
 2. **Downloads that go on**: the first answer has `X-Transfer-Id` already. A later request sends
    it with its `Range`, and the server continues that transfer's row and checks
    size and date of the file; a changed file is a 409. A `Range` without an
-   id, as the PDF preview sends it, gets an activity row for each file and
-   not for each request. Until this is built, `cp` starts a broken download again.
+   id stays what it is, the read of a viewer. Until this is built, `cp` starts a broken download again.
 3. **`exec` for programs**: `stdout_b64` and `stderr_b64` when asked for. Bulk tasks have base64 already.
 
 **`terminal`.** The local terminal goes to raw mode and is restored on every way out. The size is sent first and on
@@ -238,8 +237,7 @@ What the prototype taught:
   fields with the same name.
 - New values of an enum may come at any time. Go uses `string`; the published TypeScript
   types allow any other string, while the web UI keeps its closed ones.
-- **Error codes come from the description too.** Python's list is written by hand, and `build_changed` is
-  missing in it today: its test fails on `main`.
+- **Error codes come from the description too**, so that no list of them is written by hand, as Python's is now.
 
 ### The written layer, equal everywhere
 
@@ -332,10 +330,10 @@ Sizes are lines written by hand, tests included: S up to 300, M up to 800, L mor
 | | Step | Size | Needs |
 |---|---|---|---|
 | A | `api_types` writes Go operations and codes; `sdk/go` with its layer, `sdk/cases.json`, checks | L | – |
-| B | Python: codes from the description (repairs `build_changed`), prepared description from `api_types`, the shared cases | S | A |
+| B | Python: codes from the description, prepared description from `api_types`, the shared cases | S | A |
 | C | Server: code for signing in, and the page *Account → Command line* | M | – |
 | D | Server: end of a terminal with its exit code, its description, test for routes without one; base64 for `exec` | S | – |
-| E | Server: downloads that go on, in transfers and activity log | M | – |
+| E | Server: downloads that go on as one transfer | M | – |
 | F | CLI: `forward` and `plugin install` use `sdk/go`, one error output, exit codes | S | A, **#594 step 9b** |
 | G | CLI: profiles, key store, `login`, `project`, `host`, `alert`, `problem`, `--json`, completion | L, in two merges | F, C for the browser |
 | H | CLI: `exec` and `task` | M | G |
@@ -358,22 +356,13 @@ description, so the second one generates it anew. After G #628 is useful, after 
 
 **Not here:** the CLI for administration (users, roles, settings), a Terraform provider, host to host copies, terminals that survive a lost connection.
 
-## Questions for the owner
+## Decisions
 
-1. **May our own small generator write the Go and TypeScript code?** Recommended: yes.
-   *Example:* you add a field to a host. Ours changes 2 lines in a file of 10,000; the best ready-made one keeps a file of 85,000 lines in the
-   repository and adds 3 foreign modules. In return, a mistake in our generator is ours to repair.
-2. **Does the program stay `platypus-cli`?** Recommended: yes. *Example:* `platypus host list` would be shorter to type, but
-   Homebrew already has another program named `platypus`, which makes Mac apps from scripts. Who wants it short sets an alias.
-3. **What may the token of `login` do, unless the user changes it?** Recommended: what the commands of the CLI need and the user's role has,
-   for 90 days, listed on the page before the code. *Example:* Alice is an operator; after `login`, `exec` and `terminal`
-   just work. The careful choice is only looking: then `host list` works, and `exec` says that she must sign in again with more rights.
-4. **May the token be in a file when the computer has no key store?** Recommended: yes, readable only by its owner, and
-   `login` says so. *Example:* on a Linux server without a desktop, `login` writes `~/.config/platypus-cli/token`. If not, people there must set
-   `PLATYPUS_TOKEN` each time, and many will put it into `.bashrc`, which is no safer.
-5. **Do the packages for Python and npm wait for GitHub Actions?** Recommended: wait; Go and the CLI do not need it.
-   *Example:* v2.1.0 comes out while Actions is blocked. The Go library and the CLI are there the same day; `pip install platypus-client` comes later.
-   The other way is that you upload both by hand at each release, with your own accounts.
-6. **Is it enough to have libraries for Python, Go and TypeScript, and a guide for the rest?** Recommended: yes, TypeScript last.
-   *Example:* a user with Java follows the guide and has a client in a few minutes, without our help for pages and retries. A Java library of our own
-   would mean one more package to test and publish at every release, for users we do not know yet.
+1. **Our own small generator writes the Go and TypeScript code**, inside `scripts/api_types`. A new field changes 2 lines
+   in a file of 10,000, and no foreign module is added. A mistake in it is ours to repair.
+2. **The program stays `platypus-cli`.** Homebrew has another program named `platypus`. Who wants it short sets an alias.
+3. **The token of `login` may do what the commands of the CLI need and the user's role has**, for 90 days. The page lists
+   that before it gives the code, and the user can choose less. The browser session makes the token: a token never makes another one.
+4. **Without a key store the token is in a file that only its owner can read**, and `login` says so.
+5. **The packages for Python and npm wait for GitHub Actions.** The Go library and the CLI do not need it.
+6. **Python, Go and TypeScript, and a guide for the rest.** TypeScript comes last.
