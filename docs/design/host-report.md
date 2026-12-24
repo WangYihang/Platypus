@@ -118,9 +118,9 @@ itself.
 
 ## PDF
 
-Compared with a real report near its limits (500 findings, autostart entries,
-variables and processes each, 5 000 packages; about 320 pages
-when compared, 250 now):
+Compared with a made-up report near the limits (500 findings, autostart
+entries, variables and processes each, 5 000 packages): 320 pages then, 250
+with the appendix.
 
 | | Made on the server, `go-pdf/fpdf` | Made on the server, `gopdf` | Made in the browser, `pdfmake` |
 |---|---|---|---|
@@ -152,6 +152,21 @@ would add hundreds of MB to the image and run host text through one.
 sections and findings, and the code and values of each note (`note_texts`).
 Whoever asks says the language. Reports from before v2.1.0 have no such codes
 for notes and findings of a scan, which stay English in them.
+
+**When this is merged after v2.0.0**, look at:
+
+- `sizeLimits.json`: v2.0.0 raises the limit of `HostViewRoute.tsx` to 225 kB
+  too, for something else. Measure with both (`task build -- ts`); this change
+  adds about 0.1 kB.
+- Texts that v2.0.0 added or changed: run
+  `go test ./scripts/finding_texts -update` for the Chinese words and findings
+  in `internal/hostreport/texts/web-ui.zh-CN.json`, and `task --force gen --
+  swagger` for the API files. A new section of the report needs a title there, and a place in
+  `inAppendix` if it is a long list. Tests fail for a missing text.
+- `CHANGELOG.md`: the entries are under *Unreleased*, which must stay above
+  v2.0.0. `website/data/changelog.yaml` gets a summary at the release only.
+- The guides say *before v2.1.0* for old reports; change it if this is
+  released as another version.
 
 ## Stored, and never changed
 
