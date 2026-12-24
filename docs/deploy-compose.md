@@ -36,7 +36,7 @@ You need Docker with the Compose plugin (`docker compose version`) and
 the Compose file, its configuration and the Grafana dashboards):
 
 ```bash
-git clone --depth 1 --branch v2.0.0-rc.2 https://github.com/WangYihang/Platypus
+git clone --depth 1 --branch v2.0.0-rc.3 https://github.com/WangYihang/Platypus
 cd Platypus/deploy/compose
 ```
 
@@ -153,7 +153,7 @@ and `PLATYPUS_CA_KEK_FILE=/run/secrets/platypus_ca_kek`.
 
 | `.env` variable | Default | Meaning |
 |---|---|---|
-| `PLATYPUS_VERSION` | `v2.0.0-rc.2` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
+| `PLATYPUS_VERSION` | `v2.0.0-rc.3` | Image tag. Pin a release; `latest` only follows final releases ([releasing](releasing.md)). |
 | `PLATYPUS_IMAGE` | `ghcr.io/wangyihang/platypus-server` | Image repository, for a mirror. |
 | `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | `host:port` agents dial. |
 | `PLATYPUS_AGENT_HOSTNAMES` | | Other names agents may dial, comma-separated. |

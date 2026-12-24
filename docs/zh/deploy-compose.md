@@ -31,7 +31,7 @@
 `deploy/` 目录，里面有 Compose 文件、相关配置和 Grafana 仪表盘：
 
 ```bash
-git clone --depth 1 --branch v2.0.0-rc.2 https://github.com/WangYihang/Platypus
+git clone --depth 1 --branch v2.0.0-rc.3 https://github.com/WangYihang/Platypus
 cd Platypus/deploy/compose
 ```
 
@@ -130,7 +130,7 @@ docker compose up -d --wait
 
 | `.env` 变量 | 默认值 | 含义 |
 |---|---|---|
-| `PLATYPUS_VERSION` | `v2.0.0-rc.2` | 镜像标签。请固定为某个版本；`latest` 只跟随正式版（见[发布流程](../releasing.md)）。 |
+| `PLATYPUS_VERSION` | `v2.0.0-rc.3` | 镜像标签。请固定为某个版本；`latest` 只跟随正式版（见[发布流程](../releasing.md)）。 |
 | `PLATYPUS_IMAGE` | `ghcr.io/wangyihang/platypus-server` | 镜像地址，使用镜像站时修改。 |
 | `PLATYPUS_EXTERNAL_ADDR` | `localhost:9443` | agent 连接的 `host:port`。 |
 | `PLATYPUS_AGENT_HOSTNAMES` | | agent 还可以用哪些名称连接，用逗号分隔。 |

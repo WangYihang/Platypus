@@ -6,8 +6,8 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.0.0-rc.3
+    slug: v2.0.0-rc.3
     en:
       new:
         - "Stop an agent, or remove a host together with its agent, from the page of the host. The agent must be upgraded. See [stopping an agent](docs/agent-link.md#stopping-an-agent-or-removing-a-host)."

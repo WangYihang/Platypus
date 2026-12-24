@@ -10,7 +10,7 @@ with the [demo in containers](#just-have-a-look), which you can remove with one 
 | [Docker Compose](#docker-compose) | You want to keep it running with Docker |
 | [Helm](#helm) | You have a Kubernetes cluster |
 
-All of them install 2.0.0-rc.2, which is a test version: try it on a private
+All of them install 2.0.0-rc.3, which is a test version: try it on a private
 network and keep it off the open internet.
 
 Put the name or address of your server in place of `platypus.example.com`:
@@ -70,7 +70,7 @@ Full guide: [quickstart](quickstart.md).
 docker run -d --name platypus --restart unless-stopped --stop-timeout 40 \
   -p 9443:9443 -v platypus_data:/app/data \
   -e PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 \
-  ghcr.io/wangyihang/platypus-server:v2.0.0-rc.2
+  ghcr.io/wangyihang/platypus-server:v2.0.0-rc.3
 ```
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
@@ -149,7 +149,7 @@ You need `helm` 3.14 or later, a default StorageClass and a cluster that gives a
 LoadBalancer an address:
 
 ```bash
-helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.2 \
+helm install platypus oci://ghcr.io/wangyihang/charts/platypus --version 2.0.0-rc.3 \
   -n platypus --create-namespace \
   --set externalAddr=platypus.example.com:9443 --set service.type=LoadBalancer \
   --set observability.enabled=false
