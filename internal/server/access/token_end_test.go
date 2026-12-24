@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// A token may end itself, in two ways, but no other token.
+// A token may end itself, in two ways, but no other token and no session.
 func TestATokenEndsOnlyItself(t *testing.T) {
 	s := newAccessServer(t)
 	idOf := func(token string) string { id, _, _ := strings.Cut(token, "."); return id }
@@ -17,6 +17,7 @@ func TestATokenEndsOnlyItself(t *testing.T) {
 	works := func(token string) bool {
 		return s.do(http.MethodGet, "/api/v1/account/pat", token, "").Code == http.StatusOK
 	}
+	session := s.sessionOf(t, s.root.ID)
 	for name, way := range ways {
 		own, other := s.token(t, s.root.ID, "admin:users"), s.token(t, s.root.ID, "hosts:read")
 		for _, id := range []string{idOf(other), "pat_nothing"} {
@@ -32,8 +33,8 @@ func TestATokenEndsOnlyItself(t *testing.T) {
 		if w := s.do(method, path, own, ""); w.Code != http.StatusNoContent {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
 		}
-		if works(own) || !works(other) {
-			t.Errorf("%s: the token works: %v, the other: %v", name, works(own), works(other))
+		if works(own) || !works(other) || !works(session) {
+			t.Errorf("%s: the token works: %v, the other: %v, the session: %v", name, works(own), works(other), works(session))
 		}
 	}
 }
