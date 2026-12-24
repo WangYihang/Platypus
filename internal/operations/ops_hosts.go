@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -394,6 +395,11 @@ func (s *Service) listProcesses(ctx context.Context, c *Call, req *ListProcesses
 		return nil, err
 	}
 	pl := resp.GetProcessList()
+	// No host is without processes, and the plugin does not say it when it
+	// was refused to read them.
+	if pl != nil && len(pl.Processes) == 0 {
+		return nil, AgentError(cmp.Or(pl.Error, "the host listed no processes; its process list plugin may lack a permission"))
+	}
 	out := &ListProcessesResult{Raw: pl, Processes: []Process{}}
 	if pl == nil {
 		return out, nil

@@ -805,6 +805,9 @@ What to do before you upgrade, and what is new, in short:
 
 ### Fixed
 
+- (processes) The *Processes* page says what went wrong when a host cannot list
+  its processes, for example because the plugin failed or lacks a permission.
+  It said "No processes".
 - (enrollment) An enrollment token with *Restrict to machine* works: the agent
   now sends its machine ID when it enrolls. Such a token refused every host.
   An older agent, or one on another machine, is still refused, and its log
