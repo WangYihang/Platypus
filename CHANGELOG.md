@@ -32,6 +32,10 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (tokens) **The page of a token says when it last used each permission** and
   which ones it lacked, and takes off those it never used. In the API it is
   `permission_use` in `GET /api/v1/account/pat/{id}` (#626).
+- (tokens) **A token can get a new secret.** The old one works for another 24
+  hours, for up to 7 days or not at all, and can be ended at any time. During a
+  rolling update, a server of the version before refuses the old one. Tokens
+  that end within two weeks are marked (#626).
 - (web) The pages of a role and a token ask before you leave them with changes,
   or with a new secret on the screen.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**

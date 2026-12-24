@@ -72,6 +72,8 @@ a person
 	POST /api/v1/account/pat
 	DELETE /api/v1/account/pat/:tid
 	PUT /api/v1/account/pat/:tid
+	POST /api/v1/account/pat/:tid/secret
+	DELETE /api/v1/account/pat/:tid/old_secret
 	PATCH /api/v1/auth/password
 	DELETE /api/v1/auth/sessions/:sid
 everywhere activity:read

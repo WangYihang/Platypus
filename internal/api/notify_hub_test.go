@@ -96,6 +96,7 @@ type notifyEnv struct {
 	r        *gin.Engine
 	auth     *Auth
 	hub      *NotifyHub
+	verifier *TokenVerifier
 	wsURL    string
 	admin    *user.User
 	alice    *user.User
@@ -125,6 +126,7 @@ func newNotifyEnv(t *testing.T) *notifyEnv {
 	e.auth.SetOpaqueVerifier(verifier)
 	e.hub = NewNotifyHub(NotifyVisibility(db), verifier.Refresh)
 	e.hub.now = e.now
+	e.verifier = verifier
 	verifier.OnInvalidate(e.hub.ForgetToken)
 	users := NewUsersHandler(db).WithUserChangeHook(e.hub.ForgetUser)
 	authH := NewAuthHandler(db, verifier, e.auth.GetSecret())

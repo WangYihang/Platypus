@@ -25,6 +25,7 @@ func authzPrincipal(p *Principal) authz.Principal {
 	out := authz.Principal{UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID}
 	if p.Kind == PrincipalPATKind {
 		out.SetToken(p.TokenID, p.Scopes, p.ScopesEnforced, p.Projects)
+		out.Secret = p.Secret
 		return out
 	}
 	out.Scopes = slices.Clone(p.Scopes)
@@ -108,7 +109,7 @@ func refreshPrincipal(v *TokenVerifier) func(context.Context, *authz.Principal, 
 		return nil
 	}
 	return func(ctx context.Context, p *authz.Principal, ip string) (*authz.Principal, error) {
-		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID}
+		was := &Principal{Kind: PrincipalUser, UserID: p.UserID, TokenID: p.TokenID, Secret: p.Secret}
 		if p.Token {
 			was.Kind = PrincipalPATKind
 		}

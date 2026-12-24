@@ -11004,6 +11004,11 @@ definitions:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
       permission_use:
         allOf:
         - $ref: '#/definitions/internal_api.permissionUseJSON'
@@ -11070,6 +11075,11 @@ definitions:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there while the secret before the current one works,
+          too.
       projects:
         items:
           type: string
@@ -12433,6 +12443,11 @@ definitions:
         type: string
       name:
         type: string
+      old_secret:
+        allOf:
+        - $ref: '#/definitions/internal_api.oldSecretJSON'
+        description: OldSecret is there after a new secret, while the one before works,
+          too.
       projects:
         items:
           type: string
@@ -12918,6 +12933,25 @@ definitions:
     - role
     - user_id
     - username
+    type: object
+  internal_api.newSecretRequest:
+    properties:
+      old_secret_seconds:
+        description: |-
+          OldSecretSeconds is how long the secret of now works on: 86400 without
+          it, 604800 at most, 0 to end it at once.
+        type: integer
+    type: object
+  internal_api.oldSecretJSON:
+    properties:
+      last_used_at:
+        description: LastUsedAt is when it was last used since there is a new one.
+        type: string
+      until:
+        description: it works until then
+        type: string
+    required:
+    - until
     type: object
   internal_api.openTunnelRequest:
     properties:
@@ -14941,6 +14975,85 @@ paths:
       security:
       - BearerAuth: []
       summary: Change one of your personal access tokens
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/old_secret:
+    delete:
+      description: |-
+        What was opened with it ends too. Also answers 204 when no old secret works.
+        Needs a signed-in session.
+      operationId: end_old_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: End the old secret of a personal access token now
+      tags:
+      - account
+  /api/v1/account/pat/{tid}/secret:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        The answer has the token with its new secret, only this once. Its ID,
+        permissions and end stay. The old secret works for another day, or as long as
+        old_secret_seconds says; one from before that ends now. Needs a signed-in
+        session.
+      operationId: new_pat_secret
+      parameters:
+      - description: Token ID
+        in: path
+        name: tid
+        required: true
+        type: string
+      - description: How long the old secret works
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/internal_api.newSecretRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.issueAccountPATResponse'
+        "400":
+          description: old_secret_seconds is below 0 or above 604800
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: not a session
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such token of the caller
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: the token is revoked or expired
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Give a personal access token a new secret
       tags:
       - account
   /api/v1/account/permissions:

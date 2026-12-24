@@ -485,6 +485,8 @@ type Service struct {
 	GetPAT            *Op[PATRequest, PATDetail]
 	RevokePAT         *Op[PATRequest, Done]
 	UpdatePAT         *Op[UpdatePATRequest, PATRow]
+	NewPATSecret      *Op[NewPATSecretRequest, NewPAT]
+	EndOldPATSecret   *Op[PATRequest, Done]
 	CheckAccess       *Op[CheckAccessRequest, AccessCheck]
 	ListMyPermissions *Op[AuthRequest, HeldPermissions]
 	GetAccess         *Op[AccessRequest, Access]

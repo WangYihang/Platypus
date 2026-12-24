@@ -211,6 +211,9 @@ type Principal struct {
 	// Token marks a personal access token (as opposed to a browser
 	// session).
 	Token bool
+	// Secret is the secret of the token that it came with
+	// (optoken.SecretID): what was opened with it ends with it.
+	Secret string
 	// Scopes are a token's scopes and ScopeMode where they bind. A
 	// token's effective permissions in a project are its scopes
 	// intersected with its owner's role there (for a server

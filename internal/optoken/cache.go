@@ -15,6 +15,7 @@ type Verified struct {
 	TokenID  string
 	Kind     Kind
 	Hash     []byte // as stored — for cache-hit secret check
+	Old      OldSecret
 	UserID   string
 	Username string // populated for user sessions; empty for token kinds that don't carry it
 	Role     user.Role

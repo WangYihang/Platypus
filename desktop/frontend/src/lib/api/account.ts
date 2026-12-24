@@ -39,6 +39,20 @@ export async function revokeAccountPAT(tokenID: string): Promise<void> {
     await authFetch(`/api/v1/account/pat/${tokenID}`, { method: "DELETE" });
 }
 
+/** newSecret gives a token another secret. The one of now works for oldSeconds
+ *  more; one from before that ends. */
+export function newSecret(tokenID: string, oldSeconds: number): Promise<IssueAccountPATResponse> {
+    return authJSON<IssueAccountPATResponse>(`/api/v1/account/pat/${tokenID}/secret`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ old_secret_seconds: oldSeconds } satisfies api.NewSecretRequest),
+    });
+}
+
+export async function endOldSecret(tokenID: string): Promise<void> {
+    await authFetch(`/api/v1/account/pat/${tokenID}/old_secret`, { method: "DELETE" });
+}
+
 // Effective permission set the calling user holds — drives the PAT
 // issue dialog's scope selector so checkboxes match what the server
 // will accept.

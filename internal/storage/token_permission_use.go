@@ -11,7 +11,7 @@ import (
 )
 
 // permissionUseMigration is the migration since which uses are noted.
-const permissionUseMigration = 118
+const permissionUseMigration = 119
 
 // PermissionUse says how a token used one permission. A zero time is never.
 type PermissionUse struct {

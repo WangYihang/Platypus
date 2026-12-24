@@ -125,6 +125,18 @@ To change a token, read it with `GET /api/v1/account/pat/{id}`, change its
 the `ETag` you read in `If-Match`, the answer is `changed_meanwhile` if somebody
 saved it in between. [Roles](permissions.md#roles-as-json) work the same way.
 
+### A new secret for a token
+
+*New secret* on the page of a token, or `POST /api/v1/account/pat/{id}/secret`, replaces
+the secret only: what the token can do and when it ends stay the same. The old secret
+works for another day, so that you can change your scripts one by one. Choose up to
+7 days, or 0, with `old_secret_seconds`. The page says when the old one was last used.
+
+If somebody may have the secret, let it end at once, or press *End the old secret*
+(`DELETE /api/v1/account/pat/{id}/old_secret`). What was opened with it ends too, such as
+a terminal or a tunnel; a bulk task goes on. Two weeks before a token ends, its page
+says so: a new secret does not make it work longer.
+
 ### A link that fills in the form
 
 A guide can bring its readers to the form for a new token with the right permissions

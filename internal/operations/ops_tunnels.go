@@ -156,7 +156,7 @@ func (s *Service) openTunnel(ctx context.Context, c *Call, req *OpenTunnelReques
 	code, now := rand.Text(), time.Now()
 	row := &storage.Tunnel{
 		ID: uuid.NewString(), ProjectID: c.Resource.ProjectID, HostID: c.Host.ID,
-		UserID: c.Caller.UserID, TokenID: c.Caller.TokenID, IsToken: c.Caller.Token, Mode: req.Mode,
+		UserID: c.Caller.UserID, TokenID: c.Caller.TokenID, IsToken: c.Caller.Token, SecretID: c.Caller.Secret, Mode: req.Mode,
 		CodeHash: tunnelCodeHash(code), CodeExpiresAtMs: now.Add(tunnelCodeLife).UnixMilli(), CreatedAtMs: now.UnixMilli(),
 	}
 	if err := ts.refuse(ctx, c, row); err != nil {
@@ -227,7 +227,7 @@ func (s *Service) connectTunnel(ctx context.Context, c *Call, req *ConnectTunnel
 	c.setMeta("tunnel", row.ID)
 	c.setMeta("mode", row.Mode)
 	c.setMeta("bind", TruncateForAudit(req.Bind, 256))
-	c.Caller.Principal = authz.Principal{UserID: row.UserID, TokenID: row.TokenID, Token: row.IsToken}
+	c.Caller.Principal = authz.Principal{UserID: row.UserID, TokenID: row.TokenID, Token: row.IsToken, Secret: row.SecretID}
 	var t *Tunnel
 	if err = s.mayConnect(ctx, c.Caller); err == nil {
 		t, err = s.startTunnel(ctx, c, ts, row)
@@ -253,6 +253,8 @@ func (s *Service) mayConnect(ctx context.Context, caller *Caller) error {
 		return Errorf(apierror.CodeUnauthenticated, "the access token of the tunnel is gone")
 	case err != nil:
 		return &Error{Kind: apierror.CodeInternal, Msg: "look up token", Err: err}
+	case !pat.SecretWorks(caller.Secret, time.Now()):
+		return Errorf(apierror.CodeUnauthenticated, "the secret that the tunnel was opened with has ended")
 	case !optoken.AllowsFrom(pat.Addresses, caller.IP):
 		return Errorf(apierror.CodeForbidden, "the access token of the tunnel may not be used from %s", caller.IP)
 	}

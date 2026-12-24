@@ -477,6 +477,120 @@
                 }
             }
         },
+        "/api/v1/account/pat/{tid}/old_secret": {
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What was opened with it ends too. Also answers 204 when no old secret works.\nNeeds a signed-in session.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "End the old secret of a personal access token now",
+                "operationId": "end_old_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/account/pat/{tid}/secret": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The answer has the token with its new secret, only this once. Its ID,\npermissions and end stay. The old secret works for another day, or as long as\nold_secret_seconds says; one from before that ends now. Needs a signed-in\nsession.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "account"
+                ],
+                "summary": "Give a personal access token a new secret",
+                "operationId": "new_pat_secret",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Token ID",
+                        "name": "tid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "How long the old secret works",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.newSecretRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.issueAccountPATResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "old_secret_seconds is below 0 or above 604800",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "not a session",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such token of the caller",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the token is revoked or expired",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/account/permissions": {
             "get": {
                 "security": [
@@ -36544,6 +36658,14 @@
                 "name": {
                     "type": "string"
                 },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
                 "permission_use": {
                     "description": "PermissionUse is how the token used its permissions; only in the\nanswer of GET.",
                     "allOf": [
@@ -36624,6 +36746,14 @@
                 },
                 "name": {
                     "type": "string"
+                },
+                "old_secret": {
+                    "description": "OldSecret is there while the secret before the current one works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
                 },
                 "projects": {
                     "type": "array",
@@ -38469,6 +38599,14 @@
                 "name": {
                     "type": "string"
                 },
+                "old_secret": {
+                    "description": "OldSecret is there after a new secret, while the one before works, too.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/internal_api.oldSecretJSON"
+                        }
+                    ]
+                },
                 "projects": {
                     "type": "array",
                     "items": {
@@ -39076,6 +39214,31 @@
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.newSecretRequest": {
+            "type": "object",
+            "properties": {
+                "old_secret_seconds": {
+                    "description": "OldSecretSeconds is how long the secret of now works on: 86400 without\nit, 604800 at most, 0 to end it at once.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.oldSecretJSON": {
+            "type": "object",
+            "required": [
+                "until"
+            ],
+            "properties": {
+                "last_used_at": {
+                    "description": "LastUsedAt is when it was last used since there is a new one.",
+                    "type": "string"
+                },
+                "until": {
+                    "description": "it works until then",
                     "type": "string"
                 }
             }

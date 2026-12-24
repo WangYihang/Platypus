@@ -47,14 +47,17 @@
         },
         "issued": {
             "title": "Token issued",
-            "description": "It can never be retrieved again — issue a new one if you lose it."
+            "description": "It can never be retrieved again — issue a new one if you lose it.",
+            "renewed": "New secret",
+            "renewedNote": "Put it where the old one is used. You cannot see it again."
         },
         "edit": {
             "title": "Token: {{name}}",
             "subtitle": "The token keeps its secret and its end: {{date}}.",
             "one": "Edit {{name}}",
             "saved": "Token changed",
-            "over": "This token is revoked or expired, so it cannot be changed."
+            "over": "This token is revoked or expired, so it cannot be changed.",
+            "soon": "This token ends <time/>. A new secret does not extend it: create another token in time."
         },
         "projects": "Projects",
         "everyProject": "All",
@@ -102,6 +105,28 @@
             "takeOff_other": "Take them off",
             "all": "Show all {{count}}",
             "fewer": "Show fewer"
+        },
+        "secret": {
+            "title": "Secret",
+            "note": "Give the token a new secret now and then, or if somebody may have seen it.",
+            "new": "New secret",
+            "old": "The old secret works too. It ends <time/>.",
+            "used": "It was last used <time/>.",
+            "unused": "It was not used since the new one.",
+            "end": "End the old secret",
+            "newTitle": "Make a new secret?",
+            "newNote": "What the token can do and when it ends stay the same.",
+            "newAgain": "What the token can do and when it ends stay the same. The secret of now becomes the old one; the old one from before ends at once.",
+            "life": "How long the old secret still works",
+            "lives": {
+                "now": "It ends at once. Choose this if somebody has it.",
+                "day": "24 hours",
+                "days": "3 days",
+                "week": "7 days"
+            },
+            "endTitle": "End the old secret now?",
+            "endNote": "Programs that still use it get a 401 on their next request, and what they have open ends.",
+            "ended": "The old secret has ended"
         }
     },
     "agents": {

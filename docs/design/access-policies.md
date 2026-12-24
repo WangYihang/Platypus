@@ -283,11 +283,18 @@ the JSON view for roles and tokens, editing a token. Server first, then UI. Each
    the page (`Can`: `can_edit`) does not. A test calls every route and tool with a
    token that holds everything, and again with only what was noted. A refusal
    counts if a permission was missing, not if the project was another one.
-   Migration 000118 makes the table; its date is where the knowledge begins, and
+   Migration 000119 makes the table; its date is where the knowledge begins, and
    the page advises to take something off only after 32 days.
 5. **New secret (M).** The old hash stays valid until a time; both are
    checked. Revoking ends both. The page shows a notice from 14 days before
-   the end.
+   the end. Never more than two secrets work: another new one ends the one from
+   before the last. Id, limits and end stay.
+
+   The old hash is in columns of its own (migration 000120), so an older server
+   refuses the old secret at once and takes the new one. What is open knows
+   the beginning of the hash it was opened with (`optoken.SecretID`), so it ends
+   with its secret: a terminal, a tunnel, `/notify`, a ticket. A bulk task
+   belongs to the token and goes on; after misuse, revoke the token.
 6. **Hosts by tag (L, #612).** `Authorize` checks the tags of each host. A
    list, search or export over a project is refused for a limited caller until
    it filters by host, so a forgotten one is closed, not open. A tag that a
@@ -317,6 +324,7 @@ Tests of step 1:
 |---|---|
 | A stolen token (A2) | Fewer projects, later addresses; it cannot end its owner's sessions |
 | A pasted document gives more than it seems | Strict parser, `*` written out, changes shown, sensitive permissions marked |
+| The secret of a token leaks | A new secret; the old one ends at once, with what was opened with it. The page shows its last use |
 | A link gets somebody to create a strong token for an attacker | It creates nothing, names no project and ticks nothing for the whole server; the secret is shown only to the person. A person who then passes it on is not stopped |
 | Asking for slugs to learn which projects exist | "Does not exist" and "you are not in it" have one answer |
 | A project admin gives themselves more through a role | Roles need `admin:roles`, and nobody gives more than they hold |

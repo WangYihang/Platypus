@@ -161,3 +161,30 @@ test("the page of a token says what it used and what it lacked", async ({ page, 
     await expect(uses.getByRole("listitem").filter({ hasText: "hosts:read" })).toContainText("Used");
     await expect(uses.getByRole("listitem").filter({ hasText: "projects:read" })).toBeVisible();
 });
+
+test("a token gets a new secret, and the old one is ended", async ({ page, request }) => {
+    await page.goto("/account/tokens/new");
+    await page.getByLabel("Name", { exact: true }).fill("renewed");
+    await page.getByRole("radio", { name: "Every project" }).click();
+    await page.getByRole("radiogroup", { name: "Hosts", exact: true }).getByRole("radio", { name: "View" }).click();
+    await page.getByRole("button", { name: "Issue token" }).click();
+    const secret = async () => {
+        const text = (await page.getByText(/^pat_/).textContent())!;
+        await page.getByRole("button", { name: /saved/i }).click();
+        return text;
+    };
+    const status = async (token: string) =>
+        (await request.get(`${backendURL}/api/v1/projects`, { headers: { Authorization: `Bearer ${token}` } })).status();
+    const first = await secret();
+    await page.getByRole("link", { name: "Edit renewed" }).click();
+    await page.getByRole("button", { name: "New secret" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "New secret" }).click();
+    const second = await secret();
+    expect(second).not.toBe(first);
+    expect([await status(first), await status(second)]).toEqual([200, 200]);
+
+    await page.getByRole("button", { name: "End the old secret" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "End the old secret" }).click();
+    await expect(page.getByText("The old secret works too")).toBeHidden();
+    expect([await status(first), await status(second)]).toEqual([401, 200]);
+});

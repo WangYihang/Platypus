@@ -16,6 +16,8 @@ const api = vi.hoisted(() => ({
     createToken: vi.fn(),
     changeToken: vi.fn(),
     getTokenDocument: vi.fn(),
+    newSecret: vi.fn(),
+    endOldSecret: vi.fn(),
 }));
 vi.mock("@/lib/api", () => api);
 vi.mock("@/lib/auth", () => ({ getSessionUser: () => ({ id: "u", role: "viewer" }), getSession: () => ({ serverURL: "https://p.example" }) }));
@@ -359,6 +361,38 @@ describe("changing a token", () => {
         await user.click(screen.getByRole("button", { name: "Save" }));
         const saved = JSON.parse(api.changeToken.mock.calls[0]![1] as string) as { permissions: string[] };
         expect(saved.permissions).toEqual(["hosts:read"]);
+    });
+
+    it("gets a new secret, and the old one can be ended", async () => {
+        const until = new Date(Date.now() + 86_000_000).toISOString();
+        api.newSecret.mockResolvedValue({ token_id: "pat_a", token: "pat_a.second", name: "deploy", scopes: ["hosts:read"], expires_at: "2099-01-01T00:00:00Z", old_secret: { until } });
+        const user = open("/account/tokens/pat_a");
+        await user.click(await screen.findByRole("button", { name: "New secret" }));
+        expect(screen.getByRole("radio", { name: "24 hours" })).toBeChecked();
+        await user.click(screen.getByRole("radio", { name: "7 days" }));
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New secret" }));
+        expect(api.newSecret).toHaveBeenCalledWith("pat_a", 604800);
+        expect(await screen.findByText("pat_a.second")).toBeInTheDocument();
+        // It would be gone with the page.
+        await goTo("/account/tokens");
+        await user.click(await screen.findByRole("button", { name: "Cancel" }));
+        await user.click(screen.getByRole("button", { name: /saved/i }));
+        expect(screen.queryByText("pat_a.second")).toBeNull();
+
+        expect(screen.getByText(/It was not used since the new one/)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "End the old secret" }));
+        await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "End the old secret" }));
+        expect(api.endOldSecret).toHaveBeenCalledWith("pat_a");
+        await waitFor(() => expect(screen.queryByText(/The old secret works too/)).toBeNull());
+        // The form is as it was.
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    });
+
+    it("says that it ends soon", async () => {
+        const soon = new Date(Date.now() + 5 * 86_400_000).toISOString();
+        api.getTokenDocument.mockResolvedValue({ value: { name: "deploy", expires_at: soon, document }, etag: '"1"' });
+        open("/account/tokens/pat_a");
+        expect(await screen.findByText(/A new secret does not extend it/)).toBeInTheDocument();
     });
 
     it("advises nothing before it has watched long enough", async () => {

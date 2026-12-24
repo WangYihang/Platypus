@@ -8,16 +8,18 @@ import { useT } from "@/i18n";
 
 interface Props {
     result: IssueAccountPATResponse | null;
+    /** The token was there before, and has a new secret. */
+    renewed?: boolean;
     onClose: () => void;
 }
 
-export default function IssuedAccountPATDialog({ result, onClose }: Props) {
+export default function IssuedAccountPATDialog({ result, renewed = false, onClose }: Props) {
     const t = useT();
     return (
         <SecretDialog
             open={result !== null}
-            title={t("account:tokens.issued.title")}
-            description={t("account:tokens.issued.description")}
+            title={t(renewed ? "account:tokens.issued.renewed" : "account:tokens.issued.title")}
+            description={t(renewed ? "account:tokens.issued.renewedNote" : "account:tokens.issued.description")}
             onSaved={onClose}
         >
             {result && (

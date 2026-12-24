@@ -81,6 +81,20 @@ func TestTunnelEndsAtOnce(t *testing.T) {
 			s.do(t, http.MethodPut, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"),
 				`{"version":1,"kind":"token","name":"n","projects":["there"],"permissions":["projects:read"]}`)
 		}, 4004, "access_ended"},
+		{"new secret, the old one ends at once", true, func(t *testing.T, s *tunnelScene) {
+			s.do(t, http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, s.member)+"/secret", s.changeAt.sessionOf(t, "u-member"),
+				`{"old_secret_seconds":0}`)
+		}, 4004, "access_ended"},
+		{"old secret ended", true, func(t *testing.T, s *tunnelScene) {
+			path, session := "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member")
+			s.do(t, http.MethodPost, path+"/secret", session, "")
+			select {
+			case <-s.closed:
+				t.Error("closed while the old secret works")
+			case <-time.After(time.Second):
+			}
+			s.do(t, http.MethodDelete, path+"/old_secret", session, "")
+		}, 4004, "access_ended"},
 		{"token limited to another address", true, func(t *testing.T, s *tunnelScene) {
 			s.do(t, http.MethodPut, "/api/v1/account/pat/"+tokenIDOf(t, s.member), s.changeAt.sessionOf(t, "u-member"),
 				`{"version":1,"kind":"token","name":"n","projects":"all","permissions":["tunnels:open"],"addresses":["203.0.113.0/24"]}`)

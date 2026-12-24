@@ -62,6 +62,8 @@ type issueAccountPATResponse struct {
 	Addresses []string  `json:"addresses,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// OldSecret is there after a new secret, while the one before works, too.
+	OldSecret *oldSecretJSON `json:"old_secret,omitempty"`
 }
 
 // accountPATListItem is the redacted shape returned by List / Get.
@@ -91,6 +93,8 @@ type accountPATListItem struct {
 	// MCP: absent for an ordinary token, "" for one made for an AI agent
 	// that has not connected yet.
 	MCPClient *string `json:"mcp_client,omitempty"`
+	// OldSecret is there while the secret before the current one works, too.
+	OldSecret *oldSecretJSON `json:"old_secret,omitempty"`
 }
 
 // accountPATDetail is one token, also as the document that PUT takes.
@@ -159,6 +163,7 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 		Revoked:        p.Revoked,
 		RevokedAt:      p.RevokedAt,
 		MCPClient:      p.MCPClient,
+		OldSecret:      toOldSecretJSON(p.PAT),
 	}
 }
 
@@ -205,7 +210,11 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusCreated, issueAccountPATResponse{
+	c.JSON(http.StatusCreated, toIssuedPAT(res))
+}
+
+func toIssuedPAT(res *operations.NewPAT) issueAccountPATResponse {
+	return issueAccountPATResponse{
 		TokenID:     res.PAT.TokenID,
 		Token:       res.Token,
 		Name:        res.PAT.Name,
@@ -215,7 +224,8 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 		Addresses:   res.PAT.Addresses,
 		CreatedAt:   res.PAT.CreatedAt,
 		ExpiresAt:   res.PAT.ExpiresAt,
-	})
+		OldSecret:   toOldSecretJSON(res.PAT.PAT),
+	}
 }
 
 // List handles GET /api/v1/account/pat?include_revoked=bool: the
@@ -416,5 +426,7 @@ func RegisterV1AccountPATRoutes(engine *gin.Engine, h *AccountPATHandler, rbac *
 		g.GET("/:tid", h.Get)
 		g.PUT("/:tid", h.Update)
 		g.DELETE("/:tid", h.Revoke)
+		g.POST("/:tid/secret", h.NewSecret)
+		g.DELETE("/:tid/old_secret", h.EndOldSecret)
 	}
 }

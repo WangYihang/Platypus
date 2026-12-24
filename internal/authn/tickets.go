@@ -160,7 +160,7 @@ func (s *dbTickets) IssueFor(p *Principal) string {
 	var tokenID, userID, principal string
 	if p != nil {
 		tokenID, userID = p.TokenID, p.UserID
-		if b, err := json.Marshal(p); err == nil {
+		if b, err := json.Marshal(p); err == nil { //nolint:gosec // G117: Secret is the ID of a secret
 			if p.Kind == PrincipalPATKind {
 				// A server that does not know the limits cannot read
 				// this, instead of ignoring them.

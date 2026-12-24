@@ -94,6 +94,7 @@ func TestSecretsStayWhereTheyBelong(t *testing.T) {
 	call(http.MethodGet, "/api/v1/info", secrets["bad token"], nil)
 	call(http.MethodGet, "/notify?ticket="+secrets["bad token"], "", nil)
 	keep("access token", "token", call(http.MethodPost, "/api/v1/account/pat", root, map[string]any{"name": "ci", "scopes": []string{"hosts:read"}, "ttl_seconds": 3600}))
+	keep("new secret of a token", "token", call(http.MethodPost, "/api/v1/account/pat/"+tokenIDOf(t, s.token(t, s.root.ID, "hosts:read"))+"/secret", root, map[string]any{}))
 	ticket := keep("ticket", "ticket", call(http.MethodPost, "/api/v1/ws/ticket", root, nil))
 	call(http.MethodGet, "/notify?ticket="+ticket, "", nil)
 	call(http.MethodPost, project+"/secrets", root, map[string]any{"name": "db", "value": secrets["project secret"]})

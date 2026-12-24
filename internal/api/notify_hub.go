@@ -94,7 +94,7 @@ type NotifyHub struct {
 
 	mu       sync.Mutex
 	sessions map[*melody.Session]bool // value: closed by us
-	checked  map[string]notifyCheck   // by token id
+	checked  map[string]notifyCheck   // by token id and secret
 
 	// onPublish hears every event Publish sends, so the cluster bus
 	// can deliver it to browsers connected to the other replicas.
@@ -314,9 +314,9 @@ func (h *NotifyHub) stillOpen(ctx context.Context, s *melody.Session, p *Princip
 // current returns p's live principal, re-reading the session when the
 // cached check is older than the TTL.
 func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool) {
-	now := h.now()
+	now, key := h.now(), p.TokenID+" "+p.Secret
 	h.mu.Lock()
-	c, hit := h.checked[p.TokenID]
+	c, hit := h.checked[key]
 	h.mu.Unlock()
 	if hit && now.Sub(c.at) < h.ttl {
 		return c.p, c.ok
@@ -330,7 +330,7 @@ func (h *NotifyHub) current(ctx context.Context, p *Principal) (*Principal, bool
 		cur = nil
 	}
 	h.mu.Lock()
-	h.checked[p.TokenID] = notifyCheck{p: cur, ok: ok, at: now}
+	h.checked[key] = notifyCheck{p: cur, ok: ok, at: now}
 	h.mu.Unlock()
 	return cur, ok
 }

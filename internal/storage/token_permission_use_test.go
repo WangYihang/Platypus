@@ -68,7 +68,7 @@ func TestPermissionUses(t *testing.T) {
 	if since, err := uses.Since(ctx); err != nil || since.IsZero() || time.Since(since) > 24*time.Hour || since.After(time.Now().Add(time.Second)) {
 		t.Errorf("since %v, %v", since, err)
 	}
-	if _, err := os.Stat("migrations/000118_token_permission_use.sql"); err != nil {
+	if _, err := os.Stat("migrations/000119_token_permission_use.sql"); err != nil {
 		t.Errorf("change permissionUseMigration, too: %v", err)
 	}
 }

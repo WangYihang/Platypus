@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"slices"
 	"time"
@@ -30,6 +31,9 @@ type PAT struct {
 	// Addresses is where it may be used from, as optoken.ParseAddress reads
 	// them; empty for anywhere.
 	Addresses []string
+	// Old is the secret before SecretHash, and when it was last used.
+	Old       optoken.OldSecret
+	OldUsedAt time.Time
 	// MCPClient is the AI client that last connected with the token over
 	// MCP: nil for an ordinary token, "" for one made for an AI agent that
 	// has not connected yet (auth_tokens.mcp_client).
@@ -332,7 +336,7 @@ func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byt
 	// (revoked, expired) are fine to run after — they don't reveal
 	// per-token timing.
 	verified := rowToVerified(rec)
-	if !optoken.Matches(secret, rec.secretHash, verified.Mark()) {
+	if _, _, ok := verified.Match(secret, now); !ok {
 		return nil, "invalid_secret", nil
 	}
 	if rec.revokedAt.Valid {
@@ -436,6 +440,7 @@ const baseSelect = `
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
 	       idle_expires_at, scopes_enforced, mcp_client, all_projects, addresses,
+	       old_secret_hash, old_secret_until, old_secret_used_at,
 	       (SELECT string_agg(project_id, ' ') FROM token_projects WHERE token_projects.token_id = auth_tokens.token_id)
 	  FROM auth_tokens`
 
@@ -463,6 +468,8 @@ type authTokenRow struct {
 	mcpClient                     sql.NullString
 	allProjects                   bool
 	addresses                     string
+	oldHash                       string // hex
+	oldUntil, oldUsedAt           int64  // milliseconds
 	projects                      sql.NullString
 }
 
@@ -475,7 +482,8 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects, &r.addresses, &r.projects,
+		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects, &r.addresses,
+		&r.oldHash, &r.oldUntil, &r.oldUsedAt, &r.projects,
 	)
 	if err != nil {
 		return nil, err
@@ -490,6 +498,19 @@ func (r *authTokenRow) projectIDs() []string {
 	return ids
 }
 
+// oldSecret is the secret before the current one. A hash that cannot be read
+// matches nothing, but the token has had another secret.
+func (r *authTokenRow) oldSecret() optoken.OldSecret {
+	if r.oldHash == "" {
+		return optoken.OldSecret{}
+	}
+	hash, err := hex.DecodeString(r.oldHash)
+	if err != nil {
+		hash = []byte(r.oldHash)
+	}
+	return optoken.OldSecret{Hash: hash, Until: time.UnixMilli(r.oldUntil).UTC()}
+}
+
 func rowToPAT(r *authTokenRow) *PAT {
 	p := &PAT{
 		TokenID:        r.tokenID,
@@ -501,6 +522,7 @@ func rowToPAT(r *authTokenRow) *PAT {
 		ScopesEnforced: r.scopesEnforced != 0,
 		Projects:       TokenProjects{All: r.allProjects, IDs: r.projectIDs()},
 		Addresses:      optoken.ParseList(r.addresses),
+		Old:            r.oldSecret(),
 		CreatedAt:      r.createdAt,
 		ExpiresAt:      r.expiresAt,
 		LastUsedIP:     r.lastUsedIP.String,
@@ -508,6 +530,9 @@ func rowToPAT(r *authTokenRow) *PAT {
 		Revoked:        r.revokedAt.Valid,
 		RevokedByUser:  r.revokedByUser.String,
 		RevokedReason:  r.revokedReason.String,
+	}
+	if r.oldUsedAt > 0 {
+		p.OldUsedAt = time.UnixMilli(r.oldUsedAt).UTC()
 	}
 	if r.mcpClient.Valid {
 		p.MCPClient = &r.mcpClient.String
@@ -558,6 +583,7 @@ func rowToVerified(r *authTokenRow) *optoken.Verified {
 		TokenID:        r.tokenID,
 		Kind:           optoken.Kind(r.kind),
 		Hash:           r.secretHash,
+		Old:            r.oldSecret(),
 		UserID:         r.userID,
 		Role:           user.Role(r.roleStr.String),
 		Scopes:         optoken.ParseList(r.scopesStr.String),

@@ -65,13 +65,13 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 	now := v.clock()
 
 	// A cache hit short-circuits the DB.
-	if p := v.cached(id, secret, kind, now); p != nil {
+	if p, old := v.cached(id, secret, kind, now); p != nil {
 		if !optoken.AllowsFrom(p.Addresses, client) {
 			v.NoteWrongAddress(ctx, id, p.UserID, client)
 			return nil, WrongAddress, nil
 		}
-		if v.cache.FirstFrom(id, client) {
-			go v.touch(ctx, id, client, nil, now)
+		if v.cache.FirstFrom(id, client+" "+p.Secret) {
+			go v.touch(ctx, p, old, client, nil, now)
 		}
 		return p, "success", nil
 	}
@@ -99,7 +99,9 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 	}
 
 	v.cache.PutSince(gen, id, verified)
-	v.cache.FirstFrom(id, client)
+	secretID, old, _ := verified.Match(secret, now)
+	p := principalWith(verified, secretID)
+	v.cache.FirstFrom(id, client+" "+p.Secret)
 
 	// last_used_* update runs detached so it never blocks the
 	// request hot path. Sessions also need their idle window
@@ -110,17 +112,21 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Princi
 		bumped := now.Add(SessionIdleWindow)
 		newIdle = &bumped
 	}
-	go v.touch(ctx, id, client, newIdle, now)
+	go v.touch(ctx, p, old, client, newIdle, now)
 
-	return PrincipalFromVerified(verified), "success", nil
+	return p, "success", nil
 }
 
-// touch notes a use of the token. A missed one is a stale last_used, not a
-// security issue, so an error is ignored.
-func (v *TokenVerifier) touch(ctx context.Context, id, client string, idle *time.Time, at time.Time) {
+// touch notes a use of the token, with its old secret or the current one. A
+// missed one is a stale last_used, not a security issue, so an error is
+// ignored.
+func (v *TokenVerifier) touch(ctx context.Context, p *Principal, old bool, client string, idle *time.Time, at time.Time) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	defer cancel()
-	_ = v.db.AuthTokens().TouchLastUsed(ctx, id, client, "", idle, at)
+	_ = v.db.AuthTokens().TouchLastUsed(ctx, p.TokenID, client, "", idle, at)
+	if old {
+		_ = v.db.AuthTokens().TouchOldSecret(ctx, p.TokenID, p.Secret, at)
+	}
 }
 
 // NoteWrongAddress puts into the activity log that somebody who has the token
@@ -142,18 +148,29 @@ func (v *TokenVerifier) NoteWrongAddress(ctx context.Context, id, userID, client
 // cached returns the principal of a cached token if the secret, the kind and
 // the deadlines still hold. Otherwise it drops the entry, and the database
 // gives the reason. The secret is compared too, so that a token id from a log
-// is of no use.
-func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now time.Time) *Principal {
+// is of no use. old says that it was the old secret of the token.
+func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now time.Time) (p *Principal, old bool) {
 	c, hit := v.cache.Get(id)
 	if !hit {
-		return nil
+		return nil, false
 	}
-	if c.Kind == kind && optoken.Matches(secret, c.Hash, c.Mark()) &&
+	secretID, old, ok := c.Match(secret, now)
+	if ok && c.Kind == kind &&
 		c.ExpiresAt.After(now) && (c.IdleExpiresAt.IsZero() || c.IdleExpiresAt.After(now)) {
-		return PrincipalFromVerified(c)
+		return principalWith(c, secretID), old
 	}
 	v.cache.Invalidate(id)
-	return nil
+	return nil, false
+}
+
+// principalWith is the principal of a token that came with this secret; that
+// of a session is not noted, as it has only one.
+func principalWith(v *optoken.Verified, secretID string) *Principal {
+	p := PrincipalFromVerified(v)
+	if p.Kind == PrincipalPATKind {
+		p.Secret = secretID
+	}
+	return p
 }
 
 // refreshOwner gives a session or PAT its owner's live username and role, and
@@ -337,7 +354,7 @@ func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID str
 	if err != nil {
 		return "", nil, err
 	}
-	if t.Revoked || !t.ExpiresAt.After(now) {
+	if t.Revoked || !t.ExpiresAt.After(now) || !t.SecretWorks(p.Secret, now) {
 		return "", nil, ErrSignedOut
 	}
 	return t.UserID, t, nil

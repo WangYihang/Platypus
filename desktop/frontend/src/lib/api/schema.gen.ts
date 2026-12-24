@@ -114,6 +114,8 @@ export interface AccountPATDetail {
      */
     mcp_client?: string;
     name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
     /**
      * PermissionUse is how the token used its permissions; only in the
      * answer of GET.
@@ -151,6 +153,8 @@ export interface AccountPATListItem {
      */
     mcp_client?: string;
     name: string;
+    /** OldSecret is there while the secret before the current one works, too. */
+    old_secret?: OldSecretJSON;
     projects?: string[];
     revoked: boolean;
     revoked_at?: string;
@@ -4105,6 +4109,8 @@ export interface IssueAccountPATResponse {
     created_at: string;
     expires_at: string;
     name: string;
+    /** OldSecret is there after a new secret, while the one before works, too. */
+    old_secret?: OldSecretJSON;
     projects?: string[];
     scopes: string[];
     /** pat_<id>.<secret> */
@@ -4582,6 +4588,14 @@ export interface NetworksecuritySetting {
     value: string;
 }
 
+export interface NewSecretRequest {
+    /**
+     * OldSecretSeconds is how long the secret of now works on: 86400 without
+     * it, 604800 at most, 0 to end it at once.
+     */
+    old_secret_seconds?: number;
+}
+
 export interface NewestFile {
     mtime_unix: number;
     path: string;
@@ -4592,6 +4606,13 @@ export interface Node {
     cpus?: string;
     id: number;
     total_bytes?: number;
+}
+
+export interface OldSecretJSON {
+    /** LastUsedAt is when it was last used since there is a new one. */
+    last_used_at?: string;
+    /** it works until then */
+    until: string;
 }
 
 export interface OomKill {

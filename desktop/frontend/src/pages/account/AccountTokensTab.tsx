@@ -19,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+import { endsSoon } from "./tokens/endsSoon";
 import TokenReach from "./tokens/TokenReach";
 import { NEW_TOKEN_PATH, tokenPath } from "./tokens/paths";
 import StateView from "@/components/StateView";
@@ -124,6 +125,11 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
                     </Link>
                 )}
                 {pat.description && <div className="text-xs font-normal text-text-secondary">{pat.description}</div>}
+                {pat.old_secret && (
+                    <div className="text-xs font-normal text-text-secondary">
+                        <Trans k="account:tokens.secret.old" parts={{ time: <RelativeTime value={pat.old_secret.until} /> }} />
+                    </div>
+                )}
             </>
         ),
     },
@@ -166,7 +172,14 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         header: t("account:tokens.expires"),
         phone: "right",
         className: "text-text-secondary",
-        cell: (pat) => (pat.revoked ? <Badge>{t("account:tokens.isRevoked")}</Badge> : <RelativeTime value={pat.expires_at} />),
+        cell: (pat) =>
+            pat.revoked ? (
+                <Badge>{t("account:tokens.isRevoked")}</Badge>
+            ) : (
+                <span className={endsSoon(pat.expires_at) ? "text-warning" : undefined}>
+                    <RelativeTime value={pat.expires_at} />
+                </span>
+            ),
     },
     {
         id: "actions",

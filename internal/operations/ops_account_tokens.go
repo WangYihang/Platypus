@@ -114,6 +114,7 @@ func (s *Service) registerAccountTokens() {
 	s.RevokePAT = define(s, Spec{
 		Name: "revoke_pat", Action: authz.ChangeAccount, SideEffect: Destructive, Audit: patAudit("pat.revoke"),
 	}, s.revokePAT)
+	s.registerTokenSecrets()
 	s.ListMyPermissions = define(s, Spec{Name: "list_my_permissions", Action: authz.Authenticated}, s.listMyPermissions)
 	s.GetAccess = define(s, Spec{Name: "get_access", Action: authz.Authenticated}, s.getAccess)
 }

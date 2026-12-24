@@ -41,27 +41,30 @@ var ErrMalformed = errors.New("optoken: malformed token")
 // once.
 func Generate(prefix string) (id string, secret, hash []byte, plaintext string, err error) {
 	idRaw := make([]byte, rawLen)
-	secretRaw := make([]byte, rawLen)
 	if _, err = rand.Read(idRaw); err != nil {
 		return "", nil, nil, "", fmt.Errorf("optoken: read id entropy: %w", err)
 	}
-	if _, err = rand.Read(secretRaw); err != nil {
-		return "", nil, nil, "", fmt.Errorf("optoken: read secret entropy: %w", err)
-	}
 	idPart := strings.ToLower(enc.EncodeToString(idRaw))[:idLen]
-	secretPart := strings.ToLower(enc.EncodeToString(secretRaw))[:secretLen]
 	id = prefix + idPart
+	secret, hash, plaintext, err = NewSecret(id)
+	return id, secret, hash, plaintext, err
+}
 
+// NewSecret is Generate for a token that has its id already.
+func NewSecret(id string) (secret, hash []byte, plaintext string, err error) {
+	secretRaw := make([]byte, rawLen)
+	if _, err = rand.Read(secretRaw); err != nil {
+		return nil, nil, "", fmt.Errorf("optoken: read secret entropy: %w", err)
+	}
+	secretPart := strings.ToLower(enc.EncodeToString(secretRaw))[:secretLen]
 	// The hash is over the *decoded* secret bytes so it round-trips with
 	// what Parse returns. Re-decoding our own emit is the simplest way
 	// to guarantee that contract.
 	secret, err = enc.DecodeString(strings.ToUpper(secretPart))
 	if err != nil {
-		return "", nil, nil, "", fmt.Errorf("optoken: decode fresh secret: %w", err)
+		return nil, nil, "", fmt.Errorf("optoken: decode fresh secret: %w", err)
 	}
-	hash = Hash(secret)
-	plaintext = id + "." + secretPart
-	return id, secret, hash, plaintext, nil
+	return secret, Hash(secret), id + "." + secretPart, nil
 }
 
 // Parse splits a presented token into (id, secret) using the supplied

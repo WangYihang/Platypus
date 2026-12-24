@@ -3,8 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 
+import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
+import { Alert } from "@/components/ui/alert";
 import { t, useT } from "@/i18n";
+import Trans from "@/i18n/Trans";
 import { type AccessSeen, changeToken, createToken, getTokenDocument, type IssueAccountPATResponse } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { ACCESS_JSON_DOCS_URL } from "@/lib/docsLinks";
@@ -20,7 +23,9 @@ import { TOKENS_PATH } from "./paths";
 import { LinkNotice, ShareLink } from "./LinkParts";
 import TemplateCard from "./TemplateCard";
 import TokenFields from "./TokenFields";
+import SecretCard from "./SecretCard";
 import UseCard from "./UseCard";
+import { endsSoon } from "./endsSoon";
 import { documentFromLink } from "./tokenLink";
 
 // TokenPage makes a token, or changes the one in the address.
@@ -88,6 +93,7 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const common = useCommon(data);
+    const [issued, setIssued] = useState<IssueAccountPATResponse | null>(null);
     // Read once: a later state would take away what is being edited.
     const token = useQuery({
         queryKey: qk.tokenDocument(id),
@@ -98,32 +104,44 @@ function ChangeToken({ id, data }: { id: string; data: AccessData }) {
     if (!token.data) return <StateView state="loading" error={token.error} onRetry={token.refetch} />;
     const { value, etag } = token.data;
     return (
-        <AccessEditor
-            {...common}
-            key={etag}
-            target={{ token: id }}
-            before={(doc, change) =>
-                value.scopes_enforced &&
-                value.permission_use && (
-                    <UseCard
-                        use={value.permission_use}
-                        permissions={doc.permissions}
-                        describe={data.describe}
-                        onChange={(permissions) => change({ permissions })}
-                    />
-                )
-            }
-            start={writeDocument(value.document as unknown as AccessDocument)}
-            title={t("account:tokens.edit.title", { name: value.name })}
-            subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(value.expires_at)) })}
-            saveLabel={t("common:actions.save")}
-            save={async (text) => {
-                await changeToken(id, text, etag).catch(sayOver);
-                toast.success(t("account:tokens.edit.saved"));
-                void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
-                void navigate(TOKENS_PATH, SAVED);
-            }}
-            reload={() => token.refetch({ throwOnError: true })}
-        />
+        <>
+            <AccessEditor
+                {...common}
+                key={etag}
+                target={{ token: id }}
+                secret={issued !== null}
+                notice={
+                    endsSoon(value.expires_at) && (
+                        <Alert tone="warning">
+                            <Trans k="account:tokens.edit.soon" parts={{ time: <RelativeTime value={value.expires_at} /> }} />
+                        </Alert>
+                    )
+                }
+                extra={() => <SecretCard id={id} old={value.old_secret} onIssued={setIssued} />}
+                before={(doc, change) =>
+                    value.scopes_enforced &&
+                    value.permission_use && (
+                        <UseCard
+                            use={value.permission_use}
+                            permissions={doc.permissions}
+                            describe={data.describe}
+                            onChange={(permissions) => change({ permissions })}
+                        />
+                    )
+                }
+                start={writeDocument(value.document as unknown as AccessDocument)}
+                title={t("account:tokens.edit.title", { name: value.name })}
+                subtitle={t("account:tokens.edit.subtitle", { date: asDay(new Date(value.expires_at)) })}
+                saveLabel={t("common:actions.save")}
+                save={async (text) => {
+                    await changeToken(id, text, etag).catch(sayOver);
+                    toast.success(t("account:tokens.edit.saved"));
+                    void queryClient.invalidateQueries({ queryKey: ["accountPATs"] });
+                    void navigate(TOKENS_PATH, SAVED);
+                }}
+                reload={() => token.refetch({ throwOnError: true })}
+            />
+            <IssuedAccountPATDialog result={issued} renewed onClose={() => setIssued(null)} />
+        </>
     );
 }

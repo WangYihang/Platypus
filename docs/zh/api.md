@@ -96,6 +96,14 @@ api -X POST "$SERVER/api/v1/projects/$PROJECT/agents/$AGENT/exec" \
 密钥和到期时间不变。如果把读到的 `ETag` 放进 `If-Match`，而期间有人保存过，就会返回 `changed_meanwhile`。
 [角色](permissions.md#用-json-描述角色)也一样。
 
+### 更换令牌的密钥
+
+令牌页面上的 *更换密钥*，或 `POST /api/v1/account/pat/{id}/secret`，只更换密钥：令牌的权限和到期时间不变。
+旧密钥默认还能用一天，方便你逐个修改脚本。可以用 `old_secret_seconds` 选择最长 7 天，或者 0。页面会显示旧密钥最近一次使用的时间。
+
+如果可能有人拿到了密钥，请让它立即失效，或者点 *让旧密钥失效*（`DELETE /api/v1/account/pat/{id}/old_secret`）。
+用旧密钥打开的终端和隧道等也会中断，批量任务会继续。令牌到期前两周，页面会提醒你：更换密钥不会延长有效期。
+
 ### 用链接填好表单
 
 写教程时，可以用链接直接打开创建令牌的表单，并选好需要的权限。链接是 `/account/tokens/new#` 加上 URL 编码后的文档：

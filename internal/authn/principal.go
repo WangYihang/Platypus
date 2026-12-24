@@ -44,6 +44,9 @@ type Principal struct {
 	// with no opaque carrier. Audit code stamps activities.actor_token_id
 	// from this.
 	TokenID string
+	// Secret is the secret of a personal access token that this one came with
+	// (optoken.SecretID).
+	Secret string
 }
 
 // IsGlobalAdmin reports whether this principal is allowed to bypass
