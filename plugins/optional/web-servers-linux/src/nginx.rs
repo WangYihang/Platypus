@@ -69,7 +69,7 @@ pub fn find(host: &dyn Host, commands: &dyn FixedCommands) -> Option<Found> {
             found.notes.push(why);
         }
         None => match commands.command("nginx-test") {
-            Ok(out) => judge(&out, &mut found.server),
+            Ok(out) => found.notes.extend(judge(&out, &mut found.server)),
             Err(e) => {
                 found.server.configuration = "not_tested";
                 found.notes.push(note("nginx -t", not_run(&e)));
@@ -271,19 +271,30 @@ fn port(listen: &str) -> Option<u16> {
 }
 
 /// judge reads what the test said. The configuration is in quotes in it, which
-/// may be a password on a line with a mistake.
-fn judge(out: &ExecOutput, server: &mut Server) {
+/// may be a password on a line with a mistake. An agent that is not root is
+/// refused files that nginx itself may open: that is no mistake, but one that
+/// is found all the same is told.
+fn judge(out: &ExecOutput, server: &mut Server) -> Option<Note> {
     if out.exit_code == 0 {
         (server.level, server.configuration) = ("ok", "valid");
-        return;
+        return None;
     }
-    (server.level, server.configuration) = ("critical", "invalid");
     let is_error = |l: &&str| {
         ["[emerg]", "[alert]", "[crit]", "[error]"]
             .iter()
             .any(|e| l.contains(e))
     };
-    let line = out.stderr.lines().find(is_error).unwrap_or("");
+    let refused = |l: &&str| without_quoted(l).contains("ermission denied");
+    let errors: Vec<&str> = out.stderr.lines().filter(is_error).collect();
+    let line = match errors.iter().find(|l| !refused(l)) {
+        Some(line) => line,
+        None if errors.is_empty() => "",
+        None => {
+            (server.level, server.configuration) = ("ok", "not_tested");
+            return Some(note("nginx -t", "test_was_refused"));
+        }
+    };
+    (server.level, server.configuration) = ("critical", "invalid");
     let text = line.split_once("] ").map_or("", |(_, t)| t);
     // Newer lines have the process first: "141#141: ".
     let text = text
@@ -297,6 +308,7 @@ fn judge(out: &ExecOutput, server: &mut Server) {
     };
     server.problem = clean(text, 300);
     server.place = clean(&place, 300);
+    None
 }
 
 /// without_quoted leaves out all from the first quote to the last: a password
