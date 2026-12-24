@@ -4010,10 +4010,15 @@ definitions:
       code:
         description: |-
           Code refines state for programs, such as exit_nonzero, not_sent,
-          no_reply, server_stopped, forbidden, host_archived, busy (another
+          no_reply, server_stopped, forbidden, host_archived, those of a
+          connection check, busy (another
           batch is upgrading the agent), needs_approval, incompatible or
           up_to_date.
         type: string
+      connection:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck'
+        description: Connection is what a connection check found.
       error:
         type: string
       exit_code:
@@ -4100,6 +4105,7 @@ definitions:
       kind:
         enum:
         - exec
+        - connect_check
         - agent_upgrade
         - plugin_install
         - plugin_upgrade
@@ -4112,7 +4118,8 @@ definitions:
         description: |-
           Request is what was asked for, on a single task only. For a
           command: command, args, cwd, timeout_ms and env_names (the names
-          of its environment variables; their values are not kept). For an
+          of its environment variables; their values are not kept). For a
+          connection check: address, port and tls. For an
           agent upgrade: target_version and channel. For a plugin install or
           upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
           granted_capabilities (for an upgrade: beyond each host's own),
@@ -4143,6 +4150,86 @@ definitions:
     - project_id
     - state
     - title
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedAddress:
+    properties:
+      address:
+        type: string
+      detail:
+        description: What the operating system says to unreachable.
+        type: string
+      ms:
+        type: integer
+      result:
+        enum:
+        - open
+        - connection_refused
+        - timeout
+        - unreachable
+        type: string
+    required:
+    - address
+    - ms
+    - result
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedCertificate:
+    properties:
+      issuer:
+        type: string
+      more_names:
+        type: integer
+      names:
+        description: The names and addresses it is for, at most 20.
+        items:
+          type: string
+        type: array
+      not_after_unix:
+        type: integer
+      not_before_unix:
+        type: integer
+      problems:
+        description: By the clock and the certificate authorities of the host.
+        items:
+          enum:
+          - expired
+          - not_yet_valid
+          - wrong_name
+          - untrusted
+          type: string
+        type: array
+      subject:
+        type: string
+    required:
+    - issuer
+    - not_after_unix
+    - not_before_unix
+    - subject
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.CheckedTLS:
+    properties:
+      address:
+        type: string
+      certificate:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedCertificate'
+        description: Can be there although the handshake failed.
+      detail:
+        type: string
+      error:
+        description: Absent when the handshake was done.
+        enum:
+        - not_tls
+        - closed
+        - timeout
+        - failed
+        type: string
+      ms:
+        type: integer
+      version:
+        type: string
+    required:
+    - address
+    - ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.CommandHistoryResult:
     properties:
@@ -4293,6 +4380,36 @@ definitions:
     - redaction
     - rows
     - section
+    type: object
+  github_com_WangYihang_Platypus_internal_operations.ConnectionCheck:
+    properties:
+      addresses:
+        description: What the name leads to, each address with its result.
+        items:
+          $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedAddress'
+        type: array
+      lookup_detail:
+        type: string
+      lookup_error:
+        description: LookupError is why the name led to no address.
+        enum:
+        - name_not_found
+        - name_lookup_failed
+        type: string
+      lookup_ms:
+        description: Time to look the name up, 0 for an IP address.
+        type: integer
+      more_addresses:
+        description: Addresses of the name that were not tried because there are too
+          many.
+        type: integer
+      tls:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.CheckedTLS'
+        description: Only when TLS was asked for and a port is open.
+    required:
+    - addresses
+    - lookup_ms
     type: object
   github_com_WangYihang_Platypus_internal_operations.ContainersRefreshed:
     properties:
@@ -6888,6 +7005,11 @@ definitions:
         type: string
       install_unix:
         type: integer
+      methods:
+        description: Methods are those of the manifest; absent from older agents.
+        items:
+          type: string
+        type: array
       name:
         type: string
       publisher_key_id:
@@ -9411,6 +9533,7 @@ definitions:
     - kv
     - sysinfo
     - exec
+    - commands
     - fs.read
     - fs.write
     - net.http
@@ -9419,6 +9542,8 @@ definitions:
     - net.listen
     type: string
     x-enum-comments:
+      CapCommands: 'host_command: whole command lines of Capabilities.Commands; does
+        not include CapExec'
       CapExec: host_exec; requires Capabilities.Exec.Commands allowlist
       CapFSRead: host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
       CapFSWrite: host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
@@ -9431,6 +9556,8 @@ definitions:
     - host_kv_get/put under plugin's own namespace
     - 'host_uname: read-only host snapshot (os/arch)'
     - host_exec; requires Capabilities.Exec.Commands allowlist
+    - 'host_command: whole command lines of Capabilities.Commands; does not include
+      CapExec'
     - host_fs_read/listdir/stat; requires Capabilities.FSRead.Paths
     - host_fs_write/mkdir/chmod/rename/delete; requires Capabilities.FSWrite.Paths
     - host_http; requires Capabilities.NetHTTP.Hosts
@@ -9442,6 +9569,7 @@ definitions:
     - CapKV
     - CapSysInfo
     - CapExec
+    - CapCommands
     - CapFSRead
     - CapFSWrite
     - CapNetHTTP
@@ -10502,6 +10630,33 @@ definitions:
     required:
     - kind
     type: object
+  internal_api.BulkConnectRequest:
+    properties:
+      address:
+        description: Address is one DNS name or one IP address, without a range.
+        example: db.internal
+        type: string
+      agent_ids:
+        items:
+          type: string
+        type: array
+      max_concurrency:
+        type: integer
+      port:
+        example: 5432
+        type: integer
+      selector:
+        description: Selector is how the caller chose agent_ids, for the activity
+          log.
+        type: string
+      tls:
+        description: TLS also does a TLS handshake and reads the certificate.
+        type: boolean
+    required:
+    - address
+    - agent_ids
+    - port
+    type: object
   internal_api.BulkExecRequest:
     properties:
       agent_ids:
@@ -10694,10 +10849,15 @@ definitions:
       code:
         description: |-
           Code refines state for programs, such as exit_nonzero, not_sent,
-          no_reply, server_stopped, forbidden, host_archived, busy (another
+          no_reply, server_stopped, forbidden, host_archived, those of a
+          connection check, busy (another
           batch is upgrading the agent), needs_approval, incompatible or
           up_to_date.
         type: string
+      connection:
+        allOf:
+        - $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.ConnectionCheck'
+        description: Connection is what a connection check found.
       error:
         type: string
       exit_code:
@@ -19509,6 +19669,61 @@ paths:
       summary: Upgrade an agent
       tags:
       - agents
+  /api/v1/projects/{pid}/agents/bulk/connect:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Each host looks the name up, connects to every address it leads to (at most
+        8) and, with tls, reads the certificate. It sends no data. The answer is the
+        stored bulk task, kind connect_check, at once; the result of each host is in
+        connection of /projects/{pid}/bulk_tasks/{id}/hosts. A host has succeeded when
+        an application could use the connection. Otherwise its code is name_not_found,
+        name_lookup_failed, connection_refused, timeout, unreachable, tls_failed or
+        certificate. At most 500 agent_ids, one address and one port. A host takes at
+        most 15 seconds. Needs hosts:exec. Rate limited.
+      operationId: bulk_connect
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: What to connect to
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_api.BulkConnectRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: the stored task
+          schema:
+            $ref: '#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView'
+        "400":
+          description: invalid body, agent_ids (none, or more than 500), address or
+            port
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "403":
+          description: agent not in project, or missing hosts:exec
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "429":
+          description: rate limited
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Check whether hosts reach an address and port
+      tags:
+      - bulk-rpc
   /api/v1/projects/{pid}/agents/bulk/exec:
     post:
       consumes:
@@ -20561,8 +20776,8 @@ paths:
         name: pid
         required: true
         type: string
-      - description: 'only these kinds, separated by commas: exec, agent_upgrade,
-          plugin_install, plugin_upgrade'
+      - description: 'only these kinds, separated by commas: exec, connect_check,
+          agent_upgrade, plugin_install, plugin_upgrade'
         in: query
         name: kind
         type: string

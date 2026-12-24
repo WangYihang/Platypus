@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
     AlertTriangle,
@@ -28,6 +29,7 @@ import { humanizeError } from "../../lib/humanizeError";
 import {
     InstalledPlugin,
     PluginInstallBlock,
+    REPORT_METHOD,
     enablePlugin,
     getPluginCompat,
     installFromSystem,
@@ -50,6 +52,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import InlineError from "@/components/InlineError";
 import { Alert } from "@/components/ui/alert";
 import CheckboxLabel from "@/components/CheckboxLabel";
+import { HostActionButton } from "./HostContext";
 import PluginItem from "./PluginItem";
 import { t, useT } from "@/i18n";
 
@@ -456,6 +459,11 @@ function PluginRow({
             }
             actions={
                 <>
+                    {plugin.enabled && plugin.publisher_status !== "system" && plugin.methods?.includes(REPORT_METHOD) && (
+                        <HostActionButton needs="rpc:invoke" size="sm" variant="outline" asChild>
+                            <Link to={`?report=${encodeURIComponent(plugin.id)}`}>{t("host:plugins.report")}</Link>
+                        </HostActionButton>
+                    )}
                     <Label
                         htmlFor={`enable-${plugin.id}`}
                         className="text-xs text-muted-foreground"

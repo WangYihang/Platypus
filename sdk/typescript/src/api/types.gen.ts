@@ -1310,6 +1310,18 @@ export interface BootstrapRequest {
     username: string;
 }
 
+export interface BulkConnectRequest {
+    /** Address is one DNS name or one IP address, without a range. */
+    address: string;
+    agent_ids: string[];
+    max_concurrency?: number;
+    port: number;
+    /** Selector is how the caller chose agent_ids, for the activity log. */
+    selector?: string;
+    /** TLS also does a TLS handshake and reads the certificate. */
+    tls?: boolean;
+}
+
 export interface BulkExecRequest {
     agent_ids: string[];
     args?: string[];
@@ -1524,11 +1536,14 @@ export interface BulkTaskHostResponse {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
      */
     code?: string;
+    /** Connection is what a connection check found. */
+    connection?: ConnectionCheck;
     error?: string;
     /**
      * ExitCode and Output are those of a host that ran a command: its exit
@@ -1568,11 +1583,14 @@ export interface BulkTaskHostView {
     agent_id: string;
     /**
      * Code refines state for programs, such as exit_nonzero, not_sent,
-     * no_reply, server_stopped, forbidden, host_archived, busy (another
+     * no_reply, server_stopped, forbidden, host_archived, those of a
+     * connection check, busy (another
      * batch is upgrading the agent), needs_approval, incompatible or
      * up_to_date.
      */
     code?: string;
+    /** Connection is what a connection check found. */
+    connection?: ConnectionCheck;
     error?: string;
     /**
      * ExitCode and Output are those of a host that ran a command: its exit
@@ -1646,13 +1664,14 @@ export interface BulkTaskView {
     /** Hosts is the number of hosts, Counts how many are in each state. */
     hosts: number;
     id: string;
-    kind: "exec" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | (string & {});
+    kind: "exec" | "connect_check" | "agent_upgrade" | "plugin_install" | "plugin_upgrade" | (string & {});
     max_concurrency: number;
     project_id: string;
     /**
      * Request is what was asked for, on a single task only. For a
      * command: command, args, cwd, timeout_ms and env_names (the names
-     * of its environment variables; their values are not kept). For an
+     * of its environment variables; their values are not kept). For a
+     * connection check: address, port and tls. For an
      * agent upgrade: target_version and channel. For a plugin install or
      * upgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,
      * granted_capabilities (for an upgrade: beyond each host's own),
@@ -1691,7 +1710,7 @@ export interface CaResponse {
     serial_counter: number;
 }
 
-export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen" | (string & {});
+export type CapabilityID = "log" | "kv" | "sysinfo" | "exec" | "commands" | "fs.read" | "fs.write" | "net.http" | "process" | "net.dial" | "net.listen" | (string & {});
 
 export interface CapabilityScope {
     commands?: string[];
@@ -1741,6 +1760,37 @@ export interface ChangePasswordRequest {
 
 export interface ChangedFile {
     path: string;
+}
+
+export interface CheckedAddress {
+    address: string;
+    /** What the operating system says to unreachable. */
+    detail?: string;
+    ms: number;
+    result: "open" | "connection_refused" | "timeout" | "unreachable" | (string & {});
+}
+
+export interface CheckedCertificate {
+    issuer: string;
+    more_names?: number;
+    /** The names and addresses it is for, at most 20. */
+    names?: string[];
+    not_after_unix: number;
+    not_before_unix: number;
+    /** By the clock and the certificate authorities of the host. */
+    problems?: ("expired" | "not_yet_valid" | "wrong_name" | "untrusted" | (string & {}))[];
+    subject: string;
+}
+
+export interface CheckedTLS {
+    address: string;
+    /** Can be there although the handshake failed. */
+    certificate?: CheckedCertificate;
+    detail?: string;
+    /** Absent when the handshake was done. */
+    error?: "not_tls" | "closed" | "timeout" | "failed" | (string & {});
+    ms: number;
+    version?: string;
 }
 
 export interface ClientFile {
@@ -1883,6 +1933,20 @@ export interface Config {
     sshd: SSHD;
     truncated: boolean;
     warnings: SshauditWarning[] | null;
+}
+
+export interface ConnectionCheck {
+    /** What the name leads to, each address with its result. */
+    addresses: CheckedAddress[];
+    lookup_detail?: string;
+    /** LookupError is why the name led to no address. */
+    lookup_error?: "name_not_found" | "name_lookup_failed" | (string & {});
+    /** Time to look the name up, 0 for an IP address. */
+    lookup_ms: number;
+    /** Addresses of the name that were not tried because there are too many. */
+    more_addresses?: number;
+    /** Only when TLS was asked for and a port is open. */
+    tls?: CheckedTLS;
 }
 
 export interface Container {
@@ -3983,6 +4047,8 @@ export interface InstalledPlugin {
     granted_capabilities: string[];
     id: string;
     install_unix: number;
+    /** Methods are those of the manifest; absent from older agents. */
+    methods?: string[];
     name: string;
     publisher_key_id: string;
     /**

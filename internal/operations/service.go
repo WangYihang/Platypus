@@ -234,6 +234,7 @@ type Service struct {
 	AgentSysInfo   *Op[SysInfoRequest, SysInfoResult]
 	HostSysInfo    *Op[SysInfoRequest, SysInfoResult]
 	BulkExec       *Op[BulkExecRequest, BulkResult]
+	BulkConnect    *Op[BulkConnectRequest, BulkTaskView]
 	BulkSysInfo    *Op[BulkSysInfoRequest, BulkResult]
 	BulkPluginCall *Op[BulkPluginCallRequest, BulkResult]
 

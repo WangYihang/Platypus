@@ -28,6 +28,7 @@ type AgentRPCHandlers struct {
 	ConfigAudit        func(ctx context.Context, req *v2pb.ConfigAuditRequest) *v2pb.ConfigAuditResponse
 	ListConfigAuditors func(ctx context.Context, req *v2pb.ListConfigAuditorsRequest) *v2pb.ListConfigAuditorsResponse
 	Neighbours         func(ctx context.Context, req *v2pb.NeighboursRequest) *v2pb.NeighboursResponse
+	ConnectCheck       func(ctx context.Context, req *v2pb.ConnectCheckRequest) *v2pb.ConnectCheckResponse
 
 	// PluginCall is the single dispatch hook for the plugin system:
 	// the registry routes by plugin_id+method, so adding a plugin
@@ -211,6 +212,8 @@ func dispatchRPCInner(ctx context.Context, req *v2pb.RpcRequest, h AgentRPCHandl
 		return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ListConfigAuditors{ListConfigAuditors: h.ListConfigAuditors(ctx, p.ListConfigAuditors)}}
 	case *v2pb.RpcRequest_Neighbours:
 		return serveNeighbours(ctx, p.Neighbours, h)
+	case *v2pb.RpcRequest_ConnectCheck:
+		return serveConnectCheck(ctx, p.ConnectCheck, h)
 	case *v2pb.RpcRequest_PluginCall:
 		if h.PluginCall == nil {
 			return unsupported("plugin_call")
@@ -226,6 +229,13 @@ func serveNeighbours(ctx context.Context, req *v2pb.NeighboursRequest, h AgentRP
 		return unsupported("neighbours")
 	}
 	return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_Neighbours{Neighbours: h.Neighbours(ctx, req)}}
+}
+
+func serveConnectCheck(ctx context.Context, req *v2pb.ConnectCheckRequest, h AgentRPCHandlers) *v2pb.RpcResponse {
+	if h.ConnectCheck == nil {
+		return unsupported("connect_check")
+	}
+	return &v2pb.RpcResponse{Payload: &v2pb.RpcResponse_ConnectCheck{ConnectCheck: h.ConnectCheck(ctx, req)}}
 }
 
 func unsupported(name string) *v2pb.RpcResponse {

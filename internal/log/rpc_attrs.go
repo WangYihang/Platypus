@@ -37,6 +37,7 @@ var rpcMethodNames = map[reflect.Type]string{
 	reflect.TypeFor[*v2pb.RpcRequest_ConfigAudit](): "config_audit", reflect.TypeFor[*v2pb.RpcResponse_ConfigAudit](): "config_audit",
 	reflect.TypeFor[*v2pb.RpcRequest_ListConfigAuditors](): "list_config_auditors", reflect.TypeFor[*v2pb.RpcResponse_ListConfigAuditors](): "list_config_auditors",
 	reflect.TypeFor[*v2pb.RpcRequest_Neighbours](): "neighbours", reflect.TypeFor[*v2pb.RpcResponse_Neighbours](): "neighbours",
+	reflect.TypeFor[*v2pb.RpcRequest_ConnectCheck](): "connect_check", reflect.TypeFor[*v2pb.RpcResponse_ConnectCheck](): "connect_check",
 	reflect.TypeFor[*v2pb.RpcRequest_PluginCall](): "plugin_call", reflect.TypeFor[*v2pb.RpcResponse_PluginCall](): "plugin_call",
 }
 

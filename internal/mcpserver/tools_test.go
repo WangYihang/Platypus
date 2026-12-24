@@ -99,12 +99,12 @@ func TestToolsAreInTheGuides(t *testing.T) {
 func TestBulkTasksNotExposed(t *testing.T) {
 	never := map[string]bool{}
 	for _, spec := range testOps(t).Specs() {
-		if spec.Name == "bulk_exec" || strings.HasPrefix(spec.Name, "bulk_task_") {
+		if spec.Name == "bulk_exec" || spec.Name == "bulk_connect" || strings.HasPrefix(spec.Name, "bulk_task_") {
 			never[spec.Name] = true
 		}
 	}
-	if len(never) != 7 {
-		t.Fatalf("bulk task operations = %v, want 7", never)
+	if len(never) != 8 {
+		t.Fatalf("bulk task operations = %v, want 8", never)
 	}
 	for _, tl := range Tools(testOps(t)) {
 		if never[tl.Spec.Name] || strings.Contains(tl.Description, "bulk task") {

@@ -22,4 +22,4 @@ sidebar:
     pages: [hardening.md, agent-link.md, permissions.md]
   - title: Plugins
     zh: 插件
-    pages: [plugins/USERS.md, plugins/SECURITY.md]
+    pages: [plugins/USERS.md, plugins/WEB_SERVERS.md, plugins/DATABASES.md, plugins/SECURITY.md]

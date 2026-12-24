@@ -1303,6 +1303,12 @@
         "logins_failed_before": {
             "text": "{{count}} logins from this address failed in the {{minutes}} minutes before."
         },
+        "machine_changed": {
+            "text": "Runs on a different machine"
+        },
+        "machine_when": {
+            "text": "Its hardware changed between {{from}} and {{to}}."
+        },
         "memory_used": {
             "text": "Memory is {{percent}}% used"
         },

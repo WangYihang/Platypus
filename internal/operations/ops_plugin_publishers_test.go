@@ -428,7 +428,7 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 			Plugins: []*v2pb.PluginInfo{
 				{Id: "a", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
 				{Id: "b", PublisherKeyId: "aaaaaaaaaaaaaaaa"},
-				{Id: "c", PublisherKeyId: known.id},
+				{Id: "c", PublisherKeyId: known.id, Methods: []string{"report"}},
 				{Id: "sys", PublisherKeyId: pluginbundle.SystemPublisherKeyID()},
 			},
 		}}})
@@ -437,6 +437,9 @@ func TestListPluginsRecordsInstalledKeys(t *testing.T) {
 	out, err := f.svc.ListPlugins.Do(context.Background(), f.callers["admin"], &PluginsRequest{Project: "A", AgentID: f.hostA.AgentID})
 	if err != nil || len(out.Plugins) != 4 {
 		t.Fatalf("list: %v %+v", err, out)
+	}
+	if m := out.Plugins[2].Methods; len(m) != 1 || m[0] != "report" {
+		t.Errorf("methods = %v", m)
 	}
 	rows, err := f.db.PluginPublishers().List(context.Background())
 	if err != nil || len(rows) != 2 {

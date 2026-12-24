@@ -188,6 +188,24 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   started with `--no-relay` never connects others. A new alert rule, off by default,
   tells of hosts that are connected through another. See
   [Hosts behind other hosts](docs/hosts-behind-hosts.md).
+- (hosts) **Reachability** (#606): *Reachability* on a host, or *Check a connection…* for
+  selected hosts, says whether they reach one address and port: what the name leads
+  to, open, refused or no answer, the time, and with TLS the certificate and when it ends.
+  Needs `hosts:exec` and is recorded. New in the API: `POST
+  /projects/{pid}/agents/bulk/connect` and the task kind `connect_check`. Agents have to be
+  upgraded. See [Check a connection](docs/hosts.md#check-a-connection).
+- (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
+  plugin cannot change, each shown before it is installed, instead of a program with any
+  arguments. For Linux hosts, and agents of this release.
+- (plugins) A plugin that is not built in and has a method `report` can show what it
+  found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
+  to be upgraded.
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), an optional plugin: sites and
+  addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
+  and the share of 5xx answers of the last day. It changes nothing on the host.
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
+  against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
+  It stores no password and changes nothing.
 
 ### Changed (v2.1.0)
 

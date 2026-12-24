@@ -207,6 +207,18 @@
             "timeout": "Timeout",
             "timeoutHint": "seconds per host (1 to {{max}}). Output is kept up to 16 KiB per stream."
         },
+        "connect": {
+            "menu": "Check a connection…",
+            "title_one": "Check a connection from {{count}} host",
+            "title_other": "Check a connection from {{count}} hosts",
+            "submit_one": "Check from {{count}} host",
+            "submit_other": "Check from {{count}} hosts",
+            "which": "Each host connects to the address and closes again. It sends no data.",
+            "target": "Address and port",
+            "targetHint": "One name or IP address, such as db.internal:5432 or [2001:db8::1]:443",
+            "targetError": "Write one address and one port, such as db.internal:5432",
+            "tls": "Also check TLS and the certificate"
+        },
         "tag": {
             "menu": "Tag…",
             "removed_one": "Tag {{tag}} removed from {{count}} host",

@@ -222,6 +222,7 @@ func runLinked(ctx context.Context, opts *options.Options, logTo io.Writer) *end
 				ConfigAudit:        pluginbridge.ConfigAudit(pluginRegistry),
 				ListConfigAuditors: pluginbridge.ListConfigAuditors(pluginRegistry),
 				Neighbours:         neighbours.Handle,
+				ConnectCheck:       forward.NewConnector().Check,
 				PluginCall:         pluginRegistry.Invoke,
 			},
 			Upgrade:      upgradeHandler(upgrades),
