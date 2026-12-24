@@ -11,7 +11,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/charmbracelet/huh"
+	"charm.land/huh/v2"
 
 	tmpls "github.com/WangYihang/Platypus/internal/cmd/cli/templates"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
