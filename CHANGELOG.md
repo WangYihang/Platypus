@@ -27,6 +27,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   (JSON)* in the web UI, still `json` in the API, and its dialog shows an example
   of the messages. See [webhooks](docs/alert-webhook.md).
 
+### Changed
+
+- (api) 28 operations that only serve pages of the web UI, such as
+  `host_summary` and `preview_alert_rule`, have the mark `x-web-ui` in the API
+  description. They are not among
+  [what stays stable](docs/api.md#what-stays-stable) and may change in any
+  version (#627).
+- (sdk) The Python client comes to PyPI with v2.1.0, not with v2.0.0. Its calls
+  will become fewer and shorter until then (#627).
+
 ### Fixed
 
 - (inventory) When a plugin was installed without a permission that it asks
@@ -662,7 +672,7 @@ What to do before you upgrade, and what is new, in short:
   every operation, paging, errors by code, retries that respect
   `Retry-After`, and waiting for bulk tasks. It is under the Apache License
   2.0. Build it with `scripts/task build -- python`; it comes to PyPI as
-  `platypus-client` with v2.0.0 (#548).
+  `platypus-client` with v2.1.0 (#548).
 - (hosts) The [timeline of a host](docs/host-timeline.md) in the API and for
   AI agents (`list_host_timeline`): changes, logins, commands, connections,
   alerts and what people did through Platypus, by time, each with its own

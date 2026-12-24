@@ -147,6 +147,7 @@ type previewTokenResponse struct {
 // @Description For players and viewers that cannot send headers. It is for this one file
 // @Description and expires at exp. Needs files:read.
 // @ID          fs_preview_token
+// @x-web-ui    true
 // @Tags        files
 // @Accept      json
 // @Produce     json

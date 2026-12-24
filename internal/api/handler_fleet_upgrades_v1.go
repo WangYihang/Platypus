@@ -46,6 +46,7 @@ func (h *FleetUpgradesHandler) WithBulkTasks(tasks *operations.BulkTasks) *Fleet
 // @Description is too old (#406) and the hosts whose agent build trails the distributor's
 // @Description current build. Lists only affected hosts.
 // @ID          upgrade_summary
+// @x-web-ui    true
 // @Tags        agents
 // @Produce     json
 // @Param       pid path string true "Project ID"

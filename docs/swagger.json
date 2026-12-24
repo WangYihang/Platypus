@@ -79,7 +79,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/account/pat": {
@@ -1094,7 +1095,8 @@
                             "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.AuthInfo"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/login": {
@@ -1225,7 +1227,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/sessions": {
@@ -1258,7 +1261,8 @@
                             }
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/sessions/{sid}": {
@@ -1295,7 +1299,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/auth/token": {
@@ -1472,7 +1477,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/marketplace/plugins": {
@@ -1727,7 +1733,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/plugins/inspect": {
@@ -2587,7 +2594,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/agent_upgrades/{batch_id}": {
@@ -3602,7 +3610,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/agents/{agent_id}/fs/read": {
@@ -6332,7 +6341,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/alert_rules/{id}": {
@@ -6681,7 +6691,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/alerts/{id}": {
@@ -7609,7 +7620,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "post": {
                 "security": [
@@ -7678,7 +7690,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/enrollment-presets/seed": {
@@ -7733,7 +7746,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/enrollment-presets/{rid}": {
@@ -7787,7 +7801,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "put": {
                 "security": [
@@ -7863,7 +7878,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             },
             "delete": {
                 "security": [
@@ -7912,7 +7928,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts": {
@@ -8318,7 +8335,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/pending": {
@@ -8446,7 +8464,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/places": {
@@ -8496,7 +8515,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/summary": {
@@ -8543,7 +8563,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/{hid}": {
@@ -13661,7 +13682,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/hosts/{hid}/reports": {
@@ -16585,7 +16607,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/inventory/backup-checks": {
@@ -19532,7 +19555,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/resumable-job-schedules": {
@@ -20321,7 +20345,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/sessions": {
@@ -20489,7 +20514,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/topology": {
@@ -20583,7 +20609,8 @@
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         },
         "/api/v1/projects/{pid}/transfers": {
@@ -21521,7 +21548,8 @@
                             "$ref": "#/definitions/internal_api.wsTicketResponse"
                         }
                     }
-                }
+                },
+                "x-web-ui": true
             }
         }
     },

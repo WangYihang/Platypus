@@ -14328,6 +14328,7 @@ paths:
       summary: What this server offers AI agents over MCP
       tags:
       - account
+      x-web-ui: true
   /api/v1/account/pat:
     get:
       description: Without the tokens themselves.
@@ -15002,6 +15003,7 @@ paths:
       summary: Say whether the server is set up
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/login:
     post:
       consumes:
@@ -15088,6 +15090,7 @@ paths:
       summary: Change your password
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/sessions:
     get:
       operationId: list_auth_sessions
@@ -15108,6 +15111,7 @@ paths:
       summary: List where you are signed in
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/sessions/{sid}:
     delete:
       operationId: revoke_auth_session
@@ -15131,6 +15135,7 @@ paths:
       summary: Sign out one of your sessions
       tags:
       - auth
+      x-web-ui: true
   /api/v1/auth/token:
     post:
       consumes:
@@ -15249,6 +15254,7 @@ paths:
       summary: Look up where an IP address is
       tags:
       - info
+      x-web-ui: true
   /api/v1/marketplace/plugins:
     get:
       description: By name, each in its newest version.
@@ -15417,6 +15423,7 @@ paths:
       summary: Say when the marketplace was last refreshed
       tags:
       - plugins
+      x-web-ui: true
   /api/v1/plugins/inspect:
     post:
       consumes:
@@ -16050,6 +16057,7 @@ paths:
       summary: Hosts that need an agent upgrade
       tags:
       - agents
+      x-web-ui: true
   /api/v1/projects/{pid}/agents/{agent_id}/exec:
     post:
       consumes:
@@ -16459,6 +16467,7 @@ paths:
       summary: Create a link to download a file without a bearer token
       tags:
       - files
+      x-web-ui: true
   /api/v1/projects/{pid}/agents/{agent_id}/fs/read:
     get:
       description: |-
@@ -18732,6 +18741,7 @@ paths:
       summary: Preview an alert rule
       tags:
       - alerts
+      x-web-ui: true
   /api/v1/projects/{pid}/alerts:
     get:
       description: |-
@@ -18920,6 +18930,7 @@ paths:
       summary: Count open alerts
       tags:
       - alerts
+      x-web-ui: true
   /api/v1/projects/{pid}/bulk_tasks:
     get:
       description: |-
@@ -19523,6 +19534,7 @@ paths:
       summary: List enrollment presets
       tags:
       - enrollment
+      x-web-ui: true
     post:
       consumes:
       - application/json
@@ -19568,6 +19580,7 @@ paths:
       summary: Create an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/enrollment-presets/{rid}:
     delete:
       description: Needs hosts:enroll.
@@ -19601,6 +19614,7 @@ paths:
       summary: Delete an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
     get:
       description: Needs hosts:enroll.
       operationId: get_enrollment_preset
@@ -19635,6 +19649,7 @@ paths:
       summary: Get an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
     put:
       consumes:
       - application/json
@@ -19685,6 +19700,7 @@ paths:
       summary: Replace an enrollment preset
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/enrollment-presets/seed:
     post:
       description: Adds those that are missing and answers all presets. Needs hosts:enroll.
@@ -19720,6 +19736,7 @@ paths:
       summary: Add the default enrollment presets
       tags:
       - enrollment
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts:
     get:
       description: |-
@@ -23418,6 +23435,7 @@ paths:
       summary: What a report on the host would have
       tags:
       - inventory
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/{hid}/reports:
     get:
       description: The stored reports, the newest first, without their data.
@@ -24763,6 +24781,7 @@ paths:
       summary: List what a project's hosts can be filtered by
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/pending:
     get:
       description: Needs hosts:read.
@@ -24845,6 +24864,7 @@ paths:
       summary: Count hosts that wait for approval
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/places:
     get:
       description: |-
@@ -24886,6 +24906,7 @@ paths:
       summary: List where a project's hosts are
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/hosts/summary:
     get:
       description: |-
@@ -24921,6 +24942,7 @@ paths:
       summary: Count a project's hosts by presence
       tags:
       - hosts
+      x-web-ui: true
   /api/v1/projects/{pid}/inspection_runs/{id}:
     get:
       description: Also names the checks and hosts that the run before had and this
@@ -25766,6 +25788,7 @@ paths:
       summary: Hosts that a backup check would apply to
       tags:
       - inventory
+      x-web-ui: true
   /api/v1/projects/{pid}/inventory/backup-checks:
     get:
       description: |-
@@ -27803,6 +27826,7 @@ paths:
       summary: Get a link to a recording in the object store
       tags:
       - recordings
+      x-web-ui: true
   /api/v1/projects/{pid}/resumable-job-schedules:
     get:
       description: |-
@@ -28342,6 +28366,7 @@ paths:
       summary: Count a project's critical and high findings
       tags:
       - security
+      x-web-ui: true
   /api/v1/projects/{pid}/sessions:
     get:
       description: |-
@@ -28455,6 +28480,7 @@ paths:
       summary: Get numbers about the connections of a project
       tags:
       - sessions
+      x-web-ui: true
   /api/v1/projects/{pid}/topology:
     get:
       description: |-
@@ -28520,6 +28546,7 @@ paths:
       summary: Get the traffic of a project's links
       tags:
       - topology
+      x-web-ui: true
   /api/v1/projects/{pid}/transfers:
     get:
       description: Newest first. Needs files:read.
@@ -29152,6 +29179,7 @@ paths:
       summary: Issue WebSocket ticket
       tags:
       - auth
+      x-web-ui: true
 securityDefinitions:
   BearerAuth:
     description: 'Value should be "Bearer <token>": a session token from POST /api/v1/auth/login,

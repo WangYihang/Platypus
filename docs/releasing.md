@@ -131,7 +131,7 @@ them, and gives "Unreleased" in the changelog its version. The website's
 
 `platypus-client` goes to PyPI with a workflow that is started by hand, after
 the release: **Actions → Publish the Python client → Run workflow**, and under
-*Use workflow from* the tag, such as `v2.0.0`. It checks and builds
+*Use workflow from* the tag, `v2.1.0` or later. It checks and builds
 [`sdk/python`](../sdk/python/README.md) with the version of the tag, and waits for
 your approval before it uploads. A version on PyPI cannot be replaced, only
 followed by another one.

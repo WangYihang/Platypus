@@ -4,13 +4,14 @@ For scripts that use a [Platypus](https://github.com/WangYihang/Platypus) server
 of version 2. Read [Using the REST API](https://github.com/WangYihang/Platypus/blob/main/docs/api.md)
 first: tokens, error codes, limits and what stays stable are the same here.
 
-It needs Python 3.11 or newer. From version 2.0.0 on:
+It needs Python 3.11 or newer. From version 2.1.0 on:
 
 ```sh
 pip install platypus-client
 ```
 
-Or build it from a checkout, which also needs Java 11 or newer:
+Until then, build it from a checkout, which also needs Java 11 or newer. Its calls will
+become fewer and shorter in 2.1.0, so a script written now will need changes:
 
 ```sh
 scripts/task build VERSION=v2.0.0 -- python
