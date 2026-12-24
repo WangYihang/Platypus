@@ -61,7 +61,8 @@ func (r *AccountLinkRepo) Create(ctx context.Context, l *AccountLink, with strin
 		return err
 	}
 	return r.write(ctx, func(tx *sql.Tx) error {
-		live, err := txCount(ctx, tx, `SELECT COUNT(*) FROM auth_tokens WHERE token_id = ? AND revoked_at IS NULL`, with)
+		// It changes nothing, but on PostgreSQL a reset at the same time waits for the row.
+		live, err := execCount(ctx, tx, `UPDATE auth_tokens SET revoked_at = revoked_at WHERE token_id = ? AND revoked_at IS NULL`, with)
 		if err != nil {
 			return err
 		}
