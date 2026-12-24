@@ -120,7 +120,7 @@ type RecordingCast struct {
 type RecordingFile struct {
 	Filename string
 	ModTime  time.Time
-	Body     *objstore.ReadSeeker
+	Body     io.ReadSeekCloser
 }
 
 // DesktopRecordingInput is the input of a finished recording of a desktop. The
@@ -305,11 +305,11 @@ func (s *Service) openDesktopRecording(ctx context.Context, c *Call, _ *Recordin
 	if err := s.readable(rec, storage.RecordingOfDesktop); err != nil {
 		return nil, err
 	}
-	body, info, err := s.recordings.OpenDesktop(ctx, rec)
+	body, err := s.recordings.OpenDesktop(ctx, rec)
 	if err != nil {
 		return nil, castError(err)
 	}
-	return &RecordingFile{Filename: "recording-" + rec.ID + ".desktop", ModTime: info.ModTime, Body: body}, nil
+	return &RecordingFile{Filename: "recording-" + rec.ID + ".desktop", ModTime: body.ModTime(), Body: body}, nil
 }
 
 func (s *Service) openDesktopRecordingPointer(ctx context.Context, c *Call, _ *RecordingRequest) (*DesktopRecordingInput, error) {

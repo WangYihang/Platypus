@@ -8,6 +8,8 @@ export interface Desktop {
     agentID: string;
     protocol: string;
     port: string;
+    /** What the page said about it. */
+    recorded: boolean;
 }
 
 /** Picture quality, from noVNC's 0 to 9, and how hard the host packs it. */
@@ -38,10 +40,10 @@ export interface Viewer {
     setQuality: (quality: Quality) => void;
 }
 
-function socketFor({ projectID, agentID, protocol, port }: Desktop): WebSocket {
+function socketFor({ projectID, agentID, protocol, port, recorded }: Desktop): WebSocket {
     const session = getSession();
     if (!session) throw new Error(t("common:error.notConnected"));
-    const query = new URLSearchParams({ protocol, port });
+    const query = new URLSearchParams({ protocol, port, recorded: String(recorded) });
     const path = `/api/v1/projects/${encodeURIComponent(projectID)}/agents/${encodeURIComponent(agentID)}/desktop/ws?${query}`;
     // A browser cannot send the token in a header here: see App.web.ts.
     return new WebSocket(session.serverURL.replace(/^http/, "ws") + path, ["desktop", "Bearer." + session.sessionToken]);

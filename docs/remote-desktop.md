@@ -86,9 +86,11 @@ For a whole day of work a VNC program of your own is better: open a tunnel with
 
 **Every desktop is recorded: the picture, and every key, click and pasted text,
 passwords too.** The page says so before you connect and while the desktop is open. The
-sign-in at the desktop is not recorded. A desktop that cannot be recorded does not open,
-and one whose recording fails ends. So with *Recording* turned off for the server,
-nobody can open a desktop.
+sign-in at the desktop is not recorded.
+
+If the recording cannot begin, the desktop does not open. If an administrator has turned
+*Recording* off for the server, it opens, and the page says that it is **not** recorded;
+the activity log notes it too.
 
 *Activity → Recordings* has the recordings beside those of terminals. **Preview** plays
 one: with the pointer, a ring at each click, and the keys at the lower edge. You can
@@ -102,7 +104,9 @@ jump, play at up to 8 times the speed, skip pauses, and hide the keys.
   happens takes almost nothing. When there is more than 1 GB an hour, such as a film, the
   recording keeps one picture every 5 seconds until it is calm again; the time line and
   the input go on.
-- A recording ends at 2 GB, and the desktop with it: connect again to begin another.
+- There is no limit of size or time. If the server cannot write for a while, for example
+  because its disk is full, the desktop goes on, and the recording goes on when it can.
+- The player marks where pictures were thinned out or are missing, and says so there.
 - If the server stops at once, up to the last 10 seconds can be missing.
 - They are kept and deleted as [those of terminals](object-storage.md#turning-recording-off-and-retention).
   A recording plays only in Platypus.
@@ -114,6 +118,10 @@ the server or the project, when its port is removed from the list, or when the h
 removed. Also when the agent or the server restarts: connect again. The desktop on the
 host and its programs go on.
 
+It does not end by time: it may be open for hours, also in a tab in the background. But
+it ends with your sign-in to Platypus, which ends after 24 hours without use of the web
+UI, and after 30 days at the latest.
+
 A user can have 10 desktops open at the same time.
 
 ## If it does not open
@@ -123,6 +131,5 @@ A user can have 10 desktops open at the same time.
 | No desktop answers on this port | Is the VNC server running, and on this port? On the host: `ss -ltn`. It must listen on `127.0.0.1` |
 | It cannot be shown | The program on this port is not a VNC server, or offers only sign-ins that Platypus does not have |
 | The desktop refused the sign-in | The password of the VNC server is wrong. After a few wrong ones many servers wait before they allow another try |
-| Every desktop is recorded, and recording is turned off | Turn on *Admin → Settings → Recordings* |
-| Every desktop is recorded, and this one cannot be | Is the disk of the server full? The log of the server has the reason |
+| The desktop does not open, as it cannot be recorded | Is the disk of the server full? The log of the server has the reason |
 | The agent does not connect to ports | [Upgrade the agent](upgrading.md), or it was started with `--no-forwarding` |

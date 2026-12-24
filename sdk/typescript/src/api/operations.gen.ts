@@ -2303,8 +2303,8 @@ export class Operations {
      * @param protocol The protocol
      * @param port The port on the host
      */
-    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number): Promise<void> {
-        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port } });
+    openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number, query?: OpenDesktopQuery): Promise<void> {
+        return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port, ...query } });
     }
 
     /**
@@ -4504,6 +4504,12 @@ export interface ListWatchedFilesQuery {
     limit?: number;
     /** next_cursor of the previous page */
     cursor?: string;
+}
+
+/** What openDesktop can be asked for. */
+export interface OpenDesktopQuery {
+    /** What the user was told about the recording: another value than it is ends the desktop */
+    recorded?: boolean;
 }
 
 /** What pluginLogs can be asked for. */

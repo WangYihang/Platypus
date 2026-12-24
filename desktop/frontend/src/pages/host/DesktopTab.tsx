@@ -1,6 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CircleDot } from "lucide-react";
+import { CircleDot, CircleOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -77,11 +77,14 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
     const [quality, setQuality] = useState<Quality>("balanced");
     const [chosen, setChosen] = useState("");
     const { state, viewer, start, stop } = useDesktop(picture, quality);
+    // As it was told, also if the switch changes while the desktop is open.
+    const [recorded, setRecorded] = useState(policy.recorded);
     const which = policy.ports.includes(chosen) ? chosen : policy.ports[0]!;
 
     function connect() {
         const [protocol = "", port = ""] = which.split(":");
-        void start({ projectID, agentID, protocol, port });
+        setRecorded(policy.recorded);
+        void start({ projectID, agentID, protocol, port, recorded: policy.recorded });
     }
     async function paste() {
         try {
@@ -105,8 +108,8 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "idle" && (
                 <>
                     <p className="max-w-180 text-sm text-text-secondary">{t("desktop:open.what")}</p>
-                    <Alert tone="warning" icon={<CircleDot className="text-danger" />}>
-                        {t("desktop:open.recorded")}
+                    <Alert tone="warning" icon={policy.recorded ? <CircleDot className="text-danger" /> : <CircleOff className="text-warning" />}>
+                        {t(policy.recorded ? "desktop:open.recorded" : "desktop:open.notRecorded")}
                     </Alert>
                     {state.message && <Alert tone="warning">{state.message}</Alert>}
                     <div className="flex flex-wrap items-center gap-2">
@@ -136,6 +139,7 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             )}
             <div ref={whole} className={state.at === "open" ? "grid grid-rows-[auto_1fr] gap-2 bg-background" : "hidden"}>
                 <DesktopBar
+                    recorded={recorded}
                     quality={quality}
                     onQuality={(next) => {
                         setQuality(next);

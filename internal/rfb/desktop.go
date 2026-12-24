@@ -89,7 +89,7 @@ func unexpected(err error) error {
 func (s *Session) fromDesktop(from io.Reader) error {
 	d := &desktopReader{from: bufio.NewReaderSize(from, 64<<10), to: bufio.NewWriterSize(s.browser, 64<<10)}
 	if s.recorder != nil {
-		d.tape = &tape{}
+		d.tape = &tape{to: s.recorder}
 	}
 	for {
 		if d.from.Buffered() == 0 {
@@ -146,6 +146,9 @@ func (s *Session) passMessage(d *desktopReader, kind byte) error {
 	return broken("the desktop sent a message of an unknown kind, %d", kind)
 }
 
+// rectHead is the length of what every rectangle begins with.
+const rectHead = 12
+
 // rect is where a rectangle is, and how it is packed.
 type rect struct {
 	x, y, w, h int
@@ -158,12 +161,15 @@ func parseRect(p []byte) rect {
 }
 
 func (s *Session) update(d *desktopReader) error {
+	if d.tape != nil {
+		s.recorder.BeginUpdate(sizeMessage(s.screen))
+	}
 	head, err := d.take(3)
 	if err != nil {
 		return err
 	}
 	for range binary.BigEndian.Uint16(head[1:]) {
-		head, err := d.take(12)
+		head, err := d.take(rectHead)
 		if err != nil {
 			return err
 		}
@@ -240,7 +246,7 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 	}
 	switch r.enc {
 	case encRaw:
-		return d.pass(r.w * r.h * bytesPerPixel)
+		return raw(d, r)
 	case encCopyRect:
 		return d.pass(4)
 	case encZRLE:
@@ -258,6 +264,22 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 		return d.tape.repackZRLE(from, r)
 	}
 	return tight(d, r)
+}
+
+// raw reads pixels that are not packed. The recording gets a large picture as
+// several, of whole rows.
+func raw(d *desktopReader, r rect) error {
+	row := r.w * bytesPerPixel
+	rows := messageSize/max(row, 1) + 1
+	for r.h > rows {
+		at := d.tape.mark() - rectHead
+		if err := d.pass(rows * row); err != nil {
+			return err
+		}
+		d.tape.split(at, r, rows)
+		r.y, r.h = r.y+rows, r.h-rows
+	}
+	return d.pass(r.h * row)
 }
 
 // maxPacked is more than r ever needs: its pixels, a palette for each tile, and

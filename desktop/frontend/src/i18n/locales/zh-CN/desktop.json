@@ -38,7 +38,8 @@
         "agent": "这台主机的 agent 不连接端口：版本太旧，或者启动时用了 --no-forwarding。管理员可以升级 agent；是否使用 --no-forwarding 由管理这台主机的人决定。",
         "settings": "项目设置",
         "connecting": "正在连接…",
-        "recorded": "会全程录像：包括屏幕画面，以及你输入、粘贴和点击的所有内容，密码也不例外。"
+        "recorded": "会全程录像：包括屏幕画面，以及你输入、粘贴和点击的所有内容，密码也不例外。",
+        "notRecorded": "不会录像：服务端管理员关闭了录像。活动日志只记录谁打开了桌面、打开了多久。"
     },
     "signIn": {
         "title": "登录桌面",
@@ -60,7 +61,8 @@
         "balanced": "均衡",
         "slow": "适合慢速网络",
         "screen": "{{host}} 的桌面",
-        "recorded": "正在录像，包括你输入的所有内容"
+        "recorded": "正在录像，包括你输入的所有内容",
+        "notRecorded": "没有录像"
     },
     "end": {
         "access_ended": "桌面已结束：你已退出登录，或者不再有权限打开它。",
@@ -74,6 +76,7 @@
         "desktop_failed": "无法显示这个桌面：{{text}}",
         "desktop_refused": "桌面拒绝了登录：{{text}}",
         "cut": "与服务端的连接断开了，或者服务端没有打开桌面。每个用户最多同时打开 10 个桌面。",
-        "desktop_unrecorded": "每个远程桌面都必须录像，而这个无法录像：{{text}}"
+        "desktop_unrecorded": "无法录像，所以没有打开这个桌面：{{text}}",
+        "recording_changed": "服务端的录像刚刚被开启或关闭。请重新看一下提示，再连接。"
     }
 }

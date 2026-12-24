@@ -16,26 +16,29 @@ import (
 // kept is a recorder that keeps all as text, and the pictures as they are.
 type kept struct {
 	events   []string
-	pictures [][]byte
+	sizes    [][]byte   // of each update
+	pictures [][][]byte // of each update
 	full     []bool
 	wants    bool
-	fails    error
 }
 
-func (k *kept) Picture(full bool, parts ...[]byte) error {
-	k.pictures, k.full = append(k.pictures, slices.Concat(parts...)), append(k.full, full)
-	return k.fails
+func (k *kept) BeginUpdate(size []byte) {
+	k.sizes, k.pictures = append(k.sizes, size), append(k.pictures, nil)
 }
-func (k *kept) WantsFull() bool { return k.wants }
-func (k *kept) add(format string, v ...any) error {
+func (k *kept) Picture(msg []byte) {
+	last := len(k.pictures) - 1
+	k.pictures[last] = append(k.pictures[last], bytes.Clone(msg))
+}
+func (k *kept) EndUpdate(full bool) { k.full = append(k.full, full) }
+func (k *kept) WantsFull() bool     { return k.wants }
+func (k *kept) add(format string, v ...any) {
 	k.events = append(k.events, fmt.Sprintf(format, v...))
-	return k.fails
 }
-func (k *kept) Key(down bool, keysym uint32, text string) error {
-	return k.add("key %v %#x %q", down, keysym, text)
+func (k *kept) Key(down bool, keysym uint32, text string) {
+	k.add("key %v %#x %q", down, keysym, text)
 }
-func (k *kept) Pointer(x, y, buttons int) error { return k.add("pointer %d %d %#b", x, y, buttons) }
-func (k *kept) Paste(text []byte) error         { return k.add("paste %q", text) }
+func (k *kept) Pointer(x, y, buttons int) { k.add("pointer %d %d %#b", x, y, buttons) }
+func (k *kept) Paste(text []byte)         { k.add("paste %q", text) }
 
 // stream packs as a desktop does: one zlib stream, flushed after each picture.
 type stream struct {
@@ -113,7 +116,6 @@ func TestRecordedPicturesNeedNoHistory(t *testing.T) {
 	if want := []bool{true, true, true, false}; !slices.Equal(k.full, want) {
 		t.Fatalf("full pictures: %v, want %v", k.full, want)
 	}
-	size := sizeMessage(screen)
 	unpack := func(p []byte) []byte {
 		z, err := zlib.NewReader(bytes.NewReader(p))
 		if err != nil {
@@ -123,14 +125,10 @@ func TestRecordedPicturesNeedNoHistory(t *testing.T) {
 		return out
 	}
 	for i, want := range [][]byte{first, second, zFirst, zSecond} {
-		p := k.pictures[i]
-		if k.full[i] {
-			if !bytes.HasPrefix(p, size) {
-				t.Errorf("picture %d does not begin with the size", i)
-			}
-			p = p[len(size):]
+		if !bytes.Equal(k.sizes[i], sizeMessage(screen)) {
+			t.Errorf("update %d says that the size is %v", i, k.sizes[i])
 		}
-		body := p[4+12:]
+		body := k.pictures[i][0][4+rectHead:]
 		if i < 2 {
 			if body[0] != 0x12 { // starts stream 1 anew
 				t.Errorf("picture %d has the control byte %#x", i, body[0])
@@ -144,7 +142,7 @@ func TestRecordedPicturesNeedNoHistory(t *testing.T) {
 			t.Errorf("picture %d is another one", i)
 		}
 	}
-	if n := binary.BigEndian.Uint16(k.pictures[3][2:]); n != 2 {
+	if n := binary.BigEndian.Uint16(k.pictures[3][0][2:]); n != 2 {
 		t.Errorf("the last update says it has %d rectangles", n)
 	}
 }
@@ -154,9 +152,30 @@ func TestRecordingAsksForFullPictures(t *testing.T) {
 	if sent, _ := recorded(t, &kept{wants: true}, Screen{4, 2}, raw); !bytes.Equal(sent, append([]byte{msgRequest, 0}, be16(0, 0, 4, 2)...)) {
 		t.Errorf("sent %v", sent)
 	}
-	full := errors.New("disk full")
-	if _, err := recorded(t, &kept{fails: full}, Screen{4, 2}, raw, raw); !errors.Is(err, full) {
-		t.Errorf("a failed recording ends with %v", err)
+}
+
+// The recorder gets a large update in pieces, which together are the same.
+func TestLargeUpdateIsRecordedInPieces(t *testing.T) {
+	const w, h = 1000, 700
+	pixels := make([]byte, w*h*bytesPerPixel)
+	for i := range pixels {
+		pixels[i] = byte(i / 5)
+	}
+	k := &kept{}
+	if _, err := recorded(t, k, Screen{w, h}, updateOf(rectangle(0, 0, w, h, encRaw, pixels...))); !errors.Is(err, io.EOF) {
+		t.Fatal(err)
+	}
+	var got []byte
+	y := 0
+	for _, msg := range k.pictures[0] {
+		r := parseRect(msg[4:])
+		if len(msg) > 2*messageSize || binary.BigEndian.Uint16(msg[2:]) != 1 || r.x != 0 || r.y != y || r.w != w {
+			t.Fatalf("%d bytes with %+v at row %d", len(msg), r, y)
+		}
+		got, y = append(got, msg[4+rectHead:]...), y+r.h
+	}
+	if y != h || !bytes.Equal(got, pixels) || !slices.Equal(k.full, []bool{true}) {
+		t.Errorf("%d rows, full %v", y, k.full)
 	}
 }
 

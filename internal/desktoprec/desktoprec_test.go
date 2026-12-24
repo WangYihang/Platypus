@@ -3,6 +3,7 @@ package desktoprec
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -20,19 +21,43 @@ func must(t *testing.T, err error) {
 	}
 }
 
+// small makes parts of any size complete at the next chance.
+func small(t *testing.T) {
+	size, input, wait, every := partSize, inputPart, retryFor, retryEvery
+	partSize, inputPart, retryFor, retryEvery = 1, 1, 0, 0
+	t.Cleanup(func() { partSize, inputPart, retryFor, retryEvery = size, input, wait, every })
+}
+
 func newPictures(t *testing.T) (*pictures, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "r.desktop")
-	p, err := createPictures(path, Header{Version: 1, Protocol: "rfb", Width: 8, Height: 4})
+	dir := t.TempDir()
+	p, err := createPictures(dir, Header{Version: 1, Protocol: "rfb", Width: 8, Height: 4}, func(string) {})
 	must(t, err)
-	return p, path
+	return p, dir
+}
+
+func (p *pictures) update(ms int64, full bool, text string) {
+	p.beginUpdate(ms, []byte("S"))
+	p.add([]byte(text))
+	p.endUpdate(full)
+}
+
+func joined(t *testing.T, dir, ending string) (file []byte, parts int) {
+	t.Helper()
+	names, err := filepath.Glob(filepath.Join(dir, "*"+ending))
+	must(t, err)
+	for _, name := range names {
+		part, err := os.ReadFile(name)
+		must(t, err)
+		file = append(file, part...)
+	}
+	return file, len(names)
 }
 
 // contents are the messages of each block, as the index finds them.
-func contents(t *testing.T, path string) (blocks []string, heads []head) {
+func contents(t *testing.T, dir string) (blocks []string, heads []head) {
 	t.Helper()
-	file, err := os.ReadFile(path)
-	must(t, err)
+	file, _ := joined(t, dir, PicturesEnding)
 	footer := file[len(file)-footerSize:]
 	if string(footer[:4]) != footerMark {
 		t.Fatalf("no footer: %q", footer)
@@ -44,8 +69,7 @@ func contents(t *testing.T, path string) (blocks []string, heads []head) {
 	defer unpack.Close()
 	for i := range n {
 		h := parseHead(index[i*headSize:])
-		packed := file[at+headSize : at+headSize+h.packedLength]
-		plain, err := unpack.DecodeAll(packed, nil)
+		plain, err := unpack.DecodeAll(file[at+headSize:at+headSize+h.packedLength], nil)
 		must(t, err)
 		text := ""
 		for len(plain) > 0 {
@@ -60,13 +84,9 @@ func contents(t *testing.T, path string) (blocks []string, heads []head) {
 }
 
 func TestPictures(t *testing.T) {
-	p, path := newPictures(t)
-	add := func(ms int64, full bool, text string) {
-		t.Helper()
-		must(t, p.add(ms, full, [][]byte{[]byte(text)}))
-	}
-	add(0, true, "F1 ")
-	add(10, false, "a ")
+	p, dir := newPictures(t)
+	p.update(0, true, "F1 ")
+	p.update(10, false, "a ")
 	if p.wantsFull(fullEvery) {
 		t.Error("asks for a full picture after a small change")
 	}
@@ -77,40 +97,103 @@ func TestPictures(t *testing.T) {
 	if !p.wantsFull(fullEvery) || p.wantsFull(fullEvery+1) {
 		t.Error("asks not once for a full picture")
 	}
-	add(fullEvery+5, true, "F2 ")
+	p.update(fullEvery+4, false, "b ")
+	p.update(fullEvery+5, true, "F2 ")
 	if p.wantsFull(3 * fullEvery) {
 		t.Error("asks although nothing changed")
 	}
 	p.age(fullEvery + 5 + blockAge) // as nothing follows, the block is written alone
-	add(fullEvery+6+blockAge, false, "b ")
-	must(t, p.close())
-	if err := p.add(60_000, true, [][]byte{{1}}); err == nil {
-		t.Error("takes pictures after its end")
-	}
+	p.update(fullEvery+6+blockAge, false, "c ")
+	must(t, p.close(60_000))
+	p.update(70_000, true, "late")
 
-	want := []string{"F1 a ", "F2 ", "b "}
-	blocks, heads := contents(t, path)
-	if !slices.Equal(blocks, want) || heads[0].kind != kindSeek || heads[1].kind != kindSeek || heads[2].kind != 0 ||
-		heads[0].last != 10 || heads[1].first != fullEvery+5 {
-		t.Fatalf("%q %+v", blocks, heads)
+	blocks, heads := contents(t, dir)
+	if want := []string{"SF1 a ", "Sb ", "SF2 ", "c "}; !slices.Equal(blocks, want) {
+		t.Fatalf("%q, want %q", blocks, want)
 	}
+	if heads[0].kind != kindSeek|kindPart || heads[1].kind != 0 || heads[2].kind != kindSeek || heads[3].kind != 0 ||
+		heads[0].last != 10 || heads[2].first != fullEvery+5 {
+		t.Errorf("%+v", heads)
+	}
+}
 
-	// The file as a crash leaves it: with no index, or in the middle of a block.
-	whole, err := os.ReadFile(path)
+// Parts follow each other without a gap, each begins with a full picture, and a
+// crash costs the block that was not complete, wherever it happens.
+func TestParts(t *testing.T) {
+	small(t)
+	p, dir := newPictures(t)
+	var done []string
+	p.parts.done = func(path string) { done = append(done, filepath.Base(path)) }
+	want := []string{"SF0 a ", "SF1 a ", "SF2 a "}
+	for n := range int64(3) {
+		at := n * fullEvery
+		p.asked = at
+		p.update(at, true, "F"+string(rune('0'+n))+" ")
+		p.update(at+1, false, "a ")
+	}
+	p.mu.Lock()
+	must(t, p.endBlock())
+	p.mu.Unlock()
+	crashed := t.TempDir()
+	must(t, os.CopyFS(crashed, os.DirFS(dir)))
+	must(t, p.close(90_000))
+
+	blocks, heads := contents(t, dir)
+	_, parts := joined(t, dir, PicturesEnding)
+	if !slices.Equal(blocks, want) || parts != 3 || len(done) != 3 {
+		t.Fatalf("%q in %d parts, complete %v", blocks, parts, done)
+	}
+	for _, h := range heads {
+		if h.kind != kindSeek|kindPart {
+			t.Errorf("%+v", heads)
+		}
+	}
+	whole, _ := joined(t, dir, PicturesEnding)
+
+	last := filepath.Join(crashed, partName(parts, PicturesEnding))
+	content, err := os.ReadFile(last)
 	must(t, err)
-	end := len(whole) - footerSize - len(want)*headSize
-	for cut, left := range map[int]int{len(whole): 3, len(whole) - 3: 3, end + headSize + 2: 3, end: 3, end - 1: 2, p.line + 5: 0} {
-		must(t, os.WriteFile(path, whole[:cut], 0o600))
-		must(t, Repair(path))
-		if got, _ := contents(t, path); !slices.Equal(got, want[:left]) {
-			t.Errorf("cut off at %d of %d: %q", cut, len(whole), got)
+	index, err := os.ReadFile(filepath.Join(crashed, indexName))
+	must(t, err)
+	for name, c := range map[string]struct {
+		last, index []byte
+		left        int
+	}{
+		"after a block":           {content, index, 3},
+		"in a block":              {append(bytes.Clone(content), "b\x00\x00\x00half"...), index, 3},
+		"before the index had it": {content, index[:len(index)-headSize], 3},
+		"in the middle":           {content[:len(content)-1], index, 2},
+		"at the beginning":        {nil, index[:len(index)-headSize], 2},
+	} {
+		dir := t.TempDir()
+		must(t, os.CopyFS(dir, os.DirFS(crashed)))
+		must(t, os.WriteFile(filepath.Join(dir, filepath.Base(last)), c.last, 0o600))
+		must(t, os.WriteFile(filepath.Join(dir, indexName), c.index, 0o600))
+		// As if it was just moving a block from one part to the next.
+		before, err := os.OpenFile(filepath.Join(dir, partName(2, PicturesEnding)), os.O_APPEND|os.O_WRONLY, 0)
+		must(t, err)
+		_, err = before.WriteString("b\x00\x00\x00moved")
+		must(t, errors.Join(err, before.Close()))
+		st, repaired, err := Repair(dir)
+		must(t, err)
+		t.Log(name)
+		got, _ := contents(t, dir)
+		file, _ := joined(t, dir, PicturesEnding)
+		if !repaired || !slices.Equal(got, want[:c.left]) || st.Bytes != int64(len(file)) || st.Blocks != int64(c.left) {
+			t.Errorf("crash %s: %q %+v, %d bytes", name, got, st, len(file))
+		}
+		if c.left == 3 && !bytes.Equal(file, whole) {
+			t.Errorf("crash %s: another file than without a crash", name)
+		}
+		if _, repaired, err := Repair(dir); repaired || err != nil {
+			t.Errorf("crash %s: repaired twice, %v", name, err)
 		}
 	}
 }
 
 // Too much in an hour leaves full pictures only, until it is calm again.
 func TestSparsePictures(t *testing.T) {
-	p, path := newPictures(t)
+	p, dir := newPictures(t)
 	for _, s := range []struct {
 		ms    int64
 		full  bool
@@ -121,44 +204,75 @@ func TestSparsePictures(t *testing.T) {
 		{ms: 1, text: "a "},
 		{ms: 2, text: "lost ", spent: reserve + 1_000_000},
 		{ms: 3, full: true, text: "early "},
+		{ms: sparseEvery - 1, text: "lost "},
 		{ms: sparseEvery, full: true, text: "F2 "},
 		{ms: sparseEvery + 1, text: "lost "},
 		{ms: 60_000, text: "lost "}, // calm, but this needs a full one before it
 		{ms: 60_001, full: true, text: "F3 "},
 		{ms: 60_002, text: "b "},
 	} {
-		p.budgetMu.Lock()
 		p.budget -= s.spent
-		p.budgetMu.Unlock()
-		must(t, p.add(s.ms, s.full, [][]byte{[]byte(s.text)}))
+		p.wantsFull(s.ms)
+		p.update(s.ms, s.full, s.text)
 	}
-	must(t, p.close())
-	blocks, heads := contents(t, path)
-	if want := []string{"F1 a ", "F2 ", "F3 b "}; !slices.Equal(blocks, want) {
+	must(t, p.close(60_003))
+	blocks, heads := contents(t, dir)
+	if want := []string{"SF1 a ", "SF2 ", "SF3 b "}; !slices.Equal(blocks, want) {
 		t.Errorf("kept %q, want %q", blocks, want)
 	} else if heads[1].kind != kindSeek|kindSparse || heads[2].kind != kindSeek {
 		t.Errorf("%+v", heads)
 	}
 }
 
+// While the disk is full pictures are missing, and the recording goes on after it.
+func TestFullDisk(t *testing.T) {
+	small(t)
+	p, dir := newPictures(t)
+	p.update(0, true, "F1 ")
+	must(t, p.endBlock())
+	disk := p.parts.f
+	readOnly, err := os.Open(disk.Name())
+	must(t, err)
+	p.parts.f = readOnly
+	p.update(1_000, false, "lost ")
+	for ms := int64(2_000); ms < 20_000; ms += 1_000 {
+		p.wantsFull(ms)
+		p.update(ms, true, "lost ")
+	}
+	p.parts.f = disk
+	p.update(20_000, false, "needs a full one ")
+	p.asked = 21_000
+	p.update(21_000, true, "F2 ")
+	p.update(21_001, false, "a ")
+	must(t, p.close(22_000))
+	blocks, heads := contents(t, dir)
+	if want := []string{"SF1 ", "SF2 a "}; !slices.Equal(blocks, want) || heads[1].kind&kindGap == 0 || p.missed != 21_000 {
+		t.Errorf("%q %+v, missed %d ms", blocks, heads, p.missed)
+	}
+}
+
 func TestInput(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "r.input")
-	i, err := createInput(path)
+	small(t)
+	dir := t.TempDir()
+	i, err := createInput(dir, func(string) {})
 	must(t, err)
-	must(t, i.pointer(5, 1, 1, 0))
-	must(t, i.pointer(20, 2, 2, 0)) // too soon
-	must(t, i.pointer(30, 3, 3, 0)) // but this is where it stays
-	must(t, i.key(400, true, 'x', "x"))
-	must(t, i.key(410, false, 'x', "x"))
-	must(t, i.key(420, true, 0xffe3, ""))
-	must(t, i.pointer(500, 4, 4, 1))
-	must(t, i.pointer(510, 4, 4, 0))
-	must(t, i.paste(600, []byte("move \"quoted\"\n你")))
-	must(t, i.paste(700, bytes.Repeat([]byte("s"), maxPaste+1)))
-	must(t, i.pointer(800, 5, 5, 0))
-	must(t, i.close())
-	got, err := os.ReadFile(path)
-	must(t, err)
+	i.pointer(5, 1, 1, 0)
+	i.pointer(20, 2, 2, 0) // too soon
+	i.pointer(30, 3, 3, 0) // but this is where it stays
+	i.key(400, true, 'x', "x")
+	i.key(410, false, 'x', "x")
+	i.key(420, true, 0xffe3, "")
+	i.pointer(500, 4, 4, 1)
+	i.pointer(510, 4, 4, 0)
+	i.flush() // ends a part
+	i.paste(600, []byte("move \"quoted\"\n你"))
+	i.paste(700, bytes.Repeat([]byte("s"), maxPaste+1))
+	i.pointer(800, 5, 5, 0)
+	i.close()
+	got, parts := joined(t, dir, InputEnding)
+	if parts < 2 || i.parts.size() != int64(len(got)) {
+		t.Errorf("%d parts, %d bytes", parts, i.parts.size())
+	}
 	pointer := `[5,0,"move",1,1]
 [30,0,"move",3,3]
 [500,0,"buttons",4,4,1]

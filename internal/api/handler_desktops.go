@@ -28,10 +28,13 @@ type desktopPolicyRequest struct {
 
 type desktopPolicyResponse struct {
 	// ServerEnabled is the switch of the server; both must be on.
-	ServerEnabled bool     `json:"server_enabled"`
-	Enabled       bool     `json:"enabled"`
-	Clipboard     bool     `json:"clipboard"`
-	Ports         []string `json:"ports"`
+	ServerEnabled bool `json:"server_enabled"`
+	Enabled       bool `json:"enabled"`
+	Clipboard     bool `json:"clipboard"`
+	// Recorded: a desktop that is opened now is recorded with all input. It is not
+	// if a server admin has turned recording off.
+	Recorded bool     `json:"recorded"`
+	Ports    []string `json:"ports"`
 }
 
 type desktopsHandler struct{ ops *operations.Service }
@@ -54,6 +57,7 @@ type desktopsHandler struct{ ops *operations.Service }
 // @Param       agent_id path string true "Agent ID"
 // @Param       protocol query string true "The protocol" Enums(vnc)
 // @Param       port query int true "The port on the host"
+// @Param       recorded query bool false "What the user was told about the recording: another value than it is ends the desktop"
 // @Success     200 "never: it answers 101 and becomes the WebSocket"
 // @Failure     400 {object} errorJSON "not a WebSocket, or no such protocol"
 // @Failure     403 {object} deniedJSON "missing desktops:open"
@@ -64,7 +68,7 @@ type desktopsHandler struct{ ops *operations.Service }
 // @Router      /api/v1/projects/{pid}/agents/{agent_id}/desktop/ws [get]
 func (h *desktopsHandler) open(c *gin.Context) {
 	d, err := h.ops.OpenDesktop.Do(c.Request.Context(), restCaller(c), &operations.DesktopRequest{
-		HostTarget: restAgentTarget(c), Protocol: c.Query("protocol"), Port: c.Query("port"),
+		HostTarget: restAgentTarget(c), Protocol: c.Query("protocol"), Port: c.Query("port"), Recorded: c.Query("recorded"),
 	})
 	if err != nil {
 		writeError(c, err)
@@ -159,7 +163,7 @@ func writeDesktopPolicy(c *gin.Context, p *operations.DesktopPolicyView, err err
 		writeError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, desktopPolicyResponse{ServerEnabled: p.ServerEnabled, Enabled: p.Enabled, Clipboard: p.Clipboard, Ports: p.Ports})
+	c.JSON(http.StatusOK, desktopPolicyResponse{ServerEnabled: p.ServerEnabled, Enabled: p.Enabled, Clipboard: p.Clipboard, Recorded: p.Recorded, Ports: p.Ports})
 }
 
 // setPolicy handles PUT /projects/:pid/desktop_policy.

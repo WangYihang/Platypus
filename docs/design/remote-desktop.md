@@ -1,8 +1,7 @@
 # Remote desktop in the browser (#645)
 
-**Status: decided, being built for v2.2.0:** VNC and RDP, recorded with
-all input, and a player. VNC is there, with its recording: see
-[remote desktop](../remote-desktop.md). The trial asked: can the desktop that a host already has
+**Status:** VNC is built for v2.2.0, recorded with all input, and with a player:
+see [remote desktop](../remote-desktop.md). RDP comes later. The trial asked: can the desktop that a host already has
 (RDP on Windows, VNC on Linux and macOS) be opened in the web UI, with open
 source clients and through the agent's connection? Its prototype is in the
 history of the branch `claude/645-remote-desktop` and was not merged.
@@ -209,15 +208,21 @@ script's `_` arrived as `-`, so its listings failed there. Blocks of 8 MB
 unpacked and zstd are what makes scrolling small; browsers do not all unpack
 zstd themselves, `fzstd` (MIT, 65 kB before packing) does.
 
-**Limits.** First **fewer pictures**, then the end of the session; never a desktop
-that goes on without its recording.
+**Limits.** Fewer pictures, but never an end: decided later by the owner. A desktop
+does not end because of its recording, which has no limit of size or time.
 
 1. More than 1 GB an hour, with 10 s in reserve: a VNC recording keeps only full
    pictures, one every 5 s, until it is calmer. Tried: such a file plays and
    jumps like any other. The person at work notices nothing. The player marks
    the stretch. RDP needs only its 5 pictures a second.
-2. 2 GB for one recording (a setting): a notice at 90 %, then the desktop ends. The
-   same if the disk is full or writing fails.
+2. **Parts.** After 64 MB the next full picture begins another file: `<id>/000001.desktop`,
+   and so on, and the same for the input after 4 MB. One after the other they are the file
+   as above, so the player sees one recording. A complete part goes to the store at once.
+3. **If it cannot be written,** the server tries for 5 seconds, while the desktop waits. Then
+   pictures are left out until one can be written again; the block after that says so, and
+   the player shows it. Up to 1 MB of input waits in memory. A terminal goes on too.
+4. **Memory.** The packer writes to the file as the pictures come; the index is a file until
+   the end. What is held for a desktop is one rectangle and the packer's window of 8 MB.
 
 **Playing.** Speeds 0.5 to 8, "skip pauses" (longer than 2 s, on at first), a time
 line with the stretches in which something changed, from the block headers. The
@@ -242,6 +247,11 @@ It must be confirmed with Connect, not hidden in a hint. **Somebody
 who sits at the host is told nothing by Platypus.** With RDP, Windows locks the
 screen there. With VNC they see only that the pointer moves, so the project's
 switch for desktops says that telling them is up to the project.
+
+Built differently: there is no switch for each project. The one of the server for all
+recordings also covers desktops, and while it is off, the page says that nothing is recorded.
+
+**Later:** search in what was typed, and download.
 
 **Not tried:** the index and zstd in the player (the test files have gzip; zstd was only measured); decoding EGFX in the server (the test program reads only plain
 bitmaps, and Windows would normally use EGFX); long recordings; a real bucket;

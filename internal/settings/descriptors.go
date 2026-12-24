@@ -247,7 +247,7 @@ var allDescriptors = []descriptorMeta{
 		Type:        typeBool,
 		Section:     "recordings",
 		Label:       "Record terminals and desktops",
-		Description: "When off, new terminal sessions are not recorded (no file, no Recordings entry), and no desktop can be opened, as every desktop is recorded. Sessions already being recorded finish recording; existing recordings stay viewable.",
+		Description: "When off, new terminal sessions are not recorded (no file, no Recordings entry), and neither are desktops: the page says so before they open. Sessions already being recorded finish recording; existing recordings stay viewable.",
 	},
 	{
 		Key:         KeyRecordingsRetentionDays,

@@ -151,6 +151,14 @@ func (r *RecordingsRepo) Finish(ctx context.Context, id, status string, sizeByte
 	return err
 }
 
+// Measured sets how large and how long the recording is that a crash cut off.
+func (r *RecordingsRepo) Measured(ctx context.Context, id string, sizeBytes, durationMs, frameCount int64) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE terminal_recordings SET size_bytes = ?, duration_ms = ?, frame_count = ? WHERE id = ?
+	`, sizeBytes, durationMs, frameCount, id)
+	return err
+}
+
 // SetTitle updates the operator-editable label on a row. Idempotent;
 // no-op when the row is missing.
 func (r *RecordingsRepo) SetTitle(ctx context.Context, id, title string) error {

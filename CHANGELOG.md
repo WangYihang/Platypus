@@ -18,11 +18,13 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
   texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
   pointer, a ring at each click and the keys at the lower edge. What was typed takes
-  `recordings:read-input`. A desktop that cannot be recorded does not open, so none does
-  while recording is turned off. New API paths under a recording: `desktop`,
+  `recordings:read-input`. A desktop whose recording cannot begin does not open. While
+  recording is turned off for the server it does, and the page says that it is not
+  recorded. A recording has no limit of size or time. New API paths under a recording: `desktop`,
   `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
 - (ui) **The player of terminal recordings shows the keys** (#645) at the lower edge, for
   who has `recordings:read-input`: words, shortcuts and pasted texts. They can be hidden.
+  They are there in full screen too.
   Playing a recording with that permission is now in the activity log as
   `recording.input_read`, as the download is.
 

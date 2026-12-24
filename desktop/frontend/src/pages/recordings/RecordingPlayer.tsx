@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { type AsciinemaPlayer, loadAsciinemaPlayer } from "./asciinemaLoader";
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -33,6 +34,8 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
     const withKeys = access.can("recordings:read-input");
     const [captions, setCaptions] = useState<Caption[]>([]);
     const [showKeys, setShowKeys] = useState(true);
+    // The element that the player shows in full screen: the keys belong into it.
+    const [screen, setScreen] = useState<Element | null>(null);
 
     useEffect(() => {
         if (!known) return;
@@ -62,6 +65,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                     { autoPlay, poster: "npt:0:0.5" },
                 );
                 playerRef.current = created;
+                setScreen(containerRef.current.querySelector(".ap-wrapper"));
                 setCaptions(captionsOf(terminalKeys(text)));
                 setLoading(false);
             } catch (e) {
@@ -109,7 +113,7 @@ export default function RecordingPlayer({ projectId, recordingId, autoPlay = fal
                         minHeight: 360,
                     }}
                 />
-                {showKeys && <Keys captions={captions} player={playerRef} />}
+                {showKeys && screen && createPortal(<Keys captions={captions} player={playerRef} />, screen)}
             </div>
             {withKeys ? (
                 <CheckboxLabel checked={showKeys} onChange={setShowKeys}>

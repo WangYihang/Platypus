@@ -77,7 +77,8 @@ recordings of open terminals, and small caches. `cert.pem`, `key.pem`, `ca.kek` 
 ## Recordings
 
 While a terminal is open, its recording is a file in `spool/recordings/` of the
-data directory. It goes to the store when the terminal closes. If that fails, the
+data directory. It goes to the store when the terminal closes. That of a desktop is a
+folder with parts of about 64 MB, and each goes there when it is complete. If that fails, the
 server tries 4 more times within about 30 seconds, and again at its next start. Until
 then a download answers `410 Gone`.
 
@@ -87,7 +88,7 @@ then a download answers `410 Gone`.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `recordings.enabled` | on | When off, new terminals are not recorded, and no desktop can be opened. One that is being recorded goes on until it closes, and old recordings stay. |
+| `recordings.enabled` | on | When off, new terminals and desktops are not recorded. One that is being recorded goes on until it closes, and old recordings stay. |
 | `recordings.retention_days` | 0 (for ever) | Deletes recordings that started more than this many days ago. |
 
 **By default nothing is deleted**, so set a limit, such as 90 days, if space matters.

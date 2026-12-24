@@ -1,4 +1,4 @@
-import { CircleDot, ClipboardPaste, Maximize, Unplug } from "lucide-react";
+import { CircleDot, CircleOff, ClipboardPaste, Maximize, Unplug } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import OptionSelect from "@/components/OptionSelect";
@@ -10,6 +10,7 @@ import { useT } from "@/i18n";
 import { QUALITIES, type Quality } from "./vnc";
 
 interface Props {
+    recorded: boolean;
     quality: Quality;
     onQuality: (quality: Quality) => void;
     onType: (text: string) => void;
@@ -21,7 +22,7 @@ interface Props {
 }
 
 // DesktopBar is what a browser cannot send to an open desktop by itself.
-export default function DesktopBar({ quality, onQuality, onType, onCtrlAltDel, onPaste, onFullScreen, onDisconnect }: Props) {
+export default function DesktopBar({ recorded, quality, onQuality, onType, onCtrlAltDel, onPaste, onFullScreen, onDisconnect }: Props) {
     const t = useT();
     function typed(e: KeyboardEvent<HTMLInputElement>) {
         // Enter that chooses a word of an input method does not send.
@@ -31,8 +32,8 @@ export default function DesktopBar({ quality, onQuality, onType, onCtrlAltDel, o
     }
     return (
         <div className="flex flex-wrap items-center gap-2 bg-background">
-            <Badge tone="danger">
-                <CircleDot /> {t("desktop:bar.recorded")}
+            <Badge tone={recorded ? "danger" : "warning"}>
+                {recorded ? <CircleDot /> : <CircleOff />} {t(recorded ? "desktop:bar.recorded" : "desktop:bar.notRecorded")}
             </Badge>
             <Button size="sm" variant="outline" onClick={onDisconnect}>
                 <Unplug /> {t("desktop:bar.disconnect")}

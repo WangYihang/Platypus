@@ -217,6 +217,9 @@ test.describe("recording playback", () => {
                     .not.toBe("--:--");
 
                 await expect(preview.getByTestId("key-strip")).toContainText("echo", { timeout: 20_000 });
+                await preview.locator(".ap-fullscreen-button").click();
+                await expect(page.locator(":fullscreen").getByTestId("key-strip")).toContainText("echo");
+                await page.evaluate(() => document.exitFullscreen());
                 await preview.getByRole("checkbox", { name: "Show keys" }).click();
                 await expect(preview.getByTestId("key-strip")).toHaveCount(0);
 

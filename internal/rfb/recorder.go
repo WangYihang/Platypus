@@ -9,33 +9,43 @@ import (
 	"github.com/klauspost/compress/zlib"
 )
 
-// Recorder keeps what a session shows and what is typed. An error ends the
-// session: there is no desktop without its recording.
+// Recorder keeps what a session shows and what is typed. Whether it can is its
+// own concern: the session goes on.
 type Recorder interface {
-	// Picture is messages of the desktop, one after the other, which need no
-	// zlib stream of earlier ones. full: they paint the whole screen. The
-	// parts are valid during the call only.
-	Picture(full bool, parts ...[]byte) error
+	// BeginUpdate comes before the pictures of an update. size is a message
+	// with the size of the screen, for who begins to watch there.
+	BeginUpdate(size []byte)
+	// Picture is a message of the desktop, which needs no zlib stream of
+	// earlier ones. msg is valid during the call only.
+	Picture(msg []byte)
+	// EndUpdate says whether the update painted the whole screen.
+	EndUpdate(full bool)
 	// WantsFull says whether to ask the desktop for a full picture now.
 	WantsFull() bool
-	Key(down bool, keysym uint32, text string) error
-	Pointer(x, y, buttons int) error
-	Paste(text []byte) error
+	Key(down bool, keysym uint32, text string)
+	Pointer(x, y, buttons int)
+	Paste(text []byte)
 }
 
 // Record keeps the session with r. Call it before Run.
 func (s *Session) Record(r Recorder) { s.recorder = r }
 
-// maxUpdate bounds one update unpacked, which is held as a whole.
-const maxUpdate = 64 << 20
+const (
+	// maxRect bounds one rectangle unpacked, which is held as a whole.
+	maxRect = 64 << 20
+	// messageSize is about how much of an update is held: the recording gets it as
+	// several updates.
+	messageSize = 256 << 10
+)
 
 // tape makes messages of the desktop free of what came before: Tight and ZRLE
 // share zlib streams from the first picture to the last, so what they packed is
 // written as stored deflate. Its methods do nothing on nil, without a recorder.
 type tape struct {
-	msg   []byte // the update that is being read
+	to    Recorder
+	msg   []byte // what has been read of the update since the last message
 	on    bool
-	rects int
+	rects int // in msg
 	area  int // painted without the old picture
 	tight [4]inflater
 	zrle  inflater
@@ -44,9 +54,6 @@ type tape struct {
 func (t *tape) start(kind byte) {
 	if t == nil {
 		return
-	}
-	if cap(t.msg) > maxUpdate/8 {
-		t.msg = nil
 	}
 	t.msg, t.on, t.rects, t.area = t.msg[:0], kind == fromUpdate, 0, 0
 }
@@ -60,7 +67,7 @@ func (t *tape) read(p []byte) error {
 }
 
 func (t *tape) checkSize() error {
-	if len(t.msg) > maxUpdate {
+	if len(t.msg) > maxRect {
 		return broken("the desktop sent a picture that is too large to be recorded")
 	}
 	return nil
@@ -79,16 +86,45 @@ func (t *tape) painted(r rect) {
 	if t == nil {
 		return
 	}
-	t.rects++
+	if t.rects++; len(t.msg) >= messageSize {
+		t.give()
+	}
 	if r.enc >= 0 && r.enc != encCopyRect && r.enc != encVMwareCursor {
 		t.area += r.w * r.h
 	}
 }
 
+// give hands on the rectangles so far as an update of their own.
+func (t *tape) give() {
+	if t == nil || !t.on || t.rects == 0 {
+		return
+	}
+	binary.BigEndian.PutUint16(t.msg[2:], uint16(t.rects)) //nolint:gosec // G115: counted by the same type
+	t.to.Picture(t.msg)
+	if cap(t.msg) > 4*messageSize {
+		t.msg = nil
+	}
+	t.msg, t.rects = append(t.msg[:0], fromUpdate, 0, 0, 0), 0
+}
+
+// split ends the rectangle that is being read after rows, and begins one with the
+// rest of r.
+func (t *tape) split(at int, r rect, rows int) {
+	if t == nil {
+		return
+	}
+	binary.BigEndian.PutUint16(t.msg[at+6:], uint16(rows)) //nolint:gosec // G115: from 16 bits
+	t.painted(rect{r.x, r.y, r.w, rows, r.enc})
+	for _, n := range []int{r.x, r.y + rows, r.w, r.h - rows} {
+		t.msg = binary.BigEndian.AppendUint16(t.msg, uint16(n)) //nolint:gosec // G115: from 16 bits
+	}
+	t.msg = binary.BigEndian.AppendUint32(t.msg, uint32(r.enc)) //nolint:gosec // G115: signed by the protocol
+}
+
 // last takes the mark for the end of an update out again.
 func (t *tape) last() {
 	if t != nil {
-		t.msg = t.msg[:len(t.msg)-12]
+		t.msg = t.msg[:len(t.msg)-rectHead]
 	}
 }
 
@@ -97,7 +133,7 @@ func (t *tape) repackZRLE(from int, r rect) error {
 	if t == nil {
 		return nil
 	}
-	plain, err := t.zrle.all(t.msg[from+4:], int(min(maxPacked(r), maxUpdate)))
+	plain, err := t.zrle.all(t.msg[from+4:], int(min(maxPacked(r), maxRect)))
 	if err != nil {
 		return err
 	}
@@ -169,6 +205,7 @@ func (f *inflater) exactly(p []byte, size int) ([]byte, error) {
 	if _, err := io.ReadFull(f.z, out); err != nil || f.in.Len() > maxLeft {
 		return nil, errPacked
 	}
+	f.shrink()
 	return out, nil
 }
 
@@ -188,7 +225,15 @@ func (f *inflater) all(p []byte, limit int) ([]byte, error) {
 			return nil, errPacked
 		}
 	}
+	f.shrink()
 	return out, nil
+}
+
+// shrink lets go of the memory of a large rectangle.
+func (f *inflater) shrink() {
+	if f.in.Cap() > messageSize {
+		f.in = *bytes.NewBuffer(bytes.Clone(f.in.Bytes()))
+	}
 }
 
 // storedMax is the longest block of deflate that is not packed.
@@ -219,21 +264,14 @@ func appendCompact(to []byte, n int) []byte {
 	return append(to, byte(n)|0x80, byte(n>>7)|0x80, byte(n>>14))
 }
 
-// record gives the recorder the update that has been read, and asks the desktop
-// for a full picture when it wants one.
+// record ends the update that has been read, and asks the desktop for a full
+// picture if the recorder wants one.
 func (s *Session) record(t *tape) error {
-	if t == nil || !t.on || t.rects == 0 {
+	if t == nil || !t.on {
 		return nil
 	}
-	binary.BigEndian.PutUint16(t.msg[2:], uint16(t.rects)) //nolint:gosec // G115: counted by the same type
-	parts := [][]byte{t.msg}
-	full := t.area >= s.screen.Width*s.screen.Height
-	if full {
-		parts = [][]byte{sizeMessage(s.screen), t.msg}
-	}
-	if err := s.recorder.Picture(full, parts...); err != nil {
-		return err
-	}
+	t.give()
+	s.recorder.EndUpdate(t.area >= s.screen.Width*s.screen.Height)
 	if !s.recorder.WantsFull() {
 		return nil
 	}

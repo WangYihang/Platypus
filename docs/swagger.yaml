@@ -12745,6 +12745,11 @@ definitions:
         items:
           type: string
         type: array
+      recorded:
+        description: |-
+          Recorded: a desktop that is opened now is recorded with all input. It is not
+          if a server admin has turned recording off.
+        type: boolean
       server_enabled:
         description: ServerEnabled is the switch of the server; both must be on.
         type: boolean
@@ -12752,6 +12757,7 @@ definitions:
     - clipboard
     - enabled
     - ports
+    - recorded
     - server_enabled
     type: object
   internal_api.diskSpaceEvent:
@@ -19005,6 +19011,11 @@ paths:
         name: port
         required: true
         type: integer
+      - description: 'What the user was told about the recording: another value than
+          it is ends the desktop'
+        in: query
+        name: recorded
+        type: boolean
       responses:
         "200":
           description: 'never: it answers 101 and becomes the WebSocket'

@@ -20,6 +20,8 @@ type DesktopRequest struct {
 	HostTarget
 	Protocol string
 	Port     string
+	// Recorded is what the user was told, or "".
+	Recorded string
 }
 
 func (r *DesktopRequest) scope() Scope { return Scope{Host: &r.HostTarget} }
@@ -30,7 +32,10 @@ type DesktopPolicyView struct {
 	ServerEnabled bool
 	Enabled       bool
 	Clipboard     bool
-	Ports         []string // protocol:port
+	// Recorded: a desktop that is opened now is recorded, as recording is on for
+	// the server.
+	Recorded bool
+	Ports    []string // protocol:port
 }
 
 // SetDesktopPolicyRequest replaces all three: none may be left out.
@@ -60,6 +65,9 @@ func (s *Service) needDesktops() (*Desktops, error) {
 	}
 	return s.desktops, nil
 }
+
+// records says whether a desktop that is opened now is recorded.
+func (ds *Desktops) records() bool { return ds.recs != nil && ds.recs.Enabled() }
 
 // parseDesktopPort reads protocol:port.
 func parseDesktopPort(text string) (protocol string, port uint16, err error) {
@@ -97,9 +105,8 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 		c.setOutcome(storage.OutcomeDenied, why)
 		return nil, Errorf(apierror.CodeConflict, "%s", why)
 	}
-	if ds.recs == nil || !ds.recs.Enabled() {
-		return nil, Errorf(apierror.CodeConflict, "every desktop is recorded, and recording is turned off on this server: a server admin can turn it on in Settings")
-	}
+	recorded := ds.records()
+	c.setMeta("recorded", recorded)
 	sess, err := connectingLink(ds.links, c.Host)
 	if err != nil {
 		return nil, err
@@ -111,7 +118,7 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 	}
 	d := &Desktop{
 		hostLink: hostLink{ds.links, sess, agentID}, Host: c.Host, ds: ds, protocol: protocol, port: port,
-		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(),
+		clipboard: rules.project.Clipboard, caller: *c.Caller, opened: time.Now(), poke: newPoke(), recorded: recorded, told: req.Recorded,
 	}
 	d.hostAccess = d.watched(s.newHostAccess(c))
 	return d, nil
@@ -127,7 +134,7 @@ func (s *Service) getDesktopPolicy(ctx context.Context, c *Call, _ *ProjectReque
 		return nil, lookupError(err, "project", "read remote desktop settings")
 	}
 	p := rules.project
-	return &DesktopPolicyView{ServerEnabled: rules.server, Enabled: p.Enabled, Clipboard: p.Clipboard, Ports: append([]string{}, p.Ports...)}, nil
+	return &DesktopPolicyView{ServerEnabled: rules.server, Enabled: p.Enabled, Clipboard: p.Clipboard, Recorded: ds.records(), Ports: append([]string{}, p.Ports...)}, nil
 }
 
 func (s *Service) setDesktopPolicy(ctx context.Context, c *Call, req *SetDesktopPolicyRequest) (*DesktopPolicyView, error) {

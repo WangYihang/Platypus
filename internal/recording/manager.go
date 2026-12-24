@@ -21,18 +21,15 @@ import (
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// The endings of the files of a recording: one of a terminal, or two of a desktop.
-const (
-	castFile     = ".cast"
-	picturesFile = ".desktop"
-	inputFile    = ".input"
-)
+// castFile is the ending of the recording of a terminal. That of a desktop is a
+// folder: see desktop.go.
+const castFile = ".cast"
 
 // contentTypes are the media types stored with every object, by its ending.
 var contentTypes = map[string]string{
-	castFile:     "application/x-asciicast",
-	picturesFile: "application/octet-stream",
-	inputFile:    "application/x-ndjson",
+	castFile:                  "application/x-asciicast",
+	desktoprec.PicturesEnding: "application/octet-stream",
+	desktoprec.InputEnding:    "application/x-ndjson",
 }
 
 // uploadTimeout bounds one upload of a finished cast to the store.
@@ -344,9 +341,12 @@ func (m *Manager) upload(id, spoolPath string) error {
 	if err != nil {
 		return err
 	}
-	ending := filepath.Ext(spoolPath)
-	key := m.prefix + id + ending
-	if _, err := m.objects.Put(ctx, key, f, st.Size(), objstore.PutOptions{ContentType: contentTypes[ending]}); err != nil {
+	name, err := filepath.Rel(m.spool, spoolPath)
+	if err != nil {
+		return err
+	}
+	key := m.prefix + filepath.ToSlash(name)
+	if _, err := m.objects.Put(ctx, key, f, st.Size(), objstore.PutOptions{ContentType: contentTypes[filepath.Ext(name)]}); err != nil {
 		log.L.Warn("recording_upload_failed", "id", id, "error", err.Error())
 		return err
 	}
@@ -399,18 +399,20 @@ func (m *Manager) RecoverSpool() (int, error) {
 	n := 0
 	var errs []error
 	for _, e := range entries {
-		ending := filepath.Ext(e.Name())
-		if contentTypes[ending] == "" || !e.Type().IsRegular() || objstore.CheckKey(e.Name()) != nil {
+		if objstore.CheckKey(e.Name()) != nil {
 			continue
 		}
-		file := filepath.Join(m.spool, e.Name())
-		if ending == picturesFile {
-			if err := desktoprec.Repair(file); err != nil {
-				errs = append(errs, err)
-				continue
-			}
+		if e.IsDir() {
+			files, err := m.recoverDesktop(e.Name())
+			n += files
+			errs = append(errs, err)
+			continue
 		}
-		if err := m.upload(strings.TrimSuffix(e.Name(), ending), file); err != nil {
+		id, isCast := strings.CutSuffix(e.Name(), castFile)
+		if !isCast || !e.Type().IsRegular() {
+			continue
+		}
+		if err := m.upload(id, filepath.Join(m.spool, e.Name())); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -454,12 +456,14 @@ func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording
 	if err != nil {
 		return err
 	}
-	if pictures, ok := strings.CutSuffix(key, picturesFile); ok {
-		if err := m.objects.Delete(ctx, pictures+inputFile); err != nil {
-			return err
-		}
+	if !strings.HasSuffix(rec.FilePath, "/") {
+		return m.objects.Delete(ctx, key)
 	}
-	return m.objects.Delete(ctx, key)
+	files, err := m.filesOf(ctx, rec, "")
+	for _, file := range files {
+		err = errors.Join(err, m.objects.Delete(ctx, file.Key))
+	}
+	return err
 }
 
 // DeleteFiles removes the files of recordings whose rows are gone, a few at a

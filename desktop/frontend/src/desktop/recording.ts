@@ -9,6 +9,7 @@ const HEAD = 16;
 const FOOTER = 12;
 const SEEK = 1;
 const SPARSE = 2;
+const GAP = 4;
 /** Holds the index of about ten hours. */
 const TAIL = 64 << 10;
 
@@ -17,10 +18,19 @@ export interface Block {
     seek: boolean;
     /** Has only full pictures, as there was too much to record. */
     sparse: boolean;
+    /** What came before it could not be written. */
+    gap: boolean;
     first: number;
     last: number;
     at: number;
     length: number;
+}
+
+/** Where the picture is not complete. */
+export interface Stretch {
+    first: number;
+    last: number;
+    why: "thinned" | "gap";
 }
 
 export interface Message {
@@ -60,7 +70,7 @@ export class DesktopRecording {
         for (let i = 0; i < count; i++) {
             const n = (field: number) => head.getUint32(i * HEAD + field, true);
             const kind = index[i * HEAD + 1]!;
-            blocks.push({ seek: (kind & SEEK) !== 0, sparse: (kind & SPARSE) !== 0, first: n(4), last: n(8), at: at + HEAD, length: n(12) });
+            blocks.push({ seek: (kind & SEEK) !== 0, sparse: (kind & SPARSE) !== 0, gap: (kind & GAP) !== 0, first: n(4), last: n(8), at: at + HEAD, length: n(12) });
             at += HEAD + n(12);
         }
         const { width, height } = JSON.parse(new TextDecoder().decode((await read({ from: 0, to: line })).bytes)) as { width: number; height: number };
@@ -77,6 +87,20 @@ export class DesktopRecording {
         this.kept.set(block, loading);
         if (this.kept.size > 3) this.kept.delete(this.kept.keys().next().value!);
         return loading;
+    }
+
+    stretches(): Stretch[] {
+        const out: Stretch[] = [];
+        this.blocks.forEach(({ sparse, gap, first, last }, i) => {
+            const before = this.blocks[i - 1]?.last ?? 0;
+            if (gap) out.push({ first: before, last: first, why: "gap" });
+            if (!sparse) return;
+            const open = out.at(-1);
+            const until = this.blocks[i + 1]?.first ?? last;
+            if (open?.why === "thinned" && open.last >= first) open.last = until;
+            else out.push({ first: gap ? first : before, last: until, why: "thinned" });
+        });
+        return out;
     }
 
     /** The block from which the picture at a time can be made. */

@@ -6,9 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"io"
-	"os"
 	"sync"
 	"unicode/utf8"
 )
@@ -26,7 +24,9 @@ const (
 const (
 	moveEvery = 100 // ms
 	maxPaste  = 64 << 10
-	maxInput  = 256 << 20
+	// inputBuffer waits in memory, and more only while nothing can be written.
+	inputBuffer = 4 << 10
+	maxWaiting  = 1 << 20
 	// maxLine is more than a line has: a control character takes 6 bytes.
 	maxLine = 7 * maxPaste
 )
@@ -34,9 +34,9 @@ const (
 // input writes the file of the input.
 type input struct {
 	mu      sync.Mutex
-	f       *os.File
-	w       *bufio.Writer
-	size    int64
+	parts   *parts
+	waiting []byte
+	lost    bool // events could not be written
 	buttons int
 	moved   int64 // when a move was written last
 	// at, atMS: the move after that, which is written if it stays the last.
@@ -44,89 +44,111 @@ type input struct {
 	atMS int64
 }
 
-func createInput(path string) (*input, error) {
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // G304: <spool>/<random id>.input
+func createInput(dir string, done func(string)) (*input, error) {
+	p, err := createParts(dir, InputEnding, done)
 	if err != nil {
 		return nil, err
 	}
-	return &input{f: f, w: bufio.NewWriter(f), moved: -moveEvery}, nil
+	return &input{parts: p, moved: -moveEvery}, nil
 }
 
 // event writes one line, after the move that came before it.
-func (i *input) event(ms int64, kind string, v ...any) error {
+func (i *input) event(ms int64, kind string, v ...any) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	if err := i.rest(); err != nil {
-		return err
-	}
-	return i.line(ms, kind, v...)
+	i.rest()
+	i.line(ms, kind, v...)
 }
 
-func (i *input) line(ms int64, kind string, v ...any) error {
+func (i *input) line(ms int64, kind string, v ...any) {
 	b, err := json.Marshal(append([]any{ms, 0, kind}, v...))
 	if err != nil {
-		return err
+		i.lost = true
+		return
 	}
-	if i.size += int64(len(b)) + 1; i.size > maxInput {
-		return ErrFull
+	i.waiting = append(append(i.waiting, b...), '\n')
+	if len(i.waiting) >= inputBuffer {
+		i.write()
 	}
-	_, err = i.w.Write(append(b, '\n'))
-	return err
+}
+
+// write writes what waits. If that fails it waits on, up to a limit.
+func (i *input) write() {
+	if len(i.waiting) == 0 {
+		return
+	}
+	if i.parts.write(i.waiting, false) == nil {
+		i.waiting = i.waiting[:0]
+		if i.parts.end >= inputPart {
+			i.parts.next()
+		}
+	} else if len(i.waiting) > maxWaiting {
+		i.waiting, i.lost = nil, true
+	}
 }
 
 // rest writes where the pointer came to rest.
-func (i *input) rest() error {
+func (i *input) rest() {
 	if i.atMS == 0 {
-		return nil
+		return
 	}
 	ms := i.atMS
 	i.atMS, i.moved = 0, ms
-	return i.line(ms, inputMove, i.at[0], i.at[1])
+	i.line(ms, inputMove, i.at[0], i.at[1])
 }
 
-func (i *input) key(ms int64, down bool, keysym uint32, text string) error {
+func (i *input) key(ms int64, down bool, keysym uint32, text string) {
 	switch {
 	case !down:
-		return i.event(ms, inputUp, keysym)
+		i.event(ms, inputUp, keysym)
 	case text == "":
-		return i.event(ms, inputDown, keysym)
+		i.event(ms, inputDown, keysym)
+	default:
+		i.event(ms, inputDown, keysym, text)
 	}
-	return i.event(ms, inputDown, keysym, text)
 }
 
 // pointer keeps every change of the buttons, and ten moves a second.
-func (i *input) pointer(ms int64, x, y, buttons int) error {
+func (i *input) pointer(ms int64, x, y, buttons int) {
 	i.mu.Lock()
 	changed := buttons != i.buttons
 	i.buttons = buttons
 	if !changed {
 		defer i.mu.Unlock()
 		i.at, i.atMS = [2]int{x, y}, max(ms, 1)
-		if ms-i.moved < moveEvery {
-			return nil
+		if ms-i.moved >= moveEvery {
+			i.rest()
 		}
-		return i.rest()
+		return
 	}
 	i.mu.Unlock()
-	return i.event(ms, inputButtons, x, y, buttons)
+	i.event(ms, inputButtons, x, y, buttons)
 }
 
-func (i *input) paste(ms int64, text []byte) error {
+func (i *input) paste(ms int64, text []byte) {
 	if len(text) <= maxPaste && utf8.Valid(text) {
-		return i.event(ms, inputPaste, string(text))
+		i.event(ms, inputPaste, string(text))
+		return
 	}
 	sum := sha256.Sum256(text)
-	return i.event(ms, inputPaste, map[string]any{"bytes": len(text), "sha256": hex.EncodeToString(sum[:])})
+	i.event(ms, inputPaste, map[string]any{"bytes": len(text), "sha256": hex.EncodeToString(sum[:])})
 }
 
 // flush writes to the disk what is there.
-func (i *input) flush() error {
+func (i *input) flush() {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return errors.Join(i.rest(), i.w.Flush())
+	i.rest()
+	i.write()
 }
 
-func (i *input) close() error { return errors.Join(i.flush(), i.f.Close()) }
+func (i *input) close() {
+	i.flush()
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.lost = i.lost || len(i.waiting) > 0
+	i.parts.close()
+}
 
 // pointerOnly reads an input file for who may not read what was typed.
 type pointerOnly struct {

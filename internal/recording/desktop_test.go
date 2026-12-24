@@ -7,10 +7,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/WangYihang/Platypus/internal/objstore"
+	"github.com/WangYihang/Platypus/internal/objstore/objstoretest"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -26,27 +29,36 @@ func read(t *testing.T, r io.ReadCloser, err error) string {
 	return string(b)
 }
 
-func TestDesktopRecording(t *testing.T) {
-	ctx := context.Background()
-	db := seedProject(t)
-	dir, spool := t.TempDir(), t.TempDir()
-	store, err := objstore.NewLocal(dir)
+func TestDesktopRecordingLocal(t *testing.T) {
+	local, err := objstore.NewLocal(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
+	testDesktopRecording(t, local)
+}
+
+func TestDesktopRecordingS3(t *testing.T) { testDesktopRecording(t, objstoretest.S3(t)) }
+
+func testDesktopRecording(t *testing.T, objects objstore.Store) {
+	ctx := context.Background()
+	db := seedProject(t)
+	spool := t.TempDir()
+	store := &failingStore{Store: objects}
 	m := NewWithStore(db, store, "recordings/", spool, true)
-	begin := func(m *Manager) *DesktopSession {
+	begin := func() *DesktopSession {
 		t.Helper()
 		s, err := m.BeginDesktop(ctx, BeginInput{ProjectID: "p1", HostID: "h1", UserID: "u1", Shell: "vnc:5900", Cols: 800, Rows: 600})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := errors.Join(s.Picture(true, []byte("picture")), s.Pointer(1, 2, 1), s.Key(true, 'x', "x")); err != nil {
-			t.Fatal(err)
-		}
+		s.BeginUpdate([]byte("size"))
+		s.Picture([]byte("picture"))
+		s.EndUpdate(true)
+		s.Pointer(1, 2, 1)
+		s.Key(true, 'x', "x")
 		return s
 	}
-	s := begin(m)
+	s := begin()
 	s.Finish("")
 	m.Wait(ctx)
 
@@ -54,13 +66,14 @@ func TestDesktopRecording(t *testing.T) {
 	if err != nil || rec.Status != storage.RecordingStatusCompleted || rec.Kind != storage.RecordingOfDesktop || rec.Cols != 800 {
 		t.Fatalf("%+v, %v", rec, err)
 	}
-	pictures, info, err := m.OpenDesktop(ctx, rec)
-	if got := read(t, pictures, err); !strings.HasPrefix(got, `{"version":1,"protocol":"rfb","width":800,"height":600}`+"\n") {
-		t.Errorf("pictures: %q", got)
+	pictures, err := m.OpenDesktop(ctx, rec)
+	shown := read(t, pictures, err)
+	if !strings.HasPrefix(shown, `{"version":1,"protocol":"rfb","width":800,"height":600}`+"\n") || !strings.Contains(shown, "PDRX") {
+		t.Errorf("pictures: %q", shown)
 	}
 	input, err := m.OpenDesktopInput(ctx, rec)
 	all := read(t, input, err)
-	if !strings.Contains(all, `"down",120,"x"`) || rec.SizeBytes != info.Size+int64(len(all)) {
+	if !strings.Contains(all, `"down",120,"x"`) || rec.SizeBytes != int64(len(shown)+len(all)) {
 		t.Errorf("input %q, size %d", all, rec.SizeBytes)
 	}
 	pointer, err := m.OpenDesktopPointer(ctx, rec)
@@ -68,45 +81,70 @@ func TestDesktopRecording(t *testing.T) {
 		t.Errorf("pointer %q", got)
 	}
 
-	// What a crash left goes into the store at the next start.
-	crashed := begin(m)
+	// The server stops at once; the parts go into the store at the next start.
+	crashed := begin()
+	atCrash := t.TempDir()
+	if err := os.CopyFS(filepath.Join(atCrash, crashed.ID), os.DirFS(crashed.dir)); err != nil {
+		t.Fatal(err)
+	}
+	store.down.Store(true)
 	if _, err := crashed.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cut, err := os.ReadFile(crashed.pictures)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(crashed.pictures, cut[:len(cut)-1], 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if n, err := NewWithStore(db, store, "recordings/", spool, true).RecoverSpool(); n != 2 || err != nil {
-		t.Errorf("recovered %d files, %v", n, err)
+	crashed.parts.Wait()
+	store.down.Store(false)
+	if _, err := NewWithStore(db, store, "recordings/", atCrash, true).RecoverSpool(); err != nil {
+		t.Error(err)
 	}
 	crashedRow, err := db.TerminalRecordings().Get(ctx, crashed.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pictures, _, err = m.OpenDesktop(ctx, crashedRow)
-	if got := read(t, pictures, err); !strings.Contains(got, "PDRX") {
-		t.Errorf("recovered without an index: %q", got)
+	pictures, err = m.OpenDesktop(ctx, crashedRow)
+	if got := read(t, pictures, err); !strings.Contains(got, "PDRX") || crashedRow.SizeBytes != int64(len(got)) {
+		t.Errorf("recovered %q, size %d", got, crashedRow.SizeBytes)
+	}
+	if left := filesIn(t, atCrash); len(left) > 0 {
+		t.Errorf("left in the spool: %v", left)
 	}
 
+	// What could not be uploaded at the end is there after the next start too.
+	if n, err := NewWithStore(db, store, "recordings/", spool, true).RecoverSpool(); n != 2 || err != nil {
+		t.Errorf("recovered %d files, %v", n, err)
+	}
 	for _, r := range []*storage.TerminalRecording{rec, crashedRow} {
 		if err := m.DeleteFile(ctx, r); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if left := filesIn(t, dir); len(left) > 0 {
-		t.Errorf("left after the recordings were deleted: %v", left)
-	}
 	if left := filesIn(t, spool); len(left) > 0 {
 		t.Errorf("left in the spool: %v", left)
 	}
+	err = objects.List(ctx, "recordings/", func(info objstore.Info) error {
+		t.Errorf("left in the store: %s", info.Key)
+		return nil
+	})
+	if err != nil {
+		t.Error(err)
+	}
+}
 
-	off := NewWithStore(db, store, "recordings/", spool, false)
-	if _, err := off.BeginDesktop(ctx, BeginInput{ProjectID: "p1", HostID: "h1"}); !errors.Is(err, ErrOff) {
-		t.Errorf("recording is off: %v", err)
+func TestJoined(t *testing.T) {
+	ctx := context.Background()
+	store, err := objstore.NewLocal(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parts []objstore.Info
+	for i, text := range []string{"abc", "", "defg", "h"} {
+		info, err := store.Put(ctx, "r/"+strconv.Itoa(i), strings.NewReader(text), int64(len(text)), objstore.PutOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts = append(parts, info)
+	}
+	if err := iotest.TestReader(newJoined(ctx, store, parts), []byte("abcdefgh")); err != nil {
+		t.Error(err)
 	}
 }
 

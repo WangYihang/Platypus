@@ -10,17 +10,14 @@
 //
 // Numbers have 32 bits, little-endian. A block that is a seek point needs none
 // before it. The input, one line for each event: see input.go.
+//
+// Both are kept in parts, 000001.desktop and so on, which one after the other are
+// the file. A part of the pictures begins with a seek point, so it can be read
+// without the others.
 package desktoprec
 
 import (
 	"encoding/binary"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"os"
-
-	"github.com/klauspost/compress/zstd"
 )
 
 // Header is the first line of the pictures.
@@ -35,8 +32,6 @@ const (
 	headSize   = 16
 	footerSize = 12
 	footerMark = "PDRX"
-	// maxHeader is more than the first line ever has.
-	maxHeader = 4 << 10
 )
 
 // The kinds of a block, bits of its second byte.
@@ -44,6 +39,10 @@ const (
 	kindSeek = 1
 	// kindSparse: only full pictures from here to the next block.
 	kindSparse = 2
+	// kindGap: what came before it could not be written.
+	kindGap = 4
+	// kindPart: the first block of a part.
+	kindPart = 8
 )
 
 type head struct {
@@ -55,6 +54,10 @@ type head struct {
 const (
 	blockMark = 'B'
 	indexMark = 'X'
+	// openMark is that of a block whose length is not known yet.
+	openMark = 'b'
+	// lineMark is the first head of the index in the spool, with the length of the line.
+	lineMark = 'H'
 )
 
 func (h head) append(to []byte, mark byte) []byte {
@@ -73,81 +76,5 @@ func parseHead(p []byte) head {
 func appendFooter(to []byte, line, blocks int) []byte {
 	to = append(to, footerMark...)
 	to = binary.LittleEndian.AppendUint32(to, uint32(line))     //nolint:gosec // G115: at most maxHeader
-	return binary.LittleEndian.AppendUint32(to, uint32(blocks)) //nolint:gosec // G115: maxFile has fewer
-}
-
-// encoder is shared: EncodeAll keeps nothing between calls.
-var encoder = func() *zstd.Encoder {
-	e, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(2))
-	if err != nil {
-		panic(err)
-	}
-	return e
-}()
-
-// Repair ends the pictures that a crash cut off: it takes the last block out if
-// it is not whole, and writes the index. It does nothing to a file that has its end.
-func Repair(path string) (err error) {
-	f, err := os.OpenFile(path, os.O_RDWR, 0) //nolint:gosec // G304: in the spool
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	size, err := f.Seek(0, io.SeekEnd)
-	if err != nil {
-		return err
-	}
-	line, err := headerLine(f)
-	if err != nil {
-		return err
-	}
-	tail := make([]byte, headSize+footerSize)
-	if size >= int64(line+len(tail)) {
-		if _, err := f.ReadAt(tail, size-int64(len(tail))); err != nil {
-			return err
-		}
-		if string(tail[headSize:headSize+len(footerMark)]) == footerMark && tail[0] == indexMark {
-			return nil
-		}
-	}
-	index, end, err := scan(f, int64(line), size)
-	if err != nil {
-		return err
-	}
-	if err := f.Truncate(end); err != nil {
-		return err
-	}
-	_, err = f.WriteAt(appendFooter(index, line, len(index)/headSize), end)
-	return err
-}
-
-// scan reads the heads of the whole blocks from at on, and returns their index
-// and where they end.
-func scan(f io.ReaderAt, at, size int64) (index []byte, end int64, err error) {
-	for p := make([]byte, headSize); at+headSize <= size; {
-		if _, err := f.ReadAt(p, at); err != nil {
-			return nil, 0, err
-		}
-		h := parseHead(p)
-		next := at + headSize + int64(h.packedLength)
-		if p[0] != blockMark || next > size {
-			break
-		}
-		index, at = h.append(index, indexMark), next
-	}
-	return index, at, nil
-}
-
-func headerLine(f io.ReaderAt) (length int, err error) {
-	p := make([]byte, maxHeader)
-	n, err := f.ReadAt(p, 0)
-	if err != nil && !errors.Is(err, io.EOF) {
-		return 0, err
-	}
-	for i, c := range p[:n] {
-		if c == '\n' {
-			return i + 1, json.Unmarshal(p[:i], new(Header))
-		}
-	}
-	return 0, fmt.Errorf("not a recording of a desktop")
+	return binary.LittleEndian.AppendUint32(to, uint32(blocks)) //nolint:gosec // G115: one in 10 s, or 8 MB
 }

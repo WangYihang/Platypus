@@ -3385,6 +3385,12 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 	return call[NewSecondFactor](ctx, c, request{method: "POST", path: "/api/v1/account/second-factor/new"})
 }
 
+// OpenDesktopQuery is what OpenDesktop can be asked for.
+type OpenDesktopQuery struct {
+	// What the user was told about the recording: another value than it is ends the desktop
+	Recorded *bool `url:"recorded"`
+}
+
 // OpenDesktop: Open the desktop of a host
 // A WebSocket that speaks RFB, the protocol of VNC, with a desktop on a port of
 // the host itself. A program sends its token in the Authorization header; a browser
@@ -3397,8 +3403,8 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 // Desktops are in the activity log. Needs desktops:open.
 // protocol: The protocol
 // port: The port on the host
-func (c *Client) OpenDesktop(ctx context.Context, pid string, agentID string, protocol string, port int64) error {
-	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/desktop/ws", query: query(nil, "protocol", protocol, "port", port)})
+func (c *Client) OpenDesktop(ctx context.Context, pid string, agentID string, protocol string, port int64, q *OpenDesktopQuery) error {
+	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/desktop/ws", query: query(q, "protocol", protocol, "port", port)})
 }
 
 // OpenDesktopRecording: Download the recording of a desktop

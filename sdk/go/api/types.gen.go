@@ -2223,6 +2223,9 @@ type DesktopPolicyResponse struct {
 	Clipboard bool     `json:"clipboard"`
 	Enabled   bool     `json:"enabled"`
 	Ports     []string `json:"ports"`
+	// Recorded: a desktop that is opened now is recorded with all input. It is not
+	// if a server admin has turned recording off.
+	Recorded bool `json:"recorded"`
 	// ServerEnabled is the switch of the server; both must be on.
 	ServerEnabled bool `json:"server_enabled"`
 }

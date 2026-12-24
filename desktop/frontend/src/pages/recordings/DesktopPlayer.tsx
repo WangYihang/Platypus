@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import StateView from "@/components/StateView";
+import { Badge } from "@/components/ui/badge";
 import PointerMark from "@/desktop/PointerMark";
 import { DesktopPlayer as Player, type PlayerState } from "@/desktop/player";
 import { DesktopRecording, type Input, inputOf } from "@/desktop/recording";
@@ -45,6 +46,7 @@ export default function DesktopPlayer({ projectId, recordingId }: Props) {
 
 function Screen({ recording, input, withKeys }: { recording: DesktopRecording; input: Input; withKeys: boolean }) {
     const t = useT();
+    const whole = useRef<HTMLDivElement>(null);
     const at = useRef<HTMLDivElement>(null);
     const player = useRef<Player | null>(null);
     const [state, setState] = useState<PlayerState>({ ms: 0, playing: false, loading: true });
@@ -54,6 +56,7 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
     const [speed, setSpeed] = useState(1);
     const [skipPauses, setSkipPauses] = useState(true);
     const [showKeys, setShowKeys] = useState(true);
+    const incomplete = useMemo(() => recording.stretches(), [recording]);
     const captions = useMemo(() => captionsOf(input.keys), [input]);
     // The player reads these for each frame, so a new one has them too.
     const options = useRef({ speed, skipPauses });
@@ -89,12 +92,18 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
 
     if (error) return <StateView state="error" what={t("recordings:recording")} error={error} />;
     const { ms } = state;
+    const here = incomplete.find(({ first, last }) => first <= ms && ms < last);
     return (
-        <div className="grid gap-3">
-            <div className="relative h-[60vh] min-h-60 overflow-hidden rounded-lg bg-surface">
+        <div ref={whole} className="grid gap-3 [&:fullscreen]:grid-rows-[1fr_auto] [&:fullscreen]:bg-background [&:fullscreen]:p-3">
+            <div className="relative h-[60vh] min-h-60 overflow-hidden rounded-lg bg-surface in-[:fullscreen]:h-full">
                 <div ref={at} role="img" aria-label={t("recordings:playback.screen")} className="size-full" />
                 <PointerMark events={input.pointer} ms={ms} speed={speed} {...place} />
                 {showKeys && <KeyStrip shown={captionsAt(captions, ms, speed)} />}
+                {here && (
+                    <div className="absolute top-2 left-2 rounded-md bg-popover">
+                        <Badge tone="warning">{t(here.why === "gap" ? "recordings:playback.gap" : "recordings:playback.thinned")}</Badge>
+                    </div>
+                )}
                 {state.loading && (
                     <div className="absolute inset-0 grid place-items-center">
                         <StateView state="loading" what={t("recordings:recording")} />
@@ -109,11 +118,14 @@ function Screen({ recording, input, withKeys }: { recording: DesktopRecording; i
                 skipPauses={skipPauses}
                 keys={withKeys ? { shown: showKeys, onChange: setShowKeys } : undefined}
                 busy={recording.blocks}
+                incomplete={incomplete}
                 onPlay={() => (state.playing ? player.current?.pause() : player.current?.play())}
                 onSeek={(to) => player.current?.seek(to)}
                 onSpeed={setSpeed}
                 onSkipPauses={setSkipPauses}
+                onFullScreen={() => void whole.current?.requestFullscreen()}
             />
+            {incomplete.length > 0 && <p className="text-xs text-warning">{t("recordings:playback.incomplete")}</p>}
             {!withKeys && <p className="text-xs text-text-secondary">{t("recordings:playback.keysHidden")}</p>}
         </div>
     );

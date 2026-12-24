@@ -2345,6 +2345,11 @@ export interface DesktopPolicyResponse {
     clipboard: boolean;
     enabled: boolean;
     ports: string[];
+    /**
+     * Recorded: a desktop that is opened now is recorded with all input. It is not
+     * if a server admin has turned recording off.
+     */
+    recorded: boolean;
     /** ServerEnabled is the switch of the server; both must be on. */
     server_enabled: boolean;
 }

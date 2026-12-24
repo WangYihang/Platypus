@@ -226,7 +226,7 @@ func TestDesktopRefused(t *testing.T) {
 }
 
 // What is done at a desktop is in its recording, which the routes of terminals
-// do not give out. Without a recording there is no desktop.
+// do not give out.
 func TestDesktopIsRecorded(t *testing.T) {
 	s := newDesktopScene(t)
 	ws, closed := s.show(t)
@@ -261,10 +261,45 @@ func TestDesktopIsRecorded(t *testing.T) {
 			t.Errorf("%s: %d %q", path, w.Code, w.Body)
 		}
 	}
+}
 
+// If recording is turned off for the server, that is a decision: the desktop
+// opens, and the page and the activity log say that nothing is recorded.
+func TestDesktopWithoutRecording(t *testing.T) {
+	s := newDesktopScene(t)
+	policy := func() string {
+		return s.do(http.MethodGet, s.project+"/desktop_policy", s.root, "").Body.String()
+	}
+	if got := policy(); !strings.Contains(got, `"recorded":true`) {
+		t.Errorf("the page is told %s", got)
+	}
 	s.set(t, http.MethodPut, "/api/v1/admin/settings/recordings.enabled", `{"value":false}`)
-	if _, code, body := s.dial(t, s.member, s.port); code != http.StatusConflict || !strings.Contains(body, "recorded") {
-		t.Errorf("a desktop without a recording: %d %s", code, body)
+	if got := policy(); !strings.Contains(got, `"recorded":false`) {
+		t.Errorf("the page is told %s", got)
+	}
+	url := fmt.Sprintf("%s%s/agents/%s/desktop/ws?protocol=vnc&recorded=true&port=%d", strings.Replace(s.srv.URL, "http", "ws", 1), s.project, s.here.host.AgentID, s.port)
+	ws, closed := s.show(t)
+	told, _, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{Subprotocols: []string{"desktop"}, HTTPHeader: http.Header{"Authorization": {"Bearer " + s.member}}})
+	must(t, err)
+	if _, _, err := told.Read(t.Context()); websocket.CloseStatus(err) != 4001 || !strings.Contains(err.Error(), "recording_changed") {
+		t.Errorf("a page that said that it is recorded: %v", err)
+	}
+	go func() { _ = ws.Close(websocket.StatusNormalClosure, "") }()
+	within(t, "the desktop", closed)
+	for strings.Count(s.logged(t), "desktop.close") < 2 {
+		time.Sleep(20 * time.Millisecond)
+	}
+	logged, _, err := s.db.Activities().List(t.Context(), storage.ActivityFilter{Actions: []string{"desktop.open", "desktop.close"}, Limit: 50})
+	must(t, err)
+	for _, row := range logged {
+		if !strings.Contains(row.Meta, `"recorded":false`) {
+			t.Errorf("%s says %s", row.Action, row.Meta)
+		}
+	}
+	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
+	must(t, err)
+	if len(rows) != 0 {
+		t.Errorf("%d recordings", len(rows))
 	}
 }
 

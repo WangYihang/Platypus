@@ -39,5 +39,12 @@ it("finds the blocks by the end of the file", async () => {
     expect([recording.width, recording.height, recording.blocks.map((b) => b.seek)]).toEqual([8, 4, [true, false]]);
     expect([(await recording.messages(0))[0]!.data[0], (await recording.messages(1))[0]!.data[0]]).toEqual([7, 8]);
     expect(recording.startFor(50)).toBe(0);
+    expect(recording.stretches()).toEqual([]);
+    // The second block: after a gap, and then only full pictures.
+    file[file.length - 12 - 16 + 1] = 1 | 2 | 4;
+    expect((await DesktopRecording.open(read)).stretches()).toEqual([
+        { first: 0, last: 40, why: "gap" },
+        { first: 40, last: 40, why: "thinned" },
+    ]);
     await expect(DesktopRecording.open(() => Promise.resolve({ bytes: file.slice(0, 20), size: 20 }))).rejects.toThrow("damaged");
 });

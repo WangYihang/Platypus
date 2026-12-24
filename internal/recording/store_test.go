@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -87,19 +88,17 @@ func TestRecordingLocalStore(t *testing.T) {
 
 func TestRecordingS3Store(t *testing.T) { testStoreLifecycle(t, objstoretest.S3(t)) }
 
-// failingStore refuses puts until ok is set.
+// failingStore refuses puts while it is down.
 type failingStore struct {
 	objstore.Store
-	ok chan struct{}
+	down atomic.Bool
 }
 
 func (f *failingStore) Put(ctx context.Context, key string, r io.Reader, size int64, o objstore.PutOptions) (objstore.Info, error) {
-	select {
-	case <-f.ok:
-		return f.Store.Put(ctx, key, r, size, o)
-	default:
+	if f.down.Load() {
 		return objstore.Info{}, errors.New("store down")
 	}
+	return f.Store.Put(ctx, key, r, size, o)
 }
 
 // A failed upload keeps the cast in the spool, retries in the
@@ -112,7 +111,8 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 	ctx := context.Background()
 	db := seedProject(t)
 	l, _ := objstore.NewLocal(t.TempDir())
-	fs := &failingStore{Store: l, ok: make(chan struct{})}
+	fs := &failingStore{Store: l}
+	fs.down.Store(true)
 	spool := t.TempDir()
 	m := NewWithStore(db, fs, "recordings/", spool, true)
 	sess, err := m.Begin(ctx, BeginInput{ProjectID: "p1", HostID: "h1", Cols: 80, Rows: 24})
@@ -124,7 +124,7 @@ func TestRecordingUploadRetryAndRecover(t *testing.T) {
 	if _, err := os.Stat(sess.SpoolPath()); err != nil {
 		t.Fatalf("spool file gone after a failed upload: %v", err)
 	}
-	close(fs.ok)
+	fs.down.Store(false)
 	m.Wait(t.Context())
 	if _, err := l.Stat(ctx, "recordings/"+sess.ID()+".cast"); err != nil {
 		t.Fatalf("retry did not upload: %v", err)

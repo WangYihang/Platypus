@@ -11,8 +11,8 @@ import { FakeVNC } from "../fixtures/vnc";
 const vnc = new FakeVNC();
 let port: number;
 
-async function serverSwitch(value: boolean) {
-    const r = await fetch(`${backendURL}/api/v1/admin/settings/desktops.enabled`, {
+async function serverSwitch(value: boolean, setting = "desktops.enabled") {
+    const r = await fetch(`${backendURL}/api/v1/admin/settings/${setting}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.PLATYPUS_E2E_ADMIN_TOKEN}` },
         body: JSON.stringify({ value }),
@@ -25,6 +25,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
     await serverSwitch(false);
+    await serverSwitch(true, "recordings.enabled");
     vnc.close();
 });
 
@@ -94,11 +95,14 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await expect(desktop).toBeHidden();
     await playsBack(page);
 
+    await serverSwitch(false, "recordings.enabled");
     await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    await expect(page.getByText("This is not recorded")).toBeVisible();
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(desktop).toBeVisible();
+    await expect(page.getByText("Not recorded", { exact: true })).toBeVisible();
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();

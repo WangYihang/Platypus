@@ -9,32 +9,31 @@ import (
 )
 
 // recordInput keeps msg of the browser, which goes to the desktop.
-func (s *Session) recordInput(msg []byte) error {
+func (s *Session) recordInput(msg []byte) {
 	if s.recorder == nil {
-		return nil
+		return
 	}
 	switch msg[0] {
 	case msgKey:
-		return s.recordKey(msg[1] != 0, msg[4:])
+		s.recordKey(msg[1] != 0, msg[4:])
 	case msgQEMU:
-		return s.recordKey(msg[2]|msg[3] != 0, msg[4:])
+		s.recordKey(msg[2]|msg[3] != 0, msg[4:])
 	case msgPointer:
 		buttons := int(msg[1] &^ extendedPointer)
 		if len(msg) > 6 {
 			buttons |= int(msg[6]) << 7
 		}
-		return s.recorder.Pointer(int(binary.BigEndian.Uint16(msg[2:])), int(binary.BigEndian.Uint16(msg[4:])), buttons)
+		s.recorder.Pointer(int(binary.BigEndian.Uint16(msg[2:])), int(binary.BigEndian.Uint16(msg[4:])), buttons)
 	case msgCutText:
 		if text, ok := pasted(msg); ok {
-			return s.recorder.Paste(text)
+			s.recorder.Paste(text)
 		}
 	}
-	return nil
 }
 
-func (s *Session) recordKey(down bool, p []byte) error {
+func (s *Session) recordKey(down bool, p []byte) {
 	keysym := binary.BigEndian.Uint32(p)
-	return s.recorder.Key(down, keysym, keyText(keysym))
+	s.recorder.Key(down, keysym, keyText(keysym))
 }
 
 // keyText is what a key writes, if its number says so.

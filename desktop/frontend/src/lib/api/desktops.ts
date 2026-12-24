@@ -11,7 +11,7 @@ export async function getDesktopPolicy(projectID: string): Promise<DesktopPolicy
     return authJSON<DesktopPolicy>(url(projectID));
 }
 
-export async function setDesktopPolicy(projectID: string, policy: Omit<DesktopPolicy, "server_enabled">): Promise<DesktopPolicy> {
+export async function setDesktopPolicy(projectID: string, policy: Omit<DesktopPolicy, "server_enabled" | "recorded">): Promise<DesktopPolicy> {
     return authJSON<DesktopPolicy>(url(projectID), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },

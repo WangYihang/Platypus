@@ -5,7 +5,7 @@
     "search": "Search title, shell, host or operator",
     "empty": {
         "title": "No recordings yet",
-        "off": "Recording is turned off, so new terminals are not recorded, and no desktop can be opened.",
+        "off": "Recording is turned off, so new terminals and desktops are not recorded.",
         "description": "Every terminal and every desktop that is opened from this project will appear here."
     },
     "rename": {
@@ -36,7 +36,7 @@
     "policy": {
         "off": "Recording is turned off",
         "limited": "Recordings are kept for a limited time",
-        "offWhy": "New terminal sessions are not recorded, and desktops cannot be opened. Existing recordings stay viewable.",
+        "offWhy": "New terminal sessions are not recorded, and neither are desktops. Existing recordings stay viewable.",
         "retention_one": "Recordings that started more than {{count}} day ago are deleted automatically.",
         "retention_other": "Recordings that started more than {{count}} days ago are deleted automatically."
     },
@@ -63,6 +63,10 @@
         "longPaste_one": "{{count}} byte",
         "longPaste_other": "{{count}} bytes",
         "keysHidden": "What was typed is hidden: it takes the permission recordings:read-input.",
+        "fullScreen": "Full screen",
+        "thinned": "Only one picture every 5 seconds here: too much changed at once",
+        "gap": "The picture is missing here: the server could not write it",
+        "incomplete": "In the marked stretches the picture is thinned out or missing.",
         "broken": "The file of this recording is damaged."
     }
 }

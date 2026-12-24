@@ -4399,6 +4399,12 @@
                         "name": "port",
                         "in": "query",
                         "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "What the user was told about the recording: another value than it is ends the desktop",
+                        "name": "recorded",
+                        "in": "query"
                     }
                 ],
                 "responses": {
@@ -42564,6 +42570,7 @@
                 "clipboard",
                 "enabled",
                 "ports",
+                "recorded",
                 "server_enabled"
             ],
             "properties": {
@@ -42578,6 +42585,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "recorded": {
+                    "description": "Recorded: a desktop that is opened now is recorded with all input. It is not\nif a server admin has turned recording off.",
+                    "type": "boolean"
                 },
                 "server_enabled": {
                     "description": "ServerEnabled is the switch of the server; both must be on.",

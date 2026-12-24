@@ -28,7 +28,7 @@ func TestTypedInputNeedsItsPermission(t *testing.T) {
 [0.1, "o", "` + shown + `"]
 [0.2, "i", "` + typed + `"]
 `}, "cast", "cast_with_input"},
-		{storage.RecordingOfDesktop, map[string]string{"typed.desktop": shown, "typed.input": `[1,0,"move",1,1]
+		{storage.RecordingOfDesktop, map[string]string{"typed/000001.desktop": shown, "typed/000001.input": `[1,0,"move",1,1]
 [2,0,"down",120,"` + typed + `"]
 [3,0,"paste","` + typed + `"]
 `}, "desktop", "desktop_input"},
@@ -43,7 +43,7 @@ func testTypedInput(t *testing.T, kind string, files map[string]string, screen, 
 	dir := t.TempDir()
 	s := newAccessServerOn(t, storagetest.OpenDB(t), dir, &config.Options{})
 	must(t, s.db.TerminalRecordings().Create(t.Context(), &storage.TerminalRecording{
-		ID: "typed", ProjectID: s.here.id, HostID: s.here.host.ID, Kind: kind, FilePath: slices.Min(slices.Collect(maps.Keys(files))),
+		ID: "typed", ProjectID: s.here.id, HostID: s.here.host.ID, Kind: kind, FilePath: map[string]string{storage.RecordingOfTerminal: "typed.cast", storage.RecordingOfDesktop: "typed/"}[kind],
 		Status: storage.RecordingStatusCompleted, StartedAt: time.Now().UTC(),
 	}))
 	store, err := objstore.NewLocal(filepath.Join(dir, "objects"))

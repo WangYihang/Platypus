@@ -12,7 +12,6 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/activity"
 	"github.com/WangYihang/Platypus/internal/core"
-	"github.com/WangYihang/Platypus/internal/desktoprec"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/recording"
@@ -37,7 +36,8 @@ const (
 	DesktopFailed      = "desktop_failed"      // it said something that is not understood
 	DesktopRefused     = "desktop_refused"     // a wrong password, for example
 	DesktopClosed      = "desktop_closed"      // by itself
-	DesktopUnrecorded  = "desktop_unrecorded"  // it cannot be recorded, or no longer
+	DesktopUnrecorded  = "desktop_unrecorded"  // its recording cannot begin
+	DesktopMistold     = "recording_changed"   // the user was told something else about it
 )
 
 // Desktops are the open desktops of this replica. Every Service of a server
@@ -122,6 +122,8 @@ type Desktop struct {
 	opened    time.Time
 	poke      poke
 	session   atomic.Pointer[rfb.Session]
+	recorded  bool   // decided when it was opened
+	told      string // what the page said of that: "true", "false" or nothing
 	recording string // its id, once it began
 
 	toHost, fromHost atomic.Int64
@@ -163,6 +165,9 @@ func (e *DesktopEnd) Error() string {
 // Serve shows the desktop to browser until either ends, or ctx, which comes from
 // WatchAccess. The error is nil if the browser left, or a *DesktopEnd.
 func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
+	if d.told != "" && d.told != strconv.FormatBool(d.recorded) {
+		return &DesktopEnd{Reason: DesktopMistold}
+	}
 	defer d.ds.tunnels.watch(d.poke)()
 	conn, _, err := forward.Open(ctx, d.sess, "127.0.0.1", d.port, forward.Grant{ThisHost: true}, "desktop-"+d.agentID)
 	if err != nil {
@@ -182,30 +187,41 @@ func (d *Desktop) Serve(ctx context.Context, browser io.ReadWriter) error {
 
 // record runs the session after its sign-in, which is not recorded.
 func (d *Desktop) record(ctx context.Context, s *rfb.Session, screen rfb.Screen) error {
+	if !d.recorded {
+		return s.Run()
+	}
 	rec, err := d.ds.recs.BeginDesktop(ctx, recording.BeginInput{
 		ProjectID: d.Host.ProjectID, HostID: d.Host.ID, AgentID: d.Host.AgentID, UserID: d.caller.UserID,
 		Shell: desktopPort(d.protocol, d.port), Cols: uint32(screen.Width), Rows: uint32(screen.Height), //nolint:gosec // G115: from 16 bits
 	})
 	if err != nil {
-		return &desktoprec.Error{Err: err}
+		return &unrecordedError{err}
 	}
 	d.recording = rec.ID
 	s.Record(rec)
 	err = s.Run()
-	rec.Finish(whyUnfinished(err))
+	var bad *rfb.Error
+	failure := ""
+	if errors.As(err, &bad) {
+		failure = bad.Error()
+	}
+	rec.Finish(failure)
 	return err
 }
+
+// unrecordedError is a recording that cannot begin.
+type unrecordedError struct{ error }
 
 // end says why it is over. host is how the connection to the desktop ended, or
 // nil if it was the browser that left.
 func (d *Desktop) end(err, host error) error {
 	var bad *rfb.Error
-	var unrecorded *desktoprec.Error
+	var unrecorded *unrecordedError
 	var refusal *forward.Refusal
 	switch {
 	case errors.As(err, &unrecorded):
-		log.L.Error("desktop_unrecorded", "agent_id", d.agentID, "recording", d.recording, "error", err.Error())
-		return &DesktopEnd{DesktopUnrecorded, whyUnrecorded(err)}
+		log.L.Error("desktop_unrecorded", "agent_id", d.agentID, "error", err.Error())
+		return &DesktopEnd{DesktopUnrecorded, "the recording cannot be written"}
 	case errors.As(err, &bad):
 		return &DesktopEnd{DesktopFailed, bad.Error()}
 	case errors.Is(err, rfb.ErrRefused):
@@ -218,29 +234,6 @@ func (d *Desktop) end(err, host error) error {
 		return &DesktopEnd{TunnelLinkLost, ""}
 	}
 	return &DesktopEnd{DesktopClosed, ""}
-}
-
-// whyUnfinished is what a recording says of an end that was none, or "".
-func whyUnfinished(err error) string {
-	var bad *rfb.Error
-	var unrecorded *desktoprec.Error
-	switch {
-	case errors.As(err, &bad):
-		return bad.Error()
-	case errors.As(err, &unrecorded) && !errors.Is(err, desktoprec.ErrFull):
-		return whyUnrecorded(err)
-	}
-	return ""
-}
-
-// whyUnrecorded is for the user: what the system says is only in the log.
-func whyUnrecorded(err error) string {
-	for _, known := range []error{desktoprec.ErrFull, recording.ErrOff} {
-		if errors.Is(err, known) {
-			return known.Error()
-		}
-	}
-	return "the recording cannot be written"
 }
 
 // gone reports whether the link ended. The cut stream may arrive before that is
@@ -296,7 +289,7 @@ func (d *Desktop) Closed(reason string, failed bool) {
 		ProjectID: &d.Host.ProjectID, Category: storage.CategorySession, Action: "desktop.close", Outcome: storage.OutcomeSuccess,
 		TargetType: "agent", TargetID: d.Host.AgentID, TargetLabel: d.Host.Hostname, DurationMs: &dur, At: time.Now().UTC(),
 		Meta: map[string]any{
-			"protocol": d.protocol, "port": d.port, "reason": reason, "recording_id": d.recording,
+			"protocol": d.protocol, "port": d.port, "reason": reason, "recorded": d.recorded, "recording_id": d.recording,
 			"bytes_from_host": d.fromHost.Load(), "bytes_to_host": d.toHost.Load(),
 		},
 	}
