@@ -65,8 +65,8 @@ const OPERATORS: Record<string, (value: string | number, to: string) => boolean>
     gt: (a, b) => Number(a) > sized(b), lt: (a, b) => Number(a) < sized(b),
 };
 const sized = (text: string) => parseFloat(text) * ({ KB: 1024, MB, GB }[/[KMG]B$/i.exec(text)?.[0].toUpperCase() ?? ""] ?? 1);
-/** A column by its name, also one that the table does not show. */
-const valueOf = (row: Row, name = "") => Object.entries(row).find(([k]) => k.replace(/^_/, "").toLowerCase() === name.toLowerCase())?.[1] ?? "";
+/** A column by its name, also one that the table does not show, or shows with its unit: CPU is CPU(s). */
+const valueOf = (row: Row, name = "") => Object.entries(row).find(([k]) => k.replace(/^_|\(.*$/g, "").toLowerCase() === name.replace(/\(.*$/, "").toLowerCase())?.[1] ?? "";
 const rowsOf = (input: Call["input"]): Row[] => (typeof input === "string" ? input.split("\n").filter(Boolean).map((Line) => ({ Line })) : input);
 
 const smb = (h: Host): Row[] => [{ EnableSMB1Protocol: h.settings.get(SMB1)!, EnableSMB2Protocol: "True", RequireSecuritySignature: "False" }];

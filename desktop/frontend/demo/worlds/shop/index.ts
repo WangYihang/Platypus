@@ -7,9 +7,11 @@ import { ENGLISH } from "../../world/systems/windows_texts";
 import { DAY, GB, HOUR, MINUTE, OPENED } from "../../world/time";
 import { office } from "./events";
 import { HOSTS } from "./hosts";
+import { nginxConf } from "../../world/parts/online_shop";
+import { SHOP } from "./online_shop";
 import { ADA, BEN, CHLOE } from "./people";
 import { ROLES } from "./roles";
-import { VISITS, shopConf } from "./visits";
+import { VISITS } from "./visits";
 
 const PEOPLE = [ADA, BEN, CHLOE];
 const expected = known(ADA);
@@ -21,7 +23,7 @@ export const shop: World = {
         id: "office", name: "Office", people: PEOPLE, hosts: HOSTS, visits: VISITS,
         network: { dns: "192.0.2.53", office: "198.51.100.0/24", servers: "192.0.2.0/24" },
         watched: [{ path: "/etc/nginx/conf.d", severity: "medium" }, { path: "/etc/haproxy", severity: "medium" }],
-        former: { "web-01:/etc/nginx/conf.d/shop.conf": () => shopConf(false) },
+        former: { "web-01:/etc/nginx/conf.d/shop.conf": () => nginxConf(SHOP, false) },
         backups: [
             { id: "nightly-share", name: "Nightly copy of the share", path: `${NIGHTLY}/share-*.tar.gz`, tag: "role=files", max_age_sec: DAY, min_size: GB },
             { id: "shop-dump", name: "Dump of the shop database", path: "/var/lib/postgresql/backup/shop-*.dump", tag: "role=db", max_age_sec: 26 * HOUR, min_size: GB },

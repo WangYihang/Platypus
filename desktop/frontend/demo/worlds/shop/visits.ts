@@ -1,35 +1,15 @@
 // What ada and ben did in the terminal, command by command.
 
 import { nightlyFile } from "../../world/parts/backup";
-import { type Release, deploy } from "../../world/parts/deploy";
+import { shopVisits } from "../../world/parts/online_shop";
 import { RAID_SEEN } from "../../world/parts/postgres";
 import { type Visit, visit } from "../../world/visits";
-import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, PASSWORDS_ALLOWED, office } from "./events";
+import { CI_LOST, PASSWORDS_ALLOWED, office } from "./events";
+import { SHOP } from "./online_shop";
 import { ADA, BEN } from "./people";
 
-const SHOP_BEFORE = "    client_max_body_size 8m;";
-const SHOP_AFTER = "    client_max_body_size 20m;";
-export const shopConf = (changed: boolean) =>
-    `server {\n    listen 443 ssl;\n    server_name shop.example.com;\n    ssl_certificate /etc/nginx/ssl/shop.pem;\n    ssl_certificate_key /etc/nginx/ssl/shop.key;\n${changed ? SHOP_AFTER : SHOP_BEFORE}\n    location / {\n        proxy_pass http://127.0.0.1:3000;\n        proxy_set_header Host $host;\n    }\n}\n`;
-
-const RELEASE: Release = { who: BEN, registry: "registry.example.com/shop", from: OLD_VERSION, to: NEW_VERSION, title: (host) => `Deploy ${NEW_VERSION} to ${host}` };
-
 export const VISITS: Record<string, () => Visit[]> = {
-    "web-01": () => [
-        deploy(RELEASE, "web-01", DEPLOYED, "/srv/shop", { web: "shop" }, ["curl -s http://127.0.0.1:3000/version", `{"version":"${NEW_VERSION}"}\n`]),
-        visit("web-01", BEN, NGINX_CHANGED - 74, "platypus", [
-            [7, "tail -n 3 /var/log/nginx/error.log", '[error] 1284#1284: *90211 client intended to send too large body: 11534336 bytes, client: 203.0.113.41, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n[error] 1284#1284: *90764 client intended to send too large body: 9437184 bytes, client: 203.0.113.17, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n[error] 1284#1284: *91150 client intended to send too large body: 12582912 bytes, client: 203.0.113.41, server: shop.example.com, request: "POST /api/photos HTTP/1.1"\n'],
-            [21, "cd /etc/nginx/conf.d && cp shop.conf /tmp/shop.conf"],
-            [12, "grep -n body_size shop.conf", `6:${SHOP_BEFORE}\n`],
-            [32, "sed -i 's/body_size 8m/body_size 20m/' shop.conf"],
-            [5, "diff /tmp/shop.conf shop.conf", `6c6\n< ${SHOP_BEFORE}\n---\n> ${SHOP_AFTER}\n`],
-            [9, "nginx -t", "nginx: the configuration file /etc/nginx/nginx.conf syntax is ok\nnginx: configuration file /etc/nginx/nginx.conf test is successful\n"],
-            [6, "systemctl reload nginx"],
-            [8, "curl -sI https://shop.example.com/ | head -n 1", "HTTP/1.1 200 OK\n"],
-            [7, "exit"],
-        ], { title: "Larger photos for the shop" }),
-    ],
-    "api-01": () => [deploy(RELEASE, "api-01", DEPLOYED_API, "/srv/api", { orders: "orders", stock: "stock", worker: "worker" }, ["curl -s http://127.0.0.1:8080/health", '{"status":"ok"}\n'])],
+    ...shopVisits(SHOP),
     "mail-01": () => [
         visit("mail-01", ADA, PASSWORDS_ALLOWED - 41, "platypus", [
             [11, "grep -n PasswordAuthentication /etc/ssh/sshd_config", "3:PasswordAuthentication no\n"],

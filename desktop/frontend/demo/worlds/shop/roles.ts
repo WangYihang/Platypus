@@ -1,8 +1,9 @@
 // What each kind of host does: its services, containers and files.
 
 import { plantBackup } from "../../world/parts/backup";
+import { customer, onlineShop, orderAt } from "../../world/parts/online_shop";
 import { PGDG, postgres, postgresRole } from "../../world/parts/postgres";
-import { NGINX_CONF, fileServer, haproxy, nginx } from "../../world/parts/programs";
+import { fileServer } from "../../world/parts/programs";
 import type { Role, Talk } from "../../world/contract";
 import { plantRepo } from "../../world/git";
 import type { Host } from "../../world/host";
@@ -11,22 +12,14 @@ import { hash } from "../../world/random";
 import { plant, withMeta } from "../../world/spec";
 import { open as openApp } from "../../world/systems/darwin";
 import { DAY, GB, HOUR, MB, MINUTE, OPENED, ago, iso } from "../../world/time";
-import { CI_LOST, DEPLOYED, DEPLOYED_API, NEW_VERSION, NGINX_CHANGED, OLD_VERSION, office } from "./events";
+import { CI_LOST, office } from "./events";
 import { BEN } from "./people";
-import { shopConf } from "./visits";
+import { SHOP } from "./online_shop";
 
 /** The copy that nobody needs any more: 148 GB of the disk of files-01. */
 export const OLD_BACKUP = "/srv/backup/old/share-before-migration-2025-03.tar.gz";
 
 const YEAR = new Date(OPENED * 1000).getUTCFullYear();
-
-/** What the programs of the shop write. */
-const client = (pick: (n: number) => number) => `203.0.113.${10 + Math.floor(pick(2) ** 3 * 60)}`;
-const page = (pick: (n: number) => number) => PAGES[Math.floor(pick(3) * PAGES.length)]!;
-const status = (pick: (n: number) => number) => (pick(1) > 0.97 ? 502 : pick(1) > 0.92 ? 404 : 200);
-/** The number of an order: one more each minute or so. */
-const order = (at: number, pick: (n: number) => number) => 48_213 + Math.floor((at - OPENED) / 71) - Math.floor(pick(5) * 3);
-const ms = (pick: (n: number) => number, most: number) => Math.round(3 + most * pick(6) ** 4);
 
 const TALKS: Record<string, Talk[]> = {
     accounting: [
@@ -34,62 +27,14 @@ const TALKS: Record<string, Talk[]> = {
         { by: "BookkeepingServer", source: "Bookkeeping Server", every: 2 * HOUR, priority: 4, say: ({ pick }) => `The scan scan-${1200 + Math.floor(pick(4) * 90)}.tif has no invoice number and waits in C:\\Accounting\\Scans.` },
         { by: "MSSQL$BOOKS", source: "MSSQL$BOOKS", every: DAY, after: 21 * HOUR + 43 * MINUTE + 18, steady: true, say: () => "Database backed up. Database: Books, creation date(time): 2024/10/03(09:12:41), pages dumped: 807425, first LSN: 4127:18320:37, last LSN: 4127:18352:1, number of dump devices: 1." },
     ],
-    web: [
-        { by: "nginx", file: "/var/log/nginx/access.log", every: 5, say: ({ at, pick }) => `${client(pick)} - - [${iso(at).slice(0, 19)}Z] "GET ${page(pick)} HTTP/1.1" ${status(pick)} ${200 + Math.floor(pick(4) * 48000)}` },
-        { by: "shop", every: 7, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z GET ${page(pick)} ${status(pick)} ${ms(pick, 420)}ms` },
-    ],
-    api: [
-        { by: "orders", every: 40, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z order ${order(at, pick)} accepted, ${1 + Math.floor(pick(7) * 5)} items` },
-        { by: "stock", every: 25, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z stock of part ${1000 + Math.floor(pick(7) * 8600)} is ${Math.floor(pick(8) * 240)}` },
-        { by: "worker", every: 45, say: ({ at, pick }) => `${iso(at).slice(0, 19)}Z job ${["mail", "invoice", "stock-sync"][Math.floor(pick(7) * 3)]} done in ${ms(pick, 2600)}ms` },
-    ],
     files: [{ by: "smbd", every: 13 * MINUTE, say: ({ pick }) => `connect to service projects from 198.51.100.${70 + Math.floor(pick(7) * 25)}` }],
     mail: [
-        { by: "postfix", file: "/var/log/maillog", every: 70, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} postfix/smtpd[${2000 + Math.floor(pick(7) * 7000)}]: connect from unknown[${client(pick)}]` },
+        { by: "postfix", file: "/var/log/maillog", every: 70, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} postfix/smtpd[${2000 + Math.floor(pick(7) * 7000)}]: connect from unknown[${customer(pick)}]` },
         { by: "dovecot", file: "/var/log/maillog", every: 95, say: ({ at, pick, host }) => `${stamp(at)} ${host.facts.name} dovecot[912]: imap-login: Login: user=<${pick(7) > 0.5 ? "ada" : "support"}>, method=PLAIN, rip=198.51.100.${77 + Math.floor(pick(8) * 15)}, TLS` },
     ],
     metrics: [{ by: "prometheus", every: 2 * HOUR, steady: true, say: ({ pick }) => `level=INFO source=head.go component=tsdb msg="Head GC completed" duration=${(90 + pick(7) * 160).toFixed(3)}ms` }],
-    edge: [{ by: "haproxy", every: 20, say: ({ pick }) => `${client(pick)}:${30_000 + Math.floor(pick(7) * 30_000)} shop web/web-0${pick(8) > 0.5 ? 1 : 2} 0/0/1/${ms(pick, 300)}/${ms(pick, 320)} ${status(pick)} ${200 + Math.floor(pick(4) * 48000)} "GET ${page(pick)} HTTP/1.1"` }],
-    pickup: [{ by: "label-printer", every: 11 * MINUTE, say: ({ at, pick }) => `label for order ${order(at, pick)} printed` }],
+    pickup: [{ by: "label-printer", every: 11 * MINUTE, say: ({ at, pick }) => `label for order ${orderAt(SHOP.order, at, pick)} printed` }],
 };
-
-const PAGES = ["/", "/", "/products", "/products/42", "/cart", "/login", "/api/stock", "/assets/app.js"];
-
-const CERTIFICATE = "-----BEGIN CERTIFICATE-----\nThe demo has no certificate here, only its dates.\n-----END CERTIFICATE-----\n";
-const PRIVATE_KEY = "The demo has no key here.\n";
-
-function web(host: Host) {
-    nginx(host, 0.9);
-    const isNew = host.facts.name === "web-01";
-    // ben came to web-02 while it was starting again, and it kept what it had.
-    const created = isNew ? DEPLOYED + 33 : DEPLOYED - 19 * DAY - 2117;
-    const image = `registry.example.com/shop/web:${isNew ? NEW_VERSION : OLD_VERSION}`;
-    const since = Math.max(created, host.facts.bootedAt + 21) + 4;
-    host.run({ name: "shop", image, state: "running", created, since, program: { command: "node server.js --port 3000", user: "deploy", cpu: 31, memory: 1.9 * GB, threads: 22 }, port: { host: 3000, container: 3000 }, folder: "/srv/shop" });
-    host.run({ name: "shop-migrate", image, state: "exited", created, since: created + 41, program: { command: "node migrate.js", user: "deploy", cpu: 0, memory: 0 }, folder: "/srv/shop" });
-    plant(host.files, "/etc/nginx", { "nginx.conf": NGINX_CONF, "conf.d": { "shop.conf": isNew ? withMeta({ at: NGINX_CHANGED }, shopConf(true)) : shopConf(false) }, ssl: { "shop.pem": CERTIFICATE, "shop.key": withMeta({ mode: 0o600 }, PRIVATE_KEY) } });
-    plant(host.files, "/srv/shop", withMeta({ owner: "deploy", at: created - 40 }, { "compose.yaml": `services:\n  web:\n    image: ${image}\n    container_name: shop\n    ports: ["127.0.0.1:3000:3000"]\n    env_file: .env\n`, ".env": withMeta({ mode: 0o600 }, "NODE_ENV=production\nAPI_URL=http://192.0.2.21:8080\nSESSION_SECRET=not-a-real-secret\n") }));
-    plantRepo(host, "/srv/shop", { owner: "deploy", at: DEPLOYED - 141 * DAY + 5113, fetched: DEPLOYED - 141 * DAY + 5113, remote: "git@git.example.com:shop/deploy.git" });
-    plant(host.files, "/var/www", { shop: { "index.html": "<!doctype html>\n<title>Shop</title>\n", assets: { "app.js": 0.8 * MB, "app.css": 96_000 } } });
-    plant(host.files, "/var/log/nginx", withMeta({ days: 0, owner: "www-data", mode: 0o755 }, { "access.log": "", "error.log": "", "access.log.1": withMeta({ days: 1 }, 412 * MB) }));
-    plant(host.files, "/var/lib/docker", { overlay2: { layers: 6.4 * GB }, volumes: {} });
-}
-
-/** With the password of the database in it, for everybody on the host to read. */
-const DATABASE_URL = "postgres://shop:bolts-and-nuts-4411@192.0.2.31:5432/shop";
-const composeOfApi = `services:\n${["orders", "stock", "worker"].map((s) => `  ${s}:\n    image: registry.example.com/shop/${s}:${NEW_VERSION}\n    environment:\n      DATABASE_URL: ${DATABASE_URL}\n`).join("")}`;
-
-function api(host: Host) {
-    const created = DEPLOYED_API + 27;
-    const run = (name: string, cpu: number, memory: number, port?: number) =>
-        host.run({ name, image: `registry.example.com/shop/${name}:${NEW_VERSION}`, state: "running", created, since: Math.max(created, host.facts.bootedAt) + 6 + Math.floor(3 * hash(host.seed, memory * 10)), program: { command: `/app/${name}${port ? ` --listen :${port}` : ""}`, user: "deploy", cpu, memory: memory * GB, threads: 18 }, port: port ? { host: port, container: port } : undefined, folder: "/srv/api" });
-    run("orders", 24, 1.1, 8080);
-    run("stock", 13, 0.8, 8081);
-    run("worker", 28, 1.6);
-    plant(host.files, "/srv/api", withMeta({ owner: "deploy", at: DEPLOYED_API + 23 }, { "compose.yaml": composeOfApi }));
-    plantRepo(host, "/srv/api", { owner: "deploy", at: DEPLOYED_API - 88 * DAY + 2977, fetched: DEPLOYED_API - 26 * DAY - 1408, remote: "git@git.example.com:shop/deploy.git" });
-    plant(host.files, "/var/lib/docker", { overlay2: { layers: 9.1 * GB }, volumes: { cache: { data: 1.2 * GB } } });
-}
 
 function db(host: Host) {
     postgres(host, PGDG, { name: "shop", from: "192.0.2.21", clients: [40112, 40118, 40126, 51934, 51940, 51952, 53308, 53316], size: 141 * GB, dump: 9.31 });
@@ -128,11 +73,6 @@ function metrics(host: Host) {
     plant(host.files, "/etc/prometheus", withMeta({ owner: "ada", days: 63 }, { "prometheus.yml": "global:\n  scrape_interval: 15s\n\nscrape_configs:\n  - job_name: node\n    static_configs:\n      - targets: [192.0.2.11:9100, 192.0.2.12:9100, 192.0.2.21:9100, 192.0.2.31:9100]\n  - job_name: haproxy\n    static_configs:\n      - targets: [203.0.113.14:8404]\n" }));
     plantRepo(host, "/etc/prometheus", { owner: "ada", at: ago(63 * DAY + 4 * HOUR) });
     plant(host.files, "/var/lib/prometheus", withMeta({ owner: "prometheus", days: 0 }, { chunks: { "000114": 38 * GB, "000115": 22 * GB }, wal: { "00000812": 1.1 * GB } }));
-}
-
-function edge(host: Host) {
-    haproxy(host, "/etc/haproxy/haproxy.cfg");
-    plant(host.files, "/etc/haproxy", { certs: { "shop.pem": withMeta({ mode: 0o600, days: 78 }, CERTIFICATE) }, "haproxy.cfg": "frontend shop\n    bind :443\n    default_backend web\nbackend web\n    server web-01 192.0.2.11:443 check\n    server web-02 192.0.2.12:443 check\n" });
 }
 
 function pickup(host: Host) {
@@ -175,18 +115,8 @@ function pictures(host: Host) {
     host.note = "Product pictures of emil. The finished ones go to the share projects on files-01.";
 }
 
-const versionOf = (h: Host, container: string) => h.containers.find((c) => c.name === container)!.image.split(":").pop()!;
-
 export const ROLES: Record<string, Role> = {
-    web: {
-        talks: TALKS.web, build: web, by: BEN, docker: true, open: true, certificate: { path: "/etc/nginx/ssl/shop.pem", name: "shop.example.com", daysLeft: 61 },
-        looks: ["docker ps", "docker logs --tail 50 shop", "sudo nginx -t", "tail -n 40 /var/log/nginx/error.log", "curl -sI http://127.0.0.1:3000/", "sudo systemctl reload nginx"],
-        answers: { 3000: { "/version": (h) => `{"version":"${versionOf(h, "shop")}"}\n`, "/": () => "<!doctype html><title>Bicycle parts</title>\n" } },
-    },
-    api: {
-        talks: TALKS.api, build: api, by: BEN, docker: true, answers: { 8080: { "/health": () => '{"status":"ok"}\n' } },
-        looks: ["docker ps", "docker logs --since 10m orders", "docker logs --tail 100 worker", "docker stats --no-stream", "cat /srv/api/compose.yaml", "curl -s http://127.0.0.1:8080/health"],
-    },
+    ...onlineShop(SHOP),
     db: { build: db, ...postgresRole(PGDG, "shop", [107, 114]) },
     files: {
         talks: TALKS.files, build: files, hours: "office", nightly: { command: "tar --create --gzip --file=/srv/backup/nightly/share.tar.gz /srv/share", user: "root", failed: true }, accounts: [["_rpc", 110, 65534, "", "/run/rpcbind"], ["statd", 111, 65534, "", "/var/lib/nfs"]],
@@ -199,11 +129,6 @@ export const ROLES: Record<string, Role> = {
     },
     metrics: { talks: TALKS.metrics, build: metrics, accounts: [["prometheus", 113, 119, "Prometheus daemon", "/var/lib/prometheus"]], looks: ["promtool check config /etc/prometheus/prometheus.yml", "du -sh /var/lib/prometheus", "sudo systemctl reload prometheus"] },
     ci: { build: ci, by: BEN, hours: "office", docker: true, looks: ["ls -lt builds", "sudo systemctl status ci-runner", "docker system df", "du -sh builds/cache"] },
-    // Its certificate was not renewed.
-    edge: {
-        talks: TALKS.edge, build: edge, open: true, accounts: [["haproxy", 112, 118, "", "/var/lib/haproxy"]], certificate: { path: "/etc/haproxy/certs/shop.pem", name: "shop.example.com", daysLeft: 12 },
-        looks: ["sudo haproxy -c -f /etc/haproxy/haproxy.cfg", "echo 'show stat' | sudo socat stdio /run/haproxy/admin.sock", "sudo systemctl reload haproxy"],
-    },
     accounting: {
         talks: TALKS.accounting, build: accounting, hours: "office", looks: [], users: [{ name: "dora", fullName: "Dora" }], opened: [["Bookkeeping Server", 8443]], variables: { BOOKS_HOME: "C:\\Program Files\\Bookkeeping" },
         programs: [["Bookkeeping Server", "11.4.2", "msi"], ["Microsoft SQL Server 2022 (64-bit)", "16.0.4225.2", "Programs"], ["Microsoft ODBC Driver 18 for SQL Server", "18.5.1.1", "msi", "18.5.2.1"]],

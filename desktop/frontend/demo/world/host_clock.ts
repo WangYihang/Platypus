@@ -3,7 +3,7 @@
 
 import { ahead } from "./clock";
 import { world } from "./current";
-import { DAY, iso } from "./time";
+import { DAY, HOUR, iso } from "./time";
 
 const offset = () => ahead(world.hostClock.timezone);
 
@@ -23,3 +23,6 @@ export function stamp(unix: number): string {
 
 /** As date says it: Thu 24 Dec 2026 02:11:09 UTC. */
 export const dated = (unix: number) => new Date((unix + offset()) * 1000).toUTCString().replace(",", "").replace("GMT", zone());
+/** As programs write it that say the zone too: 2026-12-24T02:11:09Z. */
+export const isoLocal = (unix: number) => local(unix).replace(" ", "T") + shift();
+const shift = () => (offset() === 0 ? "Z" : `+${String(offset() / HOUR).padStart(2, "0")}:00`);

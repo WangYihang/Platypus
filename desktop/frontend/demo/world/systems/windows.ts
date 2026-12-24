@@ -4,7 +4,7 @@ import { clock } from "../clock";
 import type { Talk } from "../contract";
 import { world } from "../current";
 import type { Host, Service, System } from "../host";
-import { hash } from "../random";
+import { hash, hashOf } from "../random";
 import { plant, withMeta } from "../spec";
 import { DAY, GB, HOUR, KB, MB, OPENED } from "../time";
 import { KINDS } from "./kinds";
@@ -46,20 +46,21 @@ const SERVICES: Row[] = [
 ];
 /** What waits for the network by itself; the rest comes with a role. */
 const PORTS: Record<string, number[]> = { RpcEptMapper: [135], LanmanServer: [445], TermService: [3389], WinRM: [5985] };
-const CPU: Record<string, number> = { WinDefend: 2.1, Winmgmt: 0.5, EventLog: 0.2 };
+const CPU: Record<string, number> = { WinDefend: 2.1, Winmgmt: 0.5, EventLog: 0.2, SamSs: 0.09, Schedule: 0.03, UsoSvc: 0.04 };
 
 /** Processes that no service is; the services belong to the last one. */
 function roots(h: Host) {
-    const all: [name: string, megabytes: number][] = [["System", 0.2], ["Registry", 71], ["smss.exe", 1.2], ["csrss.exe", 5.6], ["wininit.exe", 7.1], ["winlogon.exe", 10], ["LogonUI.exe", 48], ["dwm.exe", 39], ["fontdrvhost.exe", 4.2], ["services.exe", 11]];
-    h.roots.push(...all.map(([name, megabytes], i) => ({
-        pid: i === 0 ? 4 : h.newPid(h.facts.bootedAt), ppid: i === 0 ? 0 : 4, name, command: name.includes(".") ? `C:\\Windows\\System32\\${name}` : name, user: "SYSTEM", cpu: i === 0 ? 0.6 : 0.03, memory: megabytes * MB, started: h.facts.bootedAt + (i === 0 ? 0 : 3),
+    // Most of them work for some seconds in a month.
+    const all: [name: string, megabytes: number, cpu?: number][] = [["System", 0.2, 0.6], ["Registry", 71, 0.0004], ["smss.exe", 1.2], ["csrss.exe", 5.6, 0.002], ["wininit.exe", 7.1], ["winlogon.exe", 10], ["LogonUI.exe", 48, 0.0003], ["dwm.exe", 39, 0.0009], ["fontdrvhost.exe", 4.2], ["services.exe", 11, 0.009]];
+    h.roots.push(...all.map(([name, megabytes, cpu = 0.00002], i) => ({
+        pid: i === 0 ? 4 : h.newPid(h.facts.bootedAt), ppid: i === 0 ? 0 : 4, name, command: name.includes(".") ? `C:\\Windows\\System32\\${name}` : name, user: "SYSTEM", cpu: cpu * (0.7 + 0.7 * hash(h.seed, i, 41)), memory: megabytes * MB, started: h.facts.bootedAt + (i === 0 ? 0 : 3),
     })));
 }
 
 export function services(h: Host) {
     roots(h);
     for (const [name, description, starts, command, megabytes = 0, user = "SYSTEM"] of SERVICES) {
-        h.add({ name, description, starts, ...(command ? { program: { command, user, cpu: CPU[name] ?? 0.05, memory: megabytes * MB, threads: 4 + (name.length % 9) } } : { state: "inactive" as const }), ports: PORTS[name]?.map((port) => ({ port })) });
+        h.add({ name, description, starts, ...(command ? { program: { command, user, cpu: CPU[name] ?? 0.0002 + 0.02 * hashOf(name) ** 3, memory: megabytes * MB, threads: 4 + (name.length % 9) } } : { state: "inactive" as const }), ports: PORTS[name]?.map((port) => ({ port })) });
     }
     h.settings.set(SMB1, h.facts.smb1 ? "True" : "False");
     if (h.facts.autologon) for (const [name, value] of [["AutoAdminLogon", "1"], ["DefaultUserName", h.facts.autologon], [PASSWORD, "not-a-real-password"]] as const) h.settings.set(name, value);

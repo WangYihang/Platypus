@@ -47,3 +47,12 @@ it("is a shell without the commands of Linux on a Mac", async () => {
     expect(await run("sw_vers | head -n 1")).toContain("macOS");
     expect(await run("systemctl")).toBe("zsh: systemctl: command not found\n");
 });
+
+it("sorts processes by their time on the CPU, as every administrator does first", async () => {
+    const { run } = on("win-office");
+    const rows = (await run("Get-Process | Sort-Object CPU -Descending | Select-Object -First 5")).trim().split("\n").slice(-5).map((l) => l.trim().split(/\s+/));
+    const times = rows.map((r) => Number(r[1]));
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(rows.map((r) => r.at(-1)).slice(0, 2)).toEqual(["sqlservr", "server"]);
+    expect(await run("Get-Process winlogon | Where-Object CPU -gt 100")).not.toContain("winlogon");
+});
