@@ -39,7 +39,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
     <details class="menu" open>
       <summary>{t.menu}</summary>
       <nav aria-label={t.docs}>
-        <p class="versions">{versions.map((x) => <a href={inVersion(x)} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>
+        <p class="versions">{versions.map((x) => <a href={inLang(lang, inVersion(x))} hreflang={isTranslated(inVersion(x)) ? lang : "en"} aria-current={x.id === v.id ? "true" : undefined}>{x.label}</a>)}</p>
         {!en && sidebar.map((s) => ({ name: s.zh, pages: own.filter((d) => s.pages.includes(d.file)) })).filter(({ pages }) => pages.length).map(({ name, pages }) => (
           <>
             <h2>{name}</h2>
@@ -129,8 +129,8 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   .docs .toc .d3 a { padding-left: 22px; }
   .docs .toc h2 { margin-top: 0; }
   .docs .others { margin: 24px 0 0; padding-left: 10px; }
-  .versions { display: flex; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
-  .versions a { padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
+  .versions { display: flex; flex-wrap: wrap; border: 1px solid var(--color-border); border-radius: var(--radius-md); width: fit-content; }
+  .versions a { white-space: nowrap; padding: 4px 12px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs article { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-content: start; }
   .correction { display: grid; gap: 12px; border-left-color: var(--color-warning); background: var(--color-warning-soft); color: var(--color-text-primary); }
   .correction strong { display: block; margin-bottom: 4px; }
