@@ -51,7 +51,8 @@ type fsListEntry struct {
 	// sticky (0o1000). Always sent, so that a missing mode means unknown and
 	// not 0; agents before #566 left 0 out.
 	Mode uint32 `json:"mode"`
-	// IsLink marks a symbolic link; Mode and Size are then the link's
+	// IsLink marks a symbolic link, and a junction or a mounted folder of
+	// Windows; Mode and Size are then the link's
 	// own. Absent from agents before #566, which list a link like a
 	// file. LinkTarget is what readlink(2) returns, empty when that
 	// fails.
@@ -75,14 +76,20 @@ func newFSListEntry(info fs.FileInfo, readlink func() (string, error)) fsListEnt
 		Mode:    posixMode(info.Mode()),
 		IsLink:  info.Mode()&fs.ModeSymlink != 0,
 	}
-	if e.IsLink {
-		e.LinkTarget, _ = readlink()
+	if maybeLink(info.Mode()) {
+		target, err := readlink()
+		e.IsLink, e.LinkTarget = e.IsLink || err == nil, target
 	}
 	if uid, gid, ok := fileOwner(info); ok {
 		e.UID, e.GID = &uid, &gid
 	}
 	return e
 }
+
+// maybeLink reports whether m can be that of a link. Junctions and mounted
+// folders of Windows are irregular to Go, as are files kept in a cloud, which
+// cannot be read as a link.
+func maybeLink(m fs.FileMode) bool { return m&(fs.ModeSymlink|fs.ModeIrregular) != 0 }
 
 func (pctx *pluginCtx) hostFSRead(_ context.Context, p *extism.CurrentPlugin, stack []uint64) {
 	if !pctx.granted[pluginbundle.CapFSRead] {
@@ -564,6 +571,15 @@ func (pctx *pluginCtx) statFS(path string) (fs.FileInfo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
+	if st.Mode()&fs.ModeIrregular != 0 {
+		// EvalSymlinks follows no junctions, opening one does.
+		if f, err := openFileChecked(clean, pctx.fsReadAllowed); err == nil {
+			defer f.Close()
+			if followed, err := f.Stat(); err == nil {
+				return followed, nil
+			}
+		}
+	}
 	return st, nil
 }
 
@@ -633,7 +649,7 @@ func (pctx *pluginCtx) fsReadlink(path string) envelope {
 	if err != nil {
 		return failed("readlink: " + err.Error())
 	}
-	if st.Mode()&os.ModeSymlink == 0 {
+	if !maybeLink(st.Mode()) {
 		return failed("not_a_symlink")
 	}
 	target, err := readlinkChecked(link, pctx.fsReadAllowed)
