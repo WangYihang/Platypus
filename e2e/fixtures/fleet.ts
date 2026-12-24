@@ -1071,6 +1071,8 @@ export async function fakeFleet(page: Page, options: FleetOptions = {}) {
                         ...(host.online ? {} : { disconnected_at: host.last_seen_at }),
                     })),
                 });
+            case "/new_host_runs":
+                return reply(route, { runs: [] });
             case "/annotations":
                 return reply(route, {
                     note:
