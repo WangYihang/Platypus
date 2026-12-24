@@ -155,10 +155,12 @@ CHART="build/release/platypus-${VERSION#v}.tgz"
 helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION_TAG" -d "$(dirname "$CHART")"
 
 # The text of the GitHub Release: the page without its title, with links
-# that work outside docs/.
+# that work outside docs/, and each paragraph on one line: GitHub shows every
+# line break of a release's text.
 NOTES=build/release/notes.md
 sed -E -e 1d -e "s#\]\(\.\./#](https://github.com/$REPO/blob/$VERSION/#g" \
-  -e "s#\]\(([A-Za-z0-9/_-]+\.md)#](https://github.com/$REPO/blob/$VERSION/docs/\1#g" "$NOTES_SOURCE" >"$NOTES"
+  -e "s#\]\(([A-Za-z0-9/_-]+\.md)#](https://github.com/$REPO/blob/$VERSION/docs/\1#g" "$NOTES_SOURCE" |
+  perl -0777 -pe 's/(?<=\S)\n *(?=[^\s#-])/ /g' >"$NOTES"
 
 step "goreleaser $VERSION"
 args=(release --clean --release-notes "$NOTES")
