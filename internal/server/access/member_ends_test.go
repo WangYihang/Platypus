@@ -212,3 +212,21 @@ func TestInvitationWithAnEnd(t *testing.T) {
 		})
 	}
 }
+
+// The first and the last moment that a request can name are no way to an
+// access for ever, or to a list that cannot be answered.
+func TestEndsAtTheLimitsOfTime(t *testing.T) {
+	s := newEndScene(t)
+	s.session(t, "new", "viewer", "", "")
+	root := s.sessionOf(t, s.root.ID)
+	for _, end := range []string{"0001-01-01T00:00:00Z", "9999-12-31T23:59:59-01:00"} {
+		role := `"role":"viewer","ends_at":"` + end + `"`
+		if w := s.do("POST", s.members, s.boss, `{"user_id":"u-new",`+role+`}`); w.Code != http.StatusBadRequest {
+			t.Errorf("a member until %s: %d %s", end, w.Code, w.Body)
+		}
+		invitation := `{"recipient":"Ann","role":"viewer","projects":[{"project_id":"` + s.here.id + `",` + role + `}]}`
+		if w := s.do("POST", "/api/v1/account-links", root, invitation); w.Code != http.StatusBadRequest {
+			t.Errorf("an invitation until %s: %d %s", end, w.Code, w.Body)
+		}
+	}
+}

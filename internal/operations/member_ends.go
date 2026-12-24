@@ -26,6 +26,9 @@ func (s *Service) checkEnd(ctx context.Context, m storage.Membership) error {
 	if !m.EndsAt.After(s.now()) {
 		return Errorf(apierror.CodeInvalidArgument, "the end of the access has passed already")
 	}
+	if m.EndsAt.UTC().Year() > 9999 { // JSON has no such time, so no list with it could be answered
+		return Errorf(apierror.CodeInvalidArgument, "the end of the access is too far away")
+	}
 	if !s.db.FormatReady(ctx, storage.FormatMemberEnds) {
 		return Errorf(apierror.CodeConflict, "a server of an older version is still running: try again after the upgrade")
 	}
