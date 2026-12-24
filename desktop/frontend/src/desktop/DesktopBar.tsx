@@ -1,7 +1,8 @@
-import { ClipboardPaste, Maximize, Unplug } from "lucide-react";
+import { CircleDot, ClipboardPaste, Maximize, Unplug } from "lucide-react";
 import type { KeyboardEvent } from "react";
 
 import OptionSelect from "@/components/OptionSelect";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
@@ -30,6 +31,9 @@ export default function DesktopBar({ quality, onQuality, onType, onCtrlAltDel, o
     }
     return (
         <div className="flex flex-wrap items-center gap-2 bg-background">
+            <Badge tone="danger">
+                <CircleDot /> {t("desktop:bar.recorded")}
+            </Badge>
             <Button size="sm" variant="outline" onClick={onDisconnect}>
                 <Unplug /> {t("desktop:bar.disconnect")}
             </Button>

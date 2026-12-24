@@ -9,6 +9,8 @@ import type * as api from "./schema.gen";
 
 export type RecordingStatus = api.RecordingView["status"];
 
+export type RecordingKind = api.RecordingView["kind"];
+
 export type TerminalRecording = api.RecordingView;
 
 export interface ListRecordingsOpts {
@@ -18,6 +20,7 @@ export interface ListRecordingsOpts {
     userId?: string;
     agentId?: string;
     status?: RecordingStatus | "";
+    kind?: RecordingKind;
     q?: string;
     /** "started_at", "duration" or "size"; without it the newest are first. */
     sort?: string;
@@ -37,6 +40,7 @@ export async function listRecordings(
     if (opts.userId) p.set("user_id", opts.userId);
     if (opts.agentId) p.set("agent_id", opts.agentId);
     if (opts.status) p.set("status", opts.status);
+    if (opts.kind) p.set("kind", opts.kind);
     if (opts.q) p.set("q", opts.q);
     if (opts.sort) p.set("sort", opts.sort);
     if (opts.desc) p.set("desc", "true");
@@ -55,6 +59,19 @@ export async function getRecording(pid: string, id: string): Promise<TerminalRec
 export async function fetchRecordingCastBlob(pid: string, id: string, withInput = false): Promise<Blob> {
     const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/${withInput ? "cast_with_input" : "cast"}`);
     return r.blob();
+}
+
+/** A part of the pictures of a desktop, by a Range header, and the size of all. */
+export async function fetchDesktopPart(pid: string, id: string, range: string): Promise<{ bytes: Uint8Array; size: number }> {
+    const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/desktop`, { headers: { Range: `bytes=${range}` } });
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    return { bytes, size: Number(r.headers.get("Content-Range")?.split("/")[1] ?? bytes.length) };
+}
+
+/** The input of a desktop, or only its pointer without recordings:read-input. */
+export async function fetchDesktopInput(pid: string, id: string, withKeys: boolean): Promise<string> {
+    const r = await authFetch(`/api/v1/projects/${pid}/recordings/${id}/${withKeys ? "desktop_input" : "desktop_pointer"}`);
+    return r.text();
 }
 
 // A presigned object-store URL for downloading the cast with what was typed

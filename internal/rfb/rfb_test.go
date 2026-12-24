@@ -297,6 +297,9 @@ func FuzzFromDesktop(f *testing.F) {
 		if err == nil || !bytes.HasPrefix(in, got) {
 			t.Fatalf("%v, %d bytes of %d", err, len(got), len(in))
 		}
+		if _, err := recorded(t, &kept{}, Screen{64, 64}, in); err == nil {
+			t.Fatal("it has no end")
+		}
 	})
 }
 

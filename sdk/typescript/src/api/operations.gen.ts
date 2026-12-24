@@ -2079,7 +2079,7 @@ export class Operations {
     }
 
     /**
-     * List the recordings of terminals
+     * List the recordings of terminals and desktops
      * total counts all that match. recording_enabled and retention_days tell how
      * the server records now. Needs recordings:read.
      */
@@ -2305,6 +2305,36 @@ export class Operations {
      */
     openDesktop(pid: string, agentId: string, protocol: "vnc" | (string & {}), port: number): Promise<void> {
         return this.#http.none("GET", `/api/v1/projects/${encodeURIComponent(pid)}/agents/${encodeURIComponent(agentId)}/desktop/ws`, { query: { protocol: protocol, port: port } });
+    }
+
+    /**
+     * Download the recording of a desktop
+     * What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+     * Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+     * desktop_input. Needs recordings:read.
+     */
+    openDesktopRecording(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop`);
+    }
+
+    /**
+     * Get what was typed in the recording of a desktop
+     * As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+     * X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+     * [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+     * Each call is in the activity log. Needs recordings:read and recordings:read-input.
+     */
+    openDesktopRecordingInput(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_input`);
+    }
+
+    /**
+     * Get the pointer in the recording of a desktop
+     * A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+     * bits of the buttons that are down]. Needs recordings:read.
+     */
+    openDesktopRecordingPointer(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/desktop_pointer`);
     }
 
     /**
@@ -4322,6 +4352,8 @@ export interface ListRecordingsQuery {
     agent_id?: string;
     /** Only with this status */
     status?: string;
+    /** Only of terminals or of desktops */
+    kind?: "terminal" | "desktop" | (string & {});
     /** Text in the title, shell, host or agent */
     q?: string;
     /** Order by this column (default: newest first) */

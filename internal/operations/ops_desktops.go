@@ -97,6 +97,9 @@ func (s *Service) openDesktop(ctx context.Context, c *Call, req *DesktopRequest)
 		c.setOutcome(storage.OutcomeDenied, why)
 		return nil, Errorf(apierror.CodeConflict, "%s", why)
 	}
+	if ds.recs == nil || !ds.recs.Enabled() {
+		return nil, Errorf(apierror.CodeConflict, "every desktop is recorded, and recording is turned off on this server: a server admin can turn it on in Settings")
+	}
 	sess, err := connectingLink(ds.links, c.Host)
 	if err != nil {
 		return nil, err

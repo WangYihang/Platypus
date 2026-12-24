@@ -36,6 +36,7 @@ type ListRecordingsRequest struct {
 	UserID  string `json:"user_id,omitempty"`
 	AgentID string `json:"agent_id,omitempty"`
 	Status  string `json:"status,omitempty"`
+	Kind    string `json:"kind,omitempty" jsonschema:"terminal or desktop. Both without it."`
 	Q       string `json:"q,omitempty" jsonschema:"Free text matched against title, shell, host and agent."`
 	// Limit is the page size (default 24, at most 200); a value that
 	// is not a positive integer means the default.
@@ -69,6 +70,7 @@ type UpdateRecordingRequest struct {
 // alias and hostname and the user's name resolved.
 type RecordingView struct {
 	ID           string     `json:"id"`
+	Kind         string     `json:"kind" enums:"terminal,desktop"`
 	ProjectID    string     `json:"project_id"`
 	HostID       string     `json:"host_id"`
 	HostAlias    string     `json:"host_alias,omitempty"`
@@ -113,13 +115,17 @@ type RecordingCast struct {
 	Body     io.ReadCloser
 }
 
-// RecordingCastWithInput is the complete file of a finished recording. The
+// RecordingFile is a file of a finished recording as it is stored. The
 // caller closes Body.
-type RecordingCastWithInput struct {
+type RecordingFile struct {
 	Filename string
 	ModTime  time.Time
 	Body     *objstore.ReadSeeker
 }
+
+// DesktopRecordingInput is the input of a finished recording of a desktop. The
+// caller closes Body.
+type DesktopRecordingInput struct{ Body io.ReadCloser }
 
 // RecordingURL is a presigned URL of the complete file of a recording.
 type RecordingURL struct {
@@ -145,6 +151,16 @@ func (s *Service) registerRecordings() {
 		Name: "open_recording_cast_with_input", Action: authz.RecordingsRead,
 		Audit: recordingAudit("recording.input_read"),
 	}, s.openRecordingCastWithInput)
+	s.OpenDesktopRecording = define(s, Spec{
+		Name: "open_desktop_recording", Action: authz.RecordingsRead,
+	}, s.openDesktopRecording)
+	s.OpenDesktopRecordingPointer = define(s, Spec{
+		Name: "open_desktop_recording_pointer", Action: authz.RecordingsRead,
+	}, s.openDesktopRecordingPointer)
+	s.OpenDesktopRecordingInput = define(s, Spec{
+		Name: "open_desktop_recording_input", Action: authz.RecordingsRead,
+		Audit: recordingAudit("recording.input_read"),
+	}, s.openDesktopRecordingInput)
 	s.RecordingDownloadURL = define(s, Spec{
 		Name: "recording_download_url", Action: authz.RecordingsRead,
 		Audit: recordingAudit("recording.input_read"),
@@ -176,7 +192,7 @@ func recordingFilter(pid string, req *ListRecordingsRequest) storage.RecordingFi
 	}
 	return storage.RecordingFilter{
 		ProjectID: pid, HostID: req.HostID, UserID: req.UserID, AgentID: req.AgentID,
-		Status: req.Status, Q: req.Q,
+		Status: req.Status, Kind: req.Kind, Q: req.Q,
 		SortOpts: req.opts(), Limit: limit, Cursor: req.Cursor,
 	}
 }
@@ -215,8 +231,12 @@ func castError(err error) error {
 	return &Error{Kind: apierror.CodeInternal, Msg: "open recording", Err: err}
 }
 
-// readable refuses a recording still being written, and all without a store.
-func (s *Service) readable(rec *storage.TerminalRecording) error {
+// readable refuses a recording of another kind, one still being written, and
+// all without a store.
+func (s *Service) readable(rec *storage.TerminalRecording, kind string) error {
+	if rec.Kind != kind {
+		return Errorf(apierror.CodeNotFound, "this is the recording of a %s", rec.Kind)
+	}
 	if rec.Status == storage.RecordingStatusRecording {
 		return Errorf(apierror.CodeConflict, "recording still in progress")
 	}
@@ -228,7 +248,7 @@ func (s *Service) readable(rec *storage.TerminalRecording) error {
 
 func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingCast, error) {
 	rec := recordingOf(c)
-	if err := s.readable(rec); err != nil {
+	if err := s.readable(rec, storage.RecordingOfTerminal); err != nil {
 		return nil, err
 	}
 	body, err := s.recordings.Open(ctx, rec)
@@ -240,17 +260,17 @@ func (s *Service) openRecordingCast(ctx context.Context, c *Call, _ *RecordingRe
 
 // recordingWithInput is the call's recording for who may also read what was
 // typed: that takes RecordingsReadInput beside the operation's own permission.
-func (s *Service) recordingWithInput(ctx context.Context, c *Call) (*storage.TerminalRecording, error) {
+func (s *Service) recordingWithInput(ctx context.Context, c *Call, kind string) (*storage.TerminalRecording, error) {
 	rec := recordingOf(c)
 	c.setTarget("recording", rec.ID, "")
 	if err := s.authz.Authorize(ctx, &c.Caller.Principal, authz.RecordingsReadInput, c.Resource); err != nil {
 		return nil, refuse(fromAuthz(err))
 	}
-	return rec, s.readable(rec)
+	return rec, s.readable(rec, kind)
 }
 
-func (s *Service) openRecordingCastWithInput(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingCastWithInput, error) {
-	rec, err := s.recordingWithInput(ctx, c)
+func (s *Service) openRecordingCastWithInput(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingFile, error) {
+	rec, err := s.recordingWithInput(ctx, c, storage.RecordingOfTerminal)
 	if err != nil {
 		return nil, err
 	}
@@ -258,11 +278,11 @@ func (s *Service) openRecordingCastWithInput(ctx context.Context, c *Call, _ *Re
 	if err != nil {
 		return nil, castError(err)
 	}
-	return &RecordingCastWithInput{Filename: castFilename(rec), ModTime: info.ModTime, Body: body}, nil
+	return &RecordingFile{Filename: castFilename(rec), ModTime: info.ModTime, Body: body}, nil
 }
 
 func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingURL, error) {
-	rec, err := s.recordingWithInput(ctx, c)
+	rec, err := s.recordingWithInput(ctx, c, storage.RecordingOfTerminal)
 	if err != nil {
 		return nil, err
 	}
@@ -278,6 +298,41 @@ func (s *Service) recordingDownloadURL(ctx context.Context, c *Call, _ *Recordin
 		return nil, castError(err)
 	}
 	return &RecordingURL{URL: u, ExpiresAt: time.Now().Add(s.presignTTL).UTC()}, nil
+}
+
+func (s *Service) openDesktopRecording(ctx context.Context, c *Call, _ *RecordingRequest) (*RecordingFile, error) {
+	rec := recordingOf(c)
+	if err := s.readable(rec, storage.RecordingOfDesktop); err != nil {
+		return nil, err
+	}
+	body, info, err := s.recordings.OpenDesktop(ctx, rec)
+	if err != nil {
+		return nil, castError(err)
+	}
+	return &RecordingFile{Filename: "recording-" + rec.ID + ".desktop", ModTime: info.ModTime, Body: body}, nil
+}
+
+func (s *Service) openDesktopRecordingPointer(ctx context.Context, c *Call, _ *RecordingRequest) (*DesktopRecordingInput, error) {
+	rec := recordingOf(c)
+	if err := s.readable(rec, storage.RecordingOfDesktop); err != nil {
+		return nil, err
+	}
+	return desktopInput(s.recordings.OpenDesktopPointer(ctx, rec))
+}
+
+func (s *Service) openDesktopRecordingInput(ctx context.Context, c *Call, _ *RecordingRequest) (*DesktopRecordingInput, error) {
+	rec, err := s.recordingWithInput(ctx, c, storage.RecordingOfDesktop)
+	if err != nil {
+		return nil, err
+	}
+	return desktopInput(s.recordings.OpenDesktopInput(ctx, rec))
+}
+
+func desktopInput(body io.ReadCloser, err error) (*DesktopRecordingInput, error) {
+	if err != nil {
+		return nil, castError(err)
+	}
+	return &DesktopRecordingInput{Body: body}, nil
 }
 
 func (s *Service) updateRecording(ctx context.Context, c *Call, req *UpdateRecordingRequest) (*RecordingView, error) {
@@ -352,7 +407,7 @@ func (n *recordingNames) user(ctx context.Context, id string) string {
 
 func (n *recordingNames) view(ctx context.Context, r *storage.TerminalRecording) RecordingView {
 	v := RecordingView{
-		ID: r.ID, ProjectID: r.ProjectID, HostID: r.HostID, AgentID: r.AgentID, UserID: r.UserID,
+		ID: r.ID, Kind: r.Kind, ProjectID: r.ProjectID, HostID: r.HostID, AgentID: r.AgentID, UserID: r.UserID,
 		Cols: r.Cols, Rows: r.Rows, Shell: r.Shell, Title: r.Title,
 		SizeBytes: r.SizeBytes, DurationMs: r.DurationMs, FrameCount: r.FrameCount,
 		Status: r.Status, ErrorMessage: r.ErrorMessage, StartedAt: r.StartedAt, EndedAt: r.EndedAt,

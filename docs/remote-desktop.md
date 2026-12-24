@@ -11,6 +11,7 @@ have to be open to the network.
 - [Prepare a host](#prepare-a-host)
 - [Open a desktop](#open-a-desktop)
 - [What to know before](#what-to-know-before)
+- [The recording](#the-recording)
 - [When a desktop ends](#when-a-desktop-ends)
 - [If it does not open](#if-it-does-not-open)
 
@@ -79,7 +80,32 @@ For a whole day of work a VNC program of your own is better: open a tunnel with
   who reads the traffic on the host, or has taken over the server, can find it from
   the sign-in.
 - **The activity log** has who opened which desktop, how long it was open and why it
-  ended, not what was on it.
+  ended. What was on it is in [the recording](#the-recording).
+
+## The recording
+
+**Every desktop is recorded: the picture, and every key, click and pasted text,
+passwords too.** The page says so before you connect and while the desktop is open. The
+sign-in at the desktop is not recorded. A desktop that cannot be recorded does not open,
+and one whose recording fails ends. So with *Recording* turned off for the server,
+nobody can open a desktop.
+
+*Activity → Recordings* has the recordings beside those of terminals. **Preview** plays
+one: with the pointer, a ring at each click, and the keys at the lower edge. You can
+jump, play at up to 8 times the speed, skip pauses, and hide the keys.
+
+- `recordings:read` is enough for the picture, the pointer and the clicks. **The keys and
+  pasted texts take `recordings:read-input`**, which only Admin has at first; each look at
+  them is in the activity log as `recording.input_read`. What the screen showed is in the
+  picture for everybody, as it is with terminals.
+- Half a minute of work in a terminal took about 1 MB, a desktop where nothing
+  happens takes almost nothing. When there is more than 1 GB an hour, such as a film, the
+  recording keeps one picture every 5 seconds until it is calm again; the time line and
+  the input go on.
+- A recording ends at 2 GB, and the desktop with it: connect again to begin another.
+- If the server stops at once, up to the last 10 seconds can be missing.
+- They are kept and deleted as [those of terminals](object-storage.md#turning-recording-off-and-retention).
+  A recording plays only in Platypus.
 
 ## When a desktop ends
 
@@ -97,4 +123,6 @@ A user can have 10 desktops open at the same time.
 | No desktop answers on this port | Is the VNC server running, and on this port? On the host: `ss -ltn`. It must listen on `127.0.0.1` |
 | It cannot be shown | The program on this port is not a VNC server, or offers only sign-ins that Platypus does not have |
 | The desktop refused the sign-in | The password of the VNC server is wrong. After a few wrong ones many servers wait before they allow another try |
+| Every desktop is recorded, and recording is turned off | Turn on *Admin → Settings → Recordings* |
+| Every desktop is recorded, and this one cannot be | Is the disk of the server full? The log of the server has the reason |
 | The agent does not connect to ports | [Upgrade the agent](upgrading.md), or it was started with `--no-forwarding` |

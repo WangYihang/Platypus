@@ -8328,6 +8328,11 @@ definitions:
         type: string
       id:
         type: string
+      kind:
+        enum:
+        - terminal
+        - desktop
+        type: string
       project_id:
         type: string
       rows:
@@ -8361,6 +8366,7 @@ definitions:
     - frame_count
     - host_id
     - id
+    - kind
     - project_id
     - rows
     - size_bytes
@@ -31421,6 +31427,13 @@ paths:
         in: query
         name: status
         type: string
+      - description: Only of terminals or of desktops
+        enum:
+        - terminal
+        - desktop
+        in: query
+        name: kind
+        type: string
       - description: Text in the title, shell, host or agent
         in: query
         name: q
@@ -31466,7 +31479,7 @@ paths:
             $ref: '#/definitions/internal_api.errorJSON'
       security:
       - BearerAuth: []
-      summary: List the recordings of terminals
+      summary: List the recordings of terminals and desktops
       tags:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}:
@@ -31690,6 +31703,167 @@ paths:
       security:
       - BearerAuth: []
       summary: Download a recording with what was typed
+      tags:
+      - recordings
+  /api/v1/projects/{pid}/recordings/{id}/desktop:
+    get:
+      description: |-
+        What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+        Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+        desktop_input. Needs recordings:read.
+      operationId: open_desktop_recording
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/octet-stream
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: the range
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "416":
+          description: the range is not in the file
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Download the recording of a desktop
+      tags:
+      - recordings
+  /api/v1/projects/{pid}/recordings/{id}/desktop_input:
+    get:
+      description: |-
+        As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+        X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+        [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+        Each call is in the activity log. Needs recordings:read and recordings:read-input.
+      operationId: open_desktop_recording_input
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read or recordings:read-input
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get what was typed in the recording of a desktop
+      tags:
+      - recordings
+  /api/v1/projects/{pid}/recordings/{id}/desktop_pointer:
+    get:
+      description: |-
+        A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+        bits of the buttons that are down]. Needs recordings:read.
+      operationId: open_desktop_recording_pointer
+      parameters:
+      - description: Project ID
+        in: path
+        name: pid
+        required: true
+        type: string
+      - description: Recording ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/x-ndjson
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: missing recordings:read
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "404":
+          description: no such project or recording, or it is not of a desktop
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "409":
+          description: still being recorded
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "410":
+          description: the file is gone
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+        "503":
+          description: the server does not record
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the pointer in the recording of a desktop
       tags:
       - recordings
   /api/v1/projects/{pid}/recordings/{id}/download_url:

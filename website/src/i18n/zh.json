@@ -148,7 +148,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/backup.md": {
-    "hash": "01a7db2f946e44ee",
+    "hash": "14ca8f9062404d91",
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
@@ -172,7 +172,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/hardening.md": {
-    "hash": "7e612e488280b66a",
+    "hash": "be4505ef323c9d1a",
     "date": "2026-12-24"
   },
   "docs/zh/host-inventory.md": {
@@ -232,7 +232,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
-    "hash": "3260e87b36722b37",
+    "hash": "e964f96700312d36",
     "date": "2026-12-24"
   },
   "docs/zh/observability.md": {
@@ -244,7 +244,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "262ec4b15cedac21",
+    "hash": "d6a87c764ec5e7b0",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -268,7 +268,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/remote-desktop.md": {
-    "hash": "1d6e20239c870b54",
+    "hash": "ff33d216308b8e1a",
     "date": "2026-12-24"
   },
   "docs/zh/scripts.md": {

@@ -12,6 +12,7 @@ const ENDS: Record<string, TextKey> = {
     desktop_closed: "desktop:end.desktop_closed",
     desktop_unreachable: "desktop:end.desktop_unreachable",
     desktop_failed: "desktop:end.desktop_failed",
+    desktop_unrecorded: "desktop:end.desktop_unrecorded",
     desktop_refused: "desktop:end.desktop_refused",
 };
 

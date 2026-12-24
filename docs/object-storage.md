@@ -59,7 +59,7 @@ The names are the same in the bucket and in the data directory:
 
 | Prefix | What |
 |---|---|
-| `recordings/` | Terminal recordings (asciicast v2), with [what was typed](terminal.md#what-was-typed). Give access to the bucket to few. |
+| `recordings/` | Recordings of terminals (asciicast v2) and [desktops](remote-desktop.md#the-recording), with [what was typed](terminal.md#what-was-typed). Give access to the bucket to few. |
 | `releases/` | Agent releases that you host yourself. You put them there. |
 | `release-cache/` | Agent programs that the server downloaded. |
 | `plugin-artifacts/` | Plugins from the marketplace. |
@@ -83,11 +83,11 @@ then a download answers `410 Gone`.
 
 ### Turning recording off and retention
 
-*Admin → Settings → Terminal recordings*. Changes work at once:
+*Admin → Settings → Recordings*. Changes work at once:
 
 | Setting | Default | Effect |
 |---|---|---|
-| `recordings.enabled` | on | When off, new terminals are not recorded. One that is being recorded goes on until it closes, and old recordings stay. |
+| `recordings.enabled` | on | When off, new terminals are not recorded, and no desktop can be opened. One that is being recorded goes on until it closes, and old recordings stay. |
 | `recordings.retention_days` | 0 (for ever) | Deletes recordings that started more than this many days ago. |
 
 **By default nothing is deleted**, so set a limit, such as 90 days, if space matters.

@@ -21716,7 +21716,7 @@
                 "tags": [
                     "recordings"
                 ],
-                "summary": "List the recordings of terminals",
+                "summary": "List the recordings of terminals and desktops",
                 "operationId": "list_recordings",
                 "parameters": [
                     {
@@ -21748,6 +21748,16 @@
                         "type": "string",
                         "description": "Only with this status",
                         "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "enum": [
+                            "terminal",
+                            "desktop"
+                        ],
+                        "type": "string",
+                        "description": "Only of terminals or of desktops",
+                        "name": "kind",
                         "in": "query"
                     },
                     {
@@ -22132,6 +22142,237 @@
                     },
                     "416": {
                         "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "What the desktop showed, as messages of VNC in packed blocks with an index at the end.\nTakes a Range header. What was typed is not in it, beyond what the screen shows: see\ndesktop_input. Needs recordings:read.",
+                "produces": [
+                    "application/octet-stream",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Download the recording of a desktop",
+                "operationId": "open_desktop_recording",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "the range",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "416": {
+                        "description": "the range is not in the file",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop_input": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "As desktop_pointer, and also: [ms, who, \"down\", key, text], where key is the number of an\nX11 keysym and the text is left out if the key writes none; [ms, who, \"up\", key]; and\n[ms, who, \"paste\", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.\nEach call is in the activity log. Needs recordings:read and recordings:read-input.",
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get what was typed in the recording of a desktop",
+                "operationId": "open_desktop_recording_input",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read or recordings:read-input",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/desktop_pointer": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "A line of JSON for each event: [ms, who, \"move\", x, y] or [ms, who, \"buttons\", x, y,\nbits of the buttons that are down]. Needs recordings:read.",
+                "produces": [
+                    "application/x-ndjson",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Get the pointer in the recording of a desktop",
+                "operationId": "open_desktop_recording_pointer",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording, or it is not of a desktop",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -36475,6 +36716,7 @@
                 "frame_count",
                 "host_id",
                 "id",
+                "kind",
                 "project_id",
                 "rows",
                 "size_bytes",
@@ -36511,6 +36753,13 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "kind": {
+                    "type": "string",
+                    "enum": [
+                        "terminal",
+                        "desktop"
+                    ]
                 },
                 "project_id": {
                     "type": "string"

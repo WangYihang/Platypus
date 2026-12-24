@@ -5803,6 +5803,7 @@ export interface RecordingView {
     host_hostname?: string;
     host_id: string;
     id: string;
+    kind: "terminal" | "desktop" | (string & {});
     project_id: string;
     rows: number;
     shell?: string;

@@ -1,5 +1,6 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { CircleDot } from "lucide-react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -104,6 +105,9 @@ function Screen({ projectID, agentID, policy }: ScreenProps) {
             {state.at === "idle" && (
                 <>
                     <p className="max-w-180 text-sm text-text-secondary">{t("desktop:open.what")}</p>
+                    <Alert tone="warning" icon={<CircleDot className="text-danger" />}>
+                        {t("desktop:open.recorded")}
+                    </Alert>
                     {state.message && <Alert tone="warning">{state.message}</Alert>}
                     <div className="flex flex-wrap items-center gap-2">
                         {policy.ports.length > 1 && (

@@ -3011,6 +3011,9 @@ type ListRecordingsQuery struct {
 	AgentID string `url:"agent_id"`
 	// Only with this status
 	Status string `url:"status"`
+	// Only of terminals or of desktops
+	// One of: terminal, desktop
+	Kind string `url:"kind"`
 	// Text in the title, shell, host or agent
 	Q string `url:"q"`
 	// Order by this column (default: newest first)
@@ -3024,7 +3027,7 @@ type ListRecordingsQuery struct {
 	Cursor string `url:"cursor"`
 }
 
-// ListRecordings: List the recordings of terminals
+// ListRecordings: List the recordings of terminals and desktops
 // total counts all that match. recording_enabled and retention_days tell how
 // the server records now. Needs recordings:read.
 func (c *Client) ListRecordings(ctx context.Context, pid string, q *ListRecordingsQuery) (*RecordingPage, error) {
@@ -3396,6 +3399,30 @@ func (c *Client) NewSecondFactor(ctx context.Context) (*NewSecondFactor, error) 
 // port: The port on the host
 func (c *Client) OpenDesktop(ctx context.Context, pid string, agentID string, protocol string, port int64) error {
 	return c.none(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/agents/" + url.PathEscape(agentID) + "/desktop/ws", query: query(nil, "protocol", protocol, "port", port)})
+}
+
+// OpenDesktopRecording: Download the recording of a desktop
+// What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+// Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+// desktop_input. Needs recordings:read.
+func (c *Client) OpenDesktopRecording(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop"})
+}
+
+// OpenDesktopRecordingInput: Get what was typed in the recording of a desktop
+// As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+// X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+// [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+// Each call is in the activity log. Needs recordings:read and recordings:read-input.
+func (c *Client) OpenDesktopRecordingInput(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop_input"})
+}
+
+// OpenDesktopRecordingPointer: Get the pointer in the recording of a desktop
+// A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+// bits of the buttons that are down]. Needs recordings:read.
+func (c *Client) OpenDesktopRecordingPointer(ctx context.Context, pid string, id string) (*http.Response, error) {
+	return c.send(ctx, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/recordings/" + url.PathEscape(id) + "/desktop_pointer"})
 }
 
 // OpenRecordingCast: Download a recording

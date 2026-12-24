@@ -10,6 +10,10 @@ declare module "@novnc/novnc" {
         constructor(target: HTMLElement, channel: WebSocket);
         resizeSession: boolean;
         scaleViewport: boolean;
+        viewOnly: boolean;
+        // Not public: what is still to be read, and to be painted.
+        _sock: { _rQi: number; _rQlen: number };
+        _display: { pending(): boolean };
         qualityLevel: number;
         compressionLevel: number;
         focus(): void;

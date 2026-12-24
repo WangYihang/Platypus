@@ -1,7 +1,7 @@
 # Remote desktop in the browser (#645)
 
 **Status: decided, being built for v2.2.0:** VNC and RDP, recorded with
-all input, and a player. VNC is there without its recording: see
+all input, and a player. VNC is there, with its recording: see
 [remote desktop](../remote-desktop.md). The trial asked: can the desktop that a host already has
 (RDP on Windows, VNC on Linux and macOS) be opened in the web UI, with open
 source clients and through the agent's connection? Its prototype is in the

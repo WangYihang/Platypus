@@ -225,6 +225,49 @@ func TestDesktopRefused(t *testing.T) {
 	}
 }
 
+// What is done at a desktop is in its recording, which the routes of terminals
+// do not give out. Without a recording there is no desktop.
+func TestDesktopIsRecorded(t *testing.T) {
+	s := newDesktopScene(t)
+	ws, closed := s.show(t)
+	must(t, ws.Write(t.Context(), websocket.MessageBinary, []byte("\x04\x01\x00\x00\x00\x00\x00x"+"\x05\x01\x00\x05\x00\x06")))
+	go func() { _ = ws.Close(websocket.StatusNormalClosure, "") }()
+	within(t, "the desktop", closed)
+	s.logged(t)
+
+	list := func() string {
+		return s.do(http.MethodGet, s.project+"/recordings?kind=desktop", s.root, "").Body.String()
+	}
+	for i := 0; strings.Contains(list(), `"status":"recording"`) && i < 100; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	rows, _, err := s.db.TerminalRecordings().List(t.Context(), storage.RecordingFilter{ProjectID: s.here.id, Kind: storage.RecordingOfDesktop})
+	must(t, err)
+	if len(rows) != 1 || rows[0].Status != storage.RecordingStatusCompleted || rows[0].Cols != 64 || rows[0].UserID != "u-member" {
+		t.Fatalf("%+v\n%s", rows, list())
+	}
+	for path, want := range map[string]struct {
+		code int
+		body string
+	}{
+		"desktop":         {http.StatusOK, `"protocol":"rfb","width":64`},
+		"desktop_input":   {http.StatusOK, `"down",120,"x"]`},
+		"desktop_pointer": {http.StatusOK, `"buttons",5,6,1]`},
+		"cast":            {http.StatusNotFound, "this is the recording of a desktop"},
+		"cast_with_input": {http.StatusNotFound, "this is the recording of a desktop"},
+		"download_url":    {http.StatusNotFound, "this is the recording of a desktop"},
+	} {
+		if w := s.do(http.MethodGet, s.project+"/recordings/"+rows[0].ID+"/"+path, s.root, ""); w.Code != want.code || !strings.Contains(w.Body.String(), want.body) {
+			t.Errorf("%s: %d %q", path, w.Code, w.Body)
+		}
+	}
+
+	s.set(t, http.MethodPut, "/api/v1/admin/settings/recordings.enabled", `{"value":false}`)
+	if _, code, body := s.dial(t, s.member, s.port); code != http.StatusConflict || !strings.Contains(body, "recorded") {
+		t.Errorf("a desktop without a recording: %d %s", code, body)
+	}
+}
+
 // logged waits for the row of the end, which is written after it, and is all
 // that the activity log has of desktops, the newest first. A test that does not
 // wait would write into the log of the next.

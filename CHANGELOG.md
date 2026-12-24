@@ -15,6 +15,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permission `desktops:open` belongs to administrators only. The clipboard has a
   switch of its own, off. The activity log has who opened which desktop and for how
   long. See [remote desktop](docs/remote-desktop.md). Migration 000129.
+- (server, ui) **Every desktop is recorded** (#645), with all keys, clicks and pasted
+  texts, and the page says so before it opens. *Activity → Recordings* plays it, with the
+  pointer, a ring at each click and the keys at the lower edge. What was typed takes
+  `recordings:read-input`. A desktop that cannot be recorded does not open, so none does
+  while recording is turned off. New API paths under a recording: `desktop`,
+  `desktop_pointer` and `desktop_input`; recordings have a `kind`. Migration 000130.
 
 ### Added (v2.1.0)
 

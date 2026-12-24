@@ -46,15 +46,35 @@ async function turnOn(page: Page) {
 
 /** The color in the middle of the picture. */
 const color = (page: Page) =>
-    page.getByRole("application").locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
+    page.locator("canvas").evaluate((canvas: HTMLCanvasElement) =>
         [...canvas.getContext("2d")!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.slice(0, 3)],
     );
+
+// The recording shows the picture, the pointer with its click, and the keys.
+async function playsBack(page: Page) {
+    await page.goto("/projects/default/activity/recordings?kind=desktop");
+    await page.getByRole("button", { name: "Preview", exact: true }).first().click();
+    const position = page.getByRole("slider", { name: "Position" });
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    await position.press("End");
+    const keys = page.getByTestId("key-strip");
+    await expect(keys).toContainText("hi");
+    await expect(page.getByTestId("pointer-mark")).toBeVisible();
+    await page.getByRole("checkbox", { name: "Show keys" }).click();
+    await expect(keys).toBeHidden();
+    await position.press("Home");
+    await page.getByRole("checkbox", { name: "Skip pauses" }).click();
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(page.getByTestId("click-ring")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible(); // it has ended
+}
 
 test("a desktop is shown, takes keys, and ends when it is turned off", async ({ page }) => {
     await loginAsAdmin(page);
     await turnOn(page);
 
     await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    await expect(page.getByText("This is recorded")).toContainText("passwords too");
     await page.getByRole("button", { name: "Connect", exact: true }).click();
     await page.getByLabel("Password").fill("anything");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
@@ -67,6 +87,18 @@ test("a desktop is shown, takes keys, and ends when it is turned off", async ({ 
     await page.getByRole("textbox", { name: "Type text" }).press("Enter");
     await expect.poll(() => vnc.keys).toEqual([0x68, 0x69, 0x01004f60]);
 
+    await desktop.click({ position: { x: 5, y: 5 } }); // beside the picture, which is not wide
+    const box = (await desktop.locator("canvas").boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.getByRole("button", { name: "Disconnect" }).click();
+    await expect(desktop).toBeHidden();
+    await playsBack(page);
+
+    await page.goto(`/projects/default/hosts/${BASELINE_HOST_ID}/desktop`);
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await page.getByLabel("Password").fill("anything");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(desktop).toBeVisible();
     await serverSwitch(false);
     await expect(page.getByText("The desktop ended: remote desktop was turned off")).toBeVisible();
     await expect(desktop).toBeHidden();

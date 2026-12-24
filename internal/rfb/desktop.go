@@ -33,6 +33,7 @@ type desktopReader struct {
 	from   *bufio.Reader
 	to     *bufio.Writer
 	hidden bool
+	tape   *tape // nil without a recorder
 }
 
 // Read passes on what it gives before it waits for more.
@@ -43,6 +44,9 @@ func (d *desktopReader) Read(p []byte) (int, error) {
 		}
 	}
 	n, err := d.from.Read(p)
+	if terr := d.tape.read(p[:n]); terr != nil {
+		return n, terr
+	}
 	if n > 0 && !d.hidden {
 		if _, werr := d.to.Write(p[:n]); werr != nil {
 			return n, werr
@@ -84,6 +88,9 @@ func unexpected(err error) error {
 // fromDesktop passes the desktop's messages on until it ends.
 func (s *Session) fromDesktop(from io.Reader) error {
 	d := &desktopReader{from: bufio.NewReaderSize(from, 64<<10), to: bufio.NewWriterSize(s.browser, 64<<10)}
+	if s.recorder != nil {
+		d.tape = &tape{}
+	}
 	for {
 		if d.from.Buffered() == 0 {
 			if err := d.to.Flush(); err != nil {
@@ -95,6 +102,7 @@ func (s *Session) fromDesktop(from io.Reader) error {
 			return err
 		}
 		d.hidden = kind[0] == fromCutText && !s.clipboard.Load()
+		d.tape.start(kind[0])
 		if _, err := d.u8(); err != nil {
 			return err
 		}
@@ -104,7 +112,15 @@ func (s *Session) fromDesktop(from io.Reader) error {
 	}
 }
 
+// desktopMessage passes a message on, and records it.
 func (s *Session) desktopMessage(d *desktopReader, kind byte) error {
+	if err := s.passMessage(d, kind); err != nil {
+		return err
+	}
+	return s.record(d.tape)
+}
+
+func (s *Session) passMessage(d *desktopReader, kind byte) error {
 	switch kind {
 	case fromUpdate:
 		return s.update(d)
@@ -153,11 +169,13 @@ func (s *Session) update(d *desktopReader) error {
 		}
 		r := parseRect(head)
 		if r.enc == encLastRect {
+			d.tape.last()
 			return nil
 		}
 		if err := s.rect(d, r); err != nil {
 			return err
 		}
+		d.tape.painted(r)
 	}
 	return nil
 }
@@ -183,14 +201,7 @@ func (s *Session) rect(d *desktopReader, r rect) error {
 		}
 		return d.pass(3 + 16*n)
 	case encDesktopName:
-		n, err := d.u32()
-		if err == nil && n > maxName {
-			err = broken("the desktop sent a name that is too long")
-		}
-		if err != nil {
-			return err
-		}
-		return d.pass(int(n))
+		return name(d)
 	case encQEMULed:
 		return d.pass(1)
 	case encQEMUKey:
@@ -201,6 +212,17 @@ func (s *Session) rect(d *desktopReader, r rect) error {
 		return nil
 	}
 	return broken("the desktop sent a picture in a form that nobody asked for, %d", r.enc)
+}
+
+func name(d *desktopReader) error {
+	n, err := d.u32()
+	if err == nil && n > maxName {
+		err = broken("the desktop sent a name that is too long")
+	}
+	if err != nil {
+		return err
+	}
+	return d.pass(int(n))
 }
 
 func (s *Session) resize(r rect) error {
@@ -222,6 +244,7 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 	case encCopyRect:
 		return d.pass(4)
 	case encZRLE:
+		from := d.tape.mark()
 		n, err := d.u32()
 		if err == nil && int64(n) > maxPacked(r) {
 			err = broken("the desktop sent a picture that is too large")
@@ -229,7 +252,10 @@ func (s *Session) picture(d *desktopReader, r rect) error {
 		if err != nil {
 			return err
 		}
-		return d.pass(int(n))
+		if err := d.pass(int(n)); err != nil {
+			return err
+		}
+		return d.tape.repackZRLE(from, r)
 	}
 	return tight(d, r)
 }
@@ -258,10 +284,12 @@ func cursor(d *desktopReader, r rect) error {
 
 // tight reads one rectangle of the encoding Tight.
 func tight(d *desktopReader, r rect) error {
+	from := d.tape.mark()
 	control, err := d.u8()
 	if err != nil {
 		return err
 	}
+	d.tape.resetTight(control)
 	kind := control >> 4
 	switch {
 	case kind == tightFill:
@@ -279,12 +307,18 @@ func tight(d *desktopReader, r rect) error {
 	if err != nil {
 		return err
 	}
-	if size >= tightWhole {
-		if size, err = d.compact(); err != nil {
-			return err
-		}
+	if size < tightWhole {
+		return d.pass(size)
 	}
-	return d.pass(size)
+	length := d.tape.mark()
+	n, err := d.compact()
+	if err != nil {
+		return err
+	}
+	if err := d.pass(n); err != nil {
+		return err
+	}
+	return d.tape.repackTight(from, length, n, size)
 }
 
 // tightSize reads the filter and its palette, and returns how large the rest is unpacked.

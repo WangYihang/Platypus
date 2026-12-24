@@ -14,14 +14,26 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/WangYihang/Platypus/internal/desktoprec"
 	"github.com/WangYihang/Platypus/internal/llm"
 	"github.com/WangYihang/Platypus/internal/log"
 	"github.com/WangYihang/Platypus/internal/objstore"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
-// castContentType is the media type stored with every cast object.
-const castContentType = "application/x-asciicast"
+// The endings of the files of a recording: one of a terminal, or two of a desktop.
+const (
+	castFile     = ".cast"
+	picturesFile = ".desktop"
+	inputFile    = ".input"
+)
+
+// contentTypes are the media types stored with every object, by its ending.
+var contentTypes = map[string]string{
+	castFile:     "application/x-asciicast",
+	picturesFile: "application/octet-stream",
+	inputFile:    "application/x-ndjson",
+}
 
 // uploadTimeout bounds one upload of a finished cast to the store.
 const uploadTimeout = 5 * time.Minute
@@ -153,24 +165,24 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 	if !m.Enabled() {
 		return &Session{disabled: true}, nil
 	}
+	in.Cols, in.Rows = safeDim(in.Cols, 80), safeDim(in.Rows, 24)
 
 	id, err := newID()
 	if err != nil {
 		return nil, err
 	}
-	relPath := id + ".cast"
+	relPath := id + castFile
 	absPath := filepath.Join(m.spool, relPath)
 
-	startedAt := in.StartedAt
-	if startedAt.IsZero() {
-		startedAt = time.Now().UTC()
+	if in.StartedAt.IsZero() {
+		in.StartedAt = time.Now().UTC()
 	}
 
 	w, err := NewWriter(absPath, Header{
 		Version:   2,
-		Width:     int(safeDim(in.Cols, 80)),
-		Height:    int(safeDim(in.Rows, 24)),
-		Timestamp: startedAt.Unix(),
+		Width:     int(in.Cols),
+		Height:    int(in.Rows),
+		Timestamp: in.StartedAt.Unix(),
 		Title:     in.Title,
 		Command:   in.Shell,
 	})
@@ -178,21 +190,7 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 		return nil, err
 	}
 
-	rec := &storage.TerminalRecording{
-		ID:        id,
-		ProjectID: in.ProjectID,
-		HostID:    in.HostID,
-		AgentID:   in.AgentID,
-		UserID:    in.UserID,
-		Cols:      int(safeDim(in.Cols, 80)),
-		Rows:      int(safeDim(in.Rows, 24)),
-		Shell:     in.Shell,
-		Title:     in.Title,
-		FilePath:  relPath,
-		Status:    storage.RecordingStatusRecording,
-		StartedAt: startedAt,
-	}
-	if err := m.db.TerminalRecordings().Create(ctx, rec); err != nil {
+	if err := m.createRow(ctx, id, storage.RecordingOfTerminal, relPath, in); err != nil {
 		_ = w.Close()
 		_ = os.Remove(absPath)
 		return nil, err
@@ -204,6 +202,24 @@ func (m *Manager) Begin(ctx context.Context, in BeginInput) (*Session, error) {
 		id:      id,
 		absPath: absPath,
 	}, nil
+}
+
+func (m *Manager) createRow(ctx context.Context, id, kind, file string, in BeginInput) error {
+	return m.db.TerminalRecordings().Create(ctx, &storage.TerminalRecording{
+		ID:        id,
+		Kind:      kind,
+		ProjectID: in.ProjectID,
+		HostID:    in.HostID,
+		AgentID:   in.AgentID,
+		UserID:    in.UserID,
+		Cols:      int(in.Cols),
+		Rows:      int(in.Rows),
+		Shell:     in.Shell,
+		Title:     in.Title,
+		FilePath:  file,
+		Status:    storage.RecordingStatusRecording,
+		StartedAt: in.StartedAt,
+	})
 }
 
 // Session is the recording of one shell. Its methods may be called from
@@ -314,12 +330,12 @@ func (s *Session) Finish(ctx context.Context, errMsg string) {
 	}
 }
 
-// upload moves a finished spool file into the store and removes it. The cast
+// upload moves a finished spool file into the store and removes it. The file
 // of a recording that was deleted meanwhile goes to neither.
 func (m *Manager) upload(id, spoolPath string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), uploadTimeout)
 	defer cancel()
-	f, err := os.Open(spoolPath) //nolint:gosec // G304: <spool>/<random id>.cast
+	f, err := os.Open(spoolPath) //nolint:gosec // G304: <spool>/<random id> and one of our endings
 	if err != nil {
 		return err
 	}
@@ -328,13 +344,15 @@ func (m *Manager) upload(id, spoolPath string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := m.objects.Put(ctx, m.prefix+id+".cast", f, st.Size(), objstore.PutOptions{ContentType: castContentType}); err != nil {
+	ending := filepath.Ext(spoolPath)
+	key := m.prefix + id + ending
+	if _, err := m.objects.Put(ctx, key, f, st.Size(), objstore.PutOptions{ContentType: contentTypes[ending]}); err != nil {
 		log.L.Warn("recording_upload_failed", "id", id, "error", err.Error())
 		return err
 	}
-	// Without a row its project was deleted while the terminal was open.
+	// Without a row its project was deleted while the session was open.
 	if _, err := m.db.TerminalRecordings().Get(ctx, id); errors.Is(err, storage.ErrNotFound) {
-		if err := m.objects.Delete(ctx, m.prefix+id+".cast"); err != nil {
+		if err := m.objects.Delete(ctx, key); err != nil {
 			return err
 		}
 	}
@@ -381,11 +399,18 @@ func (m *Manager) RecoverSpool() (int, error) {
 	n := 0
 	var errs []error
 	for _, e := range entries {
-		id, ok := strings.CutSuffix(e.Name(), ".cast")
-		if !ok || !e.Type().IsRegular() || objstore.CheckKey(e.Name()) != nil {
+		ending := filepath.Ext(e.Name())
+		if contentTypes[ending] == "" || !e.Type().IsRegular() || objstore.CheckKey(e.Name()) != nil {
 			continue
 		}
-		if err := m.upload(id, filepath.Join(m.spool, e.Name())); err != nil {
+		file := filepath.Join(m.spool, e.Name())
+		if ending == picturesFile {
+			if err := desktoprec.Repair(file); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+		}
+		if err := m.upload(strings.TrimSuffix(e.Name(), ending), file); err != nil {
 			errs = append(errs, err)
 			continue
 		}
@@ -418,8 +443,8 @@ func (m *Manager) Key(rec *storage.TerminalRecording) (string, error) {
 	return key, nil
 }
 
-// DeleteFile removes a recording's cast from the store. A missing
-// cast is not an error — the row may be stamped without ever having
+// DeleteFile removes the files of a recording from the store. A missing
+// one is not an error — the row may be stamped without ever having
 // been uploaded (Begin failure path).
 func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording) error {
 	key, err := m.Key(rec)
@@ -429,10 +454,15 @@ func (m *Manager) DeleteFile(ctx context.Context, rec *storage.TerminalRecording
 	if err != nil {
 		return err
 	}
+	if pictures, ok := strings.CutSuffix(key, picturesFile); ok {
+		if err := m.objects.Delete(ctx, pictures+inputFile); err != nil {
+			return err
+		}
+	}
 	return m.objects.Delete(ctx, key)
 }
 
-// DeleteFiles removes the casts of recordings whose rows are gone, a few at a
+// DeleteFiles removes the files of recordings whose rows are gone, a few at a
 // time, and returns how many it could not remove; the log names them. After
 // many failures it does not try the rest.
 func (m *Manager) DeleteFiles(ctx context.Context, recs []*storage.TerminalRecording) int {

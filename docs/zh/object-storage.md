@@ -51,7 +51,7 @@ objectStorage:
 
 | 前缀 | 内容 |
 |---|---|
-| `recordings/` | 终端录像（asciicast v2），包含[输入的内容](terminal.md#输入的内容)。只让少数人能访问存储桶。 |
+| `recordings/` | 终端（asciicast v2）和[远程桌面](remote-desktop.md#录像)的录像，包含[输入的内容](terminal.md#输入的内容)。只让少数人能访问存储桶。 |
 | `releases/` | 你自己发布的 agent 版本，由你放进去。 |
 | `release-cache/` | 服务端下载的 agent 程序。 |
 | `plugin-artifacts/` | 来自插件市场的插件。 |
@@ -70,7 +70,7 @@ objectStorage:
 
 ### 关闭录像和保留时间
 
-在 *管理 → 服务端设置 → 终端录像* 里设置，修改后立刻生效：
+在 *管理 → 服务端设置 → 录像* 里设置，修改后立刻生效：
 
 | 设置 | 默认值 | 作用 |
 |---|---|---|

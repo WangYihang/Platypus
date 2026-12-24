@@ -37,7 +37,8 @@
         "noPorts": "This project does not allow any desktop yet. A project admin can add one in the project's settings.",
         "agent": "The agent of this host does not connect to ports: it is too old, or it was started with --no-forwarding. An admin can upgrade it; whoever runs the host decides about --no-forwarding.",
         "settings": "Project settings",
-        "connecting": "Connecting…"
+        "connecting": "Connecting…",
+        "recorded": "This is recorded: the screen, and everything you type, paste and click, passwords too."
     },
     "signIn": {
         "title": "Sign in at the desktop",
@@ -58,7 +59,8 @@
         "sharp": "Sharp",
         "balanced": "Balanced",
         "slow": "For slow lines",
-        "screen": "Desktop of {{host}}"
+        "screen": "Desktop of {{host}}",
+        "recorded": "Recorded, with all that you type"
     },
     "end": {
         "access_ended": "The desktop ended: you signed out, or may no longer open it.",
@@ -71,6 +73,7 @@
         "desktop_unreachable": "No desktop answers at this port of the host: {{text}}",
         "desktop_failed": "The desktop cannot be shown: {{text}}",
         "desktop_refused": "The desktop did not let you in: {{text}}",
-        "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open."
+        "cut": "The connection to the server was lost, or it did not open the desktop. A user may have 10 desktops open.",
+        "desktop_unrecorded": "Every desktop is recorded, and this one cannot be: {{text}}"
     }
 }

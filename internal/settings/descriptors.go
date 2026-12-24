@@ -246,15 +246,15 @@ var allDescriptors = []descriptorMeta{
 		Key:         KeyRecordingsEnabled,
 		Type:        typeBool,
 		Section:     "recordings",
-		Label:       "Record terminal sessions",
-		Description: "When off, new terminal sessions are not recorded (no cast file, no Recordings entry). Sessions already being recorded finish recording; existing recordings stay viewable.",
+		Label:       "Record terminals and desktops",
+		Description: "When off, new terminal sessions are not recorded (no file, no Recordings entry), and no desktop can be opened, as every desktop is recorded. Sessions already being recorded finish recording; existing recordings stay viewable.",
 	},
 	{
 		Key:         KeyRecordingsRetentionDays,
 		Type:        typeInt,
 		Section:     "recordings",
 		Label:       "Retention (days)",
-		Description: "Delete finished recordings (the cast in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
+		Description: "Delete finished recordings (the files in the object store and the entry) that started more than this many days ago. Checked hourly; recordings still in progress are never deleted. 0 (the default) = keep forever; 90 is a reasonable bound.",
 	},
 	{
 		Key:         KeyReportRetentionDays,

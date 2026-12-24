@@ -204,6 +204,8 @@ export const qk = {
     // --- Project-scoped lists -------------------------------------
     activities: (projectId: string, query: object) =>
         ["activities", projectId, query] as const,
+    desktopRecording: (projectId: string, id: string, withKeys: boolean) =>
+        ["desktop-recording", projectId, id, withKeys] as const,
     recordings: (projectId: string, query?: object) =>
         ["recordings", projectId, ...(query ? [query] : [])] as const,
     inventorySearch: (projectId: string, kind: string, asked: object) =>

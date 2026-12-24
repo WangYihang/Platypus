@@ -35,6 +35,7 @@
     },
     "rawField": {
         "components/ui/input.tsx": 1,
+        "components/ui/slider.tsx": 1,
         "components/ui/textarea.tsx": 1,
         "pages/host/files/FilePagination.tsx": 2,
         "pages/host/files/FolderArchiveDialog.tsx": 1,

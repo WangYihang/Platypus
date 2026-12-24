@@ -25,6 +25,7 @@ type Session struct {
 	extendedMouse, qemuKeys atomic.Bool
 
 	toDesktop sync.Mutex
+	recorder  Recorder // may be nil
 }
 
 // NewSession is a session that carries the clipboard if it may.

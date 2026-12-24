@@ -34,6 +34,9 @@ func (s *Session) fromBrowser(r *bufio.Reader) error {
 		if msg == nil {
 			continue
 		}
+		if err := s.recordInput(msg); err != nil {
+			return err
+		}
 		if err := s.send(msg); err != nil {
 			return err
 		}

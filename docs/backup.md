@@ -31,7 +31,7 @@ from your hosts.
 
 **Not in it:**
 
-- terminal recordings, as they can be large: add `--recordings`;
+- recordings of terminals and desktops, as they can be large: add `--recordings`;
 - what the server fetches or makes again: agent binaries from GitHub, geo data, the
   downloaded lists of known vulnerabilities;
 - a PostgreSQL database and the objects in an S3 bucket: [see below](#postgresql-and-s3).

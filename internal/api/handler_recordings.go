@@ -11,7 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/recording"
 )
 
-// RecordingsHandler serves the terminal recordings of a project. Each route
+// RecordingsHandler serves the recordings of terminals and desktops of a project. Each route
 // calls an operation, which checks the caller and that the recording is in the
 // project. The cast is in the object store, its metadata in the database.
 type RecordingsHandler struct {
@@ -44,7 +44,7 @@ func recordingReq(c *gin.Context) operations.RecordingRequest {
 // ?q= (free text), ?sort=started_at|duration|size with ?desc=true
 // (newest first without it), ?limit= (default 24, capped at 200).
 //
-// @Summary     List the recordings of terminals
+// @Summary     List the recordings of terminals and desktops
 // @Description total counts all that match. recording_enabled and retention_days tell how
 // @Description the server records now. Needs recordings:read.
 // @ID          list_recordings
@@ -55,6 +55,7 @@ func recordingReq(c *gin.Context) operations.RecordingRequest {
 // @Param       user_id query string false "Only of this user"
 // @Param       agent_id query string false "Only this agent"
 // @Param       status query string false "Only with this status"
+// @Param       kind query string false "Only of terminals or of desktops" Enums(terminal, desktop)
 // @Param       q query string false "Text in the title, shell, host or agent"
 // @Param       sort query string false "Order by this column (default: newest first)" Enums(started_at, duration, size)
 // @Param       desc query bool false "Reverse the order"
@@ -70,7 +71,7 @@ func (h *RecordingsHandler) List(c *gin.Context) {
 	res, err := h.ops.ListRecordings.Do(c.Request.Context(), restCaller(c), &operations.ListRecordingsRequest{
 		Project: c.Param("pid"),
 		HostID:  c.Query("host_id"), UserID: c.Query("user_id"), AgentID: c.Query("agent_id"),
-		Status: c.Query("status"), Q: c.Query("q"),
+		Status: c.Query("status"), Kind: c.Query("kind"), Q: c.Query("q"),
 		Limit: c.Query("limit"), Cursor: c.Query("cursor"),
 		SortBy: sortBy(c),
 	})
@@ -189,6 +190,105 @@ func (h *RecordingsHandler) DownloadWithInput(c *gin.Context) {
 func castHeaders(c *gin.Context, filename string) {
 	c.Header("Content-Disposition", fileAttachment(filename))
 	c.Header("Content-Type", "application/x-asciicast; charset=utf-8")
+}
+
+// Desktop handles GET /projects/:pid/recordings/:id/desktop.
+//
+// @Summary     Download the recording of a desktop
+// @Description What the desktop showed, as messages of VNC in packed blocks with an index at the end.
+// @Description Takes a Range header. What was typed is not in it, beyond what the screen shows: see
+// @Description desktop_input. Needs recordings:read.
+// @ID          open_desktop_recording
+// @Tags        recordings
+// @Produce     application/octet-stream,json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {file} file
+// @Success     206 {file} file "the range"
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording, or it is not of a desktop"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     416 {object} errorJSON "the range is not in the file"
+// @Failure     503 {object} errorJSON "the server does not record"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/desktop [get]
+func (h *RecordingsHandler) Desktop(c *gin.Context) {
+	req := recordingReq(c)
+	file, err := h.ops.OpenDesktopRecording.Do(c.Request.Context(), restCaller(c), &req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	defer func() { _ = file.Body.Close() }()
+	c.Header("Content-Disposition", fileAttachment(file.Filename))
+	c.Header("Content-Type", "application/octet-stream")
+	c.Header("Cache-Control", "private, max-age=86400")
+	http.ServeContent(c.Writer, c.Request, file.Filename, file.ModTime, file.Body)
+}
+
+// DesktopPointer handles GET /projects/:pid/recordings/:id/desktop_pointer.
+//
+// @Summary     Get the pointer in the recording of a desktop
+// @Description A line of JSON for each event: [ms, who, "move", x, y] or [ms, who, "buttons", x, y,
+// @Description bits of the buttons that are down]. Needs recordings:read.
+// @ID          open_desktop_recording_pointer
+// @Tags        recordings
+// @Produce     application/x-ndjson,json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {file} file
+// @Failure     403 {object} deniedJSON "missing recordings:read"
+// @Failure     404 {object} errorJSON "no such project or recording, or it is not of a desktop"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     503 {object} errorJSON "the server does not record"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/desktop_pointer [get]
+func (h *RecordingsHandler) DesktopPointer(c *gin.Context) {
+	req := recordingReq(c)
+	input, err := h.ops.OpenDesktopRecordingPointer.Do(c.Request.Context(), restCaller(c), &req)
+	writeDesktopInput(c, input, err)
+}
+
+// DesktopInput handles GET /projects/:pid/recordings/:id/desktop_input.
+//
+// @Summary     Get what was typed in the recording of a desktop
+// @Description As desktop_pointer, and also: [ms, who, "down", key, text], where key is the number of an
+// @Description X11 keysym and the text is left out if the key writes none; [ms, who, "up", key]; and
+// @Description [ms, who, "paste", text]. They can hold passwords. A text over 64 kB is {bytes, sha256}.
+// @Description Each call is in the activity log. Needs recordings:read and recordings:read-input.
+// @ID          open_desktop_recording_input
+// @Tags        recordings
+// @Produce     application/x-ndjson,json
+// @Param       pid path string true "Project ID"
+// @Param       id path string true "Recording ID"
+// @Success     200 {file} file
+// @Failure     403 {object} deniedJSON "missing recordings:read or recordings:read-input"
+// @Failure     404 {object} errorJSON "no such project or recording, or it is not of a desktop"
+// @Failure     409 {object} errorJSON "still being recorded"
+// @Failure     410 {object} errorJSON "the file is gone"
+// @Failure     503 {object} errorJSON "the server does not record"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/recordings/{id}/desktop_input [get]
+func (h *RecordingsHandler) DesktopInput(c *gin.Context) {
+	req := recordingReq(c)
+	input, err := h.ops.OpenDesktopRecordingInput.Do(c.Request.Context(), restCaller(c), &req)
+	writeDesktopInput(c, input, err)
+}
+
+func writeDesktopInput(c *gin.Context, input *operations.DesktopRecordingInput, err error) {
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	defer func() { _ = input.Body.Close() }()
+	c.Header("Content-Type", "application/x-ndjson")
+	c.Header("Cache-Control", "no-store")
+	c.Status(http.StatusOK)
+	if _, err := io.Copy(c.Writer, input.Body); err != nil {
+		breakResponse(c)
+	}
 }
 
 // downloadURLResponse is the body of DownloadURL.
@@ -311,6 +411,9 @@ func RegisterV1RecordingRoutes(engine *gin.Engine, h *RecordingsHandler, rbac *R
 		g.GET("/:id", h.Get)
 		g.GET("/:id/cast", h.Download)
 		g.GET("/:id/cast_with_input", h.DownloadWithInput)
+		g.GET("/:id/desktop", h.Desktop)
+		g.GET("/:id/desktop_pointer", h.DesktopPointer)
+		g.GET("/:id/desktop_input", h.DesktopInput)
 		g.GET("/:id/download_url", h.DownloadURL)
 		g.PATCH("/:id", h.Update)
 		g.DELETE("/:id", h.Delete)
