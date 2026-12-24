@@ -23,6 +23,10 @@ type Parsed struct {
 	permissions, projects map[string]string
 }
 
+// maxProblems are enough to begin with. A small text can have thousands, and
+// the answer would be many times its size.
+const maxProblems = 100
+
 // Err is the error for the problems, nil without any.
 func (p *Parsed) Err() error {
 	if len(p.Problems) == 0 {
@@ -36,6 +40,9 @@ func (p *Parsed) Err() error {
 func (p *Parsed) Add(path, code, value string) { p.suggest(path, code, value, "") }
 
 func (p *Parsed) suggest(path, code, value, suggestion string) {
+	if len(p.Problems) == maxProblems {
+		return
+	}
 	one := NewProblem(path, code, value)
 	one.Line, one.Suggestion = p.lines[path], suggestion
 	p.Problems = append(p.Problems, one)

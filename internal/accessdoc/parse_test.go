@@ -176,6 +176,13 @@ func TestSchema(t *testing.T) {
 	}
 }
 
+func TestParseStopsCounting(t *testing.T) {
+	text := strings.Replace(token, `"files:read"`, strings.Repeat(`"x:y",`, 5000)+`"files:read"`, 1)
+	if n := len(accessdoc.Parse([]byte(text), "", perms).Problems); n != 100 {
+		t.Errorf("%d problems", n)
+	}
+}
+
 func TestIs(t *testing.T) {
 	for text, want := range map[string]bool{
 		role: true, token: true,
