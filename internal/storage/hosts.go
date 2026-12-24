@@ -319,13 +319,11 @@ func identityTaken(ctx context.Context, tx *sql.Tx, column, projectID, value, id
 // back. While host is in conflict the other keeps it, as host may replace it.
 func claimIdentity(ctx context.Context, tx *sql.Tx, column, value string, host *Host) (taken bool, err error) {
 	if host.ConflictHostID == "" {
-		free := `machine_id = NULL, fingerprint_fallback = 1`
-		if column == "fingerprint" {
-			free = `fingerprint = 'fp-removed-' || id`
-		}
+		// Both at once: it has them from the same agent.
 		if _, err := tx.ExecContext(ctx, `
-			UPDATE hosts SET `+free+`
-			 WHERE project_id = ? AND `+column+` = ? AND id <> ? AND archived_at IS NOT NULL
+			UPDATE hosts
+			   SET machine_id = NULL, fingerprint_fallback = 1, fingerprint = 'fp-removed-' || id
+			 WHERE project_id = ? AND ? IN (machine_id, fingerprint) AND id <> ? AND archived_at IS NOT NULL
 			   AND NOT EXISTS (SELECT 1 FROM issued_certs c
 			        WHERE c.project_id = hosts.project_id AND c.agent_id = hosts.agent_id AND c.revoked_at IS NULL)`,
 			host.ProjectID, value, host.ID); err != nil {
