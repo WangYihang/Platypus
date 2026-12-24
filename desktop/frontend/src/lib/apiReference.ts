@@ -146,21 +146,40 @@ function shape(spec: Spec, schema: Schema, open: string[] = []): Shape {
     return { type: s.type ?? "any", nullable, values: (s.enum ?? []).map(String), fields };
 }
 
-function operation(spec: Spec, method: string, path: string, op: SpecOperation): Operation {
-    const all = op.parameters ?? [], body = all.find((p) => p.in === "body");
-    const answers = Object.entries(op.responses).map(([status, r]) => ({
+const parameter = (spec: Spec, { required = false, "x-example": example, ...p }: SpecParameter & Pick<Parameter, "in">): Parameter => ({
+    name: p.name, in: p.in, required, description: prose(p.description), example, ...shape(spec, p),
+});
+
+function requestBody(spec: Spec, op: SpecOperation): Body | undefined {
+    const body = op.parameters?.find((p) => p.in === "body");
+    return body?.schema && { required: body.required ?? false, contentType: op.consumes?.[0] ?? JSON_TYPE, example: op["x-example"], ...shape(spec, body.schema) };
+}
+
+function answersOf(spec: Spec, op: SpecOperation): Answer[] {
+    return Object.entries(op.responses).map(([status, r]) => ({
         status, description: prose(r.description), ...(r.schema ? shape(spec, r.schema) : { type: "", nullable: false, values: [], fields: [] }),
     }));
+}
+
+function callerOf(op: SpecOperation): Operation["caller"] {
+    if (!op.security?.length) return "anybody";
+    return op["x-session-only"] ? "session" : "token";
+}
+
+function producedBy({ produces = [] }: SpecOperation): string[] {
+    return produces[0] === JSON_TYPE ? produces : produces.filter((t) => t !== JSON_TYPE);
+}
+
+function operation(spec: Spec, method: string, path: string, op: SpecOperation): Operation {
+    const answers = answersOf(spec, op);
     const made: Operation = {
         id: op.operationId, method: method.toUpperCase(), path, title: op.summary, description: prose(op.description),
-        caller: !op.security?.length ? "anybody" : op["x-session-only"] ? "session" : "token",
+        caller: callerOf(op),
         administrator: op["x-administrator"] ?? false,
         permissions: op["x-permissions"] ?? [],
-        parameters: all.filter((p): p is SpecParameter & Pick<Parameter, "in"> => PLACES.includes(p.in)).map(({ required = false, "x-example": example, ...p }) => ({
-            name: p.name, in: p.in, required, description: prose(p.description), example, ...shape(spec, p),
-        })),
-        body: body?.schema && { required: body.required ?? false, contentType: op.consumes?.[0] ?? JSON_TYPE, example: op["x-example"], ...shape(spec, body.schema) },
-        produces: op.produces?.[0] === JSON_TYPE ? op.produces : (op.produces ?? []).filter((t) => t !== JSON_TYPE),
+        parameters: (op.parameters ?? []).filter((p): p is SpecParameter & Pick<Parameter, "in"> => PLACES.includes(p.in)).map((p) => parameter(spec, p)),
+        body: requestBody(spec, op),
+        produces: producedBy(op),
         answers: answers.filter((a) => a.status < "400"),
         errors: answers.filter((a) => a.status >= "400").map((a) => ({ ...a, fields: a.fields.filter((f) => f.name !== "error" && f.name !== "code") })),
         samples: [],
