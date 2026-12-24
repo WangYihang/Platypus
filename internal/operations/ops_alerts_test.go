@@ -143,8 +143,8 @@ func TestAcknowledgeAlerts(t *testing.T) {
 		t.Fatalf("acknowledged alert: %+v, %v", a, err)
 	}
 	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
-	if err != nil || len(page.Alerts) != 7 {
-		t.Fatalf("filtered: %d alerts, %v; want 7", len(page.Alerts), err)
+	if err != nil || len(page.Alerts) != 8 {
+		t.Fatalf("filtered: %d alerts, %v; want 8", len(page.Alerts), err)
 	}
 	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {Cursor: "x"}} {
 		bad.Project = "A"

@@ -1617,6 +1617,30 @@
    "rule_off": {
     "text": "规则已关闭。"
    },
+   "script_failed": {
+    "text": "{{name}}：{{hosts}} 台主机中有 {{failed}} 台失败"
+   },
+   "script_failed_on": {
+    "text": "{{hosts}}"
+   },
+   "script_failed_on_more": {
+    "text": "{{hosts}}，以及另外 {{count}} 台"
+   },
+   "script_fine": {
+    "text": "最近一次运行没有失败。"
+   },
+   "script_runs_again": {
+    "text": "定时已重新开启。"
+   },
+   "script_stopped": {
+    "text": "“{{name}}”的定时已停止"
+   },
+   "script_stopped_why": {
+    "text": "最后保存这个脚本的人不再有权运行命令。重新保存脚本即可恢复定时。"
+   },
+   "script_unscheduled": {
+    "text": "这个脚本不再定时运行。"
+   },
    "severity": {
     "text": "{{severity}}"
    },
