@@ -733,7 +733,8 @@ tasks:
       - sh: command -v {{.WAILS}}
         msg: 'Wails CLI not found: task desktop:deps (installs it into $(go env GOPATH)/bin)'
     cmds:
-      - '{{.WAILS}} build -clean -tags "{{.WAILS_TAGS}}" -ldflags "{{.LDFLAGS}}"'
+      # On macOS for both processors, as the name of the package says.
+      - '{{.WAILS}} build -clean{{if eq OS "darwin"}} -platform darwin/universal{{end}} -tags "{{.WAILS_TAGS}}" -ldflags "{{.LDFLAGS}}"'
 
   desktop:package:
     desc: 'Package desktop/build/bin as a release artifact (RELEASES_VERSION=…)'
