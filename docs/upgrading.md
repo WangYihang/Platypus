@@ -187,6 +187,10 @@ complete commands, and an index to search them. It takes a moment, also with a
 million activities, on SQLite and PostgreSQL. Several replicas can be updated one
 after the other. Commands from before the upgrade stay short.
 
+**After a restore from an older copy**: the new server takes back the hosts that
+the old one refused. An agent that runs as a service comes back by itself; one that
+does not has stopped, so start it again.
+
 **Back to v2.0.0-rc.3**: start the old version on the same database, SQLite or
 PostgreSQL. Nothing is lost, but the old version shows all commands shortened,
 and keeps new ones only so. Agents that were upgraded stay as they are and work

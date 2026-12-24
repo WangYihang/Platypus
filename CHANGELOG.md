@@ -186,6 +186,9 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Changed (v2.1.0)
 
+- (install) **`install.sh` and the download page take the newest final release.** A
+  pre-release is taken only while there is no final one or, by `install.sh`, when
+  `PLATYPUS_VERSION` names it. They took the newest release of either kind.
 - (sdk) The Python client has 21 calls of its own, the same as the Go client:
   `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
   the results of a task as they come, and copies files of any size, which go on

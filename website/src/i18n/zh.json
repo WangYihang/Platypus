@@ -9,7 +9,7 @@
   "website/src/i18n/pages.zh.yaml": "86801716bd0faa54",
   "website/src/i18n/compatibility.zh.yaml": "ca10c74f297a44c9",
   "docs/zh/install.md": "2949fc20002713a8",
-  "docs/zh/quickstart.md": "296a4297dec7e128",
+  "docs/zh/quickstart.md": "2fca7807774c3c9a",
   "website/data/changelog.yaml#zh": "86c01110b3298258",
   "website/src/i18n/directory.zh.yaml#status": "942dc945d2b4a5c0",
   "website/src/i18n/directory.zh.yaml#features/install": "282d9d615062093b",
@@ -276,7 +276,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/upgrading.md": {
-    "hash": "3fda9bb5a38e5665",
+    "hash": "7f9ac0a63fdab686",
     "date": "2026-12-24"
   },
   "docs/zh/whats-new.md": {

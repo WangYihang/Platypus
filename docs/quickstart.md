@@ -15,7 +15,7 @@ This gives you 2.0.0. Read [hardening](hardening.md) before the server faces a
 network that you do not trust.
 
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
-or arm64) from the newest v2 release, checks its sha256 against the
+or arm64) from the newest final v2 release, checks its sha256 against the
 release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
 on that file against the project's key, then installs it to
 `/usr/local/bin`. Without OpenSSL 3 (macOS has LibreSSL) it installs and

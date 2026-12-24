@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/in
 
 装到的是 2.0.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
-脚本会从最新的 v2 版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
+脚本会从最新的 v2 正式版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
 macOS，amd64 或 arm64），用该版本的 `checksums.txt` 核对 sha256；如果装有
 OpenSSL 3，还会用项目公钥验证 `checksums.txt` 的 Ed25519 签名，最后安装到
 `/usr/local/bin`。没有 OpenSSL 3 时（macOS 自带的是 LibreSSL）仍会安装，但会在结尾给出
