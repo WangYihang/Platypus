@@ -151,6 +151,8 @@ interface ApproveButtonProps {
     approving: boolean;
     // onApprove approves the host (as a new host, for a conflicting one).
     onApprove: () => void;
+    // On the page of the host, which is gone once it replaced another one.
+    opensReplaced?: boolean;
     reason?: string;
     /** "outline" where the page has another main button. */
     variant?: "default" | "outline";
@@ -160,8 +162,10 @@ interface ApproveButtonProps {
 // ApproveButton approves a pending host. For a host with an identity
 // conflict it opens ConflictDecisionDialog instead, so the admin
 // chooses between a new host and replacing the existing one.
-export function ApproveButton({ host, disabled, approving, onApprove, reason, variant, ...rest }: ApproveButtonProps) {
+export function ApproveButton({ host, disabled, approving, onApprove, opensReplaced, reason, variant, ...rest }: ApproveButtonProps) {
     const t = useT();
+    const navigate = useNavigate();
+    const { slug } = useCurrentProject();
     const [choosing, setChoosing] = useState(false);
     const conflicting = Boolean(host.conflict_host_id);
     return (
@@ -183,7 +187,14 @@ export function ApproveButton({ host, disabled, approving, onApprove, reason, va
             </Button>
             {conflicting && choosing && (
                 <Suspense>
-                    <ConflictDecisionDialog host={host} open onOpenChange={setChoosing} onApproveNew={onApprove} reason={reason} />
+                    <ConflictDecisionDialog
+                        host={host}
+                        open
+                        onOpenChange={setChoosing}
+                        onApproveNew={onApprove}
+                        onReplaced={() => opensReplaced && navigate(hostHref(slug, host.conflict_host_id!), { replace: true })}
+                        reason={reason}
+                    />
                 </Suspense>
             )}
         </>

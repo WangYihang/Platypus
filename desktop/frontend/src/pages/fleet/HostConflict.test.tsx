@@ -60,6 +60,8 @@ function renderPending(h: Host, onApprove = vi.fn()) {
     return { onApprove };
 }
 
+const Where = () => <output>{useLocation().pathname}</output>;
+
 function show(ui: ReactNode) {
     const client = new QueryClient({
         defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -110,6 +112,16 @@ describe("host identity conflict", () => {
         expect(onApprove).not.toHaveBeenCalled();
     });
 
+    it.each([[true, "/projects/p1/hosts/h-victim/info"], [false, "/"]])("opens the host that stays, on the page of the other: %s", async (opensReplaced, path) => {
+        const user = userEvent.setup();
+        const pending = host({ conflict_host_id: "h-victim", conflict_field: "hardware_id" });
+        show(<><ApproveButton host={pending} disabled={false} approving={false} onApprove={vi.fn()} opensReplaced={opensReplaced} /><Where /></>);
+        await user.click(screen.getByRole("button", { name: "Approve…" }));
+        await user.click(await screen.findByTestId("host-conflict-replace"));
+        await waitFor(() => expect(screen.queryByTestId("host-conflict-dialog")).not.toBeInTheDocument());
+        expect(screen.getByRole("status").textContent).toBe(path);
+    });
+
     it("approves a host without a conflict directly", async () => {
         const user = userEvent.setup();
         const { onApprove } = renderPending(host({ machine_id: "m-new" }));
@@ -124,7 +136,6 @@ describe("host identity conflict", () => {
 // A host that works already and has the machine id of one that is offline.
 describe("a host that was installed again", () => {
     const working = host({ approval_status: "approved", online: true, conflict_host_id: "h-victim", conflict_field: "machine_id" });
-    const Where = () => <output>{useLocation().pathname}</output>;
 
     it("replaces the old host and opens it", async () => {
         const user = userEvent.setup();
