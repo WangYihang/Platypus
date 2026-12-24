@@ -101,7 +101,7 @@ The first page has no commands, only buttons to the quick start, the demo and th
 
 Under step 3 a container can take the place of the host. Its command, too, is in `docs/install.md`, and the visitor pastes the install command of the server into the shell it opens.
 
-The Compose way downloads `deploy/compose/quick/compose.yaml`. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
+The Compose way downloads `compose.yaml` of the newest release, which is `deploy/compose/quick/compose.yaml` with the version of the release. It has a folder of its own because Docker Compose would take it instead of `docker-compose.yml` beside it.
 
 `scripts/check-install.ts`, part of `pnpm check`, fails when the versions on the page, in both Compose files, in the chart and in `RELEASE` differ, when the quick file is less strict than the full one, when the page names a file or a setting that does not exist, and when the built quick start shows other commands than the page. It runs none of the commands: at a release, run them once from an empty folder.
 

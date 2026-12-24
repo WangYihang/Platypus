@@ -75,6 +75,9 @@ Helm chart `deploy/helm/platypus` 以 StatefulSet 运行 `platypus-server`，数
    kubectl -n platypus rollout status statefulset/platypus
    ```
 
+   如果集群不能访问这个仓库，从 v2.1.0 开始，可以在发布页下载同一个 chart，文件名是 `platypus-<version>.tgz`，
+   用它的路径代替 `oci://…` 和 `--version`；镜像也要放到你自己的镜像仓库里。
+
 4. 创建第一个管理员。打开 `https://<hostname>/`，粘贴一次性密钥。镜像里没有 shell，
    所以要用一个与服务端共享进程命名空间的临时容器来读取这个文件：
 

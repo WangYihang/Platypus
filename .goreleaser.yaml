@@ -6,6 +6,7 @@
 #                         every binary reports (pkg/version)
 #   RELEASE_PUBKEY_B64    release signing public key (scripts/release-signing.pub),
 #                         baked into the server and the agent
+#   CHART                 path of the packaged Helm chart
 #   RELEASE_SIGNING_KEY   path of the matching secret, used by the sign step
 #
 # Release assets are bare binaries with stable names, so
@@ -18,6 +19,9 @@
 #   ip2region_v4.xdb, ip2region_v6.xdb  geo databases the server downloads
 #   sbom.cdx.json                       bill of materials (scripts/sbom.sh)
 #   THIRD_PARTY_NOTICES.md              with every licence text (scripts/licenses)
+#   compose.yaml                        the quick Compose setup (scripts/release_tool)
+#   platypus-compose.tar.gz             the full one, with its configuration files
+#   platypus-<version>.tgz              the Helm chart, as in the registry
 #   checksums.txt(.sig)                 sha256 of all of the above, signed
 #   agent-manifest.json(.sig)           signed agent manifest the server serves
 #   release-signing.pub, install.sh, LICENSE
@@ -121,6 +125,9 @@ checksum:
     - glob: internal/ipinfo/data/ip2region_v6.xdb
     - glob: build/release/sbom.cdx.json
     - glob: build/release/THIRD_PARTY_NOTICES.md
+    - glob: build/release/compose.yaml
+    - glob: build/release/platypus-compose.tar.gz
+    - glob: "{{ .Env.CHART }}"
 
 # Signs checksums.txt and writes + signs agent-manifest.json.
 signs:
@@ -154,6 +161,9 @@ release:
     - glob: internal/ipinfo/data/ip2region_v6.xdb
     - glob: build/release/sbom.cdx.json
     - glob: build/release/THIRD_PARTY_NOTICES.md
+    - glob: build/release/compose.yaml
+    - glob: build/release/platypus-compose.tar.gz
+    - glob: "{{ .Env.CHART }}"
     - glob: scripts/release-signing.pub
     - glob: scripts/install.sh
     - glob: LICENSE

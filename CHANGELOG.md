@@ -7,6 +7,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.1.0)
 
+- (release) **The Compose files and the Helm chart are files of the release**:
+  `compose.yaml`, `platypus-compose.tar.gz` and `platypus-<version>.tgz`, each
+  for this version and under the signature of `checksums.txt`. The
+  [guides](docs/install.md#docker-compose) download them from there instead of
+  from `main` (#658).
 - (inventory) **Known vulnerabilities of installed packages** (#603):
   *Inventory → Vulnerabilities* and *Vulnerabilities* on a host's page show which
   packages have one according to the distribution, how serious it is and which

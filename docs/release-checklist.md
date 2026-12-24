@@ -38,7 +38,7 @@ gh auth status                              # "Logged in to github.com", scope r
    scripts/task release:snapshot VERSION=$VERSION
    ```
 
-   It says `verified 36 assets and 20 agent binaries` and ends with
+   It says `verified 39 assets and 20 agent binaries` and ends with
    `snapshot v2.0.0 done`.
 4. **Read the release notes** in `build/release/notes.md`. They are made from
    [what is new](whats-new.md): first what an operator must do.
@@ -104,12 +104,12 @@ a version cannot be made again.
    docker run --rm --pull always ghcr.io/wangyihang/platypus-server:$VERSION --version
    docker run --rm --pull always ghcr.io/wangyihang/platypus-agent:$VERSION --version
    helm show chart oci://ghcr.io/wangyihang/charts/platypus --version ${VERSION#v}
+   curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml | grep image:
    ```
 
    The first says `signature on checksums.txt verified` and
-   `installed /tmp/platypus-server (v2.0.0)`, and both images say
-   `v2.0.0`. If a pull is refused, the
-   package is private: on its page, **Package settings → Change visibility →
+   `installed /tmp/platypus-server (v2.0.0)`, both images say `v2.0.0`, and
+   the last line names it too. If a pull is refused, the package is private: on its page, **Package settings → Change visibility →
    Public**. That is needed once for a new package.
 10. **Desktop packages.** `gh run list --workflow desktop.yaml --limit 1` ends as
     `success`; then the release has five more files. If it fails:

@@ -11,8 +11,8 @@
 #   1. checks: clean tree, HEAD tagged VERSION here and on GitHub, VERSION not
 #      published yet and named where it has to be (scripts/set-release.sh),
 #      release key present and matching the committed scripts/release-signing.pub
-#   2. packages the Helm chart
-#   3. goreleaser: static binaries, the SBOM, the licence texts, checksums.txt and agent-manifest.json
+#   2. packages the Helm chart, and writes compose.yaml and platypus-compose.tar.gz
+#   3. goreleaser: static binaries, the files of step 2, the SBOM, the licence texts, checksums.txt and agent-manifest.json
 #      signed with the release key, GitHub Release as a draft that only the
 #      maintainers see (pre-release for -rc.N), with docs/whats-new.md as its text
 #   4. verifies the signed assets in dist/, and writes the Homebrew and Scoop files
@@ -172,6 +172,12 @@ deploy/helm/deps.sh
 VERSION_TAG="${VERSION//+/-}"
 CHART="build/release/platypus-${VERSION#v}.tgz"
 helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION_TAG" -d "$(dirname "$CHART")"
+
+step "Compose files"
+# Packs the chart again too, and what is a release asset is what is pushed.
+go run ./scripts/release_tool archives -version "$VERSION_TAG" -date "$(git show -s --format=%cI HEAD)" \
+  -chart "$CHART" -out build/release
+export CHART
 
 # The text of the GitHub Release: the page without its title, with links
 # that work outside docs/, and each paragraph on one line: GitHub shows every

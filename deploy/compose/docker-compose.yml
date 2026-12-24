@@ -1,6 +1,5 @@
-# Production Docker Compose for platypus-server.
+# Production Docker Compose for platypus-server. In this folder:
 #
-#   cd deploy/compose
 #   cp .env.example .env                      # then edit it
 #   umask 077 && mkdir -p secrets && openssl rand -hex 32 > secrets/ca.kek
 #   sudo chown 65532:65532 secrets/ca.kek     # the server runs as uid 65532
