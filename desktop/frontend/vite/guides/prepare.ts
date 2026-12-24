@@ -5,6 +5,7 @@ import path from "node:path";
 import { load } from "js-yaml";
 
 import { type Heading, headingsOf, joined, mapLinks, slugOf } from "../../src/lib/guideText.ts";
+import { websiteURL } from "../../src/lib/siteLinks.ts";
 import { type Guide, type GuideGroup, REPOSITORY } from "./types.ts";
 
 type Lang = Guide["lang"];
@@ -15,6 +16,9 @@ interface Source {
     text: string;
     headings: Heading[];
 }
+
+// It has no file in docs/, so a guide has its whole address.
+const REFERENCE = `${websiteURL("en-US")}docs/api-reference/`;
 
 export const LIST = "website/data/docs.yaml";
 
@@ -27,6 +31,7 @@ export function prepareGuides(root: string, lang: Lang): { groups: GuideGroup[];
     const pictures = new Set<string>();
 
     const target = (link: string, from: Source): string => {
+        if (link.startsWith(REFERENCE)) return `/help/api-reference/${link.slice(REFERENCE.length)}`.replace(/\/(?=#|$)/, "");
         if (/^([a-z]+:|\/)/i.test(link)) return link;
         const [name = "", hash = ""] = link.split("#");
         const file = name ? path.posix.join(path.posix.dirname(from.path), name) : from.path;

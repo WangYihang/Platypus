@@ -69,7 +69,7 @@ it("copies code", async () => {
 it("finds a section and opens it", async () => {
     const user = userEvent.setup();
     open("/help");
-    expect(within(screen.getByRole("navigation", { name: "Guides" })).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help/alerts", "/help/plugins/users"]);
+    expect(within(screen.getByRole("navigation", { name: "Guides" })).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/help/alerts", "/help/plugins/users", "/help/api-reference"]);
     await user.type(screen.getByRole("searchbox", { name: "Search the guides" }), "ls -l");
     await user.click(screen.getByRole("link", { name: /Mutes/ }));
     expect(await screen.findByRole("heading", { level: 1, name: "Alerts" })).toBeInTheDocument();

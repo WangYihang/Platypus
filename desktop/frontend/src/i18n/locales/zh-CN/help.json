@@ -11,5 +11,38 @@
     "copyCode": "复制代码",
     "english": "这篇文档还没有中文版，下面是英文原文。",
     "version": "这是 {{version}} 版本的文档。之后发现的错误只能在官网上更正：<newest>阅读最新版</newest>。",
-    "development": "这是开发版本的文档。<newest>阅读官网上的版本</newest>。"
+    "development": "这是开发版本的文档。<newest>阅读官网上的版本</newest>。",
+    "api": {
+        "title": "API 参考",
+        "search": "搜索接口",
+        "noMatch": "没有接口包含这些词。",
+        "notFound": "这个服务端没有这组接口",
+        "of": "当前服务端的接口，版本 {{version}}",
+        "intro": "REST API 的每个接口：需要什么参数、返回什么，以及一个示例。接口说明只有英文。",
+        "guide": "如何获取令牌，以及错误、分页和限制",
+        "variables": "示例中，$SERVER 是服务端地址，$TOKEN 是访问令牌；$PROJECT、$HOST 和 $AGENT 分别是项目、主机和主机上 agent 的 ID。",
+        "name": "操作名称",
+        "needs": "需要",
+        "nobody": "无：不需要令牌，也不需要登录",
+        "signedIn": "已登录的会话或访问令牌",
+        "session": "已登录用户的会话；访问令牌不能调用",
+        "administrator": "管理员",
+        "token": "可用会话或访问令牌",
+        "parameters": "参数",
+        "body": "请求体",
+        "optionalBody": "可以省略",
+        "example": "示例",
+        "answers": "返回",
+        "errors": "错误",
+        "required": "必填",
+        "optional": "可能没有",
+        "nullable": "或 null",
+        "values": "可选值",
+        "also": "另有字段",
+        "in": {
+            "path": "路径参数",
+            "query": "查询参数",
+            "header": "请求头"
+        }
+    }
 }

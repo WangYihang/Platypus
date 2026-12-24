@@ -121,6 +121,7 @@ function resolve(spec: Spec, schema: Schema): Schema {
 }
 function definition(spec: Spec, ref: string): Schema {
     const found = spec.definitions[ref.replace("#/definitions/", "")];
+    // i18n-ignore: a mistake in the description, which a test of the website reads
     if (!found) throw new Error(`the API description has no ${ref}`);
     return found;
 }

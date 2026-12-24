@@ -1,5 +1,5 @@
 // The real guides, as Help shows them.
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createElement } from "react";
@@ -9,8 +9,10 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { prepareGuides } from "./prepare";
 import type { Guide } from "./types";
+import { type Spec, readReference } from "@/lib/apiReference";
 import { GUIDES } from "@/lib/docsLinks";
 import { helpPath } from "@/lib/guideLinks";
+import { apiPath } from "@/pages/help/api/slug";
 import GuideText from "@/pages/help/GuideText";
 
 const ROOT = path.resolve(import.meta.dirname, "../../../..");
@@ -23,11 +25,13 @@ function render(guide: Guide, pictures: string[]) {
 }
 const values = (html: string, attribute: string) => [...html.matchAll(new RegExp(` ${attribute}="([^"]*)"`, "g"))].map((m) => m[1]!);
 
+const API = readReference(JSON.parse(readFileSync(path.join(ROOT, "docs/swagger.json"), "utf8")) as Spec).flatMap((g) => [apiPath(), apiPath(g.id), ...g.operations.map((op) => apiPath(g.id, op.id))]);
+
 /** The pages, and every address a link may lead to. */
 const places = (lang: "en" | "zh") => {
     const { groups, pictures } = prepareGuides(ROOT, lang);
     const pages = groups.flatMap((g) => g.guides).map((guide) => ({ guide, html: render(guide, pictures) }));
-    return { pictures, pages, known: new Set(pages.flatMap(({ guide, html }) => [`/help/${guide.slug}`, ...values(html, "id").map((id) => `/help/${guide.slug}#${id}`)])) };
+    return { pictures, pages, known: new Set([...API, ...pages.flatMap(({ guide, html }) => [`/help/${guide.slug}`, ...values(html, "id").map((id) => `/help/${guide.slug}#${id}`)])]) };
 };
 const shown = { en: places("en"), zh: places("zh") };
 
@@ -73,7 +77,7 @@ describe("a small set of guides", () => {
     write("website/data/docs.yaml", "sidebar:\n  - { title: Use, zh: 使用, pages: [a.md, sub/B_C.md] }\n");
     write("docs/a.md", "# A\n\nIntro\n\n## First\n\n```sh\n# no heading [x](y.md)\n```\n\n## Second\n");
     write("docs/zh/a.md", "# 甲\n\n第一行\n第二行，[第二节](#第二)、[乙](sub/B_C.md#top)\n\n## 第一\n\n## 第二\n\n![图](shot.webp) ![只有英文](only.webp)\n");
-    write("docs/sub/B_C.md", "# B\n\n<a id=\"top\"></a>[A](../a.md#second), [title](../a.md#a), [private](../design/x.md#y), [folder](../design), [out](https://example.com/)\n\n<script>alert(1)</script><img src=x onerror=alert(1)>\n\n[bad](javascript:alert(1))\n");
+    write("docs/sub/B_C.md", "# B\n\n<a id=\"top\"></a>[A](../a.md#second), [title](../a.md#a), [private](../design/x.md#y), [folder](../design), [out](https://example.com/), [route](https://platypus.execve.workers.dev/docs/api-reference/hosts/#list_hosts)\n\n<script>alert(1)</script><img src=x onerror=alert(1)>\n\n[bad](javascript:alert(1))\n");
     write("docs/design/x.md", "");
     write("docs/zh/shot.webp", "");
     write("docs/only.webp", "");
@@ -91,7 +95,7 @@ describe("a small set of guides", () => {
 
     it("links to files that are not published at the tag, and runs no HTML", () => {
         const html = render(b, pictures);
-        expect(values(html, "href")).toEqual(["/help/a#second", "/help/a", `${FILES}blob/${TAG}/docs/design/x.md#y`, `${FILES}tree/${TAG}/docs/design`, "https://example.com/", ""]);
+        expect(values(html, "href")).toEqual(["/help/a#second", "/help/a", `${FILES}blob/${TAG}/docs/design/x.md#y`, `${FILES}tree/${TAG}/docs/design`, "https://example.com/", "/help/api-reference/hosts#list_hosts", ""]);
         expect(values(html, "id")).toEqual(["top"]);
         expect(html).not.toMatch(/<script|onerror|<img|javascript/);
     });

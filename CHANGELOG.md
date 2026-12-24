@@ -36,7 +36,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
   website: every route with its parameters, answers, errors, the permission it
   needs, whether a token may call it, and an example with curl, the SDKs and
-  `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml) (#663).
+  `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
+  UI has it too, for the version of the server (#663).
 - (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
   same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls

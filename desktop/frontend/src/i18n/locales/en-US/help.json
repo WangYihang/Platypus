@@ -11,5 +11,38 @@
     "copyCode": "Copy the code",
     "english": "This guide is not translated yet. This is the English text.",
     "version": "This is the text of version {{version}}. A mistake found later can only be corrected on the website: <newest>read the newest text</newest>.",
-    "development": "This is the text of a development version. <newest>Read the text on the website</newest>."
+    "development": "This is the text of a development version. <newest>Read the text on the website</newest>.",
+    "api": {
+        "title": "API reference",
+        "search": "Search the routes",
+        "noMatch": "No route has these words.",
+        "notFound": "This server has no such group of routes",
+        "of": "The routes of this server, version {{version}}",
+        "intro": "Every route of the REST API, with what it takes, what it answers and an example.",
+        "guide": "How to get a token, errors, paging and limits",
+        "variables": "In the examples, $SERVER is the address of the server and $TOKEN an access token. $PROJECT, $HOST and $AGENT are the IDs of a project, a host and its agent.",
+        "name": "Operation",
+        "needs": "Needs",
+        "nobody": "nothing: no token, no session",
+        "signedIn": "a session or an access token",
+        "session": "the session of a signed-in user; an access token cannot call it",
+        "administrator": "an administrator",
+        "token": "with a session or an access token",
+        "parameters": "Parameters",
+        "body": "Body",
+        "optionalBody": "may be left out",
+        "example": "Example",
+        "answers": "Answer",
+        "errors": "Errors",
+        "required": "required",
+        "optional": "may be missing",
+        "nullable": "or null",
+        "values": "One of",
+        "also": "Also has",
+        "in": {
+            "path": "in the path",
+            "query": "in the query",
+            "header": "header"
+        }
+    }
 }

@@ -1,0 +1,44 @@
+/* The rest is that of a guide (help.css). */
+.api-reference section {
+    /* A group has up to 95 routes: those out of sight are not laid out. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 900px;
+}
+.api-reference section > * + * {
+    margin-top: 12px;
+}
+.api-reference section > h3 {
+    margin-top: 24px;
+}
+.api-reference .route {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    overflow-wrap: anywhere;
+}
+.api-reference .note {
+    font-size: var(--text-sm);
+    color: var(--color-text-muted);
+}
+.api-reference .fields {
+    padding-left: 0;
+    list-style: none;
+}
+.api-reference .fields > li {
+    margin: 0;
+    padding: 8px 0;
+    border-top: 1px solid var(--color-border);
+}
+.api-reference .fields .fields {
+    margin-top: 8px;
+    padding-left: 16px;
+    border-left: 1px solid var(--color-border);
+}
+.api-reference .fields p {
+    margin-top: 2px;
+}
+.api-reference summary {
+    cursor: pointer;
+}
+.api-reference details .fields {
+    margin-top: 8px;
+}

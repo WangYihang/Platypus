@@ -1,18 +1,29 @@
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import { Link } from "react-router-dom";
 
 import type { GuideGroup } from "../../../vite/guides/types";
+import { apiPath } from "./api/slug";
 import { search, sections } from "./search";
 import { cn } from "@/lib/cn";
 import { useT } from "@/i18n";
 
 const LINK = "block py-1 text-sm text-text-secondary hover:text-text-primary";
 
-/** The list of all guides, with the sections of the one that is open. */
-export function Contents({ groups, open, className }: { groups: readonly GuideGroup[]; open?: string; className?: string }) {
+/** The list of all guides, with the sections of the one that is open. `routes` are the groups of the API reference while that is open. */
+export function Contents({ groups, open, routes, className }: { groups: readonly GuideGroup[]; open?: string; routes?: ReactNode; className?: string }) {
     const t = useT();
+    const reference = (
+        <section className="mb-6">
+            <h2 className="mb-1 text-sm font-semibold">API</h2>
+            <Link to={apiPath()} aria-current={apiPath() === `/help/${open}` ? "page" : undefined} className={cn(LINK, routes && "font-medium text-text-primary")}>
+                {t("help:api.title")}
+            </Link>
+            {routes}
+        </section>
+    );
     return (
         <nav aria-label={t("help:guides")} className={className}>
+            {routes && reference}
             {groups.map((group) => (
                 <section key={group.title} className="mb-6">
                     <h2 className="mb-1 text-sm font-semibold">{group.title}</h2>
@@ -40,6 +51,7 @@ export function Contents({ groups, open, className }: { groups: readonly GuideGr
                     </ul>
                 </section>
             ))}
+            {!routes && reference}
         </nav>
     );
 }
