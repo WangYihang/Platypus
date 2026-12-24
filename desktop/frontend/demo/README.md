@@ -5,12 +5,13 @@ writes static files to `dist-demo/`, for any folder of any website.
 
 - `world/`: the engine: hosts with their files, disks, processes and services.
   All answers and all output of the terminal are computed from here. It knows no
-  name and no event. `live.ts` has what goes on while the page is open.
+  name and no event. `live.ts` has what goes on while the page is open, and
+  `systems/` what differs between Linux, Windows and macOS.
 - `worlds/`: the data, a folder for each world. `world/contract.ts` says what a
   world has. It is loaded only when it is chosen.
 - `api/`: the answers of the server, typed by the generated API schema. A
   request without an answer is refused, and noted in `window.unanswered`.
-- `shell/`: the shell in the terminal.
+- `shell/`: the shells in the terminal: bash and zsh, and a small PowerShell.
 - `install/`: what takes the place of `fetch`, `WebSocket` and the storage.
 - `ui/`: the demo's bar and router, and the modules that `vite.demo.config.ts`
   puts in place of the product's.

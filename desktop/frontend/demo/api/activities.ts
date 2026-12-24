@@ -76,7 +76,7 @@ export function noted(routes: Routes): Routes {
 
 /** A terminal that somebody opens; the answer is for when it closes. */
 export function shellOpened(host: Host, who: Person, at: number) {
-    const shell = { category: "session", ...on(host), session_id: `shell-${host.facts.name}-${at}`, meta: { shell: "/bin/bash" } };
+    const shell = { category: "session", ...on(host), session_id: `shell-${host.facts.name}-${at}`, meta: { shell: host.kind.shell } };
     note(who, at, { ...shell, action: "shell.open" });
     return (end: number, error?: string) => note(who, end, { ...shell, action: "shell.close", duration_ms: (end - at) * 1000, ...(error && { outcome: "error", error }) });
 }
@@ -94,6 +94,10 @@ for (const h of fleet) {
     const failed = h.facts.hardware?.diskFailed;
     if (failed) note(world.visitor, takenAt(failed), { project_id: h.project.id, category: "project", action: "alert.acknowledge", meta: { ids: [`${h.facts.name} raid`] } });
 }
+/** A file that somebody reads now and then. */
+const LOOKED_AT: Record<Host["os"], [string, string]> = { linux: ["/etc/fstab", "/etc/crontab"], darwin: ["/etc/hosts", "/etc/pf.conf"], windows: ["C:\\Windows\\win.ini", "C:\\Windows\\System32\\drivers\\etc\\hosts"] };
+const lookedAt = (h: Host, n: number) => LOOKED_AT[h.os][n > 0.5 ? 0 : 1];
+
 // People sign in on working days, and look into a file now and then.
 for (const project of world.projects) {
     const hosts = hostsIn(project.id);
@@ -106,7 +110,7 @@ for (const project of world.projects) {
             if (pick(8) < 0.2) note(who, at, { project_id: project.id, category: "auth", action: "user.login", target_type: "user", target_id: who.id, target_label: who.name });
             if (who.role === "viewer" || pick(82) <= 0.6) continue;
             const host = hosts[Math.floor(pick(83) * hosts.length)]!;
-            note(who, at + 400 + Math.floor(pick(84) * 5 * HOUR), { category: "file", action: "file.read", ...on(host), meta: { path: pick(85) > 0.5 ? "/etc/fstab" : "/etc/crontab" } });
+            note(who, at + 400 + Math.floor(pick(84) * 5 * HOUR), { category: "file", action: "file.read", ...on(host), meta: { path: lookedAt(host, pick(85)) } });
         }
     }
 }
@@ -124,7 +128,7 @@ function colleagues() {
             // Nobody signs in again for each page.
             if (pick(8) < 0.2) note(who, at, { project_id: project.id, category: "auth", action: "user.login", target_type: "user", target_id: who.id, target_label: who.name });
             const h = fleet.find((f) => f.facts.name === host)!;
-            if (who.role !== "viewer") note(who, at, { category: "file", action: "file.read", ...on(h), meta: { path: pick(10) > 0.5 ? "/etc/fstab" : "/etc/crontab" } });
+            if (who.role !== "viewer") note(who, at, { category: "file", action: "file.read", ...on(h), meta: { path: lookedAt(h, pick(10)) } });
         }
     }
     told = now();

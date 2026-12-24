@@ -3,6 +3,7 @@ import type * as api from "@/lib/api/schema.gen";
 import { baseMAC } from "../world/address";
 import type { ProjectData } from "../world/contract";
 import type { Host } from "../world/host";
+import { outside } from "../world/paths";
 import { hash, hex } from "../world/random";
 import { DAY, HOUR, OPENED, iso, now } from "../world/time";
 import { fleet, hostsIn, projectOf } from "../world/world";
@@ -25,12 +26,15 @@ const machineType = (h: Host) => (h.facts.hardware ? "physical" : "vm");
 /** When its agent came: Platypus is younger than most of the hosts. */
 export const joined = (h: Host) => Math.max(h.facts.installedAt + 2210, OPENED - 207 * DAY + h.seed * 1931 + Math.floor(hash(h.seed, 95) * 1900));
 
+/** As the agents say it: on Windows it is the account of the machine. Nobody has a home below /home on a Mac, so none is named. */
+const userOf = (h: Host) => ({ linux: "root", windows: `WORKGROUP\\${h.facts.name.toUpperCase()}$`, darwin: undefined })[h.os];
+
 /** What an answer about the host and one about its system have in common. */
 const system = (h: Host) => ({
-    os: "linux", arch: h.facts.system.arch, hostname: h.facts.name, platform: h.facts.system.platform, platform_family: h.facts.system.family,
+    os: h.os, arch: h.facts.system.arch, hostname: h.facts.name, platform: h.facts.system.platform, platform_family: h.facts.system.family,
     platform_version: h.facts.system.version, kernel_version: h.facts.system.kernel, machine_id: hex(h.id, 32), machine_type: machineType(h),
     product_vendor: h.facts.hardware?.vendor ?? "Example Cloud", product_name: h.facts.hardware?.model ?? "Virtual Machine", num_cpu: h.facts.cores, cpu_model: cpuModel(h), boot_time_unix: h.facts.bootedAt,
-    primary_ip: h.facts.ip, primary_mac: baseMAC(h), public_ip: publicIP(h), public_ipv4: publicIP(h), timezone: h.facts.place.timezone, current_user: "root",
+    primary_ip: h.facts.ip, primary_mac: baseMAC(h), public_ip: publicIP(h), public_ipv4: publicIP(h), timezone: h.facts.place.timezone, current_user: userOf(h),
     build_version: VERSION, protocol_version: 2,
 });
 
@@ -42,7 +46,7 @@ export function hostView(h: Host): api.HostResponse {
         fingerprint: hex(`${h.id} key`, 64), fingerprint_fallback: false, forwards_ports: true, mem_total_bytes: h.facts.memory,
         egress_ip: publicIP(h), egress_ip_info: info(h), primary_ip_info: info(h), public_ip_info: info(h), public_ipv4_info: info(h),
         tags: h.tags, ...(h.online && { latency_ms: Math.round(h.latency()) }),
-        usage: { at: h.measuredAt(), cpu: h.cpuPercent(h.measuredAt()), memory: (h.memoryUsed(h.measuredAt()) / h.facts.memory) * 100, disk: percent, disk_mount: disk.mountpoint },
+        usage: { at: h.measuredAt(), cpu: h.cpuPercent(h.measuredAt()), memory: (h.memoryUsed(h.measuredAt()) / h.facts.memory) * 100, disk: percent, disk_mount: outside(disk.mountpoint) },
     };
 }
 
@@ -70,7 +74,7 @@ function matches(h: Host, query: URLSearchParams): boolean {
     const { name, ip, system, place } = h.facts;
     const text = [name, ip, system.name, place.city, ...h.tags.map(tagText)].join(" ").toLowerCase();
     return (
-        text.includes((query.get("q") ?? "").toLowerCase()) && any("status", [h.online ? "online" : "offline"]) && any("os", ["linux"]) && any("machine_type", [machineType(h)]) &&
+        text.includes((query.get("q") ?? "").toLowerCase()) && any("status", [h.online ? "online" : "offline"]) && any("os", [h.os]) && any("machine_type", [machineType(h)]) &&
         any("tag", h.tags.flatMap((t) => [t.key, tagText(t)])) && any("place", [placeID(h)])
     );
 }
@@ -86,7 +90,7 @@ function list({ at, query }: Call): api.HostListResponse {
 function facets(hosts: Host[]): api.HostFacets {
     const count = (values: string[]): api.HostFacet[] => [...Map.groupBy(values, (v) => v)].map(([value, all]) => ({ value, count: all.length })).sort((a, b) => (a.value < b.value ? -1 : 1));
     return {
-        status: count(hosts.map((h) => (h.online ? "online" : "offline"))), os: count(hosts.map(() => "linux")), machine_type: count(hosts.map(machineType)),
+        status: count(hosts.map((h) => (h.online ? "online" : "offline"))), os: count(hosts.map((h) => h.os)), machine_type: count(hosts.map(machineType)),
         tag: count(hosts.flatMap((h) => h.tags.map(tagText))),
     };
 }
@@ -99,10 +103,10 @@ function sysinfo(h: Host): api.SysInfoResponse {
         ...system(h), num_cpu_physical: physicalCores(h), cpu_percent: h.cpuPercent(), load1: h.load(), load5: h.load(5), load15: h.load(15),
         mem_total: memory, mem_used: used, mem_free: Math.round((memory - used) * 0.4), mem_available: memory - used, swap_total: 0, swap_used: 0,
         disk_total: disk.total, disk_used: h.files.used(disk),
-        disks: h.files.disks.map((d) => ({ device: d.device, mountpoint: d.mountpoint, fstype: d.fstype, total_bytes: d.total, used_bytes: h.files.used(d) })),
+        disks: h.files.disks.map((d) => ({ device: d.device, mountpoint: outside(d.mountpoint), fstype: d.fstype, total_bytes: d.total, used_bytes: h.files.used(d) })),
         interfaces: [
-            { name: "eth0", addrs: [`${h.facts.ip}/24`], mac: baseMAC(h), mtu: 1500, flags: "up|broadcast|multicast", is_up: true },
-            { name: "lo", addrs: ["127.0.0.1/8"], mtu: 65536, flags: "up|loopback", is_up: true, is_loopback: true },
+            { name: h.kind.network, addrs: [`${h.facts.ip}/24`], mac: baseMAC(h), mtu: 1500, flags: "up|broadcast|multicast", is_up: true },
+            { name: h.kind.loopback, addrs: ["127.0.0.1/8"], mtu: 65536, flags: "up|loopback", is_up: true, is_loopback: true },
         ],
         default_gateway: `${h.facts.ip.slice(0, h.facts.ip.lastIndexOf("."))}.1`, virtualization: h.facts.hardware ? "" : "kvm", container_runtime: h.containers.length > 0 ? "docker" : undefined,
         process_count: h.processes().length, uptime_seconds: now() - h.facts.bootedAt, sampled_at_unix: now(),
@@ -127,12 +131,15 @@ const KINDS: [kind: api.InventoryKindStatus["kind"], plugin: string][] = [
     ["services", "systemd"], ["backups", "files"],
 ];
 
+/** What is collected on the systems other than Linux. */
+const ELSEWHERE: Record<Host["os"], string[]> = { linux: [], windows: ["environment", "command_history", "package_audit"], darwin: ["environment", "command_history"] };
+
 function inventoryStatus(h: Host): api.InventoryStatusResult {
     const kind = (name: api.InventoryKindStatus["kind"], plugin: string): api.InventoryKindStatus => ({
-        kind: name, plugin_id: `com.platypus.sys-${plugin}-linux`, auto_collect: true, consecutive_failures: 0, interval_seconds: 3600, last_trigger: "schedule",
+        kind: name, plugin_id: `com.platypus.sys-${plugin}-${h.os}`, auto_collect: true, consecutive_failures: 0, interval_seconds: 3600, last_trigger: "schedule",
         last_attempt_unix: collectedAt(h), last_success_unix: collectedAt(h), next_run_unix: collectedAt(h) + 3600,
     });
-    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, kinds: KINDS.map(([name, plugin]) => kind(name, plugin)) };
+    return { host_id: h.id, online: h.online, policy_mode: "full", schedule_interval_seconds: 3600, kinds: KINDS.filter(([name]) => h.linux || ELSEWHERE[h.os].includes(name)).map(([name, plugin]) => kind(name, plugin)) };
 }
 
 const proof = (h: Host): api.HostControlProofResponse => ({ host_id: h.id, project_id: h.project.id, issued_at: "", last_error: "", path: "", token: "", updated_at_unix: 0, written_at: "" });

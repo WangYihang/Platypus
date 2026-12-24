@@ -37,6 +37,7 @@ export const shop: World = {
             { who: ADA, at: office.workday(3, "09:14:06"), command: "grep PasswordAuthentication /etc/ssh/sshd_config" },
             { who: BEN, at: office.workday(1, "13:27:51"), command: "docker ps", tag: "role=web" },
         ],
+        reports: [{ who: BEN, at: office.workday(4, "14:36:12"), host: "web-01" }, { who: BEN, at: office.workday(4, "14:52:47"), host: "files-01" }],
         tunnel: { targets: [["db-01", 5432], ["metrics-01", 9090]], open: { who: BEN, through: "api-01" } },
         archived: { name: "web-old", ip: "192.0.2.10", like: "web-01", reason: "Replaced by web-01 and web-02" },
         awaited: { name: "edge-sp", arch: "arm64" },

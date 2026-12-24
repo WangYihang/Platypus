@@ -1,6 +1,7 @@
 import type * as api from "@/lib/api/schema.gen";
 import { HOST_VIEWS, viewPlugins } from "@/pages/host/views";
 
+import { networkOf } from "../world/address";
 import { KERNEL } from "../world/base";
 import type { Host, LogLine } from "../world/host";
 import { hash } from "../world/random";
@@ -12,10 +13,10 @@ import { AGENT, P, type Routes, hostOf } from "./server";
 
 const id = (name: string) => `com.platypus.sys-${name}`;
 /** All that the views of a host may need: then none of them asks to install one. */
-const IDS = [...new Set(HOST_VIEWS.flatMap((view) => viewPlugins(view, "linux") ?? []))];
+const idsOf = ({ os }: Host) => new Set(HOST_VIEWS.flatMap((view) => viewPlugins(view, os) ?? []));
 
-const installed = async (): Promise<api.InstalledPlugin[]> =>
-    (await import("./plugin_catalog")).CATALOG.filter((p) => IDS.includes(p.id)).map((p) => ({
+const installed = async (h: Host, ids = idsOf(h)): Promise<api.InstalledPlugin[]> =>
+    (await import("./plugin_catalog")).CATALOG.filter((p) => ids.has(p.id)).map((p) => ({
         id: p.id, name: p.name, version: p.version, author: "Platypus", enabled: true, granted_capabilities: p.capabilities, install_unix: OPENED - 27 * DAY - 8123, publisher_key_id: "", publisher_status: "system",
     }));
 
@@ -38,10 +39,10 @@ const units: Method = (h) => ({
     totalCount: h.services.length,
 });
 
-function unitAction(h: Host, name: string, action: string): string | undefined {
+export function unitAction(h: Host, name: string, action: string): string | undefined {
     const service = h.service(name);
     if (!service) return `Unit ${name} not found.`;
-    if (name.startsWith("platypus-agent") && action !== "enable") return "The demo needs its agent.";
+    if (name.startsWith(h.kind.agent) && action !== "enable") return "The demo needs its agent.";
     if (action === "stop" || action === "restart") h.stop(service);
     const works = action === "start" || action === "restart" ? h.start(service) : true;
     return works ? undefined : `Job for ${service.name} failed because the control process exited with error code.`;
@@ -63,16 +64,25 @@ const query: Method = (h, { priority, lines = 200, kernel, ...asked }) => {
     return { entries: h.journal.map(entry).filter((_, i) => wanted(h.journal[i]!)).slice(-Number(lines)) };
 };
 
+/** Ports that only administrators and other machines use: nobody is there for long. */
+const FOR_ADMINS = new Set([22, 135, 3389, 5900, 5985]);
+
 /** Who is connected to the ports of a host: each stays for a minute or two. */
 export function connections(h: Host) {
     const turn = (i: number) => Math.floor((now() + i * 31) / 97);
-    return listeners(h).filter((l) => l.exposure === "any" && l.port !== 22).flatMap((l) =>
+    // Those of an office host sit in the same network.
+    const [network, first, many] = h.role.office ? [networkOf(h.facts.ip), 70, 25] : ["203.0.113", 20, 200];
+    const peer = (n: number) => `${network}.${first + Math.floor(n * many)}`;
+    return listeners(h).filter((l) => l.exposure === "any" && !FOR_ADMINS.has(l.port)).flatMap((l) =>
         Array.from({ length: 2 + Math.floor(hash(h.seed, l.port, turn(0)) * 5) }, (_, i) => ({
-            proto: l.protocol, localAddr: h.facts.ip, localPort: l.port, peerAddr: `203.0.113.${20 + Math.floor(hash(h.seed, l.port, i, turn(i)) * 200)}`, peerPort: 40_000 + Math.floor(hash(i, l.port, h.seed, turn(i)) * 20_000),
+            proto: l.protocol, localAddr: h.facts.ip, localPort: l.port, peerAddr: peer(hash(h.seed, l.port, i, turn(i))), peerPort: 40_000 + Math.floor(hash(i, l.port, h.seed, turn(i)) * 20_000),
             state: "ESTABLISHED", pid: l.owners[0]!.pid, process: l.owners[0]!.name,
         })),
     );
 }
+
+/** Whether a filter of a page is in what it is about. */
+export const found = (about: string, filter: unknown) => typeof filter !== "string" || about.toLowerCase().includes(filter.toLowerCase());
 
 const METHODS: Record<string, Method> = {
     [`${id("disk-linux")} list_filesystems`]: filesystems,
@@ -90,24 +100,31 @@ const METHODS: Record<string, Method> = {
     [`${id("process")} kill`]: (h, { pid }) => (h.kill(Number(pid)) ? {} : { error: "Operation not permitted" }),
 };
 
+/** Those of Windows and macOS are loaded when somebody opens such a host. */
+const methods = async (): Promise<Record<string, Method>> => {
+    const { WINDOWS, DARWIN } = await import("./plugin_answers");
+    return { ...METHODS, ...Object.fromEntries(Object.entries({ ...WINDOWS, ...DARWIN }).map(([name, method]) => [id(name), method])) };
+};
+
 const encode = (answer: object) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(answer))));
 const decode = (payload: string): Record<string, unknown> => (payload ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload), (c) => c.charCodeAt(0)))) : {});
 
-function call(agent: string, body: api.BulkPluginCallRequest): api.BulkPluginCallResult {
+async function call(agent: string, body: api.BulkPluginCallRequest): Promise<api.BulkPluginCallResult> {
     const host = hostByID(agent);
-    const method = METHODS[`${body.plugin_id} ${body.method}`];
+    const name = `${body.plugin_id} ${body.method}`;
+    const method = METHODS[name] ?? (await methods())[name];
     if (!host?.online) return { agent_id: agent, ok: false, error: "agent is offline" };
     if (!method) return { agent_id: agent, ok: false, error: `${body.plugin_id} ${body.method}: not part of the demo` };
     return { agent_id: agent, ok: true, payload: encode(method(host, decode(body.payload ?? ""))) };
 }
 
 export const pluginRoutes: Routes = {
-    [`GET ${AGENT}/plugins`]: async (c) => (hostOf(c), { plugins: await installed() }),
+    [`GET ${AGENT}/plugins`]: async (c) => ({ plugins: await installed(hostOf(c)) }),
     [`GET ${AGENT}/plugin_compat`]: (): api.PluginCompatJSON => ({ agent_support: { features: [], host_functions: [], legacy: false }, blocks: [] }),
     [`GET ${P}/plugins/updates`]: () => ({ updates: [] }),
     "GET /api/v1/system-plugins": (): api.SystemPluginsResponse => ({ plugins: [] }),
     [`POST ${P}/agents/bulk/plugin_call`]: async (c) => {
         const body = await c.json<api.BulkPluginCallRequest>();
-        return { results: (body.agent_ids ?? []).map((a) => call(a, body)) } satisfies api.BulkPluginCallResponse;
+        return { results: await Promise.all((body.agent_ids ?? []).map((a) => call(a, body))) } satisfies api.BulkPluginCallResponse;
     },
 };

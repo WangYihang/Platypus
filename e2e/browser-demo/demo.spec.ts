@@ -113,6 +113,8 @@ const PAGES = [
     ...["approvals", "install", "tokens"].map((v) => `hosts/enrollment/${v}`), ...["general", "members", "collection", "port-forwarding"].map((v) => `settings/${v}`),
     ...["account/tokens", "account/ai-agents", "account/ai-agents/connect", "marketplace", ...["users", "access-control", "settings", "plugin-publishers", "server"].map((v) => `admin/${v}`)].map((v) => `/${v}`),
     ...["info", "timeline", "usage", "files", "processes", "services", "disks", "disk-space", "mounts", "containers", "network", "logs", "security", "ssh", "logins", "credential-files", "network-security", "file-integrity", "autostart", "history", "config", "packages", "package-audit", "tasks", "users", "backups", "hardware", "developer-tools", "repositories", "environment", "neighbours", "reports", "port-forwarding"].map((v) => `hosts/host-web-01/${v}`),
+    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "package-audit", "tasks", "users", "disks", "environment", "security", "network", "port-forwarding", "firewall", "logs", "history", "plugins"].map((v) => `hosts/host-win-office/${v}`),
+    ...["info", "timeline", "usage", "reports", "files", "processes", "services", "packages", "users", "disks", "mounts", "environment", "security", "network", "port-forwarding", "firewall", "config", "logs", "history", "plugins"].map((v) => `hosts/host-mac-design/${v}`),
 ];
 for (const at of PAGES) {
     test(`has data for ${at}`, async ({ page, demo }) => {
@@ -135,6 +137,18 @@ test("runs one command on the hosts that are chosen", async ({ page, demo }) => 
     await expect(page.getByRole("row", { name: /web-01/ })).toContainText("2.14.0");
     await expect(page.getByRole("row", { name: /web-02/ })).toContainText("2.13.2");
     await expect(page.getByRole("row", { name: /ci-01/ })).toContainText("Offline");
+});
+
+test("hears from the hosts without being asked", async ({ page, demo }) => {
+    await demo.open("hosts");
+    const row = page.getByRole("row", { name: /pi-store/ });
+    const before = await row.innerText();
+    await expect(row).not.toHaveText(before, { useInnerText: true, timeout: 45_000 });
+});
+
+test("has a report that ben made", async ({ page, demo }) => {
+    await demo.open("hosts/host-web-01/reports");
+    await expect(page.locator("#main")).toContainText("ben");
 });
 
 test("makes a report on a host, and shows it", async ({ page, demo }) => {

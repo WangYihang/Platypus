@@ -1,13 +1,13 @@
 import type { Host } from "../world/host";
-import { complete } from "./complete";
 import { LineEditor, firstKey } from "./editor";
-import { type Screen, Shell } from "./shell";
+import { completeIn, openShell } from "./open";
+import type { Screen } from "./shell";
 
 const welcome = (host: Host) => `${host.facts.system.name}, ${host.facts.name}\r\nDemo with made-up data. "help" lists the commands.\r\n\r\n`;
 
 /** A shell at a terminal: keys go in, and what the terminal shows comes out. */
 export class Session {
-    readonly shell: Shell;
+    readonly shell: ReturnType<typeof openShell>;
     private readonly screen: Screen;
     private readonly editor: LineEditor;
     /** What was typed while a command ran. */
@@ -21,8 +21,8 @@ export class Session {
         private readonly onEnd: () => void,
     ) {
         this.screen = { columns, write: (text) => write(text.replace(/\r?\n/g, "\r\n")) };
-        this.shell = new Shell(host, this.screen);
-        this.editor = new LineEditor({ write, columns: () => this.screen.columns }, this.shell.history, (line) => complete(this.shell, line));
+        this.shell = openShell(host, this.screen);
+        this.editor = new LineEditor({ write, columns: () => this.screen.columns }, this.shell.history, (line) => completeIn(this.shell, line));
         write(welcome(host));
         this.editor.start(this.shell.prompt);
     }

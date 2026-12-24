@@ -2,6 +2,7 @@ import type { Code } from "@/lib/api/schema.gen";
 
 import { notInDemo } from "../texts";
 import { FileError } from "../world/files";
+import { outside } from "../world/paths";
 import type { Host } from "../world/host";
 import { catchUp } from "../world/live";
 import { now } from "../world/time";
@@ -73,7 +74,7 @@ const json = (body: object, status = 200) => new Response(JSON.stringify(body), 
 function refuse(error: unknown): Response {
     if (error instanceof FileError) {
         const [status, code]: [number, Code] = error.code === "ENOENT" ? [404, "not_found"] : [400, error.code === "ENOSPC" ? "no_space" : "invalid_argument"];
-        return json({ error: `${error.path}: ${error.message.toLowerCase()}`, code }, status);
+        return json({ error: `${outside(error.path)}: ${error.message.toLowerCase()}`, code }, status);
     }
     if (error instanceof Refusal) return json({ error: error.message, code: error.code, ...error.more }, error.status);
     throw error;

@@ -84,6 +84,7 @@ const uname: Command = {
         const { has } = options(c.args, "a r s n m");
         const { system, name } = c.host.facts;
         const machine = system.arch === "arm64" ? "aarch64" : "x86_64";
+        if (!c.host.linux) return c.out(has("a") ? `Darwin ${name} ${system.kernel} Darwin Kernel Version ${system.kernel}: RELEASE_ARM64_T8132 arm64\n` : `${has("r") ? system.kernel : has("m") ? "arm64" : has("n") ? name : "Darwin"}\n`);
         if (has("a")) return c.out(`Linux ${name} ${system.kernel} #1 SMP PREEMPT_DYNAMIC ${machine} GNU/Linux\n`);
         const parts = [has("s") && "Linux", has("n") && name, has("r") && system.kernel, has("m") && machine].filter(Boolean);
         c.out(`${parts.join(" ") || "Linux"}\n`);
@@ -105,7 +106,7 @@ const id: Command = {
 
 function end(c: Context, pid: number) {
     if (pid === Number(c.env.get("$"))) return c.exit();
-    if (pid === c.host.service("platypus-agent")?.pid) throw new Failure(`(${pid}) - the demo needs its agent`);
+    if (pid === c.host.agentPid) throw new Failure(`(${pid}) - the demo needs its agent`);
     if (!c.host.processes().some((p) => p.pid === pid)) throw new Failure(`(${pid}) - No such process`);
     if (!c.host.kill(pid)) throw new Failure(`(${pid}) - Operation not permitted`);
 }

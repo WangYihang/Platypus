@@ -26,7 +26,7 @@ const recordings: Recording[] = [];
 
 function begin(id: string, host: Host, who: Person, at: number, cols: number, rows: number): Recording {
     const view: api.RecordingView = {
-        id, project_id: host.project.id, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: "/bin/bash",
+        id, project_id: host.project.id, host_id: host.id, host_hostname: host.facts.name, agent_id: host.agentID, user_id: who.id, username: who.name, cols, rows, shell: host.kind.shell,
         started_at: iso(at), status: "recording", duration_ms: 0, frame_count: 0, size_bytes: 0,
     };
     const recording = { view, frames: [] };
@@ -43,9 +43,9 @@ function finish(recording: Recording, seconds: number, error?: string) {
 /** A session of before: each command is typed key by key, just before it ran. */
 function replay(host: Host, visit: Visit) {
     const recording = begin(`rec-${visit.id}`, host, visit.who, visit.at, 120, 32);
-    let cwd = "~";
+    let cwd = host.os === "windows" ? "C:\\Windows\\system32" : "~";
     const show = (at: number, text: string) => recording.frames.push([Math.round(Math.max(0, at) * 1000) / 1000, "o", text.replace(/\r?\n/g, "\r\n")]);
-    const prompt = () => `\x1b[1;32mroot@${host.facts.name}\x1b[0m:\x1b[1;34m${cwd}\x1b[0m# `;
+    const prompt = () => host.kind.prompt(host.facts.name, cwd);
     show(0.31, prompt());
     for (const { at, command, output } of visit.steps) {
         const keys = Array.from(command);

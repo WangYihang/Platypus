@@ -6,14 +6,14 @@ import type { Host } from "../world/host";
 import { hex } from "../world/random";
 import { now } from "../world/time";
 import { type Change, DEFAULTS, Watched } from "../world/watched";
-import { fleet, hostsIn, projectOf } from "../world/world";
+import { fleet, linuxIn, projectOf } from "../world/world";
 import { USER } from "./about";
 import { collected } from "./audits";
 import { countSeverities } from "./findings";
 import { has, lets, page } from "./pages";
 import { type Call, HOST, P, type Routes, hostOf, notFound } from "./server";
 
-const watched = new Map(fleet.map((h) => [h.id, new Watched(h)]));
+const watched = new Map(fleet.filter((h) => h.linux).map((h) => [h.id, new Watched(h)]));
 /** Changes that somebody agreed to, for the history of a file. */
 const accepted: api.FileVersionView[] = [];
 
@@ -32,7 +32,7 @@ const view = (h: Host, c: Change): api.FileVersionView => ({
     state: state(c.after), accepted: state(c.before),
 });
 
-export const changesOf = (h: Host): api.FileVersionView[] => watched.get(h.id)!.changes().map((c) => view(h, c));
+export const changesOf = (h: Host): api.FileVersionView[] => watched.get(h.id)?.changes().map((c) => view(h, c)) ?? [];
 
 function summary(h: Host): api.HostFileIntegrity {
     const open = changesOf(h);
@@ -86,7 +86,7 @@ function accept(h: Host, changes: api.FileVersionView[], note?: string): number 
 const hashOfState = (v: api.FileVersionView) => hex(`${v.state.sha256} ${v.state.mode} ${v.state.type}`, 16);
 
 function groups({ at, query }: Call): { groups: api.FileGroup[]; total: number } {
-    const open = hostsIn(at.project).flatMap((h) => changesOf(h).map((v) => ({ h, v }))).filter(({ v }) => has(query, v.path));
+    const open = linuxIn(at.project).flatMap((h) => changesOf(h).map((v) => ({ h, v }))).filter(({ v }) => has(query, v.path));
     const all = [...Map.groupBy(open, ({ v }) => `${v.path} ${hashOfState(v)}`).values()].map((same): api.FileGroup => {
         const { v } = same[0]!;
         const seen = same.map((s) => s.v.seen_at_unix);
@@ -99,7 +99,7 @@ function groups({ at, query }: Call): { groups: api.FileGroup[]; total: number }
 }
 
 const BASE = `${HOST}/file-integrity`;
-const watch = ({ at }: Call): api.FileWatchView => ({ defaults: DEFAULTS, entries: projectOf(at.project).watched, disabled: [], max_entries: 50, updated_at_unix: watched.get(hostsIn(at.project)[0]!.id)!.since, updated_by: USER.username });
+const watch = ({ at }: Call): api.FileWatchView => ({ defaults: DEFAULTS, entries: projectOf(at.project).watched, disabled: [], max_entries: 50, updated_at_unix: watched.get(linuxIn(at.project)[0]!.id)!.since, updated_by: USER.username });
 
 export const fileIntegrityRoutes: Routes = {
     [`GET ${BASE}`]: (c) => summary(hostOf(c)),
@@ -119,7 +119,7 @@ export const fileIntegrityRoutes: Routes = {
     [`GET ${P}/inventory/file-changes`]: groups,
     [`POST ${P}/inventory/file-changes/accept`]: async (c) => {
         const { path, state_hash, note } = await c.json<{ path: string; state_hash: string; note?: string }>();
-        const done = hostsIn(c.at.project).reduce((sum, h) => sum + accept(h, changesOf(h).filter((v) => v.path === path && hashOfState(v) === state_hash), note), 0);
+        const done = linuxIn(c.at.project).reduce((sum, h) => sum + accept(h, changesOf(h).filter((v) => v.path === path && hashOfState(v) === state_hash), note), 0);
         if (done === 0) throw notFound("change");
         return { accepted: done };
     },

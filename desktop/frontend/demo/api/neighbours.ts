@@ -4,7 +4,7 @@ import { baseMAC, networkOf } from "../world/address";
 import type { Host } from "../world/host";
 import { type Machine, machine } from "../world/machines";
 import { DAY, OPENED, now } from "../world/time";
-import { hostsIn, perProject } from "../world/world";
+import { hostsIn, linuxIn, perProject } from "../world/world";
 import { USER } from "./about";
 import { type Audit, auditRoutes, collectedAt } from "./audits";
 import { has, lets, page } from "./pages";
@@ -31,7 +31,7 @@ const neighbours: Audit<api.Neighbour & { flags?: api.AuditFlag[]; user?: string
 
 function machines({ at, query }: Call): api.NetworkMachines {
     const views = all(at.project).flatMap((m): (api.NetworkMachine & { state: string })[] => {
-        const by = hostsIn(at.project).filter((h) => seen(h, m));
+        const by = linuxIn(at.project).filter((h) => seen(h, m));
         if (by.length === 0) return [];
         const last = now() - m.quiet;
         return [{

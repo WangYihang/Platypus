@@ -1,5 +1,5 @@
 import { resolvePath } from "../world/files";
-import { commands } from "./commands";
+import { namesOn } from "./commands";
 import type { Shell } from "./shell";
 
 export interface Completion {
@@ -20,7 +20,7 @@ const quoted = (name: string) => name.replace(/[ '"\\$&;|<>()*?]/g, "\\$&");
 function paths(shell: Shell, word: string, onlyDirectories: boolean): string[] {
     const cut = word.lastIndexOf("/") + 1;
     const [dir, begin] = [word.slice(0, cut), word.slice(cut)];
-    const node = shell.host.files.find(resolvePath(dir.replace(/^~(?=\/)/, "/root") || ".", shell.cwd));
+    const node = shell.host.files.find(resolvePath(dir.replace(/^~(?=\/)/, shell.host.kind.home("root")) || ".", shell.cwd));
     if (node?.kind !== "dir") return [];
     return [...node.entries]
         .filter(([name, n]) => name.startsWith(begin) && (begin || !name.startsWith(".")) && (!onlyDirectories || n.kind === "dir"))
@@ -34,7 +34,7 @@ export function complete(shell: Shell, line: string): Completion {
     const word = line.slice(start).replace(/\\(.)/g, "$1");
     const before = (line.slice(0, start).split(/[|;&]/).at(-1) ?? "").trim().replace(/^sudo\b\s*/, "");
     const from = (names: string[]) => names.filter((n) => n.startsWith(word)).map((n) => `${n} `).sort();
-    if (before === "" && !word.includes("/")) return { start, choices: from(Object.keys(commands)) };
+    if (before === "" && !word.includes("/")) return { start, choices: from(namesOn(shell.host)) };
     const command = before.split(/\s+/)[0]!;
     const named = NAMED[command];
     return { start, choices: named ? from(named(shell)) : paths(shell, word, command === "cd" || command === "rmdir") };

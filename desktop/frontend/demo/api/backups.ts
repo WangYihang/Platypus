@@ -4,7 +4,7 @@ import { changed } from "../world/changes";
 import type { File } from "../world/files";
 import type { Host } from "../world/host";
 import { DAY, GB, HOUR, KB, OPENED, iso, now } from "../world/time";
-import { hostsIn, perProject } from "../world/world";
+import { linuxIn, perProject } from "../world/world";
 import { USER } from "./about";
 import { collectedAt } from "./audits";
 import { textsOf } from "./findings";
@@ -16,7 +16,7 @@ type Check = api.BackupCheck;
 
 const checksIn = perProject(({ backups }): Check[] => backups.map((b, i) => ({ ...b, updated_at_unix: OPENED - 171 * DAY - 4211 + 304 * i, updated_by: USER.id })));
 
-const hostsOf = (project?: string, tag?: string) => hostsIn(project).filter((h) => !tag || hasTag(h, tag));
+const hostsOf = (project?: string, tag?: string) => linuxIn(project).filter((h) => !tag || hasTag(h, tag));
 const checksOf = (h: Host) => checksIn(h.project.id).filter((c) => !c.tag || hasTag(h, c.tag));
 
 /** The files that a pattern with * means, the newest first. */

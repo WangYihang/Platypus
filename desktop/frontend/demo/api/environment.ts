@@ -6,6 +6,7 @@ import { textOf } from "../world/files";
 import type { Container, Host, Process } from "../world/host";
 import { hex } from "../world/random";
 import { collected, collectedAt } from "./audits";
+import { elsewhere } from "./environment_elsewhere";
 import { csvOf } from "./csv";
 import { chosenHosts, lets, page } from "./pages";
 import { type Call, HOST, P, type Routes, hostOf } from "./server";
@@ -37,17 +38,19 @@ function ofProcess(h: Host, p: Process): Variables {
 }
 
 const processesOf = (h: Host): HostEnvProcess[] =>
+    !h.linux ? elsewhere(h).processes :
     h.processes().filter((p) => p.started <= collectedAt(h) || h.online).map((p) => ({ pid: p.pid, ppid: p.ppid, uid: uidOf(p.user), user: p.user, name: p.name, cmdline: p.command.split(" "), executable: p.command.startsWith("/") ? p.command.split(" ")[0] : undefined, cwd: "/", started_at_unix: p.started, environment: ofProcess(h, p) }));
 
 const files = (): [path: string, user: string][] => [["/etc/environment", "root"], ["/etc/default/locale", "root"], ["/root/.bashrc", "root"], ...logins().map((user): [string, string] => [`/home/${user}/.bashrc`, user])];
 
 const filesOf = (h: Host): HostEnvFile[] =>
+    !h.linux ? elsewhere(h).files :
     files().filter(([path]) => h.files.find(path)).map(([path, user]) => ({ path, user, kind: path.startsWith("/etc") ? "system" : "user", variables: pairs(read(h, path), /^\s*(?:export )?(\w+)=(.*)$/gm) }));
 
 function snapshot(h: Host): HostEnvSnapshot {
     const [processes, files] = [processesOf(h), filesOf(h)];
     const count = [...processes.map((p) => p.environment!), ...files.map((f) => f.variables!)].reduce((sum, v) => sum + Object.keys(v).length, 0);
-    return { collected_at_unix: collectedAt(h), hostname: h.facts.name, agent_pid: h.service("platypus-agent")?.pid, processes, files, process_count: processes.length, file_count: files.length, variable_count: count };
+    return { collected_at_unix: collectedAt(h), hostname: h.facts.name, agent_pid: h.agentPid, processes, files, process_count: processes.length, file_count: files.length, variable_count: count };
 }
 
 const view = (h: Host): api.HostEnvironmentResult => ({ host_id: h.id, project_id: h.project.id, policy_mode: "full", redaction: "none", collected_at_unix: collectedAt(h), updated_at_unix: collectedAt(h) + 1, snapshot: { ...snapshot(h) } });

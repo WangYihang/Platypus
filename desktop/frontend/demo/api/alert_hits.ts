@@ -2,6 +2,7 @@ import type * as api from "@/lib/api/schema.gen";
 import type { AlertKind, Severity } from "@/lib/api";
 
 import type { Host } from "../world/host";
+import { outside } from "../world/paths";
 import { DAY, HOUR, MINUTE, OPENED, iso, now } from "../world/time";
 import { backupProblems } from "./backups";
 import { failedServices } from "./collected";
@@ -37,14 +38,14 @@ const usage: Finder = (h, { metric = "disk", limit_percent: limit = 90, high_min
     const detail = (since: number) => `At ${limit}% or more for ${high_min} min, up to ${time(since)}.`;
     if (metric === "disk") {
         return h.files.disks.flatMap((disk) => {
-            const used = h.files.used(disk);
+            const [used, mount] = [h.files.used(disk), outside(disk.mountpoint)];
             const percent = ((used / disk.total) * 100).toFixed(0);
             if (Number(percent) < limit) return [];
             // As the curve of the disk has it.
             let since = OPENED;
             while (OPENED - since < 90 * DAY && h.files.usedAt(disk, since, used) >= (disk.total * limit) / 100) since -= 15 * MINUTE;
-            const values = { disk: disk.mountpoint, percent };
-            return [{ id: disk.mountpoint, since, title: `Disk ${disk.mountpoint} is ${percent}% full`, detail: detail(since), texts: texts("disk_full", values, since) }];
+            const values = { disk: mount, percent };
+            return [{ id: mount, since, title: `Disk ${mount} is ${percent}% full`, detail: detail(since), texts: texts("disk_full", values, since) }];
         });
     }
     // It counts only what has been high all that time.

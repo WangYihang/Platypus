@@ -49,7 +49,7 @@ function topology({ at: { project: project_id = "" } }: Call): api.TopologySnaps
         mesh_nodes: [{ node_id: "server", kind: "self" }, ...online(hosts).map((h): api.TopologyNode => ({ node_id: h.agentID, kind: "agent", host_id: h.id, project_id }))],
         links: online(hosts).map((h) => ({ a: "server", b: h.agentID, up: true, rtt_ns: Math.round(h.latency() * 1e6) })),
         machines: hosts.map((h) => ({
-            project_id, host_id: h.id, hostname: h.facts.name, fingerprint: "", approval_status: "approved" as const, os: "linux", online: h.online,
+            project_id, host_id: h.id, hostname: h.facts.name, fingerprint: "", approval_status: "approved" as const, os: h.os, online: h.online,
             first_seen_at: iso(joined(h)), last_seen_at: iso(h.lastSeen()),
             sessions: sessions.filter((s) => s.host_id === h.id && !s.disconnected_at).map((s) => ({ id: s.id, active: true, connected_at: s.connected_at, remote_addr: s.remote_addr, user: s.user, version: s.version })),
         })),

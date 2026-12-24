@@ -1,6 +1,8 @@
 import { type V2FileEntry } from "@/platform/App.web";
 
 import { DIR_SIZE, type Node, bytesOf, nameOf } from "../world/files";
+import type { Host } from "../world/host";
+import { inside } from "../world/paths";
 import { GB, iso, now } from "../world/time";
 import { AGENT, type Call, Refusal, type Routes, liveHost } from "./server";
 
@@ -9,14 +11,14 @@ const REGULAR = 0o100000;
 // A browser would have to hold the whole file.
 const MOST_READ = 0.05 * GB;
 
-function entry(name: string, node: Node): V2FileEntry {
+function entry(name: string, node: Node, { os }: Host): V2FileEntry {
     const dir = node.kind === "dir";
-    return { name, mode: (dir ? DIRECTORY : REGULAR) | node.mode, mode_known: true, size: dir ? DIR_SIZE : node.size, mtime_unix_nano: node.mtime * 1e9 };
+    return { name, mode: (dir ? DIRECTORY : REGULAR) | node.mode, mode_known: os !== "windows", size: dir ? DIR_SIZE : node.size, mtime_unix_nano: node.mtime * 1e9 };
 }
 
 const path = ({ query }: Call, name = "path") => {
-    const p = query.get(name);
-    if (!p?.startsWith("/")) throw new Refusal(400, "invalid_argument", `${name} is not absolute`);
+    const p = inside(query.get(name) ?? "");
+    if (!p.startsWith("/")) throw new Refusal(400, "invalid_argument", `${name} is not absolute`);
     return p === "/" ? p : p.replace(/\/+$/, "");
 };
 const on = ({ query }: Call, name: string) => ["1", "true"].includes(query.get(name) ?? "");
@@ -28,9 +30,10 @@ const SORTS: Record<string, (e: V2FileEntry) => string | number> = {
 
 function list(c: Call) {
     const at = path(c);
-    const dir = liveHost(c).files.dir(at);
+    const h = liveHost(c);
+    const dir = h.files.dir(at);
     const q = (c.query.get("q") ?? "").toLowerCase();
-    const all = [...dir.entries].map(([name, node]) => entry(name, node)).filter((e) => e.name.toLowerCase().includes(q) && !(on(c, "hide_hidden") && e.name.startsWith(".")));
+    const all = [...dir.entries].map(([name, node]) => entry(name, node, h)).filter((e) => e.name.toLowerCase().includes(q) && !(on(c, "hide_hidden") && e.name.startsWith(".")));
     const by = SORTS[c.query.get("sort") ?? "name"] ?? SORTS.name!;
     const down = on(c, "desc") ? -1 : 1;
     const isDir = (e: V2FileEntry) => (e.mode & DIRECTORY && !(e.mode & REGULAR) ? 0 : 1);
@@ -54,7 +57,7 @@ function read(c: Call) {
 export const fileRoutes: Routes = {
     [`GET ${AGENT}/fs/list`]: list,
     [`GET ${AGENT}/fs/read`]: read,
-    [`GET ${AGENT}/fs/stat`]: (c) => ({ entry: entry(nameOf(path(c)), liveHost(c).files.get(path(c))) }),
+    [`GET ${AGENT}/fs/stat`]: (c) => ({ entry: entry(nameOf(path(c)), liveHost(c).files.get(path(c)), liveHost(c)) }),
     [`DELETE ${AGENT}/fs/remove`]: (c) => {
         liveHost(c).files.remove(path(c), { recursive: on(c, "recursive") });
         return { ok: true };

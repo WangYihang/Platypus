@@ -1,10 +1,12 @@
+import type { HostOS } from "@/lib/hostSystem";
+
 import type { ProjectData, Role } from "./contract";
 import { runBackup } from "./backup";
 import { changed } from "./changes";
 import { hash, hashOf, hex } from "./random";
 import { BACKUP_AT, BACKUP_TAKES, type Rhythm, drift, rhythm, unrest } from "./rhythm";
-import { asText } from "./live";
-import { DAY, HOUR, MB, MINUTE, OPENED, ago, now } from "./time";
+import { KINDS } from "./systems/kinds";
+import { DAY, HOUR, MB, MINUTE, OPENED, ago, now, stamp } from "./time";
 import type { Disk } from "./tree";
 import { Tree } from "./tree";
 import type { Failure, Visit } from "./visits";
@@ -18,6 +20,8 @@ export interface Program {
     threads?: number;
     /** What makes its curve another one. */
     salt?: number;
+    /** Processes that it starts at once, and that do its work. */
+    workers?: Omit<Program, "workers" | "salt">[];
 }
 
 export interface Port {
@@ -36,6 +40,8 @@ export interface Service {
     pid?: number;
     ports?: Port[];
     exitCode?: number;
+    /** As Windows has it. */
+    starts?: "automatic" | "manual" | "disabled";
     /** A job that a timer starts, and that ends by itself. */
     job?: "backup";
 }
@@ -84,6 +90,7 @@ export interface Place {
 }
 
 export interface System {
+    os: HostOS;
     platform: string;
     family: string;
     version: string;
@@ -91,6 +98,9 @@ export interface System {
     kernel: string;
     arch: string;
 }
+
+/** A line of the journal as text, as journalctl and /var/log/syslog have it. */
+export const asText = (h: Host, l: LogLine) => `${stamp(l.at)} ${h.facts.name} ${l.unit.replace(/\.service$/, "")}: ${l.message}\n`;
 
 /** What does not change while the page is open. */
 export interface Facts {
@@ -115,6 +125,8 @@ export interface Facts {
     passwordsSince?: number;
     /** Its processor has a weakness; perhaps somebody said why that is all right. */
     mds?: { accepted?: string };
+    /** Windows: an old device still needs SMBv1. */
+    smb1?: boolean;
     /** Somebody went through its settings by hand. */
     hardened?: boolean;
     updatesByHand?: boolean;
@@ -124,13 +136,21 @@ export interface Facts {
     deployed?: { at: number; containers: string[]; from: string; to: string };
 }
 
-const KERNEL_MEMORY = 310 * MB;
+/** What the systems write when a service starts, runs and stops. */
+const SAID: Record<HostOS, (s: Service) => [starting: string, started: string, stopped: string]> = {
+    linux: ({ name, description }) => [`Starting ${name} - ${description}...`, `Started ${name} - ${description}.`, `Stopped ${name} - ${description}.`],
+    windows: ({ description }) => ["", `The ${description} service entered the running state.`, `The ${description} service entered the stopped state.`],
+    darwin: ({ name }) => ["", `Successfully spawned ${name.split(".").pop()} because launch job demand`, `service inactive: ${name}`],
+};
+const SAYS: Record<HostOS, (s: Service) => string> = { linux: (s) => s.name, windows: () => "Service Control Manager", darwin: () => "launchd" };
 
 export class Host {
     readonly files: Tree;
     readonly services: Service[] = [];
     readonly containers: Container[] = [];
     readonly journal: LogLine[] = [];
+    /** Processes that no service is; without any there is one like that of systemd. */
+    readonly roots: Omit<Process, "busy">[] = [];
     readonly tags: { key: string; value?: string }[];
     /** Who was here before the page was opened, and who tried to be. */
     visits: Visit[] = [];
@@ -139,8 +159,11 @@ export class Host {
     noteAt = ago(20 * DAY);
     /** Until when its logs are written; live.ts goes on from there. */
     toldUntil = 0;
+    /** What somebody can change that is in no file. */
+    readonly settings = new Map<string, string>();
     private readonly shells = new Map<number, Process>();
-    private lastPid = 2100;
+    private lastPid = 430;
+    private readonly pids = new Set<number>();
 
     private readonly rhythm: Rhythm;
 
@@ -174,27 +197,58 @@ export class Host {
     private uneven = (text: string, n: number) => hashOf(text, this.seed, n);
 
     /** What a program uses is not the same on any two hosts. */
-    private measured = (p: Program): Program => ({ ...p, salt: Math.floor(this.uneven(p.command, 4) * 1e9), cpu: p.cpu * (0.8 + 0.4 * this.uneven(p.command, 2)), memory: Math.round(p.memory * (0.9 + 0.16 * this.uneven(p.command, 3))) });
+    private measured = (p: Program): Program => ({ ...p, workers: p.workers?.map((w, i) => this.measured({ ...w, salt: i })), salt: Math.floor(this.uneven(p.command, 4 + 10 * (p.salt ?? 0)) * 1e9), cpu: p.cpu * (0.8 + 0.4 * this.uneven(p.command, 2 + 10 * (p.salt ?? 0))), memory: Math.round(p.memory * (0.9 + 0.16 * this.uneven(p.command, 3))) });
+
+    get os(): HostOS {
+        return this.facts.system.os;
+    }
+
+    get linux() {
+        return this.os === "linux";
+    }
+
+    get kind() {
+        return KINDS[this.os];
+    }
 
     /** The name of the service for ssh is not the same everywhere. */
     get sshd() {
         return this.facts.system.family === "rhel" ? "sshd.service" : "ssh.service";
     }
 
-    /** What an account typed, the oldest first: through Platypus everybody is root. */
+    /** What an account typed, the oldest first: through Platypus everybody is who the agent runs as. */
     typed(account: string): { at: number; command: string; visit: Visit }[] {
-        return this.visits.filter((v) => (v.via === "platypus" ? "root" : v.who.account) === account).flatMap((visit) => visit.steps.map(({ at, command }) => ({ at, command, visit })));
+        return this.visits.filter((v) => (v.via === "platypus" ? this.kind.user : v.who.account) === account).flatMap((visit) => visit.steps.map(({ at, command }) => ({ at, command, visit })));
     }
 
-    newPid(): number {
-        this.lastPid += 1 + Math.floor(hash(this.seed, this.lastPid) * 40);
-        return this.lastPid;
+    newPid(since = now(), { workers = [] }: Partial<Program> = {}): number {
+        // What the system starts with comes one after the other.
+        const early = since - this.facts.bootedAt < MINUTE;
+        let pid = early ? (Math.floor(this.lastPid / this.step) + 1 + Math.floor(hash(this.seed, this.lastPid) * 40)) * this.step : this.pidAt(since);
+        const own = () => Array.from({ length: workers.length + 1 }, (_, i) => pid + i * this.step);
+        while (own().some((p) => this.pids.has(p))) pid += this.step;
+        for (const p of own()) this.pids.add(p);
+        if (early) this.lastPid = own().at(-1)!;
+        return pid;
+    }
+
+    /** Those of Windows can be divided by four. */
+    private get step() {
+        return this.os === "windows" ? 4 : 1;
+    }
+
+    /** The number that a process gets which starts then: they go up, a Mac begins again, and Windows takes a free one. */
+    private pidAt(at: number): number {
+        const age = Math.floor(at - this.facts.bootedAt);
+        if (this.os === "windows") return 4 * (700 + Math.floor(hash(this.seed, age) * 2600));
+        const pid = 2600 + Math.floor(age * (0.02 + 0.04 * hash(this.seed, 31)));
+        return this.os === "darwin" ? 500 + (pid % 99_000) : pid;
     }
 
     log(unit: string, message: string, priority = 6, at = now()) {
         const line = { at, unit, message, priority };
         this.journal.push(line);
-        if (unit !== this.sshd) this.files.append(this.syslog, asText(this, line), at);
+        if (this.linux && unit !== this.sshd) this.files.append(this.syslog, asText(this, line), at);
     }
 
     /** Where the journal is also a file; what sshd says is in one of its own. */
@@ -205,28 +259,38 @@ export class Host {
     add(service: Omit<Service, "state" | "since" | "pid"> & Partial<Service>) {
         const added: Service = { state: "active", since: this.facts.bootedAt + 7 + Math.floor(9 * this.uneven(service.name, 1)), ...service };
         added.program = added.program && this.measured(added.program);
-        if (added.state === "active" && added.program) added.pid = this.newPid();
+        if (added.state === "active" && added.program) added.pid = this.newPid(added.since, added.program);
         this.services.push(added);
-        if (added.pid) this.log(added.name, `Started ${added.name} - ${added.description}.`, 6, added.since);
+        if (added.pid) this.tell(added, 1, added.since);
+    }
+
+    private tell(service: Service, what: 0 | 1 | 2, at = now()) {
+        const text = SAID[this.os](service)[what];
+        if (text) this.log(SAYS[this.os](service), text, 6, at);
     }
 
     run(container: Omit<Container, "pid">) {
-        this.containers.push({ ...container, program: this.measured(container.program), pid: container.state === "running" ? this.newPid() : undefined });
+        this.containers.push({ ...container, program: this.measured(container.program), pid: container.state === "running" ? this.newPid(container.since, container.program) : undefined });
     }
 
     service(name: string): Service | undefined {
         return this.services.find((s) => s.name === name || s.name === `${name}.service`);
     }
 
+    /** The process of Platypus itself. */
+    get agentPid() {
+        return this.service(this.kind.agent)?.pid ?? this.roots.find((p) => p.name === this.kind.agent)?.pid;
+    }
+
     /** Whether it runs now, or for a job whether it did its work. */
     start(service: Service): boolean {
         if (service.state === "active") return true;
-        this.log(service.name, `Starting ${service.name} - ${service.description}...`);
+        this.tell(service, 0);
         service.since = now();
         if (service.job) return runBackup(this, service);
         service.state = "active";
-        service.pid = this.newPid();
-        this.log(service.name, `Started ${service.name} - ${service.description}.`);
+        service.pid = this.newPid(now(), service.program);
+        this.tell(service, 1);
         changed();
         return true;
     }
@@ -236,38 +300,44 @@ export class Host {
         service.state = "inactive";
         service.since = now();
         service.pid = undefined;
-        this.log(service.name, `Stopped ${service.name} - ${service.description}.`);
+        this.tell(service, 2);
         changed();
     }
 
     /** A shell that somebody opened: it is a process like the others until it is closed. */
     openShell(user: string): { pid: number; close: () => void } {
         const pid = this.newPid();
-        const agent = this.service("platypus-agent")?.pid ?? 1;
-        this.shells.set(pid, { pid, ppid: agent, name: "bash", command: "/bin/bash -l", user, cpu: 0, busy: 0, memory: 5 * MB, started: now() });
+        const { login, shell } = this.kind;
+        this.shells.set(pid, { pid, ppid: this.agentPid ?? 1, name: programName(shell), command: login, user, cpu: 0, busy: 0, memory: 5 * MB, started: now() });
         return { pid, close: () => this.shells.delete(pid) };
     }
 
     /** What runs, and how busy it is at a time. */
     processes(at = now()): Process[] {
-        const first = { pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.07, memory: 13 * MB, started: this.facts.bootedAt };
+        const systemd = { pid: 1, ppid: 0, name: "systemd", command: "/sbin/init", user: "root", cpu: 0.07, memory: 13 * MB, started: this.facts.bootedAt };
+        const roots: Omit<Process, "busy">[] = this.roots.length > 0 ? this.roots : [systemd];
+        // On Windows the last of them starts the services, elsewhere the first process does.
+        const parent = this.os === "windows" ? roots.at(-1)!.pid : 1;
         const running = [
             ...this.services.map((s) => ({ ...s, started: s.since })),
             ...this.containers.map((c) => ({ ...c, started: c.since, name: undefined })),
         ];
         const programs = running.flatMap(({ pid, program, started, name }) =>
-            pid && program ? [{ ...program, pid, ppid: 1, name: programName(program.command), started, service: name }] : [],
+            pid && program
+                ? [{ ...program, pid, ppid: parent }, ...(program.workers ?? []).map((w, i) => ({ ...w, pid: pid + (i + 1) * this.step, ppid: pid }))].map((p) => ({ ...p, name: programName(p.command), started, service: name }))
+                : [],
         );
         const visits = this.activity(at);
-        const live = [first, ...programs].map((p: Omit<Process, "busy">) => ({ ...p, busy: p.cpu * visits * unrest(p.salt ?? 1, at), memory: p.memory * (1 + 0.05 * drift(p.salt ?? 1, at, 45)) }));
+        const live = [...roots, ...programs].map((p: Omit<Process, "busy">) => ({ ...p, busy: p.cpu * visits * unrest(p.salt ?? 1, at), memory: p.memory * (1 + 0.05 * drift(p.salt ?? 1, at, 45)) }));
         return [...live, ...this.jobs(at), ...this.shells.values()].sort((a, b) => a.pid - b.pid);
     }
 
     /** What cron or a timer started, for as long as it takes. */
     private jobs(at: number): Process[] {
         const jobs: Process[] = [];
+        if (!this.linux) return jobs;
         const start = (began: number, busy: number, command: string, user: string, memory: number) =>
-            busy > 0 && jobs.push({ pid: 30_000 + (Math.floor(began / 7) % 30_000), ppid: 1, name: programName(command), command, user, cpu: busy, busy, memory, started: began });
+            busy > 0 && jobs.push({ pid: this.pidAt(began), ppid: 1, name: programName(command), command, user, cpu: busy, busy, memory, started: began });
         start(Math.floor(at / HOUR) * HOUR + 17 * MINUTE + 1, 5 * this.facts.cores * this.rhythm.hourly(at), "run-parts --report /etc/cron.hourly", "root", 3 * MB);
         const { command = "", user = "" } = this.role.nightly ?? {};
         start(Math.floor(at / DAY) * DAY + BACKUP_AT, 55 * this.backingUp(at), command, user, 38 * MB);
@@ -292,7 +362,7 @@ export class Host {
 
     startContainer(container: Container) {
         if (container.state === "running") return;
-        Object.assign(container, { state: "running", since: now(), pid: this.newPid() });
+        Object.assign(container, { state: "running", since: now(), pid: this.newPid(now(), container.program) });
         changed();
     }
 
@@ -316,7 +386,7 @@ export class Host {
     cpuPercent = (at = now()): number => Math.min(100, 0.8 + this.processes(at).reduce((sum, p) => sum + p.busy, 0) / this.facts.cores);
 
     memoryUsed(at = now()): number {
-        const used = KERNEL_MEMORY + this.processes(at).reduce((sum, p) => sum + p.memory, 0);
+        const used = this.kind.memory * MB + this.processes(at).reduce((sum, p) => sum + p.memory, 0);
         // The past had less or more, as there was more to do; now it is what the processes add up to.
         const past = Math.min(1, Math.max(0, OPENED - at) / (3 * HOUR));
         const slow = [0, 1, 2, 3].reduce((sum, i) => sum + this.activity(at - i * 900), 0) / 4;
@@ -345,4 +415,4 @@ export class Host {
     measuredAt = () => this.facts.offlineSince ?? now() - ((now() + this.seed * 13) % MINUTE);
 }
 
-const programName = (command: string) => command.split(" ")[0]!.replace(/:$/, "").split("/").pop()!;
+const programName = (command: string) => /^(?:"([^"]+)"|(\S+))/.exec(command)!.slice(1).find(Boolean)!.replace(/:$|[[\]]/g, "").split(/[/\\]/).pop()!;

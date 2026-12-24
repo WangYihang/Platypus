@@ -66,6 +66,22 @@ export const VISITS: Record<string, () => Visit[]> = {
             [21, "exit"],
         ]),
     ],
+    "win-office": () => [
+        visit("win-office", ADA, office.workday(9, "11:19:37"), "platypus", [
+            [9, "Get-SmbServerConfiguration", "\nEnableSMB1Protocol EnableSMB2Protocol RequireSecuritySignature\n------------------ ------------------ ------------------------\nTrue               True               False\n\n"],
+            [41, "Get-Service BookkeepingServer", "\nStatus  Name              DisplayName\n------  ----              -----------\nRunning BookkeepingServer Bookkeeping Server\n\n"],
+            [17, "Get-Content C:\\Accounting\\Scans\\README.txt", "The scanner puts its files here over SMBv1. Move them to Invoices once they are booked.\n"],
+            [22, "exit"],
+        ], { title: "Who still needs SMBv1?" }),
+    ],
+    "mac-design": () => [
+        visit("mac-design", ADA, office.workday(5, "16:03:52"), "platypus", [
+            [6, "sw_vers -productVersion", "26.7.3\n"],
+            [18, "brew outdated", "ffmpeg (8.1.2) < 8.1.3\ngettext (0.26) < 1.0\nglib (2.86.2) < 2.86.3\nimagemagick (7.1.2-33) < 7.1.2-35\njpeg-turbo (3.1.2) < 3.1.3\nlibpng (1.6.58) < 1.6.59\nxz (5.8.1) < 5.8.2\n"],
+            [27, "du -sh /Users/emil/Pictures", " 87G\t/Users/emil/Pictures\n"],
+            [11, "exit"],
+        ]),
+    ],
     "ci-01": () => [
         visit("ci-01", BEN, CI_LOST - 561, "platypus", [
             [9, "systemctl is-active ci-runner", "active\n"],

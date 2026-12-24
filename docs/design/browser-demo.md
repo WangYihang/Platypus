@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built, except its Windows and macOS hosts; the [Chinese world](#the-chinese-world) is approved and not built. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built; the [Chinese world](#the-chinese-world) is approved and not built. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 
@@ -33,7 +33,7 @@ The visitor is an admin so that every page can be opened. What would need a serv
 | win-office | Windows Server 2022 | Amsterdam | Accounting |
 | mac-design | macOS | Amsterdam | Product pictures |
 
-web-old is archived: web-01 and web-02 replaced it. Windows and macOS have fewer pages than Linux; before the two go in, each of their pages is looked at.
+web-old is archived: web-01 and web-02 replaced it. Windows and macOS have the pages that v2.0.0 has for them, and each opens its own shell: PowerShell and zsh. On win-office the scan finds SMBv1, which an old scanner still needs; `Set-SmbServerConfiguration -EnableSMB1Protocol $false` closes the finding.
 
 ## What happened
 
@@ -108,7 +108,7 @@ Taken from the first page and the features page of the website and from the navi
 | Git repositories, developer tools | Host pages | ci-01, web-01 |
 | Inspections | Security, Inspections | A weekly check of all hosts |
 | Machines without an agent | Inventory, Machines | Printers in the office and the warehouse |
-| Report on a host | Report, Reports | files-01 |
+| Report on a host | Report, Reports | Two that ben made, on web-01 and files-01; the visitor can make more |
 | Port forwarding | Port forwarding | PostgreSQL on db-01; shown, not connected |
 | Members and roles | Settings, Admin | ada, ben, chloe |
 | Activity log | Activity, Events | All of the above |
@@ -121,6 +121,8 @@ Taken from the first page and the features page of the website and from the navi
 - **Numbers agree.** `df`, `du`, the pages and the alerts are computed from the same files.
 - **Usage follows work.** Hours of a shop or an office, weekends, bursts, a job every hour, a backup at night. There is no peak in the night in which the backup failed.
 - **Versions belong together.** The packages, their versions and the updates that wait are from the lists of the distributions.
+- **Processes** have the roles, the load and the numbers of real ones: the workers of nginx do the work, and what started later has a higher number.
+- **News.** The hosts tell something new every five seconds, by the event `hosts.changed` of the product. A real server sends it less often.
 - **Addresses** are from the ranges for documentation, names from `example.com`.
 - **Files** that a visitor is likely to open have readable content.
 - **Size.** The data of a page is loaded with that page.
@@ -154,8 +156,8 @@ Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two s
 | | ad-01 | Windows Server 2022 | 域控与 DNS |
 | 生产基地 | mes-01 | Anolis OS 8 | 生产管理系统 |
 | | files-01 | Anolis OS 8 | 图纸与工艺文件 |
-| | line-01, line-02 | Windows 10 | 一号线、二号线数据采集 |
-| | qc-01 | Windows 11 | 质检工位 |
+| | line-01, line-02 | Windows Server 2022 | 一号线、二号线采集服务器 |
+| | qc-01 | Windows Server 2022 | 质检数据采集服务器 |
 | | gw-xc | Debian 12, arm64 | 宣城厂区, behind NAT; offline for three hours |
 | 电商业务 | web-01, web-02 | OpenCloudOS 9 | 商城, in Docker containers |
 | | api-01 | Ubuntu 24.04 | 订单与库存, in containers |
@@ -163,7 +165,7 @@ Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two s
 | | edge-01 | Alpine | 入口代理 |
 | | mac-design | macOS | 商品图片 |
 
-The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS, and the page says so as the product does. No Podman on these hosts.
+The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS, and the page says so as the product does. No Podman on these hosts. Of Windows only Server 2022 is tested; the system of the three hosts of the workshop stands in one place, to be changed when Windows 10 and 11 are.
 
 ### The stories
 
@@ -177,7 +179,7 @@ The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS,
 
 李文静 deploys and changes nginx in recorded sessions, as ben does. Notes, READMEs, comments in configuration files and names of alert rules are Chinese; commands, file names and the logs of programs are English. Windows shows its own texts in Chinese, as a Chinese Windows does.
 
-### To decide
+### Decided
 
-1. The name 衡栎集团, or another.
-2. The addresses: documentation ranges for all hosts, as in the shop. In a Chinese intranet `10.x` would look more natural, and it belongs to nobody. Recommended: `10.x` for the two inner projects, documentation ranges for the cloud and everything public.
+1. The name is 衡栎集团. It stands in one place, so that it can be changed.
+2. Addresses: `10.x` for the two inner projects, documentation ranges for the cloud and everything public.

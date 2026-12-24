@@ -1,3 +1,5 @@
+import type { NotifyEvent } from "@/lib/notify";
+
 import { shellOpened } from "../api/activities";
 import { record } from "../api/recordings";
 import { SERVER } from "../api/server";
@@ -16,8 +18,19 @@ interface End {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-/** The socket for news stays silent: DemoFrame reads all pages again after a change. */
-const QUIET: End = { close: () => undefined };
+/** How often the hosts tell something new, as often as one of so many does. */
+const NEWS_MS = 5000;
+
+/** Only its type comes from the app, which must not load before this. */
+const CHANGED: (typeof NotifyEvent)["HostsChanged"] = "hosts.changed";
+
+/** Says that the hosts of a project changed. What the visitor changes itself is DemoFrame's part. */
+function news(send: (data: string) => void): End {
+    const timer = setInterval(() => {
+        for (const { id } of world.projects) send(JSON.stringify({ type: CHANGED, data: { project_id: id } }));
+    }, NEWS_MS);
+    return { close: () => clearInterval(timer) };
+}
 
 // The first byte of a message; App.web.ts has the protocol.
 const [INPUT, SIZE, SHELL] = [0x30, 0x31, 0x34];
@@ -28,7 +41,7 @@ function terminal(host: Host, send: (data: ArrayBuffer) => void, end: () => void
     let ended: (() => void) | undefined;
     const resize = (columns: number, rows: number) => {
         if (session) return session.resize(columns);
-        frame(SHELL, "/bin/bash");
+        frame(SHELL, host.kind.shell);
         const [recording, closed] = [record(host, columns, rows), shellOpened(host, world.visitor, now())];
         ended = () => {
             recording.end();
@@ -83,14 +96,14 @@ export class DemoSocket extends EventTarget {
         if (this.readyState !== DemoSocket.CONNECTING) return;
         const { origin, pathname } = new URL(this.url);
         const host = hostByID(/\/agents\/([^/]+)\/terminal\/ws$/.exec(pathname)?.[1]);
-        const send = (data: ArrayBuffer) => this.readyState === DemoSocket.OPEN && this.dispatchEvent(new MessageEvent("message", { data }));
+        const send = (data: ArrayBuffer | string) => this.readyState === DemoSocket.OPEN && this.dispatchEvent(new MessageEvent("message", { data }));
         if (origin !== SERVER.replace("http", "ws") || (pathname !== "/notify" && !host?.online)) {
             this.dispatchEvent(new Event("error"));
             this.close(1006);
             return;
         }
         this.readyState = DemoSocket.OPEN;
-        this.end = pathname === "/notify" ? QUIET : terminal(host!, send, () => this.close());
+        this.end = pathname === "/notify" ? news(send) : terminal(host!, send, () => this.close());
         this.dispatchEvent(new Event("open"));
     }
 

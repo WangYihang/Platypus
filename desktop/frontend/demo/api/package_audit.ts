@@ -4,6 +4,7 @@ import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { installedKernels, pending, waitsForRestart } from "../world/packages";
 import { AUTOMATIC, sourcesOf } from "../world/sources";
+import { PENDING } from "../world/systems/windows";
 import { hash } from "../world/random";
 import { DAY, HOUR, now } from "../world/time";
 import { type Audit, auditRoutes } from "./audits";
@@ -36,7 +37,21 @@ function restart(h: Host): api.Restart {
 
 const flagged = (when: boolean, flag: string, severity: api.AuditFlag["severity"]): api.AuditFlag[] => (when ? [{ flag, severity }] : []);
 
+/** Windows has no lists of packages: it asks for updates by itself, and the rest is one of them. */
+function ofWindows(h: Host): Item[] {
+    const { version } = h.facts.system;
+    const policy = "HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU";
+    return [
+        { type: "updates", updates: { manager: "windows", total: 1, listed: 1, security: "known", security_total: 1, refreshed_unix: refreshed(h), installed_unix: h.facts.bootedAt - 1311 }, flags: flagged(true, "security_updates_pending", "medium") },
+        // It loads them, and somebody has to install them.
+        { type: "automatic_updates", automatic_updates: { state: "lists_only", settings: [{ name: "NotificationLevel", value: "3" }, { name: "AUOptions", value: "3", path: policy }, { name: "wuauserv.Start", value: "3" }] }, flags: [] },
+        { type: "restart", restart: { state: "not_needed", running: `Windows ${version.split(" ")[0]}`, reason: "Windows does not wait for a restart." }, flags: [] },
+        { type: "update", update: { name: PENDING.title, available: "", advisory: PENDING.kb, repository: "Windows Update", security: "yes", severity: "Critical" }, flags: flagged(true, "security_updates_pending", "medium") },
+    ];
+}
+
 function itemsOf(h: Host): Item[] {
+    if (h.os === "windows") return ofWindows(h);
     const manager = h.facts.system.family === "rhel" ? "dnf" : "apt";
     const newer = pending(h);
     const holes = newer.filter((p) => p.security).length;

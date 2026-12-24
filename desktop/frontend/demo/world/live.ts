@@ -3,13 +3,14 @@
 // what has happened since the last time, and a page that nobody looks at does nothing.
 
 import { ahead } from "./clock";
-import type { ProjectData, Talk } from "./contract";
+import type { ProjectData } from "./contract";
 import { world } from "./current";
 import type { Host, LogLine } from "./host";
 import type { Person } from "./people";
 import { hashOf } from "./random";
 import { moments } from "./rhythm";
-import { DAY, HOUR, MINUTE, OPENED, stamp } from "./time";
+import { DAY, HOUR, MINUTE, OPENED } from "./time";
+import { BASES } from "./systems/bases";
 import { type Failure, type Visit, look, noise } from "./visits";
 
 /** The logs of the programs begin so long before the page was opened. */
@@ -35,7 +36,7 @@ export function dropIns({ id, people, hosts }: ProjectData, from: number, to: nu
         const host = hosts[Math.floor(pick(2) * hosts.length)]!;
         const who = others[Math.floor(pick(3) * others.length)];
         if (!who || pick(1) > (works ? 0.75 : 0.25) || host.offlineSince !== undefined) return [];
-        return [{ who, at, host: host.name, pick, ...(who.account && pick(4) < 0.6 && { visit: (h: Host) => look(h, who, at, pick) }) }];
+        return [{ who, at, host: host.name, pick, ...(who.account && host.system.os === "linux" && pick(4) < 0.6 && { visit: (h: Host) => look(h, who, at, pick) }) }];
     });
 }
 
@@ -53,7 +54,7 @@ function visitors(h: Host, from: number, to: number): LogLine[] {
     // Who was there is known when they leave; that somebody came is in the log at once.
     for (const v of came.filter((one) => one.end > from && one.end <= to)) {
         h.visits.push(v);
-        h.files.append(`/home/${v.who.account}/.bash_history`, v.steps.map((s) => `#${s.at}\n${s.command}\n`).join(""), v.end);
+        h.files.append(`${h.kind.home(v.who.account)}/${h.kind.history}`, v.steps.map((s) => `#${s.at}\n${s.command}\n`).join(""), v.end);
     }
     return came.flatMap((v) => cameAndLeft(h, v)).filter((l) => l.at > from && l.at <= to);
 }
@@ -67,7 +68,7 @@ function failures(h: Host, from: number, to: number): LogLine[] {
 /** The lines of the programs that run, each where that program writes them. */
 function talk(h: Host, from: number, to: number): LogLine[] {
     const journal: LogLine[] = [];
-    for (const [i, t] of [...(h.role.talks ?? []), hourly(h)].entries()) {
+    for (const [i, t] of [...(h.role.talks ?? []), ...BASES[h.os].talks(h)].entries()) {
         const container = h.containers.find((c) => c.name === t.by);
         const service = h.service(t.by);
         const runs = container?.state === "running" ? container : service?.state === "active" ? service : undefined;
@@ -75,7 +76,7 @@ function talk(h: Host, from: number, to: number): LogLine[] {
         const begin = Math.max(from, runs.since, to - MOST * t.every);
         const lines = [...moments(begin, to, t.every, h.seed * 100 + i, t.after)]
             .filter(([at, pick]) => t.steady || pick(0) < h.activity(at) / 2)
-            .map(([at, pick]): LogLine => ({ at, unit: service?.name ?? "", message: t.say({ at, pick, host: h }), priority: t.priority ?? 6 }));
+            .map(([at, pick]): LogLine => ({ at, unit: t.source ?? service?.name ?? "", message: t.say({ at, pick, host: h }), priority: t.priority ?? 6 }));
         if (lines.length === 0) continue;
         if (t.file) h.files.append(t.file, lines.map((l) => `${l.message}\n`).join(""), lines.at(-1)!.at);
         else if (container) container.log = [...(container.log ?? []), ...lines];
@@ -83,9 +84,6 @@ function talk(h: Host, from: number, to: number): LogLine[] {
     }
     return journal;
 }
-
-/** Every distribution has this job, at 17 minutes past the hour. */
-const hourly = ({ facts }: Host): Talk => ({ by: facts.system.family === "rhel" ? "crond" : "cron", every: HOUR, after: 17 * MINUTE + 1, steady: true, say: () => "(root) CMD (cd / && run-parts --report /etc/cron.hourly)" });
 
 /** Brings hosts to a time. */
 export function catchUp(hosts: Host[], to: number) {
@@ -99,6 +97,3 @@ export function catchUp(hosts: Host[], to: number) {
         for (const l of lines) h.log(l.unit, l.message, l.priority, l.at);
     }
 }
-
-/** A line of the journal as text, as journalctl and /var/log/syslog have it. */
-export const asText = (h: Host, l: LogLine) => `${stamp(l.at)} ${h.facts.name} ${l.unit.replace(/\.service$/, "")}: ${l.message}\n`;

@@ -71,7 +71,7 @@ describe("the language", () => {
 describe("the system", () => {
     it("has one truth for a service, its process and its port", async () => {
         const { run } = shellOn("web-01");
-        const pid = (await run("pgrep nginx")).trim();
+        const pid = (await run("pgrep nginx")).split("\n")[0]!;
         expect(await run("ss -tlnp | grep :443")).toContain(`pid=${pid}`);
         await run(`kill ${pid}`);
         expect(await run("systemctl is-active nginx; ss -tln | grep -c :443; ps aux | grep nginx | grep -vc grep")).toBe("inactive\n0\n0\n");

@@ -1,5 +1,5 @@
-import type { LogLine, Service } from "../world/host";
-import { asText, catchUp } from "../world/live";
+import { type LogLine, type Service, asText } from "../world/host";
+import { catchUp } from "../world/live";
 import { DAY, HOUR, iso, now } from "../world/time";
 import { type Command, type Commands, type Context, Failure, columns, each, human, options, pause } from "./command";
 

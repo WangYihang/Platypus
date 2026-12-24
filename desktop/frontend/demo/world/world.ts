@@ -19,6 +19,9 @@ export const hostByID = (id = "") => fleet.find((h) => h.id === id || h.agentID 
 export const projectOf = (id = ""): ProjectData => world.projects.find((p) => p.id === id) ?? world.projects[0]!;
 export const hostsIn = (project = "") => fleet.filter((h) => h.project.id === project);
 
+/** Those that every page can say something about: the checks beyond the basics are for Linux. */
+export const linuxIn = (project = "") => hostsIn(project).filter((h) => h.linux);
+
 /** Something that each project has of its own, made when it is first asked for. */
 export function perProject<T>(make: (project: ProjectData) => T): (id?: string) => T {
     const made = new Map<string, T>();

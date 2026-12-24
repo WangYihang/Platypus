@@ -6,6 +6,8 @@ import type { Host } from "./host";
 import debian from "./packages/debian.txt?raw";
 import rocky from "./packages/rocky.txt?raw";
 import ubuntu from "./packages/ubuntu.txt?raw";
+import { BREW } from "./systems/darwin";
+import { PACKAGES } from "./systems/windows";
 
 export interface Package {
     name: string;
@@ -44,7 +46,14 @@ function kernelsOf(h: Host): Package[] {
     return [image(running, version!), ...(installed ? [image(next!, nextVersion!)] : []), latest];
 }
 
+/** Those of Windows and macOS are in one list, without sources. */
+const elsewhere = (h: Host): Package[] => (h.os === "darwin" ? BREW.map(([name, version, next]) => ({ name, version, next })) : [...PACKAGES, ...(h.role.programs ?? [])].map(([name, version, , next]) => ({ name, version, next }))).map((p) => ({ ...p, arch: "", security: false }));
+
+/** What the packages are asked with. */
+export const managerOf = (h: Host) => (h.os === "windows" ? "Get-Package" : h.os === "darwin" ? "brew" : h.facts.system.family === "rhel" ? "dnf" : "apt");
+
 function read(h: Host): Package[] {
+    if (!h.linux) return elsewhere(h);
     const { role, hardware, system: { platform, family, arch } } = h.facts;
     const list = LISTS[platform]!;
     const lines = ["base", role, ...(hardware && role === "db" ? ["metal"] : [])].flatMap((s) => sectionOf(list, s));

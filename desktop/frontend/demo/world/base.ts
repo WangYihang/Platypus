@@ -107,6 +107,9 @@ export function baseServices(host: Host) {
     const root = (command: string, cpu: number, memory: number, threads = 1) => ({ command, user: "root", cpu: cpu || 0.004, memory: memory * MB, threads });
     host.add({ name: "systemd-journald.service", description: "Journal Service", program: root("/usr/lib/systemd/systemd-journald", 0.1, 38) });
     host.add({ name: "systemd-udevd.service", description: "Rule-based Manager for Device Events and Files", program: root("/usr/lib/systemd/systemd-udevd", 0, 9) });
+    host.add({ name: "dbus.service", description: "D-Bus System Message Bus", program: { ...root("/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only", 0.02, 5), user: rhel(host) ? "dbus" : "messagebus" } });
+    host.add({ name: "systemd-logind.service", description: "User Login Management", program: root("/usr/lib/systemd/systemd-logind", 0.01, 8) });
+    host.add({ name: "getty@tty1.service", description: "Getty on tty1", program: root("/sbin/agetty -o -p -- \\u --noclear - linux", 0, 2) });
     host.add(rhel(host) ? { name: "chronyd.service", description: "NTP client/server", program: { ...root("/usr/sbin/chronyd -F 2", 0, 5), user: "chrony" } } : { name: "systemd-timesyncd.service", description: "Network Time Synchronization", program: { ...root("/usr/lib/systemd/systemd-timesyncd", 0, 7), user: "systemd-timesync" } });
     const [cron, ssh] = rhel(host) ? ["crond.service", "OpenSSH server daemon"] : ["cron.service", "OpenBSD Secure Shell server"];
     host.add({ name: cron, description: "Regular background program processing daemon", program: root(`/usr/sbin/${cron.split(".")[0]} ${rhel(host) ? "-n" : "-f"}`, 0, 3) });

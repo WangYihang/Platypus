@@ -16,7 +16,7 @@ import { type Call, P, type Routes } from "./server";
 type Kind = api.Problem["kind"];
 type Raw = Pick<api.Problem, "kind" | "problem" | "severity" | "item" | "name" | "detail" | "first_seen_unix">;
 
-const problemsOf = (h: Host): Raw[] => [
+const problemsOf = (h: Host): Raw[] => !h.linux ? [] : [
     ...failedServices(h).map((s): Raw => ({ kind: "services", problem: "service_failed", severity: "high", item: s.name, name: s.name, detail: `exit code ${s.exitCode}`, first_seen_unix: s.since })),
     ...hardwareProblems(h).map((p): Raw => ({ kind: "hardware", problem: p.problem, severity: p.severity, item: p.item, name: p.item, detail: p.evidence, first_seen_unix: p.since })),
     ...backupProblems(h).map(({ check, result, since }): Raw => ({ kind: "backups", problem: result.problem!, severity: result.problem === "backup_small" ? "medium" : "high", item: check.id, name: check.name, detail: result.detail, first_seen_unix: since })),
@@ -51,7 +51,7 @@ async function list({ at, query }: Call): Promise<api.Problems> {
     const kinds: Kind[] = ["hardware", "services", "backups"];
     return {
         problems: items, next_cursor, hosts: new Set(shown.map((p) => p.host_id)).size, counts: countSeverities(shown), kinds: Object.fromEntries(kinds.map((k) => [k, open.filter((p) => p.kind === k).length])), all_kinds: kinds,
-        coverage: kinds.map((kind) => ({ kind, checked: hosts.length, failed: 0, never: 0 })), can_mark: true, expected: found.filter((p) => p.expected).length,
+        coverage: kinds.map((kind) => ({ kind, checked: hosts.filter((h) => h.linux).length, failed: 0, never: 0 })), can_mark: true, expected: found.filter((p) => p.expected).length,
     };
 }
 

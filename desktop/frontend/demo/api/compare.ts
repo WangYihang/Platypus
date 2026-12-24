@@ -3,7 +3,7 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
-import { packagesOf } from "../world/packages";
+import { managerOf, packagesOf } from "../world/packages";
 import { GB, now } from "../world/time";
 import { hostByID } from "../world/world";
 import { VERSION } from "./about";
@@ -26,8 +26,8 @@ interface Fact {
 export function factsOf(h: Host): Fact[] {
     const { system, place, cores, memory, hardware } = h.facts;
     return Object.entries({
-        "Operating system": "linux", Platform: system.platform, "Platform version": system.version, Kernel: system.kernel, Architecture: system.arch, "Time zone": place.timezone, CPU: cpuModel(h), "CPU cores": String(cores), Memory: `${(memory / GB).toFixed(1)} GiB`,
-        "Machine type": hardware ? "physical" : "vm", Vendor: hardware?.vendor ?? "Example Cloud", Product: hardware?.model ?? "Virtual Machine", "Agent version": VERSION, "Agent runs as": "root",
+        "Operating system": h.os, Platform: system.platform, "Platform version": system.version, Kernel: system.kernel, Architecture: system.arch, "Time zone": place.timezone, CPU: cpuModel(h), "CPU cores": String(cores), Memory: `${(memory / GB).toFixed(1)} GiB`,
+        "Machine type": hardware ? "physical" : "vm", Vendor: hardware?.vendor ?? "Example Cloud", Product: hardware?.model ?? "Virtual Machine", "Agent version": VERSION, "Agent runs as": h.kind.user,
     }).map(([name, value]) => ({ name, value }));
 }
 
@@ -36,7 +36,7 @@ const SECTIONS: Record<string, (h: Host) => Fact[]> = {
     tags: (h) => h.tags.map((t) => ({ name: t.key, value: t.value ?? "" })),
     environment: (h) => variablesOf(h).map((v) => ({ kind: v.source, group: v.process ?? v.path, name: v.name, value: v.value })),
     processes: (h) => h.processes().map((p) => ({ name: p.name, value: `${p.user}: ${p.command}` })),
-    ssh: (h) => ["any user", "root"].flatMap((group) => Object.keys(USUAL_SSH).map((name) => ({ group, name, value: sshSetting(h, name) }))),
+    ssh: (h) => !h.linux ? [] : ["any user", "root"].flatMap((group) => Object.keys(USUAL_SSH).map((name) => ({ group, name, value: sshSetting(h, name) }))),
     packages: (h) => packagesOf(h).map((p) => ({ name: p.name, value: p.version })),
     services: (h) => h.services.map((s) => ({ name: s.name, value: `loaded, ${s.state}` })),
     listeners: (h) => listeners(h).map((l) => ({ name: `${l.protocol}/${l.port}`, value: l.address })),
@@ -64,7 +64,7 @@ interface Side {
 }
 
 function sideOf(host: Host, section: string): Side {
-    const at = ON_REQUEST.has(section) ? read.get(`${section} ${host.id}`) : section === "facts" ? host.lastSeen() : collectedAt(host);
+    const at = section === "ssh" && !host.linux ? undefined : ON_REQUEST.has(section) ? read.get(`${section} ${host.id}`) : section === "facts" ? host.lastSeen() : collectedAt(host);
     const values = new Map<string, string[]>();
     const all = at ? (SECTIONS[section]?.(host) ?? []) : [];
     for (const f of all) {
@@ -109,10 +109,9 @@ function compare(query: URLSearchParams): api.Comparison {
     const key = query.get("row");
     const counts = Object.fromEntries(ORDER.map((s) => [s, all.filter((r) => r.status === s).length]));
     const { items, next_cursor } = page(rows, query);
-    const packages = (h: Host) => (h.facts.system.family === "rhel" ? "dnf" : "apt");
     return {
         section, counts, redaction: "none", next_cursor: key ? undefined : next_cursor, rows: key ? all.filter((r) => r.key === key) : items.map(short),
-        hosts: sides.map(({ host, at }) => ({ host_id: host.id, hostname: host.facts.name, os: "linux", collected: !!at, incomplete: false, ...(section !== "tags" && { collected_at_unix: at }), ...(section === "packages" && at && { source: packages(host) }) })),
+        hosts: sides.map(({ host, at }) => ({ host_id: host.id, hostname: host.facts.name, os: host.os, collected: !!at, incomplete: false, ...(section !== "tags" && { collected_at_unix: at }), ...(section === "packages" && at && { source: managerOf(host) }) })),
     };
 }
 

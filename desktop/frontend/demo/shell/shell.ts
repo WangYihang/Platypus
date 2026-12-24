@@ -2,8 +2,8 @@ import { FileError, resolvePath, textOf } from "../world/files";
 import { catchUp } from "../world/live";
 import { now } from "../world/time";
 import type { Host } from "../world/host";
-import { type Command, type Context, Failure } from "./command";
-import { commands } from "./commands";
+import { type Context, Failure } from "./command";
+import { commandOf } from "./commands";
 import { expand } from "./expand";
 import { type Redirect, type Simple, SyntaxFault, parse } from "./parse";
 
@@ -23,9 +23,9 @@ interface Streams {
 
 /** A shell on a host: what is typed goes in as lines, and what comes out onto the screen. */
 export class Shell {
-    cwd = "/root";
+    cwd: string;
     readonly history: string[] = [];
-    readonly env = new Map([["HOME", "/root"], ["USER", "root"], ["SHELL", "/bin/bash"], ["PATH", "/usr/sbin:/usr/bin"], ["PWD", "/root"], ["LANG", "C.UTF-8"], ["?", "0"]]);
+    readonly env: Map<string, string>;
     ended = false;
     private readonly process: { pid: number; close: () => void };
 
@@ -33,13 +33,21 @@ export class Shell {
         readonly host: Host,
         readonly screen: Screen,
     ) {
+        const home = (this.cwd = host.kind.home("root"));
+        this.env = new Map([["HOME", home], ["USER", "root"], ["SHELL", host.kind.shell], ["PATH", "/usr/sbin:/usr/bin"], ["PWD", home], ["LANG", "C.UTF-8"], ["?", "0"]]);
         this.process = host.openShell("root");
         this.env.set("$", String(this.process.pid));
     }
 
+    /** What it calls itself in a message. */
+    private get name() {
+        return this.host.kind.shell.split("/").pop()!;
+    }
+
     get prompt(): string {
-        const at = this.cwd === "/root" ? "~" : this.cwd.replace(/^\/root\//, "~/");
-        return `\x1b[1;32mroot@${this.host.facts.name}\x1b[0m:\x1b[1;34m${at}\x1b[0m# `;
+        const home = this.host.kind.home("root");
+        const at = this.cwd === home ? "~" : this.cwd.startsWith(`${home}/`) ? `~${this.cwd.slice(home.length)}` : this.cwd;
+        return this.host.kind.prompt(this.host.facts.name, at);
     }
 
     end() {
@@ -58,7 +66,7 @@ export class Shell {
             }
         } catch (e) {
             if (!(e instanceof SyntaxFault)) throw e;
-            this.screen.write(`bash: ${e.message}\n`);
+            this.screen.write(`${this.name}: ${e.message}\n`);
             this.env.set("?", "2");
         }
         return Number(this.env.get("?"));
@@ -88,7 +96,7 @@ export class Shell {
             return code;
         } catch (e) {
             if (!(e instanceof FileError)) throw e;
-            streams.err(`bash: ${e.path}: ${e.message}\n`);
+            streams.err(`${this.name}: ${e.path}: ${e.message}\n`);
             return 1;
         }
     }
@@ -118,9 +126,9 @@ export class Shell {
             this.env.set(assigned[1]!, assigned[2]!);
             return args.length > 0 ? this.command(args, streams, columns, signal) : 0;
         }
-        const command: Command | undefined = Object.hasOwn(commands, name) ? commands[name] : undefined;
+        const command = commandOf(this.host, name);
         if (!command) {
-            streams.err(MISSING.test(name) ? `bash: ${name}: not part of the demo, see help\n` : `bash: ${name}: command not found\n`);
+            streams.err(MISSING.test(name) ? `${this.name}: ${name}: not part of the demo, see help\n` : `${this.name}: ${name}: command not found\n`);
             return 127;
         }
         const context: Context = {
@@ -137,7 +145,7 @@ export class Shell {
             return (await command.run(context)) ?? 0;
         } catch (e) {
             if (e instanceof FileError) streams.err(`${name}: ${e.path}: ${e.message}\n`);
-            else if (e instanceof Failure) streams.err(e.code === 127 ? `bash: ${name}: ${e.message}\n` : `${name === "systemctl" ? "" : `${name}: `}${e.message}\n`);
+            else if (e instanceof Failure) streams.err(e.code === 127 ? `${this.name}: ${name}: ${e.message}\n` : `${name === "systemctl" ? "" : `${name}: `}${e.message}\n`);
             else throw e;
             return e instanceof Failure ? e.code : 1;
         }

@@ -1,5 +1,5 @@
 import { type Command, type Commands, type Context, Failure, columns, pause } from "./command";
-import { commands } from "./commands";
+import { commandOf, namesOn } from "./commands";
 
 const echo: Command = {
     help: "show a text",
@@ -12,15 +12,15 @@ const echo: Command = {
     },
 };
 
-const isThere = (c: Context, name: string) => name in commands && (name !== "docker" || c.host.containers.length > 0);
+const isThere = (c: Context, name: string) => !!commandOf(c.host, name) && (name !== "docker" || c.host.containers.length > 0);
 
 const help: Command = {
     help: "list what there is",
     run(c) {
-        const names = Object.keys(commands).filter((n) => isThere(c, n)).sort();
+        const names = namesOn(c.host).filter((n) => isThere(c, n)).sort();
         c.out("This is a small shell on made-up data. It has pipes, > >> <, && || ;, *, $VAR, Tab and the history.\n\n");
-        c.out(columns(names.map((n) => [`  ${n}`, commands[n]!.help])));
-        c.out("\nTo begin with: df -h, then du -h -d 1 on the disk that is full.\n");
+        c.out(columns(names.map((n) => [`  ${n}`, commandOf(c.host, n)!.help])));
+        if (c.host.linux) c.out("\nTo begin with: df -h, then du -h -d 1 on the disk that is full.\n");
     },
 };
 
@@ -69,7 +69,7 @@ export const miscCommands: Commands = {
     clear: { help: "empty the screen (Ctrl+L)", run: (c) => c.out("\x1b[H\x1b[2J\x1b[3J") },
     exit: { help: "end the shell (Ctrl+D)", run: (c) => c.exit() },
     sudo: { help: "run a command as root, which you are", run: (c) => (c.args.length > 0 ? c.run(c.args.filter((a, i) => i > 0 || a !== "-i")) : undefined) },
-    man: { help: "say what a command does", run: (c) => c.out(`${c.args[0] ?? "man"} - ${commands[c.args[0] ?? "man"]?.help ?? "nothing known"}\n`) },
+    man: { help: "say what a command does", run: (c) => c.out(`${c.args[0] ?? "man"} - ${commandOf(c.host, c.args[0] ?? "man")?.help ?? "nothing known"}\n`) },
     true: { help: "work", run: () => 0 },
     false: { help: "fail", run: () => 1 },
 };

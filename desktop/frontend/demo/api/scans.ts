@@ -8,6 +8,7 @@ import { textOf } from "../world/files";
 import type { Host } from "../world/host";
 import { hash } from "../world/random";
 import { DAY, HOUR, OPENED, now } from "../world/time";
+import { SMB1 } from "../world/systems/windows";
 import { fleet, hostsIn } from "../world/world";
 import { type Found, bySeverity, countSeverities, textsOf } from "./findings";
 import { MDS, openToMDS } from "./hardware";
@@ -29,6 +30,11 @@ interface Scan {
 }
 
 const SCAN_CHECKS = ["fs.path_writable", "fs.suid_outliers", "integrity.hidden_module", "integrity.hidden_process", "integrity.mount_over_process", "kernel.mitigations", "kernel.version", "ssh.config", "ssh.private_keys", "sysctl.posture"];
+const DARWIN_SKIPS = ["integrity.hidden_module", "integrity.hidden_process", "integrity.mount_over_process", "kernel.mitigations", "kernel.version", "sysctl.posture"];
+const WINDOWS_CHECKS = ["administrators", "autologon", "bitlocker", "defender", "firewall", "guest", "rdp", "smb1", "uac"].map((name) => `windows.${name}`);
+const checksFor = (h: Host) => (h.os === "windows" ? WINDOWS_CHECKS : SCAN_CHECKS);
+/** What cannot be looked at on this system or this machine. */
+const skippedOn = (h: Host) => ({ linux: [], darwin: DARWIN_SKIPS, windows: ["windows.bitlocker"] })[h.os] as string[];
 const AUDITORS = ["cloud.aws", "db.config", "env.process", "shell.history", "webapp.config"];
 const CATEGORIES: Record<string, string> = { fs: "filesystem", db: "database" };
 const categoryOf = (check: string) => CATEGORIES[check.split(".")[0]!] ?? check.split(".")[0]!;
@@ -36,6 +42,8 @@ const categoryOf = (check: string) => CATEGORIES[check.split(".")[0]!] ?? check.
 const sysctl = (key: string, value: number, severity: Severity): Hit => ({ id: `sysctl.${key}`, check: "sysctl.posture", severity, evidence: `${key} = ${value}` });
 
 function insecure(h: Host): Hit[] {
+    if (h.os === "windows") return h.settings.get(SMB1) === "True" ? [{ id: "windows.smb1.server_on", check: "windows.smb1", severity: "medium", evidence: "srv.sys is installed, SMB1 = 1" }] : [];
+    if (!h.linux) return [];
     const { platform } = h.facts.system;
     const hits: Hit[] = [];
     if (!h.facts.hardened) hits.push(sysctl("kernel.kptr_restrict", platform === "debian" ? 0 : 1, "medium"));
@@ -93,11 +101,11 @@ const findingOf = async (h: Host, { at, id }: Scan, hit: Hit): Promise<api.Findi
     references: hit.check === "sysctl.posture" ? REFERENCES : [], ...(await textsOf(hit.id)),
 });
 
-const checksOf = ({ hits, took }: Scan, ids: string[], count: string) =>
-    ids.map((id, i) => ({ id, category: categoryOf(id), status: "ok", elapsed_ms: Math.round((took / ids.length) * (0.3 + 1.4 * hash(took, i))), [count]: hits.filter((f) => f.check === id).length, ...(count === "leak_count" && { coverage: { complete: true } }) }));
+const checksOf = ({ hits, took }: Scan, ids: string[], count: string, skipped: string[] = []) =>
+    ids.map((id, i) => ({ id, category: categoryOf(id), status: skipped.includes(id) ? "skipped" : "ok", elapsed_ms: Math.round((took / ids.length) * (0.3 + 1.4 * hash(took, i))), [count]: hits.filter((f) => f.check === id).length, ...(count === "leak_count" && { coverage: { complete: true } }) }));
 
 const scanView = async (h: Host, s: Scan): Promise<api.ScanResponse> => ({
-    id: s.id, host_id: h.id, project_id: h.project.id, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits), checks: checksOf(s, SCAN_CHECKS, "finding_count"), findings: await Promise.all(s.hits.map((f) => findingOf(h, s, f))),
+    id: s.id, host_id: h.id, project_id: h.project.id, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits), checks: checksOf(s, checksFor(h), "finding_count", skippedOn(h)), findings: await Promise.all(s.hits.map((f) => findingOf(h, s, f))),
 });
 
 const risks = (s: Scan): api.RiskCounts => ({ high: s.hits.length, medium: 0, low: 0, info: 0 });
@@ -138,7 +146,7 @@ export const scanRoutes: Routes = {
     [`GET ${P}/resumable-job-schedules`]: () => ({ schedules: [] }),
     [`GET ${P}/security-findings/summary`]: ({ at }) => summary(at.project),
     [`GET ${P}/security-findings`]: findings,
-    [`GET ${HOST}/security-checks`]: async (c) => (liveHost(c), { checks: await available(SCAN_CHECKS) }),
+    [`GET ${HOST}/security-checks`]: async (c) => ({ checks: await available(checksFor(liveHost(c))) }),
     [`GET ${HOST}/security-scan`]: (c) => scanView(hostOf(c), security.asked(c, c.query.get("scan_id"))),
     [`POST ${HOST}/security-scan`]: (c) => scanView(liveHost(c), security.again(hostOf(c))),
     [`GET ${HOST}/security-scans`]: (c) => ({ scans: security.of(hostOf(c)).map((s): api.ScanSummaryResponse => ({ id: s.id, started_at_unix: s.at, elapsed_ms: s.took, severity_counts: countSeverities(s.hits) })) }),

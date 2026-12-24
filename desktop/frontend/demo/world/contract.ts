@@ -6,6 +6,7 @@ import type { WorldClock } from "./clock";
 import type { Facts, Host } from "./host";
 import type { Machine } from "./machines";
 import type { Person } from "./people";
+import type { ScheduledTask } from "./systems/windows";
 import type { Visit } from "./visits";
 import type { Weight } from "./watched";
 
@@ -13,6 +14,8 @@ import type { Weight } from "./watched";
 export interface Talk {
     /** The service or container. */
     by: string;
+    /** Who the log names, if not the service. */
+    source?: string;
     /** Where it writes, if not to the journal or the output of the container. */
     file?: string;
     /** Once in so many seconds: at a random one, or always so many after the begin. */
@@ -43,6 +46,13 @@ export interface Role {
     /** Accounts that its packages bring. */
     accounts?: Account[];
     certificate?: { path: string; name: string; daysLeft: number };
+    /** On Windows: its own scheduled tasks, and the accounts beside those of the people. */
+    tasks?: ScheduledTask[];
+    users?: { name: string; fullName: string }[];
+    /** Its programs with where the list has them from, its variables, and the ports that the firewall lets in. */
+    programs?: [name: string, version: string, from: string, next?: string][];
+    variables?: Record<string, string>;
+    opened?: [rule: string, port: number][];
     /** What its services say, by port and path. */
     answers?: Record<number, Record<string, (host: Host) => string>>;
 }
@@ -90,6 +100,8 @@ export interface ProjectData {
     /** Commands that ran on many hosts, the oldest first. */
     tasks: { who: Person; at: number; command: string; tag?: string }[];
     tunnel: { targets: [host: string, port: number][]; open?: { who: Person; through: string } };
+    /** Reports that somebody made before. */
+    reports: { who: Person; at: number; host: string }[];
     archived?: { name: string; ip: string; like: string; reason: string };
     /** A host whose command to install waits. */
     awaited?: { name: string; arch: string };

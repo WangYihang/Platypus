@@ -1,8 +1,8 @@
 import type * as api from "@/lib/api/schema.gen";
 
 import type { Host } from "../world/host";
+import { world } from "../world/current";
 import { iso, now } from "../world/time";
-import { USER } from "./about";
 import { page } from "./pages";
 import { HOST, type Routes, hostOf, notFound } from "./server";
 import type { Options } from "./report_data";
@@ -13,13 +13,22 @@ interface Report {
 }
 const reports: Report[] = [];
 
-async function make(h: Host, options: Options): Promise<api.HostReportRow> {
+async function make(h: Host, options: Options, who = world.visitor, at = now()): Promise<api.HostReportRow> {
     const { reportOn } = await import("./report_data");
-    const data = await reportOn(h, options);
+    const data = await reportOn(h, options, who, at);
     const sections = data.sections.filter((s) => s.state === "included").map((s) => s.section);
-    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, commands: options.commands, values: options.values, created_at_ms: Date.now(), created_by: USER.id, created_by_name: USER.username, can_delete: true, size_bytes: JSON.stringify(data).length };
+    const row = { id: `report-${reports.length + 1}`, host_id: h.id, sections, commands: options.commands, values: options.values, created_at_ms: Math.round(at * 1000), created_by: who.id, created_by_name: who.name, can_delete: true, size_bytes: JSON.stringify(data).length };
     reports.unshift({ row, data });
     return row;
+}
+
+const made = new Map<Host, Promise<unknown>>();
+
+/** Those that were there before, once somebody looks. */
+function earlier(h: Host) {
+    const all = h.project.reports.filter((r) => r.host === h.facts.name);
+    if (!made.has(h)) made.set(h, Promise.all(all.map((r) => make(h, { commands: true, values: false }, r.who, r.at))));
+    return made.get(h)!;
 }
 
 function reportOf(id = "") {
@@ -30,12 +39,14 @@ function reportOf(id = "") {
 
 export const reportRoutes: Routes = {
     [`GET ${HOST}/report/contents`]: async (c): Promise<api.HostReportContents> => ({ can_see_values: true, online: hostOf(c).online, sections: (await import("./report_data")).sectionsOf(hostOf(c)) }),
-    [`GET ${HOST}/reports`]: (c): api.HostReportsPage => {
+    [`GET ${HOST}/reports`]: async (c): Promise<api.HostReportsPage> => {
+        await earlier(hostOf(c));
         const { items, total, next_cursor } = page(reports.filter((r) => r.row.host_id === hostOf(c).id).map((r) => r.row), c.query);
         return { reports: items, total, next_cursor, retention_days: 0 };
     },
     [`POST ${HOST}/reports`]: async (c) => make(hostOf(c), await c.json<Options>()),
     [`GET ${HOST}/reports/:report`]: async (c) => {
+        await earlier(hostOf(c));
         const { data } = reportOf(c.at.report);
         const json = c.query.get("format") === "json";
         const file = `${data.host.hostname}-${iso(now()).slice(0, 10)}.${json ? "json" : "html"}`;

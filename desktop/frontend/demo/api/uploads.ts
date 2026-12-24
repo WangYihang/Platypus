@@ -2,6 +2,7 @@ import type { UploadStatus } from "@/lib/upload-parts";
 
 import { FileError, parentOf } from "../world/files";
 import type { Host } from "../world/host";
+import { inside } from "../world/paths";
 import { iso } from "../world/time";
 import { AGENT, type Call, Refusal, type Routes, liveHost, notFound } from "./server";
 
@@ -25,10 +26,11 @@ function uploadOf({ at }: Call): Upload {
 
 async function start(c: Call): Promise<UploadStatus> {
     const host = liveHost(c);
-    const { path, size, replace } = await c.json<{ path: string; size: number; replace: boolean }>();
+    const { path: asked, size, replace } = await c.json<{ path: string; size: number; replace: boolean }>();
+    const path = inside(asked);
     const there = host.files.find(path);
     if (there?.kind === "dir") throw new FileError("EISDIR", path);
-    if (there && !replace) throw new Refusal(409, "already_exists", `${path} exists`, { path, target: { size: there.size, modified_at: iso(there.mtime) } });
+    if (there && !replace) throw new Refusal(409, "already_exists", `${asked} exists`, { path: asked, target: { size: there.size, modified_at: iso(there.mtime) } });
     if (size > host.files.free(host.files.diskOf(path))) throw new FileError("ENOSPC", path);
     if (size > MOST) throw new Refusal(400, "too_large", "The demo takes files of up to 100 MB.");
     const status: UploadStatus = { transfer_id: `upload-${uploads.size + 1}`, status: "running", state: "open", size, received: 0, part_size: PART, chain: "0".repeat(64) };
@@ -52,7 +54,7 @@ async function put({ files }: Host, path: string, sent: Blob) {
 /** A small file, also one from the editor. */
 async function atOnce(c: Call) {
     const sent = await new Response(c.body).blob();
-    await put(liveHost(c), c.query.get("path")!, sent);
+    await put(liveHost(c), inside(c.query.get("path")!), sent);
     return { bytes_written: sent.size };
 }
 

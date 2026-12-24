@@ -2,7 +2,7 @@
 
 import type * as api from "@/lib/api/schema.gen";
 
-import { Shell } from "../shell/shell";
+import { openShell } from "../shell/open";
 import { changed } from "../world/changes";
 import { world } from "../world/current";
 import type { Host } from "../world/host";
@@ -23,7 +23,7 @@ const latency = (h: Host) => h.facts.latency + 90 + Math.floor(hash(h.seed, 51) 
 
 async function execute(h: Host, request: Record<string, unknown>): Promise<Partial<OnHost>> {
     let output = "";
-    const shell = new Shell(h, { write: (text) => (output += text), columns: 0 });
+    const shell = openShell(h, { write: (text) => (output += text), columns: 0 });
     const signal = AbortSignal.timeout(Number(request.timeout_ms) || 30_000);
     const code = await shell.run([request.command, ...((request.args as string[] | undefined) ?? [])].join(" "), signal);
     shell.end();
@@ -70,7 +70,7 @@ for (const project of world.projects) {
         const start = upgraded + 60 + Math.floor(row.seq / 4) * 9400;
         Object.assign(row, { state: "succeeded", upgrade: { phase: "", status: "exited", resolved_version: VERSION }, started_at_ms: start, finished_at_ms: start + 6100 + Math.floor(hash(row.seq, 52) * 5200) } satisfies Partial<OnHost>);
     }
-    for (const { who, at, command, tag } of project.tasks) before(who, at, hosts.filter((h) => !tag || hasTag(h, tag)), command, tag && `tag:${tag}`);
+    for (const { who, at, command, tag } of project.tasks) before(who, at, hosts.filter((h) => (tag ? hasTag(h, tag) : h.linux)), command, tag && `tag:${tag}`);
 }
 
 const isDone = (row: OnHost) => row.state !== "queued" && row.state !== "running";

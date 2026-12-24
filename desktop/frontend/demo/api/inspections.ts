@@ -2,6 +2,7 @@ import type * as api from "@/lib/api/schema.gen";
 
 import { world } from "../world/current";
 import type { Host } from "../world/host";
+import { outside } from "../world/paths";
 import { DAY, now } from "../world/time";
 import { hostsIn, perProject, projectOf } from "../world/world";
 import { USER } from "./about";
@@ -33,13 +34,17 @@ const FIND: Partial<Record<Check, (h: Host, check: api.InspectionCheck) => Hit[]
     hardware: hardwareProblems,
     disk: (h, { percent = 90 }) => h.files.disks.flatMap((d) => {
         const used = (h.files.used(d) / d.total) * 100;
-        return used >= percent ? [{ id: "disk", evidence: used.toFixed(0), mount: d.mountpoint, since: now() - 9 * DAY }] : [];
+        return used >= percent ? [{ id: "disk", evidence: used.toFixed(0), mount: outside(d.mountpoint), since: now() - 9 * DAY }] : [];
     }),
 };
 
 const RANK = ["critical", "high", "medium", "low", "info"];
 
+/** Only the room on the disks is known on every system. */
+const notCollected = (h: Host, { check }: api.InspectionCheck): Result => ({ host_id: h.id, hostname: h.facts.name, check, result: "not_applicable", findings: [], findings_total: 0, reason: "Not collected on this operating system.", reason_text: [{ code: "os_not_collected" }] });
+
 async function resultOf(h: Host, check: api.InspectionCheck, at: number): Promise<Result> {
+    if (!h.linux && check.check !== "disk") return notCollected(h, check);
     const hits = (FIND[check.check]?.(h, check) ?? []).filter((f) => (f.since ?? 0) < at);
     const bad = hits.some((f) => !f.severity || RANK.indexOf(f.severity) <= RANK.indexOf(check.severity ?? "info"));
     const findings = await Promise.all(hits.map(async ({ id, severity, evidence, mount }): Promise<api.InspectionFinding> =>
@@ -66,7 +71,7 @@ async function runAt(project: string, at: number, previous: Run | undefined, by?
     const counts = (check: Check): api.InspectionRunCounts => {
         const of = results.filter((r) => r.check === check);
         const count = (what: string) => of.filter((r) => r.result === what || r.change === what).length;
-        return { passed: count("passed"), failed: count("failed"), warning: count("warning"), unknown: 0, not_applicable: 0, newly_failed: count("newly_failed"), fixed: count("fixed") };
+        return { passed: count("passed"), failed: count("failed"), warning: count("warning"), unknown: 0, not_applicable: count("not_applicable"), newly_failed: count("newly_failed"), fixed: count("fixed") };
     };
     return {
         results,
