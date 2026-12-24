@@ -484,7 +484,11 @@ func onFakeClock(t *testing.T, test func(t *testing.T, f *tunnelFixture)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = db.Close() })
+		t.Cleanup(func() {
+			// What the end of the last tunnel writes: Close does not wait for it, and its files would come after the directory went.
+			synctest.Wait()
+			_ = db.Close()
+		})
 		f := newTunnelFixture(t, db)
 		f.patience = 72 * time.Hour
 		test(t, f)
