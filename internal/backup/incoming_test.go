@@ -208,6 +208,24 @@ func TestIncomingGoesOnAfterABreak(t *testing.T) {
 	empty(t, cfg)
 }
 
+// A large file on a slow line.
+func TestIncomingTakesMoreThanADay(t *testing.T) {
+	data := backupOf(t, nil)
+	cfg, _ := freshServer(t)
+	in := backup.NewIncoming(cfg)
+	key := upload(t, in, data)
+	yesterday := time.Now().Add(-25 * time.Hour)
+	if err := os.Chtimes(filepath.Join(cfg.DataDir, ".backup-restore"), yesterday, yesterday); err != nil {
+		t.Fatal(err)
+	}
+	if err := in.Unlock(key, password); err != nil {
+		t.Fatal(err)
+	}
+	if st := checked(t, in, key); st.State != backup.IncomingReady {
+		t.Errorf("%+v", st)
+	}
+}
+
 func TestIncomingRefuses(t *testing.T) {
 	good := backupOf(t, nil)
 	flipped := bytes.Clone(good)

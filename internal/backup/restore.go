@@ -89,10 +89,11 @@ func Prepare(ctx context.Context, cfg *config.Options, opts RestoreOptions, r io
 	if l.database == "" && len(old) > 0 && !opts.Replace {
 		return nil, fmt.Errorf("the server has files already, such as %s: stop it, and use --replace to move them into a folder %s<time>", old[0], asidePrefix)
 	}
-	if opts.Running {
+	if opts.Running { // it cleans up when it starts, and its upload may take days
 		b.room = roomIn(l.dataDir)
+	} else {
+		removeOldWork(l.dataDir)
 	}
-	removeOldWork(l.dataDir)
 	work, err := os.MkdirTemp(cmp.Or(opts.WorkDir, l.dataDir), workPrefix)
 	if err != nil {
 		return nil, err
