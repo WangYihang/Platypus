@@ -22,6 +22,8 @@ So:
 - **Nginx**: the plugin reads the configuration itself. It runs `nginx -t` only if nginx runs,
   every file and directory that the test would create exists, and every port is open already. Then
   the test finds all of it and changes nothing. Otherwise it says *not tested*, and why.
+  It also has to be so that only root may change each file of the configuration and its directory: the test runs as root and
+  loads the modules named there, so whoever may write one could run code as root.
 - **Caddy**: `caddy adapt`, with `/dev/null` as home: every command of Caddy 2.6 creates `~/.step`. It finds what is wrong in the Caddyfile, not a certificate file that is missing. The answer is
   *syntax is right*, not *valid*.
 
@@ -34,13 +36,14 @@ So:
   At most 8 MiB of each log and 24 MiB in all; the page says since when it counted. For nginx the
   `log_format` says where status and time are.
 - **Secrets**: from a configuration come names, addresses and paths, and nothing else. The message of a failed
-  test has what is in quotes taken out, since that is text of the configuration; file and line stay. Of a log only numbers leave the host.
+  test has all between its first and last quote taken out, since that is text of the configuration; file and line stay. Of a log only numbers leave the host.
 
 ## Decisions taken for the owner
 
 | Decision | Price |
 |---|---|
 | `nginx -t` only when it changes nothing | After a change that adds a log or a port the answer is *not tested*, until nginx was reloaded |
+| No test if others than root may change the configuration | *Not tested* where a deploy user owns `conf.d` |
 | The permission `exec` is for the program with any arguments, as with `smartctl` | It would allow `nginx -s stop`. The plugin has fixed arguments |
 | `/etc/nginx` is read whole, and certificates below `/etc` by their usual names | Keys may lie beside them. Only blocks of certificates are decoded, nothing of them is returned |
 | Access logs under `/var/log` only, `*.log` and `*.log.1` | Others are named with *outside the plugin's read scope* |

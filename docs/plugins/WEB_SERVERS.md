@@ -24,11 +24,14 @@ The agent has to run as root to read most logs and to test Nginx.
 | Valid | `nginx -t` accepted it |
 | Syntax is right | `caddy adapt` accepted the Caddyfile. Caddy finds some mistakes only when it loads it, such as a certificate file that is missing |
 | Invalid | With file and line. A restart would fail now |
-| Not tested | The test would have changed something; the notes say what |
+| Not tested | The test would have changed something, or was not safe; the notes say what |
 
 `nginx -t` is not harmless: it creates log files and directories that are missing, and opens free ports.
 So the plugin runs it only if Nginx runs and all of them exist. After you add a site with a new
 log or port, reload Nginx, and the next report tests again.
+
+The test runs as root and loads the modules that the configuration names. So it is not run either if others than
+root may change a file of the configuration or its directory; the notes name it.
 
 Text from the configuration can be a secret, so it is left out of the message: `unknown directive …`.
 

@@ -69,6 +69,7 @@
         "test_needs_nginx_running": "Nginx 没有运行。这时测试会打开端口并创建文件，所以没有执行。",
         "test_would_create": "Nginx 的测试会创建它，所以没有执行。请先重新加载 Nginx。",
         "test_may_create": "Nginx 的测试可能会创建它，所以没有执行。",
+        "test_not_of_root": "root 以外的用户可以修改它，而 Nginx 的测试以 root 运行，所以没有执行。",
         "test_would_open": "Nginx 的测试会打开这个端口，所以没有执行。请先重新加载 Nginx。",
         "primary": "主库",
         "replica": "副本",

@@ -71,7 +71,8 @@ fn time(raw: &[u8]) -> Option<i64> {
     let year: i64 = match (year.len(), year.parse().ok()?) {
         (2, y @ 0..=49) => 2000 + y,
         (2, y) => 1900 + y,
-        (_, y) => y,
+        (4, y) => y,
+        _ => return None,
     };
     let n = |at: usize| rest.get(at..at + 2)?.parse::<i64>().ok();
     Some(unix(year, n(0)?, n(2)?) + n(4)? * 3600 + n(6)? * 60 + n(8)?)
@@ -113,6 +114,7 @@ mod tests {
         assert_eq!(time(b"20500301120000Z"), Some(2_529_748_800));
         assert_eq!(time(b"491231235959Z"), Some(2_524_607_999));
         assert_eq!(time(b"x"), None);
+        assert_eq!(time(b"9999999999999990301120000Z"), None);
     }
 
     #[test]

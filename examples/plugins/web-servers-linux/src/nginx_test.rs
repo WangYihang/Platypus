@@ -115,16 +115,69 @@ fn finds_sites_certificates_and_logs() {
 
 #[test]
 fn a_mistake_is_told_without_the_text_of_the_configuration() {
-    let said = "nginx: [warn] x\n2026/12/23 17:40:36 [emerg] 1#1: unknown directive \"hunter2\" in /etc/nginx/nginx.conf:9\nnginx: test failed\n";
-    let server = find(&host(), &Program::new(1, said)).unwrap().server;
-    assert_eq!(
-        (server.configuration, server.level),
-        ("invalid", "critical")
-    );
-    assert_eq!(
-        (server.problem.as_str(), server.place.as_str()),
-        ("unknown directive …", "/etc/nginx/nginx.conf:9")
-    );
+    let conf = "/etc/nginx/nginx.conf:9";
+    for (said, problem, place) in [
+        (
+            r#"unknown directive "hunter2" in /etc/nginx/nginx.conf:9"#,
+            "unknown directive …",
+            conf,
+        ),
+        (
+            r#"unknown directive "it's"hunter2" in /etc/nginx/nginx.conf:9"#,
+            "unknown directive …",
+            conf,
+        ),
+        (
+            r#""listen in /hunter2" is duplicate in /etc/nginx/nginx.conf:9"#,
+            "… is duplicate",
+            conf,
+        ),
+        (
+            "unknown directive \"hunter2\nhunter2\" in /etc/nginx/nginx.conf:9",
+            "unknown directive …",
+            "",
+        ),
+        (
+            r#"cannot load "x in /hunter2": failed"#,
+            "cannot load …: failed",
+            "",
+        ),
+    ] {
+        let said = format!(
+            "nginx: [warn] x\n2026/12/23 17:40:36 [emerg] 1#1: {said}\nnginx: test failed\n"
+        );
+        let server = find(&host(), &Program::new(1, &said)).unwrap().server;
+        assert_eq!(
+            (server.configuration, server.level),
+            ("invalid", "critical")
+        );
+        assert_eq!(
+            (server.problem.as_str(), server.place.as_str()),
+            (problem, place),
+            "{said}"
+        );
+    }
+}
+
+/// The agent is root, and the test loads modules.
+#[test]
+fn does_not_test_what_others_than_root_may_change() {
+    for (path, mode, uid) in [
+        ("/etc/nginx/nginx.conf", 0o644, Some(33)),
+        ("/etc/nginx/nginx.conf", 0o664, Some(0)),
+        ("/etc/nginx", 0o777, Some(0)),
+        ("/etc/nginx/nginx.conf", 0o644, None),
+    ] {
+        let host = host().stat_as(path, |s| (s.mode, s.uid) = (mode, uid));
+        let program = Program::new(0, "");
+        let found = find(&host, &program).unwrap();
+        assert!(
+            found.notes.contains(&note(path, "test_not_of_root")),
+            "{:?}",
+            found.notes
+        );
+        assert_eq!(*program.asked.borrow(), ["-V"]);
+    }
 }
 
 #[test]

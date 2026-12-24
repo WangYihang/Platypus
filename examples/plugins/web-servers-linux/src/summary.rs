@@ -79,7 +79,7 @@ pub fn summary(host: &dyn Host, commands: &dyn Commands) -> Summary {
                     level,
                     names,
                     ends_unix,
-                    file,
+                    file: clean(&file, 300),
                 }),
                 Err(code) => out.notes.push(note(&file, code)),
             }

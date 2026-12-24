@@ -58,6 +58,7 @@ capabilities:
       - /var/lib/caddy/.local/share/caddy/certificates/*/*/*.crt
       # What `nginx -t` would create if it were missing.
       - /run/nginx.pid
+      - /run/nginx/nginx.pid
       - /usr/local/nginx/logs
       - /var/cache/ngin?
       - /var/cache/nginx/*

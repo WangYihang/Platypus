@@ -3,6 +3,7 @@
 
 use crate::certificate::unix;
 use collector::host::{stat_file, Host, HostError, CHUNK};
+use collector::text::clean;
 use report::{note, percent, read_note, Note};
 use serde::Serialize;
 
@@ -111,7 +112,7 @@ pub fn count(
             _ => "ok",
         },
         server,
-        log: log.path.clone(),
+        log: clean(&log.path, 300),
         since_unix: count.oldest.unwrap_or(now - DAY),
         requests: count.requests,
         errors_5xx: count.errors,

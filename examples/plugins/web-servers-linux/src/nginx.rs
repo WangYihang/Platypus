@@ -31,10 +31,12 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
         host,
         dir,
         files: 0,
+        paths: BTreeSet::new(),
         notes: Vec::new(),
     };
     let tree = reader.read(&conf, 0);
     let dir = std::mem::take(&mut reader.dir);
+    let files = std::mem::take(&mut reader.paths);
     found.notes.append(&mut reader.notes);
 
     let http: Vec<&Directive> = tree
@@ -55,7 +57,7 @@ pub fn find(host: &dyn Host, commands: &dyn Commands) -> Option<Found> {
         ..Default::default()
     };
     let obstacle = match found.server.running {
-        true => would_change(host, &all(&tree), &built),
+        true => not_of_root(host, &files).or_else(|| would_change(host, &all(&tree), &built)),
         false => Some(note("nginx -t", "test_needs_nginx_running")),
     };
     match obstacle {
@@ -205,6 +207,17 @@ fn file_of(d: &Directive) -> Option<&str> {
     (!other).then_some(path)
 }
 
+/// not_of_root finds a file of the configuration that others than root may
+/// change. The agent is root, and the test loads the modules it names, so it
+/// would run their code. Its directory counts too: a new file is included.
+fn not_of_root(host: &dyn Host, files: &BTreeSet<String>) -> Option<Note> {
+    let dirs = files.iter().filter_map(|f| Some(f.rsplit_once('/')?.0));
+    let paths: BTreeSet<&str> = files.iter().map(String::as_str).chain(dirs).collect();
+    let safe = |p: &&str| matches!(host.stat(p), Ok(s) if s.uid == Some(0) && s.mode & 0o022 == 0);
+    let path = paths.into_iter().find(|p| !safe(p))?;
+    Some(note(path, "test_not_of_root"))
+}
+
 /// would_change says what `nginx -t` would create or open now: files of logs,
 /// directories of temporary files and caches, the pid file, and ports.
 fn would_change(host: &dyn Host, conf: &[&Directive], built: &Built) -> Option<Note> {
@@ -279,22 +292,25 @@ fn judge(out: &ExecOutput, server: &mut Server) {
         .split_once(": ")
         .filter(|(id, _)| id.contains('#'))
         .map_or(text, |(_, t)| t);
+    let text = without_quoted(text);
     let (text, place) = match text.rsplit_once(" in /") {
         Some((text, place)) => (text, format!("/{place}")),
-        None => (text, String::new()),
+        None => (text.as_str(), String::new()),
     };
-    server.problem = clean(&without_quoted(text), 300);
+    server.problem = clean(text, 300);
     server.place = clean(&place, 300);
 }
 
+/// without_quoted leaves out all from the first quote to the last: a password
+/// may have quotes of its own. Without a last one the text goes on in the next line.
 fn without_quoted(text: &str) -> String {
-    let mut parts = text.split(['"', '\'']);
-    let mut out = parts.next().unwrap_or("").to_string();
-    while parts.next().is_some() {
-        out.push('…');
-        out += parts.next().unwrap_or("");
+    match (text.find('"'), text.rfind('"')) {
+        (Some(first), Some(last)) if first < last => {
+            format!("{}…{}", &text[..first], &text[last + 1..])
+        }
+        (Some(first), _) => format!("{}…", &text[..first]),
+        _ => text.to_string(),
     }
-    out
 }
 
 #[cfg(test)]

@@ -5,10 +5,13 @@ use collector::glob;
 use collector::host::{read_file, stat_file, Host};
 use collector::text::decode;
 use report::{note, read_note, Note};
+use std::collections::BTreeSet;
 
 const MAX_FILES: usize = 500;
 const MAX_FILE: usize = 1 << 20;
 const MAX_DEPTH: usize = 10;
+/// nginx itself has no use for more than a few.
+const MAX_BLOCKS: usize = 50;
 
 #[derive(Debug, PartialEq)]
 pub struct Directive {
@@ -35,6 +38,8 @@ pub struct Reader<'a> {
     /// What the names of included files are relative to.
     pub dir: String,
     pub files: usize,
+    /// All that were read, for `nginx -t` reads them too.
+    pub paths: BTreeSet<String>,
     pub notes: Vec<Note>,
 }
 
@@ -42,9 +47,10 @@ impl Reader<'_> {
     pub fn read(&mut self, path: &str, depth: usize) -> Vec<Directive> {
         self.files += 1;
         if self.files > MAX_FILES || depth > MAX_DEPTH {
-            self.notes.push(note(path, "too_many_files"));
+            self.too_many(path);
             return Vec::new();
         }
+        self.paths.insert(path.to_string());
         let file =
             stat_file(self.host, path).and_then(|s| read_file(self.host, path, s.size, MAX_FILE));
         match file {
@@ -53,7 +59,7 @@ impl Reader<'_> {
                     self.notes.push(note(path, "file_cut"));
                 }
                 let text = decode(&data);
-                self.block(&mut Tokens { text: &text, at: 0 }, depth)
+                self.block(&mut Tokens { text: &text, at: 0 }, depth, 0)
             }
             Err(e) => {
                 self.notes.push(read_note(path, &e));
@@ -62,7 +68,14 @@ impl Reader<'_> {
         }
     }
 
-    fn block(&mut self, tokens: &mut Tokens, depth: usize) -> Vec<Directive> {
+    /// Once is enough: a file may name thousands.
+    fn too_many(&mut self, path: &str) {
+        if self.notes.iter().all(|n| n.note != "too_many_files") {
+            self.notes.push(note(path, "too_many_files"));
+        }
+    }
+
+    fn block(&mut self, tokens: &mut Tokens, depth: usize, blocks: usize) -> Vec<Directive> {
         let mut out = Vec::new();
         let mut line: Vec<String> = Vec::new();
         while let Some(token) = tokens.next() {
@@ -73,11 +86,14 @@ impl Reader<'_> {
                 }
                 Token::Close => return out,
                 Token::End => Vec::new(),
-                Token::Open if line.first().is_some_and(|n| n.ends_with("_by_lua_block")) => {
+                Token::Open
+                    if blocks >= MAX_BLOCKS
+                        || line.first().is_some_and(|n| n.ends_with("_by_lua_block")) =>
+                {
                     tokens.skip_code();
                     Vec::new()
                 }
-                Token::Open => self.block(tokens, depth),
+                Token::Open => self.block(tokens, depth, blocks + 1),
             };
             let mut args = std::mem::take(&mut line).into_iter();
             let Some(name) = args.next() else { continue };
@@ -116,6 +132,10 @@ impl Reader<'_> {
                     Err(collector::host::HostError::NotFound) => {}
                     Err(e) => self.notes.push(read_note(dir, &e)),
                 }
+            }
+            if next.len() > MAX_FILES {
+                self.too_many(pattern);
+                next.truncate(MAX_FILES);
             }
             found = next;
         }
@@ -238,6 +258,7 @@ mod tests {
             host,
             dir: "/etc/nginx".into(),
             files: 0,
+            paths: BTreeSet::new(),
             notes: Vec::new(),
         };
         (reader.read("/etc/nginx/nginx.conf", 0), reader.notes)
@@ -282,6 +303,22 @@ mod tests {
         let host = FakeHost::new(|_| true).file("/etc/nginx/nginx.conf", "include nginx.conf;");
         let (tree, notes) = read(&host);
         assert_eq!((tree.len(), notes[0].note), (0, "too_many_files"));
+    }
+
+    /// They end the plugin otherwise, for want of memory or stack.
+    #[test]
+    fn a_configuration_made_to_be_too_much_ends() {
+        for text in [
+            "a {".repeat(300_000),
+            "include nginx.conf;".repeat(50_000),
+            "include /*/*/*/*/*/*/*/*;".repeat(100),
+        ] {
+            let mut host = FakeHost::new(|_| true).file("/etc/nginx/nginx.conf", &text);
+            for n in 0..30 {
+                host = host.file(&format!("/etc/nginx/{n}/x"), "");
+            }
+            assert!(read(&host).1.len() < 1000);
+        }
     }
 
     #[test]
