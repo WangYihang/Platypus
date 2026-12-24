@@ -72,7 +72,7 @@ func (c *pluginInstallCmd) send(rc *runContext, b *pluginBundle, granted []strin
 // describeInstall prints what is about to be installed and granted.
 func describeInstall(w io.Writer, b *pluginBundle, granted []string) {
 	i := b.Info
-	_, _ = fmt.Fprintf(w, "Plugin     %s v%s (%s)\n", i.ID, i.Version, i.Name)
+	_, _ = fmt.Fprintf(w, "Plugin     %s v%s (%s)\n", i.ID, i.Version, printable(i.Name))
 	_, _ = fmt.Fprintf(w, "Publisher  key %s (signature verified locally)\n", i.PublisherKeyID)
 	requested := make([]string, 0, len(i.Capabilities))
 	for _, c := range i.Capabilities {
