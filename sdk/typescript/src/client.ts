@@ -68,9 +68,9 @@ export class Client {
     }
 
     /** @internal */
-    async openTerminal(agentId: string, shell: string | undefined): Promise<Socket> {
+    async openTerminal(agentId: string, query: { shell?: string; container?: string }): Promise<Socket> {
         const [project, agent] = [await this.projectId(), agentId].map(encodeURIComponent);
-        return this.#http.open(`/api/v1/projects/${project}/agents/${agent}/terminal/ws`, { shell });
+        return this.#http.open(`/api/v1/projects/${project}/agents/${agent}/terminal/ws`, query);
     }
 
     /** The names of the projects that the token sees. */

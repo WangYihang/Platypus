@@ -121,13 +121,7 @@ var errContainerSlow = Errorf(apierror.CodeTimeout, "the container is still not 
 // collectContainerState collects the host's containers, so that the list is
 // true after an action, and returns the state of the one with this ID.
 func (s *Service) collectContainerState(ctx context.Context, c *Call, id string) string {
-	ctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
-	defer cancel()
-	err := s.collectTarget(ctx, c)
-	if err == nil {
-		_, _, err = inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
-	}
-	if err != nil {
+	if err := s.collectContainers(ctx, c); err != nil {
 		log.L.WarnContext(ctx, "container.collect_failed", "host_id", c.Host.ID, "error", err.Error())
 		return ""
 	}
@@ -136,4 +130,15 @@ func (s *Service) collectContainerState(ctx context.Context, c *Call, id string)
 		return ""
 	}
 	return ct.State
+}
+
+// collectContainers stores what containers the call's host has now.
+func (s *Service) collectContainers(ctx context.Context, c *Call) error {
+	if err := s.collectTarget(ctx, c); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, inventory.Timeout)
+	defer cancel()
+	_, _, err := inventory.RefreshContainers(ctx, s.links, s.db, c.Host, storage.InventoryTriggerManual)
+	return err
 }

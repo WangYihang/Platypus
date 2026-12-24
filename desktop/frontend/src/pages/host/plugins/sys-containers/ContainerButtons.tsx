@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, TerminalSquare } from "lucide-react";
 
 import {
     DropdownMenu,
@@ -12,9 +12,16 @@ import type { Container } from "@/lib/api";
 import { HostActionButton } from "../../HostContext";
 import { type ContainerActions, actionsFor, nameOf } from "./useContainerActions";
 
+interface Props {
+    container: Container;
+    actions: ContainerActions;
+    showLogs: () => void;
+    openTerminal: () => void;
+}
+
 // ContainerButtons are the buttons at the end of a container's row.
 // Kubernetes would undo what is done to its containers, so they have none.
-export default function ContainerButtons({ container: c, actions, showLogs }: { container: Container; actions: ContainerActions; showLogs: () => void }) {
+export default function ContainerButtons({ container: c, actions, showLogs, openTerminal }: Props) {
     const t = useT();
     if (c.runtime === "cri") return null;
     const name = nameOf(c);
@@ -23,6 +30,17 @@ export default function ContainerButtons({ container: c, actions, showLogs }: { 
         <div className="flex items-center gap-1 md:justify-end">
             <HostActionButton needs="files:read" size="sm" variant="outline" aria-label={t("collected:containers.actions.logsOf", { name })} onClick={showLogs}>
                 {t("collected:containers.actions.logs")}
+            </HostActionButton>
+            <HostActionButton
+                needs="hosts:exec"
+                size="icon-sm"
+                variant="outline"
+                otherwise={c.state === "running" ? "" : t("collected:containers.actions.notRunning")}
+                aria-label={t("collected:containers.actions.terminalOf", { name })}
+                title={t("collected:containers.actions.terminalOf", { name })}
+                onClick={openTerminal}
+            >
+                <TerminalSquare />
             </HostActionButton>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>

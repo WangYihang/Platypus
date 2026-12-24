@@ -25,6 +25,8 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 浏览器会为每台主机记住上一次成功启动的 shell，下次打开终端时继续使用。选择**默认**会恢复成上表的顺序。
 记住的 shell 如果启动不了，浏览器就不再记住它。
 
+要在主机的容器里打开 shell，请使用[容器列表里的按钮](inventory/software.md#container-terminal)。
+
 ## 录像
 
 录像包含终端显示过的内容和输入过的内容。项目里有 `recordings:read` 权限的人都能播放和下载显示过的内容，

@@ -66,6 +66,7 @@
         "unreadable": "无法读取 {{file}}"
     },
     "ended": {
+        "container": "无法在 {{name}} 里打开终端",
         "reconnected": "终端已关闭：{{host}} 的 agent 重新连接了",
         "reconnectedWhy": "新连接取代了这个终端使用的连接。如果反复出现，说明有两个身份相同的 agent 在运行：停掉其中一个，或者把克隆出来的机器重新注册。",
         "lost": "终端已关闭：与 {{host}} 的连接断开了",

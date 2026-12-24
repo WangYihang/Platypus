@@ -21,6 +21,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   is approved, with the right of whoever saved the script last. The result is on the page of
   the host, and a failure opens an alert. API: `new_hosts` of a script,
   `GET /hosts/{host_id}/new_host_runs`. See [the guide](docs/scripts.md#new-hosts).
+- (containers) **A terminal in a container** of Docker or Podman, beside its log:
+  `bash`, or else `sh`, with the permission, recording and activity log of a
+  terminal on the host, and a clear message when the container has no shell.
+  Closing it leaves nothing running in the container but what was started
+  with `nohup`. Also
+  `platypus-cli terminal HOST --container NAME`, `?container=` in the API, and in
+  the Go, Python and TypeScript clients. Agents and plugins need no update. See
+  [the guide](docs/inventory/software.md#container-terminal) (#648).
 
 ### Added (v2.1.0)
 

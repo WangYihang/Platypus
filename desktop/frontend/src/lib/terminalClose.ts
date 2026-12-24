@@ -24,11 +24,26 @@ export const ACCESS_ENDED = "access_ended";
 // reason; ACCESS_ENDED has this word in it as well.
 export const projectDeleted = (reason?: string) => /^ended$|"ended"/.test(reason ?? "");
 
-// shellFailure returns the agent's error when the terminal closed
-// because its shell could not start, else null.
+// Why a container took no terminal, in the words of the server
+// (internal/operations/container_terminal.go).
+const CONTAINER_REFUSALS = {
+    "the container has no shell": "noShell",
+    "the container does not have this shell": "notThisShell",
+    "the container is stopped or paused": "notRunning",
+    "the container is gone": "gone",
+    "the container did not answer in time": "noAnswer",
+} as const;
+
+// shellFailure returns why the terminal closed when its shell could
+// not start, usually the agent's error, else null.
 export function shellFailure(reason?: string): string | null {
     const i = reason ? reason.indexOf(SHELL_FAILED) : -1;
-    return reason && i >= 0 ? reason.slice(i + SHELL_FAILED.length) : null;
+    if (!reason || i < 0) return null;
+    const why = reason.slice(i + SHELL_FAILED.length);
+    for (const [text, key] of Object.entries(CONTAINER_REFUSALS)) {
+        if (why.startsWith(text)) return t(`common:containerShell.${key}`);
+    }
+    return why;
 }
 
 const line = (text: string) => `\r\n[${text}]\r\n`;
