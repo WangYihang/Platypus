@@ -389,7 +389,15 @@
             "label": "重启",
             "needed": "需要重启",
             "notNeeded": "不需要",
-            "running": "正在运行：{{kernel}}。"
+            "running": "正在运行：{{kernel}}。",
+            "reason": {
+                "The system asks for it.": "系统要求重启。",
+                "The system does not ask for it.": "系统没有要求重启。",
+                "The running kernel could not be read.": "无法读取正在运行的内核版本。",
+                "A newer kernel is installed than the one that runs.": "已安装的内核比正在运行的更新。",
+                "The newest installed kernel runs. Services may still use old libraries.": "正在运行的已是最新安装的内核，但服务可能仍在使用旧的库文件。",
+                "The running kernel is not among the installed ones.": "正在运行的内核不在已安装的内核之中。"
+            }
         },
         "automatic": {
             "label": "自动更新",

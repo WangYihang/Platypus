@@ -368,11 +368,17 @@
         "operator": "Operator（操作员）",
         "viewer": "Viewer（只读）"
     },
+    "roleDescriptions": {
+        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "只能查看主机、文件、项目和活动记录，不能运行命令，也不能修改任何内容。",
+        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "日常运维：查看内容、运行命令、管理文件、调用 RPC，以及签发和吊销注册令牌。",
+        "Full access including user / role management and server settings.": "全部权限，包括管理用户和角色，以及修改服务端设置。"
+    },
     "tasks": {
         "running": "正在运行",
         "runningOn": "正在运行，{{done}}/{{of}}"
     },
     "comma": "，",
+    "colon": "：",
     "chart": {
         "last": "{{name}} 最近 {{value}}",
         "unknown": "未知",

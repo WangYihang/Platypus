@@ -505,11 +505,17 @@
         "operator": "Operator",
         "viewer": "Viewer"
     },
+    "roleDescriptions": {
+        "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.": "Read-only across hosts, files, projects, and activity. Cannot run commands or alter state.",
+        "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.": "Day-to-day operations: read, exec, file CRUD, RPC, and enrollment-token lifecycle.",
+        "Full access including user / role management and server settings.": "Full access including user / role management and server settings."
+    },
     "tasks": {
         "running": "running",
         "runningOn": "running, {{done}} of {{of}}"
     },
     "comma": ", ",
+    "colon": ": ",
     "chart": {
         "last": "{{name}} last {{value}}",
         "unknown": "unknown",
