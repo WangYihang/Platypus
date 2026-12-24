@@ -155,12 +155,16 @@ export default function SortableServerRow({
                                 </span>
                             )}
                         </span>
-                        <span className="truncate font-mono text-xs text-text-muted">
+                        <span
+                            title={profile.url}
+                            className="truncate font-mono text-xs text-text-muted pointer-coarse:wrap-anywhere pointer-coarse:whitespace-normal"
+                        >
                             {profile.url}
                         </span>
                     </span>
                 </button>
-                <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 pointer-coarse:opacity-100 focus-within:opacity-100">
+                {/* Hidden, the buttons take no room from the name, but the keyboard still reaches them. */}
+                <span className="flex w-0 items-center gap-0.5 overflow-hidden group-hover:w-auto focus-within:w-auto pointer-coarse:w-auto">
                     <Button
                         type="button"
                         size="icon-sm"
@@ -205,7 +209,7 @@ export default function SortableServerRow({
                     </Button>
                 </span>
                 {shortcut && (
-                    <span className="font-mono text-xs text-text-muted">
+                    <span className="font-mono text-xs text-text-muted pointer-coarse:hidden">
                         {shortcut}
                     </span>
                 )}

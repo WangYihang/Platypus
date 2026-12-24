@@ -69,7 +69,7 @@
 
 ### 给你自己的程序
 
-- [Python](../../sdk/python/README.md)、[Go](../../sdk/go/README.md) 和 [TypeScript](../../sdk/typescript/README.md) 客户端有同样简短的调用。
+- [Python、Go 和 TypeScript SDK](sdk.md)，三者有同样简短的调用。
 
 ## 如果你用过第 1 版
 

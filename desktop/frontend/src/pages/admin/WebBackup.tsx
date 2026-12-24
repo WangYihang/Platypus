@@ -145,6 +145,7 @@ function JobState({ job }: { job: ServerBackupJob }) {
                         values={{ user: job.username }}
                         parts={{ time: <RelativeTime value={job.ended_at} />, expires: <RelativeTime value={job.expires_at} /> }}
                     />
+                    {` ${t("admin:backup.web.counts")}`}
                     {job.recordings && ` ${t("admin:backup.web.withRecordings")}`}
                     {` ${t("admin:backup.web.keepSafe")}`}
                 </Alert>

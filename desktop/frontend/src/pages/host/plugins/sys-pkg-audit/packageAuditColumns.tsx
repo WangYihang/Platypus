@@ -36,10 +36,11 @@ const sourceColumn = (t: T): ServerColumn<UpdateRow> => ({
 const securityColumn = (t: T): ServerColumn<UpdateRow> => ({
     id: "security",
     header: t("system:packageAudit.fixesFlaw"),
-    phone: "right",
+    phone: "below",
     className: secondary,
     cell: ({ update: u }) => (
         <>
+            <span className="md:hidden">{t("system:packageAudit.fixesFlaw")}{t("common:colon")}</span>
             {securityLabel(u)}
             {(u.severity || u.advisory) && (
                 <div className={`wrap-anywhere ${muted}`}>{[u.severity, u.advisory].filter(Boolean).join(" · ")}</div>

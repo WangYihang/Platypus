@@ -7,7 +7,7 @@ import { nameOf } from "@/lib/nouns";
 import HiddenValue from "@/pages/host/plugins/shared/HiddenValue";
 
 import type { CompareSection } from "./compareSections";
-import { type T, useT } from "@/i18n";
+import { type T, translated, useT } from "@/i18n";
 
 const STATUSES: Record<CompareStatus, Tone> = {
     different: "warning",
@@ -34,7 +34,7 @@ export function compareColumns(t: T, { section, hosts, counts, phone }: Options)
             header: noun.charAt(0).toUpperCase() + noun.slice(1),
             primary: true,
             className: "md:max-w-72 md:whitespace-normal md:wrap-anywhere",
-            cell: (r) => (section.prose ? r.name : <Mono>{r.name}</Mono>),
+            cell: (r) => (section.prose ? translated("inventory:compare.fact", r.name, r.name) : <Mono>{r.name}</Mono>),
         },
         ...(section.group
             ? [

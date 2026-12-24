@@ -21,14 +21,14 @@ const english = {
     search: "Search", searchLabel: "Search the docs and plugins", searchHint: "Type to search. The index is part of this site.", found: "pages found", noIndex: "Search needs a full build: pnpm build.",
     copy: "Copy", copyWhat: " the command", copied: "Copied",
     foot: ["Platypus is free software under the LGPL. No trackers on this site.", "Source", "Changelog", "Sponsor", "Report a vulnerability", "Version 1"], blog: "Blog",
-    docs: "Docs", docsTitle: "Platypus docs", menu: "Docs menu", toc: "On this page", related: "Related", correction: "Correction to this page", turn: "Next and previous page", previous: "Previous", next: "Next", onGitHub: "This page on GitHub",
+    docs: "Docs", docsTitle: "Platypus docs", menu: "Docs menu", toc: "On this page", related: "Related", correction: "Correction to this page", turn: "Next and previous page", previous: "Previous", next: "Next", onGitHub: "This page on GitHub", codeLanguage: "Language of the code",
 };
 const chinese = {
     skip: "跳到正文", main: "主导航", tabs: ["概览", "功能", "快速开始", "兼容性", "插件", "文档", "下载"],
     search: "搜索", searchLabel: "搜索文档和插件", searchHint: "请输入关键词。中文页面排在前面，只有英文版的页面标有“英文”。", found: "个页面", english: "英文", noIndex: "搜索需要完整构建：pnpm build。",
     copy: "复制", copyWhat: "命令", copied: "已复制",
     foot: ["Platypus 是自由软件，采用 LGPL 许可证。本站没有跟踪代码。", "源代码", "更新日志", "赞助", "报告安全漏洞", "第 1 版"], blog: "博客",
-    docs: "文档", docsTitle: "Platypus 文档", menu: "文档目录", toc: "本页内容", related: "相关", correction: "本页更正", turn: "上一页和下一页", previous: "上一页", next: "下一页", onGitHub: "在 GitHub 上查看本页",
+    docs: "文档", docsTitle: "Platypus 文档", menu: "文档目录", toc: "本页内容", related: "相关", correction: "本页更正", turn: "上一页和下一页", previous: "上一页", next: "下一页", onGitHub: "在 GitHub 上查看本页", codeLanguage: "代码语言",
     note: "本页对应 main 分支，部分内容还没有包含在已发布的版本里。", outdated: { before: "英文版有更新。本页翻译自 {date} 的英文版，", link: "查看英文版", after: "。" }, others: "以下文档只有英文版",
 };
 // What only a Chinese page says is optional; the rest has to be there in both.

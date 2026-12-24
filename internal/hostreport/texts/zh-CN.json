@@ -37,7 +37,7 @@
   "; ": "；",
   "Accounts that can log in or have keys": "可以登录或有密钥的账号",
   "Addresses with the most failed logins": "登录失败最多的地址",
-  "Agent commit": "agent commit",
+  "Agent commit": "agent 提交",
   "Agent runs as": "agent 运行用户",
   "Agent version": "agent 版本",
   "Alert": "告警",
@@ -199,5 +199,6 @@
   "the last seen first": "最近出现的在前",
   "the most commands first": "命令最多的在前",
   "the most severe first": "最严重的在前",
-  "the newest first": "最新的在前"
+  "the newest first": "最新的在前",
+  "unknown": "未知"
 }
