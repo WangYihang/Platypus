@@ -22,7 +22,8 @@ type (
 	terminalCase struct {
 		Name string `json:"name"`
 		Args struct {
-			Shell string `json:"shell"`
+			Shell     string `json:"shell"`
+			Container string `json:"container"`
 		} `json:"args"`
 		Client []clientStep `json:"client"`
 		Server []serverStep `json:"server"`
@@ -157,6 +158,9 @@ func (c *terminalCase) run(t *testing.T, h *Host) (string, error) {
 	var opts []TerminalOption
 	if c.Args.Shell != "" {
 		opts = append(opts, WithShell(c.Args.Shell))
+	}
+	if c.Args.Container != "" {
+		opts = append(opts, InContainer(c.Args.Container))
 	}
 	term, err := h.Terminal(t.Context(), 80, 24, opts...)
 	if err != nil {

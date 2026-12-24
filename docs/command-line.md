@@ -164,6 +164,9 @@ A file name with a colon needs a slash in front, such as `./a:b`.
 code. The server records it like a [terminal in the web UI](terminal.md), if that
 is turned on.
 
+`--container shop-web` opens it [in a container](inventory/software.md#container-terminal) of the
+host, by its name or full ID: `bash`, or else `sh`.
+
 `sz` and `rz` do not work in it: use `cp`.
 
 ## In scripts

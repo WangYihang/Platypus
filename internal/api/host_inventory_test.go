@@ -46,6 +46,19 @@ func fakePluginAgent(
 // fakeRPCAgent is an agent that answers each call with handle.
 func fakeRPCAgent(t *testing.T, agentID string, handle func(*v2pb.RpcRequest) *v2pb.RpcResponse) *core.AgentLinkService {
 	t.Helper()
+	return fakeStreamAgent(t, agentID, func(_ *v2pb.StreamHeader, stream io.ReadWriteCloser) {
+		defer stream.Close()
+		var req v2pb.RpcRequest
+		if err := link.ReadFrame(stream, &req); err != nil {
+			return
+		}
+		_ = link.WriteFrame(stream, handle(&req))
+	})
+}
+
+// fakeStreamAgent is an agent that answers each stream with serve.
+func fakeStreamAgent(t *testing.T, agentID string, serve func(*v2pb.StreamHeader, io.ReadWriteCloser)) *core.AgentLinkService {
+	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	serverCh := make(chan *link.Session, 1)
 	go func() {
@@ -71,18 +84,11 @@ func fakeRPCAgent(t *testing.T, agentID string, handle func(*v2pb.RpcRequest) *v
 
 	go func() {
 		for {
-			_, stream, err := serverSess.Accept()
+			hdr, stream, err := serverSess.Accept()
 			if err != nil {
 				return
 			}
-			go func(stream io.ReadWriteCloser) {
-				defer stream.Close()
-				var req v2pb.RpcRequest
-				if err := link.ReadFrame(stream, &req); err != nil {
-					return
-				}
-				_ = link.WriteFrame(stream, handle(&req))
-			}(stream)
+			go serve(hdr, stream)
 		}
 	}()
 	return svc

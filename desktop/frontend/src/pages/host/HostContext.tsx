@@ -41,10 +41,10 @@ export function useWhyNot(...needs: Permission[]): string {
 
 // HostActionButton is a button that makes the host do something. While the
 // host is offline, or the caller lacks the permission for it, it is disabled and
-// says why.
-export function HostActionButton({ needs, ...button }: ComponentProps<typeof Button> & { needs: Permission }) {
+// says why. So it is when there is another reason, otherwise.
+export function HostActionButton({ needs, otherwise = "", ...button }: ComponentProps<typeof Button> & { needs: Permission; otherwise?: string }) {
     const t = useT();
     const ctx = useContext(HostContextInternal);
-    const why = whyNot(ctx?.access, needs) || (ctx && !ctx.live ? t("common:host.isOffline") : "");
+    const why = whyNot(ctx?.access, needs) || (ctx && !ctx.live ? t("common:host.isOffline") : otherwise);
     return <GatedButton why={why} {...button} />;
 }

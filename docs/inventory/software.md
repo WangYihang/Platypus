@@ -57,7 +57,8 @@ systemd units, and hooks of package managers, network managers and git.
 
 *Containers* lists containers and images as of the last collection. Opening the page
 collects them again if that was over a minute ago and you have `inventory:refresh`.
-Containers of Docker and Podman also have their [log](#container-logs) and
+Containers of Docker and Podman also have their [log](#container-logs), a
+[terminal](#container-terminal) and
 [buttons to start and stop them](#container-actions).
 
 | Runtime | Asked with | Tested with |
@@ -120,6 +121,21 @@ A line is cut at 8 KiB, and all together have 2 MiB at most; older ones are then
 out, and the page says so. It says so too when a busy container writes over 1000 lines
 between two questions. Colours and control characters are removed. A container whose log
 goes elsewhere (such as `--log-driver none`) has none to read; the page shows what Docker or Podman says.
+
+<a id="container-terminal"></a>
+### A terminal in a container
+
+The terminal button beside **Logs** opens a shell in a running container: `bash`, or else `sh`. It
+is a [terminal](../terminal.md) as on the host, with the same permission, `hosts:exec`, and is recorded
+like it. The recording and the [activity log](../permissions.md) name the container and its image.
+
+- **An image without a shell**, such as one that holds a single program, has no terminal. The page says so.
+- **Closing the terminal ends what runs in it**, also with `nohup`. After `exit`, a job with `nohup` goes
+  on. While a terminal is open, the container has one more small `sh` process, which sees to that.
+- **Containers that another user runs with Podman without root** are not listed, so they have no
+  terminal. Open one on the host, become that user and run `podman exec -it NAME sh`.
+
+From the command line: [`platypus-cli terminal web-1 --container shop-web`](../command-line.md#open-a-terminal).
 
 <a id="container-actions"></a>
 ### Start, stop and restart

@@ -78,10 +78,11 @@ export class Host {
      * questions or stays in a directory. For one command take exec; a person takes
      * platypus-cli terminal. It resolves once the shell runs, so nothing that is
      * written gets lost. shell is a program such as /bin/zsh; without it the usual
-     * one of the host starts.
+     * one of the host starts. container is the name or the full ID of a container of
+     * the host to start it in.
      */
-    async terminal(columns: number, rows: number, { shell }: { shell?: string } = {}): Promise<Terminal> {
-        return Terminal.start(await this.#client.openTerminal(this.agentId, shell), columns, rows);
+    async terminal(columns: number, rows: number, { shell, container }: { shell?: string; container?: string } = {}): Promise<Terminal> {
+        return Terminal.start(await this.#client.openTerminal(this.agentId, { shell, container }), columns, rows);
     }
 
     /** The entries of a directory. */

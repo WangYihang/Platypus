@@ -427,6 +427,13 @@
     "loadMoreFailed": "加载更多失败：{{error}}",
     "tooManyServers": "最多保存 {{n}} 个服务端",
     "ownPageOnly": "服务端只接受来自它自己网页的终端。用浏览器打开 {{server}} 再使用终端",
+    "containerShell": {
+        "noShell": "容器里没有 shell，bash 和 sh 都没有。这类镜像通常只包含一个程序。日志仍然可以查看。",
+        "notThisShell": "容器里没有这个 shell。",
+        "notRunning": "容器已停止或暂停，请先启动它。",
+        "gone": "容器已经不存在了，请重新采集容器。",
+        "noAnswer": "容器在 30 秒内没有启动 shell。"
+    },
     "terminalClosed": {
         "moved": "连接已迁移：服务端正在重启升级。重新打开终端即可继续。",
         "shellFailed": "shell 无法启动：{{error}}",

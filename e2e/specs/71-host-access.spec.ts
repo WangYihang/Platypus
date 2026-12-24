@@ -164,6 +164,38 @@ test("A container shows its log, and starts and stops", async ({ page }) => {
     expect(fleet.calls).toEqual(["POST /hosts/host-web/containers/refresh", `POST ${migrate}/start`, `POST ${traefik}/stop`, `POST ${traefik}/stop`]);
 });
 
+test("A container has a terminal, and says why when it has no shell", async ({ page }) => {
+    await fakeFleet(page);
+    await loginAsAdmin(page);
+    const opened = new Set<string>();
+    await page.routeWebSocket(/\/terminal\/ws/, (ws) => {
+        const container = new URL(ws.url()).searchParams.get("container") ?? "";
+        opened.add(container);
+        // The server answers once it knows the size.
+        let size = false;
+        ws.onMessage(() => {
+            if (size) return;
+            size = true;
+            if (container === "b".repeat(64)) return void ws.close({ code: 4001, reason: "shell_failed: the container has no shell" });
+            ws.send(Buffer.from("4/bin/bash"));
+            ws.send(Buffer.from("0root@api:/app# "));
+        });
+    });
+    await page.goto(`${H}/host-web/containers`);
+    await expect(page.getByRole("button", { name: "Terminal in migrate" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "Terminal in api" }).click();
+    const dock = page.getByTestId("terminal-dock");
+    await expect(dock.getByRole("tab", { name: "api · web-fra-01" })).toBeVisible();
+    await expect(page.locator(".xterm-rows")).toContainText("root@api:/app#");
+
+    await page.getByRole("button", { name: "Terminal in traefik" }).click();
+    await expect(page.getByText("No terminal in traefik")).toBeVisible();
+    await expect(page.getByText(/neither bash nor sh/)).toBeVisible();
+    await expect(dock.getByRole("tab")).toHaveCount(1);
+    expect([...opened]).toEqual(["a".repeat(64), "b".repeat(64)]);
+});
+
 test("Autostart and the live lists lead to each other", async ({ page }) => {
     await fakeFleet(page);
     await loginAsAdmin(page);

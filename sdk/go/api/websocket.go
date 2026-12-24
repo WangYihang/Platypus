@@ -11,7 +11,16 @@ import (
 // OpenTerminal opens a terminal on a host: open_terminal in the API says what
 // goes through the WebSocket. Without a shell the host's usual one starts.
 func (c *Client) OpenTerminal(ctx context.Context, pid, agentID, shell string) (*websocket.Conn, error) {
+	return c.OpenContainerTerminal(ctx, pid, agentID, "", shell)
+}
+
+// OpenContainerTerminal is OpenTerminal in a container of the host, by its
+// full ID or its name. Without a shell, bash or else sh starts.
+func (c *Client) OpenContainerTerminal(ctx context.Context, pid, agentID, container, shell string) (*websocket.Conn, error) {
 	q := url.Values{}
+	if container != "" {
+		q.Set("container", container)
+	}
 	if shell != "" {
 		q.Set("shell", shell)
 	}

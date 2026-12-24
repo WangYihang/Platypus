@@ -45,12 +45,19 @@ type TerminalOption func(*terminalOptions)
 
 type terminalOptions struct {
 	shell      string
+	container  string
 	onTransfer func()
 }
 
 // WithShell starts this shell, such as /usr/bin/fish. Without it the host's
 // usual one starts.
 func WithShell(shell string) TerminalOption { return func(o *terminalOptions) { o.shell = shell } }
+
+// InContainer starts the shell in a container of the host, by its name or its
+// full ID: bash, or else sh. The container has to run in Docker or Podman.
+func InContainer(container string) TerminalOption {
+	return func(o *terminalOptions) { o.container = container }
+}
 
 // OnTransfer is called by Read when somebody starts sz or rz on the host. The
 // terminal cancels both: use Upload and Download.
@@ -83,7 +90,7 @@ func (h *Host) Terminal(ctx context.Context, columns, rows int, opts ...Terminal
 	if err != nil {
 		return nil, err
 	}
-	ws, err := h.client.api.OpenTerminal(ctx, project, h.AgentID, o.shell)
+	ws, err := h.client.api.OpenContainerTerminal(ctx, project, h.AgentID, o.container, o.shell)
 	if err != nil {
 		return nil, err
 	}

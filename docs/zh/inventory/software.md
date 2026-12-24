@@ -48,7 +48,7 @@
 ## 容器
 
 *容器* 列出上次采集时的容器和镜像。打开页面时，如果上次采集已经超过一分钟，而且你有 `inventory:refresh` 权限，就会重新采集。
-Docker 和 Podman 的容器还可以查看[日志](#container-logs)，以及[启动和停止](#container-actions)。
+Docker 和 Podman 的容器还可以查看[日志](#container-logs)，打开[终端](#container-terminal)，以及[启动和停止](#container-actions)。
 
 | 运行时 | 查询方式 | 测试过的版本 |
 |---|---|---|
@@ -97,6 +97,19 @@ Docker 和 Podman 的容器还可以查看[日志](#container-logs)，以及[启
 
 每行最多 8 KiB，全部加起来最多 2 MiB，超出时不显示较早的行，页面会说明。如果容器在两次读取之间写了超过 1000 行，页面也会说明有些行没有显示。
 颜色和控制字符会去掉。如果容器的日志写到了别处（比如 `--log-driver none`），就没有日志可以读取，页面会显示 Docker 或 Podman 返回的原因。
+
+<a id="container-terminal"></a>
+### 容器里的终端
+
+点击**日志**旁边的终端按钮，会在正在运行的容器里打开 shell：先尝试 `bash`，没有就用 `sh`。它和主机上的[终端](../terminal.md)一样，
+需要同样的权限 `hosts:exec`，也同样会录像。录像和[活动日志](../permissions.md)会写明是哪个容器、用的什么镜像。
+
+- **没有 shell 的镜像**打不开终端，比如只包含一个程序的镜像。页面会说明原因。
+- **关闭终端，会结束里面运行的所有内容**，包括用 `nohup` 启动的。如果用 `exit` 退出，`nohup` 启动的任务会继续运行。
+  终端打开期间，容器里会多一个很小的 `sh` 进程，负责在关闭时清理。
+- **其他用户不以 root 运行的 Podman 容器**不会列出来，所以没有终端。请在主机上打开终端，切换到那个用户，再运行 `podman exec -it 名称 sh`。
+
+在命令行里可以用 [`platypus-cli terminal web-1 --container shop-web`](../command-line.md#打开终端)。
 
 <a id="container-actions"></a>
 ### 启动、停止和重启
