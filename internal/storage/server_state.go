@@ -1,0 +1,56 @@
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+)
+
+// Keys of server_state.
+const StateLastBackup = "last_backup"
+
+// LastBackup is the value of StateLastBackup.
+type LastBackup struct {
+	At      time.Time `json:"at"`
+	Version string    `json:"version"`
+	Bytes   int64     `json:"bytes"`
+}
+
+// SetState stores value as JSON under key.
+func (db *DB) SetState(ctx context.Context, key string, value any) error {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO server_state (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		key, string(raw), time.Now().Unix())
+	return err
+}
+
+// State reads the value of key into value. ok is false when there is none.
+func (db *DB) State(ctx context.Context, key string, value any) (ok bool, err error) {
+	var raw string
+	err = db.QueryRowContext(ctx, `SELECT value FROM server_state WHERE key = ?`, key).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal([]byte(raw), value); err != nil {
+		return false, fmt.Errorf("server_state %s: %w", key, err)
+	}
+	return true, nil
+}
+
+// InstalledAt is when the database was made: its first migration ran then.
+func (db *DB) InstalledAt(ctx context.Context) (time.Time, error) {
+	var at int64
+	err := db.QueryRowContext(ctx, `SELECT COALESCE(MIN(applied_at), 0) FROM schema_migrations`).Scan(&at)
+	return time.Unix(at, 0), err
+}
