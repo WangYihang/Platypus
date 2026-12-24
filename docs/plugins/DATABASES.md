@@ -1,6 +1,6 @@
 # Databases (PostgreSQL, MySQL, MariaDB, Redis)
 
-An optional plugin for Linux hosts. It shows for each database on the host:
+A plugin of Platypus for Linux hosts, to install where you need it. It shows for each database on the host:
 
 - the connections against the limit
 - whether replication runs, and how far a replica is behind
@@ -10,12 +10,13 @@ It changes nothing, stores nothing, and looks when you ask.
 
 ## Install and use
 
-The plugin does not come with the server. [Install it](USERS.md#installing-on-one-agent) and grant
-`commands` and `fs.read`. Then open **Plugins** on the host and press **Show report**. You need the
-permission `rpc:invoke`, and an agent of the same release as the button.
+The plugin comes with the server, but no host gets it by itself. Press **Install** beside it under **Plugins** on
+the host, or start in the **Marketplace** under *Included with the server*, and grant `commands` and `fs.read`
+([more](USERS.md#included-with-the-server)). Then press **Show report**. Installing needs `plugins:manage`, the
+report `rpc:invoke`, and both an agent of v2.1.0 or later.
 
 **Look at the commands before you approve.** The dialog shows each query the plugin can ever run, and as which
-user. It cannot change them, and a new version with another query asks again ([more](SECURITY.md#fixed-commands-commands)).
+user. It cannot change them, and a new version with another query is not installed until somebody approves it ([more](SECURITY.md#fixed-commands-commands)).
 
 ## Where it works without a password
 

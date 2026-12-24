@@ -1,11 +1,13 @@
 import { Suspense, useMemo } from "react";
 
 import CopyButton from "@/components/CopyButton";
+import GuideLink from "@/components/GuideLink";
 import { lazyPart } from "@/components/lazyPart";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { useT, withTexts } from "@/i18n";
 import type { AccessProblem } from "@/lib/api";
+import type { Guide } from "@/lib/docsLinks";
 
 import { byLine } from "./problems";
 import type { AccessData } from "./useAccessData";
@@ -19,10 +21,10 @@ export default function TextView({
     problems,
     explain,
     data,
-    docsURL,
+    guide,
 }: {
     data: AccessData;
-    docsURL: string;
+    guide: Guide;
     text: string;
     onChange: (text: string) => void;
     problems: readonly AccessProblem[] | undefined;
@@ -55,9 +57,7 @@ export default function TextView({
                     {t("access:tidy")}
                 </Button>
                 <Button asChild size="sm" variant="outline">
-                    <a href={docsURL} target="_blank" rel="noopener noreferrer">
-                        {t("access:format")}
-                    </a>
+                    <GuideLink guide={guide} className="no-underline">{t("access:format")}</GuideLink>
                 </Button>
             </div>
         </>

@@ -10,7 +10,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/operations"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
+	"github.com/WangYihang/Platypus/pkg/version"
 )
 
 // SystemPluginsHandler lists the system plugins, from the operator's directory
@@ -41,6 +43,10 @@ type systemPluginInfo struct {
 	// SystemPlugin.capabilities continues to receive the same
 	// `["fs.read", ...]` shape.
 	Capabilities []pluginbundle.CapabilityID `json:"capabilities"`
+	// Scopes says what each of them reaches: paths, commands, hosts.
+	Scopes []pluginbundle.CapabilityScope `json:"scopes"`
+	// Optional: a host has it only if somebody chose it.
+	Optional bool `json:"optional"`
 	// Streams reflects which v2pb.StreamType values this plugin
 	// claims. Useful for the picker to surface "this plugin owns
 	// file_read" without needing the wizard to know the manifest
@@ -138,6 +144,8 @@ func enumerateSystemPlugins(fsys fs.FS) ([]systemPluginInfo, error) {
 				Author:       m.Author.Name,
 				License:      m.License,
 				Capabilities: caps,
+				Scopes:       m.CapabilityScopes(),
+				Optional:     operations.ChosenPlugin(m.ID),
 				Streams:      streams,
 				OSTargets:    append([]string(nil), m.Runtime.OSTargets...),
 				ArchTargets:  append([]string(nil), m.Runtime.ArchTargets...),
@@ -151,6 +159,27 @@ func enumerateSystemPlugins(fsys fs.FS) ([]systemPluginInfo, error) {
 		return out[i].Version < out[j].Version
 	})
 	return out, nil
+}
+
+// includedVersion looks up the version of a plugin in the bundle
+// (operations.Deps.Included).
+func includedVersion(bundle fs.FS) func(string) string {
+	if bundle == nil {
+		return nil
+	}
+	return func(pluginID string) string {
+		dirs, err := fs.ReadDir(bundle, pluginID)
+		if err != nil {
+			return "" // not one of them
+		}
+		newest := ""
+		for _, d := range dirs {
+			if newest == "" || version.Compare(d.Name(), newest) > 0 {
+				newest = d.Name()
+			}
+		}
+		return newest
+	}
 }
 
 // RegisterV1SystemPluginsRoutes mounts the system-plugins surface.

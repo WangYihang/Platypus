@@ -22,7 +22,7 @@ func (w *bookWriter) write(p *part) []block {
 	case placeHost, placeData:
 		return nil
 	case placeFacts:
-		return w.captioned(p.Title, append([]block{para(w.presence())}, known(w.host())...))
+		return w.captioned(p.Title, append([]block{para(w.presence())}, w.known(w.host())...))
 	case placeSources:
 		return w.sources()
 	case placeVersions:
@@ -32,11 +32,11 @@ func (w *bookWriter) write(p *part) []block {
 }
 
 // known leaves out the facts that the agent could not tell.
-func known(blocks []block) []block {
+func (w writer) known(blocks []block) []block {
 	for i := range blocks {
 		if blocks[i].Kind == facts {
 			blocks[i].Rows = slices.DeleteFunc(blocks[i].Rows, func(r []cell) bool {
-				return len(r[1].Lines) == 1 && len(r[1].Lines[0]) == 1 && r[1].Lines[0][0].Text == "unknown"
+				return len(r[1].Lines) == 1 && len(r[1].Lines[0]) == 1 && r[1].Lines[0][0].Text == w.t(notKnown)
 			})
 		}
 	}

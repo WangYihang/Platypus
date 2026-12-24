@@ -203,7 +203,7 @@ func (r *TunnelsRepo) SetPolicy(ctx context.Context, projectID string, p *Tunnel
 	if err != nil {
 		return err
 	}
-	res, err := r.db.ExecContext(ctx, `UPDATE projects SET tunnels_enabled = ?, tunnel_targets = ? WHERE id = ?`,
+	res, err := checkedExec(ctx, r.db, `UPDATE projects SET tunnels_enabled = ?, tunnel_targets = ? WHERE id = ?`,
 		boolToInt(p.Enabled), string(targets), projectID)
 	if err != nil {
 		return err

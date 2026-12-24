@@ -74,7 +74,11 @@ func (r *ProjectRepo) HasLastingAdmin(ctx context.Context, projectID, adminPerm 
 
 // Member is userID's membership of the project, or ErrNotFound.
 func (r *ProjectRepo) Member(ctx context.Context, projectID, userID string) (*Membership, error) {
-	all, err := r.membershipsOf(ctx, userID, projectID)
+	return memberOf(ctx, r.db, projectID, userID)
+}
+
+func memberOf(ctx context.Context, db queryer, projectID, userID string) (*Membership, error) {
+	all, err := membershipsOf(ctx, db, userID, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,11 +90,11 @@ func (r *ProjectRepo) Member(ctx context.Context, projectID, userID string) (*Me
 
 // MembershipsOf are the projects userID is a member of.
 func (r *ProjectRepo) MembershipsOf(ctx context.Context, userID string) ([]Membership, error) {
-	return r.membershipsOf(ctx, userID, "")
+	return membershipsOf(ctx, r.db, userID, "")
 }
 
-func (r *ProjectRepo) membershipsOf(ctx context.Context, userID, projectID string) ([]Membership, error) {
-	rows, err := r.db.QueryContext(ctx, `
+func membershipsOf(ctx context.Context, db queryer, userID, projectID string) ([]Membership, error) {
+	rows, err := db.QueryContext(ctx, `
 		SELECT m.project_id, m.role, m.ends_at FROM project_members m
 		 WHERE m.user_id = ? AND (? = '' OR m.project_id = ?) AND `+stillMember,
 		userID, projectID, projectID, endsNow())

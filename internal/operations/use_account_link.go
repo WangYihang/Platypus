@@ -43,14 +43,20 @@ func errDeadLink() error {
 	return Errorf(apierror.CodeNotFound, "this link does not work: it was used, taken back or is too old. Ask for a new one")
 }
 
-// openLink is the link of secret if it would still work, with what an
-// invitation gives. A wrong one counts against the address. The caller calls
+// openedLink is a link that would still work.
+type openedLink struct {
+	*storage.AccountLink
+	gives []storage.Membership // of an invitation
+	maker *Call                // what its maker must still be allowed to do
+}
+
+// openLink is the link of secret if it would still work. A wrong one counts against the address. The caller calls
 // end when the request is done.
-func (s *Service) openLink(ctx context.Context, c *Call, secret string, invitation, asking bool) (l *storage.AccountLink, gives []storage.Membership, end func(LoginOutcome), err error) {
+func (s *Service) openLink(ctx context.Context, c *Call, secret string, invitation, asking bool) (_ *openedLink, end func(LoginOutcome), err error) {
 	finish, retryAfter := beginAttempt(ctx, s.passwordThrottle, c.Caller.IP, "link from "+c.Caller.IP)
 	if finish == nil {
 		s.refusedByAddress(c, "rate limit exceeded")
-		return nil, nil, nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong links or names — wait a moment and try again", RetryAfter: retryAfter}
+		return nil, nil, &Error{Kind: apierror.CodeRateLimited, Msg: "too many wrong links or names — wait a moment and try again", RetryAfter: retryAfter}
 	}
 	defer func() {
 		if err != nil {
@@ -64,39 +70,39 @@ func (s *Service) openLink(ctx context.Context, c *Call, secret string, invitati
 	}
 	id, raw, err := optoken.Parse(secret, optoken.AccountLinkPrefix)
 	if err != nil {
-		return nil, nil, nil, dead("wrong link")
+		return nil, nil, dead("wrong link")
 	}
-	l, err = s.db.AccountLinks().Get(ctx, id, s.now())
+	l, err := s.db.AccountLinks().Get(ctx, id, s.now())
 	if errors.Is(err, storage.ErrNotFound) {
-		return nil, nil, nil, dead("wrong link")
+		return nil, nil, dead("wrong link")
 	}
 	if err != nil {
-		return nil, nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup link", Err: err}
+		return nil, nil, &Error{Kind: apierror.CodeInternal, Msg: "lookup link", Err: err}
 	}
 	if !optoken.Equal(optoken.Hash(raw), l.SecretHash) || (!asking && invitation != (l.UserID == "")) {
-		return nil, nil, nil, dead("wrong link")
+		return nil, nil, dead("wrong link")
 	}
 	c.setMeta("link", l.ID)
 	c.setMeta("link_by", l.MadeBy)
-	gives, err = s.mayStillGive(ctx, l, asking)
+	gives, maker, err := s.mayStillGive(ctx, l, asking)
 	var no *brokenLink
 	if errors.As(err, &no) {
-		return nil, nil, nil, dead(no.Error())
+		return nil, nil, dead(no.Error())
 	}
-	return l, gives, finish, err
+	return &openedLink{l, gives, maker}, finish, err
 }
 
 func (s *Service) lookAtLink(ctx context.Context, c *Call, req *LookAtLinkRequest) (*AccountLinkView, error) {
-	l, _, end, err := s.openLink(ctx, c, req.Secret, false, true)
+	l, end, err := s.openLink(ctx, c, req.Secret, false, true)
 	if err != nil {
 		return nil, err
 	}
 	defer end(LoginUnchecked)
-	return s.viewLink(ctx, l)
+	return s.viewLink(ctx, l.AccountLink)
 }
 
 func (s *Service) useInvitation(ctx context.Context, c *Call, req *UseInvitationRequest) (*UserRow, error) {
-	l, gives, end, err := s.openLink(ctx, c, req.Secret, true, false)
+	l, end, err := s.openLink(ctx, c, req.Secret, true, false)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +116,7 @@ func (s *Service) useInvitation(ctx context.Context, c *Call, req *UseInvitation
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
 	u := &user.User{ID: uuid.NewString(), Username: name, PasswordHash: hashed, Role: user.Role(l.Role), CreatedAt: time.Now().UTC()}
-	err = s.db.AccountLinks().UseInvitation(ctx, l, s.now(), u, noAdministrator, gives...)
+	err = s.db.AccountLinks().UseInvitation(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), u, noAdministrator, l.gives...)
 	if errors.Is(err, storage.ErrUsernameTaken) {
 		end(LoginFailed) // or it would be a way to try names
 		return nil, errUsernameTaken()
@@ -122,17 +128,17 @@ func (s *Service) useInvitation(ctx context.Context, c *Call, req *UseInvitation
 	c.setTarget("user", u.ID, u.Username)
 	c.setMeta("username", u.Username)
 	c.setMeta("role", string(u.Role))
-	if len(gives) > 0 {
-		c.setMeta("projects", projectRoles(gives))
+	if len(l.gives) > 0 {
+		c.setMeta("projects", projectRoles(l.gives))
 	}
-	for _, m := range gives {
+	for _, m := range l.gives {
 		s.recordNewMember(c, u, m)
 	}
 	return &UserRow{User: u}, nil
 }
 
 func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePasswordLinkRequest) (*UserRow, error) {
-	l, _, end, err := s.openLink(ctx, c, req.Secret, false, false)
+	l, end, err := s.openLink(ctx, c, req.Secret, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +153,7 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
-	if err := linkUsed(s.db.AccountLinks().UseForPassword(ctx, l, s.now(), hashed, roleCheck(l.Confirmed)), "update password"); err != nil {
+	if err := linkUsed(s.db.AccountLinks().UseForPassword(s.checkRights(ctx, l.maker), l.AccountLink, s.now(), hashed, roleCheck(l.Confirmed)), "update password"); err != nil {
 		return nil, err
 	}
 	c.setActorUser(u.ID)
@@ -156,8 +162,11 @@ func (s *Service) usePasswordLink(ctx context.Context, c *Call, req *UsePassword
 }
 
 // linkUsed is the answer to err of the transaction that uses a link: another
-// request was faster, or a role changed in between.
+// request was faster, or a role or the rights of its maker changed in between.
 func linkUsed(err error, msg string) error {
+	if _, late := errors.AsType[*refusedWrite](err); late {
+		return errDeadLink()
+	}
 	switch {
 	case err == nil:
 		return nil

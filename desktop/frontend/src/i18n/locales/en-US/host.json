@@ -624,7 +624,13 @@
         "before": "Before",
         "after": "After",
         "cut": "Only the start is kept.",
-        "otherMachine": "Different machine"
+        "otherMachine": "Different machine",
+        "title": {
+            "Kernel": "Kernel",
+            "Processor": "Processor",
+            "Memory": "Memory",
+            "Machine": "Machine"
+        }
     },
     "time": {
         "host": "{{at}}, by the host's clock",

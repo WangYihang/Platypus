@@ -82,7 +82,7 @@ func setupMCP(t *testing.T, opts mcpserver.Options, rpc func(*v2pb.RpcRequest) *
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	RegisterV2AgentRPCRoutes(r, svc, fixture.RBAC)
-	RegisterMCPRoutes(r, svc, fixture.RBAC, nil, opts)
+	RegisterMCPRoutes(r, svc, fixture.RBAC, nil, nil, opts)
 	srv := httptest.NewServer(r)
 	t.Cleanup(srv.Close)
 	return &mcpEnv{srv: srv, fixture: fixture}

@@ -23,13 +23,14 @@ PostgreSQL 和 S3 对象存储（见[多副本](deploy-kubernetes.md#多副本)�
 
 1. 阅读[更新日志](../../CHANGELOG.md)中从当前版本到新版本的内容，或者较短的[新版本有什么变化](whats-new.md#升级之前)。
    如果从候选版本升级，还要看那里为你的版本列出的链接。
-2. [备份服务端](backup.md)：一条命令，不用停止服务端。
+2. [备份服务端](backup.md)：一条命令，不用停止服务端。v2.0.0 和更早的版本要[手动备份](#手动备份-v200)。
 3. 如果某个版本的说明要求逐个版本升级，就不要跳过中间的版本（见[分两个版本修改数据库结构](#分两个版本修改数据库结构)）。
 4. 升级完服务端，再[升级 agent](#升级-agent)。
 
 **退回旧版本。** 每次都要先备份，因为数据库迁移不能撤销。从 v2.1.0 [退回 v2.0.0](#从-v200-升级到-v210)，从 v2.0.0 [退回 v2.0.0-rc.3](#从-v200-rc3-升级到-v200)，
 或者从 v2.0.0-rc.3 [退回 v2.0.0-rc.2](#从-v200-rc2-升级到-v200-rc3)时，只要数据没有损坏，就用不到备份：直接用原来的数据库启动旧版本，不会丢失数据。
-在其他版本之间退回，要恢复备份。
+在其他版本之间退回，要恢复备份。启动哪个版本，写在命令里（脚本的 `PLATYPUS_VERSION=`、`docker run` 的镜像、Helm 的 `--version`）；
+使用 Compose 时写在 `.env` 的 `PLATYPUS_VERSION` 里，v2.0.0 的单个 `compose.yaml` 则写在 `image:` 一行。
 
 ## 用一条命令升级
 
@@ -130,6 +131,20 @@ sudo systemctl start platypus-server
 
 按[通常的步骤](#升级服务端)做就可以，不需要修改任何设置。这一次要手动升级：[一条命令的脚本](#用一条命令升级)要求正在运行的已经是 v2.1.0。
 
+**备份也要手动做。** v2.0.0 没有 `backup` 命令，各种安装方式的备份命令见[手动备份 v2.0.0](#手动备份-v200)。
+使用 PostgreSQL 时，请用 `pg_dump` 导出数据库，并保存一份 KEK：`--without-database` 也是 v2.1.0 才有的。
+
+**使用[单个 Compose 文件](install.md#docker-compose)时**，版本写在这个文件里，`.env` 里的 `PLATYPUS_VERSION` 还不起作用，
+所以只运行 `docker compose pull` 得到的仍然是 v2.0.0。备份以后，请下载新的文件：
+
+```bash
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/download/v2.1.0/compose.yaml
+docker compose pull
+docker compose up -d --wait
+```
+
+如果你改过这个文件，就只修改 `image:` 那一行里的版本。换成新文件以后，`PLATYPUS_VERSION` 才起作用。
+
 **检查你的脚本。** [新版本有什么变化](whats-new.md#升级之前)列出了有改动的调用。最重要的有两处：访问令牌不能再创建、修改或删除管理员；
 没有专门的权限，就不能再从录像里得到输入的内容。
 
@@ -142,13 +157,14 @@ sudo systemctl start platypus-server
 
 - 检查主机能否连上某个地址和端口；
 - 经由其他主机连接，或者让别的主机经由它连接；
-- 运行 *Web 服务器*和*数据库*插件；
+- 运行 *Web 服务器*和*数据库*插件，它们随服务端提供，[由你决定安装到哪些主机](plugins/USERS.md#服务端自带的插件)；
 - 以更快的速度下载文件；
 - 上报用来识别机器的硬件信息；
 - 逐字节返回命令的输出（`platypus-cli exec --raw`）。
 
 **退回 v2.0.0：** 如果用了[经由其他主机连接](hosts-behind-hosts.md)，先把它关闭，等主机都收到这个改动。然后用原来的数据库启动旧版本，
-SQLite 和 PostgreSQL 都可以。不会丢失数据，再次升级后新功能的内容都还在。在这期间，旧版本：
+SQLite 和 PostgreSQL 都可以。使用新的 Compose 文件时，在 `.env` 里写 `PLATYPUS_VERSION=v2.0.0`，再运行
+`docker compose up -d --wait`；如果改的是 `image:` 那一行，就把它改回去。不会丢失数据，再次升级后新功能的内容都还在。在这期间，旧版本：
 
 - 只用密码就能登录，设置了第二步验证的用户也一样；
 - 拒绝限制了项目或地址的令牌，其他令牌照常可用；
@@ -183,6 +199,119 @@ SQLite 和 PostgreSQL 都可以。不会丢失数据，再次升级后新功能�
 
 **退回 v2.0.0-rc.2：** 直接用原来的数据库启动旧版本，SQLite 和 PostgreSQL 都可以。新的列不影响它，不会丢失数据。
 已经升级的 agent 不用动，它们可以配合旧的服务端工作。只有数据损坏时才恢复备份：备份以后的数据会丢失，备份以后添加的主机要重新安装 agent。
+
+## 手动备份 v2.0.0
+
+v2.0.0 和更早的版本没有 `backup` 命令。从 v2.1.0 开始，请[用这条命令](backup.md#做一次备份)：只有一个文件，也不用停止服务端。
+
+备份有两部分：
+
+* 数据：数据库、录像、TLS 密钥、agent 连接用的密钥，里面还有密码哈希；
+* 密钥 `ca.kek`（KEK），用来解开服务端 CA 的私钥。
+
+两部分必须放在**不同**的地方：同时拿到两者的人，能解开所有 CA 私钥；丢了密钥，这些私钥就没了：
+服务端仍然能启动，但会拒绝所有已经接入的 agent。请先停止服务端，否则数据库的副本可能是坏的。下面每条检查命令都必须打印出带有
+`platypus.db` 或 `ca.kek` 的一行。放在 PostgreSQL 数据库或存储桶里的数据不在这些文件里：数据库用 `pg_dump` 导出，存储桶在它所在的地方备份。
+
+恢复时，要用同一份备份里的密钥，以及做备份时的那个版本。如果换了新机器，先[安装](install.md)那个版本。
+
+### 备份：系统服务
+
+`/var/lib/platypus` 只是一个链接，直接打包它只会得到这个链接。数据在 `/var/lib/private/platypus` 里：
+
+```bash
+sudo systemctl stop platypus-server
+sudo sh -c 'umask 077 && tar czf /root/platypus-data.tar.gz -C /var/lib/private platypus'
+sudo tar tzf /root/platypus-data.tar.gz | grep platypus.db
+sudo cp /etc/platypus/ca.kek /root/platypus-ca.kek
+```
+
+如果你写过 `/etc/platypus/platypus.env`，也一起备份。然后升级，或者用
+`sudo systemctl start platypus-server` 重新启动服务端。恢复：
+
+```bash
+sudo systemctl stop platypus-server
+sudo mv /var/lib/private/platypus /var/lib/private/platypus.old
+sudo tar xzpf /root/platypus-data.tar.gz -C /var/lib/private
+sudo install -m 600 /root/platypus-ca.kek /etc/platypus/ca.kek
+sudo systemctl start platypus-server
+```
+
+确认一切正常后，删除 `/var/lib/private/platypus.old`。
+
+如果你是自己直接运行 `platypus-server` 的，停止它，再复制 `data` 目录。密钥也在里面，就是 `data/ca.kek`。
+
+### 备份：单个容器
+
+适用于[安装](install.md#docker)里的 `docker run` 命令。密钥在同一个卷里，所以这一个文件就是完整的备份，
+拿到它的人也就同时拿到了两部分：
+
+```bash
+docker stop platypus
+docker run --rm -v platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+这个文件属于 root。然后升级，或者用 `docker start platypus` 重新启动服务端。恢复：
+
+```bash
+docker rm -f platypus
+docker volume rm platypus_data
+docker run --rm -v platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+然后重新运行“安装”里的 `docker run` 命令。
+
+### 备份：Docker Compose
+
+在 Compose 文件所在的目录里运行：
+
+```bash
+docker compose stop platypus-server
+docker run --rm -v platypus_platypus_data:/data:ro -v "$PWD":/backup alpine:3.22 \
+  sh -c 'umask 077 && tar czf /backup/platypus-data.tar.gz -C /data . && tar tzf /backup/platypus-data.tar.gz | grep platypus.db'
+```
+
+这些文件属于 root。密钥在哪里，要看你用的是哪种配置：
+
+* [安装](install.md#docker-compose)里的**单个文件 `compose.yaml`** 把它放在单独的卷里：
+
+  ```bash
+  docker run --rm -v platypus_platypus_key:/key:ro -v "$PWD":/backup alpine:3.22 \
+    sh -c 'umask 077 && tar czf /backup/platypus-key.tar.gz -C /key . && tar tzf /backup/platypus-key.tar.gz | grep ca.kek'
+  ```
+
+* **[完整的配置](deploy-compose.md)**把它放在 `secrets/ca.kek`，复制这个文件即可。
+
+然后升级，或者用 `docker compose up -d --wait` 重新启动服务端。
+
+恢复数据：
+
+```bash
+docker compose down
+docker volume rm platypus_platypus_data
+docker compose up --no-start
+docker run --rm -v platypus_platypus_data:/data -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-data.tar.gz -C /data
+```
+
+然后恢复密钥。如果用的是单个文件：
+
+```bash
+docker run --rm -v platypus_platypus_key:/key -v "$PWD":/backup:ro alpine:3.22 \
+  tar xzpf /backup/platypus-key.tar.gz -C /key
+```
+
+如果用的是完整的配置，把它放回 `secrets/ca.kek`，并让用户 65532 能读取。然后启动服务端：
+
+```bash
+docker compose up -d --wait
+```
+
+### 备份：Kubernetes
+
+见 [v2.0.0 的 Helm 说明](https://github.com/WangYihang/Platypus/blob/v2.0.0/docs/zh/deploy-kubernetes.md#备份和恢复)。
 
 ## 耗时较长的迁移
 

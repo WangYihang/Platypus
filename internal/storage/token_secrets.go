@@ -28,7 +28,7 @@ type NewSecret struct {
 // as it is now; its error ends the change. ErrNotFound for a token that is
 // not there.
 func (r *AuthTokenRepo) NewPATSecret(ctx context.Context, tokenID string, n NewSecret, usable func(*PAT) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

@@ -455,10 +455,50 @@ func deny(kind error, format string, args ...any) error {
 // storage on each call; the queries are single-row index lookups.
 type Authorizer struct {
 	db *storage.DB
+	// roles is where the decisions read them: the database, or a write
+	// transaction (StillMay).
+	roles roleReader
+}
+
+// roleReader reads the roles that a decision needs.
+type roleReader interface {
+	Member(ctx context.Context, projectID, userID string) (*storage.Membership, error)
+	HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error)
+}
+
+type dbRoles struct{ db *storage.DB }
+
+func (r dbRoles) Member(ctx context.Context, projectID, userID string) (*storage.Membership, error) {
+	return r.db.Projects().Member(ctx, projectID, userID)
+}
+
+func (r dbRoles) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
+	return r.db.Roles().HasPermission(ctx, roleSlug, permSlug)
 }
 
 // New returns an Authorizer over db.
-func New(db *storage.DB) *Authorizer { return &Authorizer{db: db} }
+func New(db *storage.DB) *Authorizer { return &Authorizer{db: db, roles: dbRoles{db}} }
+
+// StillMay decides again, inside a write transaction, what Authorize allowed
+// before it: p has the role that the user has now. It refuses a resource with
+// Global set, whose rule would read on another connection.
+func (a *Authorizer) StillMay(ctx context.Context, w *storage.WriteReader, p Principal, action Action, res Resource) error {
+	if res.Global {
+		return deny(ErrForbidden, "%s is not for all projects at once", action)
+	}
+	role, err := w.UserRole(ctx, p.UserID)
+	if errors.Is(err, storage.ErrNotFound) {
+		return deny(ErrUnauthenticated, "unauthenticated")
+	}
+	if err != nil {
+		return fmt.Errorf("user lookup: %w", err)
+	}
+	p.Role = role
+	if res.ProjectID != "" && !res.Server && p.IsGlobalAdmin() {
+		return nil // the write itself fails without the project
+	}
+	return (&Authorizer{db: a.db, roles: w}).decide(ctx, &p, action, res)
+}
 
 // Authorize decides whether p may perform action on res. A nil error
 // is the only "yes"; everything else denies.
@@ -595,7 +635,7 @@ func (a *Authorizer) roleHolds(ctx context.Context, role string, action Action) 
 	if role == "" {
 		return false, nil
 	}
-	ok, err := a.db.Roles().HasPermission(ctx, role, string(action))
+	ok, err := a.roles.HasPermission(ctx, role, string(action))
 	if err != nil {
 		return false, fmt.Errorf("role lookup: %w", err)
 	}
@@ -639,7 +679,7 @@ func (a *Authorizer) holdsGrants(ctx context.Context, p *Principal, projectID st
 	}
 	role := string(p.Role)
 	if projectID != "" {
-		m, err := a.db.Projects().Member(ctx, projectID, p.UserID)
+		m, err := a.roles.Member(ctx, projectID, p.UserID)
 		switch {
 		case errors.Is(err, storage.ErrNotFound):
 			role = ""
@@ -931,14 +971,14 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 		}
 		return nil
 	}
-	role, err := a.db.Projects().MemberRole(ctx, projectID, p.UserID)
+	m, err := a.roles.Member(ctx, projectID, p.UserID)
 	if errors.Is(err, storage.ErrNotFound) {
 		return deny(ErrForbidden, "insufficient project role")
 	}
 	if err != nil {
 		return fmt.Errorf("project member lookup: %w", err)
 	}
-	ok, err := a.db.Roles().HasPermission(ctx, string(role), string(action))
+	ok, err := a.roles.HasPermission(ctx, string(m.Role), string(action))
 	if err != nil {
 		return fmt.Errorf("role lookup: %w", err)
 	}

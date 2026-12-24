@@ -58,8 +58,14 @@ fn configuration(host: &dyn Host, commands: &dyn FixedCommands, found: &mut Foun
     match commands.command("caddy-adapt") {
         Ok(out) if out.exit_code == 0 => parsed(out.stdout.as_bytes(), CADDYFILE, found),
         Ok(out) => {
+            let (problem, place) = mistake(&out.stderr);
+            // Of a file that the agent may not read, but Caddy may.
+            if problem.is_empty() && out.stderr.contains(": permission denied") {
+                found.notes.push(note("caddy adapt", "test_was_refused"));
+                return Value::Null;
+            }
             (found.server.level, found.server.configuration) = ("critical", "invalid");
-            (found.server.problem, found.server.place) = mistake(&out.stderr);
+            (found.server.problem, found.server.place) = (problem, place);
             Value::Null
         }
         Err(e) => {
@@ -267,5 +273,18 @@ mod tests {
             assert_eq!((server.configuration, server.problem.as_str()), ("invalid", problem));
             assert_eq!(server.place, "/etc/caddy/Caddyfile:2");
         }
+    }
+
+    #[test]
+    fn a_file_the_agent_may_not_read_is_no_mistake() {
+        let said = "Error: reading config file: open /etc/caddy/Caddyfile: permission denied\n";
+        let found = find(&host(), &Caddy(1, said)).unwrap();
+        assert_eq!(
+            (found.server.configuration, found.server.level),
+            ("not_tested", "ok")
+        );
+        assert!(found
+            .notes
+            .contains(&note("caddy adapt", "test_was_refused")));
     }
 }

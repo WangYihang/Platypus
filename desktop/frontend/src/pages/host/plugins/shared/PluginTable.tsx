@@ -68,6 +68,11 @@ export const MAX_ROWS = 5000;
  * with buttons that act on a row through the same plugin.
  */
 export default function PluginTable<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
+    // By its id: in the place of another list, it must not begin with the rows of that one.
+    return <PluginList key={props.id} {...props} />;
+}
+
+function PluginList<Resp extends PluginAnswer, Row extends object>(props: Props<Resp, Row>) {
     const t = useT();
     const { plugin, toggles, refreshMs = 0 } = props;
     const { effectiveMs, chooseInterval } = useRefreshInterval(plugin.pluginID, plugin.agentID, refreshMs);
@@ -176,7 +181,8 @@ function usePluginRows<Resp extends PluginAnswer, Row extends object>(
     { enabled, every }: { enabled: boolean; every: number },
 ) {
     return useQuery({
-        queryKey: [...listKey(props), request],
+        // With the id: two lists may take their rows from one answer.
+        queryKey: [...listKey(props), props.id, request],
         queryFn: async ({ signal }) => {
             const [own, more] = await Promise.all([everyRow(props, request, signal), props.more?.()]);
             return more ? { ...own, rows: [...own.rows, ...more] } : own;

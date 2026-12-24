@@ -107,8 +107,12 @@ func (r *RoleRepo) Get(ctx context.Context, slug string) (*Role, error) {
 // Implemented as a single composite-key lookup against the role's
 // primary index.
 func (r *RoleRepo) HasPermission(ctx context.Context, roleSlug, permSlug string) (bool, error) {
+	return hasPermission(ctx, r.db, roleSlug, permSlug)
+}
+
+func hasPermission(ctx context.Context, db queryRower, roleSlug, permSlug string) (bool, error) {
 	var one int
-	err := r.db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 		SELECT 1 FROM role_permissions
 		 WHERE role_slug = ? AND perm_slug = ? LIMIT 1`,
 		roleSlug, permSlug,
@@ -126,7 +130,7 @@ func (r *RoleRepo) HasPermission(ctx context.Context, roleSlug, permSlug string)
 // initial permission set. Atomic: a partial seed (role row inserted
 // but permissions failed to attach) is impossible.
 func (r *RoleRepo) Create(ctx context.Context, role *Role, perms []string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -185,7 +189,7 @@ type RoleEdit struct {
 // role loses AdminPerm and a project where somebody has the role would be
 // left with nobody who holds it.
 func (r *RoleRepo) Edit(ctx context.Context, e RoleEdit) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -284,7 +288,7 @@ func (r *RoleRepo) Delete(ctx context.Context, slug string) error {
 		return ErrRoleBuiltin
 	}
 
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

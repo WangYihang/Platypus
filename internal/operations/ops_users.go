@@ -325,6 +325,11 @@ func (s *Service) newMemberships(ctx context.Context, c *Call, roles []ProjectRo
 		if err := s.checkEnd(ctx, m); err != nil {
 			return nil, err
 		}
+		perms, err := s.rolePermissions(ctx, string(role))
+		if err != nil {
+			return nil, err
+		}
+		c.alsoNeeds = append(c.alsoNeeds, need{s.AddMember.Spec().Action, authz.Resource{ProjectID: pr.Project, Grants: perms, GrantEnds: []time.Time{m.EndsAt}}})
 		out = append(out, m)
 	}
 	return out, nil
@@ -368,6 +373,7 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
 		}
+		c.rightsUsed = u.ID == c.Caller.UserID // their own password may follow
 		u.Role = role
 		c.setMeta("role", string(role))
 	}

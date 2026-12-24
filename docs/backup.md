@@ -270,15 +270,4 @@ TLS key.
 
 ## Versions without the command
 
-v2.0.0 and older have no `backup`. Stop the server, copy its data directory and
-the KEK, and start it again. With Compose, whose volume is `platypus_platypus_data`:
-
-```bash
-docker compose stop platypus-server
-(umask 077 && docker run --rm -v platypus_platypus_data:/data:ro alpine:3.22 tar cz -C /data . > platypus-data.tar.gz)
-docker compose start platypus-server
-```
-
-This file is not encrypted. Keep the KEK in another place: who has both can
-decrypt every CA private key. To restore, unpack the file into an empty volume, with
-the same KEK in `secrets/ca.kek`.
+v2.0.0 and older have no `backup`: [back up by hand](upgrading.md#back-up-v200-by-hand).

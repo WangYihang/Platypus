@@ -2,6 +2,7 @@ package operations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -172,6 +173,14 @@ type Call struct {
 	// *storage.ResumableJobSchedule, *storage.TerminalRecording) or
 	// Scope.BulkTask (*storage.BulkTask).
 	Object any
+	// taskAction is what the bulk task of Scope.BulkTask needs.
+	taskAction authz.Action
+	// alsoNeeds, which Run adds to, is asked again with the operation's own
+	// right when it writes (checkWrites).
+	alsoNeeds []need
+	// rightsUsed, when Run sets it, says that the call has written and may
+	// finish, although that changed the caller's own rights.
+	rightsUsed bool
 	// Meta is the activity row's meta; Run adds to it.
 	Meta map[string]any
 	// fullCommand is set by keepCommand.
@@ -321,17 +330,24 @@ func (o *Op[Req, Res]) Do(ctx context.Context, caller *Caller, req *Req) (*Res, 
 // so that a caller without access is refused and not told what is wrong with
 // the body.
 func (o *Op[Req, Res]) Check(ctx context.Context, caller *Caller, req *Req) error {
+	_, err := o.authorized(ctx, caller, req)
+	return err
+}
+
+// authorized is Check, and returns the call with what it was checked for.
+func (o *Op[Req, Res]) authorized(ctx context.Context, caller *Caller, req *Req) (*Call, error) {
 	if caller == nil {
-		return refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
+		return nil, refuse(Errorf(apierror.CodeUnauthenticated, "unauthenticated"))
 	}
 	if req == nil {
 		req = new(Req)
 	}
 	scoped, _ := any(req).(Scoped)
-	if err := o.check(ctx, &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()}); err != nil {
-		return refuse(err)
+	c := &Call{Spec: &o.spec, Caller: caller, Request: scoped, Start: time.Now()}
+	if err := o.check(ctx, c); err != nil {
+		return nil, refuse(err)
 	}
-	return nil
+	return c, nil
 }
 
 // RunFunc is an operation's business logic.
@@ -360,7 +376,13 @@ func define[Req any, Res any](s *Service, spec Spec, run RunFunc[Req, Res]) *Op[
 	}
 	final := func(ctx context.Context, c *Call) (any, error) {
 		req, _ := any(c.Request).(*Req)
+		if spec.SideEffect != ReadOnly {
+			ctx = s.checkWrites(ctx, c)
+		}
 		res, err := run(ctx, c, req)
+		if late, ok := errors.AsType[*refusedWrite](err); ok {
+			return nil, late.err
+		}
 		if err != nil {
 			return nil, err
 		}

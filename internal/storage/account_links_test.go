@@ -1,6 +1,7 @@
 package storage_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -32,13 +33,14 @@ func TestLinkHoldsTheSessionOfItsMaker(t *testing.T) {
 		}
 		return nil
 	}
-	if err := db.AccountLinks().Create(ctx, link("pli_1"), "ses_1", during); err != nil {
+	checked := storage.WithWriteCheck(ctx, func(ctx context.Context, w *storage.WriteReader) error { return w.HoldToken(ctx, "ses_1") })
+	if err := db.AccountLinks().Create(checked, link("pli_1"), during); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.AuthTokens().RevokeAllSessionsForUser(ctx, maker.ID, "", "reset", now); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.AccountLinks().Create(ctx, link("pli_2"), "ses_1", nil); !errors.Is(err, storage.ErrSignedOut) {
+	if err := db.AccountLinks().Create(checked, link("pli_2"), nil); !errors.Is(err, storage.ErrSignedOut) {
 		t.Errorf("after the reset: %v", err)
 	}
 }

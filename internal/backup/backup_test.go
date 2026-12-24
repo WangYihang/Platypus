@@ -189,7 +189,7 @@ func TestRestoreEndsSessionsAndLinksAndKeepsTokens(t *testing.T) {
 		db.Users().Create(t.Context(), &user.User{ID: "u-1", Username: "ada", PasswordHash: "x", Role: user.RoleAdmin, CreatedAt: now}),
 		db.AuthTokens().CreateSession(t.Context(), &storage.UserSession{TokenID: "session", SecretHash: hash, UserID: "u-1", CreatedAt: now, ExpiresAt: later, IdleExpiresAt: later}),
 		db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{TokenID: "token", SecretHash: hash, UserID: "u-1", Name: "ci", Scopes: []string{"hosts:read"}, Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: later}),
-		db.AccountLinks().Create(t.Context(), &storage.AccountLink{ID: "link", SecretHash: hash, Role: "viewer", MadeBy: "u-1", CreatedAt: now, ExpiresAt: later}, "session", nil),
+		db.AccountLinks().Create(t.Context(), &storage.AccountLink{ID: "link", SecretHash: hash, Role: "viewer", MadeBy: "u-1", CreatedAt: now, ExpiresAt: later}, nil),
 		db.Close(),
 	); err != nil {
 		t.Fatal(err)

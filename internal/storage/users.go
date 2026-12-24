@@ -43,7 +43,7 @@ func (check RoleCheck) of(ctx context.Context, tx *sql.Tx, slug string) error {
 
 // CreateIf is Create for a role that check allows.
 func (r *UserRepo) CreateIf(ctx context.Context, u *user.User, check RoleCheck, memberships ...Membership) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -211,9 +211,33 @@ func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) erro
 	return r.UpdatePasswordHashIf(ctx, id, hash, nil)
 }
 
+// ErrPasswordChanged says that the user has another password by now.
+var ErrPasswordChanged = errors.New("storage: the password has changed")
+
+// ReplacePasswordHash is UpdatePasswordHash while the user still has the old
+// one, or ErrPasswordChanged.
+func (r *UserRepo) ReplacePasswordHash(ctx context.Context, id, old, hash string) error {
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	n, err := execCount(ctx, tx, `UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`, hash, id, old)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrPasswordChanged
+	}
+	if err := endPasswordLink(ctx, tx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
 func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -224,7 +248,6 @@ func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, ch
 	return tx.Commit()
 }
 
-// setPassword also ends an open link that would set another one.
 func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, check RoleCheck) error {
 	if err := check.ofUser(ctx, tx, id); err != nil {
 		return err
@@ -232,6 +255,11 @@ func setPassword(ctx context.Context, tx *sql.Tx, id, hash string, check RoleChe
 	if _, err := tx.ExecContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, id); err != nil {
 		return err
 	}
+	return endPasswordLink(ctx, tx, id)
+}
+
+// endPasswordLink goes with each new password: an open link would set another.
+func endPasswordLink(ctx context.Context, tx *sql.Tx, id string) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM account_links WHERE user_id = ?`, id)
 	return err
 }
@@ -253,7 +281,7 @@ func (check RoleCheck) ofUser(ctx context.Context, tx *sql.Tx, id string) error 
 // demotes the last global admin (ErrLastGlobalAdmin). check sees the role that
 // the user had and the new one.
 func (r *UserRepo) UpdateRole(ctx context.Context, id string, role user.Role, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -302,7 +330,7 @@ func (r *UserRepo) Delete(ctx context.Context, id string) error {
 // refuse the role of the user. All is one write transaction, so that no other
 // change comes between. ErrNotFound when there is no such user.
 func (r *UserRepo) DeleteKeepAdmins(ctx context.Context, id, adminPerm string, check RoleCheck) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

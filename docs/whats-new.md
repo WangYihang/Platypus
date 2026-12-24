@@ -57,6 +57,8 @@ settings, is in the [changelog](../CHANGELOG.md).
 - When a system was installed again, Platypus
   [recognises the machine by its hardware](agent-link.md#how-a-machine-is-recognised) and
   offers to replace the old host (updated agent).
+- On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the newest SSH
+  logins could be missing. Now they are there.
 
 ### Alerts
 
@@ -82,8 +84,9 @@ settings, is in the [changelog](../CHANGELOG.md).
 ### Plugins
 
 - [Web servers](plugins/WEB_SERVERS.md) looks at Nginx and Caddy, and
-  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both are
-  optional, for Linux, and change nothing on the host (updated agent).
+  [Databases](plugins/DATABASES.md) at PostgreSQL, MySQL, MariaDB and Redis. Both
+  come with the server, and [you choose the hosts](plugins/USERS.md#included-with-the-server).
+  They are for Linux and change nothing on the host (updated agent).
 
 ### Users, roles and tokens
 
@@ -103,8 +106,7 @@ settings, is in the [changelog](../CHANGELOG.md).
 
 ### Programs of your own
 
-- Clients for [Python](../sdk/python/README.md), [Go](../sdk/go/README.md) and
-  [TypeScript](../sdk/typescript/README.md) with the same short calls.
+- [SDKs for Python, Go and TypeScript](sdk.md) with the same short calls.
 
 ## If you know version 1
 

@@ -398,7 +398,12 @@ func (s *Service) issueSession(ctx context.Context, c *Call, u *user.User) (*New
 		TokenID: id, SecretHash: hash, UserID: u.ID, UserAgent: c.Caller.UserAgent,
 		CreatedAt: now, ExpiresAt: now.Add(SessionHardTTL), IdleExpiresAt: now.Add(authn.SessionIdleWindow),
 	}
-	if err := s.db.AuthTokens().CreateSession(ctx, sess); err != nil {
+	err = s.db.AuthTokens().CreateSessionIf(ctx, sess, u.PasswordHash)
+	if errors.Is(err, storage.ErrPasswordChanged) {
+		loginFailed(c, "password_changed", "the password changed during the sign-in")
+		return nil, errInvalidCredentials()
+	}
+	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "persist session", Err: err}
 	}
 	return &NewSession{Token: plaintext, Session: sess, User: u}, nil
@@ -451,7 +456,11 @@ func (s *Service) changePassword(ctx context.Context, c *Call, req *ChangePasswo
 	if err != nil {
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", err.Error())
 	}
-	if err := s.db.Users().UpdatePasswordHash(ctx, u.ID, hashed); err != nil {
+	err = s.db.Users().ReplacePasswordHash(ctx, u.ID, u.PasswordHash, hashed)
+	if errors.Is(err, storage.ErrPasswordChanged) {
+		return nil, Errorf(apierror.CodeConflict, "the password has just been changed: sign in again")
+	}
+	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "update password", Err: err}
 	}
 	revoked, err := s.revokeOtherSessions(ctx, c, u.ID, "password change")

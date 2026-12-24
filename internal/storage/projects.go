@@ -58,7 +58,7 @@ func (r *ProjectRepo) Create(ctx context.Context, p *Project) error {
 
 // CreateWithCA inserts a project and its CA, both or neither.
 func (r *ProjectRepo) CreateWithCA(ctx context.Context, p *Project, ca *ProjectCA) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}
@@ -253,12 +253,20 @@ type Membership struct {
 // InsertMember adds a member; a user who is one already is a unique
 // violation, but not one whose access has ended.
 func (r *ProjectRepo) InsertMember(ctx context.Context, userID string, m Membership) error {
-	if _, err := r.db.ExecContext(ctx,
+	tx, err := checkedTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM project_members WHERE project_id = ? AND user_id = ? AND ends_at <> 0 AND ends_at <= ?`,
 		m.ProjectID, userID, endsNow()); err != nil {
 		return err
 	}
-	return insertMember(ctx, r.db, userID, m)
+	if err := insertMember(ctx, tx, userID, m); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func insertMember(ctx context.Context, db execer, userID string, m Membership) error {

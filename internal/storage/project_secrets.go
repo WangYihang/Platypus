@@ -109,7 +109,7 @@ func (r *ProjectSecretRepo) Create(ctx context.Context, projectID, name, descrip
 		return nil, err
 	}
 	now := time.Now().UTC()
-	_, err = r.db.ExecContext(ctx, `
+	_, err = checkedExec(ctx, r.db, `
 		INSERT INTO project_secrets (
 			secret_id, project_id, name, description,
 			nonce, ciphertext,

@@ -3,6 +3,7 @@ package operations
 import (
 	"context"
 	"io"
+	"slices"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -293,7 +294,21 @@ func (s *Service) uninstallPlugin(ctx context.Context, c *Call, req *UninstallPl
 		return nil, Errorf(apierror.CodeInvalidArgument, "%s", msg)
 	}
 	snapshotRemoved(ctx, s.db, c.Host.ID, req.PluginID)
-	return &Done{}, nil
+	return &Done{}, s.unchoosePlugin(ctx, c.Host.ID, req.PluginID)
+}
+
+// unchoosePlugin takes a plugin off those chosen when the host was enrolled;
+// else the next connection would install it again.
+func (s *Service) unchoosePlugin(ctx context.Context, hostID, pluginID string) error {
+	h, err := s.db.Hosts().GetByID(ctx, hostID)
+	if err != nil {
+		return err
+	}
+	rest := slices.DeleteFunc(slices.Clone(h.PluginSpecs), func(p storage.PluginSpec) bool { return p.PluginID == pluginID })
+	if len(rest) == len(h.PluginSpecs) {
+		return nil
+	}
+	return s.db.Hosts().SetPluginSpecs(ctx, hostID, rest)
 }
 
 func (s *Service) enablePlugin(ctx context.Context, c *Call, req *EnablePluginRequest) (*Done, error) {

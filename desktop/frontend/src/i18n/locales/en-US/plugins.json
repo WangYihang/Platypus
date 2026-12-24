@@ -90,7 +90,8 @@
     "spec": {
         "configuration": "Configuration",
         "capabilitiesNote": "Operator-authoritative subset of the manifest's declared families. The agent enforces this set on every host-function call.",
-        "pinned": "Pinned to schema version {{version}}. A plugin update that bumps schema_version will refuse this saved config until you re-author it."
+        "pinned": "Pinned to schema version {{version}}. A plugin update that bumps schema_version will refuse this saved config until you re-author it.",
+        "mayRun": "What it may read and run:"
     },
     "jobs": {
         "title": "Background jobs",
@@ -139,7 +140,7 @@
         "what": "the marketplace",
         "off": {
             "title": "No plugin marketplace is set up",
-            "notNeeded": "You do not need one for the built-in plugins: they are installed on hosts automatically. Find them under Plugins on a host’s page. A plugin you built is installed there too, with Install from files.",
+            "notNeeded": "You do not need one for the plugins of Platypus: most are installed on hosts automatically, and the others are listed below. A plugin you built is installed under Plugins on a host’s page, with Install from files.",
             "how": "To list plugins here, a server admin sets the address of a plugin index with PLATYPUS_PLUGIN_INDEX.",
             "docs": "How to set one up"
         },
@@ -328,5 +329,13 @@
         "title": "Withdrawn",
         "installed": "Remove this version from the host. The plugin index withdrew it: {{reason}}",
         "files": "Do not install this version. The plugin index withdrew it: {{reason}}"
+    },
+    "included": {
+        "title": "Included with the server",
+        "hint": "These plugins are by Platypus. No host gets them by itself: install them where you need them. New versions come with the server.",
+        "install": "Install on a host",
+        "choose": "Install {{plugin}}",
+        "next": "Choose a host. Before the install you see what the plugin may do there.",
+        "project": "Project"
     }
 }

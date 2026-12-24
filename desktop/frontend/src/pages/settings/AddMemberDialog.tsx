@@ -16,6 +16,7 @@ import { type Project, type ProjectMember, type RoleChoice, addProjectMember, li
 import { qk } from "@/lib/queryKeys";
 import { useAccess } from "@/lib/useAccess";
 import { useMemberChange } from "@/lib/useRoles";
+import { roleDescription } from "@/lib/roleDescription";
 import { t, useT } from "@/i18n";
 
 const schema = z.object({
@@ -117,7 +118,7 @@ export default function AddMemberDialog({
                     control={form.control}
                     name="role"
                     label={t("settings:addMember.role")}
-                    description={roles?.find((r) => r.slug === role)?.description}
+                    description={roleDescription(roles?.find((r) => r.slug === role))}
                 >
                     {(field) => <RoleSelect roles={roles} {...field} />}
                 </FormRow>

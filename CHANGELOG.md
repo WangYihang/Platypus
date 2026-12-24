@@ -43,6 +43,8 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   and the downloads. New alert rule `vulnerability_new`,
   MCP tools `list_vulnerabilities`, `list_vulnerability_hosts` and
   `refresh_host_vulnerabilities`. Migration 000123.
+- (docs) A [guide to the SDKs](docs/sdk.md) for Python, Go and TypeScript, with the
+  same examples in each. On the website they have tabs (#662).
 - (sdk) **A Go client**, `github.com/WangYihang/Platypus/sdk/go/v2`: short calls
   for hosts, commands, files, terminals and alerts, and every other operation
   of the API behind `client.API()`. See its
@@ -195,15 +197,20 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) **Plugins can ask for fixed commands** (#605): whole command lines that the
   plugin cannot change, each shown before it is installed, instead of a program with any
   arguments. For Linux hosts, and agents of this release.
-- (plugins) A plugin that is not built in and has a method `report` can show what it
+- (plugins) A plugin that has a method `report` can show what it
   found: *Plugins*, **Show report**. `GET …/agents/{id}/plugins` has `methods`. Agents have
   to be upgraded.
-- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), an optional plugin: sites and
+- (plugins) [Web servers](docs/plugins/WEB_SERVERS.md) (#604), a new plugin: sites and
   addresses of Nginx and Caddy, whether the configuration is valid, when certificates end,
   and the share of 5xx answers of the last day. It changes nothing on the host.
-- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
+- (plugins) [Databases](docs/plugins/DATABASES.md) (#605), a new plugin: connections
   against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
   It stores no password and changes nothing.
+- (plugins) **These two come with the server, and you choose the hosts**: *Plugins*,
+  **Install**, or the marketplace page, also without a marketplace. The commands are shown
+  first. A new server brings new versions; one that asks for more waits for an approval.
+  `GET /system-plugins` has `optional` and `scopes`. An uninstalled plugin that was chosen
+  at the enrolment no longer comes back.
 - (reports) **A host report is a PDF** (#641): *Download PDF* is the first
   button of a report and is in the list too. It is a technical report with a
   cover, contents, numbered chapters and tables, references with their pages,
@@ -296,9 +303,28 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   file and needs the new permission. This covers all recordings, and none is
   changed. A terminal says that input is recorded. See
   [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
+- (web, website) **The web UI links to the guides of the version that the server
+  runs**, on the website and in the language of the UI, instead of the newest
+  text on GitHub. A development build links to the guides of `main`. The website
+  has the guides of a release in Chinese too, and one address for v2.1.0 and its
+  repairs.
 
 ### Fixed (v2.1.0)
 
+- (access) **What gives access or goes on after a request** asks again, with the write
+  itself, whether the session or token still works: access tokens, users, roles, members,
+  second factors, passwords, projects, secrets, enrollment, settings, alert channels and
+  rules, inspections, scripts, schedules and bulk tasks. Otherwise the answer is `401`.
+- (access) A change of members, users and roles, and the rest of that list, also reads the
+  caller's own right again with the write.
+- (access) A sign-in, and a change of one's own password, count only while the password they
+  were checked with is still the present one.
+- (plugins) **On RHEL 7 and 8 and their relatives, such as CentOS 7 and Rocky Linux 8, the
+  newest SSH logins were missing** once the journal had more than 1000 entries of sshd,
+  sudo and su: their journalctl (systemd 219 and 239) leaves them out. `sys-logins-linux` 1.1.2 reads them. The same
+  for `reverse` in `sys-journald-linux` 1.1.1; the web UI does not use it.
+- (ui) On a host's page, the tabs Groups, Sudoers, fstab and Upgradable no longer show the
+  rows of another tab.
 - (files) Reading a file through an AI agent or the API reports an error in the middle. It
   returned the first part as if it were all.
 - (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
@@ -317,6 +343,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
 - (ui) On a phone, the page of a bulk task shows the result of each host.
+- (ui) On a phone each security check can be run again, and long titles are whole in the
+  timeline and in dialogs. The menu of servers shows whole names and addresses.
+- (ui) In Chinese: the built-in roles, the facts in a comparison of hosts, the reasons for
+  a restart, and the checks named on the overview. The backup page says that a backup counts
+  once it is downloaded.
 
 ## v2.0.0 (2026-12-24)
 

@@ -14,6 +14,7 @@ var functionsOf = map[pluginbundle.CapabilityID][]string{
 	pluginbundle.CapKV:        {"host_kv_get", "host_kv_put"},
 	pluginbundle.CapSysInfo:   {"host_uname", "host_home_dir"},
 	pluginbundle.CapExec:      {"host_exec"},
+	pluginbundle.CapCommands:  {"host_command"},
 	pluginbundle.CapFSRead:    {"host_fs_read", "host_fs_read_range", "host_fs_listdir", "host_fs_listdir_page", "host_fs_stat", "host_fs_readlink"},
 	pluginbundle.CapFSWrite:   {"host_fs_write", "host_fs_write_range", "host_fs_mkdir", "host_fs_chmod", "host_fs_delete", "host_fs_rename"},
 	pluginbundle.CapNetHTTP:   {"host_http"},

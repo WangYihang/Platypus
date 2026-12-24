@@ -184,11 +184,9 @@ func (s *Service) storeLink(ctx context.Context, c *Call, l *storage.AccountLink
 	}
 	l.CreatedAt = s.now().UTC()
 	l.ExpiresAt = l.CreatedAt.Add(ttl)
-	switch err := s.db.AccountLinks().Create(ctx, l, c.Caller.TokenID, check); {
+	switch err := s.db.AccountLinks().Create(ctx, l, check); {
 	case errors.Is(err, errUnconfirmed):
 		return "", err
-	case errors.Is(err, storage.ErrSignedOut):
-		return "", Errorf(apierror.CodeUnauthenticated, "you were signed out")
 	case errors.Is(err, storage.ErrTooManyAccountLinks):
 		return "", Errorf(apierror.CodeConflict, "there are %d open links: take back those that nobody needs", storage.MaxAccountLinks)
 	case err != nil:
@@ -221,7 +219,7 @@ func (s *Service) listAccountLinks(ctx context.Context, c *Call, _ *ListUsersReq
 			return nil, err
 		}
 		var no *brokenLink
-		if _, err := s.mayStillGive(ctx, l, true); errors.As(err, &no) {
+		if _, _, err := s.mayStillGive(ctx, l, true); errors.As(err, &no) {
 			v.Broken = no.why
 		} else if err != nil {
 			return nil, err
@@ -262,35 +260,37 @@ type brokenLink struct {
 func (e *brokenLink) Error() string { return "the link is refused: " + e.cause.Error() }
 
 // mayStillGive checks for who made l, as they are now, what was checked when
-// they made it. It returns the memberships of an invitation, or a *brokenLink.
-// asking: only to show it.
-func (s *Service) mayStillGive(ctx context.Context, l *storage.AccountLink, asking bool) ([]storage.Membership, error) {
+// they made it. It returns the memberships of an invitation and the call that
+// was checked, for checkRights, or a *brokenLink. asking: only to show it.
+func (s *Service) mayStillGive(ctx context.Context, l *storage.AccountLink, asking bool) ([]storage.Membership, *Call, error) {
 	maker, err := storedCaller(ctx, s.db, l.MadeBy, l.TokenID, OriginREST)
 	if err != nil {
-		return nil, broken(fromAuthz(err))
+		return nil, nil, broken(fromAuthz(err))
 	}
 	maker.Asking = asking
 	if l.UserID != "" {
-		if err := s.UpdateUser.Check(ctx, maker, newPasswordFor(l.UserID)); err != nil {
-			return nil, broken(err)
+		c, err := s.UpdateUser.authorized(ctx, maker, newPasswordFor(l.UserID))
+		if err != nil {
+			return nil, nil, broken(err)
 		}
-		return nil, broken(s.sameAdministrator(ctx, l))
+		return nil, c, broken(s.sameAdministrator(ctx, l))
 	}
-	if err := s.CreateUser.Check(ctx, maker, &CreateUserRequest{Role: l.Role}); err != nil {
-		return nil, broken(err)
+	c, err := s.CreateUser.authorized(ctx, maker, &CreateUserRequest{Role: l.Role})
+	if err != nil {
+		return nil, nil, broken(err)
 	}
 	if err := s.sameAdministrator(ctx, l); err != nil {
-		return nil, broken(err)
+		return nil, nil, broken(err)
 	}
 	roles := make([]ProjectRole, 0, len(l.Projects))
 	for _, p := range l.Projects {
 		if _, err := s.db.Projects().GetByID(ctx, p.ProjectID); err != nil {
-			return nil, broken(lookupError(err, "project", "lookup project"))
+			return nil, nil, broken(lookupError(err, "project", "lookup project"))
 		}
 		roles = append(roles, ProjectRole{Project: p.ProjectID, Role: p.Role, EndsAt: p.EndsAt})
 	}
-	memberships, err := s.newMemberships(ctx, &Call{Caller: maker}, roles)
-	return memberships, broken(err)
+	memberships, err := s.newMemberships(ctx, c, roles)
+	return memberships, c, broken(err)
 }
 
 // sameAdministrator refuses the role of an administrator that nobody confirmed:

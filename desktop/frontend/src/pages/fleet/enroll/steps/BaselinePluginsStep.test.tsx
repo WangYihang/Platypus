@@ -70,6 +70,8 @@ const fakePlugins: SystemPlugin[] = [
         author: "Platypus",
         license: "Apache-2.0",
         description: "Read /proc + /etc + /sys",
+        optional: false,
+        scopes: [],
         capabilities: ["fs.read", "sysinfo"],
     },
     {
@@ -79,6 +81,8 @@ const fakePlugins: SystemPlugin[] = [
         author: "Platypus",
         license: "Apache-2.0",
         description: "Walk /proc/<pid>",
+        optional: false,
+        scopes: [],
         capabilities: ["fs.read"],
     },
 ];
@@ -111,6 +115,14 @@ describe("<BaselinePluginsStep>", () => {
         await user.click(cb);
 
         expect(asIDs(onChange)).toEqual(["com.platypus.sys-info"]);
+    });
+
+    it("shows what a plugin may run that not every host gets, once it is ticked", async () => {
+        const command = "/usr/bin/redis-cli INFO (as root)";
+        const redis = { ...fakePlugins[0]!, optional: true, scopes: [{ family: "commands", commands: [command] }] };
+        mocked.listSystemPlugins.mockResolvedValueOnce([redis]);
+        renderStep([redis.id]);
+        expect(await screen.findByText(command)).toBeInTheDocument();
     });
 
     it("clearing a previously selected row removes it", async () => {

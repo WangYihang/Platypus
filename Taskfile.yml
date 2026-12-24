@@ -378,15 +378,15 @@ tasks:
   plugins:
     desc: 'Build plugins for wasm32, sign examples if PLATYPUS_PUBLISHER_KEY is set  [-- <crate>…]'
     summary: |
-      Builds each crate under examples/plugins/, plugins/optional/ and plugins/system/
+      Builds each crate under examples/plugins/ and plugins/system/
       for wasm32-unknown-unknown (warnings are errors), skipping crates whose
       sources are unchanged. With PLATYPUS_PUBLISHER_KEY (a `platypus-cli plugin
-      keygen` secret) the example and optional plugins are then signed with build/platypus-cli.
+      keygen` secret) the example plugins are then signed with build/platypus-cli.
       Arguments pick crates by directory name: `task plugins -- echo sys-info`.
       `task plugins:stage` stages the system plugins into the server embed.
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/optional/*/Cargo.toml plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
       PICK: '{{if not .ALL_CRATES}}{{.ARGS}}{{end}}'
       KNOWN: '{{range splitList "\n" .CRATES}}{{base (dir .)}} {{end}}'
       BAD: '{{range splitList " " .PICK}}{{if and . (not (has . (splitList " " $.KNOWN)))}}{{.}} {{end}}{{end}}'
@@ -1163,7 +1163,7 @@ tasks:
       CARGO_PROFILE_TEST_OPT_LEVEL: '1'
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/optional/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/'
@@ -1303,7 +1303,7 @@ tasks:
     env: { CARGO_BUILD_BUILD_DIR: '{{.PLUGIN_BUILD_DIR}}' }
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/optional/*/Cargo.toml plugins/system/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml
     preconditions:
       - sh: command -v cargo
         msg: 'cargo not found: install https://rustup.rs/ and `rustup target add wasm32-unknown-unknown`'
@@ -1459,7 +1459,7 @@ tasks:
     internal: true
     vars:
       CRATES:
-        sh: ls -d examples/plugins/*/Cargo.toml plugins/optional/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
+        sh: ls -d examples/plugins/*/Cargo.toml plugins/system/*/Cargo.toml plugins/shared/*/Cargo.toml
     cmds:
       - for: { var: CRATES }
         cmd: cd {{dir .ITEM}} && cargo fmt
@@ -1572,4 +1572,4 @@ tasks:
   _clean:rust:
     internal: true
     cmds:
-      - rm -rf examples/plugins/*/target plugins/optional/*/target plugins/system/*/target plugins/shared/*/target
+      - rm -rf examples/plugins/*/target plugins/system/*/target plugins/shared/*/target

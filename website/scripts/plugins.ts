@@ -49,7 +49,7 @@ export const systemPlugins = (): SystemPlugin[] => readTree(EMBEDDED).map((p) =>
 // them or not.
 export function sourcePlugins() {
     return readdirSync(SOURCES).filter((name) => existsSync(path.join(SOURCES, name, "plugin.yaml")))
-        .map((name) => ({ name, version: readYaml(Manifest.pick({ version: true }), path.join(SOURCES, name, "plugin.yaml")).version, feature: platformsOf(name).feature }));
+        .map((name) => ({ name, version: readYaml(Manifest.pick({ version: true }), path.join(SOURCES, name, "plugin.yaml")).version, platforms: platformsOf(name) }));
 }
 
 // keyIDs spells the id of a key, the second line of a .pub file, in the two

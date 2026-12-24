@@ -33,7 +33,7 @@ func insertTokenProjects(ctx context.Context, tx *sql.Tx, tokenID string, p Toke
 // projects and addresses. An error of change ends it and changes nothing. The scopes bind
 // everywhere from then on. ErrNotFound for a token that is not there.
 func (r *AuthTokenRepo) UpdatePAT(ctx context.Context, tokenID string, change func(*PAT) error) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := checkedTx(ctx, r.db)
 	if err != nil {
 		return err
 	}

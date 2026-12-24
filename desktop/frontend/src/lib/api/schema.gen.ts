@@ -4214,8 +4214,16 @@ export interface InstallResponse {
 }
 
 export interface InstallSystemRequest {
+    /** ConfirmScopeChange approves the change. */
+    confirm_scope_change?: boolean;
     granted_capabilities?: CapabilityID[];
     plugin_id: string;
+    /**
+     * ScopeDigest, when set, approves only the change with this digest
+     * (scope_change.digest of the refusal or the preview). Required
+     * with confirm_scope_change in bulk calls.
+     */
+    scope_digest?: string;
     version: string;
 }
 
@@ -5510,8 +5518,9 @@ export interface PluginUpdate {
     /** Installed are the versions the hosts run, newest first. */
     installed: PluginInstalledVersion[];
     /**
-     * LatestVersion is the newest version the marketplace index lists
-     * signed by PublisherKeyID; empty when it lists none.
+     * LatestVersion is the newest version signed by PublisherKeyID that the
+     * marketplace index lists, or that comes with the server for a plugin
+     * that not every host has; empty when there is none.
      */
     latest_version?: string;
     /**
@@ -5549,7 +5558,7 @@ export interface PluginUpgradePreview {
     incompatible?: IncompatibleVerdict;
     /**
      * NeedsApproval: the upgrade must send confirm_scope_change (the
-     * change widens the scope and the publisher is not the system).
+     * change widens the scope, and it is no plugin that every host has).
      */
     needs_approval: boolean;
     plugin_id: string;
@@ -7176,6 +7185,8 @@ export interface SystemPluginInfo {
     id: string;
     license?: string;
     name: string;
+    /** Optional: a host has it only if somebody chose it. */
+    optional: boolean;
     /**
      * OSTargets / ArchTargets mirror manifest.runtime.os_targets /
      * arch_targets. Empty slice = all platforms. Surfaced to the
@@ -7184,6 +7195,8 @@ export interface SystemPluginInfo {
      * to skip incompatible plugins for an already-enrolled agent.
      */
     os_targets?: string[];
+    /** Scopes says what each of them reaches: paths, commands, hosts. */
+    scopes: CapabilityScope[];
     /**
      * Streams reflects which v2pb.StreamType values this plugin
      * claims. Useful for the picker to surface "this plugin owns

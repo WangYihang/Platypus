@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import StateView from "@/components/StateView";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { FIXED_TABLE } from "@/lib/useTableState";
+import { roleDescription } from "@/lib/roleDescription";
 import { type T, translated, useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 
@@ -116,7 +117,7 @@ const roleColumns = (
         header: t("common:labels.description"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
-        cell: (r) => r.description || "—",
+        cell: (r) => roleDescription(r) || "—",
     },
     { id: "slug", header: t("common:labels.slug"), phone: "left", cell: (r) => <Mono>{r.slug}</Mono> },
     {

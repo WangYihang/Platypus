@@ -1,11 +1,11 @@
 [package]
-name = "databases-linux"
+name = "sys-databases-linux"
 version = "1.0.0"
 edition = "2021"
 publish = false
 
 [lib]
-name = "databases_linux"
+name = "sys_databases_linux"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]

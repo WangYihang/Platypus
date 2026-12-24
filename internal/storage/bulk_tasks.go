@@ -140,6 +140,9 @@ func (r *BulkTasksRepo) Create(ctx context.Context, t *BulkTask, secrets string,
 	}
 	finished := false
 	err := r.inTx(ctx, "create", func(tx *sql.Tx) error {
+		if err := mayWrite(ctx, tx); err != nil {
+			return err
+		}
 		if err := checkOneRetry(ctx, tx, t.RetryOf); err != nil {
 			return err
 		}

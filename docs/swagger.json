@@ -6728,7 +6728,7 @@
                         }
                     },
                     "409": {
-                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), or the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted)",
+                        "description": "the agent cannot run this build (code needs_agent_upgrade or unsupported_plugin), the publisher key is refused (publisherRefusedJSON; a bundle signed with a custom key that is not trusted), or the agent has the plugin, not every host gets it, and the build widens its scope (scopeChangeJSON)",
                         "schema": {
                             "$ref": "#/definitions/internal_api.incompatibleJSON"
                         }
@@ -7125,7 +7125,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Fetches the version from the marketplace and compares it with the plugin\nthe agent runs now (a live list): the scope change over the grant the\nupgrade would keep (granted families the new version still requests, plus\ngranted_capabilities), whether it needs approval, the publisher key's status\nand whether the agent can run it. An older version previews a rollback. An\nagent that does not report declared scopes gives scope_change.known false.",
+                "description": "Fetches the version from the marketplace, or from the server for a plugin that comes with it, and compares it with the plugin\nthe agent runs now (a live list): the scope change over the grant the\nupgrade would keep (granted families the new version still requests, plus\ngranted_capabilities), whether it needs approval, the publisher key's status\nand whether the agent can run it. An older version previews a rollback. An\nagent that does not report declared scopes gives scope_change.known false.",
                 "consumes": [
                     "application/json"
                 ],
@@ -36251,7 +36251,7 @@
                     }
                 },
                 "latest_version": {
-                    "description": "LatestVersion is the newest version the marketplace index lists\nsigned by PublisherKeyID; empty when it lists none.",
+                    "description": "LatestVersion is the newest version signed by PublisherKeyID that the\nmarketplace index lists, or that comes with the server for a plugin\nthat not every host has; empty when there is none.",
                     "type": "string"
                 },
                 "online_hosts_behind": {
@@ -36338,7 +36338,7 @@
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.IncompatibleVerdict"
                 },
                 "needs_approval": {
-                    "description": "NeedsApproval: the upgrade must send confirm_scope_change (the\nchange widens the scope and the publisher is not the system).",
+                    "description": "NeedsApproval: the upgrade must send confirm_scope_change (the\nchange widens the scope, and it is no plugin that every host has).",
                     "type": "boolean"
                 },
                 "plugin_id": {
@@ -43723,6 +43723,10 @@
                 "version"
             ],
             "properties": {
+                "confirm_scope_change": {
+                    "description": "ConfirmScopeChange approves the change.",
+                    "type": "boolean"
+                },
                 "granted_capabilities": {
                     "type": "array",
                     "items": {
@@ -43730,6 +43734,10 @@
                     }
                 },
                 "plugin_id": {
+                    "type": "string"
+                },
+                "scope_digest": {
+                    "description": "ScopeDigest, when set, approves only the change with this digest\n(scope_change.digest of the refusal or the preview). Required\nwith confirm_scope_change in bulk calls.",
                     "type": "string"
                 },
                 "version": {
@@ -45943,6 +45951,8 @@
                 "capabilities",
                 "id",
                 "name",
+                "optional",
+                "scopes",
                 "version"
             ],
             "properties": {
@@ -45974,11 +45984,22 @@
                 "name": {
                     "type": "string"
                 },
+                "optional": {
+                    "description": "Optional: a host has it only if somebody chose it.",
+                    "type": "boolean"
+                },
                 "os_targets": {
                     "description": "OSTargets / ArchTargets mirror manifest.runtime.os_targets /\narch_targets. Empty slice = all platforms. Surfaced to the\nwizard so the picker can grey-out plugins that don't apply\nto the host being enrolled, and consumed by the reconciler\nto skip incompatible plugins for an already-enrolled agent.",
                     "type": "array",
                     "items": {
                         "type": "string"
+                    }
+                },
+                "scopes": {
+                    "description": "Scopes says what each of them reaches: paths, commands, hosts.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_pluginbundle.CapabilityScope"
                     }
                 },
                 "streams": {
