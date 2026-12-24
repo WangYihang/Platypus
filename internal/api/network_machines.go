@@ -133,7 +133,7 @@ func (h *HostsHandler) ListNetworkMachines(c *gin.Context) {
 // @Tags        inventory
 // @Accept      json
 // @Param       pid  path string true "Project ID"
-// @Param       mac  path string true "MAC address"
+// @Param       mac  path string true "MAC address" example(00:00:5e:00:53:01)
 // @Param       body body operations.MarkNetworkMachineRequest true "Mark"
 // @Success     204
 // @Failure     400 {object} errorJSON

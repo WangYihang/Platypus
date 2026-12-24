@@ -29,9 +29,9 @@ var uploadIdle = 60 * time.Second
 // uploadStartBody is the JSON of POST /fs/uploads.
 type uploadStartBody struct {
 	// Absolute path on the host.
-	Path string `json:"path"`
+	Path string `json:"path" example:"/srv/backup/site.tar"`
 	// Size of the file in bytes.
-	Size int64 `json:"size"`
+	Size int64 `json:"size" example:"10485760"`
 	// Name of the file on your side, to recognise it when you go on.
 	FileName string `json:"file_name,omitempty"`
 	// Create missing directories.
@@ -170,8 +170,8 @@ func fileUploadStatus(deps FileArchiveDeps) gin.HandlerFunc {
 // @Param       pid path string true "Project ID"
 // @Param       agent_id path string true "Agent ID"
 // @Param       id path string true "Transfer ID of the upload"
-// @Param       offset query int true "Where the part starts: received of the last answer"
-// @Param       chain query string true "chain of the last answer, or your own over the same bytes"
+// @Param       offset query int true "Where the part starts: received of the last answer" example(0)
+// @Param       chain query string true "chain of the last answer, or your own over the same bytes" example(e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855)
 // @Param       Content-Digest header string false "sha-256=:<base64>:"
 // @Param       body body string true "The bytes of the part"
 // @Success     200 {object} operations.UploadStatus

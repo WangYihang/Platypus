@@ -1,14 +1,13 @@
-import { CODE_LANGUAGES as LANGUAGES } from "../../../desktop/frontend/src/lib/guideText.ts";
-
-// Code blocks that follow each other directly, each in another of the
-// languages of guideText.ts, become tabs. Markdown has no word for tabs: on GitHub, and here
+import { CODE_LANGUAGES } from "@/lib/guideText";
+// Code blocks that follow each other directly, each in another of these
+// languages, become tabs. Markdown has no word for tabs: on GitHub, and here
 // without a script, the blocks stand below each other.
 const KEY = "platypus-code-language";
 
 export function codeTabs(root: ParentNode, label: string) {
     const groups: HTMLElement[][] = [];
     for (const pre of root.querySelectorAll<HTMLElement>("pre[data-language]")) {
-        if (!LANGUAGES[pre.dataset.language!]) continue;
+        if (!CODE_LANGUAGES[pre.dataset.language!]) continue;
         const last = groups.at(-1);
         if (last?.at(-1) === pre.previousElementSibling && !last.some((x) => x.dataset.language === pre.dataset.language)) last.push(pre);
         else groups.push([pre]);
@@ -21,7 +20,7 @@ export function codeTabs(root: ParentNode, label: string) {
         const buttons = blocks.map((pre) => {
             const button = document.createElement("button"), language = pre.dataset.language!;
             button.type = "button";
-            button.textContent = LANGUAGES[language]!;
+            button.textContent = CODE_LANGUAGES[language]!;
             button.addEventListener("click", () => {
                 // The blocks above change their height; the clicked one stays where it is.
                 const before = bar.getBoundingClientRect().top;

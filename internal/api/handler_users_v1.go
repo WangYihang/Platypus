@@ -43,9 +43,9 @@ func (h *UsersHandler) WithPasswords(t operations.LoginThrottle) *UsersHandler {
 }
 
 type createUserRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required" minLength:"8"`
-	Role     string `json:"role" binding:"required"`
+	Username string `json:"username" binding:"required" example:"alice"`
+	Password string `json:"password" binding:"required" minLength:"8" example:"correct-horse-battery-staple"`
+	Role     string `json:"role" binding:"required" example:"viewer"`
 	// Projects are the user's roles in single projects. The user is
 	// created with all of them or not at all.
 	Projects []userProjectRole `json:"projects,omitempty"`
@@ -75,7 +75,7 @@ type userProject struct {
 }
 
 type updateUserRequest struct {
-	Role     *string `json:"role,omitempty"`
+	Role     *string `json:"role,omitempty" example:"operator"`
 	Password *string `json:"password,omitempty" minLength:"8"`
 	proofBody
 }

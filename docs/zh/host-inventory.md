@@ -170,6 +170,6 @@ Platypus 采集每台 Linux 主机上有什么，保存在服务端，所以主�
 
 ## API 和 AI 客户端
 
-<a id="per-host-api"></a>视图和列表都有 [API](api.md) 路由，你的服务端在 `/swagger/index.html` 里有它们的说明。
+<a id="per-host-api"></a>视图和列表都有 [API](api.md) 路由，说明见 [API 参考](https://platypus.execve.workers.dev/docs/api-reference/inventory/)（英文）。
 <a id="ai-agents-mcp"></a>AI 客户端用 [MCP 工具](mcp.md#工具)读取同样的数据。除非服务端允许，它们得不到机密的值
 （[详细说明](mcp.md#环境变量的值和机密信息)）。

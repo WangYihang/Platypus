@@ -1,0 +1,7 @@
+---
+import Reference from "../../../../layouts/Reference.astro";
+import { type ReferenceProps, referencePaths } from "../../../../lib/reference.ts";
+export const getStaticPaths = referencePaths;
+type Props = ReferenceProps;
+---
+<Reference {...Astro.props} />

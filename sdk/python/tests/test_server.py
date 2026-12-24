@@ -51,6 +51,13 @@ def test_examples(server: Server, host: Host, tmp_path: Path) -> None:
     assert out.startswith("0 ") and f"{host.name} succeeded " in out and "Filesystem" in out
 
 
+def test_reference(server: Server, host: Host, tmp_path: Path) -> None:
+    """The code of the API reference. With the session, as a token has fewer permissions."""
+    server.client.api.set_host_tag(server.client.project_id, host.id, SetHostTagBody(key="role", value="web"))
+    out = example(replace(server, token=server.session_token), "reference.py", host.name, cwd=tmp_path)
+    assert f"{host.name} linux" in out and "curl " in out and (tmp_path / "hosts.txt").exists()
+
+
 def test_projects_and_hosts(server: Server, host: Host) -> None:
     client = server.client
     [project] = client.projects()

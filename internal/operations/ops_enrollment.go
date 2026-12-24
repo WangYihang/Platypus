@@ -36,9 +36,9 @@ func (r *EnrollmentTokenRequest) scope() Scope {
 // IssueEnrollmentTokenRequest issues an enrollment token.
 type IssueEnrollmentTokenRequest struct {
 	Project          string `json:"-"`
-	Description      string `json:"description,omitempty"`
-	TTLSeconds       int    `json:"ttl_seconds,omitempty"`
-	MaxUses          int    `json:"max_uses,omitempty"`
+	Description      string `json:"description,omitempty" example:"New web servers"`
+	TTLSeconds       int    `json:"ttl_seconds,omitempty" example:"86400"`
+	MaxUses          int    `json:"max_uses,omitempty" example:"10"`
 	BindingMachineID string `json:"binding_machine_id,omitempty"`
 	BindingHostAlias string `json:"binding_host_alias,omitempty"`
 }

@@ -29,6 +29,12 @@ type operation struct {
 	Consumes any `json:"consumes"`
 	Tags     any `json:"tags"`
 	Security any `json:"security"`
+	// From scripts/api_spec, for the API reference.
+	Permissions   any `json:"x-permissions"`
+	Administrator any `json:"x-administrator"`
+	SessionOnly   any `json:"x-session-only"`
+	BodyExample   any `json:"x-example"`
+	CodeSamples   any `json:"x-samples"`
 
 	method, path string
 
@@ -53,6 +59,7 @@ type parameter struct {
 	Required         bool    `json:"required"`
 	Schema           *schema `json:"schema"` // of a body
 	CollectionFormat string  `json:"collectionFormat"`
+	RequestExample   any     `json:"x-example"`
 }
 
 type response struct {

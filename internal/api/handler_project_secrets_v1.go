@@ -25,12 +25,12 @@ func NewProjectSecretsHandler(db *storage.DB) *ProjectSecretsHandler {
 // --- Request / Response shapes -------------------------------------------
 
 type createProjectSecretRequest struct {
-	Name        string `json:"name" binding:"required"`
+	Name        string `json:"name" binding:"required" example:"smtp-password"`
 	Description string `json:"description,omitempty"`
 	// Value is the plaintext, supplied once at create time. Echoed
 	// back nowhere, never persisted in plaintext, and the field is
 	// pointedly NOT included in any response shape.
-	Value string `json:"value" binding:"required"`
+	Value string `json:"value" binding:"required" example:"correct-horse-battery-staple"`
 }
 
 // projectSecretItem is the redacted view returned by all GET / POST

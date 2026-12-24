@@ -179,6 +179,13 @@ Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
 
+## From v2.1.0 to v2.2.0
+
+**The Swagger UI is gone.** `/swagger/index.html` leads to the API reference under *Help*,
+which needs a sign-in. In place of *Try it out*, every route has a `curl` command to copy;
+it takes an [access token](api.md#tokens). Programs still read the description at `/swagger/doc.json`,
+without a sign-in.
+
 ## From v2.0.0 to v2.1.0
 
 The [usual steps](#upgrading-the-server) are enough, by hand this time: the

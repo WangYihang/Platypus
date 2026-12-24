@@ -19,6 +19,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   In a browser only `Alt` and a number switch servers, no longer `Ctrl`. **Add** in the
   files has *Upload*, *New folder* and *New file*. See the
   [guide](docs/keyboard.md) (#664).
+- (docs) An [API reference](https://platypus.execve.workers.dev/docs/api-reference/) on the
+  website: every route with its parameters, answers, errors, the permission it
+  needs, whether a token may call it, and an example with curl, the SDKs and
+  `platypus-cli`. The same is in [swagger.yaml](docs/swagger.yaml). Help in the web
+  UI has it too, for the version of the server (#663).
+
+### Removed (v2.2.0)
+
+- (api) **The Swagger UI of the server.** `/swagger/index.html` leads to the API
+  reference under *Help*, which needs a sign-in; it has a `curl` command for each
+  route in place of *Try it out*. `/swagger/doc.json` stays, without a sign-in. The
+  server binary is 12.4 MB smaller ([upgrading](docs/upgrading.md#from-v210-to-v220), #663).
 
 ### Added (v2.1.0)
 

@@ -8,7 +8,7 @@ export interface Heading {
 }
 
 /** Blocks of code that follow each other directly, each in another of these languages, become tabs. */
-export const CODE_LANGUAGES: Readonly<Record<string, string>> = { python: "Python", go: "Go", ts: "TypeScript" };
+export const CODE_LANGUAGES: Readonly<Record<string, string>> = { curl: "curl", python: "Python", go: "Go", ts: "TypeScript", "platypus-cli": "platypus-cli" };
 
 /** The part of the address of a guide: "plugins/USERS.md" is "plugins/users". */
 export const slugOf = (file: string) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");

@@ -74,7 +74,7 @@ type StartUpgradeBatchRequest struct {
 	// AgentIDs to upgrade. Ignored when AllAffected is set.
 	AgentIDs []string `json:"agent_ids,omitempty"`
 	// AllAffected upgrades every host the summary lists.
-	AllAffected bool `json:"all_affected,omitempty"`
+	AllAffected bool `json:"all_affected,omitempty" example:"true"`
 	// TargetVersion / Channel as for one agent.
 	TargetVersion string `json:"target_version,omitempty"`
 	Channel       string `json:"channel,omitempty"`

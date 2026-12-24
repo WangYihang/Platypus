@@ -1,0 +1,17 @@
+---
+// The fields of a body or an answer, with those of the objects in them.
+import type { Field } from "@/lib/apiReference";
+import type { ReferenceWords } from "../lib/reference.ts";
+interface Props { fields: Field[]; t: ReferenceWords; request?: boolean }
+const { fields, t, request } = Astro.props;
+---
+<ul class="fields">
+  {fields.map((f) => (
+    <li>
+      <code>{f.name}</code> <span class="type">{f.type}{f.nullable && ` ${t.nullable}`}{f.required === !!request && `, ${request ? t.required : t.optional}`}</span>
+      {f.description && <p>{f.description}</p>}
+      {f.values.length > 0 && <p class="type">{t.values} {f.values.map((x, i) => <>{i > 0 && ", "}<code>{x}</code></>)}</p>}
+      {f.fields.length > 0 && <Astro.self fields={f.fields} t={t} request={request} />}
+    </li>
+  ))}
+</ul>

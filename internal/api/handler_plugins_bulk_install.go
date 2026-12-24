@@ -20,9 +20,9 @@ type bulkInstallRequest struct {
 	// Recorded in the activity log only: the install goes to agent_ids.
 	Selector string `json:"selector,omitempty"`
 	// Source is inline or marketplace.
-	Source              string                      `json:"source" binding:"required,oneof=inline marketplace"`
-	PluginID            string                      `json:"plugin_id" binding:"required"`
-	Version             string                      `json:"version" binding:"required"`
+	Source              string                      `json:"source" binding:"required,oneof=inline marketplace" example:"marketplace"`
+	PluginID            string                      `json:"plugin_id" binding:"required" example:"com.example.disk-monitor"`
+	Version             string                      `json:"version" binding:"required" example:"1.2.0"`
 	GrantedCapabilities []pluginbundle.CapabilityID `json:"granted_capabilities,omitempty"`
 	// Inline source only.
 	PublisherPubkey string `json:"publisher_pubkey,omitempty"`

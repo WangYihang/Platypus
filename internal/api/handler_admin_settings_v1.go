@@ -76,7 +76,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // @Tags        settings
 // @Accept      json
 // @Produce     json
-// @Param       key path string true "Setting key"
+// @Param       key path string true "Setting key" example(recordings.retention_days)
 // @Param       body body object{value=any} true "The new value, of the type of the setting"
 // @Success     204
 // @Failure     400 {object} errorJSON "invalid body or value"
@@ -85,6 +85,7 @@ func (h *AdminSettingsHandler) List(c *gin.Context) {
 // @Failure     409 {object} errorJSON "auth.require_second_factor: the caller has no second factor"
 // @Failure     503 {object} errorJSON "not configured"
 // @Security    BearerAuth
+// @x-example   {"value": 30}
 // @Router      /api/v1/admin/settings/{key} [put]
 func (h *AdminSettingsHandler) Update(c *gin.Context) {
 	req := &operations.SetSettingRequest{Key: c.Param("key")}
@@ -122,7 +123,7 @@ func (h *AdminSettingsHandler) Update(c *gin.Context) {
 // @ID          reset_setting
 // @Tags        settings
 // @Produce     json
-// @Param       key path string true "Setting key"
+// @Param       key path string true "Setting key" example(recordings.retention_days)
 // @Success     204
 // @Failure     403 {object} deniedJSON "missing admin:settings, or not a session"
 // @Failure     404 {object} errorJSON "no such setting"

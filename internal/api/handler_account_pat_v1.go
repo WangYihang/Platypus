@@ -37,10 +37,10 @@ const (
 // --- Wire shapes ----------------------------------------------------------
 
 type issueAccountPATRequest struct {
-	Name        string   `json:"name"`
+	Name        string   `json:"name" example:"backup"`
 	Description string   `json:"description,omitempty"`
-	Scopes      []string `json:"scopes,omitempty"`
-	TTLSeconds  int      `json:"ttl_seconds,omitempty"`
+	Scopes      []string `json:"scopes,omitempty" example:"hosts:read,files:read"`
+	TTLSeconds  int      `json:"ttl_seconds,omitempty" example:"2592000"`
 	// MCP marks a token made for an AI agent.
 	MCP bool `json:"mcp,omitempty"`
 }
@@ -301,6 +301,7 @@ func (h *AccountPATHandler) Get(c *gin.Context) {
 // @Failure     404 {object} errorJSON "no such token of the caller"
 // @Failure     409 {object} errorJSON "changed_meanwhile, or the token is revoked or expired"
 // @Security    BearerAuth
+// @x-example   {"version": 1, "kind": "token", "name": "deploy-web", "projects": ["web"], "permissions": ["files:*", "hosts:read"]}
 // @Router      /api/v1/account/pat/{tid} [put]
 func (h *AccountPATHandler) Update(c *gin.Context) {
 	req := &operations.UpdatePATRequest{TokenID: c.Param("tid"), IfMatch: ifMatch(c)}

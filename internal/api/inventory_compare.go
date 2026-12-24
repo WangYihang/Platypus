@@ -42,7 +42,7 @@ func compareRequest(c *gin.Context) *operations.CompareHostsRequest {
 // @Produce     json
 // @Param       pid     path  string   true  "Project ID"
 // @Param       host    query []string true  "Host IDs, 2 to 10 (repeatable)" collectionFormat(multi)
-// @Param       section query string   true  "facts | tags | environment | processes | ssh | packages | services | listeners"
+// @Param       section query string   true  "facts | tags | environment | processes | ssh | packages | services | listeners" example(packages)
 // @Param       status  query []string false "Only rows of these statuses: different | missing | hidden | unknown | same (repeatable)" collectionFormat(multi)
 // @Param       q       query string   false "Substring of the row's group or name"
 // @Param       row     query string   false "The key of a row whose values are cut: only that row, with whole values"
@@ -74,7 +74,7 @@ func (h *HostsHandler) CompareHosts(c *gin.Context) {
 // @Param       pid     path  string   true  "Project ID"
 // @Param       format  query string   false "csv (default) | json"
 // @Param       host    query []string true  "Host IDs, 2 to 10 (repeatable)" collectionFormat(multi)
-// @Param       section query string   true  "As for the comparison"
+// @Param       section query string   true  "As for the comparison" example(packages)
 // @Param       status  query []string false "Only rows of these statuses (repeatable)" collectionFormat(multi)
 // @Param       q       query string   false "Substring of the row's group or name"
 // @Param       limit   query int      false "Max rows (default and cap 10000)"
@@ -149,7 +149,7 @@ func comparisonCSVCell(cell operations.ComparedCell) string {
 type readHostListsBody struct {
 	HostIDs []string `json:"host_ids"`
 	// Section is packages, services or listeners.
-	Section string `json:"section"`
+	Section string `json:"section" example:"packages"`
 }
 
 // ReadHostLists handles POST /projects/:pid/inventory/compare/read.
