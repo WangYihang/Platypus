@@ -1167,7 +1167,7 @@
       "results": {
         "core.link": {
           "result": "pass",
-          "detail": "linked, 17 plugins installed"
+          "detail": "linked, 19 plugins installed"
         },
         "core.exec": {
           "result": "pass"
@@ -1184,18 +1184,18 @@
         },
         "com.platypus.sys-command-history-windows": {
           "result": "pass",
-          "detail": "11 commands",
+          "detail": "3 commands",
           "version": "1.1.0"
         },
         "com.platypus.sys-disk-windows": {
           "result": "pass",
           "detail": "1 file system, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-env-windows": {
           "result": "pass",
           "detail": "1 process, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-files-read": {
           "result": "pass",
@@ -1207,6 +1207,11 @@
           "detail": "written, renamed and deleted",
           "version": "1.0.2"
         },
+        "com.platypus.sys-firewall-windows": {
+          "result": "pass",
+          "detail": "55 rules, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.3"
+        },
         "com.platypus.sys-info": {
           "result": "pass",
           "detail": "windows, amd64",
@@ -1215,39 +1220,59 @@
         "com.platypus.sys-log-windows": {
           "result": "pass",
           "detail": "20 entries, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.1.0"
+          "version": "1.1.1"
         },
         "com.platypus.sys-mounts-windows": {
           "result": "pass",
           "detail": "1 mount, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         },
         "com.platypus.sys-net-windows": {
           "result": "pass",
           "detail": "16 listeners, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-pkg-audit-windows": {
+          "result": "pass",
+          "detail": "3 items, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.0"
+        },
+        "com.platypus.sys-pkg-windows": {
+          "result": "pass",
+          "detail": "1 package, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
         },
         "com.platypus.sys-procs-windows": {
           "result": "pass",
-          "detail": "53 processes, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "detail": "68 processes, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-security-windows": {
+          "result": "pass",
+          "detail": "1 finding, 8 of 9 checks answered, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.0"
         },
         "com.platypus.sys-services-windows": {
           "result": "pass",
-          "detail": "115 services, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "detail": "122 services, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.2"
+        },
+        "com.platypus.sys-tasks-windows": {
+          "result": "pass",
+          "detail": "62 tasks, with ten times the time limit, as the emulated CPU is slow",
+          "version": "1.0.4"
         },
         "com.platypus.sys-users-windows": {
           "result": "pass",
           "detail": "1 user, with ten times the time limit, as the emulated CPU is slow",
-          "version": "1.0.1"
+          "version": "1.0.2"
         }
       },
       "environment": "vm",
       "emulated": true,
       "arch": "amd64",
-      "date": "2026-12-23",
-      "commit": "1e3444fda803",
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
       "by": "by hand, with scripts/windows-vm.sh"
     }
   },
@@ -2830,6 +2855,42 @@
         },
         "core.stop": {
           "result": "pass"
+        }
+      }
+    },
+    "windows/amd64": {
+      "release": "Windows Server 2022 Standard Evaluation (Core, 10.0.20348)",
+      "emulated": true,
+      "environment": "vm",
+      "arch": "amd64",
+      "date": "2026-12-24",
+      "commit": "a0597125d58d",
+      "by": "by hand, with scripts/windows-vm.sh",
+      "results": {
+        "core.link": {
+          "result": "pass",
+          "detail": "linked, 19 plugins installed"
+        },
+        "core.exec": {
+          "result": "pass"
+        },
+        "core.files": {
+          "result": "pass"
+        },
+        "core.terminal": {
+          "result": "pass",
+          "detail": "started powershell.exe and cmd.exe"
+        },
+        "core.usage": {
+          "result": "pass"
+        },
+        "core.transfer": {
+          "result": "pass",
+          "detail": "5 MiB up and down, same checksum"
+        },
+        "core.upgrade": {
+          "result": "pass",
+          "detail": "from 0.0.1 to 0.0.2"
         }
       }
     }
