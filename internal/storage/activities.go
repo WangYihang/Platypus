@@ -187,14 +187,14 @@ func normalizeActivity(e *Activity) error {
 	if e.ProjectID != nil {
 		*e.ProjectID = truncateUTF8(*e.ProjectID, maxActivityID)
 	}
-	for _, s := range []*string{&e.ActorUser, &e.TargetType, &e.TargetID, &e.SessionID} {
+	for _, s := range []*string{&e.ActorUser, &e.ActorUA, &e.RequestID, &e.TargetType, &e.TargetID, &e.SessionID} {
 		*s = truncateUTF8(*s, maxActivityID)
 	}
 	return nil
 }
 
-// maxActivityID bounds the ids of a row: an index of PostgreSQL holds 2704
-// bytes, with two of them in some.
+// maxActivityID bounds the ids of a row, and what comes from headers of the
+// request: an index of PostgreSQL holds 2704 bytes, with two of them in some.
 const maxActivityID = 1024
 
 // storableText is s with a mark for what PostgreSQL does not take as text, so
