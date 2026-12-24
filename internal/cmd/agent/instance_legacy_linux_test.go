@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package agent
 
 import (
 	"os"
@@ -10,7 +10,7 @@ import (
 )
 
 // An agent without the lock is found by its data dir, wherever that comes
-// from. (This test binary is called platypus-agent.test.)
+// from.
 func TestLegacyAgentIsFound(t *testing.T) {
 	home := t.TempDir()
 	byHome := filepath.Join(home, ".platypus", "agent")

@@ -40,6 +40,31 @@ func TestMapNamesInternalDirectories(t *testing.T) {
 	}
 }
 
+// TestProgramsAreOneFile: the only Go file of a program in cmd/ is main.go; the
+// rest is in internal/cmd.
+func TestProgramsAreOneFile(t *testing.T) {
+	root := repoRoot(t)
+	mains := 0
+	err := filepath.WalkDir(filepath.Join(root, "cmd"), func(path string, _ os.DirEntry, err error) error {
+		if err != nil || filepath.Ext(path) != ".go" {
+			return err
+		}
+		file, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		if ok, _ := filepath.Match("cmd/*/main.go", filepath.ToSlash(file)); ok {
+			mains++
+		} else {
+			t.Errorf("%s: a program in cmd/ is one main.go, move this to internal/cmd", file)
+		}
+		return nil
+	})
+	if err != nil || mains == 0 {
+		t.Fatalf("found %d programs: %v", mains, err)
+	}
+}
+
 // TestEveryPackageIsUsed: a program, or a test of a package that is in use,
 // imports every package. A package that only its own tests import is dead.
 func TestEveryPackageIsUsed(t *testing.T) {

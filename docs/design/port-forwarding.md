@@ -3,7 +3,7 @@
 **Status: accepted**, for v2.0.0. The owner's decisions are
 at the end. It is built: the agent's side (`internal/forward`), the
 server's (`internal/operations/tunnels.go`), the CLI
-(`cmd/platypus-cli/forward*.go`) and the web UI
+(`internal/cmd/cli/forward*.go`) and the web UI
 (`desktop/frontend/src/tunnels`). How to use it is in
 [port forwarding](../port-forwarding.md). An operator reaches a service in a
 host's network from their own machine:

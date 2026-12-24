@@ -58,7 +58,7 @@ vars:
   # A field without omitempty is always in an answer, so it is required.
   # What a request may leave out has omitempty, and what can be null has
   # extensions:"x-nullable".
-  SWAG_INIT: '{{.SWAG}} init --generalInfo cmd/platypus-server/main.go --parseDependency --parseInternal --requiredByDefault --outputTypes json,yaml'
+  SWAG_INIT: '{{.SWAG}} init --generalInfo internal/cmd/server/main.go --parseDependency --parseInternal --requiredByDefault --outputTypes json,yaml'
   API_TYPES: desktop/frontend/src/lib/api/schema.gen.ts
 
   # Keep in step with the wails/v2 require in desktop/go.mod and with
@@ -1214,7 +1214,7 @@ tasks:
   _test:s3:
     internal: true
     cmds:
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run "S3|Presigned|ObjectsMigrate|MultiReplica|RollingUpgrade" ./internal/objstore/... ./internal/recording/ ./internal/releases/ ./internal/api/ ./internal/cmd/server/'
 
   # `go test ./...` already runs the storage suite on PostgreSQL alongside
   # SQLite (internal/storage/pgtest); this scope runs only the PostgreSQL
@@ -1225,7 +1225,7 @@ tasks:
       PLATYPUS_TEST_DB: postgres
     cmds:
       - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s ./internal/storage/...'
-      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run MigrateToPostgres ./cmd/platypus-server/'
+      - '{{.GO}} test {{.RACE}} -count=1 -timeout=900s -run MigrateToPostgres ./internal/cmd/server/'
 
   _test:desktop:
     internal: true

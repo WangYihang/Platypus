@@ -1,4 +1,4 @@
-package main
+package cli
 
 // pluginCmd is the `plugin` subcommand group. Each field is a
 // leaf subcommand; kong uses the `cmd:""` tag and the field name (in

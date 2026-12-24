@@ -5,13 +5,6 @@
     {
       "lang": "go",
       "metric": "cognitive",
-      "file": "cmd/platypus-cli/plugin_new.go",
-      "func": "render",
-      "score": 18
-    },
-    {
-      "lang": "go",
-      "metric": "cognitive",
       "file": "internal/agent/plugin/glob.go",
       "func": "globRec",
       "score": 56
@@ -148,6 +141,13 @@
       "file": "internal/api/rpc_rate.go",
       "func": "(*rpcThrottle).Allow",
       "score": 16
+    },
+    {
+      "lang": "go",
+      "metric": "cognitive",
+      "file": "internal/cmd/cli/plugin_new.go",
+      "func": "render",
+      "score": 18
     },
     {
       "lang": "go",

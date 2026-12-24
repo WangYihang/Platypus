@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"bufio"
@@ -31,7 +31,7 @@ func TestSingleFileFirstRun(t *testing.T) {
 	}
 	binDir := t.TempDir()
 	bin := filepath.Join(binDir, "platypus-server")
-	build := exec.Command("go", "build", "-o", bin, ".")
+	build := exec.Command("go", "build", "-o", bin, "../../../cmd/platypus-server")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)

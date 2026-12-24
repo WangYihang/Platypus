@@ -1,6 +1,6 @@
 //go:build unix
 
-package main
+package agent
 
 import (
 	"bufio"
@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 	case "":
 		os.Exit(m.Run())
 	case "main": // the agent itself
-		main()
+		os.Exit(Main())
 	case "idle": // an agent without the lock
 		fmt.Println("ready")
 		time.Sleep(time.Minute)
@@ -47,10 +47,15 @@ func TestMain(m *testing.M) {
 	}
 }
 
-// startHelper starts this binary in role and waits for its "ready".
+// startHelper starts this binary, under the name of an agent, in role and
+// waits for its "ready".
 func startHelper(t *testing.T, role string, env []string, args ...string) *exec.Cmd {
 	t.Helper()
-	cmd := exec.Command(os.Args[0], args...) //nolint:gosec // G204: this test binary
+	bin := filepath.Join(t.TempDir(), "platypus-agent")
+	if err := os.Link(os.Args[0], bin); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(bin, args...) //nolint:gosec // G204: this test binary
 	cmd.Env = append(append(os.Environ(), helperEnv+"="+role), env...)
 	out, err := cmd.StdoutPipe()
 	if err != nil {

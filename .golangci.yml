@@ -43,9 +43,16 @@ linters:
     # internal/api/operations_guard_test.go.
     depguard:
       rules:
+        # A main.go in cmd does nothing but call its package in internal/cmd.
+        cmd:
+          list-mode: strict
+          files: ["**/cmd/platypus-*/*.go"]
+          allow:
+            - $gostd
+            - github.com/WangYihang/Platypus/internal/cmd
         agent:
           list-mode: lax
-          files: ["**/internal/agent/**", "**/cmd/platypus-agent/**", "!$test"]
+          files: ["**/internal/agent/**", "**/internal/cmd/agent/**", "!$test"]
           deny:
             - &storage { pkg: github.com/WangYihang/Platypus/internal/storage }
             - &operations { pkg: github.com/WangYihang/Platypus/internal/operations }
@@ -56,7 +63,7 @@ linters:
         # Tests of the server may start a real agent.
         server:
           list-mode: lax
-          files: ["**/internal/**", "**/cmd/platypus-server/**", "!**/internal/agent/**", "!$test"]
+          files: ["**/internal/**", "!**/internal/agent/**", "!**/internal/cmd/agent/**", "!$test"]
           deny:
             - { pkg: github.com/WangYihang/Platypus/internal/agent }
         storage:

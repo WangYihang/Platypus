@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -13,7 +13,7 @@ import (
 
 	"github.com/charmbracelet/huh"
 
-	tmpls "github.com/WangYihang/Platypus/cmd/platypus-cli/templates"
+	tmpls "github.com/WangYihang/Platypus/internal/cmd/cli/templates"
 	"github.com/WangYihang/Platypus/internal/pluginbundle"
 )
 

@@ -44,7 +44,7 @@ func withEnv(env map[string]string, k, v string) map[string]string {
 	return out
 }
 
-// parseArgs mirrors cmd/platypus-server's parseFlags: kong with the
+// parseArgs mirrors internal/cmd/server's parseFlags: kong with the
 // config-file resolver, then PostParse. Every PLATYPUS_* setting is
 // unset first so the developer's shell can't leak into the test.
 func parseArgs(t *testing.T, argv []string, env map[string]string) (*config.Options, error) {

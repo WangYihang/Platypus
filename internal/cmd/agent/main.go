@@ -1,4 +1,6 @@
-package main
+// Package agent is the program platypus-agent: its flags, how it starts and
+// stays the only one, and its connection to the server.
+package agent
 
 import (
 	"bytes"
@@ -36,27 +38,29 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-func main() {
+// Main runs the program and returns its exit code.
+func Main() int {
 	opts, err := options.InitOptions()
 	if err != nil {
 		printUsage(err)
-		os.Exit(1)
+		return 1
 	}
 	if opts.Service != "" {
 		if err := manageService(opts); err != nil {
 			fmt.Fprintln(os.Stderr, "platypus-agent: "+err.Error())
-			os.Exit(1)
+			return 1
 		}
-		return
+		return 0
 	}
 	// Re-exec into the background before clearing the token env so the
 	// detached child inherits the bootstrap environment it needs.
 	if maybeDetach(opts) || runAsService(opts) {
-		return
+		return 0
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	run(ctx, opts, os.Stderr)
+	return 0
 }
 
 // run is the agent: it returns when ctx ends or, with stopped, when the server
@@ -626,7 +630,7 @@ func expandInstallBundle(opts *options.Options) error {
 }
 
 // splitBundleHostPort splits a "host:port" string. Mirrors the
-// pkg/options helper but kept local here so the agent main.go has
+// pkg/options helper but kept local here so this package has
 // no cross-package dep just for one trivial parse.
 func splitBundleHostPort(s string) (string, int, error) {
 	i := strings.LastIndex(s, ":")

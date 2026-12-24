@@ -169,7 +169,7 @@ Newer than the commit above, so without line numbers. The model in detail:
 | FWD-4 | A tunnel ends with the access: at once after a change, and within 15 s without news of one. If nothing can be checked, it ends within 30 s. | `operations/tunnels.go` |
 | FWD-5 | Who connected where is in the activity log before the first byte, or there is no connection. | `operations/tunnel_audit.go` |
 | FWD-6 | One user cannot use up what a host or the server can carry, and neither a client nor an agent can make the server store or read more than a little. | Limits of tunnels, connections and of what one tunnel keeps in memory (96 MiB), a short header, and a short refusal with a known code, `operations/tunnels.go`, `forward/open.go` |
-| FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `cmd/platypus-cli/plugin_install_client.go` |
+| FWD-7 | The CLI sends its token or code only encrypted, or within its own machine. | `internal/cmd/cli/plugin_install_client.go` |
 
 ### Plugins (A4, A5)
 

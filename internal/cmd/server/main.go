@@ -1,4 +1,4 @@
-// Package main is the platypus-server entrypoint.
+// Package server is the program platypus-server: its flags and subcommands.
 //
 // @title           Platypus API
 // @version         1.0
@@ -10,7 +10,7 @@
 // @in   header
 // @name Authorization
 // @description Value should be "Bearer <token>": a session token from POST /api/v1/auth/login, or a personal access token.
-package main
+package server
 
 import (
 	"errors"
@@ -25,13 +25,15 @@ import (
 	"github.com/WangYihang/Platypus/pkg/version"
 )
 
-func main() {
+// Main runs the program and returns its exit code.
+func Main() int {
 	cli, command := parseFlags()
 	cfg := &cli.Options
 	if code, ok := runSubcommand(cli, command); ok {
-		os.Exit(code)
+		return code
 	}
 	server.Run(cfg)
+	return 0
 }
 
 // serverCLI is the kong command tree: the server options at the top

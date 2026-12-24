@@ -1,4 +1,4 @@
-package main
+package agent
 
 import (
 	"encoding/base32"

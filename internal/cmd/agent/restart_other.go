@@ -1,6 +1,6 @@
 //go:build !unix && !windows
 
-package main
+package agent
 
 import "github.com/WangYihang/Platypus/pkg/options"
 

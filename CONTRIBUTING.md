@@ -131,7 +131,8 @@ To change
 
 At the top:
 
-- `cmd`: the server, the agent and the command line
+- `cmd`: a short `main.go` for each program, the server, the agent and the
+  command line; a test refuses a second file
 - `internal`: nearly all of the Go code, see below
 - `pkg`: Go code others may import; `pkg/proto` is generated from `proto`
 - `desktop`: the desktop app, a Go module of its own, and the web UI
@@ -147,7 +148,9 @@ At the top:
 In `internal`, besides `agent`:
 
 - the whole server: `server` puts it together, `server/access` tests who may
-  do what on it; `cmd/platypus-server` has the flags and subcommands
+  do what on it
+- the programs: `cmd/server`, `cmd/agent` and `cmd/cli` have the flags, the
+  subcommands and the start, everything that a `main.go` calls
 - a request: `api`, `mcpserver`, `operations`, `storage`, `objstore`, `webui`
 - who may do what: `authn`, `authz`, `user`, `optoken`, `enrollment`
 - keys and certificates: `pki`, `linkkey`, `cryptobox`, `ingress`
