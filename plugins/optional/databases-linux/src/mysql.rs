@@ -15,7 +15,8 @@ pub fn ask(commands: &dyn FixedCommands, out: &mut Summary) {
 
 fn one(commands: &dyn FixedCommands, out: &mut Summary) -> Result<(), &'static str> {
     let state = query(commands, "mysql")?;
-    let mut fields = state.split_whitespace();
+    // Not at spaces: Debian's version is "11.8.9-MariaDB-0+deb13u1 from Debian".
+    let mut fields = state.split(['\t', '\n']);
     let version = fields.next().ok_or("no_answer")?;
     let max = fields
         .next()
@@ -126,14 +127,14 @@ mod tests {
     const SOCKET: &str = "/run/mysqld/mysqld.sock";
 
     #[test]
-    fn a_replica_of_an_old_mariadb() {
+    fn a_replica_of_mariadb() {
         let status = "*************************** 1. row ***************************\n               Slave_IO_State: Waiting\n             \
             Slave_IO_Running: Yes\n            Slave_SQL_Running: Yes\n        Seconds_Behind_Master: 700\n                Last_IO_Error: hunter2\n";
         let programs = Programs::new(&[
             (
                 "mysql",
                 0,
-                "10.3.39-MariaDB\t151\t/run/mysqld/mysqld.sock\nThreads_connected\t3\n",
+                "11.8.9-MariaDB-0+deb13u1 from Debian\t151\t/run/mysqld/mysqld.sock\nThreads_connected\t3\n",
                 "",
             ),
             ("mysql-replication", 1, "", "ERROR 1064 (42000)"),
@@ -145,6 +146,10 @@ mod tests {
         assert_eq!(
             (s.server, s.role, s.connections, s.max_connections),
             ("mariadb", "replica", 2, 151)
+        );
+        assert_eq!(
+            (s.version.as_str(), s.address.as_str()),
+            ("11.8.9-MariaDB-0+deb13u1 from Debian", SOCKET)
         );
         let r = &out.replication[0];
         assert_eq!(

@@ -15,9 +15,12 @@ vi.mock("@/lib/api", async (original) => ({
 import { setLanguage } from "@/i18n";
 import { Help } from "./HelpPage";
 
+const block = (lang: string, code: string) => `\`\`\`${lang}\n${code}\n\`\`\`\n\n`;
+const CODE = block("python", "py1") + block("go", "go1") + "Text\n\n" + block("python", "py2") + block("go", "go2") + block("sh", "sh1") + block("python", "py3");
+
 const groups: GuideGroup[] = [{ title: "Use", guides: [
     { slug: "alerts", title: "Alerts", lang: "en", headings: [{ depth: 2, text: "Mutes", id: "mutes" }], text: "Intro\n\n## Mutes\n\nSee [the file](/@repository/blob/docs/x.md).\n\n```sh\nls -l\n```\n" },
-    { slug: "plugins/users", title: "Plugins", lang: "en", headings: [], text: "Nothing" },
+    { slug: "plugins/users", title: "Plugins", lang: "en", headings: [], text: CODE },
 ] }];
 
 const scrolled = vi.fn();
@@ -29,6 +32,7 @@ beforeEach(() => {
 afterEach(async () => {
     vi.restoreAllMocks();
     scrolled.mockClear();
+    localStorage.clear();
     server.version = "v2.2.0";
     await setLanguage("en-US");
 });
@@ -64,6 +68,23 @@ it("copies code", async () => {
     open("/help/alerts");
     await user.click(screen.getByRole("button", { name: "Copy the code" }));
     expect(await navigator.clipboard.readText()).toBe("ls -l");
+});
+
+it("shows the same code in several languages as tabs, and remembers the choice", async () => {
+    const user = userEvent.setup();
+    const { unmount } = open("/help/plugins/users");
+    expect(screen.getAllByRole("tab").map((x) => x.textContent)).toEqual(["Python", "Go", "Python", "Go"]);
+    expect(screen.getByText("py1")).toBeInTheDocument();
+    expect(screen.queryByText("go1")).toBeNull();
+    await user.click(screen.getAllByRole("tab", { name: "Go" })[0]!);
+    expect(screen.getByText("go2")).toBeInTheDocument();
+    expect(screen.queryByText("py1")).toBeNull();
+    // A block in another language, or alone, has no tabs.
+    expect(screen.getByText("sh1")).toBeInTheDocument();
+    expect(screen.getByText("py3")).toBeInTheDocument();
+    unmount();
+    open("/help/plugins/users");
+    expect(screen.getByText("go1")).toBeInTheDocument();
 });
 
 it("finds a section and opens it", async () => {

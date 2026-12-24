@@ -1,10 +1,11 @@
 import { Link2, Square, SquareCheck } from "lucide-react";
-import { type ComponentProps, useMemo } from "react";
+import { type ComponentProps, createContext, use, useMemo } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { Link } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 
 import { type Guide, type Pictures, REPOSITORY } from "../../../vite/guides/types";
+import CodeTabs from "./CodeTabs";
 import { guideNodes } from "./markdownNodes";
 import CopyButton from "@/components/CopyButton";
 import { Table } from "@/components/ui/table";
@@ -16,37 +17,34 @@ type Part = NonNullable<ExtraProps["node"]>["children"][number];
 
 const wordsOf = (part: Part): string => (part.type === "text" ? part.value : part.type === "element" ? part.children.map(wordsOf).join("") : "");
 
+const Release = createContext<{ pictures: Pictures; tag: string }>({ pictures: {}, tag: "main" });
+
 /** The text of a guide. `tag` is the version whose files on GitHub it links to. */
 export default function GuideText({ guide, pictures, tag }: { guide: Guide; pictures: Pictures; tag: string }) {
-    const components = useMemo(() => partsOf(pictures, tag), [pictures, tag]);
+    const release = useMemo(() => ({ pictures, tag }), [pictures, tag]);
     return (
-        <div className="guide-text">
-            <ReactMarkdown skipHtml remarkPlugins={[remarkGfm, [guideNodes, guide.headings]]} components={components}>
-                {guide.text}
-            </ReactMarkdown>
-        </div>
+        <Release value={release}>
+            <div className="guide-text">
+                <ReactMarkdown skipHtml remarkPlugins={[remarkGfm, [guideNodes, guide.headings]]} components={COMPONENTS}>
+                    {guide.text}
+                </ReactMarkdown>
+            </div>
+        </Release>
     );
 }
 
-function partsOf(pictures: Pictures, tag: string): Components {
-    return {
-        a: ({ href = "", children }) =>
-            href.startsWith("/help/") ? (
-                <Link to={href}>{children}</Link>
-            ) : (
-                <a href={onGitHub(href, tag)} target="_blank" rel="noreferrer">
-                    {children}
-                </a>
-            ),
-        img: ({ src, alt }) => <img alt={alt} loading="lazy" {...pictures[String(src)]} />,
-        pre: Code,
-        table: ({ children }) => <Table className="w-auto">{children}</Table>,
-        // Only the boxes of a list to work through.
-        input: ({ checked }) => (checked ? <SquareCheck className="inline size-4" /> : <Square className="inline size-4" />),
-        h2: SectionHeading,
-        h3: SectionHeading,
-        h4: SectionHeading,
-    };
+function GuideAnchor({ href = "", children }: Props<"a">) {
+    const { tag } = use(Release);
+    if (href.startsWith("/help/")) return <Link to={href}>{children}</Link>;
+    return (
+        <a href={onGitHub(href, tag)} target="_blank" rel="noreferrer">
+            {children}
+        </a>
+    );
+}
+
+function Picture({ src, alt }: Props<"img">) {
+    return <img alt={alt} loading="lazy" {...use(Release).pictures[String(src)]} />;
 }
 
 /** "/@repository/blob/docs/api.md" at the tag of the version. */
@@ -84,3 +82,18 @@ function SectionHeading({ node, id, children }: Props<"h2">) {
         </Tag>
     );
 }
+
+// The same ones for every guide and version: with others React would make all elements anew.
+const COMPONENTS: Components = {
+    a: GuideAnchor,
+    img: Picture,
+    pre: Code,
+    // Markdown makes no other one (markdownNodes.ts).
+    div: ({ node, children }) => <CodeTabs languages={String(node?.properties.dataLanguages).split(" ")}>{children}</CodeTabs>,
+    table: ({ children }) => <Table className="w-auto">{children}</Table>,
+    // Only the boxes of a list to work through.
+    input: ({ checked }) => (checked ? <SquareCheck className="inline size-4" /> : <Square className="inline size-4" />),
+    h2: SectionHeading,
+    h3: SectionHeading,
+    h4: SectionHeading,
+};

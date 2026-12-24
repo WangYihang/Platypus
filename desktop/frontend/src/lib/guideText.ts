@@ -7,6 +7,9 @@ export interface Heading {
     id: string;
 }
 
+/** Blocks of code that follow each other directly, each in another of these languages, become tabs. */
+export const CODE_LANGUAGES: Readonly<Record<string, string>> = { python: "Python", go: "Go", ts: "TypeScript" };
+
 /** The part of the address of a guide: "plugins/USERS.md" is "plugins/users". */
 export const slugOf = (file: string) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 
@@ -45,10 +48,16 @@ export const mapLinks = (text: string, change: (target: string) => string) =>
         )
         .join("");
 
+// A line break, also one inside a quote.
+const BREAK = String.raw`(?:\n *|(?<=^>.*)\n> ?)`;
+const HAN = String.raw`\p{Script=Han}`;
+const WIDE = String.raw`[\u3000-\u303f\uff00-\uffef]`;
+const BLOCK = String.raw`[\s#>|-]|\* |\d+\. |` + "```";
+// Bold text and links keep their marks. Only beside a character: "。**" needs its space to be bold.
+const BETWEEN = new RegExp(String.raw`(${HAN}(?:\*{1,2}|\]\([^)\s]*\))?|”)${BREAK}(?=(?:\*{1,2}|\[)?${HAN}|“)`, "gmu");
+const AFTER = new RegExp(`(${WIDE})${BREAK}(?!${BLOCK})`, "gmu");
+const BEFORE = new RegExp(String.raw`(\S)${BREAK}(?=${WIDE})`, "gmu");
+
 // A line break in Markdown shows as a space, which Chinese does not have
 // between its characters or beside its punctuation.
-export const joined = (text: string) =>
-    text
-        .replace(/(\p{Script=Han})\n *(?=\p{Script=Han})/gu, "$1")
-        .replace(/([\u3000-\u303f\uff00-\uffef])\n *(?![\s#>|-]|\* |\d+\. |```)/g, "$1")
-        .replace(/(\S)\n *(?=[\u3000-\u303f\uff00-\uffef])/g, "$1");
+export const joined = (text: string) => text.replace(BETWEEN, "$1").replace(AFTER, "$1").replace(BEFORE, "$1");

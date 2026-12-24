@@ -24,6 +24,8 @@ So:
   the test finds all of it and changes nothing. Otherwise it says *not tested*, and why.
   It also has to be so that only root may change each file of the configuration and its directory: the test runs as root and
   loads the modules named there, so whoever may write one could run code as root.
+  An agent that is not root is refused the pid file and the keys, which nginx itself may open. If the test
+  names nothing else, the answer is *not tested*; a mistake in the configuration is told all the same.
 - **Caddy**: `caddy adapt`, with `/dev/null` as home: every command of Caddy 2.6 creates `~/.step`. It finds what is wrong in the Caddyfile, not a certificate file that is missing. The answer is
   *syntax is right*, not *valid*.
 
