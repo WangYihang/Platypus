@@ -4,7 +4,7 @@ import type { AccessLevels } from "@/lib/api";
 // they give is written out, so an upgrade that adds a permission does not
 // change a token made from one.
 
-export const TEMPLATES = ["read", "monitor", "deploy", "empty"] as const;
+export const TEMPLATES = ["read", "monitor", "deployFiles", "empty"] as const;
 export type Template = (typeof TEMPLATES)[number];
 
 /** The permissions of a template, sorted like those of a document. */
@@ -15,7 +15,7 @@ export function wanted(template: Template, { levels }: AccessLevels): string[] {
         read: () => levels.flatMap((l) => l.view),
         // Problems of hosts, such as a service that failed, are inventory.
         monitor: () => [...row("projects"), ...row("hosts"), ...row("inventory")],
-        deploy: () => [...row("projects"), ...row("hosts"), ...row("files", true)],
+        deployFiles: () => [...row("projects"), ...row("hosts"), ...row("files", true)],
         empty: () => [],
     };
     return permissions[template]().sort();

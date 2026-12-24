@@ -16,6 +16,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/forward"
+	"github.com/WangYihang/Platypus/internal/optoken"
 	"github.com/WangYihang/Platypus/internal/plugincompat"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
@@ -227,7 +228,10 @@ func (s *Service) connectTunnel(ctx context.Context, c *Call, req *ConnectTunnel
 	c.setMeta("mode", row.Mode)
 	c.setMeta("bind", TruncateForAudit(req.Bind, 256))
 	c.Caller.Principal = authz.Principal{UserID: row.UserID, TokenID: row.TokenID, Token: row.IsToken}
-	t, err := s.startTunnel(ctx, c, ts, row)
+	var t *Tunnel
+	if err = s.mayConnect(ctx, c.Caller); err == nil {
+		t, err = s.startTunnel(ctx, c, ts, row)
+	}
 	if err != nil {
 		if derr := s.db.Tunnels().Delete(context.WithoutCancel(ctx), row.ID); derr != nil && !errors.Is(derr, storage.ErrNotFound) {
 			err = errors.Join(err, derr)
@@ -235,6 +239,24 @@ func (s *Service) connectTunnel(ctx context.Context, c *Call, req *ConnectTunnel
 		return nil, err
 	}
 	return t, nil
+}
+
+// mayConnect refuses the code of a tunnel at an address that the token it
+// was opened with may not be used from.
+func (s *Service) mayConnect(ctx context.Context, caller *Caller) error {
+	if !caller.Token {
+		return nil
+	}
+	pat, err := s.db.AuthTokens().GetPAT(ctx, caller.TokenID)
+	switch {
+	case errors.Is(err, storage.ErrNotFound):
+		return Errorf(apierror.CodeUnauthenticated, "the access token of the tunnel is gone")
+	case err != nil:
+		return &Error{Kind: apierror.CodeInternal, Msg: "look up token", Err: err}
+	case !optoken.AllowsFrom(pat.Addresses, caller.IP):
+		return Errorf(apierror.CodeForbidden, "the access token of the tunnel may not be used from %s", caller.IP)
+	}
+	return nil
 }
 
 func (s *Service) startTunnel(ctx context.Context, c *Call, ts *Tunnels, row *storage.Tunnel) (*Tunnel, error) {

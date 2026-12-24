@@ -29,8 +29,9 @@ interface Props extends SaveProps {
     /** About the document as a whole, above both views. */
     notice?: ReactNode;
     docsURL: string;
-    /** The fields that only this kind has. */
-    fields: (doc: AccessDocument, change: Change) => ReactNode;
+    /** The fields that only this kind has. seen is the user's own address, as
+     *  the server sees it. */
+    fields: (doc: AccessDocument, change: Change, seen: string | undefined) => ReactNode;
     /** Cards above the fields. */
     before?: (doc: AccessDocument, change: Change) => ReactNode;
     /** What else can be done with the document, below the buttons. */
@@ -78,7 +79,7 @@ export default function AccessEditor(props: Props) {
                         <>
                             {before?.(doc, change)}
                             <Card>
-                                <div className="grid gap-4">{fields(doc, change)}</div>
+                                <div className="grid gap-4">{fields(doc, change, check.answer?.seen_address)}</div>
                             </Card>
                             <PermissionsForm
                                 levels={data.levels}

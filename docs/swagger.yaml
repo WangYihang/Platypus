@@ -10867,6 +10867,17 @@ definitions:
         items:
           type: string
         type: array
+      addresses_added:
+        description: |-
+          AddressesAdded and AddressesRemoved are where a token may be used
+          from, or "anywhere".
+        items:
+          type: string
+        type: array
+      addresses_removed:
+        items:
+          type: string
+        type: array
       document:
         description: |-
           Document is what would be saved, with files:* and the like written
@@ -10889,16 +10900,24 @@ definitions:
         items:
           type: string
         type: array
+      seen_address:
+        description: |-
+          SeenAddress is where this request came from, as the server sees it:
+          behind a proxy that it does not trust, the address of the proxy.
+        type: string
       warnings:
         items:
           $ref: '#/definitions/github_com_WangYihang_Platypus_internal_accessdoc.DocProblem'
         type: array
     required:
     - added
+    - addresses_added
+    - addresses_removed
     - problems
     - projects_added
     - projects_removed
     - removed
+    - seen_address
     - warnings
     type: object
   internal_api.accessLevel:
@@ -10949,6 +10968,11 @@ definitions:
     type: object
   internal_api.accountPATDetail:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
       all_projects:
         description: |-
           AllProjects: the token works in every project of its owner; else
@@ -11006,6 +11030,11 @@ definitions:
     type: object
   internal_api.accountPATListItem:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
       all_projects:
         description: |-
           AllProjects: the token works in every project of its owner; else
@@ -12367,6 +12396,11 @@ definitions:
     type: object
   internal_api.issueAccountPATResponse:
     properties:
+      addresses:
+        description: Addresses is where it may be used from; absent for anywhere.
+        items:
+          type: string
+        type: array
       all_projects:
         description: |-
           AllProjects: it works in every project of its owner; else only in

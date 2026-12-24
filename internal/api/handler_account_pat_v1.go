@@ -55,10 +55,12 @@ type issueAccountPATResponse struct {
 	Scopes  []string `json:"scopes"`
 	// AllProjects: it works in every project of its owner; else only in
 	// Projects, by their slugs.
-	AllProjects bool      `json:"all_projects"`
-	Projects    []string  `json:"projects,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	AllProjects bool     `json:"all_projects"`
+	Projects    []string `json:"projects,omitempty"`
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses []string  `json:"addresses,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 // accountPATListItem is the redacted shape returned by List / Get.
@@ -74,14 +76,16 @@ type accountPATListItem struct {
 	ScopesEnforced bool `json:"scopes_enforced"`
 	// AllProjects: the token works in every project of its owner; else
 	// only in Projects, by their slugs.
-	AllProjects bool       `json:"all_projects"`
-	Projects    []string   `json:"projects,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
-	ExpiresAt   time.Time  `json:"expires_at"`
-	LastUsedAt  *time.Time `json:"last_used_at,omitempty"`
-	LastUsedIP  string     `json:"last_used_ip,omitempty"`
-	Revoked     bool       `json:"revoked"`
-	RevokedAt   *time.Time `json:"revoked_at,omitempty"`
+	AllProjects bool     `json:"all_projects"`
+	Projects    []string `json:"projects,omitempty"`
+	// Addresses is where it may be used from; absent for anywhere.
+	Addresses  []string   `json:"addresses,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
+	ExpiresAt  time.Time  `json:"expires_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	LastUsedIP string     `json:"last_used_ip,omitempty"`
+	Revoked    bool       `json:"revoked"`
+	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 	// MCPClient is the AI client that last connected with the token over
 	// MCP: absent for an ordinary token, "" for one made for an AI agent
 	// that has not connected yet.
@@ -107,6 +111,7 @@ func toAccountPATListItem(p *operations.PATRow) accountPATListItem {
 		ScopesEnforced: p.ScopesEnforced,
 		AllProjects:    p.Projects.All,
 		Projects:       p.ProjectSlugs,
+		Addresses:      p.Addresses,
 		CreatedAt:      p.CreatedAt,
 		ExpiresAt:      p.ExpiresAt,
 		LastUsedAt:     p.LastUsedAt,
@@ -163,6 +168,7 @@ func (h *AccountPATHandler) Issue(c *gin.Context) {
 		Scopes:      res.PAT.Scopes,
 		AllProjects: res.PAT.Projects.All,
 		Projects:    res.PAT.ProjectSlugs,
+		Addresses:   res.PAT.Addresses,
 		CreatedAt:   res.PAT.CreatedAt,
 		ExpiresAt:   res.PAT.ExpiresAt,
 	})

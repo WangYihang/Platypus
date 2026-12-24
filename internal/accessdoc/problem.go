@@ -26,6 +26,7 @@ const (
 	CodeNotHeld           = "not_held"           // value: the permission
 	CodeServerPermission  = "server_permission"  // value: the permission
 	CodeUnknownProject    = "unknown_project"    // value: its slug
+	CodeBadAddress        = "bad_address"        // value: what is there
 	CodeOnlyNew           = "only_new"           // value: the name of the field
 	CodeOtherSlug         = "other_slug"         // value: the slug that belongs here
 	CodeRefused           = "refused"            // value: why saving would be refused
@@ -54,6 +55,7 @@ var texts = map[string]string{
 	CodeNotHeld:           "you do not have %s there, so you cannot give it",
 	CodeServerPermission:  "%s is a permission for the whole server: a token for chosen projects cannot have it",
 	CodeUnknownProject:    "there is no project %q, or you are not in it",
+	CodeBadAddress:        "%q is no address and no range, such as 203.0.113.0/24",
 	CodeOnlyNew:           "%q is only for a new token",
 	CodeOtherSlug:         "this role is %q: a role keeps its slug",
 	CodeRefused:           "%s",

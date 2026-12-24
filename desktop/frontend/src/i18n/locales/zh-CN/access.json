@@ -46,7 +46,8 @@
         "projects": "项目",
         "permissions": "可以做什么",
         "version": "version",
-        "kind": "kind"
+        "kind": "kind",
+        "addresses": "地址"
     },
     "problems_other": "有 {{count}} 处要改，改好后才能保存。",
     "problem": {
@@ -71,7 +72,8 @@
         "other_slug": "这是角色 {{value}}，角色的标识不能修改。",
         "scopes_bind": "这是旧令牌：通过 API，它能做你能做的所有事。保存以后，它只能做这里选中的事。",
         "not_there": "你在 {{project}} 的角色没有 {{value}}，所以令牌在那里也不能这样做。",
-        "own_admin_roles": "这是你自己的角色。保存以后你就不能再管理角色，只能由其他管理员恢复。"
+        "own_admin_roles": "这是你自己的角色。保存以后你就不能再管理角色，只能由其他管理员恢复。",
+        "bad_address": "“{{value}}”不是地址，也不是 203.0.113.0/24 这样的网段。"
     },
     "type": {
         "a whole number": "整数",
@@ -92,7 +94,7 @@
     "writtenOut_other": "{{pattern}} 保存时会写成现在的 {{count}} 个权限：{{list}}。以后升级新增的权限不会自动加进来。",
     "changes": "你改了什么",
     "unchanged": "还没有改动。",
-    "onlyText": "权限和项目不变。",
+    "onlyText": "能做的事不变。",
     "added": "增加",
     "removed": "去掉",
     "allProjects": "所有项目",
@@ -112,6 +114,10 @@
         "account": "不能修改你的账号，也不能创建令牌",
         "ends": "{{date}} 到期",
         "global": "可以用作全局角色",
-        "project": "可以用作项目角色"
-    }
+        "project": "可以用作项目角色",
+        "from": "只能从 {{addresses}} 使用",
+        "fromAnywhere": "可以从任何地址使用"
+    },
+    "fromAnywhere": "从任何地址使用",
+    "from": "从 {{address}} 使用"
 }

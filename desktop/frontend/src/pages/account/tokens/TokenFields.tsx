@@ -7,10 +7,19 @@ import type { AccessDocument } from "@/pages/access/document";
 import { dayIn } from "@/pages/access/Summary";
 import type { AccessData } from "@/pages/access/useAccessData";
 
+import AddressesField from "./AddressesField";
 import ProjectsField from "./ProjectsField";
 
+interface Props {
+    doc: AccessDocument;
+    change: Change;
+    data: AccessData;
+    /** The user's own address, as the server sees it. */
+    seen: string | undefined;
+}
+
 // TokenFields are what only a token has, and its name.
-export default function TokenFields({ doc, change, data }: { doc: AccessDocument; change: Change; data: AccessData }) {
+export default function TokenFields({ doc, change, data, seen }: Props) {
     const t = useT();
     const days = doc.expires_in_days;
     return (
@@ -42,6 +51,7 @@ export default function TokenFields({ doc, change, data }: { doc: AccessDocument
                 />
             </Field>
             <ProjectsField projects={data.projects} value={doc.projects} onChange={(projects) => change({ projects })} />
+            <AddressesField value={doc.addresses} onChange={(addresses) => change({ addresses })} seen={seen} />
         </>
     );
 }

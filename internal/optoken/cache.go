@@ -26,6 +26,8 @@ type Verified struct {
 	// its owner; else only in those of ProjectIDs.
 	AllProjects bool
 	ProjectIDs  []string
+	// Addresses is where it may be used from; empty for anywhere.
+	Addresses []string
 	// ProjectID is empty for user sessions; reserved for token kinds
 	// that bind to a project.
 	ProjectID string
@@ -38,6 +40,14 @@ type Verified struct {
 
 // Limited says that the token works only in chosen projects.
 func (v *Verified) Limited() bool { return v.Kind == KindPAT && !v.AllProjects }
+
+// Mark is what is in front of its stored hash.
+func (v *Verified) Mark() Mark {
+	if v.Kind != KindPAT {
+		return unmarked
+	}
+	return MarkFor(v.AllProjects, v.Addresses)
+}
 
 // Cache is a bounded LRU cache by token id, safe for concurrent use. Its TTL
 // is short, as it bounds the harm of a missed Invalidate.

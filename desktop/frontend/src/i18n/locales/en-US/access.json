@@ -46,7 +46,8 @@
         "projects": "the projects",
         "permissions": "what it can do",
         "version": "version",
-        "kind": "kind"
+        "kind": "kind",
+        "addresses": "the addresses"
     },
     "problems_one": "Correct {{count}} place first.",
     "problems_other": "Correct {{count}} places first.",
@@ -72,7 +73,8 @@
         "other_slug": "This is the role {{value}}. A role keeps its slug.",
         "scopes_bind": "This is an older token: over the API it can do all that you can. Once you save it, it can do only what is chosen here.",
         "not_there": "In {{project}} the token can do less, because your role there does not have {{value}}.",
-        "own_admin_roles": "This is your own role. After saving you can no longer manage roles, and another admin must give that back."
+        "own_admin_roles": "This is your own role. After saving you can no longer manage roles, and another admin must give that back.",
+        "bad_address": "“{{value}}” is no address and no range such as 203.0.113.0/24."
     },
     "type": {
         "a whole number": "a whole number",
@@ -94,7 +96,7 @@
     "writtenOut_other": "{{pattern}} is saved as the {{count}} permissions there are now: {{list}}. An upgrade adds nothing to it.",
     "changes": "What you change",
     "unchanged": "Nothing yet.",
-    "onlyText": "Permissions and projects stay as they are.",
+    "onlyText": "What it allows stays as it is.",
     "added": "Added",
     "removed": "Removed",
     "allProjects": "every project",
@@ -114,6 +116,10 @@
         "account": "Cannot change your account or make tokens",
         "ends": "Ends on {{date}}",
         "global": "Can be given on the whole server",
-        "project": "Can be given in a project"
-    }
+        "project": "Can be given in a project",
+        "from": "Works only from {{addresses}}",
+        "fromAnywhere": "Works from any address"
+    },
+    "fromAnywhere": "From anywhere",
+    "from": "From {{address}}"
 }

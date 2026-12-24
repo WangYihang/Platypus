@@ -196,6 +196,9 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 	if !pat.Projects.All {
 		c.setMeta("projects", pat.Projects.IDs)
 	}
+	if len(pat.Addresses) > 0 {
+		c.setMeta("addresses", pat.Addresses)
+	}
 	if err := s.db.AuthTokens().CreatePAT(ctx, pat); err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store pat", Err: err}
 	}

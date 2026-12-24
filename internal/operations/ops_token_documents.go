@@ -27,7 +27,7 @@ func (r *PATRow) Document() accessdoc.Document {
 	slices.Sort(scopes)
 	return accessdoc.Document{
 		Kind: accessdoc.KindToken, Name: r.Name, Description: r.Description,
-		AllProjects: r.Projects.All, Projects: r.ProjectSlugs, Permissions: scopes,
+		AllProjects: r.Projects.All, Projects: r.ProjectSlugs, Addresses: r.Addresses, Permissions: scopes,
 	}
 }
 
@@ -97,7 +97,8 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 		if cur.ETag() != rows[0].ETag() || !slices.Equal(p.Projects.IDs, now.Projects.IDs) || req.IfMatch != "" && req.IfMatch != cur.ETag() {
 			return errChangedMeanwhile()
 		}
-		p.Name, p.Description, p.Scopes, p.Projects = next.Name, next.Description, next.Scopes, next.Projects
+		p.Name, p.Description, p.Scopes = next.Name, next.Description, next.Scopes
+		p.Projects, p.Addresses = next.Projects, next.Addresses
 		return nil
 	})
 	var refused *Error
@@ -115,6 +116,9 @@ func (s *Service) updatePAT(ctx context.Context, c *Call, req *UpdatePATRequest)
 	c.setMeta("scopes", next.Scopes)
 	c.setChange("", now.Scopes, next.Scopes)
 	c.setMeta("projects", projectsMeta(next.Projects))
+	if len(now.Addresses)+len(next.Addresses) > 0 {
+		c.setMeta("addresses", next.Addresses)
+	}
 	return rows[1], nil
 }
 
@@ -154,7 +158,8 @@ func (s *Service) applyTokenDocument(ctx context.Context, caller *Caller, pat *s
 		return err
 	}
 	d := doc.Document
-	pat.Name, pat.Description, pat.Scopes, pat.Projects = d.Name, d.Description, d.Permissions, projects
+	pat.Name, pat.Description, pat.Scopes = d.Name, d.Description, d.Permissions
+	pat.Projects, pat.Addresses = projects, d.Addresses
 	return nil
 }
 

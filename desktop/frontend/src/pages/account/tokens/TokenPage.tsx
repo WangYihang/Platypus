@@ -36,8 +36,8 @@ function useCommon(data: AccessData) {
         data,
         back: { to: TOKENS_PATH, label: t("account:tokens.title") },
         docsURL: ACCESS_JSON_DOCS_URL,
-        fields: (doc: AccessDocument, change: Change) => (
-            <TokenFields doc={doc} change={change} data={data} />
+        fields: (doc: AccessDocument, change: Change, seen: string | undefined) => (
+            <TokenFields doc={doc} change={change} data={data} seen={seen} />
         ),
     };
 }

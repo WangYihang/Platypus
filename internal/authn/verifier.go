@@ -43,11 +43,16 @@ func (v *TokenVerifier) WithClock(now func() time.Time) *TokenVerifier {
 // of the hard ExpiresAt.
 const SessionIdleWindow = 24 * time.Hour
 
+// WrongAddress is the reason for a valid token that may not be used from the
+// address of the client.
+const WrongAddress = "wrong_address"
+
 // Verify returns the principal of a raw token, and a reason for the logs:
 // "success", "unrecognized" (no known prefix), "malformed", or one of
 // storage.AuthTokens.Verify. The principal is nil for any other reason than
-// "success"; do not tell the caller which it was.
-func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, string, error) {
+// "success"; do not tell the caller which it was, except for WrongAddress.
+// client is the address the request came from.
+func (v *TokenVerifier) Verify(ctx context.Context, raw, client string) (*Principal, string, error) {
 	kind, prefix, ok := optoken.DetectKind(raw)
 	if !ok {
 		return nil, "unrecognized", nil
@@ -60,6 +65,9 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 
 	// A cache hit short-circuits the DB.
 	if p := v.cached(id, secret, kind, now); p != nil {
+		if !optoken.AllowsFrom(p.Addresses, client) {
+			return nil, WrongAddress, nil
+		}
 		return p, "success", nil
 	}
 
@@ -69,6 +77,11 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 	}
 	if reason != "success" {
 		return nil, reason, nil
+	}
+
+	// Before anything notes a use of the token: this is none.
+	if !optoken.AllowsFrom(verified.Addresses, client) {
+		return nil, WrongAddress, nil
 	}
 
 	// Sessions and PATs act with their owner's live role.
@@ -95,7 +108,7 @@ func (v *TokenVerifier) Verify(ctx context.Context, raw string) (*Principal, str
 		defer cancel()
 		// Errors are best-effort; a missed touch is a stale
 		// last_used, not a security issue.
-		_ = v.db.AuthTokens().TouchLastUsed(ctx2, id, "", "", idle, t)
+		_ = v.db.AuthTokens().TouchLastUsed(ctx2, id, client, "", idle, t)
 	}(id, newIdle, now)
 
 	return PrincipalFromVerified(verified), "success", nil
@@ -110,7 +123,7 @@ func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now 
 	if !hit {
 		return nil
 	}
-	if c.Kind == kind && optoken.Matches(secret, c.Hash, c.Limited()) &&
+	if c.Kind == kind && optoken.Matches(secret, c.Hash, c.Mark()) &&
 		c.ExpiresAt.After(now) && (c.IdleExpiresAt.IsZero() || c.IdleExpiresAt.After(now)) {
 		return PrincipalFromVerified(c)
 	}
@@ -268,7 +281,7 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	if pat == nil {
 		cur.Scopes = ceiling
 	} else {
-		cur.Scopes, cur.ScopesEnforced, cur.Projects = pat.Scopes, pat.ScopesEnforced, pat.Projects
+		cur.Scopes, cur.ScopesEnforced, cur.Projects, cur.Addresses = pat.Scopes, pat.ScopesEnforced, pat.Projects, pat.Addresses
 	}
 	return &cur, nil
 }

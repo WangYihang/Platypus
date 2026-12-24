@@ -52,6 +52,9 @@ func TestParse(t *testing.T) {
 		{`{"version":1,"kind":"token","name":"n","projects":"all","permissions":["hosts:read"]}`, accessdoc.Document{
 			Kind: "token", Name: "n", AllProjects: true, Permissions: []string{"hosts:read"},
 		}},
+		{`{"version":1,"kind":"token","name":"n","projects":"all","permissions":["hosts:read"],"addresses":["203.0.113.7","2001:DB8:0::/32","203.0.113.7"]}`, accessdoc.Document{
+			Kind: "token", Name: "n", AllProjects: true, Permissions: []string{"hosts:read"}, Addresses: []string{"2001:db8::/32", "203.0.113.7"},
+		}},
 	} {
 		for _, kind := range []string{"", c.want.Kind} {
 			p := accessdoc.Parse([]byte(c.text), kind, perms)
@@ -75,7 +78,7 @@ func TestParseRefuses(t *testing.T) {
 		name, text, old, now string
 		want                 string // line code value>suggestion
 	}{
-		{"unknown field", token, `"description"`, `"adresses"`, "6 unknown_field adresses"},
+		{"unknown field", token, `"description"`, `"adresses"`, "6 unknown_field adresses>addresses"},
 		{"typing mistake", token, `"projects"`, `"project"`, "0 missing projects|7 unknown_field project>projects"},
 		{"other letter case", token, `"projects"`, `"Projects"`, "0 missing projects|7 unknown_field Projects>projects"},
 		{"field of a role", token, `"description"`, `"is_global"`, "6 unknown_field is_global"},
@@ -91,6 +94,11 @@ func TestParseRefuses(t *testing.T) {
 		{"null", token, `["web", "shop", "web"]`, `null`, "7 wrong_type a list"},
 		{"any project", token, `["web", "shop", "web"]`, `"*"`, `7 wrong_type "all" or a list of slugs`},
 		{"number in a list", token, `"shop"`, `7`, "7 wrong_type text"},
+		{"field of a token in a role", role, `"is_global": false`, `"addresses": ["::1"]`, "6 unknown_field addresses"},
+		{"no addresses", token, `"description"`, `"addresses": [ ], "description"`, "6 empty addresses"},
+		{"one address as text", token, `"description"`, `"addresses": "::1", "description"`, "6 wrong_type a list"},
+		{"no address", token, `"description"`, `"addresses": ["::1", "example.com"], "description"`, "6 bad_address example.com"},
+		{"range from its middle", token, `"description"`, `"addresses": ["203.0.113.7/24"], "description"`, "6 bad_address 203.0.113.7/24>203.0.113.0/24"},
 		{"no permissions", token, `["hosts:read", "files:read", "hosts:read"]`, `[]`, "8 empty permissions"},
 		{"unknown permission", token, `"files:read"`, "\n\"file:read\"", "9 unknown_permission file:read>files:read"},
 		{"unlike any", token, `"files:read"`, `"rockets:launch"`, "8 unknown_permission rockets:launch"},

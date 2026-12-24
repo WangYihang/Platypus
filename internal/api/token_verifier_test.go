@@ -58,7 +58,7 @@ func TestTokenVerifier_Success(t *testing.T) {
 	t.Parallel()
 	v, _, plaintext, s := verifierTestSetup(t)
 
-	p, reason, err := v.Verify(context.Background(), plaintext)
+	p, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil {
 		t.Fatalf("Verify err: %v", err)
 	}
@@ -77,7 +77,7 @@ func TestTokenVerifier_Success(t *testing.T) {
 func TestTokenVerifier_UnrecognizedPrefix(t *testing.T) {
 	t.Parallel()
 	v, _, _, _ := verifierTestSetup(t)
-	p, reason, err := v.Verify(context.Background(), "eyJhbGc.foo.bar") // looks like JWT
+	p, reason, err := v.Verify(context.Background(), "eyJhbGc.foo.bar", "192.0.2.1") // looks like JWT
 	if err != nil {
 		t.Errorf("err = %v, want nil", err)
 	}
@@ -101,7 +101,7 @@ func TestTokenVerifier_Malformed(t *testing.T) {
 		raw := raw
 		t.Run(raw, func(t *testing.T) {
 			t.Parallel()
-			p, reason, err := v.Verify(context.Background(), raw)
+			p, reason, err := v.Verify(context.Background(), raw, "192.0.2.1")
 			if err != nil {
 				t.Errorf("err = %v, want nil", err)
 			}
@@ -124,7 +124,7 @@ func TestTokenVerifier_DBReasons(t *testing.T) {
 		if err := db.AuthTokens().Revoke(context.Background(), s.TokenID, "u1", "test", time.Now().UTC()); err != nil {
 			t.Fatal(err)
 		}
-		_, reason, _ := v.Verify(context.Background(), plaintext)
+		_, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 		if reason != "revoked" {
 			t.Errorf("reason = %q, want revoked", reason)
 		}
@@ -141,7 +141,7 @@ func TestTokenVerifier_DBReasons(t *testing.T) {
 		); err != nil {
 			t.Fatal(err)
 		}
-		_, reason, _ := v.Verify(context.Background(), plaintext)
+		_, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 		if reason != "expired" {
 			t.Errorf("reason = %q, want expired", reason)
 		}
@@ -153,7 +153,7 @@ func TestTokenVerifier_CacheHit(t *testing.T) {
 	v, db, plaintext, s := verifierTestSetup(t)
 
 	// First Verify populates the cache.
-	if _, reason, err := v.Verify(context.Background(), plaintext); err != nil || reason != "success" {
+	if _, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1"); err != nil || reason != "success" {
 		t.Fatalf("first Verify: reason=%q err=%v", reason, err)
 	}
 
@@ -164,7 +164,7 @@ func TestTokenVerifier_CacheHit(t *testing.T) {
 	if err := db.AuthTokens().Revoke(context.Background(), s.TokenID, "u1", "test", time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	p, reason, err := v.Verify(context.Background(), plaintext)
+	p, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil {
 		t.Fatalf("second Verify err: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestTokenVerifier_CacheInvalidateAfterRevoke(t *testing.T) {
 	t.Parallel()
 	v, db, plaintext, s := verifierTestSetup(t)
 
-	if _, reason, _ := v.Verify(context.Background(), plaintext); reason != "success" {
+	if _, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1"); reason != "success" {
 		t.Fatal("priming Verify failed")
 	}
 	// Revoke + explicit Invalidate is the production path the session
@@ -190,7 +190,7 @@ func TestTokenVerifier_CacheInvalidateAfterRevoke(t *testing.T) {
 	}
 	v.Invalidate(s.TokenID)
 
-	_, reason, _ := v.Verify(context.Background(), plaintext)
+	_, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if reason != "revoked" {
 		t.Errorf("post-Invalidate reason = %q, want revoked", reason)
 	}
@@ -201,7 +201,7 @@ func TestTokenVerifier_CacheHitWrongSecret(t *testing.T) {
 	v, _, plaintext, _ := verifierTestSetup(t)
 
 	// Prime the cache with the real token.
-	if _, reason, _ := v.Verify(context.Background(), plaintext); reason != "success" {
+	if _, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1"); reason != "success" {
 		t.Fatal("priming Verify failed")
 	}
 
@@ -219,7 +219,7 @@ func TestTokenVerifier_CacheHitWrongSecret(t *testing.T) {
 	}
 	tampered := plaintext[:dot+1] + "aaaaaaaaaaaaaaaaaaaa" // 20 valid b32 chars but wrong secret
 
-	_, reason, err := v.Verify(context.Background(), tampered)
+	_, reason, err := v.Verify(context.Background(), tampered, "192.0.2.1")
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
@@ -275,7 +275,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	cache := optoken.NewCache(64, 30*time.Second)
 	v := api.NewTokenVerifier(db, cache)
 
-	p, reason, err := v.Verify(context.Background(), plaintext)
+	p, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("first Verify: reason=%q err=%v p=%v", reason, err, p)
 	}
@@ -290,7 +290,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	}
 	v.Invalidate(id)
 
-	p, reason, err = v.Verify(context.Background(), plaintext)
+	p, reason, err = v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("post-demote Verify: reason=%q err=%v p=%v", reason, err, p)
 	}
@@ -375,7 +375,7 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	}
 	v.Invalidate(id)
 
-	p, reason, err := v.Verify(context.Background(), plaintext)
+	p, reason, err := v.Verify(context.Background(), plaintext, "192.0.2.1")
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("Verify after role edit: reason=%q err=%v p=%v", reason, err, p)
 	}
@@ -394,7 +394,7 @@ func TestTokenVerifier_TouchLastUsed(t *testing.T) {
 	t.Parallel()
 	v, db, plaintext, s := verifierTestSetup(t)
 
-	if _, reason, _ := v.Verify(context.Background(), plaintext); reason != "success" {
+	if _, reason, _ := v.Verify(context.Background(), plaintext, "192.0.2.1"); reason != "success" {
 		t.Fatal("priming Verify failed")
 	}
 	// TouchLastUsed runs in a goroutine; allow it to land. We poll
@@ -406,6 +406,9 @@ func TestTokenVerifier_TouchLastUsed(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got.LastUsedAt != nil {
+			if got.LastUsedIP != "192.0.2.1" {
+				t.Errorf("last used from %q", got.LastUsedIP)
+			}
 			return
 		}
 		time.Sleep(20 * time.Millisecond)

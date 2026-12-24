@@ -2,6 +2,7 @@ import { useState } from "react";
 import { RadioGroup } from "radix-ui";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
+import RadioLine from "@/components/RadioLine";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
 import type { Project } from "@/lib/api";
@@ -21,17 +22,6 @@ export default function ProjectsField({ projects, value, onChange }: Props) {
     const t = useT();
     const some = Array.isArray(value) ? value : [];
     const mode = value === undefined ? "" : value === "all" ? "all" : "chosen";
-    const radio = (id: string, label: string) => (
-        <label className="flex min-h-6 cursor-pointer items-center gap-2 text-sm">
-            <RadioGroup.Item
-                value={id}
-                className="size-4 shrink-0 rounded-full border border-border-strong outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=checked]:border-text-primary"
-            >
-                <RadioGroup.Indicator className="flex items-center justify-center after:size-2 after:rounded-full after:bg-text-primary" />
-            </RadioGroup.Item>
-            {label}
-        </label>
-    );
     return (
         <fieldset className="grid gap-2">
             <legend className="mb-2 text-sm font-medium">{t("account:tokens.new.where")}</legend>
@@ -41,8 +31,8 @@ export default function ProjectsField({ projects, value, onChange }: Props) {
                 onValueChange={(v) => onChange(v === "all" ? "all" : some)}
                 className="grid gap-2"
             >
-                {radio("all", t("account:tokens.new.all"))}
-                {radio("chosen", t("account:tokens.new.chosen"))}
+                <RadioLine value="all">{t("account:tokens.new.all")}</RadioLine>
+                <RadioLine value="chosen">{t("account:tokens.new.chosen")}</RadioLine>
             </RadioGroup.Root>
             {mode === "chosen" && <ProjectList projects={projects} chosen={some} onChange={onChange} />}
         </fieldset>

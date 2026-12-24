@@ -64,7 +64,7 @@
             "note": "选了以后还可以改",
             "read": "只读",
             "monitor": "监控",
-            "deploy": "部署文件",
+            "deployFiles": "部署文件",
             "empty": "空白",
             "missing": "不包括你的角色没有的权限：{{missing}}。",
             "agents": "如果是给 Claude Code 等 AI 客户端用，请改用<agents>连接 AI 客户端</agents>。"
@@ -75,6 +75,15 @@
             "unreadable": "链接里有这个服务端不认识的内容，所以什么都没有填。",
             "copy": "复制填好表单的链接",
             "copyNote": "别人打开链接，表单就会填好，但不包括项目。链接里没有密钥。"
+        },
+        "from": {
+            "title": "可以从哪里使用",
+            "any": "任何地址",
+            "some": "只在这些地址",
+            "list": "地址和网段，每行一个",
+            "seen": "服务端看到你的地址是 {{address}}。如果这是代理的地址，那么代理后面的所有人都是这个地址。",
+            "add": "添加",
+            "only": "只能从 {{addresses}} 使用"
         }
     },
     "agents": {

@@ -74,9 +74,10 @@ type AccessCheck struct {
 	Problems []accessdoc.DocProblem
 	Warnings []accessdoc.DocProblem
 	// What changes, or all of it for a new role or token. "all" stands for
-	// every project.
-	Added, Removed                 []string
-	ProjectsAdded, ProjectsRemoved []string
+	// every project, "anywhere" for every address.
+	Added, Removed                   []string
+	ProjectsAdded, ProjectsRemoved   []string
+	AddressesAdded, AddressesRemoved []string
 }
 
 func (s *Service) registerAccessDocuments() {
@@ -134,6 +135,10 @@ func (s *Service) checkToken(ctx context.Context, c *Call, tokenID string, doc *
 	}
 	err := s.applyTokenDocument(ctx, c.Caller, pat, doc, tokenID == "")
 	out.changes(before, doc.Document)
+	if slices.ContainsFunc(doc.Problems, func(p accessdoc.DocProblem) bool { return strings.HasPrefix(p.Path, "/addresses") }) {
+		// Without the wrong ones it would read as "anywhere".
+		out.AddressesAdded, out.AddressesRemoved = nil, nil
+	}
 	if KindOf(err) == apierror.CodeInvalidArgument {
 		return nil // doc has the problems
 	}
@@ -166,6 +171,16 @@ func (s *Service) warnNotThere(ctx context.Context, caller *Caller, projects sto
 func (a *AccessCheck) changes(before, after accessdoc.Document) {
 	a.Added, a.Removed = listChanges(before.Permissions, after.Permissions)
 	a.ProjectsAdded, a.ProjectsRemoved = listChanges(documentWhere(before), documentWhere(after))
+	a.AddressesAdded, a.AddressesRemoved = listChanges(documentFrom(before), documentFrom(after))
+}
+
+// documentFrom is where a token may be used from; nothing for a role, or
+// before there was a token.
+func documentFrom(d accessdoc.Document) []string {
+	if d.Kind == accessdoc.KindToken && len(d.Addresses) == 0 {
+		return []string{"anywhere"}
+	}
+	return d.Addresses
 }
 
 func documentWhere(d accessdoc.Document) []string {

@@ -69,6 +69,13 @@ type accessCheckJSON struct {
 	// ProjectsAdded and ProjectsRemoved are slugs, or "all".
 	ProjectsAdded   []string `json:"projects_added"`
 	ProjectsRemoved []string `json:"projects_removed"`
+	// AddressesAdded and AddressesRemoved are where a token may be used
+	// from, or "anywhere".
+	AddressesAdded   []string `json:"addresses_added"`
+	AddressesRemoved []string `json:"addresses_removed"`
+	// SeenAddress is where this request came from, as the server sees it:
+	// behind a proxy that it does not trust, the address of the proxy.
+	SeenAddress string `json:"seen_address"`
 }
 
 // orEmpty is list, but never null in JSON.
@@ -116,6 +123,7 @@ func (h *AccessDocumentsHandler) Check(c *gin.Context) {
 		Document: res.Document, Problems: orEmpty(res.Problems), Warnings: orEmpty(res.Warnings),
 		Added: orEmpty(res.Added), Removed: orEmpty(res.Removed),
 		ProjectsAdded: orEmpty(res.ProjectsAdded), ProjectsRemoved: orEmpty(res.ProjectsRemoved),
+		AddressesAdded: orEmpty(res.AddressesAdded), AddressesRemoved: orEmpty(res.AddressesRemoved), SeenAddress: c.ClientIP(),
 	})
 }
 

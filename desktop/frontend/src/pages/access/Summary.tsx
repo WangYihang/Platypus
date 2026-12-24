@@ -10,13 +10,17 @@ interface Props {
     levels: AccessLevels;
     held: ReadonlySet<string>;
     projectNames: ReadonlyMap<string, string>;
+    /** Where a token works from, as the server read it; undefined while it has
+     *  not answered. */
+    from: readonly string[] | undefined;
 }
 
 // Summary says in words what a new role or token can do.
-export default function Summary({ doc, levels, held, projectNames }: Props) {
+export default function Summary({ doc, levels, held, projectNames, from }: Props) {
     const t = useT();
     const lines = [...where(t, doc, projectNames), ...what(t, doc, levels, held)];
     if (doc.kind === "token") {
+        if (from?.length) lines.push(from[0] === "anywhere" ? t("access:summary.fromAnywhere") : t("access:summary.from", { addresses: listWords([...from]) }));
         lines.push(t("access:summary.account"));
         lines.push(t("access:summary.ends", { date: dayIn(doc.expires_in_days ?? 90) }));
     }

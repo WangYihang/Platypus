@@ -10,6 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/WangYihang/Platypus/internal/apierror"
+	"github.com/WangYihang/Platypus/internal/authn"
+	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
 // RegisterWebSocketRoutes mounts GET /notify, the events for the browsers, on
@@ -25,25 +27,34 @@ func RegisterWebSocketRoutes(engine *gin.Engine, auth *Auth, hub *NotifyHub) {
 // of projects.
 func wsAuthMiddleware(auth *Auth) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		// Bearer header path (native clients that can set headers).
-		if h := c.GetHeader("Authorization"); h != "" {
-			if parts := strings.SplitN(h, " ", 2); len(parts) == 2 &&
-				strings.EqualFold(parts[0], "bearer") {
-				if p, ok := auth.bearerPrincipal(c.Request.Context(), parts[1]); ok {
-					wsAuthenticated(c, p)
-					return
-				}
-			}
+		p, reason := auth.socketPrincipal(c)
+		switch reason {
+		case "success":
+			wsAuthenticated(c, p)
+		case authn.WrongAddress:
+			refuseToken(c, reason)
+		default:
+			writeCode(c, apierror.CodeUnauthenticated, "websocket auth required (Bearer header or ?ticket=)")
 		}
-		// Ticket path (browsers).
-		if tk := c.Query("ticket"); tk != "" {
-			if p, ok := auth.ConsumeWSTicketPrincipal(tk); ok {
-				wsAuthenticated(c, p)
-				return
-			}
-		}
-		writeCode(c, apierror.CodeUnauthenticated, "websocket auth required (Bearer header or ?ticket=)")
 	}
+}
+
+// socketPrincipal is bearerPrincipal for a WebSocket: native clients send the
+// header, browsers a ticket, which stands for the token it was made with.
+func (a *Auth) socketPrincipal(c *gin.Context) (p *Principal, reason string) {
+	if parts := strings.SplitN(c.GetHeader("Authorization"), " ", 2); len(parts) == 2 && strings.EqualFold(parts[0], "bearer") {
+		if p, reason = a.bearerPrincipal(c, parts[1]); reason == "success" || reason == authn.WrongAddress {
+			return p, reason
+		}
+	}
+	p, ok := a.ConsumeWSTicketPrincipal(c.Query("ticket"))
+	switch {
+	case !ok:
+		return nil, "unknown"
+	case p != nil && !optoken.AllowsFrom(p.Addresses, c.ClientIP()):
+		return nil, authn.WrongAddress
+	}
+	return p, "success"
 }
 
 func wsAuthenticated(c *gin.Context, p *Principal) {

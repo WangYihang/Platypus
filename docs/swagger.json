@@ -36299,15 +36299,31 @@
             "type": "object",
             "required": [
                 "added",
+                "addresses_added",
+                "addresses_removed",
                 "problems",
                 "projects_added",
                 "projects_removed",
                 "removed",
+                "seen_address",
                 "warnings"
             ],
             "properties": {
                 "added": {
                     "description": "Added and Removed are the permissions that change, for a new role or\ntoken all of them.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_added": {
+                    "description": "AddressesAdded and AddressesRemoved are where a token may be used\nfrom, or \"anywhere\".",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "addresses_removed": {
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -36341,6 +36357,10 @@
                     "items": {
                         "type": "string"
                     }
+                },
+                "seen_address": {
+                    "description": "SeenAddress is where this request came from, as the server sees it:\nbehind a proxy that it does not trust, the address of the proxy.",
+                    "type": "string"
                 },
                 "warnings": {
                     "type": "array",
@@ -36427,6 +36447,13 @@
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "all_projects": {
                     "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
                     "type": "boolean"
@@ -36496,6 +36523,13 @@
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "all_projects": {
                     "description": "AllProjects: the token works in every project of its owner; else\nonly in Projects, by their slugs.",
                     "type": "boolean"
@@ -38339,6 +38373,13 @@
                 "token_id"
             ],
             "properties": {
+                "addresses": {
+                    "description": "Addresses is where it may be used from; absent for anywhere.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
                 "all_projects": {
                     "description": "AllProjects: it works in every project of its owner; else only in\nProjects, by their slugs.",
                     "type": "boolean"

@@ -19,6 +19,12 @@ export interface AccessCheckJSON {
      */
     added: string[];
     /**
+     * AddressesAdded and AddressesRemoved are where a token may be used
+     * from, or "anywhere".
+     */
+    addresses_added: string[];
+    addresses_removed: string[];
+    /**
      * Document is what would be saved, with files:* and the like written
      * out; absent while there are problems.
      */
@@ -28,6 +34,11 @@ export interface AccessCheckJSON {
     projects_added: string[];
     projects_removed: string[];
     removed: string[];
+    /**
+     * SeenAddress is where this request came from, as the server sees it:
+     * behind a proxy that it does not trust, the address of the proxy.
+     */
+    seen_address: string;
     warnings: DocProblem[];
 }
 
@@ -78,6 +89,8 @@ export interface Account {
 }
 
 export interface AccountPATDetail {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
     /**
      * AllProjects: the token works in every project of its owner; else
      * only in Projects, by their slugs.
@@ -109,6 +122,8 @@ export interface AccountPATDetail {
 }
 
 export interface AccountPATListItem {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
     /**
      * AllProjects: the token works in every project of its owner; else
      * only in Projects, by their slugs.
@@ -4064,6 +4079,8 @@ export interface IssueAccountPATRequest {
 }
 
 export interface IssueAccountPATResponse {
+    /** Addresses is where it may be used from; absent for anywhere. */
+    addresses?: string[];
     /**
      * AllProjects: it works in every project of its owner; else only in
      * Projects, by their slugs.

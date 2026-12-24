@@ -57,8 +57,8 @@ func insertTokenProjects(ctx context.Context, tx *sql.Tx, tokenID string, p Toke
 }
 
 // UpdatePAT changes a personal access token in one write transaction:
-// change gets it as it is now and edits its name, description, scopes and
-// projects. An error of change ends it and changes nothing. The scopes bind
+// change gets it as it is now and edits its name, description, scopes,
+// projects and addresses. An error of change ends it and changes nothing. The scopes bind
 // everywhere from then on. ErrNotFound for a token that is not there.
 func (r *AuthTokenRepo) UpdatePAT(ctx context.Context, tokenID string, change func(*PAT) error) error {
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -92,26 +92,23 @@ func patForUpdate(ctx context.Context, tx *sql.Tx, tokenID string) (*PAT, error)
 		return nil, err
 	}
 	p := rowToPAT(rec)
+	p.SecretHash = p.mark().Off(p.SecretHash)
 	if p.Projects.All {
 		return p, nil
 	}
-	p.SecretHash = optoken.UnlimitedHash(p.SecretHash)
 	p.Projects.IDs, err = queryTxStrings(ctx, tx, `SELECT project_id FROM token_projects WHERE token_id = ? ORDER BY project_id`, tokenID)
 	return p, err
 }
 
-// writePAT writes what UpdatePAT may change. p.SecretHash is the one of an
-// unlimited token.
+// writePAT writes what UpdatePAT may change. p.SecretHash is without
+// a mark.
 func writePAT(ctx context.Context, tx *sql.Tx, p *PAT) error {
-	hash := p.SecretHash
-	if !p.Projects.All {
-		hash = optoken.LimitedHash(hash)
-	}
 	_, err := tx.ExecContext(ctx, `
 		UPDATE auth_tokens
-		   SET name = ?, description = ?, scopes = ?, scopes_enforced = 1, all_projects = ?, secret_hash = ?
+		   SET name = ?, description = ?, scopes = ?, scopes_enforced = 1, all_projects = ?, addresses = ?, secret_hash = ?
 		 WHERE token_id = ?`,
-		p.Name, nullableString(p.Description), optoken.FormatList(p.Scopes), boolToInt(p.Projects.All), hash, p.TokenID)
+		p.Name, nullableString(p.Description), optoken.FormatList(p.Scopes), boolToInt(p.Projects.All),
+		optoken.FormatList(p.Addresses), p.mark().Put(p.SecretHash), p.TokenID)
 	if err != nil {
 		return err
 	}

@@ -11,16 +11,19 @@ interface Props {
     projectNames: ReadonlyMap<string, string>;
 }
 
-// Changes are the permissions and projects that saving would add and
+// Changes are the permissions, projects and addresses that saving would add and
 // remove, as the server compared them.
 export default function Changes({ answer, changed, describe, projectNames }: Props) {
     const t = useT();
     if (!changed) return <p className="text-sm text-text-secondary">{t("access:unchanged")}</p>;
     if (!answer) return <p className="text-sm text-text-secondary">{t("access:checking")}</p>;
     const project = (slug: string) => projectLabel(t, slug, projectNames);
+    const from = (address: string) => (address === "anywhere" ? t("access:fromAnywhere") : t("access:from", { address }));
     const lines = [
         ...answer.projects_added.map((slug) => ({ added: true, id: slug, name: project(slug), what: "" })),
         ...answer.projects_removed.map((slug) => ({ added: false, id: slug, name: project(slug), what: "" })),
+        ...answer.addresses_added.map((a) => ({ added: true, id: a, name: from(a), what: "" })),
+        ...answer.addresses_removed.map((a) => ({ added: false, id: a, name: from(a), what: "" })),
         ...answer.added.map((p) => ({ added: true, id: p, name: p, what: describe(p) })),
         ...answer.removed.map((p) => ({ added: false, id: p, name: p, what: describe(p) })),
     ];

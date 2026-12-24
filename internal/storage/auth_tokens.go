@@ -26,6 +26,9 @@ type PAT struct {
 	// Projects is where the token works. Creating one without any project
 	// is an error; it has none once the last one was deleted.
 	Projects TokenProjects
+	// Addresses is where it may be used from, as optoken.ParseAddress reads
+	// them; empty for anywhere.
+	Addresses []string
 	// MCPClient is the AI client that last connected with the token over
 	// MCP: nil for an ordinary token, "" for one made for an AI agent that
 	// has not connected yet (auth_tokens.mcp_client).
@@ -78,10 +81,6 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 	if err := validatePAT(p); err != nil {
 		return err
 	}
-	hash := p.SecretHash
-	if !p.Projects.All {
-		hash = optoken.LimitedHash(hash)
-	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -92,10 +91,10 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 			token_id, kind, secret_hash, user_id,
 			name, description,
 			created_at, expires_at,
-			scopes, scopes_enforced, mcp_client, all_projects
-		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			scopes, scopes_enforced, mcp_client, all_projects, addresses
+		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.TokenID,
-		hash,
+		p.mark().Put(p.SecretHash),
 		p.UserID,
 		p.Name,
 		nullableString(p.Description),
@@ -105,6 +104,7 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		boolToInt(p.ScopesEnforced),
 		p.MCPClient,
 		boolToInt(p.Projects.All),
+		optoken.FormatList(p.Addresses),
 	)
 	if err != nil {
 		return err
@@ -114,6 +114,9 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 	}
 	return tx.Commit()
 }
+
+// mark is the mark of its stored hash.
+func (p *PAT) mark() optoken.Mark { return optoken.MarkFor(p.Projects.All, p.Addresses) }
 
 func validatePAT(p *PAT) error {
 	switch {
@@ -340,7 +343,7 @@ func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byt
 	// (revoked, expired) are fine to run after — they don't reveal
 	// per-token timing.
 	verified := rowToVerified(rec)
-	if !optoken.Matches(secret, rec.secretHash, verified.Limited()) {
+	if !optoken.Matches(secret, rec.secretHash, verified.Mark()) {
 		return nil, "invalid_secret", nil
 	}
 	if rec.revokedAt.Valid {
@@ -401,21 +404,22 @@ func (r *AuthTokenRepo) Revoke(ctx context.Context, tokenID, byUser, reason stri
 // effort — callers run this asynchronously off the request hot path.
 // idleExpiresAt is honored only for user_session rows (the CHECK
 // constraint already enforces it must stay NULL for other kinds);
-// pass nil for non-session touches.
+// pass nil for non-session touches. An empty ua keeps the one there is. Two
+// uses may arrive here in the wrong order: the later one stays.
 func (r *AuthTokenRepo) TouchLastUsed(ctx context.Context, tokenID, ip, ua string, idleExpiresAt *time.Time, at time.Time) error {
 	if idleExpiresAt != nil {
 		_, err := r.db.ExecContext(ctx, `
 			UPDATE auth_tokens
-			   SET last_used_at = ?, last_used_ip = ?, user_agent = ?, idle_expires_at = ?
-			 WHERE token_id = ?`,
-			at.UTC(), nullableString(ip), nullableString(ua), idleExpiresAt.UTC(), tokenID)
+			   SET last_used_at = ?, last_used_ip = ?, user_agent = COALESCE(?, user_agent), idle_expires_at = ?
+			 WHERE token_id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
+			at.UTC(), nullableString(ip), nullableString(ua), idleExpiresAt.UTC(), tokenID, at.UTC())
 		return err
 	}
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE auth_tokens
-		   SET last_used_at = ?, last_used_ip = ?, user_agent = ?
-		 WHERE token_id = ?`,
-		at.UTC(), nullableString(ip), nullableString(ua), tokenID)
+		   SET last_used_at = ?, last_used_ip = ?, user_agent = COALESCE(?, user_agent)
+		 WHERE token_id = ? AND (last_used_at IS NULL OR last_used_at <= ?)`,
+		at.UTC(), nullableString(ip), nullableString(ua), tokenID, at.UTC())
 	return err
 }
 
@@ -447,7 +451,7 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at, scopes_enforced, mcp_client, all_projects
+	       idle_expires_at, scopes_enforced, mcp_client, all_projects, addresses
 	  FROM auth_tokens`
 
 // authTokenRow is the unified internal row. Typed views (UserSession
@@ -473,6 +477,7 @@ type authTokenRow struct {
 	scopesEnforced                int64
 	mcpClient                     sql.NullString
 	allProjects                   bool
+	addresses                     string
 }
 
 func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
@@ -484,7 +489,7 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects,
+		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects, &r.addresses,
 	)
 	if err != nil {
 		return nil, err
@@ -502,6 +507,7 @@ func rowToPAT(r *authTokenRow) *PAT {
 		Scopes:         optoken.ParseList(r.scopesStr.String),
 		ScopesEnforced: r.scopesEnforced != 0,
 		Projects:       TokenProjects{All: r.allProjects},
+		Addresses:      optoken.ParseList(r.addresses),
 		CreatedAt:      r.createdAt,
 		ExpiresAt:      r.expiresAt,
 		LastUsedIP:     r.lastUsedIP.String,
@@ -566,6 +572,7 @@ func rowToVerified(r *authTokenRow) *optoken.Verified {
 		ExpiresAt:      r.expiresAt,
 		ScopesEnforced: r.scopesEnforced != 0,
 		AllProjects:    r.allProjects,
+		Addresses:      optoken.ParseList(r.addresses),
 	}
 	if r.idleExpiresAt.Valid {
 		v.IdleExpiresAt = r.idleExpiresAt.Time

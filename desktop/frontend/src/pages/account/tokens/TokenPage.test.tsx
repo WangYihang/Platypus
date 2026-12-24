@@ -27,7 +27,7 @@ vi.mock("@uiw/react-codemirror", () => ({
 
 import TokenPage from "./TokenPage";
 
-const NOTHING = { problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [] };
+const NOTHING = { problems: [], warnings: [], added: [], removed: [], projects_added: [], projects_removed: [], addresses_added: ["anywhere"], addresses_removed: [], seen_address: "198.51.100.7" };
 const held = ["hosts:read", "hosts:annotate", "hosts:exec", "files:read"];
 
 beforeEach(() => {
@@ -125,6 +125,35 @@ describe("a new token", () => {
     });
 });
 
+describe("addresses", () => {
+    it("are typed one per line, with the user's own at hand", async () => {
+        const user = open("/account/tokens/new");
+        await screen.findByLabelText("Name");
+        const sent = () => JSON.parse(api.checkAccess.mock.lastCall?.[0] as string).addresses;
+        expect(row("Where it can be used from").getByRole("radio", { name: "Anywhere" })).toBeChecked();
+        await waitFor(() => expect(api.checkAccess).toHaveBeenCalled());
+        expect(sent()).toBeUndefined();
+        await user.click(screen.getByRole("radio", { name: "Only from these addresses" }));
+        await waitFor(() => expect(sent()).toEqual([]));
+        const list = screen.getByLabelText("Addresses and ranges, one per line");
+        await user.type(list, "203.0.113.0/24{Enter}");
+        expect(list).toHaveValue("203.0.113.0/24\n");
+        await screen.findByText("Works from any address");
+        api.checkAccess.mockResolvedValue({ ...NOTHING, addresses_added: ["198.51.100.7", "203.0.113.0/24"] });
+        await user.click(await screen.findByRole("button", { name: "Add it" }));
+        expect(list).toHaveValue("203.0.113.0/24\n198.51.100.7");
+        expect(screen.queryByRole("button", { name: "Add it" })).toBeNull();
+        // As the server read them.
+        expect(await screen.findByText("Works only from 198.51.100.7 and 203.0.113.0/24")).toBeInTheDocument();
+        await waitFor(() => expect(sent()).toEqual(["203.0.113.0/24", "198.51.100.7"]));
+        // Taking the limit off keeps what was typed at hand.
+        await user.click(screen.getByRole("radio", { name: "Anywhere" }));
+        await waitFor(() => expect(sent()).toBeUndefined());
+        await user.click(screen.getByRole("radio", { name: "Only from these addresses" }));
+        expect(screen.getByLabelText("Addresses and ranges, one per line")).toHaveValue("203.0.113.0/24\n198.51.100.7");
+    });
+});
+
 describe("templates", () => {
     it("choose the permissions, only what the user holds", async () => {
         const user = open("/account/tokens/new");
@@ -162,7 +191,7 @@ describe("a link", () => {
     });
 
     it("fills in nothing if it has something unknown", async () => {
-        open(link({ addresses: ["203.0.113.0/24"] }));
+        open(link({ hosts: { tags: ["web"] } }));
         expect(await screen.findByText(/nothing was filled in/)).toBeInTheDocument();
         expect(screen.getByLabelText("Name")).toHaveValue("");
         expect(row("Hosts").getByRole("radio", { name: "None" })).toBeChecked();
@@ -179,6 +208,7 @@ describe("changing a token", () => {
     it("shows what changes, and what the server warns of", async () => {
         api.checkAccess.mockResolvedValue({
             ...NOTHING,
+            addresses_added: [],
             added: ["hosts:exec"],
             projects_removed: ["web"],
             warnings: [

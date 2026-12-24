@@ -143,14 +143,27 @@ const tokenColumns = (t: T, revoke: (token: AccountPAT) => void): CompleteColumn
         header: t("account:tokens.projects"),
         phone: "below",
         className: "whitespace-normal text-text-secondary",
-        cell: (pat) => (pat.all_projects ? t("account:tokens.everyProject") : pat.projects?.join(", ") || t("account:tokens.noProject")),
+        cell: (pat) => (
+            <>
+                {pat.all_projects ? t("account:tokens.everyProject") : pat.projects?.join(", ") || t("account:tokens.noProject")}
+                {pat.addresses && <div className="text-xs">{t("account:tokens.from.only", { addresses: pat.addresses.join(", ") })}</div>}
+            </>
+        ),
     },
     {
         id: "last_used",
         header: t("account:tokens.lastUsed"),
         phone: "left",
         className: "text-text-secondary",
-        cell: (pat) => (pat.last_used_at ? <RelativeTime value={pat.last_used_at} /> : t("account:tokens.never")),
+        cell: (pat) =>
+            pat.last_used_at ? (
+                <>
+                    <RelativeTime value={pat.last_used_at} />
+                    {pat.last_used_ip && <div className="font-mono text-xs">{pat.last_used_ip}</div>}
+                </>
+            ) : (
+                t("account:tokens.never")
+            ),
     },
     {
         id: "expires",

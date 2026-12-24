@@ -72,7 +72,7 @@ function Problems({ problems, asText, explain }: Pick<Props, "asText" | "explain
 }
 
 // As the form has them, from top to bottom.
-const ORDER = ["name", "slug", "projects", "permissions"];
+const ORDER = ["name", "slug", "projects", "addresses", "permissions"];
 
 const fieldNames = (problems: readonly AccessProblem[]) =>
     [...new Set(problems.map((p) => p.value ?? ""))]

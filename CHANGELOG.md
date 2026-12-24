@@ -20,6 +20,12 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   permissions, and beside it stands what the token can do, or what your change
   adds and removes. *JSON* shows the same as text to copy, paste and edit, with
   each mistake in its line.
+- (tokens) **An access token can be limited to addresses**, such as
+  `203.0.113.0/24`, in the form and as `addresses` in its document. From anywhere
+  else it is refused with 403. Behind a proxy, set `--trusted-proxy` first, or the
+  server sees only the address of the proxy. The list of tokens now shows
+  the address of the last use. During a rolling update, a server of the version
+  before refuses tokens with addresses.
 - (tokens, web) **Templates for a new token, and a link that fills in the form.**
   *Read only*, *Monitoring* and *Deploy files* choose the permissions. A guide can
   link to the form with the permissions ticked; the link never chooses

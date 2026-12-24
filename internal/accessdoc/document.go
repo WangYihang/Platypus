@@ -23,9 +23,10 @@ const (
 
 // Limits of a document.
 const (
-	MaxBytes    = 64 << 10
-	MaxProjects = 200
-	MaxDays     = 365
+	MaxBytes     = 64 << 10
+	MaxProjects  = 200
+	MaxAddresses = 50
+	MaxDays      = 365
 )
 
 // Document is a role or a token.
@@ -41,6 +42,8 @@ type Document struct {
 	// AllProjects and Projects, their slugs, are where a token works.
 	AllProjects bool
 	Projects    []string
+	// Addresses is where a token may be used from; empty for anywhere.
+	Addresses []string
 	// ExpiresInDays is for a new token; 0 when the document has none.
 	ExpiresInDays int
 }
@@ -72,9 +75,10 @@ func (d Document) MarshalJSON() ([]byte, error) {
 	}
 	return join(head, struct {
 		Projects      any      `json:"projects"`
+		Addresses     []string `json:"addresses,omitempty"`
 		Permissions   []string `json:"permissions"`
 		ExpiresInDays int      `json:"expires_in_days,omitempty"`
-	}{projects, perms, d.ExpiresInDays})
+	}{projects, d.Addresses, perms, d.ExpiresInDays})
 }
 
 // join is one object with the fields of a and then those of b.

@@ -92,6 +92,11 @@ send a document in place of the fields above; the page has the same under *JSON*
   when the token is saved, so an upgrade adds nothing to it.
 * A field the server does not know is an error, never ignored.
 * If every project of a token is deleted, it works nowhere.
+* With `"addresses": ["203.0.113.0/24", "2001:db8::7"]` the token works only from there,
+  up to 50 addresses and ranges. Elsewhere the answer is 403 with the address the
+  server saw. Behind a proxy that is not in `--trusted-proxy`, that is the address of
+  the proxy, for everyone. Work that has started goes on: a bulk task, a schedule,
+  an open tunnel.
 
 `POST /api/v1/access/check` says what is wrong with a document and what it would
 change, and saves nothing. `GET /api/v1/access/schema.json` is its JSON Schema, for

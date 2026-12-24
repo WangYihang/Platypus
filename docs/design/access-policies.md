@@ -61,7 +61,7 @@ Later, a role for the hosts with a tag (#612):
 | `permissions` | Required, not empty for a token. `files:*` means every `files:` permission there is now. It is written out when saved, so an upgrade adds nothing. No other pattern, and no `*` alone. |
 | `projects` | Tokens only, required: a list of slugs, or `"all"` for every project of the owner, future ones too. An empty list is an error. |
 | `expires_in_days` | Only when creating; 1 to 365, 90 without it. |
-| `addresses` | Step 3, tokens only: `["203.0.113.0/24", "2001:db8::/32"]`. Without it: from anywhere. |
+| `addresses` | Tokens only: `["203.0.113.0/24", "2001:db8::7"]`. Without it: from anywhere. An empty list is an error, and so is a range written from its middle (`203.0.113.7/24`). |
 | `hosts` | With #612. A host must have **all** of the tags, written as in the filter of the host list: `key` or `key=value`. |
 | `$schema` | Allowed and ignored, for editors. |
 
@@ -98,7 +98,7 @@ Later, a role for the hosts with a tag (#612):
 | Role | `roles`, `role_permissions` | nothing |
 | Permissions of a token | `auth_tokens.scopes` | nothing |
 | `projects` | – | `auth_tokens.all_projects` (default 1), table `token_projects(token_id, project_id)` |
-| `addresses` | – | `auth_tokens.addresses` (default empty), in step 3 |
+| `addresses` | – | `auth_tokens.addresses` (default empty), migration 000117 |
 | `hosts` | `host_tags` exists | with #612 |
 
 The JSON itself is not stored: it is made from the rows, so the two cannot
@@ -117,7 +117,8 @@ and the same SQL must work on PostgreSQL.
   older server also starts on the new tables. So the stored hash of a limited
   token has a mark in front. An old server finds a wrong secret and answers
   401. Setting or taking off the mark needs no secret, so an existing token can
-  get a limit and lose it again.
+  get a limit and lose it again. Addresses have a mark of their own, as there may be
+  servers that know only the limit to projects.
 
 ## 3. Who decides
 
@@ -150,7 +151,8 @@ A token can only end itself.
 they are checked in `TokenVerifier.Verify`, which gets the client address as a
 new argument; the compiler then finds every caller. The WebSocket ticket and
 the code of a tunnel stand for a token and need the same check. The answer is
-403 and names the address the server saw. Work that has started goes on.
+403 and names the address the server saw, but only for the right secret. Work
+that has started goes on. A refused try counts as no use of the token.
 
 ### Nobody gives more than they hold
 

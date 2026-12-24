@@ -95,3 +95,34 @@ test("a link that fills in the form, opened before signing in", async ({ page, c
     await expect(page.getByText("Still missing: the projects.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Issue token" })).toBeDisabled();
 });
+
+test("a token for some addresses works only from there", async ({ page, request }) => {
+    await page.goto("/account/tokens/new");
+    await page.getByLabel("Name", { exact: true }).fill("office");
+    await page.getByRole("radio", { name: "Read only" }).click();
+    await page.getByRole("radio", { name: "Every project" }).click();
+    await page.getByRole("radio", { name: "Only from these addresses" }).click();
+    await expect(page.getByText("Still missing: the addresses.")).toBeVisible();
+    const list = page.getByLabel("Addresses and ranges, one per line");
+    await list.fill("203.0.113.7/24");
+    await expect(page.getByText(/Did you mean 203\.0\.113\.0\/24/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Issue token" })).toBeDisabled();
+    await expect(page.getByText("Works from any address")).toHaveCount(0);
+    await list.fill("203.0.113.0/24");
+    await expect(page.getByText("Works only from 203.0.113.0/24")).toBeVisible();
+    await page.getByRole("button", { name: "Issue token" }).click();
+    const token = (await page.getByText(/^pat_\w+\.\w+$/).textContent())!;
+    await page.getByRole("button", { name: /saved/i }).click();
+
+    const read = () => request.get(`${backendURL}/api/v1/projects`, { headers: { Authorization: `Bearer ${token}` } });
+    const refused = await read();
+    expect(refused.status()).toBe(403);
+    expect(((await refused.json()) as { error: string }).error).toContain("127.0.0.1");
+
+    await page.getByRole("link", { name: "Edit office" }).click();
+    await page.getByRole("button", { name: "Add it" }).click();
+    await expect(page.getByText("From 127.0.0.1")).toBeVisible();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("row", { name: /office/ })).toContainText("only from 127.0.0.1, 203.0.113.0/24");
+    expect((await read()).status()).toBe(200);
+});

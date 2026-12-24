@@ -93,24 +93,42 @@ func Hash(secret []byte) []byte {
 	return sum[:]
 }
 
-// LimitedHash marks the Hash of a token that works only in chosen projects.
-// A server from before such limits compares it with a Hash, finds them
-// different and refuses the token, where it would ignore its limit.
-func LimitedHash(hash []byte) []byte {
-	return append([]byte("L"), hash...)
+// Mark is put in front of the Hash of a token with limits. A server that does
+// not know the limit compares the marked hash with a plain one, finds them
+// different and refuses the token, where it would ignore the limit.
+type Mark string
+
+const (
+	unmarked Mark = ""
+	// inProjects: the token works only in chosen projects.
+	inProjects Mark = "L"
+	// fromAddresses: it works only from some addresses, and perhaps only in
+	// chosen projects. Its own mark, as the one above is older.
+	fromAddresses Mark = "A"
+)
+
+// MarkFor is the mark of a token that works in all projects or not, and
+// from these addresses.
+func MarkFor(allProjects bool, addresses []string) Mark {
+	switch {
+	case len(addresses) > 0:
+		return fromAddresses
+	case !allProjects:
+		return inProjects
+	}
+	return unmarked
 }
 
-// UnlimitedHash is the Hash that LimitedHash marked.
-func UnlimitedHash(marked []byte) []byte { return bytes.TrimPrefix(marked, []byte("L")) }
+// Put marks a Hash, and Off takes the mark off again.
+func (m Mark) Put(hash []byte) []byte { return append([]byte(m), hash...) }
 
-// Matches compares a presented secret with the stored hash of a token;
-// limited says that the token works only in chosen projects.
-func Matches(secret, stored []byte, limited bool) bool {
-	want := Hash(secret)
-	if limited {
-		want = LimitedHash(want)
-	}
-	return Equal(want, stored)
+// Off is the Hash that Put marked.
+func (m Mark) Off(marked []byte) []byte { return bytes.TrimPrefix(marked, []byte(m)) }
+
+// Matches compares a presented secret with the stored hash of a token that
+// has the mark.
+func Matches(secret, stored []byte, mark Mark) bool {
+	return Equal(mark.Put(Hash(secret)), stored)
 }
 
 // Equal compares two byte slices in constant time. Returns true iff the

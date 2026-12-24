@@ -14,6 +14,8 @@ export interface AccessDocument {
     is_project?: boolean;
     /** Slugs. Left out until somebody has chosen. */
     projects?: "all" | string[];
+    /** Where a token may be used from; left out for anywhere. */
+    addresses?: string[];
     permissions: string[];
     expires_in_days?: number;
 }
@@ -44,6 +46,7 @@ const FIELDS: Record<keyof AccessDocument, { of?: AccessDocument["kind"]; fits: 
     is_global: { of: "role", fits: isFlag },
     is_project: { of: "role", fits: isFlag },
     projects: { of: "token", fits: (v) => v === "all" || isTexts(v) },
+    addresses: { of: "token", fits: isTexts },
     permissions: { fits: isTexts },
     expires_in_days: { of: "token", fits: (v) => typeof v === "number" },
 };

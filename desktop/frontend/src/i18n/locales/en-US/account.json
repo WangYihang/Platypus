@@ -64,7 +64,7 @@
             "note": "You can change everything after",
             "read": "Read only",
             "monitor": "Monitoring",
-            "deploy": "Deploy files",
+            "deployFiles": "Deploy files",
             "empty": "Empty",
             "missing": "Without what your roles do not include: {{missing}}.",
             "agents": "For Claude Code and other AI agents, <agents>connect an AI agent</agents> instead."
@@ -75,6 +75,15 @@
             "unreadable": "The link has something in it that this server does not know, so nothing was filled in.",
             "copy": "Copy a link to this form",
             "copyNote": "It fills in the form for others, without the projects. It has no secret."
+        },
+        "from": {
+            "title": "Where it can be used from",
+            "any": "Anywhere",
+            "some": "Only from these addresses",
+            "list": "Addresses and ranges, one per line",
+            "seen": "The server sees you at {{address}}. If that is a proxy, everyone behind it has the same address.",
+            "add": "Add it",
+            "only": "only from {{addresses}}"
         }
     },
     "agents": {

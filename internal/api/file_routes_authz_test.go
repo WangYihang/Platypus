@@ -148,7 +148,7 @@ func TestFileRoutes_ParityWithOperations(t *testing.T) {
 	pid := e.fixture.ProjectID
 	ctx := context.Background()
 	for role, tok := range e.tokens {
-		p, reason, err := NewTokenVerifier(e.fixture.DB, optoken.NewCache(8, time.Minute)).Verify(ctx, tok)
+		p, reason, err := NewTokenVerifier(e.fixture.DB, optoken.NewCache(8, time.Minute)).Verify(ctx, tok, "192.0.2.1")
 		if err != nil || reason != "success" {
 			t.Fatalf("%s: verify %s %v", role, reason, err)
 		}

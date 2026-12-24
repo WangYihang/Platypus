@@ -1,10 +1,13 @@
 package accessdoc
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/WangYihang/Platypus/internal/optoken"
 )
 
 // field is a field of the document. The parser and the schema both come
@@ -80,6 +83,14 @@ var fields = []field{
 		read: (*Parsed).readProjects,
 	},
 	{
+		name: "addresses", kind: KindToken,
+		about: "Where the token may be used from: addresses and ranges, such as 203.0.113.0/24. Without it, from anywhere.",
+		schema: map[string]any{
+			"type": "array", "minItems": 1, "maxItems": MaxAddresses, "items": map[string]any{"type": "string"},
+		},
+		read: (*Parsed).readAddresses,
+	},
+	{
 		name: "permissions", required: true,
 		about:  "What it allows. files:* is every permission for files there is when it is saved.",
 		schema: map[string]any{"type": "array"}, // the items are added with the permissions
@@ -141,4 +152,39 @@ func (p *Parsed) readProjects(path string, m member) {
 		p.Add(path, CodeTooLarge, fmt.Sprintf("%d projects", MaxProjects))
 	}
 	slices.Sort(d.Projects)
+}
+
+func (p *Parsed) readAddresses(path string, m member) {
+	d := &p.Document
+	if !p.readList(path, m, func(at, s string) {
+		if as := p.readAddress(at, s); as != "" && !slices.Contains(d.Addresses, as) {
+			d.Addresses = append(d.Addresses, as)
+		}
+	}) {
+		return
+	}
+	switch {
+	case string(bytes.TrimSpace(m.value[1:len(m.value)-1])) == "":
+		p.Add(path, CodeEmpty, "addresses")
+	case len(d.Addresses) > MaxAddresses:
+		p.Add(path, CodeTooLarge, fmt.Sprintf("%d addresses", MaxAddresses))
+	}
+	slices.Sort(d.Addresses)
+}
+
+// readAddress is s in its usual spelling, or "" with a problem. A range that
+// begins in its middle, such as 203.0.113.7/24, is not made larger quietly.
+func (p *Parsed) readAddress(at, s string) string {
+	r, ok := optoken.ParseAddress(s)
+	switch {
+	case !ok:
+		p.Add(at, CodeBadAddress, s)
+		return ""
+	case !strings.Contains(s, "/"):
+		return r.Addr().String()
+	case r != r.Masked():
+		p.suggest(at, CodeBadAddress, s, r.Masked().String())
+		return ""
+	}
+	return r.String()
 }

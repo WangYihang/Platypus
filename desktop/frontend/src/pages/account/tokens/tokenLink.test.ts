@@ -13,6 +13,7 @@ const doc = {
     name: "部署 #1 & 100%",
     description: 'a "test"?',
     permissions: ["files:read", "hosts:exec"],
+    addresses: ["203.0.113.0/24"],
     expires_in_days: 7,
 };
 const hash = (value: unknown) => `#${encodeURIComponent(typeof value === "string" ? value : JSON.stringify(value))}`;
@@ -41,7 +42,7 @@ it("is refused as a whole if the form does not know all of it", () => {
         hash("{"),
         hash({ ...doc, kind: "role" }),
         hash({ ...doc, version: 2 }),
-        hash({ ...doc, addresses: ["203.0.113.0/24"] }),
+        hash({ ...doc, hosts: { tags: ["web"] } }),
         hash({ ...doc, projects: 1 }),
         hash({ ...doc, permissions: ["hosts:future"] }),
         hash({ ...doc, permissions: ["*"] }),
@@ -55,7 +56,7 @@ it("has templates without a dangerous permission", () => {
     expect(list).toEqual([
         ["read", "activity:read files:read hosts:read"],
         ["monitor", "hosts:read"],
-        ["deploy", "files:delete files:read files:write hosts:read"],
+        ["deployFiles", "files:delete files:read files:write hosts:read"],
         ["empty", ""],
     ]);
 });
