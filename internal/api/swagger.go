@@ -35,7 +35,7 @@ func RegisterSwaggerRoutes(engine *gin.Engine) {
 		}
 		body, err := gzippedDescription()
 		if err != nil {
-			c.AbortWithStatus(http.StatusInternalServerError)
+			writeError(c, err)
 			return
 		}
 		c.Header("Content-Encoding", "gzip")

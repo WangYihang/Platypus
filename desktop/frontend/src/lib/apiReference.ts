@@ -14,12 +14,13 @@ interface Schema {
     additionalProperties?: Schema | boolean;
     "x-nullable"?: boolean;
 }
+type Value = string | number | boolean;
 interface SpecParameter extends Omit<Schema, "required"> {
     name: string;
     in: string;
     required?: boolean;
     schema?: Schema;
-    "x-example"?: unknown;
+    "x-example"?: Value | Value[];
 }
 interface SpecOperation {
     operationId: string;
@@ -66,7 +67,7 @@ export interface Field extends Shape {
 }
 export interface Parameter extends Field {
     in: "path" | "query" | "header";
-    example?: unknown;
+    example?: Value | Value[];
 }
 export interface Body extends Shape {
     required: boolean;
@@ -183,14 +184,14 @@ export function readReference(spec: Spec): Group[] {
 export const VARIABLES: Readonly<Record<string, string>> = { pid: "PROJECT", hid: "HOST", agent_id: "AGENT" };
 
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
-const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : [value]);
+const list = (value: Value | Value[]): Value[] => (Array.isArray(value) ? value : [value]);
 
 /** The request with the values of its examples, for a POSIX shell. */
 export function curl(op: Pick<Operation, "method" | "path" | "caller" | "parameters" | "body" | "produces">): string {
     const given = op.parameters.filter((p) => p.example !== undefined);
     const path = op.path.replace(/\{(\w+)\}/g, (_, name: string) =>
         VARIABLES[name] ? `$${VARIABLES[name]}` : encodeURIComponent(String(given.find((p) => p.in === "path" && p.name === name)?.example ?? "")));
-    const query = given.filter((p) => p.in === "query").flatMap((p) => list(p.example).map((v) => `${encodeURIComponent(p.name)}=${encodeURIComponent(String(v))}`)).join("&");
+    const query = given.filter((p) => p.in === "query").flatMap((p) => list(p.example ?? []).map((v) => `${encodeURIComponent(p.name)}=${encodeURIComponent(String(v))}`)).join("&");
     const lines = [`curl -sS --fail-with-body${op.method === "GET" ? "" : ` -X ${op.method}`} "$SERVER${path}${query && `?${query}`}"`];
     if (op.caller !== "anybody") lines.push(`-H "Authorization: Bearer $TOKEN"`);
     for (const p of given) if (p.in === "header") lines.push(`-H ${quoted(`${p.name}: ${String(p.example)}`)}`);
