@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/activity"
+	"github.com/WangYihang/Platypus/internal/backup"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/utils/config"
 )
@@ -104,6 +105,10 @@ func TestRestoreOnANewServer(t *testing.T) {
 		if !strings.Contains(stored.String(), in) {
 			t.Errorf("the activity log has no %s:\n%s", in, &stored)
 		}
+	}
+	// Two came with a wrong key: anybody could fill the log with them.
+	if strings.Contains(stored.String(), backup.ErrNoIncoming.Error()) {
+		t.Errorf("the activity log has a wrong key:\n%s", &stored)
 	}
 	for _, out := range []string{secret, key, backupPassword} {
 		if strings.Contains(stored.String(), out) {

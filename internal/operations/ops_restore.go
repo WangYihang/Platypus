@@ -86,6 +86,7 @@ func (s *Service) withRestore(ctx context.Context, c *Call, key string, do func(
 	}
 	// The key first: without it the answer is the same on every server.
 	if _, err := s.restores.Status(key); err != nil {
+		c.skipAudit() // anybody may ask, and the start of each upload has a row
 		return nil, restoreError(c, err)
 	}
 	if err := s.notSetUp(ctx, c); err != nil {
@@ -126,6 +127,9 @@ func (s *Service) cancelRestore(_ context.Context, c *Call, req *RestoreRequest)
 		return nil, restoreError(c, backup.ErrNoIncoming)
 	}
 	if err := s.restores.Cancel(req.Key); err != nil {
+		if errors.Is(err, backup.ErrNoIncoming) {
+			c.skipAudit()
+		}
 		return nil, restoreError(c, err)
 	}
 	return &Done{}, nil
