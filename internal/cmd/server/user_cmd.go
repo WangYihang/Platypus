@@ -149,7 +149,7 @@ func setPassword(ctx context.Context, db *storage.DB, name string, password newP
 	if err != nil {
 		return fmt.Errorf("the password is set, but the access tokens go on: %w", err)
 	}
-	fmt.Fprintf(out, "%s has the new password. Ended %d session(s) and %d access token(s).\n", u.Username, sessions, len(tokens))
+	fmt.Fprintf(out, "%s has the new password. Ended %d session(s) and %d access token(s). A running server knows it within 30 seconds.\n", u.Username, sessions, len(tokens))
 	return record(ctx, db, u, "user.update", map[string]any{"password_changed": true, "sessions_revoked": sessions, "tokens_revoked": len(tokens)})
 }
 
@@ -173,7 +173,7 @@ func removeSecondFactor(ctx context.Context, db *storage.DB, name string, out io
 	if err := db.SecondFactors().Change(ctx, u.ID, (*storage.SecondFactorTx).Remove); err != nil {
 		return fmt.Errorf("remove the second factor: %w", err)
 	}
-	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone.\n", u.Username, n, u.Username)
+	fmt.Fprintf(out, "Removed the second factor of %s and ended %d session(s). %s now signs in with the password alone. A running server knows it within 30 seconds.\n", u.Username, n, u.Username)
 	return record(ctx, db, u, "user.second_factor_remove", map[string]any{"sessions_revoked": n})
 }
 
