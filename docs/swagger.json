@@ -23441,7 +23441,7 @@
                         }
                     },
                     "403": {
-                        "description": "confirmation_required, session_required, or missing admin:users",
+                        "description": "missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -23491,7 +23491,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing admin:users",
+                        "description": "confirmation_required, session_required, or missing admin:users",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }

@@ -93,7 +93,7 @@ func toUserBody(u *user.User) userBody {
 // @Tags        users
 // @Produce     json
 // @Success     200 {object} object{users=[]userListing}
-// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
+// @Failure     403 {object} deniedJSON "missing admin:users"
 // @Security    BearerAuth
 // @Router      /api/v1/users [get]
 func (h *UsersHandler) List(c *gin.Context) {
@@ -127,7 +127,7 @@ func (h *UsersHandler) List(c *gin.Context) {
 // @Param       body body createUserRequest true "The user"
 // @Success     201 {object} userBody
 // @Failure     400 {object} errorJSON "invalid body, role or password"
-// @Failure     403 {object} deniedJSON "missing admin:users"
+// @Failure     403 {object} deniedJSON "confirmation_required, session_required, or missing admin:users"
 // @Failure     409 {object} errorJSON "the user name is taken"
 // @Security    BearerAuth
 // @Router      /api/v1/users [post]
