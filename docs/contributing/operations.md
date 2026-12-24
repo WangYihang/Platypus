@@ -62,7 +62,7 @@ account (`auth_info`, `bootstrap`, `login`, `logout`,
 `revoke_enrollment_token`, the install artifacts and enrollment
 presets), the project PKI (`get_project_ca`, `init_project_ca`,
 `list_issued_certs`, `revoke_issued_cert`, `build_crl`), server
-settings (`list_settings`, `set_setting`, `reset_setting`) and what
+settings (`list_settings`, `set_setting`, `reset_setting`, `get_server_backup`) and what
 agents themselves do (`enroll_agent`, `accept_agent_link`,
 `renew_agent_cert`).
 

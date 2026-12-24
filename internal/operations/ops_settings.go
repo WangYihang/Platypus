@@ -34,6 +34,7 @@ type SetSettingRequest struct {
 func (*SetSettingRequest) scope() Scope { return Scope{Server: true} }
 
 func (s *Service) registerSettings() {
+	s.GetServerBackup = define(s, Spec{Name: "get_server_backup", Action: authz.AdminSettings}, s.getServerBackup)
 	s.ListSettings = define(s, Spec{Name: "list_settings", Action: authz.AdminSettings}, s.listSettings)
 	s.SetSetting = define(s, Spec{
 		Name: "set_setting", Action: authz.AdminSettings, SideEffect: Destructive, Audit: settingsAudit("settings.set"),

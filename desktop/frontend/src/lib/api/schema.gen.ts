@@ -5745,6 +5745,13 @@ export interface Sentence {
     values?: Record<string, string>;
 }
 
+export interface ServerBackupJSON {
+    bytes: number;
+    last_at: string | null;
+    overdue: boolean;
+    warn_days: number;
+}
+
 export interface ServerInfoResponse {
     commit: string;
     /** Of one core: above 100 several are busy. */

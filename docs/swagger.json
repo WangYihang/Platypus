@@ -557,6 +557,44 @@
                 }
             }
         },
+        "/api/v1/admin/backup": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "When platypus-server backup last wrote an encrypted backup, and whether\nthat is longer ago than the setting backup.warn_days. Needs admin:settings.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "settings"
+                ],
+                "summary": "Get the last backup of the server",
+                "operationId": "get_server_backup",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.serverBackupJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "missing admin:settings",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "not configured",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/admin/permissions": {
             "get": {
                 "security": [
@@ -39130,6 +39168,30 @@
                 },
                 "version": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_api.serverBackupJSON": {
+            "type": "object",
+            "required": [
+                "bytes",
+                "last_at",
+                "overdue",
+                "warn_days"
+            ],
+            "properties": {
+                "bytes": {
+                    "type": "integer"
+                },
+                "last_at": {
+                    "type": "string",
+                    "x-nullable": true
+                },
+                "overdue": {
+                    "type": "boolean"
+                },
+                "warn_days": {
+                    "type": "integer"
                 }
             }
         },

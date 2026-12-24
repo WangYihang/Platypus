@@ -13163,6 +13163,23 @@ definitions:
     - scope_change
     - version
     type: object
+  internal_api.serverBackupJSON:
+    properties:
+      bytes:
+        type: integer
+      last_at:
+        type: string
+        x-nullable: true
+      overdue:
+        type: boolean
+      warn_days:
+        type: integer
+    required:
+    - bytes
+    - last_at
+    - overdue
+    - warn_days
+    type: object
   internal_api.serverInfoResponse:
     properties:
       commit:
@@ -14658,6 +14675,32 @@ paths:
       summary: Export the activity of the server
       tags:
       - activities
+  /api/v1/admin/backup:
+    get:
+      description: |-
+        When platypus-server backup last wrote an encrypted backup, and whether
+        that is longer ago than the setting backup.warn_days. Needs admin:settings.
+      operationId: get_server_backup
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/internal_api.serverBackupJSON'
+        "403":
+          description: missing admin:settings
+          schema:
+            $ref: '#/definitions/internal_api.deniedJSON'
+        "503":
+          description: not configured
+          schema:
+            $ref: '#/definitions/internal_api.errorJSON'
+      security:
+      - BearerAuth: []
+      summary: Get the last backup of the server
+      tags:
+      - settings
   /api/v1/admin/permissions:
     get:
       description: Every permission a role can have. Needs admin:roles.

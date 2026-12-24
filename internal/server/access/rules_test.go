@@ -92,6 +92,7 @@ admin:roles
 	GET /api/v1/admin/roles/:slug
 	PATCH /api/v1/admin/roles/:slug
 admin:settings
+	GET /api/v1/admin/backup
 	GET /api/v1/admin/settings
 	DELETE /api/v1/admin/settings/:key
 	PUT /api/v1/admin/settings/:key

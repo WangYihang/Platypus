@@ -536,8 +536,11 @@ type Service struct {
 	ExportInspectionResults *Op[InspectionResultsRequest, InspectionExport]
 
 	ListSettings *Op[SettingsRequest, Settings]
-	SetSetting   *Op[SetSettingRequest, Done]
-	ResetSetting *Op[SetSettingRequest, Done]
+
+	// ops_server_backup.go.
+	GetServerBackup *Op[SettingsRequest, ServerBackup]
+	SetSetting      *Op[SetSettingRequest, Done]
+	ResetSetting    *Op[SetSettingRequest, Done]
 
 	EnrollAgent     *Op[EnrollAgentRequest, Enrolled]
 	AcceptAgentLink *Op[AcceptAgentLinkRequest, AgentLink]

@@ -149,6 +149,10 @@ func (r *Registry) BulkTaskRetentionDays() int {
 	return r.intSetting(KeyBulkTaskRetentionDays)
 }
 
+// BackupWarnDays is the age of the last backup from which on the web UI warns.
+// 0 = never.
+func (r *Registry) BackupWarnDays() int { return r.intSetting(KeyBackupWarnDays) }
+
 // AlertRetentionDays is the number of days finished alerts are kept
 // before the retention reaper deletes them. 0 = keep forever.
 func (r *Registry) AlertRetentionDays() int {

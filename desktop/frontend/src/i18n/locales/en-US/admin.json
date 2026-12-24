@@ -119,6 +119,16 @@
         "webCommit": "Web UI commit",
         "ingress": "Ingress"
     },
+    "backup": {
+        "title": "Backup",
+        "failed": "Could not load the last backup",
+        "last": "Last backup",
+        "never": "None yet",
+        "size": "Size",
+        "old_one": "The last backup is more than a day old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
+        "old_other": "The last backup is more than {{count}} days old. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>.",
+        "none": "This server has no backup yet. <guide>How to back up the server</guide>. If you back it up in another way, switch this warning off in the <settings>settings</settings>."
+    },
     "publishers": {
         "trust": {
             "notAKey": "This is not a minisign public key.",
@@ -195,7 +205,8 @@
             "inspections": "inspections",
             "uploads": "uploads",
             "metrics": "metrics",
-            "tunnels": "Port forwarding"
+            "tunnels": "Port forwarding",
+            "backup": "Backup"
         },
         "what": "settings",
         "label": {
@@ -206,6 +217,7 @@
             "distributor.presigned_ttl": "Presigned URL TTL",
             "audit.retention_days": "Retention (days)",
             "bulk_tasks.retention_days": "Finished bulk task retention (days)",
+            "backup.warn_days": "Warn without a backup for (days)",
             "alerts.retention_days": "Finished alert retention (days)",
             "resumable.retention_days": "Finished job retention (days)",
             "sessions.retention_days": "Closed session retention (days)",
@@ -249,6 +261,7 @@
             "distributor.presigned_ttl": "How long S3 presigned download links stay valid, in seconds. Inert on the built-in filesystem store, which streams artifact bytes directly; applies once an object-store backend is configured.",
             "audit.retention_days": "Delete audit entries older than this many days. 0 = keep forever.",
             "bulk_tasks.retention_days": "Delete finished bulk tasks, with the output of their commands, older than this many days. 0 = keep forever.",
+            "backup.warn_days": "Administrators see a warning when platypus-server backup has not run for this many days. 0 = never.",
             "alerts.retention_days": "Delete resolved alerts, and acknowledged ones about something that happened, older than this many days. 0 = keep forever.",
             "resumable.retention_days": "Delete finished (done / failed / cancelled) resumable jobs older than this many days. 0 = keep forever.",
             "sessions.retention_days": "Delete closed (disconnected) sessions older than this many days. 0 = keep forever.",

@@ -15,6 +15,8 @@ import { formatBytes, formatUptimeSeconds } from "@/lib/format";
 import { qk } from "@/lib/queryKeys";
 import { locale, useT } from "@/i18n";
 
+import ServerBackupCard from "./ServerBackupCard";
+
 const POLL_MS = 1_000;
 // One minute of history.
 const SAMPLES = 60;
@@ -55,6 +57,7 @@ export default function AdminServer() {
                     <Card header={t("admin:server.build")}>
                         <Build info={info} />
                     </Card>
+                    <ServerBackupCard />
                 </>
             )}
         </PageShell>
