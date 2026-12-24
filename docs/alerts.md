@@ -162,8 +162,10 @@ key fingerprints.** When messages do not arrive, a red note over the alerts tell
 
 - One message when an alert opens, and one when it has been over for 10 minutes. Nothing when somebody
   acknowledges it.
-- At most one message in 30 seconds, with everything since the last one. It lists up to 50 alerts and
-  says how many there are.
+- At most one message in 30 seconds, with everything since the last one, the most severe first. It has
+  up to 50 lines and says how many alerts there are.
+- The same on three or more hosts is one line: `12 hosts offline: web-01, web-02, web-03 and 9 more`. The same means one
+  rule, severity and subject, such as a disk or a service. JSON messages list each alert, up to 50.
 - If the receiver does not answer, or answers 408, 429 or 5xx, the server tries 8 times in about 12 hours. Any other error ends it at
   once. The alert shows what became of its messages, and an admin can send a failed one again there.
 - A message can arrive twice if the server stops at the wrong moment.
