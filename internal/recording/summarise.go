@@ -74,7 +74,7 @@ func (m *Manager) summariseOne(ctx context.Context, recID string) error {
 		return nil
 	}
 
-	f, _, err := m.Open(ctx, rec)
+	f, err := m.Open(ctx, rec)
 	if err != nil {
 		return fmt.Errorf("open cast: %w", err)
 	}

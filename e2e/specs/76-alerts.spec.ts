@@ -118,7 +118,7 @@ test("the real server previews, adds and deletes a rule", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "Quiet hosts" })).toBeChecked();
     await page.getByRole("button", { name: "Delete Quiet hosts" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Delete rule" }).click();
-    await expect(page.getByRole("switch")).toHaveCount(15);
+    await expect(page.getByRole("switch")).toHaveCount(16);
 });
 
 test("channels: a failed message is seen and sent again; one is added, tested and turned off", async ({ page }) => {
@@ -208,11 +208,11 @@ test("a viewer reads, and is told who may change", async ({ page }) => {
     await expect(page.getByRole("switch", { name: "New SSH key" })).toBeDisabled();
 });
 
-test("the real server has fifteen rules and no alert", async ({ page }) => {
+test("the real server has sixteen rules and no alert", async ({ page }) => {
     await loginAsAdmin(page);
     await page.goto(`${URL}/rules`);
-    await expect(page.getByRole("switch")).toHaveCount(15);
-    await expect(page.getByRole("switch", { checked: true })).toHaveCount(9);
+    await expect(page.getByRole("switch")).toHaveCount(16);
+    await expect(page.getByRole("switch", { checked: true })).toHaveCount(10);
     await page.getByRole("link", { name: /^Alerts/ }).last().click();
     await expect(page.getByTestId("alerts-table")).toContainText(/No open alerts|Acknowledge/);
 });

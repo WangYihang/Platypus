@@ -37,7 +37,7 @@ screens:
       alt: "The SSH audit of a host: two findings above the effective settings of sshd"
     - h: Resource usage
       p: "CPU, memory, load, disks and network, for the last hour up to the last 30 days."
-      alt: "The usage of a host over 24 hours: CPU, memory, load and network traffic"
+      alt: "The usage of a host over 24 hours: CPU, memory, load and what it waited for"
     - h: Bulk task
       p: "One command on many hosts, with the output and the exit code of each."
       alt: "A bulk task: one command on seven hosts, with the outcome and exit code of each"
@@ -57,6 +57,4 @@ comments:
   translation: "Translation: "
 people:
   contributors: Contributors
-  sponsors: Sponsors
-  more: '<a href="/sponsor/">Sponsor page</a>'
-  none: 'Past sponsors, the levels and other ways to help are on the <a href="/sponsor/">sponsor page</a>.'
+  become: Become a sponsor

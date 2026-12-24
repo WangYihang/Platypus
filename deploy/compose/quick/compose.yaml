@@ -5,8 +5,8 @@
 #
 # The server makes the key that encrypts the CA private keys by itself, on a
 # volume of its own. For production, with your own key, a proxy or monitoring,
-# use ../docker-compose.yml (docs/deploy-compose.md). What the two have in
-# common must stay the same: website/scripts/check-install.ts compares them.
+# use the full setup (docs/deploy-compose.md). What the two have in common
+# must stay the same: website/scripts/check-install.ts compares them.
 name: platypus
 
 services:

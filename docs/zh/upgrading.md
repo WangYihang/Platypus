@@ -167,7 +167,7 @@ Helm chart 会等待 30 分钟；如果用 SQLite 并且有几千台主机，请
 
 ## Docker Compose
 
-最简单的是用[脚本](#用一条命令升级)。手动升级的步骤见 [Docker Compose：升级](deploy-compose.md#升级)。先拉取镜像（`docker compose pull`）可以缩短中断时间，
+最简单的是用[脚本](#用一条命令升级)。手动升级的步骤见 [Docker Compose：升级](deploy-compose.md#升级)，其中也包括换成新版本的 Compose 文件。先拉取镜像（`docker compose pull`）可以缩短中断时间，
 然后运行 `docker compose up -d --wait`。健康检查使用 `/readyz`，所以迁移完成、服务端就绪以后，`--wait` 才会返回，
 最多给迁移 30 分钟。如果你复制过旧的 compose 文件，请把其中的 `start_period` 从 `30s` 改成 `30m`；
 否则 `--wait` 大约 75 秒后就会放弃，而服务端仍在继续。

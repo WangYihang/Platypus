@@ -207,6 +207,8 @@
         "variable_other": "variables",
         "version_one": "version",
         "version_other": "versions",
+        "script_one": "script",
+        "script_other": "scripts",
         "vulnerability_one": "vulnerability",
         "vulnerability_other": "vulnerabilities"
     },
@@ -343,6 +345,8 @@
         "variable_other": "{{n}} variables",
         "version_one": "{{n}} version",
         "version_other": "{{n}} versions",
+        "script_one": "{{n}} script",
+        "script_other": "{{n}} scripts",
         "vulnerability_one": "{{n}} vulnerability",
         "vulnerability_other": "{{n}} vulnerabilities"
     },
@@ -478,6 +482,7 @@
         "plugins:manage": "Install, remove, enable and disable plugins on hosts.",
         "rpc:invoke": "Invoke arbitrary agent RPCs (programmatic interface).",
         "recordings:read": "List terminal recordings, read and download them.",
+        "recordings:read-input": "Read what was typed in recorded sessions, also passwords.",
         "recordings:manage": "Rename and delete terminal recordings.",
         "tunnels:open": "Forward ports through hosts to the targets the project allows.",
         "admin:roles": "Create, edit, and delete RBAC roles.",
@@ -647,6 +652,29 @@
         "submit": "Confirm",
         "canceled": "Canceled: you did not confirm that it is you.",
         "wrong": "That is not the password of your account."
+    },
+    "weekday": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday",
+        "week": "Week"
+    },
+    "schedule": {
+        "byHand": "By hand only",
+        "onlyByHand": "Only by hand",
+        "daily": "Every day at {{at}} ({{zone}})",
+        "weekly": "Every {{weekday}} at {{at}} ({{zone}})",
+        "everyDay": "Every day",
+        "everyWeek": "Every week",
+        "runIt": "Run it",
+        "scheduleLost": "Its day and time are not kept: to turn it on again, set them again.",
+        "on": "On",
+        "at": "At",
+        "zone": "Time zone"
     },
     "secondFactor": {
         "name": "Second factor",

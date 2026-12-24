@@ -14,7 +14,10 @@ const key = read("scripts/release-signing.pub").trim();
 const lang = langOf(Astro.url.pathname.slice(BASE.length));
 const urlOf = (name: string) => `${REPOSITORY}/releases/download/${release.tag}/${name}`;
 const link = (name: string) => `<a href="${urlOf(name)}">${name}</a>`;
-const t = words("download", lang, { tag: release.tag, day: dayIn(lang, release.date), repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig") });
+// Releases before v2.1.0 do not have them.
+const setups = { quick: "compose.yaml", full: "platypus-compose.tar.gz", chart: `platypus-${release.tag.slice(1)}.tgz` };
+const hasSetups = Object.values(setups).every((name) => release.files.some((f) => f.name === name));
+const t = words("download", lang, { tag: release.tag, day: dayIn(lang, release.date), repository: REPOSITORY, sums: link("checksums.txt"), sig: link("checksums.txt.sig"), quick: link(setups.quick), full: link(setups.full), chart: link(setups.chart) });
 const copy = ui(lang);
 // The same warning as in the quick start.
 const warning = release.prerelease && words("landing", lang, { release: release.tag.slice(1) }).warning;
@@ -76,6 +79,13 @@ const VERIFY = "openssl pkeyutl -verify -pubin -inkey platypus.pem -rawin -in ch
         </table>
       </section>
     ))}
+
+    {hasSetups && (
+      <section id="compose">
+        <h2>{t.compose.h}</h2>
+        <ul class="other">{Object.values(t.compose.items).map((item) => <li set:html={item} />)}</ul>
+      </section>
+    )}
 
     <section id="check">
       <h2>{t.check.h}</h2>

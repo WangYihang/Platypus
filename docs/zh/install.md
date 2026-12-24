@@ -94,10 +94,13 @@ docker volume rm platypus_data
 在一个空目录里运行：
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml
 echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
 docker compose up -d --wait
 ```
+
+这个文件来自最新的版本，里面写明了版本号。从 v2.1.0 开始，每个版本都有自己的文件，地址是
+`https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`。
 
 **创建管理员。** 打开 `https://platypus.example.com:9443`，粘贴下面命令显示的密钥：
 
@@ -120,6 +123,8 @@ curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/u
 sh upgrade.sh --dry-run
 sh upgrade.sh
 ```
+
+脚本不会改动 `compose.yaml`。如果更新日志说明这个文件有变化，请在升级后重新下载它，再运行 `docker compose up -d --wait`。
 
 **卸载**，所有数据和密钥也会一起删除：
 

@@ -9,6 +9,7 @@ vi.mock("@/lib/api", async (orig) => ({
     ...(await orig<typeof import("@/lib/api")>()),
     startBulkExec: vi.fn(),
     startBulkAgentUpgrade: vi.fn(),
+    checkPackageUpdates: vi.fn(),
     getAgentUpgradeSummary: vi.fn(),
 }));
 vi.mock("@/lib/api/agents/plugins", async (orig) => ({
@@ -27,6 +28,7 @@ import {
     type AgentUpgradeSummary,
     type BulkTask,
     type Host,
+    checkPackageUpdates,
     getAgentUpgradeSummary,
     startBulkAgentUpgrade,
     startBulkExec,
@@ -44,6 +46,7 @@ import { renderWithQueryClient } from "@/testing/renderWithQueryClient";
 import BulkExecDialog from "./BulkExecDialog";
 import BulkInstallPluginDialog from "./BulkInstallPluginDialog";
 import BulkPluginUpgradeDialog from "./BulkPluginUpgradeDialog";
+import BulkUpdatesDialog from "./BulkUpdatesDialog";
 import BulkUpgradeDialog from "./BulkUpgradeDialog";
 
 const mk = (id: string, agent_id: string | undefined, online: boolean) =>
@@ -218,4 +221,15 @@ describe("installing a plugin", () => {
         expect(Array.from(source.build.wasm)).toEqual([0, 97, 115, 109]);
         expect(source.build.publisherPubkey).toBe("untrusted comment: k\nRWQ");
     });
+});
+
+it("checks for updates at once, for security only unless told otherwise", async () => {
+    vi.mocked(checkPackageUpdates).mockResolvedValue(task);
+    const user = userEvent.setup();
+    renderWithQueryClient(<BulkUpdatesDialog {...props()} />);
+    expect(screen.getByRole("radio", { name: /Security updates/ })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: /All updates/ }));
+    await user.click(screen.getByRole("button", { name: "Check 3 hosts" }));
+    await waitFor(() => expect(openTask).toHaveBeenCalledWith(task));
+    expect(checkPackageUpdates).toHaveBeenCalledWith("p1", { agent_ids: ["a1", "a2", "a3"], security_only: false, selector: "tag:env=prod" });
 });

@@ -4,7 +4,9 @@ import { severityLabel } from "@/lib/severity";
 
 interface Kind {
     /** The view of the host that has what an alert is about. */
-    view: string;
+    view?: string;
+    /** Its alerts are about a script and no host. */
+    noHost?: boolean;
     /** When a rule opens an alert, as a sentence. */
     when: (p: AlertRuleParams) => string;
     /** The parameters it has, as in the built-in rule. */
@@ -127,6 +129,12 @@ export const ALERT_KINDS: Readonly<Record<AlertKind, Kind>> = {
     machine_changed: {
         view: "timeline",
         when: () => t("alerts:when.machine_changed"),
+        params: {},
+        severity: "medium",
+    },
+    script_failed: {
+        noHost: true,
+        when: () => t("alerts:when.script_failed"),
         params: {},
         severity: "medium",
     },

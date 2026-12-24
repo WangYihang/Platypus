@@ -30,14 +30,20 @@
         "connect_check": "连通性检查",
         "agent_upgrade": "agent 升级",
         "plugin_install": "插件安装",
-        "plugin_upgrade": "插件升级"
+        "plugin_upgrade": "插件升级",
+        "package_check": "检查更新",
+        "package_install": "安装更新"
     },
     "title": {
         "unreadable": "服务端无法读取的命令",
         "connectCheck": "连接到 {{target}}",
         "agentUpgrade": "把 agent 升级到 {{version}}",
         "pluginInstall": "安装 {{plugin}}",
-        "pluginUpgrade": "升级到 {{plugin}}"
+        "pluginUpgrade": "升级到 {{plugin}}",
+        "checkSecurity": "将要安装的安全更新",
+        "checkAll": "将要安装的更新",
+        "installSecurity": "安装安全更新",
+        "installAll": "安装全部更新"
     },
     "unknown": {
         "command": "不知道命令有没有运行。",
@@ -60,6 +66,7 @@
         "host_archived": "没有开始：主机已归档。",
         "host_rejected": "没有开始：主机已被拒绝。",
         "plugin_not_installed": "这台主机没有安装该插件。",
+        "stopped": "没有开始，因为其他主机失败了。",
         "needs_agent_upgrade": "这台主机的 agent 版本太旧，请先升级。"
     },
     "offline": "agent 没有连接，什么都没有发出。",
@@ -139,7 +146,12 @@
         "granted": "授予的权限",
         "selector": "主机选择条件",
         "concurrency": "并发数",
-        "upTo_other": "最多 {{count}} 台主机"
+        "upTo_other": "最多 {{count}} 台主机",
+        "updates": "更新",
+        "securityOnly": "只要安全更新",
+        "allUpdates": "全部更新",
+        "restart": "重启",
+        "restartIfNeeded": "主机需要时重启"
     },
     "column": {
         "output": "输出",
@@ -161,6 +173,70 @@
         "plugin": "安装插件",
         "title": "还没有任务",
         "description": "在“主机”页选中主机后，可以{{ways}}。每台主机的结果会保留在这里。"
+    },
+    "script": "脚本",
+    "scheduled": "定时运行",
+    "stopped": {
+        "title_other": "{{count}} 台主机没有开始",
+        "why": "有其他主机失败，任务已停止。没有开始的主机没有任何改动。"
+    },
+    "updates": {
+        "found_other": "{{count}} 个更新",
+        "none": "没有更新",
+        "done_other": "更新了 {{count}} 个软件包",
+        "nothing": "已经没有要更新的了",
+        "added_other": "新装 {{count}} 个软件包",
+        "removed_other": "删除了 {{count}} 个软件包",
+        "willRemove_other": "会删除 {{count}} 个软件包",
+        "held": "被保留：{{names}}",
+        "heldLabel": "被保留",
+        "kept_other": "保留了 {{count}} 个改过的配置文件",
+        "keptLabel": "保留的配置文件",
+        "keptHint": "这些文件在主机上被改过，所以保持不变。新版本放在旁边，后缀是 .dpkg-dist 或 .rpmnew。",
+        "listsFailed": "有软件源没有响应，可能少了一些更新",
+        "restart": {
+            "needed": "主机需要重启",
+            "done": "主机已重启",
+            "not_needed": "不需要重启",
+            "not_known": "不知道是否需要重启"
+        },
+        "phase": {
+            "starting": "正在开始",
+            "refreshing": "正在刷新软件包列表",
+            "waiting": "正在等另一个程序装完软件包",
+            "checking": "正在计算会有哪些改动",
+            "installing": "正在安装",
+            "collecting": "正在重新读取软件包",
+            "restarting": "正在重启主机"
+        },
+        "code": {
+            "unsupported": "这里只能更新使用 apt 或 dnf 的 Linux 主机。",
+            "busy": "主机上有另一个程序正在安装软件包，稍后再试。",
+            "not_root": "agent 不是以 root 运行，不能安装软件包。",
+            "no_security_list": "这台主机的软件源没有说明哪些是安全更新，请对它选择全部更新。",
+            "interrupted": "安装到一半就结束了，比如主机重启了。重试时会先修复。",
+            "not_back": "更新已装好，但主机重启后 10 分钟内没有回来。"
+        },
+        "unknown": "主机会自己继续，不需要服务端。重试会找到同一次运行，不会再启动一次。",
+        "packages": "软件包",
+        "package": "软件包",
+        "from": "从",
+        "to": "到",
+        "newPackage": "新装",
+        "removedPackage": "删除",
+        "log": "日志",
+        "logHint": "软件包管理器输出的最后一部分。",
+        "install": {
+            "open": "安装…",
+            "title_other": "在 {{count}} 台主机上安装更新",
+            "submit_other": "在 {{count}} 台主机上安装",
+            "how": "同时最多 5 台主机。有一台失败后，不再开始其他主机。主机上改过的配置文件会保留。",
+            "restart": "主机需要时重启",
+            "restartHint": "不勾选就不会重启任何主机。",
+            "old": "这次检查已超过一天。请重新检查后再安装。",
+            "noneFound": "这次检查没有找到要安装的更新。",
+            "loading": "有更新的主机"
+        }
     },
     "connection": {
         "open": "可以连接到 {{address}}，用时 {{time}}。",

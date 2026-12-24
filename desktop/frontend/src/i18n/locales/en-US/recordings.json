@@ -20,6 +20,7 @@
     },
     "userOnHost": "{{user}} on <host>{{host}}</host>",
     "downloadCast": "Download .cast",
+    "downloadWithInput": "Download with input",
     "summary": "Summary",
     "terminal": "Terminal",
     "column": {

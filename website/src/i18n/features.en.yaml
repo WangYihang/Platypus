@@ -31,7 +31,7 @@ groups:
         h: Security checks
         p: A scan looks for security problems on a host, such as secrets in configuration files, and lists what it finds.
         new: The checks also cover SSH settings and keys, ports that other hosts can reach, and certificates that expire. A timeline shows logins, failed logins and the use of sudo.
-        more: '<a href="/docs/inventory/access/#ssh-audit">SSH audit</a>, <a href="/docs/inventory/access/#login-timeline">logins</a>, <a href="/docs/inventory/network/#network-security">network security</a>'
+        more: '<a href="/docs/inventory/access/#ssh-audit">SSH audit</a>, <a href="/docs/inventory/access/#login-timeline">logins</a>, <a href="/docs/inventory/network/#network-security">network security</a>, <a href="/docs/inventory/changes/#file-integrity">changed files</a>, <a href="/docs/inspections/">inspections</a>'
         alt: "The logins of a host: how many there were and how many failed, the addresses with the most failures, and a timeline"
       - id: forwarding
         h: Port forwarding
@@ -54,13 +54,13 @@ groups:
     small:
       - h: Installation
         p: The server is one program with the web interface and a database in it. It also runs with Docker, Docker Compose or Helm.
-        more: '<a href="/quickstart/">Quick start</a>'
+        more: '<a href="/quickstart/">Quick start</a>, <a href="/try/">just have a look</a>, <a href="/download/">download</a>'
       - h: Systems
         p: There are agents for Linux, macOS and Windows. The tests ran on {distributions} Linux distributions.
         more: '<a href="/platforms/">Which feature works on which system</a>'
       - h: Plugins
         p: Most of what the agent reads and does comes from signed WebAssembly plugins, which run in a sandbox. Each one lists the commands and paths it uses, and has no access to others.
-        more: '<a href="/plugins/">Browse the plugins</a>'
+        more: '<a href="/plugins/">Browse the plugins</a>, <a href="/docs/plugins/users/">install one</a>'
       - h: AI clients
         p: Claude Code and other MCP clients can look at your hosts, with the rights of the user whose token they use. They can run commands only if you allow it.
         more: '<a href="/docs/mcp/">Connect a client</a>'

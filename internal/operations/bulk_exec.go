@@ -43,6 +43,9 @@ type BulkExecRequest struct {
 	Env       map[string]string `json:"env,omitempty"`
 	TimeoutMs uint32            `json:"timeout_ms,omitempty"`
 	BulkTaskOptions
+
+	// script, for the run of a script, takes Command as its text.
+	script scriptRun
 }
 
 // BulkTaskOptions are what every bulk call that is stored as a task
@@ -68,12 +71,14 @@ type BulkExecOutput struct {
 // execTask is the stored request of a bulk command. The values of its
 // environment variables are the task's secrets.
 type execTask struct {
-	Command   string   `json:"command"`
-	Args      []string `json:"args,omitempty"`
-	Shell     bool     `json:"shell,omitempty"`
-	Cwd       string   `json:"cwd,omitempty"`
-	TimeoutMs uint32   `json:"timeout_ms"`
-	EnvNames  []string `json:"env_names,omitempty"`
+	Command string   `json:"command"`
+	Args    []string `json:"args,omitempty"`
+	Shell   bool     `json:"shell,omitempty"`
+	// Interpreter takes Command as the text of a script (interpreters).
+	Interpreter string   `json:"interpreter,omitempty"`
+	Cwd         string   `json:"cwd,omitempty"`
+	TimeoutMs   uint32   `json:"timeout_ms"`
+	EnvNames    []string `json:"env_names,omitempty"`
 }
 
 // execAnswer is the stored result of a host that ran the command.
@@ -88,6 +93,8 @@ type execAnswer struct {
 // on is the program and its arguments for a host.
 func (t *execTask) on(h *storage.Host) (string, []string) {
 	switch {
+	case t.Interpreter != "":
+		return t.Interpreter, interpreters[t.Interpreter](t.Command)
 	case !t.Shell:
 		return t.Command, t.Args
 	case h.OS == "windows":
@@ -107,6 +114,9 @@ func execBulkKind(links *core.AgentLinkService) bulkKind {
 			)
 			if err := json.Unmarshal([]byte(task.Request), &t); err != nil {
 				return nil, errors.New("bad command request")
+			}
+			if t.Interpreter != "" && interpreters[t.Interpreter] == nil {
+				return nil, errors.New("unknown interpreter")
 			}
 			if secrets != "" {
 				if err := json.Unmarshal([]byte(secrets), &env); err != nil {
@@ -190,6 +200,10 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 	// Every origin is bounded: one bulk call may hold up to
 	// MaxBulkAgents replies in memory.
 	timeout, _ := clampExecTimeout(req.TimeoutMs)
+	if req.script.interpreter != "" {
+		timeout = req.TimeoutMs // of a stored run, which was checked
+		c.setMeta("interpreter", req.script.interpreter)
+	}
 	c.setCommand(req.Command, req.Args)
 	if req.Shell {
 		c.setMeta("shell", true)
@@ -227,7 +241,7 @@ func (s *Service) bulkExec(ctx context.Context, c *Call, req *BulkExecRequest) (
 func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequest, timeoutMs uint32) (*storage.BulkTask, error) {
 	request, err := json.Marshal(execTask{
 		Command: req.Command, Args: req.Args, Shell: req.Shell, Cwd: req.Cwd, TimeoutMs: timeoutMs,
-		EnvNames: slices.Sorted(maps.Keys(req.Env)),
+		Interpreter: req.script.interpreter, EnvNames: slices.Sorted(maps.Keys(req.Env)),
 	})
 	if err != nil {
 		return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
@@ -238,11 +252,12 @@ func (s *Service) createBulkExec(ctx context.Context, c *Call, req *BulkExecRequ
 			return nil, &Error{Kind: apierror.CodeInternal, Msg: "store bulk task", Err: err}
 		}
 	}
+	title := req.script.title
+	if title == "" {
+		title = TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256)
+	}
 	return s.createBulkTask(ctx, c, &req.BulkRequest, &storage.BulkTask{
-		Kind:    bulkKindExec,
-		Title:   TruncateForAudit(strings.Join(append([]string{req.Command}, req.Args...), " "), 256),
-		Request: string(request),
-		RetryOf: req.RetryOf,
+		Kind: bulkKindExec, Title: title, Request: string(request), RetryOf: req.RetryOf, ScriptID: req.script.id,
 	}, string(secrets), taskHosts(c.Hosts))
 }
 

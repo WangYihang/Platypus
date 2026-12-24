@@ -7,7 +7,7 @@ import path from "node:path";
 import { REPO, read, readDocs, readRecord } from "./data.ts";
 import { must } from "./util.ts";
 
-export const { versions, sidebar } = readDocs();
+export const { versions, sidebar, related } = readDocs();
 /** The version of the docs that follows the main branch, which has no tag. */
 export const main = must(versions.find((v) => !v.tag), "data/docs.yaml: a version without a tag");
 export const published = new Set(sidebar.flatMap((s) => s.pages));

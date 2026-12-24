@@ -61,4 +61,7 @@ page:
   asked: The server shows you this list again when you install, and the agent enforces what you grant.
   scale: 'A risk says what a hostile plugin could do with a permission (<a href="/plugins/#risk">more</a>). The signature of the publisher covers the code and this list.'
   risk: Risk
+  read: Read more
+  guide: Guide
+  part: Features
   limits: Limits and test runs

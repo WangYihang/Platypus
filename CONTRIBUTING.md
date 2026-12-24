@@ -4,7 +4,6 @@ Thanks for looking. This file covers the parts that aren't obvious from
 reading the tree: which checks gate a change, how the repo is laid out,
 and what a reviewable pull request looks like here.
 
-Setup and build instructions live in the [README](./README.md#build-from-source).
 Builds, tests and checks run through [Task](https://taskfile.dev) and
 `Taskfile.yml`: `scripts/task --list` lists every task. `scripts/task`
 runs the pinned Task version (an installed `task` of that version, or
@@ -25,6 +24,34 @@ to some scopes, e.g. `task test -- go`, `task lint -- ts docs`;
 - **`main`** is what is released, and what the website shows. At a release, `dev`
   goes into `main` ([checklist](docs/release-checklist.md)).
 - **A fix for the released version** goes to `main`; then merge `main` into `dev`.
+
+## Build from source
+
+You need Go 1.27+, Node with pnpm (web UI) and Rust with the
+`wasm32-unknown-unknown` target (plugins); `protoc` only to regenerate
+protobuf code.
+
+```bash
+git clone https://github.com/WangYihang/Platypus
+cd Platypus
+scripts/task build           # → ./build/platypus-{server,agent,cli}, web UI, plugins
+scripts/task build -- go     # Go binaries only (fast iteration)
+scripts/task dev             # run the server + the web UI with hot reload
+```
+
+`task release:snapshot` builds for every platform, `task image` the Docker
+images; the desktop app has [its own guide](desktop/README.md#build).
+
+To run your checkout in containers, with dev-signed agents and the example
+plugins:
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+docker compose -f docker-compose.dev.yml cp platypus-server:/app/data/bootstrap.secret - | tar -xO
+```
+
+Open `https://localhost:9443` and create the first admin with the secret that
+the second command prints.
 
 ## Before you open a pull request
 
@@ -55,7 +82,7 @@ the gate to run before pushing. Or, for whichever part you touched:
 | Python client | `task lint -- python` and `task test -- python` (need Python 3.11, Java 11 and Node 22.18) |
 | TypeScript client | `task lint -- sdk-ts` and `task test -- sdk-ts`; with a server: `task test -- python` |
 | Anything user-visible | `task e2e:run` |
-| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them |
+| A page shown in `docs/screenshots` | `task e2e:screenshots`, look at the images, English and Chinese (`docs/zh/screenshots`), and commit them. `website-hero.webp`, in the README, is of the website: `cd website && node scripts/hero.ts` |
 | Release packaging | `task desktop:package-test` |
 | Protobuf | `task gen -- proto`, and commit the regenerated files |
 | The types of the REST API, and swagger annotations | `task gen -- swagger`, and commit `docs/`, `desktop/frontend/src/lib/api/schema.gen.ts` and the `*.gen.*` files in `sdk/`; then the Python client's checks. See [Types of the REST API](#types-of-the-rest-api) |
@@ -176,7 +203,7 @@ In `internal`, besides `agent`:
   `networksecurity`, `packageaudit`, `sshaudit` in `hostfacts` hold one kind each;
   `hardwareid` tells whether two hosts are one machine, `vulnerabilities` which
   packages have a known vulnerability
-- watch and tell: `changes`, `hostmetrics`, `inspections`, `alerts`, `sentence` (texts by code), `notify`,
+- watch and tell: `changes`, `hostmetrics`, `inspections`, `schedule` (when something runs by itself), `alerts`, `sentence` (texts by code), `notify`,
   `hostreport`, `activity`
 - plugins and shipped files: `pluginbundle` (manifest, signature and
   permissions, for both sides; `internal/agent/plugin` runs it),

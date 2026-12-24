@@ -89,6 +89,7 @@ export const PROJECT_NAV = named([
             { path: "activity/events", label: "layout:nav.events", keywords: "audit" },
             // Whoever may start a task may read what became of it.
             { path: "activity/tasks", label: "layout:nav.tasks", needs: TASKS, keywords: "bulk commands upgrades installs running" },
+            { path: "activity/scripts", label: "layout:nav.scripts", needs: ["hosts:exec"], keywords: "saved schedule cron bash python powershell" },
             { path: "activity/recordings", label: "layout:nav.recordings", keywords: "terminal playback" },
             { path: "activity/transfers", label: "layout:nav.transfers", keywords: "uploads downloads" },
         ],
@@ -176,6 +177,17 @@ export function alertsHref(slug: string, kind?: string): string {
 
 export function taskHref(slug: string, taskID: string): string {
     return projectHref(slug, `activity/tasks/${taskID}`);
+}
+
+const SCRIPTS = "activity/scripts";
+
+export function scriptHref(slug: string, id?: string, page?: "edit"): string {
+    return projectHref(slug, [SCRIPTS, id, page].filter(Boolean).join("/"));
+}
+
+/** The form of a new script, filled in from another one. */
+export function newScriptHref(slug: string, from?: string): string {
+    return scriptHref(slug, `new${from ? `?from=${from}` : ""}`);
 }
 
 const INSPECTIONS = "security/inspections";

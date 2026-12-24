@@ -15,13 +15,19 @@ copy: 复制 {file} 的 sha256
 programs:
   server:
     h: 服务端
-    p: 服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。
+    p: '服务端自带网页界面和数据库，只需要装一份，所有 agent 都连到它。接下来：<a href="/docs/install/#one-file">安装服务端</a>、<a href="/docs/install/#add-the-first-host">添加第一台主机</a>，或者<a href="/docs/upgrading/">升级</a>已有的服务端。'
   agent:
     h: Agent
     p: '每台要管理的主机上都要运行 agent。在服务端的网页里点 <strong>Enroll agent</strong> 会得到一条安装命令，它会自动下载对应的文件。agent 在哪些系统和处理器上测试过，见<a href="/platforms/">兼容性</a>。'
   cli:
     h: 命令行工具
     p: 'platypus-cli 用在你自己的电脑上。它能做<a href="/docs/port-forwarding/">端口转发</a>：把你电脑上的一个端口连到主机所在网络里的服务。它也用来创建、签名、验证和安装插件，用法见<a href="{repository}/blob/main/docs/plugins/AUTHORS.md">插件开发指南</a>（英文）。v2.0.0 之后的版本还能<a href="/docs/command-line/">运行命令、复制文件和打开终端</a>。'
+compose:
+  h: Compose 和 Helm
+  items:
+    quick: '{quick}：只用这一个文件，就能通过 Docker Compose 启动服务端。命令见<a href="/docs/install/#docker-compose">安装</a>。'
+    full: '{full}：<a href="/docs/deploy-compose/">完整的 Compose 配置</a>，可以使用自己的密钥、自动 HTTPS 和监控。'
+    chart: '{chart}：Helm chart，用于不能访问镜像仓库的集群。通常的安装方式见 <a href="/docs/deploy-kubernetes/">Kubernetes 部署</a>。'
 cpus:
   amd64: Intel 或 AMD，64 位
   arm64: ARM，64 位

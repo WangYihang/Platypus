@@ -27,9 +27,20 @@ Windows 上的终端使用 ConPTY，需要 Windows 10 1809 或 Windows Server 20
 
 ## 录像
 
-录像包含终端显示过的内容和输入过的内容，密码也在内。项目里有 `recordings:read` 权限的人都能播放和下载录像，
+录像包含终端显示过的内容和输入过的内容。项目里有 `recordings:read` 权限的人都能播放和下载显示过的内容，
 内置角色 Viewer、Operator 和 Admin 都有这个权限。另见
 [关闭录像和录像的保留时间](object-storage.md#关闭录像和保留时间)。
+
+### 输入的内容
+
+输入的内容里可能有终端没有显示的密码，所以它有单独的权限 `recordings:read-input`。默认只有 Admin 有这个权限，
+你可以把它加到其他角色和令牌里。它对所有录像都有效，包括以前的录像。
+
+有这个权限的人，会在普通下载旁边看到**下载（含输入内容）**。这个文件是完整的：在 asciinema 的格式里，
+带 `"i"` 的行就是输入的内容。页面上的播放器只播放屏幕内容。每次下载含输入内容的录像，都会以 `recording.input_read`
+记入活动日志，被拒绝的也一样。
+
+在 API 里，`GET .../recordings/{id}/cast` 对所有人都只返回屏幕内容，`GET .../recordings/{id}/cast_with_input` 返回完整的文件。
 
 ## 用 rz 和 sz 传文件
 

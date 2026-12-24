@@ -5,13 +5,13 @@ import People from "../components/People.astro";
 import Sponsors from "../components/Sponsors.astro";
 import { readPeople } from "../lib/data.ts";
 import { langOf } from "../lib/i18n.ts";
+import { shownAs } from "../lib/sponsors.ts";
 import { words } from "../lib/words.ts";
 import { BASE, REPOSITORY } from "../../site.config.ts";
 
 const t = words("sponsor", langOf(Astro.url.pathname.slice(BASE.length)), { repository: REPOSITORY });
 const { sponsors } = readPeople();
 const now = sponsors.filter((s) => s.level !== null), past = sponsors.filter((s) => s.level === null);
-const named = past.filter((s) => s.name), unnamed = past.length - named.length;
 ---
 <Base title={t.title} description={t.description} crumb={t.crumb}>
   <div class="wrap page">
@@ -35,8 +35,7 @@ const named = past.filter((s) => s.name), unnamed = past.length - named.length;
     {past.length > 0 && (
       <section>
         <h2>{t.sponsors.past}</h2>
-        {named.length > 0 && <People people={named.map((s) => ({ ...s, link: null }))} logos />}
-        {unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.sponsors.one : t.sponsors.more.replace("[n]", String(unnamed))}</p>}
+        <People people={shownAs(past, t.sponsors)} />
       </section>
     )}
     <section>

@@ -14,8 +14,8 @@ explains what stands behind it.
 
 | Where | What |
 | --- | --- |
-| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release.json` + `release.json.sig`, what a server reads before an upgrade: the digests of the images, the database schema, and the oldest version without a known security problem; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
-| `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only on final releases. |
+| GitHub Release `vX.Y.Z[-rc.N]` | `platypus-server_<os>_<arch>[.exe]` and `platypus-cli_…` for linux, darwin, windows × amd64, arm64; `platypus-agent_<os>_<arch>[.exe]` for every platform the agent supports; `ip2region_v4.xdb`, `ip2region_v6.xdb`; `compose.yaml`, the quick Compose setup, and `platypus-compose.tar.gz`, the [full one](deploy-compose.md), both naming this version; `platypus-X.Y.Z[-rc.N].tgz`, the Helm chart, the same file as in the registry; `sbom.cdx.json`, the packages inside (CycloneDX); `checksums.txt` + `checksums.txt.sig`; `agent-manifest.json` + `agent-manifest.json.sig`; `release.json` + `release.json.sig`, what a server reads before an upgrade: the digests of the images, the database schema, and the oldest version without a known security problem; `release-signing.pub`; `install.sh`; `LICENSE`; `THIRD_PARTY_NOTICES.md` with the licence texts of all libraries, which the images (`/licenses`) and the desktop packages have too. Pre-releases (`-rc.N`) are marked pre-release. |
+| `ghcr.io/wangyihang/platypus-server`, `ghcr.io/wangyihang/platypus-agent` | multi-arch (linux/amd64, linux/arm64) images tagged `vX.Y.Z[-rc.N]`; `latest` moves only when no higher final version is published, as for the *Latest* mark of the GitHub Release. The agents in the server image are, byte for byte, those of the GitHub Release. |
 | `oci://ghcr.io/wangyihang/charts/platypus` | the Helm chart ([deploy-kubernetes](deploy-kubernetes.md)), version `X.Y.Z[-rc.N]`, appVersion (its default image tag) `vX.Y.Z[-rc.N]`, with its dependency charts inside. |
 
 Binaries are static (`CGO_ENABLED=0`). Every binary reports the tag as
@@ -25,7 +25,7 @@ not given one reports `v0.0.0-dev+<commit>`.
 
 ### Build a release again
 
-The binaries depend on the commit and the tag only: `task release` uses
+The binaries, the Compose files and the chart depend on the commit and the tag only: `task release` uses
 the Go of `go.mod`'s `toolchain` line, strips paths, takes the dates from
 the commit, and the `Dockerfile` pins its base images by digest. To
 compare one with what was published, check out the tag and run
@@ -98,7 +98,8 @@ accept manifests signed with the key they were built with.
    notes name it, and that the secret key matches `scripts/release-signing.pub`;
 2. packages the chart with its dependencies from `Chart.lock`
    (`deploy/helm/deps.sh`), with version `X.Y.Z[-rc.N]` and appVersion
-   `vX.Y.Z[-rc.N]`;
+   `vX.Y.Z[-rc.N]`, and writes the Compose files with this version in them
+   (`scripts/release_tool archives`);
 3. runs goreleaser: builds the web UI bundle the server embeds, fetches
    the ip2region data, cross-compiles every binary with the version and
    the release public key linked in, writes the bill of materials
@@ -112,13 +113,14 @@ accept manifests signed with the key they were built with.
    [Homebrew and Scoop](#homebrew-and-scoop);
 5. builds and pushes the server and agent images for linux/amd64 and
    linux/arm64 with `docker buildx`, tagged `VERSION` (plus `latest`
-   for a final release);
+   if no higher final version is published), and compares the agents in the
+   server image with those of step 3;
 6. writes and signs `release.json` with the digests of these images
    (`scripts/release_tool describe`), and adds it to the draft;
 7. pushes the chart;
 8. pushes the tag `sdk/go/VERSION` on the same commit. It is the version of the
    [Go client](../sdk/go/README.md), which has a `go.mod` of its own;
-9. makes the GitHub Release public. That starts `desktop.yaml`, if Actions runs.
+9. makes the GitHub Release public, marked *Latest* by the same rule. That starts `desktop.yaml`, if Actions runs.
 
 When a step fails, fix the cause and run the same command again. Until step 8
 it replaces what the attempt before has left: the draft, the images and the

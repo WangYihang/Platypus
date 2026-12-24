@@ -135,7 +135,7 @@ docker compose run --rm -T --no-deps -e PLATYPUS_BACKUP_PASSWORD platypus-server
 docker compose up -d --wait
 ```
 
-**Docker Compose，[使用仓库里的文件](deploy-compose.md)**：这时 KEK 是你自己的一个文件，容器不能写它。在新机器上，先从备份里取出它：
+**Docker Compose，[使用完整配置](deploy-compose.md)**：这时 KEK 是你自己的一个文件，容器不能写它。在新机器上，先从备份里取出它：
 
 ```bash
 read -rs PLATYPUS_BACKUP_PASSWORD && export PLATYPUS_BACKUP_PASSWORD

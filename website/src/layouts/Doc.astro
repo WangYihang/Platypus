@@ -2,6 +2,8 @@
 import "../styles/md.css";
 import Base from "./Base.astro";
 import { getCollection, render } from "astro:content";
+import { related } from "../lib/guides.ts";
+import { guideLinks } from "../lib/related.ts";
 import { has, sidebar, urlOf, versions } from "../lib/docs.ts";
 import { outdatedSince } from "../lib/guides.ts";
 import { ui } from "../lib/i18n.ts";
@@ -21,6 +23,7 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const order = sidebar.flatMap((s) => s.pages).filter((f) => has(v, f));
 const at = order.indexOf(file);
 const [prev, next] = [order[at - 1], order[at + 1]];
+const more = await guideLinks(related[file] ?? [], lang, v);
 // The pages in this language, when it is not English.
 const own = en ? [] : (await getCollection("docs", (e) => e.data.lang === lang)).map((e) => e.data).sort((a, b) => order.indexOf(a.file) - order.indexOf(b.file));
 const outdated = !en && outdatedSince(file);
@@ -54,6 +57,7 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
       {v.note && <p class="note small">{en ? v.note : t.note}</p>}
       {outdated && t.outdated && <p class="note small">{t.outdated.before.replace("{date}", outdated)}<a href={urlOf(v, file)} hreflang="en">{t.outdated.link}</a>{t.outdated.after}</p>}
       <div class="md" data-ways={page.data.ways.length ? page.data.ways.map((w) => w.slug).join(" ") : undefined} data-ways-label={title}><Content /></div>
+      {more.length > 0 && <section class="related" aria-labelledby="related" data-pagefind-ignore><h2 id="related">{t.related}</h2><ul>{more.map((x) => <li><a href={x.href}>{x.text}</a></li>)}</ul></section>}
       <nav class="turn" aria-label={t.turn}>
         {prev && <a href={urlOf(v, prev)}><span class="soft small">{t.previous}</span>{titles[prev]}</a>}
         {next && <a class="next" href={urlOf(v, next)}><span class="soft small">{t.next}</span>{titles[next]}</a>}
@@ -122,6 +126,9 @@ const inVersion = (x: Version) => urlOf(x, has(x, file) ? file : must(sidebar.fl
   .ways { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 36px; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); width: fit-content; }
   .docs .ways a { padding: 7px 14px; font-size: 15px; text-decoration: none; color: var(--color-text-secondary); border-radius: var(--radius-md); }
   .docs .ways a:hover { color: var(--color-text-primary); }
+  .related { display: grid; gap: 10px; padding: 18px 20px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+  .related h2 { font-size: 16px; letter-spacing: 0; }
+  .related ul { list-style: none; padding: 0; display: grid; gap: 8px; font-size: 15px; }
   .turn { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--color-border); padding-top: 24px; }
   .turn a { display: grid; text-decoration: none; }
   .turn .next { margin-left: auto; text-align: right; }

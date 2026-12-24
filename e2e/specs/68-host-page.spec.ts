@@ -75,7 +75,7 @@ test("Info has the figures, the interfaces and, folded away, the agent's details
     await expect(page.getByText("Protocol version")).toHaveCount(0);
     await page.getByRole("button", { name: /Agent details/ }).click();
     await expect(page.getByText("Protocol version")).toBeVisible();
-    await expect(page.getByText("4be19d2")).toBeVisible();
+    await expect(page.getByText("61c75f2")).toBeVisible();
     await expect(page.getByTestId("control-proof-token")).toHaveText("pp-3f8a-61cd-e072");
 });
 

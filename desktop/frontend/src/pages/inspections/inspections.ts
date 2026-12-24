@@ -7,7 +7,6 @@ import {
     type InspectionCounts,
     type InspectionResultName,
     type InspectionRun,
-    type InspectionSchedule,
 } from "@/lib/api";
 
 interface Check {
@@ -85,15 +84,6 @@ export function totals(run: InspectionRun): InspectionCounts {
         for (const k of Object.keys(sum) as (keyof InspectionCounts)[]) sum[k] += counts?.[k] ?? 0;
     }
     return sum;
-}
-
-export const weekdayLabel = (day: string) => word("inspections:weekday", day);
-
-export function scheduleText(s?: InspectionSchedule): string {
-    if (!s) return t("inspections:schedule.byHand");
-    const when = { at: s.at, zone: s.time_zone };
-    if (s.every === "day") return t("inspections:schedule.daily", when);
-    return t("inspections:schedule.weekly", { ...when, weekday: weekdayLabel(s.weekday ?? "week") });
 }
 
 export const startedBy = (run: InspectionRun): string =>

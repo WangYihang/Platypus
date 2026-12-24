@@ -25,8 +25,9 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 ## 内置角色
 
 下表是新服务端的初始设置（`internal/storage/migrations`）。升级时新增的权限，会给原来就能做同样事情的角色，
-所以已有的角色不会因此少了什么。有两处是有意的例外：Viewer 这一级不再能看环境变量的值和命令历史
-（见[主机资产](host-inventory.md#权限)），Viewer 角色也不再能[读取文件](#读取文件)。
+所以已有的角色不会因此少了什么。有三处是有意的例外：Viewer 这一级不再能看环境变量的值和命令历史
+（见[主机资产](host-inventory.md#权限)），Viewer 角色也不再能[读取文件](#读取文件)，
+录像里[输入的内容](terminal.md#输入的内容)只有 Admin 能看。
 
 | 权限 | 允许做什么 | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
@@ -35,9 +36,9 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `files:read` | 列出、读取、预览和下载主机上的文件，包括通过 MCP 和 [`sz`](terminal.md#用-rz-和-sz-传文件)；查看[是什么占用了磁盘空间](hosts.md#磁盘空间)；查看[容器的日志](inventory/software.md#container-logs)；查看传输列表 | | ✓ | ✓ |
 | `activity:read` | 查看项目的活动日志，[较长的命令只显示一部分](#活动日志里的命令) | ✓ | ✓ | ✓ |
 | `activity:export` | 下载活动日志 | ✓ | ✓ | ✓ |
-| `recordings:read` | 列出、播放和下载终端录像 | ✓ | ✓ | ✓ |
+| `recordings:read` | 列出、播放和下载终端录像，内容是屏幕上显示过的 | ✓ | ✓ | ✓ |
 | `inventory:read` | 查看环境变量（值已脱敏），在所有主机上搜索环境变量；查看 SSH 审计、自启动项和容器（命令已脱敏）；查看凭据文件、网络安全、更新、开发工具、Git 仓库、服务、备份和[已知漏洞](inventory/software.md#已知漏洞)；查看[网络中的机器](inventory/network.md#网络中的机器)；查看硬件（序列号已脱敏）；搜索 SSH 密钥；[对比主机](inventory/changes.md#对比主机) | ✓ | ✓ | ✓ |
-| `hosts:exec` | 打开终端，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
+| `hosts:exec` | 打开终端，运行命令，启动和停止服务和[容器](inventory/software.md#container-actions)，更换主机的控制权证明令牌，**批量运行命令**，检查连接，[安装软件包更新](inventory/software.md#安装更新)；查看、编写、运行、定时和删除[脚本](scripts.md)；查看项目里所有的批量命令及其输出（不管是谁运行的），并取消和重试 | | ✓ | ✓ |
 | `files:write` | 上传、编辑、重命名文件，修改文件权限，包括用 [`rz`](terminal.md#用-rz-和-sz-传文件) 上传 | | ✓ | ✓ |
 | `files:delete` | 删除文件 | | ✓ | ✓ |
 | `rpc:invoke` | 批量读取系统信息，[按 ID 和方法调用插件](#按-id-和方法调用插件)；取消可续传的任务；读取软件包、服务和监听的端口用于对比主机，并查看对比结果；查看主机监听了哪些端口 | | ✓ | ✓ |
@@ -49,6 +50,7 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
 | `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它 | | ✓ | ✓ |
+| `recordings:read-input` | 和 `recordings:read` 一起，下载[包含输入内容](terminal.md#输入的内容)的录像，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它 | | | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期内 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复、替换和移除主机，停止 agent | | | ✓ |
@@ -127,7 +129,7 @@ Web 界面、API、导出的文件和主机时间线都是这样，搜索也找�
 
 - 在 API 里，如果 `meta` 里的命令不完整，`full_command` 是完整的命令。`full_command_hidden` 表示有完整的命令，但你没有权限查看。
 - v2.0.0 之前的事件只有缩短后的命令。
-- [批量命令](hosts.md#批量任务)的页面会向所有有 `hosts:exec` 权限的人显示完整命令。
+- [批量命令](hosts.md#批量任务)和[脚本](scripts.md)的页面会向所有有 `hosts:exec` 权限的人显示完整命令。
 
 ## 让某人只使用一个项目
 

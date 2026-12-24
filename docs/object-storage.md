@@ -59,7 +59,7 @@ The names are the same in the bucket and in the data directory:
 
 | Prefix | What |
 |---|---|
-| `recordings/` | Terminal recordings (asciicast v2). |
+| `recordings/` | Terminal recordings (asciicast v2), with [what was typed](terminal.md#what-was-typed). Give access to the bucket to few. |
 | `releases/` | Agent releases that you host yourself. You put them there. |
 | `release-cache/` | Agent programs that the server downloaded. |
 | `plugin-artifacts/` | Plugins from the marketplace. |
@@ -97,9 +97,10 @@ The server checks once an hour and writes what it deleted, or a failure, to the 
 ### Presigned downloads
 
 With `s3` and `--objects-presign-ttl` above 0 (at most 168h), the browser downloads a
-recording straight from the bucket, so it must be able to reach the bucket.
-**Whoever has the address can download the recording** until that time is over: keep
-it short.
+recording [with input](terminal.md#what-was-typed) straight from the bucket, so it
+must be able to reach the bucket. **Whoever has the address can download the recording
+with all that was typed** until that time is over: keep it short. The normal
+download always comes from the server, which leaves the input out.
 
 ## Moving existing files to a bucket
 

@@ -91,6 +91,7 @@ func mountAPI(t *testing.T) (*gin.Engine, *agentRouteFixture) {
 	RegisterV1ConfigAuditRoutes(r, hosts, rbac)
 	RegisterV1ResumableJobRoutes(r, NewResumableJobsHandler(db, runner), rbac)
 	RegisterV1SecurityFindingsRoutes(r, NewSecurityFindingsHandler(db), rbac)
+	RegisterV1ScriptRoutes(r, links, rbac, nil)
 	RegisterV1InspectionRoutes(r, db, rbac, func(string) {})
 	RegisterV1AlertRoutes(r, db, rbac, func(string) {}, alerts.NewChannels(db, notify.NewWebhookClient(notify.Allowed{}), "https://p.example", nil))
 	RegisterV1ProjectSessionsRoutes(r, NewSessionsV2Handler(links), rbac)

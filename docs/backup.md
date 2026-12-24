@@ -160,7 +160,7 @@ docker compose run --rm -T --no-deps -e PLATYPUS_BACKUP_PASSWORD platypus-server
 docker compose up -d --wait
 ```
 
-**Docker Compose, [from a checkout](deploy-compose.md)**: the KEK is a file of yours there, which the container cannot
+**Docker Compose, [with the full setup](deploy-compose.md)**: the KEK is a file of yours there, which the container cannot
 write. On a new machine, take it out of the backup first:
 
 ```bash

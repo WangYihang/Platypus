@@ -1,16 +1,16 @@
 ---
-// The present sponsors: large logos, medium ones, small pictures. With the
-// words `t`, for the sponsor page, also the names of those who give less. The links are
+// The present sponsors: large logos, medium ones, small pictures. The links are
 // "sponsored", as search engines ask for links that came with money.
 import People from "./People.astro";
 import type { Sponsor } from "../lib/data.ts";
+import { shownAs } from "../lib/sponsors.ts";
 import { initial } from "../lib/util.ts";
 import type { Words } from "../lib/words.ts";
 
-interface Props { sponsors: Sponsor[]; t?: Words<"sponsor">["sponsors"] }
+interface Props { sponsors: Sponsor[]; t: Words<"sponsor">["sponsors"] }
 const { sponsors, t } = Astro.props;
 const on = (level: number) => sponsors.filter((s) => s.level === level && s.name);
-const names = on(0), unnamed = sponsors.filter((s) => s.level !== null && !s.name).length;
+const small = shownAs(sponsors.filter((s) => s.level !== null && (s.level <= 5 || !s.name)), t);
 ---
 <div class="levels">
   {[{ size: "large", list: on(100) }, { size: "medium", list: on(25) }].map(({ size, list }) => list.length > 0 && (
@@ -26,9 +26,7 @@ const names = on(0), unnamed = sponsors.filter((s) => s.level !== null && !s.nam
       })}
     </ul>
   ))}
-  {on(5).length > 0 && <People people={on(5)} rel="sponsored" logos />}
-  {t && names.length > 0 && <p class="soft">{t.also} {names.map((s) => s.name).join(t.comma)}</p>}
-  {t && unnamed > 0 && <p class="small soft">{unnamed === 1 ? t.one : t.more.replace("[n]", String(unnamed))}</p>}
+  {small.length > 0 && <People people={small} rel="sponsored" logos />}
 </div>
 <style>
   .levels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }

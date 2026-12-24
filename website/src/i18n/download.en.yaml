@@ -15,13 +15,19 @@ copy: "Copy the sha256 of {file}"
 programs:
   server:
     h: Server
-    p: The server contains the web interface and a database. It is installed once, and the agents connect to it.
+    p: 'The server contains the web interface and a database. It is installed once, and the agents connect to it. Next: <a href="/docs/install/#one-file">install it</a> and <a href="/docs/install/#add-the-first-host">add the first host</a>, or <a href="/docs/upgrading/">upgrade</a> the one you have.'
   agent:
     h: Agent
     p: 'The agent runs on every host you want to manage. The server gives you an install command under <strong>Enroll agent</strong>, and that command downloads the right file. <a href="/platforms/">Compatibility</a> says on which systems and processors the agent was tested.'
   cli:
     h: Command line tool
     p: 'platypus-cli is for your own computer. It does <a href="/docs/port-forwarding/">port forwarding</a>: it connects a port of your computer to a service in the network of a host. It also creates, signs, checks and installs plugins; see the <a href="{repository}/blob/main/docs/plugins/AUTHORS.md">guide for plugin authors</a>. In versions after v2.0.0 it <a href="/docs/command-line/">runs commands, copies files and opens terminals</a>, too.'
+compose:
+  h: Compose and Helm
+  items:
+    quick: '{quick} starts the server with Docker Compose, from this one file. <a href="/docs/install/#docker-compose">Install</a> has the commands.'
+    full: '{full} is the <a href="/docs/deploy-compose/">full Compose setup</a>, with your own key, automatic HTTPS and monitoring.'
+    chart: '{chart} is the Helm chart, for a cluster without access to the registry. <a href="/docs/deploy-kubernetes/">Kubernetes</a> has the usual way.'
 cpus:
   amd64: Intel or AMD, 64-bit
   arm64: ARM, 64-bit

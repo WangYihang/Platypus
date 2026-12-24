@@ -12,10 +12,11 @@ vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/aut
 
 import type { InspectionCounts, InspectionRunDetail } from "@/lib/api";
 import { authJSON } from "@/lib/auth";
+import { scheduleText } from "@/lib/schedule";
 
 import InspectionRunPage from "./InspectionRunPage";
 import RunSummary from "./RunSummary";
-import { CHECK_IDS, NOT_PASSED, baseline, newCheck, scheduleText } from "./inspections";
+import { CHECK_IDS, NOT_PASSED, baseline, newCheck } from "./inspections";
 
 const NONE: InspectionCounts = { passed: 0, failed: 0, warning: 0, unknown: 0, not_applicable: 0, newly_failed: 0, fixed: 0 };
 

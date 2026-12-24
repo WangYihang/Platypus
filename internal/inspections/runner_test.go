@@ -13,6 +13,7 @@ import (
 
 	"github.com/WangYihang/Platypus/internal/hostfacts/networksecurity"
 	"github.com/WangYihang/Platypus/internal/hostfacts/packageaudit"
+	"github.com/WangYihang/Platypus/internal/schedule"
 	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/storage/pgtest"
 	"github.com/WangYihang/Platypus/internal/storage/storagetest"
@@ -639,7 +640,7 @@ func TestSchedule(t *testing.T) {
 	r.OnChange = func(string) { changed++ }
 	set := func() {
 		t.Helper()
-		next, err := Next(i.Schedule, w.now)
+		next, err := schedule.Next(i.Schedule, w.now)
 		w.must(err)
 		i.NextRunAt = next.UnixMilli()
 		w.must(repo.Update(t.Context(), i, "u-scale", w.now))
@@ -648,7 +649,7 @@ func TestSchedule(t *testing.T) {
 	if len(w.runs(i)) != 0 {
 		t.Fatal("ran without a schedule")
 	}
-	i.Schedule = storage.InspectionSchedule{Every: storage.EveryDay, At: w.now.UTC().Add(time.Hour).Format(timeOfDay), TimeZone: "UTC"}
+	i.Schedule = storage.Schedule{Every: storage.EveryDay, At: w.now.UTC().Add(time.Hour).Format("15:04"), TimeZone: "UTC"}
 	set()
 	w.must(r.Sweep(t.Context()))
 	if len(w.runs(i)) != 0 {
@@ -691,7 +692,7 @@ func TestSchedule(t *testing.T) {
 		t.Errorf("while one ran: %d runs", len(got))
 	}
 
-	i.Schedule = storage.InspectionSchedule{}
+	i.Schedule = storage.Schedule{}
 	i.NextRunAt = 0
 	w.must(repo.Update(t.Context(), i, "u-scale", w.now))
 	w.now = w.now.Add(80 * time.Hour)

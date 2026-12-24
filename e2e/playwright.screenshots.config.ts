@@ -21,8 +21,11 @@ export default defineConfig({
                 deviceScaleFactor: 2,
                 timezoneId: "UTC",
                 locale: "en-US",
-                // The images show a name of the server, not an address of this machine.
-                launchOptions: { args: [`--host-resolver-rules=MAP platypus.example.com:443 ${BACKEND_HOST}:${BACKEND_PORT}`] },
+                // The images show a name of the server, not an address of this
+                // machine, and letters are as far apart as on every other one.
+                launchOptions: {
+                    args: [`--host-resolver-rules=MAP platypus.example.com:443 ${BACKEND_HOST}:${BACKEND_PORT}`, "--font-render-hinting=none"],
+                },
                 trace: "off",
                 video: "off",
             },

@@ -7,6 +7,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ### Added (v2.1.0)
 
+- (release) **The Compose files and the Helm chart are files of the release**:
+  `compose.yaml`, `platypus-compose.tar.gz` and `platypus-<version>.tgz`, each
+  for this version and under the signature of `checksums.txt`. The
+  [guides](docs/install.md#docker-compose) download them from there instead of
+  from `main` (#658).
+- (release) The agents in the server image are, byte for byte, those of the
+  GitHub Release, and a repair of an older version is no longer marked as the
+  latest release or tagged `latest` (#658).
 - (inventory) **Known vulnerabilities of installed packages** (#603):
   *Inventory → Vulnerabilities* and *Vulnerabilities* on a host's page show which
   packages have one according to the distribution, how serious it is and which
@@ -204,6 +212,18 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   open is sent then. Whoever may acknowledge alerts may mute them. The bot for the whole server
   (`--feishu-webhook`) is quiet about muted hosts too. In the API: `alert_mutes`. See
   [mutes](docs/alerts.md#mutes).
+- (ui, server) **Saved scripts** (#615), under *Activity → Scripts*. A script has a text, an
+  interpreter, a time limit and hosts, all or by tag. Run it by hand, also on hosts ticked in the
+  list, or every day or week at a time you choose. A scheduled run has the right of who saved the
+  script last; when they lose it, the schedule stops. Runs are bulk tasks, and the
+  activity log has the full text of each. It takes `hosts:exec`. See [scripts](docs/scripts.md).
+- (ui, server) **Install package updates** (#616) on Linux hosts with apt or dnf: **Install
+  updates…** on *Updates & trust* of a host, or for ticked hosts. A check shows first what would change. The
+  install goes to 5 hosts at a time, starts no further one after a failure, and restarts a host only if you say so and it needs that. A lost
+  connection does not stop it. It takes `hosts:exec`. See
+  [installing updates](docs/inventory/software.md#installing-updates).
+- (alerts) A new rule, *Scheduled script failed* (`script_failed`), is on in every project. It
+  opens one alert for each script. In messages of a webhook its `host` is empty.
 
 ### Changed (v2.1.0)
 
@@ -248,6 +268,16 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   "12 hosts offline: web-01, web-02, web-03 and 9 more". JSON messages list each as before. The bot for the
   whole server sends one message instead of one per host, and at most every 30 seconds; with a
   template of your own it is still one per host.
+- (recordings, roles) **Typed input in recordings has a permission of its own**,
+  `recordings:read-input`. Admins of a project have it, and you can give it to other
+  roles and tokens; roles you made do not get it by themselves. Everybody with
+  `recordings:read` plays and downloads what the terminal showed. *Download with input*
+  gives the complete file and leaves `recording.input_read` in the activity log. In the
+  API, `.../cast` is the screen, always as a whole file without ranges, and
+  `.../cast_with_input` the complete file; `.../download_url` links to the complete
+  file and needs the new permission. This covers all recordings, and none is
+  changed. A terminal says that input is recorded. See
+  [what was typed](docs/terminal.md#what-was-typed). Migration 000126.
 
 ### Fixed (v2.1.0)
 
@@ -268,6 +298,7 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (reports) **Many readers of a large report no longer end a small server**: it
   opened all of them at the same time, which took more than 512 MB. Now it makes
   or opens one report at a time; others wait up to 10 seconds, then get `503`.
+- (ui) On a phone, the page of a bulk task shows the result of each host.
 
 ## v2.0.0 (2026-12-24)
 

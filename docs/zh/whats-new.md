@@ -36,7 +36,7 @@
 
 ### 暂时还没有的
 
-- **暂时没有可以下载的桌面客户端。** 请使用网页界面，或者用源代码[自己构建](../../README.md#build-the-desktop-app)。
+- **暂时没有可以下载的桌面客户端。** 请使用网页界面，或者用源代码[自己构建](../../desktop/README.md#build)。
 - **Python 客户端**从 v2.1.0 开始发布到 PyPI。在那之前，请[用源代码构建](../../sdk/python/README.md)。到那时，它的调用会更少、更短，
   现在写的脚本需要修改。
 
@@ -63,4 +63,6 @@
 - **在浏览器里操作**，有用户、角色和项目。第 1 版的命令行，包括 `Jump`、`Interact` 等命令，已经没有了。
 - **REST API 完全不同。** 为第 1 版写的脚本和它的 Python SDK 都不能用。见[使用 REST API](api.md)。
 
-第 1 版不会再有修复。它的最后一个版本 [v1.5.1](https://github.com/WangYihang/Platypus/releases/tag/v1.5.1) 仍可以在 GitHub 上找到。
+第 1 版不会再有修复。它的最后一个版本 [v1.5.1](https://github.com/WangYihang/Platypus/releases/tag/v1.5.1) 仍可以在 GitHub 上找到。介绍第 1 版的演讲资料也在那里：
+[KCon 2019](https://github.com/WangYihang/Presentations/blob/master/2019-08-24%20Introduction%20to%20Platypus%20(KCon)/Introduction%20to%20Platypus%20on%20KCon%202019.pdf) 和
+[GCSIS 2021](https://github.com/WangYihang/Presentations/blob/master/2021-04-24%20Introduction%20to%20Platypus%20(GCSIS)/Introduction%20to%20Platypus%20on%20GCSIS%202021.pptx)。

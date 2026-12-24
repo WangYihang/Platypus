@@ -258,7 +258,7 @@ func (s *accessServer) permissions(t *testing.T) []string {
 	return all
 }
 
-var permissionRow = regexp.MustCompile("^\\| `([a-z]+:[a-z_]+)` \\|.*\\| (✓?) *\\| (✓?) *\\| (✓?) *\\|$")
+var permissionRow = regexp.MustCompile("^\\| `([a-z]+:[a-z-]+)` \\|.*\\| (✓?) *\\| (✓?) *\\| (✓?) *\\|$")
 
 // documentedRoles reads who holds what from the table in
 // docs/permissions.md.

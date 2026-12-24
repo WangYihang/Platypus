@@ -11,14 +11,15 @@
 #   1. checks: clean tree, HEAD tagged VERSION here and on GitHub, VERSION not
 #      published yet and named where it has to be (scripts/set-release.sh),
 #      release key present and matching the committed scripts/release-signing.pub
-#   2. packages the Helm chart
-#   3. goreleaser: static binaries, the SBOM, the licence texts, checksums.txt and agent-manifest.json
+#   2. packages the Helm chart, and writes compose.yaml and platypus-compose.tar.gz
+#   3. goreleaser: static binaries, the files of step 2, the SBOM, the licence texts, checksums.txt and agent-manifest.json
 #      signed with the release key, GitHub Release as a draft that only the
 #      maintainers see (pre-release for -rc.N), with docs/whats-new.md as its text
 #   4. verifies the signed assets in dist/, and writes the Homebrew and Scoop files
 #      of platypus-cli to build/release/packages/
 #   5. multi-arch images ghcr.io/wangyihang/platypus-{server,agent}:VERSION
-#      (and :latest unless VERSION is a pre-release), docker buildx --push
+#      (and :latest if no higher final version is published), docker buildx --push;
+#      the agents in the server image have to be those of step 3
 #   6. adds release.json to the draft: the digests of the images, the schema and
 #      the oldest secure version (scripts/secure-from), signed
 #   7. pushes the chart to oci://ghcr.io/wangyihang/charts
@@ -68,9 +69,6 @@ fi
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?(\+[0-9A-Za-z.]+)?$ ]] \
   || die "VERSION $VERSION is not vMAJOR.MINOR.PATCH[-pre], e.g. v2.0.0-rc.1"
 
-prerelease=0
-case "${VERSION%%+*}" in *-*) prerelease=1 ;; esac
-
 need() { command -v "$1" >/dev/null || die "$1 not found: $2"; }
 need goreleaser 'go install github.com/goreleaser/goreleaser/v2@latest'
 need go 'https://go.dev/dl/'
@@ -99,6 +97,9 @@ preflight_publish() {
   if gh api "repos/$REPO/releases/tags/$VERSION" >/dev/null 2>&1; then
     die "$VERSION is published already; what people have downloaded is not replaced"
   fi
+  # A repair of an older version is not the latest release, nor its images.
+  LATEST="$(gh api "repos/$REPO/releases?per_page=100" --jq '.[].tag_name' | go run ./scripts/release_tool latest -version "$VERSION")" \
+    || die "cannot compare $VERSION with the published versions"
   need docker 'https://docs.docker.com/get-docker/'
   docker buildx version >/dev/null 2>&1 || die "docker buildx is required for the multi-arch images"
 }
@@ -130,6 +131,9 @@ preflight_snapshot() {
   fi
 }
 
+# The commit's, in UTC and in the form of goreleaser's CommitDate.
+DATE="$(TZ=UTC git show -s --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd HEAD)"
+LATEST=false
 PLACEHOLDERS=()
 unset GEO_PLACEHOLDERS
 cleanup() { [ ${#PLACEHOLDERS[@]} -eq 0 ] || rm -f "${PLACEHOLDERS[@]}"; }
@@ -173,6 +177,12 @@ VERSION_TAG="${VERSION//+/-}"
 CHART="build/release/platypus-${VERSION#v}.tgz"
 helm package "$CHART_DIR" --version "${VERSION#v}" --app-version "$VERSION_TAG" -d "$(dirname "$CHART")"
 
+step "Compose files"
+# Packs the chart again too, and what is a release asset is what is pushed.
+go run ./scripts/release_tool archives -version "$VERSION_TAG" -date "$DATE" \
+  -chart "$CHART" -out build/release
+export CHART
+
 # The text of the GitHub Release: the page without its title, with links
 # that work outside docs/, and each paragraph on one line: GitHub shows every
 # line break of a release's text.
@@ -191,12 +201,11 @@ go run ./scripts/release_tool verify -pub "$PUB_FILE" -dir dist
 go run ./scripts/release_tool packages -checksums dist/checksums.txt -version "$VERSION" -out build/release/packages
 
 build_images() {
-  local commit date tags target
+  local commit tags target
   commit="$(git rev-parse HEAD)"
-  date="$(git show -s --format=%cI HEAD)"
   for target in server agent; do
-    tags=(-t "$IMAGE_REPO/platypus-$target:$VERSION")
-    if [ "$snapshot" = 0 ] && [ "$prerelease" = 0 ]; then
+    tags=(-t "$IMAGE_REPO/platypus-$target:$VERSION_TAG")
+    if [ "$LATEST" = true ]; then
       tags+=(-t "$IMAGE_REPO/platypus-$target:latest")
     fi
     local args=(
@@ -204,7 +213,7 @@ build_images() {
       --metadata-file "build/release/image-$target.json"
       --build-arg "VERSION=$VERSION"
       --build-arg "COMMIT=$commit"
-      --build-arg "DATE=$date"
+      --build-arg "DATE=$DATE"
       --build-arg "RELEASE_PUBKEY_B64=$RELEASE_PUBKEY_B64"
       --build-arg "RELEASE_SIGNED=1"
       --secret "id=release_signing_key,src=$RELEASE_SIGNING_KEY"
@@ -221,13 +230,28 @@ build_images() {
   done
 }
 
+# The agents in the server image have to be, byte for byte, those of the release.
+check_image_agents() {
+  local image="$IMAGE_REPO/platypus-server:$VERSION_TAG" dir=build/release/image-agents
+  local platform id platforms=("")
+  if [ "$snapshot" = 0 ]; then IFS=, read -ra platforms <<<"$PLATFORMS"; fi
+  for platform in "${platforms[@]}"; do
+    rm -rf "$dir"
+    id="$(docker create ${platform:+--pull always --platform "$platform"} "$image")"
+    docker cp "$id:/usr/local/share/platypus/releases/artifacts/$VERSION" "$dir"
+    docker rm "$id" >/dev/null
+    go run ./scripts/release_tool image-agents -checksums dist/checksums.txt -dir "$dir"
+  done
+}
+
 IMAGES=
 if [ "${SKIP_IMAGES:-0}" = 1 ]; then
   step "images skipped (SKIP_IMAGES=1)"
 else
   need docker 'https://docs.docker.com/get-docker/'
   step "images $IMAGE_REPO/platypus-{server,agent}:$VERSION_TAG$([ "$snapshot" = 1 ] && echo ' (local platform, not pushed)')"
-  VERSION="$VERSION_TAG" build_images
+  build_images
+  check_image_agents
   IMAGES=server=build/release/image-server.json,agent=build/release/image-agent.json
 fi
 
@@ -245,8 +269,8 @@ else
   # Nothing to do when it is there; an error when it is on another commit.
   git push origin "refs/tags/$VERSION^{commit}:refs/tags/sdk/go/$VERSION"
   step "publish the GitHub Release"
-  gh release edit "$VERSION" --repo "$REPO" --draft=false
+  gh release edit "$VERSION" --repo "$REPO" --draft=false --latest="$LATEST"
   step "released $VERSION"
-  [ "$prerelease" = 1 ] || echo "Homebrew and Scoop: commit the files of build/release/packages (docs/releasing.md)."
+  [ "$LATEST" = false ] || echo "Homebrew and Scoop: commit the files of build/release/packages (docs/releasing.md)."
   echo "First release? Make the GHCR packages public once (docs/releasing.md)."
 fi

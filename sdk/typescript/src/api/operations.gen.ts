@@ -210,7 +210,7 @@ export class Operations {
     /**
      * Get a bulk task
      * With its counts per host state and code, and what was asked for: for a
-     * command, the command, args, cwd, timeout_ms and the names of its
+     * command, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its
      * environment variables (never their values); for an agent upgrade, the
      * target; for a plugin, its version, digest, grant and approval.
      */
@@ -245,8 +245,8 @@ export class Operations {
     /**
      * List bulk tasks
      * Newest first. Lists only the kinds of task the caller may run
-     * (exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and
-     * plugin_upgrade plugins:manage); others are left out.
+     * (exec, package_check and package_install need hosts:exec, agent_upgrade
+     * hosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.
      */
     bulkTaskList(pid: string, query?: BulkTaskListQuery): Promise<t.BulkTasksResponse> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/bulk_tasks`, { query });
@@ -2282,10 +2282,22 @@ export class Operations {
 
     /**
      * Download a recording
-     * An asciinema v2 file. Takes a Range header. Needs recordings:read.
+     * An asciinema v2 file with what the terminal showed. What was typed is not in it:
+     * see cast_with_input. Always the whole file, a Range header changes nothing.
+     * Needs recordings:read.
      */
     openRecordingCast(pid: string, id: string): Promise<Answer> {
         return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/cast`);
+    }
+
+    /**
+     * Download a recording with what was typed
+     * The complete asciinema v2 file, with input events ("i"). They can hold passwords
+     * that the terminal did not show. Takes a Range header. Each call is in the activity
+     * log. Needs recordings:read and recordings:read-input.
+     */
+    openRecordingCastWithInput(pid: string, id: string): Promise<Answer> {
+        return this.#http.send("GET", `/api/v1/projects/${encodeURIComponent(pid)}/recordings/${encodeURIComponent(id)}/cast_with_input`);
     }
 
     /**
@@ -2295,6 +2307,26 @@ export class Operations {
      */
     openTunnel(pid: string, body: t.OpenTunnelRequest): Promise<t.OpenTunnelResponse> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/tunnels`, { body });
+    }
+
+    /**
+     * Check for package updates
+     * Refreshes the package lists of each host and says what an update would change;
+     * it installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The
+     * answer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.
+     */
+    packageUpdatesCheck(pid: string, body: t.PackageCheck): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/package_updates/check`, { body });
+    }
+
+    /**
+     * Install package updates
+     * On the hosts where the check found updates: 5 at a time, and none is begun after
+     * one failed. Each host works out again what to install, by the rule of the check, and
+     * its result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.
+     */
+    packageUpdatesInstall(pid: string, body: t.PackageInstall): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/package_updates/install`, { body });
     }
 
     /**
@@ -2690,6 +2722,69 @@ export class Operations {
      */
     runInspection(pid: string, id: string): Promise<t.InspectionRunView> {
         return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/inspections/${encodeURIComponent(id)}/run`);
+    }
+
+    /**
+     * Create a script
+     * With a schedule it also runs by itself, with the right of who saved it last.
+     * Needs hosts:exec.
+     */
+    scriptCreate(pid: string, body: t.ScriptFields): Promise<t.ScriptView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/scripts`, { body });
+    }
+
+    /**
+     * Delete a script
+     * Its runs stay, and those under way go on. Needs hosts:exec.
+     */
+    scriptDelete(pid: string, id: string): Promise<t.DeletedScript> {
+        return this.#http.json("DELETE", `/api/v1/projects/${encodeURIComponent(pid)}/scripts/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * Get a script
+     * With its text and its latest run. Needs hosts:exec.
+     */
+    scriptGet(pid: string, id: string): Promise<t.ScriptView> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/scripts/${encodeURIComponent(id)}`);
+    }
+
+    /**
+     * Count the hosts of a script
+     * Those in scope now that have the interpreter's system, and the others, which a
+     * run leaves out. Needs hosts:exec.
+     * @param interpreter sh, bash, python3 or powershell
+     */
+    scriptHosts(pid: string, interpreter: string, query?: ScriptHostsQuery): Promise<t.ScriptHosts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/script_hosts`, { query: { interpreter: interpreter, ...query } });
+    }
+
+    /**
+     * List scripts
+     * The oldest first, each with its latest run, without their text. Needs hosts:exec.
+     */
+    scriptList(pid: string, query?: ScriptListQuery): Promise<t.ScriptsPage> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/scripts`, { query });
+    }
+
+    /**
+     * Run a script
+     * On its own hosts, or on those named. Hosts of another system than the
+     * interpreter's are left out. The answer is the bulk task that runs it, as the caller.
+     * Needs hosts:exec.
+     */
+    scriptRun(pid: string, id: string, body?: t.ScriptRun): Promise<t.BulkTaskView> {
+        return this.#http.json("POST", `/api/v1/projects/${encodeURIComponent(pid)}/scripts/${encodeURIComponent(id)}/run`, { body });
+    }
+
+    /**
+     * Change a script
+     * Absent fields stay; scope and schedule are replaced as a whole. From then on the
+     * schedule runs with the right of the caller, whatever was changed, and starts again
+     * if it had turned itself off. Runs under way keep the text they have. Needs hosts:exec.
+     */
+    scriptUpdate(pid: string, id: string, body: t.ScriptChange): Promise<t.ScriptView> {
+        return this.#http.json("PATCH", `/api/v1/projects/${encodeURIComponent(pid)}/scripts/${encodeURIComponent(id)}`, { body });
     }
 
     /**
@@ -3114,10 +3209,12 @@ export interface BulkTaskHostsQuery {
 
 /** What bulkTaskList can be asked for. */
 export interface BulkTaskListQuery {
-    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade */
+    /** only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install */
     kind?: string;
     /** unfinished tasks only */
     active?: boolean;
+    /** only the runs of this script */
+    script_id?: string;
     /** page size (default 50, max 200) */
     limit?: number;
     /** next_cursor of the previous page */
@@ -3562,7 +3659,7 @@ export interface ListAlertsQuery {
     state?: string;
     /** only these severities, separated by commas: critical, high, medium, low, info */
     severity?: string;
-    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed */
+    /** only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed */
     kind?: string;
     /** only alerts about this host */
     host_id?: string;
@@ -4388,6 +4485,22 @@ export interface RevokeIssuedCertQuery {
 export interface RevokeProjectSecretQuery {
     /** Why, for the activity log */
     reason?: string;
+}
+
+/** What scriptHosts can be asked for. */
+export interface ScriptHostsQuery {
+    /** only hosts with this tag */
+    tag?: string;
+    /** only hosts without this tag */
+    not_tag?: string;
+}
+
+/** What scriptList can be asked for. */
+export interface ScriptListQuery {
+    /** page size (default 50, max 200) */
+    limit?: number;
+    /** next_cursor of the previous page */
+    cursor?: string;
 }
 
 /** What searchAuthEvents can be asked for. */

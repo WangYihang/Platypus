@@ -219,6 +219,15 @@ hosts:exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry
+	POST /api/v1/projects/:pid/package_updates/check
+	POST /api/v1/projects/:pid/package_updates/install
+	GET /api/v1/projects/:pid/script_hosts
+	GET /api/v1/projects/:pid/scripts
+	POST /api/v1/projects/:pid/scripts
+	DELETE /api/v1/projects/:pid/scripts/:id
+	GET /api/v1/projects/:pid/scripts/:id
+	PATCH /api/v1/projects/:pid/scripts/:id
+	POST /api/v1/projects/:pid/scripts/:id/run
 	POST /api/v1/projects/:pid/dispatch
 	POST /api/v1/projects/:pid/hosts/:hid/control-proof/rotate
 hosts:logs
@@ -429,6 +438,8 @@ recordings:read
 	GET /api/v1/projects/:pid/recordings
 	GET /api/v1/projects/:pid/recordings/:id
 	GET /api/v1/projects/:pid/recordings/:id/cast
+recordings:read recordings:read-input
+	GET /api/v1/projects/:pid/recordings/:id/cast_with_input
 	GET /api/v1/projects/:pid/recordings/:id/download_url
 rpc:invoke
 	GET /api/v1/projects/:pid/hosts/:hid/listeners
@@ -568,5 +579,7 @@ var routeBodies = map[string]string{
 	"POST /api/v1/projects/:pid/agents/:agent_id/plugins/:plugin_id/upgrade_preview": `{"version":"1.0.0"}`,
 	"POST /api/v1/projects/:pid/agents/bulk/install_plugin":                          `{"source":"marketplace","plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
 	"POST /api/v1/projects/:pid/agents/bulk/upgrade_plugin":                          `{"plugin_id":"p","version":"1.0.0","agent_ids":["agent-here"]}`,
+	"POST /api/v1/projects/:pid/package_updates/install":                             `{"check_id":"c"}`,
+	"PATCH /api/v1/projects/:pid/scripts/:id":                                        `{"revision":1,"name":"x"}`,
 	"POST /api/v1/projects/:pid/tunnels":                                             `{"host":"host-here","mode":"ports"}`,
 }

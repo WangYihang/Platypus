@@ -239,10 +239,10 @@ new login events, wait until the migration is done; nothing fails.
 ## Docker Compose
 
 The [script](#with-one-command) is the short way; by hand see
-[deploy-compose: upgrading](deploy-compose.md#upgrading). Pull the
-image first (`docker compose pull`) to keep the restart short, then
-`docker compose up -d --wait`. The healthcheck uses `/readyz`, so `--wait`
-returns once migrations ran and the server is ready. It allows 30 minutes for
+[deploy-compose: upgrading](deploy-compose.md#upgrading), which also gets the
+Compose files of the new release. Pull the image first (`docker compose pull`)
+to keep the restart short, then `docker compose up -d --wait`. The healthcheck
+uses `/readyz`, so `--wait` returns once migrations ran and the server is ready. It allows 30 minutes for
 them. If you copied an older compose file, raise its `start_period` from `30s`
 to `30m`; otherwise `--wait` gives up after about 75 seconds, while the server
 goes on.

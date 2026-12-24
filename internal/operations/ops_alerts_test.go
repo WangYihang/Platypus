@@ -34,9 +34,11 @@ func alertFixture(t *testing.T) (*fixture, map[string]string) {
 	var changes storage.AlertChanges
 	for _, r := range rules {
 		if r.ProjectID == "A" {
-			changes.Raise = append(changes.Raise, storage.AlertRaise{
-				Rule: r, HostID: f.hostA.ID, Hostname: "web", Subject: f.hostA.ID, Severity: r.Severity, Title: r.Kind,
-			})
+			raise := storage.AlertRaise{Rule: r, HostID: f.hostA.ID, Hostname: "web", Subject: f.hostA.ID, Severity: r.Severity, Title: r.Kind}
+			if alerts.KindOf(r.Kind).NoHost {
+				raise.HostID, raise.Hostname, raise.Subject = "", "", "a-script"
+			}
+			changes.Raise = append(changes.Raise, raise)
 		}
 	}
 	if err := f.db.Alerts().Apply(ctx, changes, time.Now()); err != nil {
@@ -59,7 +61,7 @@ func TestAlertPermissions(t *testing.T) {
 	f, ids := alertFixture(t)
 	ctx := context.Background()
 	viewer := []string{storage.AlertBackupProblem, storage.AlertFileChanged, storage.AlertFindingNew, storage.AlertHostHealth, storage.AlertHostIndirect, storage.AlertHostOffline, storage.AlertItemNew, storage.AlertMachineChanged, storage.AlertOomKill, storage.AlertServiceFailed, storage.AlertSSHKeyAdded, storage.AlertUsageHigh, storage.AlertVulnerabilityNew}
-	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures}, viewer...)
+	all := append([]string{storage.AlertLoginAfterFailures, storage.AlertLoginFailures, storage.AlertScriptFailed}, viewer...)
 	slices.Sort(all)
 	for name, want := range map[string][]string{"viewer": viewer, "operator": all, "admin": all, "global-admin": all} {
 		c := f.callers[name]
@@ -141,8 +143,8 @@ func TestAcknowledgeAlerts(t *testing.T) {
 		t.Fatalf("acknowledged alert: %+v, %v", a, err)
 	}
 	page, err := f.svc.ListAlerts.Do(ctx, op, &ListAlertsRequest{Project: "A", State: "open", Severity: "critical,medium"})
-	if err != nil || len(page.Alerts) != 7 {
-		t.Fatalf("filtered: %d alerts, %v; want 7", len(page.Alerts), err)
+	if err != nil || len(page.Alerts) != 8 {
+		t.Fatalf("filtered: %d alerts, %v; want 8", len(page.Alerts), err)
 	}
 	for _, bad := range []ListAlertsRequest{{State: "closed"}, {Severity: "red"}, {Kind: "x"}, {Cursor: "x"}} {
 		bad.Project = "A"

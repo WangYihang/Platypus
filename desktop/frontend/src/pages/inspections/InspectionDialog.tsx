@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import CheckboxLabel from "@/components/CheckboxLabel";
@@ -7,23 +7,24 @@ import FormDialog from "@/components/FormDialog";
 import { ScopeFields } from "@/components/HostScope";
 import NumberInput from "@/components/NumberInput";
 import OptionSelect from "@/components/OptionSelect";
+import ScheduleFields from "@/components/ScheduleFields";
 import { Input } from "@/components/ui/input";
 import {
     type Inspection,
     type InspectionCheck,
     type InspectionFields,
-    type InspectionSchedule,
+    type Schedule,
     type Severity,
-    WEEKDAYS,
     createInspection,
     updateInspection,
 } from "@/lib/api";
+import { scheduleComplete } from "@/lib/schedule";
 import { severityOptions } from "@/lib/severity";
 
-import { CHECK_IDS, baseline, checkLabel, newCheck, weekdayLabel } from "./inspections";
-import { type T, t, useT } from "@/i18n";
+import { CHECK_IDS, baseline, checkLabel, newCheck } from "./inspections";
+import { t, useT } from "@/i18n";
 
-type Draft = Omit<InspectionFields, "schedule"> & { schedule?: InspectionSchedule };
+type Draft = Omit<InspectionFields, "schedule"> & { schedule?: Schedule };
 
 const newDraft = (): Draft => ({ name: t("inspections:dialog.firstName"), checks: baseline(), scope: {}, only_new_failures: false });
 
@@ -63,7 +64,7 @@ export default function InspectionDialog({
             title={t(inspection ? "inspections:dialog.edit" : "inspections:add")}
             description={t(inspection ? "inspections:dialog.editNote" : "inspections:dialog.addNote")}
             submitLabel={t(inspection ? "common:actions.save" : "inspections:add")}
-            submitDisabled={!name.trim() || checks.length === 0 || (!!schedule && (!schedule.at || !schedule.time_zone.trim()))}
+            submitDisabled={!name.trim() || checks.length === 0 || !scheduleComplete(schedule)}
             onSubmit={save}
             data-testid="inspection-dialog"
         >
@@ -85,61 +86,6 @@ export default function InspectionDialog({
                 <p className="text-xs text-text-muted">{t("inspections:dialog.onlyNewHint")}</p>
             </div>
         </FormDialog>
-    );
-}
-
-const everyOptions = (t: T) => [
-    { value: "", label: t("inspections:dialog.byHand") },
-    { value: "day", label: t("inspections:dialog.everyDay") },
-    { value: "week", label: t("inspections:dialog.everyWeek") },
-];
-
-const ownZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-
-function ScheduleFields({
-    schedule,
-    had,
-    onChange,
-}: {
-    schedule?: InspectionSchedule;
-    /** It has one now, which is lost without a new one. */
-    had: boolean;
-    onChange: (s?: InspectionSchedule) => void;
-}) {
-    const t = useT();
-    const zones = useId();
-    const choose = (every: string) => {
-        if (every !== "day" && every !== "week") return onChange(undefined);
-        const { at = "03:00", time_zone = ownZone(), weekday = "monday" } = schedule ?? {};
-        onChange({ every, at, time_zone, ...(every === "week" && { weekday }) });
-    };
-    return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t("inspections:dialog.runIt")} hint={had && !schedule ? t("inspections:dialog.scheduleLost") : undefined}>
-                <OptionSelect aria-label={t("inspections:dialog.runIt")} value={schedule?.every ?? ""} onChange={choose} options={everyOptions(t)} />
-            </Field>
-            {schedule?.every === "week" && (
-                <Field label={t("inspections:dialog.on")}>
-                    <OptionSelect
-                        aria-label={t("inspections:dialog.on")}
-                        value={schedule.weekday ?? ""}
-                        onChange={(d) => onChange({ ...schedule, weekday: d as InspectionSchedule["weekday"] })}
-                        options={WEEKDAYS.map((d) => ({ value: d, label: weekdayLabel(d) }))}
-                    />
-                </Field>
-            )}
-            {schedule && (
-                <>
-                    <Field label={t("inspections:dialog.at")} required>
-                        <Input type="time" required value={schedule.at} onChange={(e) => onChange({ ...schedule, at: e.target.value })} />
-                    </Field>
-                    <Field label={t("inspections:dialog.zone")} required>
-                        <Input list={zones} required value={schedule.time_zone} onChange={(e) => onChange({ ...schedule, time_zone: e.target.value })} />
-                    </Field>
-                    <datalist id={zones}>{Intl.supportedValuesOf("timeZone").map((z) => <option key={z} value={z} />)}</datalist>
-                </>
-            )}
-        </div>
     );
 }
 

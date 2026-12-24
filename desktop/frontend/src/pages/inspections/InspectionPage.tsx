@@ -13,12 +13,13 @@ import { type Inspection, type InspectionRun, listInspectionRuns } from "@/lib/a
 import { RUN_POLL_MS, useInspections } from "@/lib/queries/inspections";
 import { usePagedList } from "@/lib/queries/paged";
 import { qk } from "@/lib/queryKeys";
+import { scheduleText } from "@/lib/schedule";
 import { formatSeconds } from "@/lib/time";
 import { FIXED_TABLE } from "@/lib/useTableState";
 import { counted } from "@/lib/nouns";
 
 import RunSummary from "./RunSummary";
-import { NOT_PASSED, checkLabel, scheduleText, startedBy } from "./inspections";
+import { NOT_PASSED, checkLabel, startedBy } from "./inspections";
 import { useInspectionActions } from "./useInspectionActions";
 import { locale, type T, useT } from "@/i18n";
 

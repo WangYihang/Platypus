@@ -15,7 +15,7 @@ import sharp from "sharp";
 import { type Comment, Person, type Picture, WEB, checked, readComments, readJson, readYaml } from "../src/lib/data.ts";
 import { reason } from "../src/lib/util.ts";
 import { github, inTime, writeJson } from "./github.ts";
-import { LEVELS, type Payment, Payments, backers, ranked } from "./sponsors.ts";
+import { LEVELS, type Payment, Payments, backers, ranked, yearsOf } from "./sponsors.ts";
 
 const SAVED = "website/data/people.json", SAVED_PICTURES = path.join(WEB, "data/people");
 const LOGOS = path.join(WEB, "data/logos");
@@ -30,9 +30,9 @@ export type Period = z.infer<typeof Period>;
 const Given = z.object({ level: z.number(), until: z.string() });
 type Given = z.infer<typeof Given>;
 /** Somebody as GitHub, Open Collective, a file of data/ or the saved copy has them. Only the copy knows its pictures. */
-export interface Found { key: string; id: string; name: string; link: string | null; source?: string | null; logo?: string | undefined; picture?: Picture | null; periods?: Period[]; set?: Given | undefined }
+export interface Found { key: string; id: string; name: string; link: string | null; source?: string | null; logo?: string | undefined; picture?: Picture | null; since?: string | undefined; periods?: Period[]; set?: Given | undefined }
 
-const Saved = z.array(Person.extend({ key: z.string(), periods: z.array(Period).optional(), set: Given.optional() }));
+const Saved = z.array(Person.extend({ key: z.string(), since: z.string().optional(), periods: z.array(Period).optional(), set: Given.optional() }));
 const Copy = z.object({ contributors: Saved, sponsors: Saved, commenters: Saved });
 
 const Level = z.object({ level: z.number().optional(), until: z.union([z.string(), z.date()]).optional() });
@@ -225,7 +225,7 @@ export async function preparePeople() {
     rmSync(dir, { recursive: true, force: true });
     const all = await people(dir, true);
     await together(all.contributors, dir);
-    const sponsors = ranked(all.sponsors, new Date().toISOString().slice(0, 10)).map(({ key: _key, periods: _periods, set: _set, ...p }) => p);
+    const sponsors = ranked(all.sponsors, new Date().toISOString().slice(0, 10)).map(({ key: _key, since, periods, set: _set, ...p }) => ({ ...p, years: yearsOf({ since, periods }) }));
     for (const p of sponsors) if (p.level !== null) console.log(`people: sponsor ${p.name || "without a name"}, level ${p.level}, ${p.link ?? "no link"}`);
     writeJson("website/.people.json", { ...all, sponsors });
 }

@@ -101,6 +101,7 @@ features:
   how: How
   testedOn: Tested on
   plugin: Plugin
+  guide: Guide
   soon: To come
   soonP: "written, but not signed yet, so the server still has the version before it."
   needs: Needs {needs}.

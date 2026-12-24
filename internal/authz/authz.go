@@ -122,9 +122,12 @@ const (
 // 000060. Opening a terminal and dispatching a command to a project's
 // sessions are HostsExec; listing sessions is HostsRead.
 const (
-	// RecordingsRead lists a project's terminal recordings, reads
-	// their metadata and downloads their casts.
+	// RecordingsRead lists a project's recordings, reads their metadata
+	// and shows and downloads what was on the screen.
 	RecordingsRead Action = "recordings:read"
+	// RecordingsReadInput, beside RecordingsRead, also reads what was typed.
+	// Seeded by migration 000126.
+	RecordingsReadInput Action = "recordings:read-input"
 	// RecordingsManage renames and deletes recordings.
 	RecordingsManage Action = "recordings:manage"
 )
@@ -1065,6 +1068,8 @@ func (a *Authorizer) rolePermissions(ctx context.Context, slug string) ([]string
 // permission of minRole: the "permission superset" rule that compares
 // a custom role with a builtin one (a server-wide resource needs every
 // permission of the builtin admin role). Unknown roles fail closed.
+// RecordingsReadInput does not count: roles from before it do not get it, and
+// must not lose the pages that this rule is for.
 func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string) (bool, error) {
 	if userRole == "" {
 		return false, nil
@@ -1077,6 +1082,9 @@ func RoleHasAllOf(ctx context.Context, db *storage.DB, userRole, minRole string)
 		return false, err
 	}
 	for _, perm := range minR.Permissions {
+		if perm == string(RecordingsReadInput) {
+			continue
+		}
 		ok, err := db.Roles().HasPermission(ctx, userRole, perm)
 		if err != nil {
 			return false, err

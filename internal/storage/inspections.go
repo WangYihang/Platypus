@@ -62,23 +62,6 @@ type InspectionCheck struct {
 	Percent int `json:"percent,omitempty"`
 }
 
-// How often an inspection runs by itself.
-const (
-	EveryDay  = "day"
-	EveryWeek = "week"
-)
-
-// InspectionSchedule says when an inspection runs by itself; empty: never.
-type InspectionSchedule struct {
-	Every string `json:"every,omitempty" enums:"day,week"`
-	// Weekday is for every week.
-	Weekday string `json:"weekday,omitempty" enums:"monday,tuesday,wednesday,thursday,friday,saturday,sunday"`
-	// At is a time of the day, such as 03:00, in TimeZone.
-	At string `json:"at,omitempty"`
-	// TimeZone is a name of the IANA database, such as Europe/Berlin.
-	TimeZone string `json:"time_zone,omitempty"`
-}
-
 // Inspection is a row of inspections. Times are Unix milliseconds.
 type Inspection struct {
 	ID        string
@@ -86,7 +69,7 @@ type Inspection struct {
 	Name      string
 	Checks    []InspectionCheck
 	Scope     AlertScope
-	Schedule  InspectionSchedule
+	Schedule  Schedule
 	// NextRunAt is 0 without a schedule.
 	NextRunAt int64
 	// OnlyNewFailures: channels hear only of runs in which something fails
@@ -194,15 +177,6 @@ func definition(checks []InspectionCheck, scope AlertScope) (string, string, err
 	return string(c), string(s), err
 }
 
-// column is the schedule as it is stored.
-func (s InspectionSchedule) column() (string, error) {
-	if s == (InspectionSchedule{}) {
-		return "", nil
-	}
-	raw, err := json.Marshal(s)
-	return string(raw), err
-}
-
 // Create stores a new inspection, unless the project has limit of them.
 func (r *InspectionsRepo) Create(ctx context.Context, i *Inspection, limit int, by string, now time.Time) error {
 	checks, scope, err := definition(i.Checks, i.Scope)
@@ -271,12 +245,13 @@ func (r *InspectionsRepo) Get(ctx context.Context, id string) (*Inspection, erro
 // List returns one page of the project's inspections, the oldest first.
 func (r *InspectionsRepo) List(ctx context.Context, projectID string, page PageOpts) ([]*Inspection, string, error) {
 	by := listOrder{name: "created", expr: "created_at", parse: anyKey(keyInt)}
-	return inspectionPage(ctx, r.db, `SELECT `+inspectionCols+` FROM inspections WHERE project_id = ?`, projectID, by, page, scanInspection,
+	return childPage(ctx, r.db, `SELECT `+inspectionCols+` FROM inspections WHERE project_id = ?`, projectID, by, page, scanInspection,
 		func(i *Inspection) []string { return by.cursor(intKey(i.CreatedAt), i.ID) })
 }
 
-// inspectionPage is one page of what q, with one argument, selects.
-func inspectionPage[T any](ctx context.Context, db *sql.DB, q, arg string, by listOrder, page PageOpts,
+// childPage is one page of what q selects, whose one argument is arg: the
+// inspections of a project, the runs of one, the scripts of a project.
+func childPage[T any](ctx context.Context, db *sql.DB, q, arg string, by listOrder, page PageOpts,
 	scan func(rowScanner) (T, error), key func(T) []string,
 ) ([]T, string, error) {
 	args := []any{arg}
@@ -290,7 +265,7 @@ func inspectionPage[T any](ctx context.Context, db *sql.DB, q, arg string, by li
 	}
 	rows, next, err := queryPage(ctx, db, q+by.sql(), args, page.Size(), scan, key)
 	if err != nil {
-		return nil, "", fmt.Errorf("inspections: list: %w", err)
+		return nil, "", fmt.Errorf("list: %w", err)
 	}
 	return rows, next, nil
 }

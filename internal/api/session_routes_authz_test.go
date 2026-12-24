@@ -128,8 +128,10 @@ func TestSessionTerminalRecordingRoutes_DenialsMatchMiddleware(t *testing.T) {
 		routeCase{role: "viewer", method: "GET", path: recs + "/" + done, status: 200},
 		routeCase{role: "viewer", method: "GET", path: recs + "/" + done + "/cast", status: 503, want: `{"error":"recording disabled"}`},
 		routeCase{role: "viewer", method: "GET", path: recs + "/" + running + "/cast", status: 409, want: `{"error":"recording still in progress"}`},
-		routeCase{role: "viewer", method: "GET", path: recs + "/" + done + "/download_url", status: 404, want: `{"error":"presigned downloads are off on this server"}`},
-		routeCase{role: "viewer", method: "GET", path: recs + "/" + running + "/download_url", status: 409, want: `{"error":"recording still in progress"}`},
+		routeCase{role: "operator", method: "GET", path: recs + "/" + done + "/download_url", status: 403, want: deniedProjectRole},
+		routeCase{role: "operator", method: "GET", path: recs + "/" + done + "/cast_with_input", status: 403, want: deniedProjectRole},
+		routeCase{role: "admin", method: "GET", path: recs + "/" + done + "/download_url", status: 503, want: `{"error":"recording disabled"}`},
+		routeCase{role: "admin", method: "GET", path: recs + "/" + running + "/download_url", status: 409, want: `{"error":"recording still in progress"}`},
 	)
 
 	// Recording mutations: operator.

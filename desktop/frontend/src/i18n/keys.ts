@@ -29,6 +29,7 @@ interface Texts {
     preferences: typeof import("./locales/en-US/preferences.json");
     problems: typeof import("./locales/en-US/problems.json");
     recordings: typeof import("./locales/en-US/recordings.json");
+    scripts: typeof import("./locales/en-US/scripts.json");
     security: typeof import("./locales/en-US/security.json");
     services: typeof import("./locales/en-US/services.json");
     settings: typeof import("./locales/en-US/settings.json");

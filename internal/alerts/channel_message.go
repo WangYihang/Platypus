@@ -122,6 +122,15 @@ func (m message) text(limit int, clean func(string) string) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
+// alertPath is the page about an alert: the alerts of its host, or for one
+// about no host the script.
+func alertPath(a *storage.Alert) string {
+	if a.HostID == "" {
+		return "/activity/scripts/" + url.PathEscape(a.Subject)
+	}
+	return "/alerts/list?host_id=" + url.QueryEscape(a.HostID)
+}
+
 // jsonAlert is an alert in the JSON of a webhook. Times are RFC 3339.
 type jsonAlert struct {
 	ID       string `json:"id"`
@@ -131,7 +140,8 @@ type jsonAlert struct {
 	Severity string `json:"severity"`
 	Title    string `json:"title"`
 	Detail   string `json:"detail,omitempty"`
-	Host     struct {
+	// Host is empty for an alert about no host.
+	Host struct {
 		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"host"`
@@ -227,7 +237,7 @@ func (m message) json() jsonBody {
 		*v = jsonAlert{
 			ID: a.ID, Event: a.Event, Rule: a.RuleName, Kind: a.Kind, Severity: a.Severity, Title: a.Title, Detail: a.Detail,
 			Count: a.Count, OpenedAt: time.UnixMilli(a.OpenedAt).UTC(), LastSeenAt: time.UnixMilli(a.LastSeenAt).UTC(),
-			URL: m.web + "/alerts/list?host_id=" + url.QueryEscape(a.HostID),
+			URL: m.web + alertPath(a.Alert),
 		}
 		v.Host.ID, v.Host.Name = a.HostID, a.Hostname
 		if a.State == storage.AlertResolved {

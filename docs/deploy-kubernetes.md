@@ -82,6 +82,10 @@ You need:
    kubectl -n platypus rollout status statefulset/platypus
    ```
 
+   Without access to that registry, download the same chart from the release (from
+   v2.1.0 on), `platypus-<version>.tgz`, and give its path in place of `oci://…`
+   and `--version`; the images then have to come from a registry of yours.
+
 4. Create the first admin. Open `https://<hostname>/` and paste the
    one-time secret. The image has no shell, so read the file through an
    ephemeral container that shares the server's process namespace:

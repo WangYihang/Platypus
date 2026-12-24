@@ -32,13 +32,16 @@ Before the server faces a network you do not trust, read
 ## Quickstart
 
 You need Docker with the Compose plugin (`docker compose version`) and
-`openssl`. Get the `deploy/` directory of the release you run (it holds
-the Compose file, its configuration and the Grafana dashboards):
+`openssl`. Get the archive of the newest release. It holds the Compose file,
+which names the version, its configuration and the Grafana dashboards:
 
 ```bash
-git clone --depth 1 --branch v2.0.0 https://github.com/WangYihang/Platypus
-cd Platypus/deploy/compose
+curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/platypus-compose.tar.gz | tar -xz
+cd platypus/compose
 ```
+
+For a given version, from v2.1.0 on, put `download/<version>` in place of
+`latest/download`.
 
 1. Settings. Copy the example and set at least `PLATYPUS_EXTERNAL_ADDR`,
    the `host:port` agents dial. It goes into the server's TLS
@@ -126,9 +129,7 @@ driver keeps 5 files of 50 MB per container.
 
 ## From the quick file
 
-[Install](install.md#docker-compose) has a shorter way: one file,
-`deploy/compose/quick/compose.yaml`, without a checkout. There the server
-makes the KEK itself and keeps it on the volume `platypus_platypus_key`, on the
+[Install](install.md#docker-compose) has a shorter way: one file, `compose.yaml`. There the server makes the KEK itself and keeps it on the volume `platypus_platypus_key`, on the
 same machine as the data. This setup has the same project name and data
 volume, so it goes on with that data. Take the KEK along instead of making one in step 2
 (`<folder>` is the one with `compose.yaml`):
@@ -207,14 +208,17 @@ says that the Compose file has changed. By hand:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, and [back up](backup.md) the server.
-2. Take the `deploy/` directory of the new release (configuration and
-   dashboards may have changed). `.env`, `secrets/` and a
-   `docker-compose.override.yml` of yours are not in Git and stay:
+2. In this folder, unpack the archive of the new release over the old one. It
+   replaces the Compose file, `config/` and the dashboards, with changes of yours
+   in them. `.env`, `secrets/ca.kek` and a `docker-compose.override.yml` stay:
 
    ```bash
-   git fetch --depth 1 origin tag <new version>
-   git checkout <new version>
+   curl -fsSL https://github.com/WangYihang/Platypus/releases/latest/download/platypus-compose.tar.gz | tar -xz -C ../..
    ```
+
+   In a Git checkout, as this guide had it for v2.0.0, run
+   `git fetch --depth 1 origin tag <new version>` and
+   `git checkout <new version>` instead.
 
 3. Set `PLATYPUS_VERSION` in `.env` to the new tag, then:
 

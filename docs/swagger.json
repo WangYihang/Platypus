@@ -8216,7 +8216,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed",
+                        "description": "only these kinds, separated by commas: ssh_key_added, login_after_failures, finding_new, login_failures, host_offline, host_indirect, usage_high, host_health, service_failed, backup_problem, vulnerability_new, oom_kill, item_new, file_changed, machine_changed, script_failed",
                         "name": "kind",
                         "in": "query"
                     },
@@ -8458,7 +8458,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec needs hosts:exec, agent_upgrade hosts:upgrade, plugin_install and\nplugin_upgrade plugins:manage); others are left out.",
+                "description": "Newest first. Lists only the kinds of task the caller may run\n(exec, package_check and package_install need hosts:exec, agent_upgrade\nhosts:upgrade, plugin_install and plugin_upgrade plugins:manage); others are left out.",
                 "produces": [
                     "application/json"
                 ],
@@ -8477,7 +8477,7 @@
                     },
                     {
                         "type": "string",
-                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade",
+                        "description": "only these kinds, separated by commas: exec, connect_check, agent_upgrade, plugin_install, plugin_upgrade, package_check, package_install",
                         "name": "kind",
                         "in": "query"
                     },
@@ -8485,6 +8485,12 @@
                         "type": "boolean",
                         "description": "unfinished tasks only",
                         "name": "active",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only the runs of this script",
+                        "name": "script_id",
                         "in": "query"
                     },
                     {
@@ -8535,7 +8541,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "With its counts per host state and code, and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms and the names of its\nenvironment variables (never their values); for an agent upgrade, the\ntarget; for a plugin, its version, digest, grant and approval.",
+                "description": "With its counts per host state and code, and what was asked for: for a\ncommand, the command, args, cwd, timeout_ms, the interpreter of a script and the names of its\nenvironment variables (never their values); for an agent upgrade, the\ntarget; for a plugin, its version, digest, grant and approval.",
                 "produces": [
                     "application/json"
                 ],
@@ -20776,6 +20782,148 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/package_updates/check": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Refreshes the package lists of each host and says what an update would change;\nit installs nothing. Linux hosts with apt or dnf, whose agent runs as root. The\nanswer is a bulk task of kind package_check: read its hosts for the packages. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "package-updates"
+                ],
+                "summary": "Check for package updates",
+                "operationId": "package_updates_check",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "hosts and which updates",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PackageCheck"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, no host or more than 500",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/package_updates/install": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "On the hosts where the check found updates: 5 at a time, and none is begun after\none failed. Each host works out again what to install, by the rule of the check, and\nits result has what changed. The answer is a bulk task of kind package_install. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "package-updates"
+                ],
+                "summary": "Install package updates",
+                "operationId": "package_updates_install",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "the check, and where",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.PackageInstall"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, or a host without updates in the check",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such check",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the check still runs, is older than a day, or found nothing",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/pat-tokens": {
             "get": {
                 "security": [
@@ -21659,7 +21807,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "An asciinema v2 file. Takes a Range header. Needs recordings:read.",
+                "description": "An asciinema v2 file with what the terminal showed. What was typed is not in it:\nsee cast_with_input. Always the whole file, a Range header changes nothing.\nNeeds recordings:read.",
                 "produces": [
                     "application/x-asciicast",
                     "application/json"
@@ -21692,6 +21840,79 @@
                             "type": "file"
                         }
                     },
+                    "403": {
+                        "description": "missing recordings:read",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project or recording",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "still being recorded",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "410": {
+                        "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/recordings/{id}/cast_with_input": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The complete asciinema v2 file, with input events (\"i\"). They can hold passwords\nthat the terminal did not show. Takes a Range header. Each call is in the activity\nlog. Needs recordings:read and recordings:read-input.",
+                "produces": [
+                    "application/x-asciicast",
+                    "application/json"
+                ],
+                "tags": [
+                    "recordings"
+                ],
+                "summary": "Download a recording with what was typed",
+                "operationId": "open_recording_cast_with_input",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Recording ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
                     "206": {
                         "description": "the range",
                         "schema": {
@@ -21699,7 +21920,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing recordings:read",
+                        "description": "missing recordings:read or recordings:read-input",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -21744,7 +21965,7 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The link needs no token and expires. It exists only on servers that are\nset up for it (option objects-presign-ttl). Needs recordings:read.",
+                "description": "The link is to the complete file, with what was typed. It needs no token and\nexpires. It exists only on servers that are set up for it (option\nobjects-presign-ttl). Each link is in the activity log. Needs recordings:read and\nrecordings:read-input.",
                 "produces": [
                     "application/json"
                 ],
@@ -21777,7 +21998,7 @@
                         }
                     },
                     "403": {
-                        "description": "missing recordings:read",
+                        "description": "missing recordings:read or recordings:read-input",
                         "schema": {
                             "$ref": "#/definitions/internal_api.deniedJSON"
                         }
@@ -21796,6 +22017,12 @@
                     },
                     "410": {
                         "description": "the file is gone",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "the server does not record",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -22368,6 +22595,477 @@
                     },
                     "404": {
                         "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/script_hosts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Those in scope now that have the interpreter's system, and the others, which a\nrun leaves out. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Count the hosts of a script",
+                "operationId": "script_hosts",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "sh, bash, python3 or powershell",
+                        "name": "interpreter",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "only hosts with this tag",
+                        "name": "tag",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "only hosts without this tag",
+                        "name": "not_tag",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptHosts"
+                        }
+                    },
+                    "400": {
+                        "description": "bad interpreter or tag",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/scripts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "The oldest first, each with its latest run, without their text. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "List scripts",
+                "operationId": "script_list",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "page size (default 50, max 200)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "next_cursor of the previous page",
+                        "name": "cursor",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptsPage"
+                        }
+                    },
+                    "400": {
+                        "description": "bad limit or cursor",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With a schedule it also runs by itself, with the right of who saved it last.\nNeeds hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Create a script",
+                "operationId": "script_create",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "name and text are required",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptFields"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView"
+                        }
+                    },
+                    "400": {
+                        "description": "bad name, text, interpreter, timeout, scope or schedule",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "the project has as many as it may",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/scripts/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "With its text and its latest run. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Get a script",
+                "operationId": "script_get",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Script ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such script",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Its runs stay, and those under way go on. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Delete a script",
+                "operationId": "script_delete",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Script ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.DeletedScript"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such script",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Absent fields stay; scope and schedule are replaced as a whole. From then on the\nschedule runs with the right of the caller, whatever was changed, and starts again\nif it had turned itself off. Runs under way keep the text they have. Needs hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Change a script",
+                "operationId": "script_update",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Script ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "revision, and what to change",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ScriptChange"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView"
+                        }
+                    },
+                    "400": {
+                        "description": "bad name, text, interpreter, timeout, scope or schedule",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such script",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "somebody saved it meanwhile",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/projects/{pid}/scripts/{id}/run": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "On its own hosts, or on those named. Hosts of another system than the\ninterpreter's are left out. The answer is the bulk task that runs it, as the caller.\nNeeds hosts:exec.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "Run a script",
+                "operationId": "script_run",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Script ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "where to run it",
+                        "name": "body",
+                        "in": "body",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.ScriptRun"
+                        }
+                    }
+                ],
+                "responses": {
+                    "202": {
+                        "description": "Accepted",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    },
+                    "400": {
+                        "description": "invalid body, too many hosts, or one that is not in the project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such script",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "409": {
+                        "description": "somebody saved it meanwhile, or there is no host to run it on",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "429": {
+                        "description": "rate limited",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -24630,7 +25328,7 @@
                     "type": "integer"
                 },
                 "hosts": {
-                    "description": "Hosts is how many hosts these are on, HostsInScope how many the rule\ncovers.",
+                    "description": "Hosts is how many hosts these are on, HostsInScope how many the rule\ncovers. Both are 0 for script_failed, which is about no host: Found\ncounts the scripts that are not well now.",
                     "type": "integer"
                 },
                 "hosts_checked": {
@@ -28430,7 +29128,8 @@
                         "oom_kill",
                         "item_new",
                         "file_changed",
-                        "machine_changed"
+                        "machine_changed",
+                        "script_failed"
                     ]
                 },
                 "last_alert_at_ms": {
@@ -28551,6 +29250,7 @@
                     "type": "string"
                 },
                 "host_id": {
+                    "description": "HostID is empty for an alert about no host (script_failed).",
                     "type": "string"
                 },
                 "hostname": {
@@ -28577,7 +29277,8 @@
                         "oom_kill",
                         "item_new",
                         "file_changed",
-                        "machine_changed"
+                        "machine_changed",
+                        "script_failed"
                     ]
                 },
                 "last_seen_at_ms": {
@@ -28604,6 +29305,10 @@
                 },
                 "rule_name": {
                     "description": "RuleName and Hostname are the names when the alert opened.",
+                    "type": "string"
+                },
+                "script_id": {
+                    "description": "ScriptID is the script that an alert script_failed is about.",
                     "type": "string"
                 },
                 "severity": {
@@ -30034,6 +30739,14 @@
                 "output": {
                     "type": "string"
                 },
+                "packages": {
+                    "description": "Packages is what a check for package updates found on the host, or an\ninstall did. The packages themselves and the log are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates"
+                        }
+                    ]
+                },
                 "plugin": {
                     "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
                     "allOf": [
@@ -30132,7 +30845,9 @@
                         "connect_check",
                         "agent_upgrade",
                         "plugin_install",
-                        "plugin_upgrade"
+                        "plugin_upgrade",
+                        "package_check",
+                        "package_install"
                     ]
                 },
                 "max_concurrency": {
@@ -30142,11 +30857,18 @@
                     "type": "string"
                 },
                 "request": {
-                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest.",
+                    "description": "Request is what was asked for, on a single task only. For a\ncommand: command, args, cwd, timeout_ms, interpreter (of a script,\nwhose text is the command) and env_names (the names\nof its environment variables; their values are not kept). For a\nconnection check: address, port and tls. For an\nagent upgrade: target_version and channel. For a plugin install or\nupgrade: plugin_id, version, source, publisher_key_id, wasm_sha256,\ngranted_capabilities (for an upgrade: beyond each host's own),\nconfirm_scope_change and scope_digest. For package updates:\nsecurity_only, and for an install check_id and restart.",
                     "type": "object"
                 },
                 "retry_of": {
                     "description": "RetryOf is the task this one repeats for some of its hosts.",
+                    "type": "string"
+                },
+                "scheduled": {
+                    "type": "boolean"
+                },
+                "script_id": {
+                    "description": "ScriptID is the script it runs, Scheduled whether its schedule began it.",
                     "type": "string"
                 },
                 "selector": {
@@ -30159,6 +30881,10 @@
                         "running",
                         "finished"
                     ]
+                },
+                "stop_after": {
+                    "description": "StopAfter: once that many hosts failed or are unknown, the queued ones\nare cancelled with the code stopped. Absent: never.",
+                    "type": "integer"
                 },
                 "title": {
                     "description": "Title says in one line what the task does.",
@@ -30722,6 +31448,17 @@
             }
         },
         "github_com_WangYihang_Platypus_internal_operations.DeletedInspection": {
+            "type": "object",
+            "required": [
+                "deleted"
+            ],
+            "properties": {
+                "deleted": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.DeletedScript": {
             "type": "object",
             "required": [
                 "deleted"
@@ -33627,7 +34364,7 @@
                     "description": "Schedule is {} to run it only by hand.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
                         }
                     ]
                 },
@@ -34108,7 +34845,7 @@
                     "description": "Schedule and NextRunAtMs are absent when it runs only by hand.",
                     "allOf": [
                         {
-                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.InspectionSchedule"
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
                         }
                     ]
                 },
@@ -34859,6 +35596,23 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.PackageChange": {
+            "type": "object",
+            "required": [
+                "name"
+            ],
+            "properties": {
+                "from": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.PackageFileCheck": {
             "type": "object",
             "required": [
@@ -34878,6 +35632,90 @@
                     "type": "string"
                 },
                 "not_read": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.PackageUpdates": {
+            "type": "object",
+            "required": [
+                "added",
+                "removed",
+                "updated"
+            ],
+            "properties": {
+                "added": {
+                    "type": "integer"
+                },
+                "changes": {
+                    "description": "Changes are the packages, on a single host only.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageChange"
+                    }
+                },
+                "held": {
+                    "description": "Held are packages held back on the host, which are left as they are.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "kept_files": {
+                    "description": "KeptFiles are configuration files that were changed on the host and\nstayed; the package's own version is beside each.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "lists_failed": {
+                    "description": "ListsFailed: a repository did not answer, so updates may be missing.",
+                    "type": "boolean"
+                },
+                "log": {
+                    "description": "Log is the end of what the package manager wrote, on a single host only.",
+                    "type": "string"
+                },
+                "manager": {
+                    "description": "Manager is the package manager of the host.",
+                    "type": "string",
+                    "enum": [
+                        "apt",
+                        "dnf"
+                    ]
+                },
+                "phase": {
+                    "description": "Phase is what the host does now; absent once it is done.",
+                    "type": "string",
+                    "enum": [
+                        "starting",
+                        "refreshing",
+                        "waiting",
+                        "checking",
+                        "installing",
+                        "collecting",
+                        "restarting"
+                    ]
+                },
+                "removed": {
+                    "type": "integer"
+                },
+                "restart": {
+                    "description": "Restart says whether the host needs one after an install, or had it.",
+                    "type": "string",
+                    "enum": [
+                        "needed",
+                        "not_needed",
+                        "not_known",
+                        "done"
+                    ]
+                },
+                "run": {
+                    "description": "Run names the run on the host, for a retry to find it again.",
+                    "type": "string"
+                },
+                "updated": {
+                    "description": "Updated, Added and Removed count the packages in Changes.",
                     "type": "integer"
                 }
             }
@@ -36776,6 +37614,176 @@
                 "widens": {
                     "description": "Widens: the change needs approval (unknown, another publisher,\na family added or an entry widened).",
                     "type": "boolean"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ScriptFields": {
+            "type": "object",
+            "properties": {
+                "interpreter": {
+                    "description": "Interpreter runs it: sh, bash and python3 on all but Windows,\npowershell on Windows. Default: bash.",
+                    "type": "string",
+                    "enum": [
+                        "sh",
+                        "bash",
+                        "python3",
+                        "powershell"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "schedule": {
+                    "description": "Schedule is {} to run it only by hand.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "text": {
+                    "description": "Text is at most 64 KiB, for powershell 12000 characters.",
+                    "type": "string"
+                },
+                "timeout_sec": {
+                    "description": "TimeoutSec is for each host. Default: 300, at most 3600.",
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ScriptHosts": {
+            "type": "object",
+            "required": [
+                "hosts",
+                "left_out"
+            ],
+            "properties": {
+                "hosts": {
+                    "type": "integer"
+                },
+                "left_out": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ScriptView": {
+            "type": "object",
+            "required": [
+                "created_at_ms",
+                "id",
+                "interpreter",
+                "name",
+                "project_id",
+                "revision",
+                "scope",
+                "timeout_sec",
+                "updated_at_ms",
+                "updated_by"
+            ],
+            "properties": {
+                "created_at_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "interpreter": {
+                    "type": "string",
+                    "enum": [
+                        "sh",
+                        "bash",
+                        "python3",
+                        "powershell"
+                    ]
+                },
+                "last_run": {
+                    "description": "LastRun is absent before the first.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.BulkTaskView"
+                        }
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "next_run_at_ms": {
+                    "type": "integer"
+                },
+                "project_id": {
+                    "type": "string"
+                },
+                "revision": {
+                    "description": "Revision goes up with every save; a change names the one it is made on.",
+                    "type": "integer"
+                },
+                "schedule": {
+                    "description": "Schedule is absent when it runs only by hand. It runs with the right of\nwho saved the script last.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "skipped": {
+                    "description": "Skipped is why the latest run, due at SkippedAtMs, was left out:\noverlap (the one before had unfinished hosts), late (the server was\ndown), no_hosts or error. Absent when it was not.",
+                    "type": "string",
+                    "enum": [
+                        "overlap",
+                        "late",
+                        "no_hosts",
+                        "error"
+                    ]
+                },
+                "skipped_at_ms": {
+                    "type": "integer"
+                },
+                "stopped_at_ms": {
+                    "description": "StoppedAtMs is when the schedule turned itself off, because who saved\nthe script last may no longer run commands. Saving it starts it again.",
+                    "type": "integer"
+                },
+                "text": {
+                    "description": "Text is on a single script only.",
+                    "type": "string"
+                },
+                "timeout_sec": {
+                    "type": "integer"
+                },
+                "unreadable": {
+                    "description": "Unreadable: the server's key has changed and cannot open the text.",
+                    "type": "boolean"
+                },
+                "updated_at_ms": {
+                    "type": "integer"
+                },
+                "updated_by": {
+                    "type": "string"
+                },
+                "updated_by_name": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_operations.ScriptsPage": {
+            "type": "object",
+            "required": [
+                "scripts"
+            ],
+            "properties": {
+                "next_cursor": {
+                    "type": "string"
+                },
+                "scripts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ScriptView"
+                    }
                 }
             }
         },
@@ -38830,39 +39838,6 @@
                 }
             }
         },
-        "github_com_WangYihang_Platypus_internal_storage.InspectionSchedule": {
-            "type": "object",
-            "properties": {
-                "at": {
-                    "description": "At is a time of the day, such as 03:00, in TimeZone.",
-                    "type": "string"
-                },
-                "every": {
-                    "type": "string",
-                    "enum": [
-                        "day",
-                        "week"
-                    ]
-                },
-                "time_zone": {
-                    "description": "TimeZone is a name of the IANA database, such as Europe/Berlin.",
-                    "type": "string"
-                },
-                "weekday": {
-                    "description": "Weekday is for every week.",
-                    "type": "string",
-                    "enum": [
-                        "monday",
-                        "tuesday",
-                        "wednesday",
-                        "thursday",
-                        "friday",
-                        "saturday",
-                        "sunday"
-                    ]
-                }
-            }
-        },
         "github_com_WangYihang_Platypus_internal_storage.MachineAddress": {
             "type": "object",
             "required": [
@@ -38949,6 +39924,39 @@
                 },
                 "value": {
                     "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_storage.Schedule": {
+            "type": "object",
+            "properties": {
+                "at": {
+                    "description": "At is a time of the day, such as 03:00, in TimeZone.",
+                    "type": "string"
+                },
+                "every": {
+                    "type": "string",
+                    "enum": [
+                        "day",
+                        "week"
+                    ]
+                },
+                "time_zone": {
+                    "description": "TimeZone is a name of the IANA database, such as Europe/Berlin.",
+                    "type": "string"
+                },
+                "weekday": {
+                    "description": "Weekday is for every week.",
+                    "type": "string",
+                    "enum": [
+                        "monday",
+                        "tuesday",
+                        "wednesday",
+                        "thursday",
+                        "friday",
+                        "saturday",
+                        "sunday"
+                    ]
                 }
             }
         },
@@ -39155,7 +40163,8 @@
                         "oom_kill",
                         "item_new",
                         "file_changed",
-                        "machine_changed"
+                        "machine_changed",
+                        "script_failed"
                     ]
                 },
                 "name": {
@@ -39208,7 +40217,8 @@
                         "oom_kill",
                         "item_new",
                         "file_changed",
-                        "machine_changed"
+                        "machine_changed",
+                        "script_failed"
                     ]
                 },
                 "params": {
@@ -39559,6 +40569,14 @@
                 "output": {
                     "type": "string"
                 },
+                "packages": {
+                    "description": "Packages is what a check for package updates found on the host, or an\ninstall did. The packages themselves and the log are on a single host only.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.PackageUpdates"
+                        }
+                    ]
+                },
                 "plugin": {
                     "description": "Plugin is what a plugin install or upgrade came to on the host:\nthe row of the bulk plugin routes, with the scope change to approve\n(needs_approval) or what the agent lacks (incompatible). Absent\nbefore, and for a host the task did not get to.",
                     "allOf": [
@@ -39700,6 +40718,51 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.PackageCheck": {
+            "type": "object",
+            "required": [
+                "agent_ids"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "security_only": {
+                    "description": "SecurityOnly leaves out every update that is not for security.",
+                    "type": "boolean"
+                },
+                "selector": {
+                    "description": "Selector is how the hosts were chosen, such as \"tag:env=prod\". It is\nrecorded only.",
+                    "type": "string"
+                }
+            }
+        },
+        "internal_api.PackageInstall": {
+            "type": "object",
+            "required": [
+                "check_id"
+            ],
+            "properties": {
+                "agent_ids": {
+                    "description": "AgentIDs are the hosts of the check to install on. Default: all with\nupdates.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "check_id": {
+                    "description": "CheckID is the bulk task of the check, which ended less than a day ago.",
+                    "type": "string"
+                },
+                "restart": {
+                    "description": "Restart restarts a host that needs it after the install.",
+                    "type": "boolean"
                 }
             }
         },
@@ -39901,6 +40964,66 @@
                 },
                 "request": {
                     "type": "object"
+                }
+            }
+        },
+        "internal_api.ScriptChange": {
+            "type": "object",
+            "required": [
+                "revision"
+            ],
+            "properties": {
+                "interpreter": {
+                    "description": "Interpreter runs it: sh, bash and python3 on all but Windows,\npowershell on Windows. Default: bash.",
+                    "type": "string",
+                    "enum": [
+                        "sh",
+                        "bash",
+                        "python3",
+                        "powershell"
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "revision": {
+                    "description": "Revision is that of the script the change was made on. When it is not\nthe present one, nothing is changed.",
+                    "type": "integer"
+                },
+                "schedule": {
+                    "description": "Schedule is {} to run it only by hand.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.Schedule"
+                        }
+                    ]
+                },
+                "scope": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_storage.AlertScope"
+                },
+                "text": {
+                    "description": "Text is at most 64 KiB, for powershell 12000 characters.",
+                    "type": "string"
+                },
+                "timeout_sec": {
+                    "description": "TimeoutSec is for each host. Default: 300, at most 3600.",
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_api.ScriptRun": {
+            "type": "object",
+            "properties": {
+                "agent_ids": {
+                    "description": "AgentIDs are the hosts to run it on, at most 500. Default: the hosts\nof the script.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "revision": {
+                    "description": "Revision, when given, is the only one to run.",
+                    "type": "integer"
                 }
             }
         },

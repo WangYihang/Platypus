@@ -50,7 +50,7 @@
 
 agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用量，以及负载（Windows 除外）。
 
-![一台主机 24 小时的用量：CPU、内存、负载和网络流量，agent 停止的那段时间是空白](screenshots/host-usage.webp)
+![一台主机 24 小时的用量：CPU、内存、负载和等待资源的时间，agent 停止的那段时间是空白](screenshots/host-usage.webp)
 
 主机的*用量*页面可以显示最多 30 天：线是平均值，阴影是最大值。线断开表示没有记录，因为 agent 停止了，或离线超过 10 分钟。
 主机列表里有 *CPU 使用率*、*内存使用率*和*最满的磁盘*三列，默认隐藏。如果想在资源快用完时得到通知，请建立一条[告警规则](alerts.md#规则)。
@@ -184,7 +184,7 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 
 ## 批量操作
 
-在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
+在列表里勾选主机，然后选择一种操作：**执行命令…**、**检查连通性…**、**安装更新…**、**标签…**、**升级…**、**安装插件…**。表头的复选框勾选已加载的主机，
 **选中全部 N 台主机**则勾选所有符合条件的主机。按标签筛选时，不用勾选，点击**批量操作（N）**，就能对所有符合的主机执行操作。
 
 对话框会再次列出这些主机，你可以去掉其中一些。之后才符合条件的主机不包括在内。离线的主机在结果里显示为离线。
@@ -194,11 +194,12 @@ agent 每分钟发送一次主机的 CPU、内存、swap、磁盘和网络的用
 |---|---|---|
 | 执行命令 | `hosts:exec` | `command.exec.bulk` |
 | 检查连通性 | `hosts:exec` | `connection.check` |
+| [安装更新](inventory/software.md#安装更新) | `hosts:exec` | `package_updates.check`、`package_updates.install` |
 | 标签 | `hosts:annotate` | `host.tag.bulk` |
 | 升级 agent | `hosts:upgrade` | `agent.upgrade.bulk`，以及每个 agent 的 `agent.upgrade` |
 | 安装插件 | `plugins:manage` | `plugin.install.bulk` |
 
-Operator 可以执行命令和检查连接，Admin 可以使用全部操作，Viewer 都不能使用。
+Operator 可以执行命令、检查连接和安装更新，Admin 可以使用全部操作，Viewer 都不能使用。
 
 ### 给主机加标签
 
@@ -208,6 +209,8 @@ Operator 可以执行命令和检查连接，Admin 可以使用全部操作，Vi
 
 输入一行命令。它在 `sh -c` 里运行，在 Windows 上是 `cmd /c`；取消勾选就会直接启动程序。默认最多运行 30 秒，可以改成最多 300 秒。
 超过一台主机时，要先输入主机的数量，**在 N 台主机上执行**才能点击。
+
+如果项目里有保存的[脚本](scripts.md)，也可以在这里选择。脚本用自己的解释器和最长时间。
 
 每台主机的输出保留开头的 16 KiB，错误输出也一样。
 
@@ -250,7 +253,7 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 |---|---|
 | `queued`、`running` | 还没开始；已经开始 |
 | `succeeded` | 命令的退出码是 0；或连接可用；或 agent 已有新版本，正在重启；或插件已安装 |
-| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行 |
+| `failed` | 命令的退出码不是 0（`exit_nonzero`），或 agent 报告了错误（`agent_error`），或[连接有问题](#检查连通性)。如果是其他代码，说明什么也没有执行（[安装更新](inventory/software.md#安装更新)除外） |
 | `offline` | agent 没有连接，什么也没有发送 |
 | `cancelled` | 什么也没有发送：任务被取消，主机被归档、拒绝或移走，或者发起任务的人失去了权限（`forbidden`） |
 | `unknown` | 服务端停止了（`server_stopped`），或者没有收到结果（`no_reply`）。**命令可能已经运行**，升级或安装也可能仍会完成。请先查看主机 |
@@ -258,11 +261,12 @@ Windows 程序用系统的代码页或 UTF-8 输出，agent 根据字节判断�
 | `failed` 的代码 | 怎么办 |
 |---|---|
 | `not_sent` | 重试。 |
-| `busy` | 另一个任务正在升级这个 agent，请等待。 |
+| `busy` | 另一个任务正在升级这个 agent，或主机上另一个程序正在安装软件包，请等待。 |
 | `incompatible` | 升级 agent，或换一个版本的插件。 |
 | `needs_approval` | 插件想做的事比以前多。先看看是什么，再批准。页面上，这些主机显示为**需要审批**。 |
 | `plugin_not_installed` | 先安装插件。 |
 | `publisher_not_trusted`、`publisher_key_conflict`、`manifest_not_signed` | 见[插件](plugins/USERS.md)。 |
+| `not_root`、`unsupported`、`no_security_list`、`interrupted`、`not_back` | 见[安装更新](inventory/software.md#安装更新)。 |
 | `request_unreadable` | 重新发起一个任务。原因是 [KEK](configuration.md#ca-的密钥加密密钥kek) 换了，或者插件文件已经不在。 |
 
 - **取消任务…**：还没开始的主机不再执行。正在运行的命令无法停止。

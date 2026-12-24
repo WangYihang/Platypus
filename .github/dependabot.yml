@@ -154,6 +154,10 @@ updates:
       website-all:
         patterns:
           - "*"
+    ignore:
+      # "astro check" refuses TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: "/sdk/typescript"
@@ -168,6 +172,10 @@ updates:
       sdk-all:
         patterns:
           - "*"
+    ignore:
+      # Follows the oldest Node.js the package supports ("engines").
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # ---------- Rust (wasm plugins) ----------
   # 38 crates, one Cargo.lock each. Security alerts already cover them;

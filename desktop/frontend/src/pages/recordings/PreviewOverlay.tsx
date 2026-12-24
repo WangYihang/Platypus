@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Download, X } from "lucide-react";
+import { Download, Keyboard, X } from "lucide-react";
 
 import Mono from "../../components/Mono";
 import { font, palette, radius, space } from "../../layout/theme";
@@ -17,12 +17,13 @@ interface Props {
     projectId: string;
     onClose: () => void;
     onDownload: () => void;
+    onDownloadWithInput?: () => void;
 }
 
 // Vanilla fixed-position modal — Radix Dialog's focus trap interacts
 // badly with the asciinema player's keyboard handler and freezes the
 // page. We manage just Escape-to-close + body scroll lock.
-export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: Props) {
+export default function PreviewOverlay({ rec, projectId, onClose, onDownload, onDownloadWithInput }: Props) {
     const t = useT();
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -137,6 +138,11 @@ export default function PreviewOverlay({ rec, projectId, onClose, onDownload }: 
                     <Button variant="outline" onClick={onDownload}>
                         <Download className="size-3.5" /> {t("recordings:downloadCast")}
                     </Button>
+                    {onDownloadWithInput && (
+                        <Button variant="outline" onClick={onDownloadWithInput}>
+                            <Keyboard className="size-3.5" /> {t("recordings:downloadWithInput")}
+                        </Button>
+                    )}
                     <Button onClick={onClose}>{t("common:actions.close")}</Button>
                 </div>
             </div>

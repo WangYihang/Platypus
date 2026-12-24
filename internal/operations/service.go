@@ -511,12 +511,13 @@ type Service struct {
 	SetRelayPolicy *Op[SetRelayPolicyRequest, RelayPolicy]
 	SetHostRelay   *Op[SetHostRelayRequest, Done]
 
-	ListRecordings       *Op[ListRecordingsRequest, RecordingPage]
-	GetRecording         *Op[RecordingRequest, RecordingView]
-	OpenRecordingCast    *Op[RecordingRequest, RecordingCast]
-	RecordingDownloadURL *Op[RecordingRequest, RecordingURL]
-	UpdateRecording      *Op[UpdateRecordingRequest, RecordingView]
-	DeleteRecording      *Op[RecordingRequest, Done]
+	ListRecordings             *Op[ListRecordingsRequest, RecordingPage]
+	GetRecording               *Op[RecordingRequest, RecordingView]
+	OpenRecordingCast          *Op[RecordingRequest, RecordingCast]
+	OpenRecordingCastWithInput *Op[RecordingRequest, RecordingCastWithInput]
+	RecordingDownloadURL       *Op[RecordingRequest, RecordingURL]
+	UpdateRecording            *Op[UpdateRecordingRequest, RecordingView]
+	DeleteRecording            *Op[RecordingRequest, Done]
 
 	AuthInfo          *Op[AuthInfoRequest, AuthInfo]
 	Bootstrap         *Op[BootstrapRequest, NewSession]
@@ -587,6 +588,17 @@ type Service struct {
 	DeleteAlertChannel         *Op[AlertChannelRequest, DeletedAlertChannel]
 	TestAlertChannel           *Op[AlertChannelRequest, AlertChannelTest]
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
+
+	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
+	GetScript    *Op[ScriptRequest, ScriptView]
+	ScriptHosts  *Op[ScriptHostsRequest, ScriptHosts]
+	CreateScript *Op[CreateScriptRequest, ScriptView]
+	UpdateScript *Op[UpdateScriptRequest, ScriptView]
+	DeleteScript *Op[ScriptRequest, DeletedScript]
+	RunScript    *Op[RunScriptRequest, BulkTaskView]
+
+	CheckPackages   *Op[CheckPackagesRequest, BulkTaskView]
+	InstallPackages *Op[InstallPackagesRequest, BulkTaskView]
 
 	ListInspections         *Op[ListInspectionsRequest, InspectionsPage]
 	CreateInspection        *Op[CreateInspectionRequest, InspectionView]
@@ -681,6 +693,8 @@ func New(d Deps) *Service {
 	s.registerAlertMutes()
 	s.registerAlertChannels()
 	s.registerInspections()
+	s.registerScripts()
+	s.registerPackageUpdates()
 
 	s.registerResumable()
 	s.registerActivities()

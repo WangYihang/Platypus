@@ -45,10 +45,11 @@ role's permissions under *Admin → Access control*.
 
 As seeded on a new server (`internal/storage/migrations`). A
 permission added by an upgrade goes to the roles that could already do
-the same thing, so existing roles keep their access. There are two
+the same thing, so existing roles keep their access. There are three
 deliberate exceptions: the viewer tier lost environment values and command
-history ([host inventory](host-inventory.md#permissions)), and the viewer
-role lost [reading files](#reading-files).
+history ([host inventory](host-inventory.md#permissions)), the viewer
+role lost [reading files](#reading-files), and only Admin has
+[what was typed](terminal.md#what-was-typed) in recordings.
 
 | Permission | Allows | viewer | operator | admin |
 |---|---|:-:|:-:|:-:|
@@ -57,9 +58,9 @@ role lost [reading files](#reading-files).
 | `files:read` | List, read, preview and download files on hosts, also through MCP and with [`sz`](terminal.md#sending-files-with-rz-and-sz); [what uses the space of a disk](hosts.md#disk-space); the [log of a container](inventory/software.md#container-logs); the list of transfers | | ✓ | ✓ |
 | `activity:read` | Read the project's activity log, [long commands shortened](#commands-in-the-activity-log) | ✓ | ✓ | ✓ |
 | `activity:export` | Download the activity log | ✓ | ✓ | ✓ |
-| `recordings:read` | List, play and download terminal recordings | ✓ | ✓ | ✓ |
+| `recordings:read` | List, play and download terminal recordings, as the screen showed them | ✓ | ✓ | ✓ |
 | `inventory:read` | Environment view with values masked, fleet environment search; SSH audit, autostart and containers with commands masked; credential files, network security, updates, developer tools, Git repositories, services, backups and [known vulnerabilities](inventory/software.md#known-vulnerabilities); [machines on the networks](inventory/network.md#machines-on-the-networks); hardware, serial numbers masked; SSH key search; [compare hosts](inventory/changes.md#comparing-hosts) | ✓ | ✓ | ✓ |
-| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection; read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
+| `hosts:exec` | Open terminals, run commands, start and stop services and [containers](inventory/software.md#container-actions), renew the control proof token of a host, **bulk run a command**, check a connection, [install package updates](inventory/software.md#installing-updates); read, write, run, schedule and delete [scripts](scripts.md); read every bulk command of the project with its output, whoever ran it, cancel and retry it | | ✓ | ✓ |
 | `files:write` | Upload, edit, rename, chmod files, also upload with [`rz`](terminal.md#sending-files-with-rz-and-sz) | | ✓ | ✓ |
 | `files:delete` | Delete files | | ✓ | ✓ |
 | `rpc:invoke` | Bulk sysinfo and [calling a plugin by id and method](#calling-a-plugin-by-id-and-method); cancel resumable jobs; read packages, services and listening ports to compare hosts, and see that comparison; see what a host listens on | | ✓ | ✓ |
@@ -71,6 +72,7 @@ role lost [reading files](#reading-files).
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
 | `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
+| `recordings:read-input` | With `recordings:read`, download recordings [with what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it | | | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
@@ -168,8 +170,8 @@ shortened, too. A token needs the scope as well.
 - In the API, `full_command` has the complete command if `meta` has it
   shortened. `full_command_hidden` says that there is one you may not see.
 - Events from before v2.0.0 have only the short form.
-- The page of a [bulk command](hosts.md#bulk-tasks) shows all of it to
-  everyone with `hosts:exec`.
+- The page of a [bulk command](hosts.md#bulk-tasks) and of a
+  [script](scripts.md) shows all of it to everyone with `hosts:exec`.
 
 ## Give someone one project
 
