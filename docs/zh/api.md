@@ -151,7 +151,7 @@ echo "$SERVER/account/tokens/new#$(jq -rn --arg d "$doc" '$d|@uri')"
 | `second_factor_required` | 401 | 用密码登录时：密码正确，但还需要[第二步验证](hardening.md#第二步验证)的验证码。`reason` 是 `missing`、`wrong`、`used` 或 `locked`。 | 带上验证码；程序请使用访问令牌 |
 | `forbidden` | 403 | 角色或令牌不允许这样做。`permission` 写明缺少哪个权限。 | 否 |
 | `session_required` | 403 | 访问令牌不能这样做，因为这会改动令牌所有者的账号、第二步验证，改动谁必须使用它、谁是管理员，改动管理员的账号，或者备份服务端。 | 登录后 |
-| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应里有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。 | 在请求体里带上这两个字段；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}` |
+| `confirmation_required` | 403 | 已登录的用户必须再次证明是本人：缺少 `account_password`（账号密码），或者密码不对。响应里有 `reason` 时，说的是 `code`，也就是第二步验证的验证码。[改动管理员](permissions.md)、改动自己的第二步验证和备份服务端之前都会要求。这两个字段放在请求体里；对于角色，请求体是 `{"document": …, "account_password": …, "code": …}`。 | 带上 `account_password`；响应里有 `reason` 时再带上 `code` |
 | `second_factor_setup_required` | 403 | 服务端要求第二步验证，而登录的用户还没有设置。访问令牌不受影响。 | 在账号页面设置后 |
 | `not_found` | 404 | 不存在，或者调用者无权知道它存在。 | 否 |
 | `offline` | 404 | 主机的 agent 没有连接。 | 主机恢复在线后 |
