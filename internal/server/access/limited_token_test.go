@@ -59,4 +59,29 @@ func TestTokenForOneProject(t *testing.T) {
 	}
 }
 
+// Of the tokens of its owner it sees itself: the others name other projects.
+func TestTokenForOneProjectSeesItselfOnly(t *testing.T) {
+	s := newAccessServer(t)
+	own := s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{s.here.id}}, "projects:read")
+	other := s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{s.there.id}}, "projects:read")
+	ownID, _, _ := strings.Cut(own, ".")
+	otherID, _, _ := strings.Cut(other, ".")
+	var list struct {
+		Tokens []struct {
+			ID string `json:"token_id"`
+		}
+	}
+	s.get(t, "/api/v1/account/pat", own, &list)
+	if len(list.Tokens) != 1 || list.Tokens[0].ID != ownID {
+		t.Errorf("list: %+v", list.Tokens)
+	}
+	if w := s.do(http.MethodGet, "/api/v1/account/pat/"+ownID, own, ""); w.Code != http.StatusOK {
+		t.Errorf("itself: %d %s", w.Code, w.Body)
+	}
+	unknown := s.do(http.MethodGet, "/api/v1/account/pat/pat_nothing", own, "")
+	if w := s.do(http.MethodGet, "/api/v1/account/pat/"+otherID, own, ""); w.Code != http.StatusNotFound || w.Body.String() != unknown.Body.String() {
+		t.Errorf("the other: %d %s, one that is not there: %s", w.Code, w.Body, unknown.Body)
+	}
+}
+
 func discard[T any](_ T, err error) error { return err }
