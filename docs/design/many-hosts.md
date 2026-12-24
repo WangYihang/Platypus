@@ -1,0 +1,117 @@
+# SSH keys and files on many hosts
+
+Status: design, for v2.3.0. Nothing is built yet. Issues #650 and #651.
+
+Two things to do on many hosts at once: add or remove an SSH key (somebody leaves, somebody starts), and send one file (the same `nginx.conf` to 10 web hosts, the old one kept beside it).
+
+## 1. One engine: the bulk tasks
+
+Both are new kinds of bulk task. There is no second machinery, no new table and no migration.
+
+| Exists | Used for |
+| --- | --- |
+| Bulk tasks (`bulk_runner.go`): one try per host, result per host, stop after failures, cancel, retry by result, sealed request | All of it |
+| `package_install` (#616): a script inside the server, sent through the ordinary command call; `needs_approval` as a result | The model for the key kinds |
+| SSH audit: accounts, key files, fingerprints, effective sshd settings; alert for a new key | What is shown before; the check after |
+| Upload in parts (`resumable-upload.md`) | Writing the file |
+| `build_key`, object store, hourly sweep | Holding the file |
+
+New kinds: `ssh_key_add`, `ssh_key_remove`, `file_send`, `bulk_restore`. New routes under `/api/v1/projects/{pid}`: `ssh_keys/add`, `ssh_keys/remove`, `files/send`, and `restore` on a task. The limit of 500 hosts per task stays.
+
+## 2. SSH keys
+
+**Finding a key.** By fingerprint, never by comment. The script reads each line, skips options (with quotes), decodes the key and compares its SHA256. Every copy goes, with or without options. All other lines, comments included, stay byte for byte.
+
+**Which files.** Those sshd reads: `AuthorizedKeysFile` from `sshd -T`, asked per user if there are `Match` blocks, with `%h` and `%u` and several paths. A file that sshd does not read is left alone.
+
+**Writing.**
+
+- A file in a home is changed as that user, so root follows no link there. A link stays; its target changes only if the user may write it.
+- A folder that only root can write (`/etc/ssh/keys/%u`) is changed as root.
+- The new file is made beside the old one and renamed over it. Mode, owner, group, ACL and SELinux label are kept.
+- What cannot be written this way fails as `not_writable`, by name, with that file unchanged.
+
+**Adding.** To the first path of `AuthorizedKeysFile` of one named user, who must exist (the ready-made script *Add a user* makes users). Missing `~/.ssh` is made with 0700, the file with 0600. The server reads the pasted line, refuses private keys, weak keys and options. A key already there stays as it is.
+
+**Shown before.** The keys with fingerprints; the known places (host, user, file) from the inventory; how many other hosts are looked at too; that open SSH sessions are not ended. Then the number of hosts is typed, as for other bulk tasks. Several keys can go at once (`alice@laptop`, `alice@home`).
+
+**The last way in.** The host decides just before it writes, since the inventory may be old. If no account could sign in by SSH afterwards, nothing changes there and the result is `needs_approval`, with the reason and *Remove there too* on the task page. A way in is an account with a login shell that sshd lets in, and either an unrestricted key or a password while password sign-in is on. If it cannot tell (`sshd -T` fails, `AllowUsers`, `AuthenticationMethods`), it asks as well. A host without sshd does not ask. An account that merely loses its own last key is named in the result.
+
+**Copy and going back.** `.authorized_keys.platypus-YYYYMMDD-HHMM~` stays beside the file. *Restore* on the task page starts a new task that puts the copy back only while the file is still what the first task wrote; otherwise that host answers `changed_since`. Where adding made a new file, *Restore* does nothing: remove the key instead.
+
+**Tools that write keys again** (cloud-init, Ansible, a cloud's agent). We do not fight them. The SSH audit is collected again after the change, and the existing alert *New SSH key* reports a key that comes back. Keys that sshd gets from `AuthorizedKeysCommand`, and certificates of a `TrustedUserCAKeys`, are not in a file: the result says that they were not looked at.
+
+**Order.** 32 hosts at a time, no stop after failures: a leaver's key should go from as many hosts as possible.
+
+**Systems.** Linux, with an agent that runs as root. Not Windows (`administrators_authorized_keys` has its own rules) or macOS: the SSH audit covers neither.
+
+## 3. Files
+
+**On each host.** The server drives the existing upload; a small script does the rest.
+
+1. Open the upload. It resolves links and checks target and space.
+2. Compare the target. Same content, owner and mode: "already the same", nothing changes.
+3. Send the parts.
+4. Keep the old file under a second name with a hard link. It has the same owner, mode, label and time, and no bytes are copied. If that fails, nothing changes.
+5. Finish: an atomic rename. A target that somebody changed meanwhile answers `target_changed` and stays.
+
+| Case | Answer |
+| --- | --- |
+| Target ends in `/` | The file's name is added in the dialog, so the full path is visible before |
+| Target is a folder, device or mount point | Fails, nothing changed |
+| Target is a link | The link stays, the file behind it is replaced; the copy lies beside that file |
+| Folder missing | Fails: a typing mistake should not make folders |
+| Host offline | `offline`, nothing sent; *Retry* while the server holds the file |
+
+**Owner and mode.** Both optional. Empty keeps those of the old file; a new file is `root`, 0644. They are set right after the rename, so for a moment the file has the old ones. Setting them is refused, before anything is sent, in a folder that others than root can write.
+
+**The copy.** `.nginx.conf.platypus-YYYYMMDD-HHMM~`. Hidden, so `sites-enabled/*` does not load it; `~` at the end, so sudo, cron and logrotate should skip it too. *Restore* works as for keys.
+
+**Size and storage.** At most 64 MiB. The server holds the file once, sealed with the server's key, in the object store, and deletes it 7 days after the task ended. This changes a promise in the docs (question 3).
+
+**Order.** 5 hosts at a time, stop after the first failure, as for package updates. A wrong file reaches few hosts. Hosts already started still finish.
+
+**Systems.** Linux only.
+
+## 4. Who may do it
+
+No new permission. Operators and admins have all of these.
+
+| | Needs |
+| --- | --- |
+| Add, remove or restore keys | `hosts:exec` (the script runs as a command); the list of keys needs `inventory:read` |
+| Send or restore a file | `files:write` |
+
+The runner checks the creator's right again before each host (`admit`). The sign-in check before requests to an agent, planned on `claude/next-2.2.0`, belongs in the same place and then covers these kinds too; it was not in b9f16355. The activity log keeps who, the fingerprints and comments (or path, size and SHA256), the hosts and the results, never the file's content. AI clients (MCP) can neither start nor see these tasks, as today.
+
+## 5. Plugins and older agents
+
+No plugin and no agent changes, so **there is nothing for the owner to sign**. Keys work with any agent that runs commands. Files need `sys-files-write` and an agent with uploads in parts (`file_upload_parts`); on an older one the result is `needs_agent_upgrade`. Every failed host counts for the stop, so the dialog names such hosts and leaves them out before the task starts.
+
+## 6. Not in the first version
+
+Windows and macOS; options for a new key (`from=`); making users; keys that expire; SSH certificates; ending open sessions; folders or several files; templates; a command after the file; hosts caught up by themselves; schedules; deleting old copies; files over 64 MiB; MCP.
+
+## Drawings
+
+Made with the real components and sample data.
+
+| | 1440 | 390 |
+| --- | --- | --- |
+| Choose keys | ![](many-hosts/1-keys-1440.webp) | ![](many-hosts/1-keys-390.webp) |
+| Remove them | ![](many-hosts/2-remove-1440.webp) | ![](many-hosts/2-remove-390.webp) |
+| Result, one host asks | ![](many-hosts/3-removed-1440.webp) | ![](many-hosts/3-removed-390.webp) |
+| Add a key | ![](many-hosts/4-add-1440.webp) | ![](many-hosts/4-add-390.webp) |
+| Send a file | ![](many-hosts/5-send-1440.webp) | ![](many-hosts/5-send-390.webp) |
+| Result, stopped | ![](many-hosts/6-sent-1440.webp) | ![](many-hosts/6-sent-390.webp) |
+
+## Tried, and not tried
+
+Tried in shell scripts on Ubuntu 24.04: finding keys with options, quotes and comments (dash and busybox, same fingerprints as `ssh-keygen`; 200 keys in 0.6 s); `sshd -T` per user with `Match`; writing as the user, a link to a file of root being refused; the hard link keeping mode, ACL and time. Not tried: SELinux, real Alpine or RHEL hosts, the upload together with the hard link, sudo, cron and logrotate skipping the copy. These come first when building.
+
+## Questions for the owner
+
+1. **Should removing a key also look on the project's other Linux hosts, where the inventory does not know it?** Recommended: yes, ticked at first. Example: Alice's key was added to web-9 an hour ago, after the last collection. Cost: the task runs a short read on every host, and more hosts can show as offline.
+2. **Should a host that was offline be caught up by itself when it returns?** Recommended: not yet; *Retry* does it by hand. Example: db-3 is off for three days and comes back with Alice's key still on it. Cost of yes: tasks that stay open for days, and a part of the server that watches for returning hosts.
+3. **May the server hold a sent file, sealed, until 7 days after the task?** Recommended: yes. Example: db-3 is offline on Friday; on Monday *Retry* sends the same file. Cost: the docs say today that the server keeps no file contents, and that sentence must change.
+4. **Should a command run after the file, such as `nginx -t && systemctl reload nginx`, with the old file put back if it fails?** Recommended: later; until then *Run command* on the same hosts. Example: a bad `nginx.conf` lies on the hosts until somebody tests it. Cost of yes: sending a file would also need `hosts:exec`, and each host gets a second step that can fail.
