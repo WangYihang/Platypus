@@ -242,6 +242,8 @@ of them on 2026-12-23. The index of the official plugin directory is signed
 | R-19 | A compromised agent can connect a tunnel elsewhere than it reports, and so can answer in place of the target. Its host is lost anyway (A4). | Use services that prove who they are, with TLS or SSH, also through a tunnel. |
 | R-20 | The local port of a tunnel (`-L`) asks for no password: other users of the computer reach it, and web pages in a browser there can send requests to it and, by DNS rebinding, read answers. As with `ssh -L`. | End a tunnel that is not needed. Take care with services that ask for no password. |
 | R-21 | A false sign-in page can ask for password and code and use both at once. Where a second factor is required, whoever has the password of a user who has not set one up yet can do so first. An access token works without a code. | Require it early; *Admin → Users* shows who has none. Revoke tokens that are not needed. |
+| R-22 | A right password without the code of the second factor leaves no row in the activity log. Accepted: the page always asks in two steps, so every sign-in would leave such a row and hide the ones that matter. | Look at failed sign-ins with a wrong code: whoever made them had the password. Change it. |
+| R-23 | Whoever has the password of a user can keep the codes of that user's app locked with wrong ones, for up to 24 hours at a time. Accepted: a limit that they could not reach would not stop guessing. | Sign in with a recovery code, which works all the same, and change the password. Or an administrator removes the second factor. |
 
 ## What the review tested
 

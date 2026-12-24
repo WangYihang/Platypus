@@ -292,6 +292,11 @@ service may draw it.
 - Where it is required, somebody with the password of a user who has not set
   one up yet can do so first. Requiring it early keeps that time short, and
   *Admin → Users* shows who is missing.
+- A right password without a code leaves no row in the activity log. The page
+  always asks in two steps, so every sign-in would leave one, and nobody would
+  look at them. The first wrong code is there.
+- Whoever has the password can keep the codes locked with wrong ones. A
+  recovery code works all the same.
 
 ## Tests
 
