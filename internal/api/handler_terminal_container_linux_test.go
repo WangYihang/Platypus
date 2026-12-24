@@ -36,6 +36,7 @@ const shopWeb = "00000000000000000000000000000000000000000000000000000000000000a
 
 type fakeRuntime struct {
 	refuse string        // what it prints instead of starting a shell
+	silent bool          // it prints nothing, and does not end
 	ended  chan struct{} // closed when the shell has ended
 	dir    string
 }
@@ -71,6 +72,11 @@ func (r *fakeRuntime) serve(t *testing.T, stream io.ReadWriteCloser, meta []byte
 	}
 	out := func(p []byte) {
 		_ = link.WriteFrame(stream, &v2pb.ProcessFrame{Payload: &v2pb.ProcessFrame_Stdout{Stdout: bytes.Clone(p)}})
+	}
+	if r.silent {
+		_, _ = io.Copy(io.Discard, stream)
+		close(r.ended)
+		return
 	}
 	if r.refuse != "" {
 		out([]byte(r.refuse))
@@ -187,5 +193,34 @@ func TestTerminalContainer_NoShell(t *testing.T) {
 	_, _, err := ws.Read(t.Context())
 	if closed, ok := errors.AsType[websocket.CloseError](err); !ok || closed.Code != shellFailedCloseCode || closed.Reason != "shell_failed: the container has no shell" {
 		t.Errorf("ended with %v", err)
+	}
+}
+
+// A name that cannot be stored would leave the terminal without a recording.
+func TestTerminalContainer_ShellName(t *testing.T) {
+	for _, name := range []string{"/bin/\x00sh", "/bin/\xffsh", "/" + strings.Repeat("x", 300)} {
+		r := &fakeRuntime{refuse: "platypus-shell 1 " + name + "\r\n"}
+		ws, _ := r.open(t)
+		_, first, err := ws.Read(t.Context())
+		if closed, ok := errors.AsType[websocket.CloseError](err); !ok || closed.Code != shellFailedCloseCode {
+			t.Errorf("%.20q: read %.20q, %v", name, first, err)
+		}
+	}
+}
+
+// A runtime that never answers is not left running.
+func TestTerminalContainer_Silent(t *testing.T) {
+	defer func(d time.Duration) { containerShellWait = d }(containerShellWait)
+	containerShellWait = 50 * time.Millisecond
+	r := &fakeRuntime{silent: true}
+	ws, _ := r.open(t)
+	_, _, err := ws.Read(t.Context())
+	if closed, ok := errors.AsType[websocket.CloseError](err); !ok || closed.Reason != "shell_failed: the container did not answer in time" {
+		t.Errorf("ended with %v", err)
+	}
+	select {
+	case <-r.ended:
+	case <-time.After(5 * time.Second):
+		t.Error("it still runs")
 	}
 }
