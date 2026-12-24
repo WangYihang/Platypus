@@ -21,11 +21,11 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/net/proxy"
 
-	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/drain"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
 	"github.com/WangYihang/Platypus/internal/operations"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 func TestForward_Specs(t *testing.T) {
@@ -89,7 +89,7 @@ func TestForward_KnowsEveryEnd(t *testing.T) {
 // tunnelServer opens tunnels and connects them to the targets themselves.
 type tunnelServer struct {
 	*httptest.Server
-	refuse atomic.Pointer[serverError] // answer of the next requests
+	refuse atomic.Pointer[api.Error] // answer of the next requests
 	opened atomic.Int32
 	bind   atomic.Value
 	links  chan *websocket.Conn // each tunnel, once it is connected
@@ -98,6 +98,9 @@ type tunnelServer struct {
 func newTunnelServer(t *testing.T) *tunnelServer {
 	s := &tunnelServer{links: make(chan *websocket.Conn, 10)}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v1/projects", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"projects":[{"id":"p","name":"web"}]}`)
+	})
 	mux.HandleFunc("POST /api/v1/projects/{pid}/tunnels", func(w http.ResponseWriter, r *http.Request) {
 		if e := s.refuse.Load(); e != nil {
 			w.WriteHeader(e.Status)
@@ -221,13 +224,16 @@ type running struct {
 
 // start runs cmd against s with a token, or with code if there is one.
 func start(t *testing.T, s *tunnelServer, code string, cmd forwardCmd) *running {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // no profiles
 	ctx, cancel := context.WithCancel(t.Context())
 	r := &running{stop: cancel, done: make(chan error, 1)}
-	cmd.Server, cmd.in, cmd.out, cmd.errOut = s.URL, strings.NewReader(code+"\n"), &r.out, &r.errOut
+	cmd.Server = s.URL
 	if code == "" {
-		cmd.Token, cmd.Project, cmd.Host = "pat_x", "p", "h"
+		cmd.Token, cmd.Host = "pat_x", "h"
 	}
-	go func() { r.done <- cmd.Run(&runContext{ctx}) }()
+	go func() {
+		r.done <- cmd.Run(&runContext{Context: ctx, in: strings.NewReader(code + "\n"), out: &r.out, errOut: &r.errOut})
+	}()
 	t.Cleanup(cancel)
 	return r
 }
@@ -391,7 +397,7 @@ func TestForward_ConnectsAgain(t *testing.T) {
 		c := dial(t, addr)
 		roundTrip(t, c)
 		if i == 1 { // the host stays away for a while
-			s.refuse.Store(&serverError{Status: 404, Code: apierror.CodeOffline, Message: "agent not connected"})
+			s.refuse.Store(&api.Error{Status: 404, Code: api.CodeOffline, Message: "agent not connected"})
 			time.AfterFunc(2500*time.Millisecond, func() { s.refuse.Store(nil) })
 		}
 		end(<-s.links)
@@ -414,15 +420,17 @@ func TestForward_ConnectsAgain(t *testing.T) {
 
 func TestForward_Refusals(t *testing.T) {
 	s := newTunnelServer(t)
-	refused := func(status int, code apierror.Code) *serverError { return &serverError{status, code, "no because"} }
+	refused := func(status int, code api.Code) *api.Error {
+		return &api.Error{Status: status, Code: code, Message: "no because"}
+	}
 	for name, c := range map[string]struct {
-		refuse *serverError
+		refuse *api.Error
 		code   string
 		want   string
 	}{
-		"turned off":        {refused(409, apierror.CodeConflict), "", "no because"},
-		"offline":           {refused(404, apierror.CodeOffline), "", "no because"},
-		"wrong token":       {refused(401, apierror.CodeUnauthenticated), "", "the access token is wrong"},
+		"turned off":        {refused(409, api.CodeConflict), "", "no because"},
+		"offline":           {refused(404, api.CodeOffline), "", "no because"},
+		"wrong token":       {refused(401, api.CodeUnauthenticated), "", "the access token is wrong"},
 		"a proxy":           {refused(502, ""), "", "HTTP status 502"},
 		"wrong code":        {nil, "t1.wrong", "the code is wrong"},
 		"not a code at all": {nil, "x", "not a code"},
@@ -430,7 +438,7 @@ func TestForward_Refusals(t *testing.T) {
 	} {
 		s.refuse.Store(c.refuse)
 		r := start(t, s, c.code, forwardCmd{Socks: []string{"0"}})
-		if err := r.ended(t); err == nil || !strings.Contains(err.Error(), c.want) {
+		if err := r.ended(t); err == nil || !strings.Contains(explain(err), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
 		if r.out.String() != "" {
@@ -457,7 +465,7 @@ func TestForward_Code(t *testing.T) {
 
 func TestForward_WorthRetry(t *testing.T) {
 	now := time.Now()
-	server := func(status int, code apierror.Code) error { return &serverError{Status: status, Code: code} }
+	server := func(status int, code api.Code) error { return &api.Error{Status: status, Code: code} }
 	for _, c := range []struct {
 		err  error
 		lost time.Time
@@ -467,16 +475,16 @@ func TestForward_WorthRetry(t *testing.T) {
 		{errors.New("no route"), now, true},
 		{&tunnelEnded{4002, "agent_reconnected"}, now, true},
 		{&tunnelEnded{4004, "ended"}, now, false},
-		{server(401, apierror.CodeUnauthenticated), now, false},
-		{server(403, apierror.CodeForbidden), now, false},
-		{server(404, apierror.CodeNotFound), now, false},
+		{server(401, api.CodeUnauthenticated), now, false},
+		{server(403, api.CodeForbidden), now, false},
+		{server(404, api.CodeNotFound), now, false},
 		{server(404, ""), now, true},
-		{server(409, apierror.CodeConflict), now, true},
-		{server(409, apierror.CodeConflict), now.Add(-3 * time.Minute), false},
-		{server(500, apierror.CodeInternal), now, true},
-		{server(501, apierror.CodeUnsupported), now, false},
-		{server(503, apierror.CodeUnavailable), now, true},
-		{server(503, apierror.CodeNotConfigured), now, false},
+		{server(409, api.CodeConflict), now, true},
+		{server(409, api.CodeConflict), now.Add(-3 * time.Minute), false},
+		{server(500, api.CodeInternal), now, true},
+		{server(501, api.CodeUnsupported), now, false},
+		{server(503, api.CodeUnavailable), now, true},
+		{server(503, api.CodeNotConfigured), now, false},
 	} {
 		if got := worthRetry(c.err, c.lost); got != c.want {
 			t.Errorf("%#v: %v", c.err, got)

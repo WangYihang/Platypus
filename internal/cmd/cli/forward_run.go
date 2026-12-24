@@ -15,9 +15,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/forward"
 	"github.com/WangYihang/Platypus/internal/link"
+	"github.com/WangYihang/Platypus/sdk/go/v2/api"
 )
 
 const (
@@ -87,9 +87,9 @@ func (f *forwarder) run(ctx context.Context) error {
 		case f.api.host == "":
 			return fmt.Errorf("%w. Get a new code in the web UI and start again", err)
 		}
-		if err.Error() != last {
-			f.say("%s. Trying to connect again.", err)
-			last = err.Error()
+		if why := explain(err); why != last {
+			f.say("%s. Trying to connect again.", why)
+			last = why
 		}
 		select {
 		case <-ctx.Done():
@@ -109,21 +109,21 @@ func worthRetry(err error, lost time.Time) bool {
 	if ended, ok := errors.AsType[*tunnelEnded](err); ok {
 		return ended.code != tunnelFinal
 	}
-	var se *serverError
-	if !errors.As(err, &se) {
+	refused, ok := errors.AsType[*api.Error](err)
+	if !ok {
 		return true // the network
 	}
-	switch se.Code {
+	switch refused.Code {
 	case "": // a proxy before the server
 		return true
-	case apierror.CodeOffline, apierror.CodeRateLimited, apierror.CodeRequestTimeout:
+	case api.CodeOffline, api.CodeRateLimited, api.CodeRequestTimeout:
 		return true
-	case apierror.CodeConflict:
+	case api.CodeConflict:
 		return time.Since(lost) < tunnelConflictWait
-	case apierror.CodeUnsupported, apierror.CodeNotConfigured:
+	case api.CodeUnsupported, api.CodeNotConfigured:
 		return false
 	}
-	return se.Status >= http.StatusInternalServerError
+	return refused.Status >= http.StatusInternalServerError
 }
 
 // connected says where to connect to. The first time it starts to accept.
