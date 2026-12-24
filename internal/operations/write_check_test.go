@@ -159,7 +159,8 @@ func TestTheRightIsReadAgainWithTheWrite(t *testing.T) {
 	})
 }
 
-// A new user's memberships need the right in each project, at the write too.
+// A new user's memberships need the right in each project, at the write too,
+// and as long as they last.
 func TestMembershipsOfANewUserAreReadAgain(t *testing.T) {
 	onBothDatabases(t, func(t *testing.T, l *lateChange) {
 		ctx := t.Context()
@@ -176,10 +177,25 @@ func TestMembershipsOfANewUserAreReadAgain(t *testing.T) {
 		if err := write("first"); err != nil {
 			t.Error(err)
 		}
-		if err := l.db.Projects().AddMember(ctx, "A", "lead", user.RoleViewer); err != nil {
+		l.endsIn(t, time.Hour)
+		if err := write("second"); KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("for longer than the caller has access: %v", err)
+		}
+		plain := &Call{Spec: &Spec{Action: authz.ProjectsSettings}, Caller: caller, Resource: authz.Resource{ProjectID: "A"}}
+		set := func() error {
+			return l.db.AdminSettings().Upsert(l.svc.checkWrites(ctx, plain), "key", "1", "lead", time.Now())
+		}
+		if err := set(); err != nil {
+			t.Errorf("before the end: %v", err)
+		}
+		l.endsIn(t, -time.Second)
+		if err := set(); KindOf(err) != apierror.CodeForbidden {
+			t.Errorf("after the end: %v", err)
+		}
+		if _, err := l.db.ExecContext(ctx, `UPDATE project_members SET ends_at = 0, role = 'viewer' WHERE user_id = 'lead'`); err != nil {
 			t.Fatal(err)
 		}
-		if err := write("second"); KindOf(err) != apierror.CodeForbidden {
+		if err := write("third"); KindOf(err) != apierror.CodeForbidden {
 			t.Errorf("without the right: %v", err)
 		}
 	})
@@ -243,30 +259,49 @@ func TestTheEndOfAccessIsReadAgainWithTheWrite(t *testing.T) {
 	})
 }
 
-// A link that passed its check gives nothing when the access of its maker ends
+// A link that passed its check gives nothing when its maker loses the right
 // before the write, and stays unused.
 func TestTheRightOfTheMakerIsReadAgainWithTheUse(t *testing.T) {
 	onBothDatabases(t, func(t *testing.T, l *lateChange) {
 		s, ctx := l.svc, t.Context()
 		maker := l.signedIn(t, "boss", user.RoleAdmin, "")
-		made, err := s.CreateInvitation.Do(ctx, maker, &CreateInvitationRequest{Recipient: "Ann", Role: "viewer", Projects: []ProjectRole{{Project: "A", Role: "viewer"}}})
+		invitation, err := s.CreateInvitation.Do(ctx, maker, &CreateInvitationRequest{Recipient: "Ann", Role: "viewer", Projects: []ProjectRole{{Project: "A", Role: "viewer"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		gives, c, err := s.mayStillGive(ctx, made.Link, false)
+		password, err := s.CreatePasswordLink.Do(ctx, maker, &CreatePasswordLinkRequest{UserID: "u-outsider"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		use := func() error {
-			u := &user.User{ID: "ann", Username: "ann", PasswordHash: "x", Role: user.RoleViewer, CreatedAt: time.Now()}
-			return linkUsed(l.db.AccountLinks().UseInvitation(s.checkRights(ctx, c), made.Link, time.Now(), u, noAdministrator, gives...), "use")
-		}
-		for _, role := range []string{"viewer", "admin"} {
-			if _, err := l.db.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = 'boss'`, role); err != nil {
-				t.Fatal(err)
+		role := func(r string) {
+			if _, err := l.db.ExecContext(ctx, `UPDATE users SET role = ? WHERE id = 'boss'`, r); err != nil {
+				t.Error(err)
 			}
-			if err := use(); (err == nil) != (role == "admin") || (err != nil && KindOf(err) != apierror.CodeNotFound) {
-				t.Errorf("the maker is %s: %v", role, err)
+		}
+		for name, use := range map[string]func() error{
+			"invitation": func() error {
+				_, err := s.UseInvitation.Do(ctx, &Caller{Origin: OriginREST}, &UseInvitationRequest{Secret: invitation.Secret, Username: "ann", Password: "long enough"})
+				return err
+			},
+			"password": func() error {
+				_, err := s.UsePasswordLink.Do(ctx, &Caller{Origin: OriginREST}, &UsePasswordLinkRequest{Secret: password.Secret, Password: "long enough"})
+				return err
+			},
+		} {
+			asked := 0
+			s.now = func() time.Time { // first for the lookup of the link, then for the write
+				if asked++; asked == 2 {
+					role("viewer")
+				}
+				return time.Now()
+			}
+			if err := use(); asked != 2 || KindOf(err) != apierror.CodeNotFound {
+				t.Errorf("%s without the right: %v, asked %d times", name, err, asked)
+			}
+			s.now = time.Now
+			role("admin")
+			if err := use(); err != nil {
+				t.Errorf("%s with the right: %v", name, err)
 			}
 		}
 	})
