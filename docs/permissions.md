@@ -59,8 +59,8 @@ role lost [reading files](#reading-files), and only Admin has
 | `inventory:refresh` | Collect the inventory on demand | | ✓ | ✓ |
 | `inventory:accept` | Accept changes of [watched files](inventory/changes.md#file-integrity), so that later scans compare with them; mark [problems](inventory/health.md#problems) and [vulnerabilities](inventory/software.md#known-vulnerabilities) as expected | | ✓ | ✓ |
 | `alerts:ack` | Acknowledge alerts | | ✓ | ✓ |
-| `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it | | ✓ | ✓ |
-| `recordings:read-input` | With `recordings:read`, download recordings [with what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it | | | ✓ |
+| `tunnels:open` | [Forward ports](port-forwarding.md) through any host of the project to the targets it allows; by an upgrade, roles you made get it only if they hold all other permissions of admin, and a token needs this scope written in it, except [older ones](#older-tokens) | | ✓ | ✓ |
+| `recordings:read-input` | With `recordings:read`, download recordings [with what was typed](terminal.md#what-was-typed), also passwords; by an upgrade no role you made gets it, and a token needs this scope written in it, except [older ones](#older-tokens) | | | ✓ |
 | `alerts:manage` | Change alert rules and [inspections](inspections.md) | | | ✓ |
 | `hosts:annotate` | **Edit host notes and tags**; mark machines on the networks as expected | | | ✓ |
 | `hosts:manage` | Approve, reject, archive, restore, replace and remove hosts, stop their agents | | | ✓ |
@@ -89,6 +89,12 @@ agent runs as root or is in the `docker` group is in
 `enrollment:issue` and `enrollment:revoke` are still seeded (operator
 and admin hold them) but no operation checks them; enrollment needs
 `hosts:enroll`.
+
+## Older tokens
+
+The scopes of a token made before v2.0.0 may count only over MCP: in the REST API it
+can do all that its owner can, until its permissions are saved once under *Account →
+Tokens*. Its page there says that it is an older token.
 
 ## Reading files
 

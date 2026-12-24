@@ -43,8 +43,8 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 | `inventory:refresh` | 随时重新采集主机资产 | | ✓ | ✓ |
 | `inventory:accept` | 接受[受监控的文件](inventory/changes.md#文件完整性)的变化，之后的扫描以接受后的内容为准；把[故障](inventory/health.md#故障)和[漏洞](inventory/software.md#已知漏洞)标记为预期内 | | ✓ | ✓ |
 | `alerts:ack` | 确认告警 | | ✓ | ✓ |
-| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它 | | ✓ | ✓ |
-| `recordings:read-input` | 和 `recordings:read` 一起，下载[包含输入内容](terminal.md#输入的内容)的录像，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它 | | | ✓ |
+| `tunnels:open` | 通过项目的任何主机，把[端口转发](port-forwarding.md)到项目允许的目标；升级时，你自己创建的角色只有在拥有 admin 的其他所有权限时才会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | ✓ | ✓ |
+| `recordings:read-input` | 和 `recordings:read` 一起，下载[包含输入内容](terminal.md#输入的内容)的录像，其中可能有密码；升级时，你自己创建的角色不会得到它；令牌的权限范围里必须明确写有它（[旧令牌](#旧令牌)除外） | | | ✓ |
 | `alerts:manage` | 修改告警规则和[巡检](inspections.md) | | | ✓ |
 | `hosts:annotate` | **编辑主机的备注和标签**；把网络中的机器标记为预期内 | | | ✓ |
 | `hosts:manage` | 批准、拒绝、归档、恢复、替换和移除主机，停止 agent | | | ✓ |
@@ -69,6 +69,11 @@ API 调用、MCP 工具和网页上的操作，每一个都对应一个权限，
 
 `enrollment:issue` 和 `enrollment:revoke` 仍会创建（Operator 和 Admin 拥有），但没有任何操作检查它们；
 注册需要的是 `hosts:enroll`。
+
+## 旧令牌
+
+v2.0.0 之前创建的令牌，权限范围可能只在 MCP 里起作用：在 REST API 里，它能做所有者能做的所有事，
+直到你在*账号 → 令牌*里保存一次它的权限。它的页面会说明这是旧令牌。
 
 ## 读取文件
 
