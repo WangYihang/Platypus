@@ -29,6 +29,19 @@ choose.** Who may run commands may also change every script of the project.
 - The server keeps the text encrypted with its
   [KEK](configuration.md#the-ca-key-encryption-key). Without one there are no scripts.
 
+## Ready-made scripts
+
+**Ready-made scripts** has ten for common work: find large files, check certificates,
+clean old logs, downloaded packages and Docker, install common tools or Docker, set up daily
+security updates, add a user or swap. **Add** makes a copy in the project, which is yours
+to change and run. An upgrade of the server does not change copies.
+
+- Each says what it changes and on which systems it was tried. They were tried as root in containers.
+- **What deletes only shows it at first.** Run it, read the output, then change
+  `DELETE=no` to `DELETE=yes` in its first lines.
+- What can be set is in the first lines as well, for example the days or the size.
+- They need only `sh`. On a system that a script does not know, it changes nothing and fails.
+
 ## Run it
 
 **Run now…** shows the hosts and asks for their number. It runs the text
@@ -83,6 +96,7 @@ Under `/api/v1/projects/{project_id}`, described in full in
 | `PATCH /scripts/{id}` | The same fields and the `revision` you read. 409 if it is no longer the present one |
 | `DELETE /scripts/{id}` | Keeps its runs |
 | `POST /scripts/{id}/run` | Starts a bulk task on the hosts of the script, or on `agent_ids`. With `revision` only if that is the present one |
+| `GET /ready_scripts` | The ready-made scripts with their texts, in English and Chinese. `POST /scripts` makes the copy |
 | `GET /script_hosts` | How many hosts `interpreter`, `tag` and `not_tag` match, and how many are left out for their system |
 | `GET /bulk_tasks?script_id={id}` | The runs of a script |
 

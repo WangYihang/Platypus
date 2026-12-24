@@ -16,12 +16,20 @@ export type ScriptFields = Refine<Required<api.ScriptFields>, { schedule: Schedu
 
 export type ScriptHosts = api.ScriptHosts;
 
+export type ReadyScript = api.ReadyScript;
+
 const base = (pid: string) => `/api/v1/projects/${encodeURIComponent(pid)}`;
 const path = (pid: string, id: string) => `${base(pid)}/scripts/${encodeURIComponent(id)}`;
 
 /** All of them, without their text: a project has at most 200. */
 export async function listScripts(pid: string): Promise<Script[]> {
     const j = await authJSON<{ scripts: Script[] }>(`${base(pid)}/scripts?limit=${MAX_PAGE_LIMIT}`);
+    return j.scripts;
+}
+
+/** The scripts that come with the server. */
+export async function listReadyScripts(pid: string): Promise<ReadyScript[]> {
+    const j = await authJSON<api.ReadyScripts>(`${base(pid)}/ready_scripts`);
     return j.scripts;
 }
 

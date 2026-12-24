@@ -2394,6 +2394,15 @@ export class Operations {
     }
 
     /**
+     * List the ready-made scripts
+     * They come with the server, each with its text and, in English and Chinese, what it
+     * does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+     */
+    readyScriptList(pid: string): Promise<t.ReadyScripts> {
+        return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/ready_scripts`);
+    }
+
+    /**
      * Collect the host's login events now
      * Reads what is new in the host's login records and logs and answers with
      * the number of new events, since when the timeline is complete, and what

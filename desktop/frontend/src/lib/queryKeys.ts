@@ -187,6 +187,8 @@ export const qk = {
         ["scripts", projectId] as const,
     scriptList: (projectId: string) =>
         ["scripts", projectId, "list"] as const,
+    readyScripts: (projectId: string) =>
+        ["scripts", projectId, "ready"] as const,
     script: (projectId: string, id: string) =>
         ["scripts", projectId, "one", id] as const,
     scriptHosts: (projectId: string, of: object) =>

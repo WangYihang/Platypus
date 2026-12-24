@@ -3825,6 +3825,11 @@ export interface HostsByTagResult {
     host_ids: string[];
 }
 
+export interface InBothLanguages {
+    en: string;
+    zh: string;
+}
+
 export interface IncompatibleJSON {
     /** Code says it for programs, and is stable. */
     code: Code;
@@ -5749,6 +5754,22 @@ export interface ReadHostListsBody {
     host_ids: string[];
     /** Section is packages, services or listeners. */
     section: string;
+}
+
+export interface ReadyScript {
+    /** About says what it does and what it changes on the host. */
+    about: InBothLanguages;
+    id: string;
+    name: InBothLanguages;
+    /** Settings: it does nothing useful before its first lines are filled in. */
+    settings?: boolean;
+    /** Systems are those it was tried on. */
+    systems: string[];
+    text: string;
+}
+
+export interface ReadyScripts {
+    scripts: ReadyScript[];
 }
 
 export interface ReauditRequest {

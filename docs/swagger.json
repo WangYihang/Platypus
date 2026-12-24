@@ -21515,6 +21515,53 @@
                 }
             }
         },
+        "/api/v1/projects/{pid}/ready_scripts": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "They come with the server, each with its text and, in English and Chinese, what it\ndoes. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "scripts"
+                ],
+                "summary": "List the ready-made scripts",
+                "operationId": "ready_script_list",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Project ID",
+                        "name": "pid",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReadyScripts"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.deniedJSON"
+                        }
+                    },
+                    "404": {
+                        "description": "no such project",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    }
+                }
+            }
+        },
         "/api/v1/projects/{pid}/recordings": {
             "get": {
                 "security": [
@@ -36234,6 +36281,20 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.ReadyScripts": {
+            "type": "object",
+            "required": [
+                "scripts"
+            ],
+            "properties": {
+                "scripts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.ReadyScript"
+                    }
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.RecordingPage": {
             "type": "object",
             "required": [
@@ -38858,6 +38919,61 @@
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages": {
+            "type": "object",
+            "required": [
+                "en",
+                "zh"
+            ],
+            "properties": {
+                "en": {
+                    "type": "string"
+                },
+                "zh": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_WangYihang_Platypus_internal_readyscripts.ReadyScript": {
+            "type": "object",
+            "required": [
+                "about",
+                "id",
+                "name",
+                "systems",
+                "text"
+            ],
+            "properties": {
+                "about": {
+                    "description": "About says what it does and what it changes on the host.",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages"
+                        }
+                    ]
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_readyscripts.InBothLanguages"
+                },
+                "settings": {
+                    "description": "Settings: it does nothing useful before its first lines are filled in.",
+                    "type": "boolean"
+                },
+                "systems": {
+                    "description": "Systems are those it was tried on.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "text": {
+                    "type": "string"
                 }
             }
         },

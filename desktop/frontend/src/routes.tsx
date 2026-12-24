@@ -55,6 +55,7 @@ const RecordingsPage = page(() => import("./pages/RecordingsPage"), "recordings"
 const TasksPage = page(() => import("./pages/tasks/TasksPage"), "plugins", "tasks");
 const TaskPage = page(() => import("./pages/tasks/TaskPage"), "hosts", "plugins", "tasks");
 const ScriptsPage = page(() => import("./pages/scripts/ScriptsPage"), "plugins", "scripts", "tasks");
+const ReadyScriptsPage = page(() => import("./pages/scripts/ReadyScriptsPage"), "scripts");
 const ScriptPage = page(() => import("./pages/scripts/ScriptPage"), "hosts", "plugins", "scripts", "tasks");
 const ScriptFormPage = page(() => import("./pages/scripts/ScriptFormPage"), "scripts");
 const TransfersPage = page(() => import("./pages/TransfersPage"));
@@ -235,6 +236,7 @@ export const routeTree: RouteObject[] = [
                                     { path: "tasks", ...TasksPage },
                                     { path: "tasks/:taskId", ...TaskPage },
                                     { path: "scripts", ...ScriptsPage },
+                                    { path: "scripts/ready", ...ReadyScriptsPage },
                                     { path: "scripts/new", ...ScriptFormPage },
                                     { path: "scripts/:scriptId", ...ScriptPage },
                                     { path: "scripts/:scriptId/edit", ...ScriptFormPage },

@@ -3650,6 +3650,11 @@ type HostsByTagResult struct {
 	HostIDs []string `json:"host_ids"`
 }
 
+type InBothLanguages struct {
+	En string `json:"en"`
+	Zh string `json:"zh"`
+}
+
 type IncompatibleJSON struct {
 	// Code says it for programs, and is stable.
 	Code Code `json:"code"`
@@ -5464,6 +5469,22 @@ type ReadHostListsBody struct {
 	HostIDs []string `json:"host_ids"`
 	// Section is packages, services or listeners.
 	Section string `json:"section"`
+}
+
+type ReadyScript struct {
+	// About says what it does and what it changes on the host.
+	About InBothLanguages `json:"about"`
+	ID    string          `json:"id"`
+	Name  InBothLanguages `json:"name"`
+	// Settings: it does nothing useful before its first lines are filled in.
+	Settings bool `json:"settings,omitzero"`
+	// Systems are those it was tried on.
+	Systems []string `json:"systems"`
+	Text    string   `json:"text"`
+}
+
+type ReadyScripts struct {
+	Scripts []ReadyScript `json:"scripts"`
 }
 
 type ReauditRequest struct {

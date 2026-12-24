@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { FileCode, Plus } from "lucide-react";
+import { FileCode, LibraryBig, Plus } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import DataTable, { type CompleteColumn } from "@/components/DataTable";
@@ -9,7 +9,7 @@ import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import { Button } from "@/components/ui/button";
 import { useCurrentProject } from "@/layout/ProjectShell";
-import { newScriptHref, scriptHref, taskHref } from "@/layout/nav";
+import { newScriptHref, readyScriptsHref, scriptHref, taskHref } from "@/layout/nav";
 import type { Script } from "@/lib/api";
 import { useScripts } from "@/lib/queries/scripts";
 import { scheduleText } from "@/lib/schedule";
@@ -28,12 +28,20 @@ export default function ScriptsPage() {
     const { data, error, refetch } = useScripts(project.id);
     const columns = useMemo(() => scriptColumns(t, project.slug), [t, project.slug]);
     const add = (
-        <Button asChild size="sm">
-            <Link to={newScriptHref(project.slug)}>
-                <Plus />
-                {t("scripts:add")}
-            </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm" variant="outline">
+                <Link to={readyScriptsHref(project.slug)}>
+                    <LibraryBig />
+                    {t("scripts:ready.title")}
+                </Link>
+            </Button>
+            <Button asChild size="sm">
+                <Link to={newScriptHref(project.slug)}>
+                    <Plus />
+                    {t("scripts:add")}
+                </Link>
+            </Button>
+        </div>
     );
     return (
         <PageBody>

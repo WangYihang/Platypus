@@ -3485,6 +3485,13 @@ func (c *Client) ReadHostLists(ctx context.Context, pid string, body *ReadHostLi
 	return call[HostListsRead](ctx, c, request{method: "POST", path: "/api/v1/projects/" + url.PathEscape(pid) + "/inventory/compare/read", body: body})
 }
 
+// ReadyScriptList: List the ready-made scripts
+// They come with the server, each with its text and, in English and Chinese, what it
+// does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+func (c *Client) ReadyScriptList(ctx context.Context, pid string) (*ReadyScripts, error) {
+	return call[ReadyScripts](ctx, c, request{method: "GET", path: "/api/v1/projects/" + url.PathEscape(pid) + "/ready_scripts"})
+}
+
 // RefreshAuthEvents: Collect the host's login events now
 // Reads what is new in the host's login records and logs and answers with
 // the number of new events, since when the timeline is complete, and what

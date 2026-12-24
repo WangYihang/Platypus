@@ -3,7 +3,16 @@
     "add": "New script",
     "theScript": "the script",
     "none": "No scripts yet",
-    "noneWhy": "Save a script to run it again on the same hosts, by hand or at a time you choose.",
+    "noneWhy": "Take a ready-made one, or write your own. It runs by hand or at a time you choose.",
+    "ready": {
+        "title": "Ready-made scripts",
+        "subtitle": "They come with the server. Add one to this project, then change it, choose its hosts and run it.",
+        "add": "Add",
+        "addNamed": "Add “{{name}}”",
+        "added": "Added to this project. Nothing has run yet.",
+        "settings": "Fill in its first lines before you run it.",
+        "tried": "Tried in containers of {{systems}}."
+    },
     "gone": {
         "title": "No such script",
         "why": "It may have been deleted. Its runs are still among the tasks."

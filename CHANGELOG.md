@@ -5,6 +5,14 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
+### Added (v2.2.0)
+
+- (scripts) **Ready-made scripts** (#647): *Activity → Scripts → Ready-made scripts* has
+  ten for common work, such as cleaning logs, installing Docker or adding a user, with what each
+  changes and where it was tried. One click makes a copy in the project. What deletes only
+  shows at first what it would delete. API: `GET /ready_scripts`. See
+  [the guide](docs/scripts.md#ready-made-scripts).
+
 ### Added (v2.1.0)
 
 - (release) **The Compose files and the Helm chart are files of the release**:

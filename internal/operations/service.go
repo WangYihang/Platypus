@@ -590,6 +590,7 @@ type Service struct {
 	RetryAlertDelivery         *Op[RetryAlertDeliveryRequest, RetriedAlertDelivery]
 
 	ListScripts  *Op[ListScriptsRequest, ScriptsPage]
+	ReadyScripts *Op[ReadyScriptsRequest, ReadyScripts]
 	GetScript    *Op[ScriptRequest, ScriptView]
 	ScriptHosts  *Op[ScriptHostsRequest, ScriptHosts]
 	CreateScript *Op[CreateScriptRequest, ScriptView]

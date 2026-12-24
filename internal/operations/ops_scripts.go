@@ -11,6 +11,7 @@ import (
 	"github.com/WangYihang/Platypus/internal/apierror"
 	"github.com/WangYihang/Platypus/internal/authz"
 	"github.com/WangYihang/Platypus/internal/cryptobox"
+	"github.com/WangYihang/Platypus/internal/readyscripts"
 	"github.com/WangYihang/Platypus/internal/storage"
 )
 
@@ -145,6 +146,16 @@ type ScriptHosts struct {
 	LeftOut int `json:"left_out"`
 }
 
+// ReadyScriptsRequest asks for the scripts that come with the server.
+type ReadyScriptsRequest struct{ Project string }
+
+func (r *ReadyScriptsRequest) scope() Scope { return Scope{Project: r.Project} }
+
+// ReadyScripts are the scripts that come with the server.
+type ReadyScripts struct {
+	Scripts []readyscripts.ReadyScript `json:"scripts"`
+}
+
 // DeletedScript is the answer to deleting one.
 type DeletedScript struct {
 	Deleted bool `json:"deleted"`
@@ -156,6 +167,7 @@ func (s *Service) registerScripts() {
 	}
 	s.ListScripts = define(s, Spec{Name: "script_list", Action: authz.HostsExec, Audit: audit("script.list", true)}, s.listScripts)
 	s.GetScript = define(s, Spec{Name: "script_get", Action: authz.HostsExec, Audit: audit("script.get", true)}, s.getScript)
+	s.ReadyScripts = define(s, Spec{Name: "ready_script_list", Action: authz.HostsExec}, s.readyScripts)
 	s.ScriptHosts = define(s, Spec{Name: "script_hosts", Action: authz.HostsExec}, s.scriptHosts)
 	s.CreateScript = define(s, Spec{
 		Name: "script_create", Action: authz.HostsExec, SideEffect: Additive, Audit: audit("script.create", false),
@@ -416,6 +428,10 @@ func (s *Service) scriptHosts(ctx context.Context, c *Call, req *ScriptHostsRequ
 	}
 	on, leftOut, err := s.scriptTargets(ctx, c.Resource.ProjectID, req.Interpreter, scope, nil)
 	return &ScriptHosts{Hosts: len(on), LeftOut: leftOut}, err
+}
+
+func (s *Service) readyScripts(context.Context, *Call, *ReadyScriptsRequest) (*ReadyScripts, error) {
+	return &ReadyScripts{Scripts: readyscripts.All}, nil
 }
 
 // errNoScriptHosts: there is no host to run a script on.

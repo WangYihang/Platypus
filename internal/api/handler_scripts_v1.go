@@ -36,6 +36,7 @@ func RegisterV1ScriptRoutes(engine *gin.Engine, links *core.AgentLinkService, rb
 	g.GET("/scripts", listScripts(ops))
 	g.POST("/scripts", createScript(ops))
 	g.GET("/script_hosts", scriptHosts(ops))
+	g.GET("/ready_scripts", readyScripts(ops))
 	g.GET("/scripts/:id", getScript(ops))
 	g.PATCH("/scripts/:id", updateScript(ops))
 	g.DELETE("/scripts/:id", deleteScript(ops))
@@ -94,6 +95,27 @@ func scriptHosts(ops *operations.Service) gin.HandlerFunc {
 			Project: c.Param("pid"), Interpreter: c.Query("interpreter"),
 			Scope: storage.AlertScope{Tag: c.Query("tag"), NotTag: c.Query("not_tag")},
 		})
+		writeOpResult(c, http.StatusOK, res, err)
+	}
+}
+
+// readyScripts lists the scripts that come with the server.
+//
+// @Summary     List the ready-made scripts
+// @Description They come with the server, each with its text and, in English and Chinese, what it
+// @Description does. To run one, save a copy of it as a script with the interpreter sh. Needs hosts:exec.
+// @ID          ready_script_list
+// @Tags        scripts
+// @Produce     json
+// @Param       pid path string true "Project ID"
+// @Success     200 {object} operations.ReadyScripts
+// @Failure     403 {object} deniedJSON
+// @Failure     404 {object} errorJSON "no such project"
+// @Security    BearerAuth
+// @Router      /api/v1/projects/{pid}/ready_scripts [get]
+func readyScripts(ops *operations.Service) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		res, err := ops.ReadyScripts.Do(c.Request.Context(), restCaller(c), &operations.ReadyScriptsRequest{Project: c.Param("pid")})
 		writeOpResult(c, http.StatusOK, res, err)
 	}
 }

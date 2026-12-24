@@ -10,10 +10,11 @@ vi.mock("@/layout/ProjectShell", () => ({
 }));
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("@/lib/auth")>()), authJSON: vi.fn() }));
 
-import type { BulkTask, Script } from "@/lib/api";
+import type { BulkTask, ReadyScript, Script } from "@/lib/api";
 import { ApiError } from "@/lib/apiError";
 import { authJSON } from "@/lib/auth";
 
+import ReadyScriptsPage from "./ReadyScriptsPage";
 import ScriptFormPage from "./ScriptFormPage";
 import ScriptPage from "./ScriptPage";
 import ScriptsPage from "./ScriptsPage";
@@ -35,6 +36,16 @@ const script: Script = {
     updated_by_name: "alice",
 };
 
+const READY: ReadyScript[] = [
+    {
+        id: "big",
+        name: { en: "Find large files", zh: "查找大文件" },
+        about: { en: "It changes nothing.", zh: "不做任何修改。" },
+        systems: ["Debian 13", "Alpine 3.23"],
+        text: "find /",
+    },
+];
+
 const PATHS = { list: "/projects/proj/activity/scripts", one: "/projects/proj/activity/scripts/s1" };
 
 let sent: { method: string; path: string; body: unknown }[];
@@ -48,6 +59,7 @@ function show(path: string, over: Partial<Script> = {}, save: () => unknown = ()
             return save();
         }
         const one = { ...script, ...over };
+        if (url.includes("/ready_scripts")) return { scripts: READY };
         if (url.includes("/script_hosts")) return { hosts: 3, left_out: 1 };
         if (url.includes("/bulk_tasks")) return { tasks: [] };
         if (url.includes("/scripts?")) return { scripts: [one] };
@@ -58,6 +70,7 @@ function show(path: string, over: Partial<Script> = {}, save: () => unknown = ()
         <MemoryRouter initialEntries={[path]}>
             <Routes>
                 <Route path={PATHS.list} element={<ScriptsPage />} />
+                <Route path={`${PATHS.list}/ready`} element={<ReadyScriptsPage />} />
                 <Route path={`${PATHS.list}/new`} element={<ScriptFormPage />} />
                 <Route path={`${PATHS.list}/:scriptId`} element={<ScriptPage />} />
                 <Route path={`${PATHS.list}/:scriptId/edit`} element={<ScriptFormPage />} />
@@ -111,4 +124,18 @@ test("a copy runs only by hand at first", async () => {
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ method: "POST", path: "/scripts", body: { text: script.text, scope: script.scope, schedule: {} } });
+});
+
+test("one click copies a ready-made script, which does not run by itself", async () => {
+    show(`${PATHS.list}/ready`);
+    expect(await screen.findByText("Tried in containers of Debian 13 and Alpine 3.23.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Add “Find large files”" }));
+    expect(await screen.findByRole("heading", { name: "Clean logs" })).toBeInTheDocument(); // the page of the script
+    expect(sent).toEqual([
+        {
+            method: "POST",
+            path: "/scripts",
+            body: { name: "Find large files", text: "find /", interpreter: "sh", timeout_sec: 300, scope: {}, schedule: {} },
+        },
+    ]);
 });

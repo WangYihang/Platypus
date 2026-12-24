@@ -185,6 +185,9 @@ export function scriptHref(slug: string, id?: string, page?: "edit"): string {
     return projectHref(slug, [SCRIPTS, id, page].filter(Boolean).join("/"));
 }
 
+/** The scripts that come with the server. */
+export const readyScriptsHref = (slug: string) => scriptHref(slug, "ready");
+
 /** The form of a new script, filled in from another one. */
 export function newScriptHref(slug: string, from?: string): string {
     return scriptHref(slug, `new${from ? `?from=${from}` : ""}`);

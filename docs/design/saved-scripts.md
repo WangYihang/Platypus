@@ -89,6 +89,18 @@ page and the channels: `host_id` is empty.
 
 This is also the comparison with the run before that #615 asks for: failed now, and good again. Comparing output is left out.
 
+### Ready-made scripts (#647)
+
+Ten files in `internal/readyscripts`, compiled into the server, with a catalog that has the name, what
+it changes and the systems it was tried on. The page only copies one with `POST /scripts`: there is no link back, no
+update of copies and no table. Plain `sh`, so they run on Alpine too. `DELETE=no` in the first line of what deletes is the
+preview: no second script and no parameter. They stop with an error on a system they do not know.
+
+Tried as root in containers of Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Rocky Linux 9 and 10, AlmaLinux 9,
+Fedora 43 and 44, Alpine Linux 3.23, Arch Linux, openSUSE Leap 15.6 and 16.0. That Docker and the timers of the updates
+start was tried with systemd on Debian 12, Ubuntu 24.04 and Rocky Linux 9 only. Not tried: Red Hat, CentOS, OpenRC, that an update
+installs at night, a restart of the host.
+
 ## Installing updates (#616)
 
 It is two kinds of bulk task, `package_check` and `package_install`, with a script that is part of the server. So the engine is the same, but it is not a row in the
