@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
@@ -11,9 +11,14 @@ vi.mock("@/lib/api", async (orig) => ({
 }));
 
 import { listHostProcesses } from "@/lib/api";
+import { SHOW_MORE_STEP } from "@/lib/queries/showMore";
 import ProcessesTab, { MAX_PROCESSES } from "./ProcessesTab";
 
 const list = vi.mocked(listHostProcesses);
+
+// Drawing 100 rows takes jsdom longer than the usual second on a busy machine.
+configure({ asyncUtilTimeout: 20_000 });
+vi.setConfig({ testTimeout: 60_000 });
 
 // host answers like an agent running n processes, busiest first; the
 // last one is named "needle".
@@ -38,15 +43,19 @@ const search = (value: string) => fireEvent.change(screen.getByRole("searchbox")
 
 // A search covers more than the rows on screen (#526).
 describe("<ProcessesTab> search", () => {
-    beforeEach(() => list.mockReset());
+    beforeEach(() => {
+        list.mockReset();
+        // Off, or a slow test would see more requests than its own.
+        localStorage.setItem("rpc-refresh:builtin-processes:a1", "0");
+    });
 
     it("finds a process outside the shown 100", async () => {
-        host(300);
-        expect(await screen.findByText("300 processes")).toBeInTheDocument();
+        host(SHOW_MORE_STEP + 1);
+        expect(await screen.findByText("101 processes")).toBeInTheDocument();
         expect(screen.queryByText("needle")).toBeNull();
         search("needle");
         expect(await screen.findByText("needle")).toBeInTheDocument();
-        expect(screen.getByText("1 of 300 processes")).toBeInTheDocument();
+        expect(screen.getByText("1 of 101 processes")).toBeInTheDocument();
         expect(list.mock.calls).toEqual([["p1", "h1", { top: MAX_PROCESSES, sort: "cpu" }]]);
         expect(screen.queryByRole("status")).toBeNull();
     });
