@@ -39,6 +39,9 @@ func (pctx *pluginCtx) sendRange(ctx context.Context, f io.ReadSeeker, req fsRea
 	if s == nil || s.wire == nil || !s.fileRead {
 		return failed(errNotFileRead.Error())
 	}
+	if s.writeClosed.Load() {
+		return failed("stream_write_closed")
+	}
 	if req.Offset < 0 || req.Length <= 0 {
 		return failed("invalid_range")
 	}

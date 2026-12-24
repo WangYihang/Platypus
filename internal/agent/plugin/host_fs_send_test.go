@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"strings"
 	"testing"
 	"testing/iotest"
 
@@ -49,3 +50,15 @@ func TestSendChunks_FileThatChanges(t *testing.T) {
 type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
+
+func TestSendRange_ClosedStream(t *testing.T) {
+	var out bytes.Buffer
+	s := &streamCtx{wire: &out, fileRead: true}
+	s.writeClosed.Store(true)
+	pctx := &pluginCtx{}
+	pctx.setActiveStream(s)
+	env := pctx.sendRange(t.Context(), strings.NewReader("content"), fsReadRangeRequest{Length: 7})
+	if env.Ok || env.Error != "stream_write_closed" || out.Len() != 0 {
+		t.Errorf("%+v, %d bytes", env, out.Len())
+	}
+}
