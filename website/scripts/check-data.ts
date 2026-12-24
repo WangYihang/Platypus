@@ -8,6 +8,8 @@ import { localTags, since } from "./since.ts";
 import { RELEASE } from "../site.config.ts";
 import { built } from "../src/lib/compatibility.ts";
 import { type Limit, REPO, read, readFeatures, readPlatforms, readResults, readSince, readSummaries } from "../src/lib/data.ts";
+import { has } from "../src/lib/docs.ts";
+import { corrections, wrongCorrections } from "../src/lib/guides.ts";
 import { at, listOf, must, reason } from "../src/lib/util.ts";
 import { EMBEDDED, short, systemPlugins, verify } from "./plugins.ts";
 
@@ -84,6 +86,8 @@ const headings = [...read("CHANGELOG.md").matchAll(/^## (\S+)/gm)].flatMap((m) =
 const summaries = readSummaries();
 for (const h of headings.filter((x) => x.startsWith("v2."))) for (const lang of ["en", "zh"] as const) if (!summaries.find((s) => s.heading === h)?.[lang]?.new?.length) wrong.push(`${h}: no summary (${lang}) in data/changelog.yaml`);
 for (const s of summaries) if (!headings.includes(s.heading)) wrong.push(`data/changelog.yaml: CHANGELOG.md has no version ${s.heading}`);
+
+wrong.push(...wrongCorrections(corrections, has));
 
 // since.json follows the tags. A clone without them can only look at the release.
 const known = readSince(), tags = localTags();

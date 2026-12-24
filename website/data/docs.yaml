@@ -5,6 +5,20 @@ versions:
   - { id: main, path: docs, label: main, note: These pages follow the main branch. Some of what they describe is not in a release yet. }
   - { id: v2.0.0, path: docs/v2.0.0, tag: v2.0.0, label: 2.0.0 }
   - { id: v2.0.0-rc.1, path: docs/v2.0.0-rc.1, tag: v2.0.0-rc.1, label: 2.0.0-rc.1 }
+# The pages of a release come from its tag and do not change. What turned out to
+# be wrong in them is corrected here: a notice at the top of each page in
+# "pages", in both languages, that leads to a section of the main branch.
+corrections:
+  - version: v2.0.0
+    pages: [upgrading.md, install.md, quickstart.md]
+    en: The backup described in the docs of 2.0.0 can be incomplete. When the server runs as a service, it can miss the data, as /var/lib/platypus is only a link. With the single compose.yaml it can miss the key ca.kek, which is on a volume of its own. Use the newer text instead, which has the commands for each setup.
+    zh: 2.0.0 文档里的备份方法可能备份不完整。服务端作为系统服务运行时，可能漏掉数据，因为 /var/lib/platypus 只是一个链接；用单个 compose.yaml 部署时，可能漏掉密钥 ca.kek，它放在另一个卷里。请改用新版说明，里面有每种部署方式的命令。
+    link: upgrading.md#back-up-v200-by-hand
+  - version: v2.0.0
+    pages: [deploy-compose.md]
+    en: The backup commands on this page copy only the data volume. A server that was started with the single compose.yaml has its key ca.kek on a volume of its own, so the backup misses it, and without the key a restored server refuses every enrolled agent. Use the newer text instead.
+    zh: 本页的备份命令只复制数据卷。用单个 compose.yaml 启动的服务端把密钥 ca.kek 放在另一个卷里，这样备份会漏掉它；没有这个密钥，恢复后的服务端会拒绝所有已经接入的 agent。请改用新版说明。
+    link: upgrading.md#back-up-v200-by-hand
 sidebar:
   - title: Start
     zh: 入门

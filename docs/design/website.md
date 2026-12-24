@@ -120,6 +120,10 @@ The Compose way downloads `compose.yaml` of the newest release, which is `deploy
 
 `check-install.ts` compares the protections with this list, and `deploy/compose/demo/smoke-test.sh` starts the demo twice, looks for the expected findings on each host and removes it. Run it at a release: it fails when a rule or a title changed, and then the list on the page needs a look too.
 
+## Corrections to the docs of a release
+
+The docs of a release come from its tag, so they do not change. When something in them turns out to be wrong, correct the guide on main and add an entry to `corrections` in `data/docs.yaml`: the `version`, its `pages`, what is wrong in English (`en`) and Chinese (`zh`), and the section on main that has it right (`link`). Each of these pages then shows it at the top, in both languages, as the docs of a release have no Chinese pages. `pnpm check` fails when the release, a page or the section does not exist.
+
 ## Chinese
 
 The pages of the site exist in Chinese (`TRANSLATED` in `src/lib/i18n.ts`). So do all docs of the main branch that `data/docs.yaml` lists, as `docs/zh/<file>`. The rest is English. On a Chinese page the middleware leads every link to the Chinese version of its page, or marks it 英文 when there is none.

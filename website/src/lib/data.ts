@@ -121,7 +121,10 @@ export const readChineseDirectory = () => readYaml(Directory, CHINESE_DIRECTORY)
 
 const Version = z.object({ id: z.string(), path: z.string(), tag: z.string().optional(), label: z.string(), note: z.string().optional() });
 export type Version = z.infer<typeof Version>;
-export const readDocs = () => readYaml(z.object({ versions: z.array(Version), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })), related: z.record(z.string(), z.array(z.string())) }), "website/data/docs.yaml");
+/** What is wrong in pages of a release, and the section of main that has it right. */
+const Correction = z.object({ version: z.string(), pages: z.array(z.string()).min(1), en: z.string().min(1), zh: z.string().min(1), link: z.string() });
+export type Correction = z.infer<typeof Correction>;
+export const readDocs = () => readYaml(z.object({ versions: z.array(Version), corrections: z.array(Correction), sidebar: z.array(z.object({ title: z.string(), zh: z.string(), pages: z.array(z.string()) })), related: z.record(z.string(), z.array(z.string())) }), "website/data/docs.yaml");
 
 /** Remembers the English text each translation was made from (scripts/zh.ts). */
 export const RECORD = "website/src/i18n/zh.json";
