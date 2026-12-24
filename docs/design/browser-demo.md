@@ -1,6 +1,6 @@
 # The demo in the browser: its world
 
-The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status: built**, on what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
+The data of the demo on the website ([#666](https://github.com/WangYihang/Platypus/issues/666)). **Status:** the shop is built, except its Windows and macOS hosts; the [Chinese world](#the-chinese-world) is a proposal. Only what v2.0.0 has; not on the website yet. How the demo is built is in `desktop/frontend/demo/README.md`.
 
 One rule: everything follows from the hosts, people and events below. A deployment is in the command history, the changed files, the timeline, the logins and the recording, because all of them read the same event.
 
@@ -23,7 +23,6 @@ The visitor is an admin so that every page can be opened. What would need a serv
 | web-01, web-02 | Ubuntu 24.04 | Frankfurt | nginx and the shop, in containers |
 | api-01 | Ubuntu 24.04 | Frankfurt | Orders, stock and a worker, in containers |
 | db-01 | Debian 12 | Frankfurt | PostgreSQL |
-| cache-01, queue-01 | Debian 12 | Frankfurt | Cache and message queue |
 | metrics-01 | Ubuntu 24.04 | Frankfurt | Prometheus |
 | db-02 | Debian 12, a physical server | Amsterdam | Second PostgreSQL, on a RAID 1 |
 | files-01 | Debian 12 | Amsterdam | Shared files and their backup |
@@ -31,8 +30,10 @@ The visitor is an admin so that every page can be opened. What would need a serv
 | ci-01 | Ubuntu 24.04 | Amsterdam | Builds; offline for three hours |
 | edge-01 | Debian 12, arm64 | Singapore | Proxy in front of the shop |
 | pi-store | Debian 12, arm64 | São Paulo | Label printer of the pickup point, behind NAT |
+| win-office | Windows Server 2022 | Amsterdam | Accounting |
+| mac-design | macOS | Amsterdam | Product pictures |
 
-web-old is archived: web-01 and web-02 replaced it. Windows and macOS are not in: they have fewer pages than Linux, and each would need programs, files and a shell of its own.
+web-old is archived: web-01 and web-02 replaced it. Windows and macOS have fewer pages than Linux; before the two go in, each of their pages is looked at.
 
 ## What happened
 
@@ -111,3 +112,60 @@ Taken from the first page and the features page of the website and from the navi
 - **Addresses** are from the ranges for documentation, names from `example.com`.
 - **Files** that a visitor is likely to open have readable content.
 - **Size.** The data of a page is loaded with that page.
+
+## The Chinese world
+
+English opens the shop, Chinese opens this group. The engine is the same; a world is only data: company, projects, people, hosts, events, and the texts in files and logs. The language at opening chooses the world. Changing it later starts the demo again in the other one, after a notice.
+
+### The company
+
+衡栎集团, invented: a group of about 1,200 people that makes pumps and valves. Head office in 合肥, production in 芜湖 with a second site in 宣城, cloud hosts in 上海. The text says nothing of its owners, customers or certificates, so that a state-owned firm and a private one can both recognise themselves. A web search found no firm of this name; the register of companies was not searched. Domains are under `example.com`, as `example.cn` is not reserved.
+
+| Person | Account | Role | What they do |
+|---|---|---|---|
+| 陈思远 | chensy | Admin; the visitor | 信息中心，系统管理 |
+| 李文静 | liwj | Operator | 信息中心，运维与发布 |
+| 赵立新 | zhaolx | Operator in 生产基地 only | 车间信息化 |
+| 周敏 | zhoum | Viewer | 内部审计，只读 |
+
+Time is Asia/Shanghai. Offices work from Monday to Friday, the workshop in two shifts from Monday to Saturday, the online shop is busiest in the evening. 元旦, 春节 (from the calendar of the browser), 劳动节 and 国庆节 are holidays; days moved by the yearly notice are not known to the demo.
+
+### Three projects
+
+| Project | Host | System | What it does |
+|---|---|---|---|
+| 集团信息中心 | oa-01 | openEuler 24.03 | 办公系统 |
+| | fin-app-01 | openEuler 24.03 | 财务系统 |
+| | fin-db-01 | openEuler 24.03, a physical server | 财务数据库, PostgreSQL on a RAID 1 |
+| | backup-01 | Rocky Linux 9 | 备份服务器 |
+| | jump-01 | Debian 12 | 运维跳板机, reachable from outside |
+| | ad-01 | Windows Server 2022 | 域控与 DNS |
+| 生产基地 | mes-01 | Anolis OS 8 | 生产管理系统 |
+| | files-01 | Anolis OS 8 | 图纸与工艺文件 |
+| | line-01, line-02 | Windows 10 | 一号线、二号线数据采集 |
+| | qc-01 | Windows 11 | 质检工位 |
+| | gw-xc | Debian 12, arm64 | 宣城厂区, behind NAT; offline for three hours |
+| 电商业务 | web-01, web-02 | OpenCloudOS 9 | 商城, in Docker containers |
+| | api-01 | Ubuntu 24.04 | 订单与库存, in containers |
+| | db-01 | Debian 12 | PostgreSQL |
+| | edge-01 | Alpine | 入口代理 |
+| | mac-design | macOS | 商品图片 |
+
+The known vulnerabilities have no data for openEuler, Anolis OS and OpenCloudOS, and the page says so as the product does. No Podman on these hosts.
+
+### The stories
+
+| Project | Story | Shared with the shop |
+|---|---|---|
+| 生产基地 | **图纸服务器磁盘将满，夜间备份失败。** files-01 keeps a copy of the drawings from before a migration. Deleting it ends the alert; then the backup succeeds. | 1 and 2 |
+| 集团信息中心 | **跳板机遭口令猜测。** Password logins were opened on jump-01 for a supplier's visit and not closed again. The SSH check names the line. | 3 |
+| 电商业务 | **新版本只发布了一半。** web-02 was restarting and has the old version. | 4 |
+| 集团信息中心 | **财务数据库缺一块磁盘。** fin-db-01 runs on one of two disks; the new one is ordered. | 5 |
+| 生产基地 | **二号线没有数据。** New. Last night line-02 installed updates and started again; its collection service did not. The note of 赵立新 on the host says since when the data is missing. Services → start it → its log shows data again. The security check of the same host finds the password of the automatic logon in clear text. | – |
+
+李文静 deploys and changes nginx in recorded sessions, as ben does. Notes, READMEs, comments in configuration files and names of alert rules are Chinese; commands, file names and the logs of programs are English. Windows shows its own texts in Chinese, as a Chinese Windows does.
+
+### To decide
+
+1. The name 衡栎集团, or another.
+2. The addresses: documentation ranges for all hosts, as in the shop. In a Chinese intranet `10.x` would look more natural, and it belongs to nobody. Recommended: `10.x` for the two inner projects, documentation ranges for the cloud and everything public.
