@@ -2,10 +2,11 @@ package operations
 
 import (
 	"crypto/x509"
+	"errors"
 	"io"
-	"time"
 
 	"github.com/WangYihang/Platypus/internal/core"
+	"github.com/WangYihang/Platypus/internal/pki"
 )
 
 // Track remembers conn as the live link of this agent. It is closed when its
@@ -16,26 +17,33 @@ func (l *AgentLink) Track(conn io.Closer) (untrack func()) {
 	if l.s.links == nil {
 		return func() {}
 	}
-	serial, notAfter := certSerialExpiry(l.cert)
-	return l.s.links.Track(core.LinkCredential{
-		AgentID: l.agent.AgentID, ProjectID: l.agent.ProjectID, Serial: serial, NotAfter: notAfter,
-	}, conn)
+	cred := core.LinkCredential{AgentID: l.agent.AgentID, ProjectID: l.agent.ProjectID}
+	if leaf, key, err := linkCert(l.cert); err == nil {
+		cred.Serial, cred.Key, cred.NotAfter = leaf.SerialNumber.Int64(), key, leaf.NotAfter
+	}
+	return l.s.links.Track(cred, conn)
 }
 
 // certSerial is the serial of a DER certificate, 0 when it does not
 // parse or does not fit (the verifier refused those).
 func certSerial(der []byte) int64 {
-	serial, _ := certSerialExpiry(der)
-	return serial
+	leaf, _, err := linkCert(der)
+	if err != nil {
+		return 0
+	}
+	return leaf.SerialNumber.Int64()
 }
 
-// certSerialExpiry is the serial and NotAfter of a DER certificate,
-// 0 and the zero time when it does not parse or its serial does not
-// fit (the verifier refused those).
-func certSerialExpiry(der []byte) (int64, time.Time) {
-	leaf, err := x509.ParseCertificate(der)
-	if err != nil || !leaf.SerialNumber.IsInt64() {
-		return 0, time.Time{}
+// linkCert parses the DER certificate of a link and returns its public key as
+// issued_certs stores it. The serial fits an int64.
+func linkCert(der []byte) (leaf *x509.Certificate, key string, err error) {
+	leaf, err = x509.ParseCertificate(der)
+	if err != nil {
+		return nil, "", err
 	}
-	return leaf.SerialNumber.Int64(), leaf.NotAfter
+	if !leaf.SerialNumber.IsInt64() {
+		return nil, "", errors.New("certificate serial out of range")
+	}
+	key, err = pki.PublicKeyPEM(leaf.PublicKey)
+	return leaf, key, err
 }

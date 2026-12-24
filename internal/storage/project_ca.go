@@ -81,15 +81,17 @@ func (r *ProjectCARepo) Get(ctx context.Context, projectID string) (*ProjectCA, 
 	return &ca, nil
 }
 
-// AllocateSerial atomically increments and returns the next serial for
-// a project's CA. Must be called inside a transaction that also
+// AllocateSerial returns the next serial for a project's CA: the time in
+// milliseconds, or one more than the last. So a database restored from an
+// older copy does not give out again what was issued after the copy. Must be called inside a transaction that also
 // inserts the matching issued_certs row — see
 // enrollment.IssueAgentCert for the canonical usage.
 func (r *ProjectCARepo) AllocateSerial(ctx context.Context, tx *sql.Tx, projectID string) (int64, error) {
+	now := time.Now().UnixMilli()
 	res, err := tx.ExecContext(ctx, `
 		UPDATE project_ca
-		   SET serial_counter = serial_counter + 1
-		 WHERE project_id = ?`, projectID)
+		   SET serial_counter = CASE WHEN serial_counter < ? THEN ? ELSE serial_counter + 1 END
+		 WHERE project_id = ?`, now, now, projectID)
 	if err != nil {
 		return 0, err
 	}

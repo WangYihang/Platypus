@@ -302,7 +302,7 @@ func (s *Service) IssueAgentCert(ctx context.Context, in IssueInput) (*IssueResu
 	if err != nil {
 		return nil, err
 	}
-	pubPEM, err := encodePublicKey(in.AgentPubKey)
+	pubPEM, err := PublicKeyPEM(in.AgentPubKey)
 	if err != nil {
 		return nil, err
 	}
@@ -402,7 +402,7 @@ func (s *Service) IssueServerCert(ctx context.Context, projectID string, hosts [
 	if err != nil {
 		return nil, err
 	}
-	pubPEM, err := encodePublicKey(leafPub)
+	pubPEM, err := PublicKeyPEM(leafPub)
 	if err != nil {
 		return nil, err
 	}
@@ -600,10 +600,10 @@ func parseCAFromPEM(caPEM string) (*x509.Certificate, error) {
 	return x509.ParseCertificate(block.Bytes)
 }
 
-// encodePublicKey renders any supported public key (Ed25519 for
+// PublicKeyPEM renders any supported public key (Ed25519 for
 // agent identities, ECDSA for the ingress server leaf) as a PKCS#8
 // PEM block. Used for the issued_certs.pubkey_pem column.
-func encodePublicKey(pub any) (string, error) {
+func PublicKeyPEM(pub any) (string, error) {
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	if err != nil {
 		return "", err

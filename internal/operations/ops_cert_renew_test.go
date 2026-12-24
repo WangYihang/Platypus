@@ -292,3 +292,25 @@ func TestRenewAgentCert_NoRepeatedIssuance(t *testing.T) {
 		t.Fatalf("%d cert.renew activity rows, want 1 (too_early is not audited)", audited)
 	}
 }
+
+// A certificate the server has no record of, of a key it knows, renews by its
+// own dates: the known one may have expired.
+func TestRenewAgentCert_ForgottenByRestore(t *testing.T) {
+	f := newRenewFixture(t)
+	ctx := context.Background()
+	forgotten, err := f.pki.IssueAgentCert(ctx, pki.IssueInput{ProjectID: "A", AgentID: "ag-web-a",
+		AgentPubKey: f.leaf.PublicKey.(ed25519.PublicKey), TTL: 10 * time.Hour, Parent: f.cert.Serial})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.ExecContext(ctx, `DELETE FROM issued_certs WHERE serial = ?`, forgotten.Serial); err != nil {
+		t.Fatal(err)
+	}
+	block, _ := pem.Decode([]byte(forgotten.CertPEM))
+	f.der = block.Bytes
+	f.svc.now = func() time.Time { return forgotten.NotAfter.Add(-3 * time.Hour) }
+	res, err := f.renew(agentCaller("ag-web-a", "A"), "ag-web-a")
+	if err != nil || res.Cert.Serial <= forgotten.Serial {
+		t.Fatalf("renewal = %+v, %v", res, err)
+	}
+}
