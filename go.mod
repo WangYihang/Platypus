@@ -6,6 +6,7 @@ toolchain go1.27.5
 
 require (
 	charm.land/huh/v2 v2.0.3
+	codeberg.org/go-pdf/fpdf v0.12.0
 	filippo.io/age v1.4.0
 	filippo.io/edwards25519 v1.2.0
 	github.com/WangYihang/Platypus/sdk/go/v2 v2.0.0
@@ -63,6 +64,7 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 	gvisor.dev/gvisor v0.0.0-20261223085616-0cccdb92ec0c
 	modernc.org/sqlite v1.64.0
+	rsc.io/qr v0.2.0
 )
 
 require (

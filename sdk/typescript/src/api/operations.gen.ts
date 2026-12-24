@@ -1121,10 +1121,10 @@ export class Operations {
 
     /**
      * Read a report on a host
-     * The report as an HTML file that needs nothing else, or its data as JSON. A section
-     * needs the permission of its view now, whoever made the report, and
-     * inventory:secrets if it has commands or values that only those may see; one that
-     * is missing is named as not permitted. Recorded in the activity log.
+     * The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All
+     * are made when they are asked for. A section needs the permission of its view now, whoever
+     * made the report, and inventory:secrets if it has commands or values that only those may
+     * see; one that is missing is named as not permitted. Recorded in the activity log.
      */
     getHostReport(pid: string, hid: string, rid: string, query?: GetHostReportQuery): Promise<t.HostReport> {
         return this.#http.json("GET", `/api/v1/projects/${encodeURIComponent(pid)}/hosts/${encodeURIComponent(hid)}/reports/${encodeURIComponent(rid)}`, { query });
@@ -3344,8 +3344,10 @@ export interface GetHostEnvironmentSummaryQuery {
 
 /** What getHostReport can be asked for. */
 export interface GetHostReportQuery {
-    /** html (default) | json */
+    /** html (default) | pdf | json */
     format?: string;
+    /** Language of a PDF or HTML file: en-US (default) | zh-CN. JSON is always as stored */
+    lang?: string;
     /** It is saved, not looked at: for the activity log */
     download?: boolean;
 }

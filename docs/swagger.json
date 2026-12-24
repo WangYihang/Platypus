@@ -15079,10 +15079,11 @@
                         "BearerAuth": []
                     }
                 ],
-                "description": "The report as an HTML file that needs nothing else, or its data as JSON. A section\nneeds the permission of its view now, whoever made the report, and\ninventory:secrets if it has commands or values that only those may see; one that\nis missing is named as not permitted. Recorded in the activity log.",
+                "description": "The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All\nare made when they are asked for. A section needs the permission of its view now, whoever\nmade the report, and inventory:secrets if it has commands or values that only those may\nsee; one that is missing is named as not permitted. Recorded in the activity log.",
                 "produces": [
                     "application/json",
-                    "text/html"
+                    "text/html",
+                    "application/pdf"
                 ],
                 "tags": [
                     "inventory"
@@ -15113,8 +15114,14 @@
                     },
                     {
                         "type": "string",
-                        "description": "html (default) | json",
+                        "description": "html (default) | pdf | json",
                         "name": "format",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Language of a PDF or HTML file: en-US (default) | zh-CN. JSON is always as stored",
+                        "name": "lang",
                         "in": "query"
                     },
                     {
@@ -15132,7 +15139,7 @@
                         }
                     },
                     "400": {
-                        "description": "unknown format",
+                        "description": "unknown format or language",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -15145,6 +15152,12 @@
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/internal_api.errorJSON"
+                        }
+                    },
+                    "503": {
+                        "description": "busy with other reports for 10 seconds; try again",
                         "schema": {
                             "$ref": "#/definitions/internal_api.errorJSON"
                         }
@@ -31549,6 +31562,12 @@
                 "autostart": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportList-github_com_WangYihang_Platypus_internal_operations_ReportEntry"
                 },
+                "collectors": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportCollector"
+                    }
+                },
                 "commands": {
                     "description": "Commands: commands are in it, as far as GeneratedBy may see them.",
                     "type": "boolean"
@@ -31576,6 +31595,10 @@
                 },
                 "host": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportHost"
+                },
+                "id": {
+                    "description": "ID is that of the stored report.",
+                    "type": "string"
                 },
                 "listeners": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -31608,6 +31631,10 @@
                     "items": {
                         "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportSection"
                     }
+                },
+                "server_version": {
+                    "description": "ServerVersion made it, Collectors are the plugins that its data is\nfrom; absent in reports of older servers.",
+                    "type": "string"
                 },
                 "services": {
                     "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_operations.ReportItems"
@@ -31654,6 +31681,7 @@
                 "created_by_name",
                 "host_id",
                 "id",
+                "section_ids",
                 "sections",
                 "size_bytes",
                 "values"
@@ -31681,6 +31709,13 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "section_ids": {
+                    "description": "SectionIDs are their identifiers, for other languages.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 },
                 "sections": {
                     "description": "Sections are the titles of those with data.",
@@ -34109,6 +34144,28 @@
                 }
             }
         },
+        "github_com_WangYihang_Platypus_internal_operations.ReportCollector": {
+            "type": "object",
+            "required": [
+                "plugin_id",
+                "sections",
+                "version"
+            ],
+            "properties": {
+                "plugin_id": {
+                    "type": "string"
+                },
+                "sections": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "version": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_WangYihang_Platypus_internal_operations.ReportCommand": {
             "type": "object",
             "required": [
@@ -34304,6 +34361,10 @@
                 "evidence": {
                     "type": "string"
                 },
+                "finding_id": {
+                    "description": "FindingID names its texts; absent in reports of older servers.",
+                    "type": "string"
+                },
                 "remediation": {
                     "type": "string"
                 },
@@ -34469,6 +34530,10 @@
             ],
             "properties": {
                 "category": {
+                    "type": "string"
+                },
+                "leak_id": {
+                    "description": "LeakID names its texts; absent in reports of older servers.",
                     "type": "string"
                 },
                 "location": {
@@ -34850,6 +34915,16 @@
                 "needs": {
                     "description": "Needs is the permission the caller lacks, when not_permitted.",
                     "type": "string"
+                },
+                "note_texts": {
+                    "description": "NoteTexts are the notes by code, for other languages: as many, or\nnone in reports of older servers. Null is a note of the collector.",
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/definitions/github_com_WangYihang_Platypus_internal_sentence.Sentence"
+                        }
+                    }
                 },
                 "notes": {
                     "description": "Notes say what is missing and why.",

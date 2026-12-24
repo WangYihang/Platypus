@@ -92,6 +92,13 @@ format; for another sentence take another code. The group `warning` has the
 warnings of the collectors whose code always comes with the same words; others
 are shown as they are sent. The same test covers both groups.
 
+The server makes the PDF and the HTML of a [host report](../host-report.md) in
+the reader's language itself. The texts of its own are in
+`internal/hostreport/texts/zh-CN.json`, by the English that the code has. The
+sections, findings and words are those of the web UI, copied by
+`go test ./scripts/finding_texts -update`; that test fails while the copy is
+old.
+
 ## What stays as it is
 
 Names of products and programs, commands and their output, code, paths,
