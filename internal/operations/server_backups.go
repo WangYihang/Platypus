@@ -33,6 +33,8 @@ type backupLink struct {
 	jobID  string
 	usedAt time.Time
 	open   int // downloads that run
+	// sent is how much of the start of the file went out, over all downloads.
+	sent int64
 }
 
 // NewServerBackups wraps jobs, and has the activity log tell how each ended.
@@ -70,8 +72,9 @@ func (b *ServerBackups) prune() {
 	})
 }
 
-// use counts a download on a link; the caller calls done when it ended.
-func (b *ServerBackups) use(key string) (jobID string, done func(), err error) {
+// use counts a download on a link; the caller calls done with what it sent, and
+// is told how much of the start of the file went out so far.
+func (b *ServerBackups) use(key string) (jobID string, done func(from, to int64) int64, err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.prune()
@@ -80,11 +83,15 @@ func (b *ServerBackups) use(key string) (jobID string, done func(), err error) {
 		return "", nil, errNoBackupLink()
 	}
 	l.open++
-	return l.jobID, func() {
+	return l.jobID, func(from, to int64) int64 {
 		b.mu.Lock()
 		defer b.mu.Unlock()
 		l.open--
 		l.usedAt = b.now()
+		if from <= l.sent {
+			l.sent = max(l.sent, to)
+		}
+		return l.sent
 	}, nil
 }
 

@@ -59,7 +59,7 @@ type BackupDownload struct {
 	Job *backup.Job
 	*hostAccess
 	db   *storage.DB
-	done func()
+	done func(from, to int64) int64
 }
 
 // Filename is what a browser saves it as.
@@ -67,12 +67,11 @@ func (d *BackupDownload) Filename() string {
 	return "platypus-" + d.Job.At.UTC().Format("20060102-150405") + ".tar.gz.age"
 }
 
-// Finish closes the file. whole says that its end was sent: only then does the
-// server count itself as backed up.
-func (d *BackupDownload) Finish(whole bool) {
+// Finish closes the file, of which the bytes in [from, to) were sent. Only when
+// the link has given out all of it does the server count itself as backed up.
+func (d *BackupDownload) Finish(from, to int64) {
 	_ = d.Close()
-	d.done()
-	if !whole {
+	if d.done(from, to) < d.Job.Bytes {
 		return
 	}
 	if err := backup.Remember(context.Background(), d.db, d.Job.At, d.Job.Version, d.Job.Bytes); err != nil {
@@ -191,7 +190,7 @@ func (s *Service) openBackupDownload(_ context.Context, c *Call, req *BackupDown
 	}
 	f, job, err := b.jobs.Open(jobID)
 	if err != nil {
-		done()
+		done(0, 0)
 		return nil, serverBackupError(err)
 	}
 	caller, action, res := *c.Caller, c.Spec.Action, c.Resource

@@ -248,15 +248,16 @@ func (h *ServerBackupsHandler) Download(c *gin.Context) {
 	if watched.Err() != nil {
 		breakResponse(c)
 	}
-	d.Finish(body.read && body.pos == d.Job.Bytes && watched.Err() == nil)
+	// What was read and not written broke off.
+	d.Finish(body.from, min(body.pos, body.from+int64(max(c.Writer.Size(), 0))))
 }
 
 // watchedFile reads until ctx ends.
 type watchedFile struct {
 	io.ReadSeeker
-	ctx  context.Context
-	pos  int64
-	read bool // since the last seek
+	ctx context.Context
+	// from is where the last Seek went, and pos where the reading is now.
+	from, pos int64
 }
 
 func (f *watchedFile) Read(p []byte) (int, error) {
@@ -265,12 +266,11 @@ func (f *watchedFile) Read(p []byte) (int, error) {
 	}
 	n, err := f.ReadSeeker.Read(p)
 	f.pos += int64(n)
-	f.read = f.read || n > 0
 	return n, err
 }
 
 func (f *watchedFile) Seek(offset int64, whence int) (int64, error) {
 	pos, err := f.ReadSeeker.Seek(offset, whence)
-	f.pos, f.read = pos, false
+	f.from, f.pos = pos, pos
 	return pos, err
 }

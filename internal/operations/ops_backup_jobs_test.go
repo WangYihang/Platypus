@@ -63,7 +63,7 @@ func TestBackupDownloadEnds(t *testing.T) {
 	if !AccessEnded(ctx) {
 		t.Errorf("%v", context.Cause(ctx))
 	}
-	d.Finish(false)
+	d.Finish(0, 0)
 	if _, err := b.linkCaller(key); err != nil {
 		t.Errorf("no time to go on with it: %v", err)
 	}

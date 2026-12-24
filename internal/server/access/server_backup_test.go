@@ -113,6 +113,9 @@ func TestBackupFromTheWebUI(t *testing.T) {
 		must(t, err)
 		return ok
 	}
+	if end := s.download(link, "-1"); end.Code != http.StatusPartialContent || backedUp() {
+		t.Errorf("the end alone: %d, counts as a backup: %v", end.Code, backedUp())
+	}
 	start := s.download(link, "0-9")
 	if start.Code != http.StatusPartialContent || backedUp() {
 		t.Errorf("the start: %d, counts as a backup: %v", start.Code, backedUp())
