@@ -104,10 +104,13 @@ docker volume rm platypus_data
 In an empty folder:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/deploy/compose/quick/compose.yaml
+curl -fsSLO https://github.com/WangYihang/Platypus/releases/latest/download/compose.yaml
 echo PLATYPUS_EXTERNAL_ADDR=platypus.example.com:9443 > .env
 docker compose up -d --wait
 ```
+
+The file belongs to the newest release and names its version. Each release from
+v2.1.0 on has its own, at `https://github.com/WangYihang/Platypus/releases/download/<version>/compose.yaml`.
 
 **First admin.** Open `https://platypus.example.com:9443` and paste the secret
 that this prints:
@@ -133,6 +136,9 @@ curl -fsSLO https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/u
 sh upgrade.sh --dry-run
 sh upgrade.sh
 ```
+
+It does not touch `compose.yaml`. If the changelog says that this file has changed,
+download it again afterwards and run `docker compose up -d --wait`.
 
 **Remove**, all data and the key included:
 

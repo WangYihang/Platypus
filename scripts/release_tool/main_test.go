@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -196,5 +197,35 @@ func TestSignReleaseRoundTrip(t *testing.T) {
 	_ = keygen(filepath.Join(other, "s"), filepath.Join(other, "p"), &bytes.Buffer{})
 	if err := verifyRelease(filepath.Join(other, "p"), dist, &bytes.Buffer{}); !errors.Is(err, releases.ErrSignature) {
 		t.Fatalf("unknown key: %v", err)
+	}
+}
+
+func TestCheckImageAgents(t *testing.T) {
+	dir := t.TempDir()
+	checksums := filepath.Join(dir, "checksums.txt")
+	image := filepath.Join(dir, "image")
+	if err := checkImageAgents(image, checksums, io.Discard); err == nil {
+		t.Error("nothing to compare passes")
+	}
+	sums := ""
+	for _, name := range []string{"linux/arm64/platypus-agent", "windows/amd64/platypus-agent.exe"} {
+		file := filepath.Join(image, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o750), os.WriteFile(file, []byte(name), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256([]byte(name))
+		sums += hex.EncodeToString(sum[:]) + "  platypus-agent_" + strings.NewReplacer("/platypus-agent", "", "/", "_").Replace(name) + "\n"
+	}
+	if err := os.WriteFile(checksums, []byte(sums), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImageAgents(image, checksums, io.Discard); err != nil {
+		t.Error(err)
+	}
+	if err := os.WriteFile(filepath.Join(image, "windows/amd64/platypus-agent.exe"), []byte("other"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkImageAgents(image, checksums, io.Discard); err == nil || !strings.Contains(err.Error(), "platypus-agent_windows_amd64.exe") {
+		t.Errorf("another agent: %v", err)
 	}
 }
