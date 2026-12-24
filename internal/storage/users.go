@@ -154,12 +154,28 @@ func (r *UserRepo) Count(ctx context.Context) (int, error) {
 }
 
 func (r *UserRepo) UpdatePasswordHash(ctx context.Context, id, hash string) error {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE users SET password_hash = ? WHERE id = ?`, hash, id)
+	return r.UpdatePasswordHashIf(ctx, id, hash, nil)
+}
+
+// UpdatePasswordHashIf is UpdatePasswordHash for a user whose role check allows.
+func (r *UserRepo) UpdatePasswordHashIf(ctx context.Context, id, hash string, check RoleCheck) error {
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	return expectOneRow(res)
+	defer func() { _ = tx.Rollback() }()
+	var role string
+	err = tx.QueryRowContext(ctx, `UPDATE users SET password_hash = ? WHERE id = ? RETURNING role`, hash, id).Scan(&role)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if err := check.of(ctx, tx, role); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // UpdateRole gives the user another role on the server, unless that

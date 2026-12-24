@@ -155,3 +155,14 @@ func TestTokensManageOrdinaryUsers(t *testing.T) {
 		}
 	}
 }
+
+// A code works once, also where it is needed for two things.
+func TestOneCodeForRoleAndPassword(t *testing.T) {
+	s := newAccessServer(t)
+	session, secret := s.sessionOf(t, s.root.ID), s.giveSecondFactor(t, s.root.ID)
+	s.session(t, "lee", "viewer", "", "")
+	body := `{"role":"admin","password":"long enough",` + proof(accountPassword, codeOf(t, secret, 0)) + `}`
+	if w := s.do(http.MethodPatch, "/api/v1/users/u-lee", session, body); w.Code != http.StatusOK {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}

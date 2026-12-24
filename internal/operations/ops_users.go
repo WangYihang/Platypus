@@ -328,14 +328,17 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 	if err != nil {
 		return nil, err
 	}
-	takeover := req.Password != nil && admin
-	if takeover {
+	confirmed := req.Password != nil && admin
+	if confirmed {
 		if err := s.confirmAdministrator(ctx, c, req.Proof, insteadOfReset); err != nil {
 			return nil, err
 		}
 	}
 	if req.Role != nil && role != u.Role {
-		set := func(confirmed bool) error { return s.setUserRole(ctx, u.ID, role, roleCheck(confirmed || takeover)) }
+		set := func(now bool) error {
+			confirmed = confirmed || now // a code works once, and the password may follow
+			return s.setUserRole(ctx, u.ID, role, roleCheck(confirmed))
+		}
 		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfRole, set); err != nil {
 			return nil, err
 		}
@@ -343,7 +346,8 @@ func (s *Service) updateUser(ctx context.Context, c *Call, req *UpdateUserReques
 		c.setMeta("role", string(role))
 	}
 	if req.Password != nil {
-		if err := s.resetPassword(ctx, c, u.ID, hashed); err != nil {
+		set := func(now bool) error { return s.resetPassword(ctx, c, u.ID, hashed, roleCheck(confirmed || now)) }
+		if err := s.withConfirmation(ctx, c, req.Proof, insteadOfReset, set); err != nil {
 			return nil, err
 		}
 		c.setMeta("password_changed", true)
@@ -391,8 +395,11 @@ func (s *Service) setUserRole(ctx context.Context, id string, role user.Role, ch
 // user: the account may be in the wrong hands, and a token would outlive the
 // reset. The hook runs before the operation returns, so they are refused at
 // once.
-func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string) error {
-	if err := s.db.Users().UpdatePasswordHash(ctx, id, hashed); err != nil {
+func (s *Service) resetPassword(ctx context.Context, c *Call, id, hashed string, check storage.RoleCheck) error {
+	if err := s.db.Users().UpdatePasswordHashIf(ctx, id, hashed, check); err != nil {
+		if errors.Is(err, errUnconfirmed) {
+			return err
+		}
 		return userLookup(err, "update password")
 	}
 	now := time.Now().UTC()
