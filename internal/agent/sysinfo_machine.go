@@ -67,6 +67,16 @@ func DetectContainer(root string) (string, bool) {
 	if _, err := os.Stat(filepath.Join(root, ".dockerenv")); err == nil {
 		return "docker", true
 	}
+	// With cgroup v2 alone, a container sees "0::/" of itself.
+	if _, err := os.Stat(filepath.Join(root, "run/.containerenv")); err == nil {
+		return "podman", true
+	}
+	if os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
+		return "kubepods", true
+	}
+	if name := containerManager(root); name != "" {
+		return name, true
+	}
 	for _, path := range []string{"proc/1/cgroup", "proc/self/cgroup"} {
 		data, err := os.ReadFile(filepath.Join(root, path))
 		if err != nil {
@@ -87,6 +97,21 @@ func DetectContainer(root string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// containerManager returns the name by which LXC, systemd-nspawn and Podman
+// tell the first process that it is in a container.
+func containerManager(root string) string {
+	if b, err := os.ReadFile(filepath.Join(root, "run/systemd/container")); err == nil {
+		return strings.TrimSpace(string(b))
+	}
+	b, _ := os.ReadFile(filepath.Join(root, "proc/1/environ"))
+	for v := range strings.SplitSeq(string(b), "\x00") {
+		if name, ok := strings.CutPrefix(v, "container="); ok {
+			return name
+		}
+	}
+	return ""
 }
 
 // classifyVirt maps gopsutil's VirtualizationSystem string to one of

@@ -494,6 +494,7 @@ func SysInfoOfHost(next func(context.Context, *v2pb.SysInfoRequest) *v2pb.SysInf
 			resp.Interfaces = networkInterfaces()
 		}
 		fillUsageSnapshot(ctx, resp)
+		resp.Hardware = MachineHardware(ctx)
 		return resp
 	}
 }

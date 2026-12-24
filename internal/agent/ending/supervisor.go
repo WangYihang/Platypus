@@ -103,12 +103,9 @@ func mainPID(unit string, ofUser bool) int {
 }
 
 func inContainer() bool {
-	if _, err := os.Stat("/run/.containerenv"); err == nil || os.Getenv("KUBERNETES_SERVICE_HOST") != "" {
-		return true
-	}
-	// A container of LXC is a whole system, whose programs run as elsewhere.
 	name, yes := agent.DetectContainer("/")
-	return yes && name != "lxc"
+	// These are whole systems, whose programs run as elsewhere.
+	return yes && name != "lxc" && name != "systemd-nspawn"
 }
 
 func systemctl(args ...string) (string, error) {

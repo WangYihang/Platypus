@@ -101,6 +101,7 @@ func Enroll(ctx context.Context, opts EnrollOptions) (*EnrollResult, error) {
 		Hostname:        opts.Hostname,
 		MachineId:       opts.MachineID,
 		TokenMachineId:  MachineID(),
+		Hardware:        MachineHardware(ctx),
 		BuildVersion:    opts.BuildVersion,
 		BuildCommit:     opts.BuildCommit,
 		BuildDate:       opts.BuildDate,
