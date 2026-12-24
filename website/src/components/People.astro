@@ -1,12 +1,12 @@
 ---
 // Contributors, small and past sponsors: a picture with the name beside it,
-// and under it a note if there is one.
+// and under it a note if there is one. Without a picture it is the first letter.
 // The build fetched the pictures (scripts/people.ts); the visitor's browser
 // asks nobody else.
-import type { Person } from "../lib/data.ts";
+import type { Shown } from "../lib/sponsors.ts";
 import { initial } from "../lib/util.ts";
 
-interface Props { people: (Person & { note?: string | undefined })[]; rel?: string; logos?: boolean }
+interface Props { people: Shown[]; rel?: string; logos?: boolean }
 const { people, rel, logos = false } = Astro.props;
 ---
 <ul>
@@ -14,7 +14,8 @@ const { people, rel, logos = false } = Astro.props;
     const Tag = p.link ? "a" : "div";
     return <li><Tag class="person" href={p.link ?? undefined} rel={p.link ? rel : undefined}>
       <span class:list={["picture", { logos, light: p.picture?.light }]}>
-        {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : <span aria-hidden="true">{initial(p.name)}</span>}
+        {p.picture ? <img src={`/people/${p.id}.webp`} alt="" width={p.picture.width} height={p.picture.height} loading="lazy" decoding="async" /> : p.icon ? <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" /></svg>
+          : <span aria-hidden="true">{initial(p.name)}</span>}
       </span>
       <span class="name">{p.name}{p.note && <span class="below">{p.note}</span>}</span>
     </Tag></li>;
