@@ -5,68 +5,6 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 
 ## Unreleased
 
-### Added
-
-- (ui) The menu behind your initials links to the documentation, the website, GitHub
-  and the form to report a problem. **Admin** is there as well, for those who may open it.
-- (ui, server) The projects page names the server and has **New project**, and each project
-  shows how many hosts it has and how many are online. The list of projects of the API has
-  them as `host_count` and `online_count`, where you have `hosts:read`.
-
-### Changed
-
-- (files, agents, plugins) **Downloads are some nine times faster** where the network allows
-  it, with a tenth of the agent's CPU time: 130 MiB/s through a server and an agent on
-  one computer, 15 before. On 32-bit x86 it is 14, and 1.3 before. It needs a new agent and
-  `sys-files-read` 1.3.0; with either alone, downloads work as before. Archives are
-  as fast as they were. Plugins can use it too, see
-  [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).
-- (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
-  *Manage all…* in the server switcher, on a phone from the menu behind your initials.
-  A click on a server there opens its projects.
-- (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
-  your initials.
-- (security) **The activity log keeps complete commands**, up to 64 KiB each,
-  and shows them to those with `inventory:history`: operators and admins. It
-  kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone
-  else still sees, now with a sign when arguments are left out. The new field is
-  `full_command`, also the last column of a CSV export. The search finds what is only in a
-  complete command for the same people. Commands from before the upgrade stay
-  short. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log).
-- (security) Resumable jobs and schedules that run a command show it to those
-  without `inventory:history` as the activity log does, and without the values of its
-  environment variables. They showed all of it to everyone with `hosts:read`.
-- (server) The entry of an export of the activity log no longer has what was
-  searched for if the search went through complete commands, only that there was a
-  search.
-
-### Fixed
-
-- (server) **A server restored from an older copy takes its hosts back.** It refused
-  every host whose agent had renewed its certificate since the copy was made (about every
-  60 days), so the agent had to be installed again. Hosts that were added after the
-  copy still need that.
-- (files) Reading a file through an AI agent or the API reports an error in the middle. It
-  returned the first part as if it were all.
-- (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
-  10 seconds on Linux. It blocked one of the plugin's instances.
-- (files, agents) Very long error texts from a host are cut at 4 KiB, also in the list of
-  transfers.
-- (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
-  and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
-- (server) New names of users, projects, roles and access tokens have 255 characters at
-  most, with a clear message. Very long ones were an internal error on PostgreSQL.
-- (server) An install link whose download failed no longer leaves an enrollment
-  token that nobody has.
-- (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
-  and a NUL character in a request no longer end in an internal error.
-- (agents) **Windows**: junctions and folders with a volume open in *Files*, and
-  the loopback interface no longer has an MTU of 18446744073709551615.
-- (inventory) **Windows**: *File integrity* is no longer collected there. It gave
-  a warning for each of the paths of Linux.
-- (web) The notice of an offline host goes on counting how long ago it was seen.
-- (web) The badge "Weak identity" is now "No machine ID", and says what that means.
-
 ### Added (v2.1.0)
 
 - (inventory) **Known vulnerabilities of installed packages** (#603):
@@ -230,9 +168,38 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
 - (plugins) [Databases](docs/plugins/DATABASES.md) (#605), an optional plugin: connections
   against the limit, replication delay and size of PostgreSQL, MySQL, MariaDB and Redis.
   It stores no password and changes nothing.
+- (reports) **A host report is a PDF** (#641): *Download PDF* is the first
+  button of a report and is in the list too. It is a technical report with a
+  cover, contents, numbered chapters and tables, references with their pages,
+  and appendices. HTML and JSON stay. In the API it is `format=pdf`; without
+  `format` the answer is still HTML. The server program grows by 4.3 MB, most
+  of it fonts.
+- (reports) **A report names the versions** of the server, the agent and the
+  plugins that collect its data: `server_version` and `collectors` in the JSON,
+  which also has the `id` of the report.
+- (reports) **What needs attention comes first**: long lists, such as packages,
+  are in an appendix in small type, and a secret found in many places is there
+  once. This is in the HTML too.
+- (reports) **Reports are in the language of the reader**, English or Chinese:
+  the page, the PDF and the HTML, and the sections in the list. In the API it
+  is `lang=zh-CN`. Notes and most findings of older reports stay English.
+- (ui, server) **Logs, start, stop and restart of containers** (#617), for Docker and
+  Podman, in the list *Containers* of a host. Logs need `files:read` and show the last lines, or new
+  ones live; the rest needs `hosts:exec`. Stopping a container made with `--rm` asks again, as
+  that deletes it; the API answers `would_delete`. The agent needs the plugin `sys-process`.
+  See [containers](docs/inventory/software.md#container-logs).
 
 ### Changed (v2.1.0)
 
+- (files, agents, plugins) **Downloads are some nine times faster** where the network allows
+  it, with a tenth of the agent's CPU time: 130 MiB/s through a server and an agent on
+  one computer, 15 before. On 32-bit x86 it is 14, and 1.3 before. It needs a new agent and
+  `sys-files-read` 1.3.0; with either alone, downloads work as before. Archives are
+  as fast as they were. Plugins can use it too, see
+  [the guide](docs/plugins/AUTHORS.md#sending-a-file-to-the-stream).
+- (install) **`install.sh` and the download page take the highest final release.** A
+  pre-release is taken only while there is no final one or, by `install.sh`, when
+  `PLATYPUS_VERSION` names it. They took the newest release of either kind.
 - (sdk) The Python client has 21 calls of its own, the same as the Go client:
   `client.host("web-1").exec("uname", "-r")`. It finds hosts by name, gives
   the results of a task as they come, and copies files of any size, which go on
@@ -246,15 +213,84 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   refused** with 400 and the names of the fields; they were ignored. Send only
   those of the [API guide](docs/api.md). Without `scopes` a token still gets every
   permission you have.
+- (ui) Opening *Containers* of a host collects them again when the last time is over
+  a minute ago, for those with `inventory:refresh`. The state says since when.
 
 ### Fixed (v2.1.0)
 
+- (files) Reading a file through an AI agent or the API reports an error in the middle. It
+  returned the first part as if it were all.
+- (files, agents) Opening a file that makes a reader wait, such as `/proc/kmsg`, ends after
+  10 seconds on Linux. It blocked one of the plugin's instances.
+- (files, agents) Very long error texts from a host are cut at 4 KiB, also in the list of
+  transfers.
+- (plugins, agents) `host_net_accept` waits 10 seconds for a connection, or `timeout_ms`,
+  and then returns `accept_timeout`. It waited without end. No built-in plugin uses it.
 - (agents, api) **A command with much output** no longer ends in an error of the
   plugin. The host sends the first 900 KiB of the output and 100 KiB of the
   errors, and `stdout_truncated` or `stderr_truncated` says that there was more
   (#629).
 - (roles) The description and other permissions of the built-in role *Admin* can be
   changed. Every change was refused, as if it lost `admin:*`.
+- (reports) **Many readers of a large report no longer end a small server**: it
+  opened all of them at the same time, which took more than 512 MB. Now it makes
+  or opens one report at a time; others wait up to 10 seconds, then get `503`.
+
+## v2.0.0 (2026-12-24)
+
+### Added
+
+- (ui) The menu behind your initials links to the documentation, the website, GitHub
+  and the form to report a problem. **Admin** is there as well, for those who may open it.
+- (ui, server) The projects page names the server and has **New project**, and each project
+  shows how many hosts it has and how many are online. The list of projects of the API has
+  them as `host_count` and `online_count`, where you have `hosts:read`.
+
+### Changed
+
+- (ui) **Servers** is no longer a tab beside the projects of one server. Open it with
+  *Manage all…* in the server switcher, on a phone from the menu behind your initials.
+  A click on a server there opens its projects.
+- (ui) **AI agents** is a button in the top bar. On a phone it stays in the menu behind
+  your initials.
+- (security) **The activity log keeps complete commands**, up to 64 KiB each,
+  and shows them to those with `inventory:history`: operators and admins. It
+  kept the first 256 bytes, 16 arguments and 64 bytes of each, which is what everyone
+  else still sees, now with a sign when arguments are left out. The new field is
+  `full_command`, also the last column of a CSV export. The search finds what is only in a
+  complete command for the same people. Commands from before the upgrade stay
+  short. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log).
+- (security) Resumable jobs and schedules that run a command show it to those
+  without `inventory:history` as the activity log does, and without the values of its
+  environment variables. They showed all of it to everyone with `hosts:read`.
+- (server) The entry of an export of the activity log no longer has what was
+  searched for if the search went through complete commands, only that there was a
+  search.
+
+### Fixed
+
+- (server) **A server restored from an older copy takes its hosts back.** It refused
+  every host whose agent had renewed its certificate since the copy was made (about every
+  60 days), so the agent had to be installed again. Hosts that were added after the
+  copy still need that.
+- (server) New names of users, projects, roles and access tokens have 255 characters at
+  most, with a clear message. Very long ones were an internal error on PostgreSQL.
+- (server) An install link whose download failed no longer leaves an enrollment
+  token that nobody has.
+- (server) On PostgreSQL, a sign-in from a program with a name that is not UTF-8
+  and a NUL character in a request no longer end in an internal error.
+- (agents) **Windows**: junctions and folders with a volume open in *Files*, and
+  the loopback interface no longer has an MTU of 18446744073709551615.
+- (inventory) **Windows**: *File integrity* is no longer collected there. It gave
+  a warning for each of the paths of Linux.
+- (web) The notice of an offline host goes on counting how long ago it was seen.
+- (server) The activity log keeps at most 1,024 bytes of the browser or program name
+  and of the request id that a client sends.
+- (server) Refused sign-ins no longer fill the activity log. The same goes for refused
+  first setups and install links, and for long names in the log of the server.
+- (web) Public addresses have the flag of their country again. With the current ip2region
+  file almost only those in China had one.
+- (web) The badge "Weak identity" is now "No machine ID", and says what that means.
 
 ## v2.0.0-rc.3 (2026-12-24)
 

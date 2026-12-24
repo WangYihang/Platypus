@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -21,6 +21,7 @@ import {
     readHostLists,
     refreshHostSSHAudit,
 } from "@/lib/api";
+import { loadTexts, setLanguage } from "@/i18n";
 import { ApiError } from "@/lib/apiError";
 import ReportDialog from "./ReportDialog";
 
@@ -30,7 +31,7 @@ const sections: ReportSection[] = [
     { section: "alerts", title: "Alerts", state: "included", collected_at_unix: hoursAgo(0) },
     { section: "ssh", title: "SSH", state: "included", collected_at_unix: hoursAgo(72), old: true, incomplete: true },
     { section: "logins", title: "Logins", state: "not_permitted", needs: "inventory:history" },
-    { section: "packages", title: "Packages", state: "not_collected", notes: ["The list was never read from the host."] },
+    { section: "packages", title: "Packages", state: "not_collected", notes: ["The list was never read from the host."], note_texts: [[{ code: "report_never_read" }]] },
 ];
 
 const onClose = vi.fn();
@@ -38,7 +39,7 @@ function Where() {
     const { pathname, search } = useLocation();
     return <output>{pathname + search}</output>;
 }
-async function open(canRefresh = true) {
+async function open(canRefresh = true, firstSection = "Alerts") {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
         <QueryClientProvider client={client}>
@@ -48,11 +49,12 @@ async function open(canRefresh = true) {
             </MemoryRouter>
         </QueryClientProvider>,
     );
-    await screen.findByText("Alerts");
+    await screen.findByText(firstSection);
 }
 const row = (title: string) => within(screen.getByText(title).closest("li")!);
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
+afterEach(() => setLanguage("en-US"));
 beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getHostReportContents).mockResolvedValue({ sections, online: true, can_see_values: true });
@@ -67,6 +69,13 @@ describe("ReportDialog", () => {
         expect(row("Logins").getByText("You need the permission inventory:history.")).toBeTruthy();
         expect(row("Logins").getByRole("checkbox")).toHaveProperty("disabled", true);
         expect(row("Packages").getByText("No data. The list was never read from the host.")).toBeTruthy();
+    });
+
+    it("says it in the user's language, what the server wrote too", async () => {
+        await loadTexts("findings");
+        await setLanguage("zh-CN");
+        await open(true, "告警");
+        expect(row("软件包").getByText(/^没有数据。[^A-Za-z ]+$/)).toBeTruthy();
     });
 
     it("makes a report of everything but commands and values, and opens it", async () => {

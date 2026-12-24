@@ -6,18 +6,38 @@
 # without a summary. After a change to `en`, change `zh` and run `pnpm zh:done`.
 # Links are written as in CHANGELOG.md. `slug` is the address on the page.
 versions:
-  - heading: Unreleased
-    slug: next
+  - heading: v2.0.0
+    slug: v2.0.0
     en:
       new:
         - "The activity log keeps complete commands. Operators and admins see all of a command and can search for every word in it; everyone else sees it shortened, as before. See [commands in the activity log](docs/permissions.md#commands-in-the-activity-log)."
+        - "The projects page has **New project**, and shows how many hosts each project has and how many are online."
+        - "The menu behind your initials has **Admin**, the documentation and a link to report a problem. **AI agents** is a button in the top bar, and the list of all servers is under **Manage all…** in the server switcher."
+        - "A server that was restored from an older backup takes its hosts back. It refused every host whose agent had renewed its certificate since the backup. Hosts that were added after the backup still have to be installed again."
+        - "Windows: *Files* opens junctions and folders with a volume in them, once the agent is upgraded. *File integrity* is no longer collected there, as it gave only warnings."
+      upgrade:
+        - "Back up the database and the key that encrypts the CA (the KEK). The change of the database takes a moment, and v2.0.0-rc.3 starts on the same database if you want to go back. See [from rc.3 to v2.0.0](docs/upgrading.md#from-v200-rc3-to-v200)."
+        - "After the server, upgrade the agents with Upgrade… in the web UI, first on one host."
+        - "A complete command can hold a password. If you have roles of your own, look which of them have the permission `inventory:history`. Commands from before the upgrade stay short."
+        - "Coming from v2.0.0-rc.1 or v2.0.0-rc.2, read the parts about the versions in between below, too. From version 1 there is no upgrade."
       breaking:
         - "Without the permission `inventory:history`, plugin jobs and schedules that run a command show it shortened, too."
+        - "New names of users, projects, roles and access tokens have 255 characters at most."
     zh:
       new:
         - "活动日志会记录完整命令。Operator 和 Admin 可以查看完整命令，也能搜索其中的每个词；其他人看到的仍然是缩短后的命令。参见[活动日志里的命令](docs/permissions.md#commands-in-the-activity-log)。"
+        - "项目列表页面有了**新建项目**按钮，还会显示每个项目有多少台主机、多少台在线。"
+        - "**管理**、文档和反馈问题的链接移到了右上角的用户菜单里。**AI 客户端**是顶栏上的按钮，所有服务端的列表从服务端切换菜单里的**管理全部…**打开。"
+        - "用较早的备份恢复服务端以后，主机可以重新连上。以前，如果 agent 在备份之后续期过证书，服务端会拒绝它的主机。备份之后添加的主机仍然要重新安装 agent。"
+        - "Windows：升级 agent 以后，*文件*可以打开目录联接（junction）和挂载了卷的文件夹。Windows 上不再采集*文件完整性*，因为它只会产生警告。"
+      upgrade:
+        - "先备份数据库和加密 CA 的密钥（KEK）。这次改动数据库只需要一瞬间；想退回 v2.0.0-rc.3 时，可以直接用原来的数据库启动它。见[从 rc.3 升级到 v2.0.0](docs/upgrading.md#from-v200-rc3-to-v200)。"
+        - "升级服务端以后，在网页界面里用“升级…”升级 agent，先升级一台。"
+        - "完整命令里可能有密码。如果你建过自己的角色，请检查哪些角色有 `inventory:history` 权限。升级之前的命令仍然只有缩短后的内容。"
+        - "从 v2.0.0-rc.1 或 v2.0.0-rc.2 升级时，下面中间几个版本的内容也要看。不能从第 1 版升级。"
       breaking:
         - "没有 `inventory:history` 权限时，运行命令的插件任务和定时任务也只显示命令的一部分。"
+        - "新的用户、项目、角色和访问令牌的名称最多 255 个字符。"
   - heading: v2.0.0-rc.3
     slug: v2.0.0-rc.3
     en:

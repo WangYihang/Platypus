@@ -103,6 +103,10 @@ type Deps struct {
 	// SecondFactorRequired says whether a user must have a second factor
 	// (TokenVerifier.SecondFactorRequired). Nil requires it of nobody.
 	SecondFactorRequired func(context.Context, *user.User) (bool, error)
+	// FirstRefusal says whether an address was not refused in this way for a
+	// while. Only then a refusal that anybody can cause gets an activity row.
+	// Nil records all.
+	FirstRefusal func(kind, ip string) bool
 	// Enrollment mints and revokes enrollment tokens and install
 	// links. Nil disables those operations.
 	Enrollment *enrollment.Service
@@ -154,10 +158,12 @@ type Hooks struct {
 // Service holds every registered operation. Construct it with New;
 // adapters call the exported Op fields.
 type Service struct {
-	db          *storage.DB
-	links       *core.AgentLinkService
-	authz       *authz.Authorizer
-	limiter     Limiter
+	db      *storage.DB
+	links   *core.AgentLinkService
+	authz   *authz.Authorizer
+	limiter Limiter
+	// logReads says which reads of a container's log have an activity row.
+	logReads    partReads
 	nameLimiter Limiter
 	cancels     TransferCanceler
 	uploads     *FileUploads
@@ -185,6 +191,7 @@ type Service struct {
 	bootstrapSecret  string
 	loginThrottle    LoginThrottle
 	codes            authn.Codes
+	firstRefusal     func(kind, ip string) bool
 	passwordThrottle LoginThrottle
 	refresh          func(context.Context, *authz.Principal, string) (*authz.Principal, error)
 
@@ -323,7 +330,11 @@ type Service struct {
 	GetHostContainers       *Op[HostContainersRequest, HostContainers]
 	ListHostContainers      *Op[ContainerListRequest, HostContainerList]
 	ListHostContainerImages *Op[ContainerImageListRequest, HostContainerImages]
-	RefreshHostContainers   *Op[RefreshRequest, ContainersRefreshed]
+	RefreshHostContainers   *Op[ContainersRefreshRequest, ContainersRefreshed]
+	StartContainer          *Op[ContainerActionRequest, ContainerActionResult]
+	StopContainer           *Op[ContainerActionRequest, ContainerActionResult]
+	RestartContainer        *Op[ContainerActionRequest, ContainerActionResult]
+	ContainerLogs           *Op[ContainerLogsRequest, ContainerLogs]
 
 	GetHostCredentialFiles     *Op[HostAuditRequest, HostAudit]
 	ListHostCredentialFiles    *Op[AuditItemsRequest, HostCredentialFiles]
@@ -595,7 +606,7 @@ func New(d Deps) *Service {
 		recordings: d.Recordings, certProject: d.CertProject, presignTTL: d.PresignTTL,
 		bootstrapSecret: d.BootstrapSecret, loginThrottle: d.LoginThrottle, passwordThrottle: d.PasswordThrottle, codes: d.Codes,
 		secondFactorRequired: d.SecondFactorRequired,
-		refresh:              d.Refresh, accessRecheck: d.AccessRecheck,
+		refresh:              d.Refresh, accessRecheck: d.AccessRecheck, firstRefusal: d.FirstRefusal,
 		enrollment: d.Enrollment, pki: d.PKI, agentHostAllowed: d.AgentHostAllowed,
 		settings: d.Settings, agentLinks: d.AgentLinks, now: time.Now,
 		comparing: newPlaces(maxComparisons, "comparisons"), reporting: newPlaces(maxHostReports, "reports"),

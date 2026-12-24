@@ -74,3 +74,27 @@ export type ContainersRefreshed = api.ContainersRefreshed;
 export function refreshHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
     return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh`, { method: "POST" });
 }
+
+/** The same, asked by a page that was opened: the activity log has no row for it. */
+export function refreshOpenedHostContainers(pid: string, hid: string): Promise<ContainersRefreshed> {
+    return authJSON<ContainersRefreshed>(`${hostPath(pid, hid)}/refresh?opened=true`, { method: "POST" });
+}
+
+export type ContainerAction = "start" | "stop" | "restart";
+
+/** remove: stop it even if that deletes it. Without it the server answers would_delete. */
+export function runContainerAction(
+    pid: string,
+    hid: string,
+    id: string,
+    action: ContainerAction,
+    remove = false,
+): Promise<api.ContainerActionResult> {
+    return authJSON<api.ContainerActionResult>(`${hostPath(pid, hid)}/${id}/${action}${remove ? "?delete=true" : ""}`, { method: "POST" });
+}
+
+export type ContainerLogs = api.ContainerLogs;
+
+export function getContainerLogs(pid: string, hid: string, id: string, lines: number, since = ""): Promise<ContainerLogs> {
+    return authJSON<ContainerLogs>(`${hostPath(pid, hid)}/${id}/logs?${query({ lines, since })}`);
+}

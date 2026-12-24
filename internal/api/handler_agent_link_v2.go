@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"sync"
 	"time"
@@ -200,7 +201,7 @@ func (h *AgentLinkHandler) Handle(c *gin.Context) {
 		log.L.Warn("link.handshake_failed",
 			"remote_addr", c.Request.RemoteAddr,
 			"client_ip", c.ClientIP(),
-			"error", err.Error(),
+			"error", fmt.Sprintf("%.500s", err), // may quote headers of any length
 		)
 		return
 	}

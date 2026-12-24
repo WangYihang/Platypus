@@ -1821,7 +1821,7 @@ export interface ClientHost {
     truncated?: boolean;
 }
 
-export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
+export type Code = "internal" | "invalid_argument" | "unauthenticated" | "forbidden" | "not_found" | "offline" | "canceled" | "request_timeout" | "conflict" | "gone" | "too_large" | "range_not_satisfiable" | "rate_limited" | "unsupported" | "upstream" | "unavailable" | "not_configured" | "timeout" | "session_required" | "changed_meanwhile" | "already_exists" | "already_running" | "needs_agent_upgrade" | "unsupported_plugin" | "publisher_not_trusted" | "publisher_key_conflict" | "scope_change_needs_approval" | "build_changed" | "manifest_not_signed" | "plugin_not_installed" | "would_delete" | "upload_position" | "no_space" | "second_factor_required" | "second_factor_setup_required" | (string & {});
 
 export interface CommandHistoryResult {
     entries: HistoryEntry[];
@@ -1987,6 +1987,14 @@ export interface Container {
     user: string;
 }
 
+export interface ContainerActionResult {
+    /**
+     * State is the container's, collected after the action. Empty when it is
+     * gone, or could not be collected.
+     */
+    state: string;
+}
+
 export interface ContainerImage {
     /** Containers is how many of the host's containers use it. */
     containers: number;
@@ -2004,6 +2012,35 @@ export interface ContainerImage {
 export interface ContainerLabel {
     name: string;
     value?: string;
+}
+
+export interface ContainerLogLine {
+    /** Cut: it was longer. */
+    cut?: boolean;
+    /**
+     * Stderr: it was written to standard error, which says nothing about how
+     * bad it is.
+     */
+    stderr?: boolean;
+    text: string;
+    /** Time is when the runtime got it, RFC 3339. */
+    time: string;
+}
+
+export interface ContainerLogs {
+    /**
+     * Incomplete: the host was still sending after 30 seconds, so newer lines
+     * are missing.
+     */
+    incomplete: boolean;
+    lines: ContainerLogLine[];
+    /** MaskedValues is how many secrets the inventory policy masked. */
+    masked_values: number;
+    /**
+     * TooLarge: older lines that were asked for are left out, as together
+     * they are too large.
+     */
+    too_large: boolean;
 }
 
 export interface ContainerMount {
@@ -3324,6 +3361,7 @@ export interface HostRelayRequest {
 export interface HostReport {
     alerts?: ReportListAlertView;
     autostart?: ReportListReportEntry;
+    collectors?: ReportCollector[];
     /** Commands: commands are in it, as far as GeneratedBy may see them. */
     commands: boolean;
     config?: ReportListReportLeak;
@@ -3334,6 +3372,8 @@ export interface HostReport {
     generated_by: string;
     history?: ReportHistory;
     host: ReportHost;
+    /** ID is that of the stored report. */
+    id?: string;
     listeners?: ReportItems;
     logins?: AuthEventsSummary;
     masked_values: number;
@@ -3343,6 +3383,11 @@ export interface HostReport {
     redaction: Redaction;
     schema_version: number;
     sections: ReportSection[];
+    /**
+     * ServerVersion made it, Collectors are the plugins that its data is
+     * from; absent in reports of older servers.
+     */
+    server_version?: string;
     services?: ReportItems;
     ssh?: ReportSSH;
     /** Values: values of environment variables are in it. */
@@ -3366,6 +3411,8 @@ export interface HostReportRow {
     created_by_name: string;
     host_id: string;
     id: string;
+    /** SectionIDs are their identifiers, for other languages. */
+    section_ids: string[];
     /** Sections are the titles of those with data. */
     sections: string[];
     /** SizeBytes is what it takes in the database. */
@@ -5613,6 +5660,12 @@ export interface ReplaceHostRequest {
     replace_host_id: string;
 }
 
+export interface ReportCollector {
+    plugin_id: string;
+    sections: string[];
+    version: string;
+}
+
 export interface ReportCommand {
     at_unix?: number;
     command: string;
@@ -5669,6 +5722,8 @@ export interface ReportFinding {
     check_id: string;
     description: string;
     evidence: string;
+    /** FindingID names its texts; absent in reports of older servers. */
+    finding_id?: string;
     remediation: string;
     severity: "critical" | "high" | "medium" | "low" | "info" | (string & {});
     title: string;
@@ -5719,6 +5774,8 @@ export interface ReportItems {
 
 export interface ReportLeak {
     category: string;
+    /** LeakID names its texts; absent in reports of older servers. */
+    leak_id?: string;
     location: string;
     remediation: string;
     risk: "high" | "medium" | "low" | "info" | (string & {});
@@ -5848,6 +5905,11 @@ export interface ReportSection {
     incomplete?: boolean;
     /** Needs is the permission the caller lacks, when not_permitted. */
     needs?: string;
+    /**
+     * NoteTexts are the notes by code, for other languages: as many, or
+     * none in reports of older servers. Null is a note of the collector.
+     */
+    note_texts?: Sentence[][];
     /** Notes say what is missing and why. */
     notes?: string[];
     /** Old: that was more than 48 hours ago. */

@@ -469,9 +469,9 @@ func (r *InstallDownloadEventRepo) Record(ctx context.Context, e *InstallDownloa
 		INSERT INTO install_download_events
 			(at, download_id, client_ip, client_ua, pat_token_id, outcome, error_detail)
 		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		e.At.UTC(), e.DownloadID,
+		e.At.UTC(), truncateUTF8(e.DownloadID, maxActivityID),
 		nullableString(e.ClientIP),
-		nullableString(e.ClientUA),
+		nullableString(truncateUTF8(e.ClientUA, maxActivityID)),
 		nullableString(e.PATTokenID),
 		e.Outcome,
 		nullableString(e.ErrorDetail),

@@ -10,14 +10,14 @@
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
-目前装到的是 2.0.0-rc.3，还是测试版：请先在内网试用，不要放到公网上。
+装到的是 2.0.0。把服务端放到不可信的网络之前，请先看[安全加固](hardening.md)。
 
-脚本会从最新的 v2 版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
+脚本会从最新的 v2 正式版本中选出适合本机的 `platypus-server_<os>_<arch>`（Linux 或
 macOS，amd64 或 arm64），用该版本的 `checksums.txt` 核对 sha256；如果装有
 OpenSSL 3，还会用项目公钥验证 `checksums.txt` 的 Ed25519 签名，最后安装到
 `/usr/local/bin`。没有 OpenSSL 3 时（macOS 自带的是 LibreSSL）仍会安装，但会在结尾给出
 警告；设置 `PLATYPUS_REQUIRE_SIGNATURE=1` 则改为拒绝安装。要安装指定版本，设置
-`PLATYPUS_VERSION=v2.0.0-rc.3`；要安装 fork 发布的版本，设置 `PLATYPUS_REPO` 和对应的
+`PLATYPUS_VERSION=v2.0.0`；要安装 fork 发布的版本，设置 `PLATYPUS_REPO` 和对应的
 `PLATYPUS_RELEASE_PUBKEY`。
 
 也可以从 [Releases 页面](https://github.com/WangYihang/Platypus/releases)自行下载
@@ -120,6 +120,5 @@ sudo platypus-server install --external-addr platypus.example.com:9443
 - **完整构建**（在源码目录里运行 `scripts/task build:full`）：网页界面、agent，以及地理位置数据库
   （需要先运行 `scripts/task data -- v6`）都打包进服务端，运行时完全不需要网络。它会先构建界面和一份
   签名的开发版 agent（需要 Node、`goreleaser` 和 `openssl`），体积很大：约 650 MB，因为包含所有平台的
-  agent。在还没有任何发布版本时，也可以用这种方式得到单个文件：`./build/platypus-server-full`，
-  然后从第 2 步继续。
+  agent。运行 `./build/platypus-server-full`，然后从第 2 步继续。
 - **从源码构建**：运行 `scripts/task build`，见 README。

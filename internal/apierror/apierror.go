@@ -49,6 +49,7 @@ const (
 	CodeBuildChanged             Code = "build_changed"                // The marketplace now gives other files than those approved (build_sha256).
 	CodeManifestNotSigned        Code = "manifest_not_signed"          // The plugin's signature does not cover plugin.yaml.
 	CodePluginNotInstalled       Code = "plugin_not_installed"         // The host lacks the plugin that does this (plugin_id).
+	CodeWouldDelete              Code = "would_delete"                 // A stop would delete this container. Send it again with delete.
 	CodeUploadPosition           Code = "upload_position"              // The upload is at another place (upload).
 	CodeNoSpace                  Code = "no_space"                     // The host's disk has no room for it.
 	CodeSecondFactorRequired     Code = "second_factor_required"       // The password is right; a code of the second factor is needed too (methods, reason).
@@ -86,6 +87,7 @@ var Codes = []Info{
 	{CodePublisherKeyConflict, http.StatusConflict, "no"},
 	{CodeScopeChangeNeedsApproval, http.StatusConflict, "with the approval"},
 	{CodeBuildChanged, http.StatusConflict, "after reviewing the plugin again"},
+	{CodeWouldDelete, http.StatusConflict, "with delete, if it may be deleted"},
 	{CodeUploadPosition, http.StatusConflict, "from the position in the answer"},
 	{CodeGone, http.StatusGone, "no"},
 	{CodeTooLarge, http.StatusRequestEntityTooLarge, "no"},

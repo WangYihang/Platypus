@@ -32,7 +32,7 @@ start:
     folder: 在一个空目录里运行：
     see: 最后一行显示“Healthy”。
   helm:
-    needs: 需要 <code>helm</code>（3.14 或更新版本）、<code>git</code>、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群。目前还不能直接拉取 chart，所以前两条命令会先下载源码。
+    needs: 需要 <code>helm</code>（3.14 或更新版本）、默认的 StorageClass，以及能给 LoadBalancer 分配地址的集群。
     see: 'Helm 显示“STATUS: deployed”。然后用 <code>kubectl -n platypus get service platypus</code> 查看服务的地址，让域名指向它。'
 admin:
   h: 创建管理员

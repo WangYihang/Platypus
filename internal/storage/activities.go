@@ -187,14 +187,14 @@ func normalizeActivity(e *Activity) error {
 	if e.ProjectID != nil {
 		*e.ProjectID = truncateUTF8(*e.ProjectID, maxActivityID)
 	}
-	for _, s := range []*string{&e.ActorUser, &e.TargetType, &e.TargetID, &e.SessionID} {
+	for _, s := range []*string{&e.ActorUser, &e.ActorUA, &e.RequestID, &e.TargetType, &e.TargetID, &e.SessionID} {
 		*s = truncateUTF8(*s, maxActivityID)
 	}
 	return nil
 }
 
-// maxActivityID bounds the ids of a row: an index of PostgreSQL holds 2704
-// bytes, with two of them in some.
+// maxActivityID bounds the ids of a row, and what comes from headers of the
+// request: an index of PostgreSQL holds 2704 bytes, with two of them in some.
 const maxActivityID = 1024
 
 // storableText is s with a mark for what PostgreSQL does not take as text, so
@@ -361,7 +361,7 @@ func (r *ActivityRepo) List(ctx context.Context, f ActivityFilter) ([]*Activity,
 	q += ` ORDER BY at DESC, id DESC LIMIT ?`
 	args = append(args, limit+1) // over-fetch one to detect "more"
 
-	rows, err := r.db.QueryContext(ctx, q, args...)
+	rows, err := r.db.QueryContext(ctx, q, activityArgs(f, r.dialect, args)...)
 	if err != nil {
 		return nil, "", err
 	}
@@ -415,7 +415,7 @@ func (r *ActivityRepo) Count(ctx context.Context, f ActivityFilter) (n int64, ca
 	where, args := activityWhere(f, r.dialect)
 	q := appendWhere(`SELECT 1 FROM activities`, where) + ` LIMIT ?`
 	args = append(args, ActivityCountCap+1)
-	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, args...).Scan(&n); err != nil {
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM (`+q+`)`, activityArgs(f, r.dialect, args)...).Scan(&n); err != nil {
 		return 0, false, err
 	}
 	if n > ActivityCountCap {

@@ -146,6 +146,7 @@ alerts:manage
 files:delete
 	DELETE /api/v1/projects/:pid/agents/:agent_id/fs/remove
 files:read
+	GET /api/v1/projects/:pid/hosts/:hid/containers/:cid/logs
 	GET /api/v1/projects/:pid/hosts/:hid/disk-space
 	POST /api/v1/projects/:pid/hosts/:hid/disk-space/search
 	GET /api/v1/projects/:pid/hosts/:hid/file-integrity/changes/:id/diff
@@ -196,6 +197,9 @@ hosts:exec
 	POST /api/v1/projects/:pid/agents/bulk/exec
 	GET /api/v1/projects/:pid/bulk_tasks/:id
 	POST /api/v1/projects/:pid/bulk_tasks/:id/cancel
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/restart
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/start
+	POST /api/v1/projects/:pid/hosts/:hid/containers/:cid/stop
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts
 	GET /api/v1/projects/:pid/bulk_tasks/:id/hosts/:seq
 	POST /api/v1/projects/:pid/bulk_tasks/:id/retry

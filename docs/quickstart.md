@@ -11,16 +11,16 @@ and the ways with Docker and Helm.
 curl -fsSL https://raw.githubusercontent.com/WangYihang/Platypus/main/scripts/install.sh | sh
 ```
 
-This gives you 2.0.0-rc.3, which is a test version: try it on a private
-network and keep it off the open internet.
+This gives you 2.0.0. Read [hardening](hardening.md) before the server faces a
+network that you do not trust.
 
 The script picks `platypus-server_<os>_<arch>` (linux or macOS, amd64
-or arm64) from the newest v2 release, checks its sha256 against the
+or arm64) from the newest final v2 release, checks its sha256 against the
 release's `checksums.txt` and, with OpenSSL 3, the Ed25519 signature
 on that file against the project's key, then installs it to
 `/usr/local/bin`. Without OpenSSL 3 (macOS has LibreSSL) it installs and
 ends with a warning; `PLATYPUS_REQUIRE_SIGNATURE=1` makes it refuse
-instead. Set `PLATYPUS_VERSION=v2.0.0-rc.3` for a given release, and for
+instead. Set `PLATYPUS_VERSION=v2.0.0` for a given release, and for
 a fork's releases `PLATYPUS_REPO` and its `PLATYPUS_RELEASE_PUBKEY`.
 
 Or download it yourself from the
@@ -149,7 +149,6 @@ The whole list, with TLS and network access, is in [hardening](hardening.md).
   databases are embedded in the server, so it needs no network at all.
   It builds the UI and a signed dev agent release first (needs Node,
   `goreleaser` and `openssl`), and it is large
-  (about 650 MB: agents for every platform are inside). This is also
-  the way to run a single file before any release exists:
-  `./build/platypus-server-full`, then continue at step 2.
+  (about 650 MB: agents for every platform are inside). Run
+  `./build/platypus-server-full` and continue at step 2.
 - **From source**: `scripts/task build`, see the README.

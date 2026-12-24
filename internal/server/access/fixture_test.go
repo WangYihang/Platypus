@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -192,6 +193,10 @@ func (s *accessServer) addObjects(t *testing.T, certs *pki.Service, p *accessPro
 	check := &storage.BackupCheck{ProjectID: p.id, Name: "own check", Path: "/backup/*", MaxAgeSec: 3600}
 	must(t, s.db.Backups().Save(ctx, check))
 	o["backups/:cid"], o["backup-checks/:cid"] = check.ID, check.ID
+	container := &storage.Container{Runtime: "docker", ID: fmt.Sprintf("%x", sha256.Sum256([]byte(p.id))), Name: "own", State: "running"}
+	must(t, s.db.Containers().Save(ctx, &storage.HostSnapshot{HostID: p.host.ID, ProjectID: p.id, CollectedAtUnix: 1, Payload: []byte(`{"states":{},"runtimes":[]}`), ContentHash: "h"},
+		[]*storage.Container{container}, nil, nil))
+	o["containers/:cid"] = container.ID
 	changed := &storage.FileVersion{
 		HostID: p.host.ID, ProjectID: p.id, Path: "/etc/hosts", Severity: "low", SeenAt: 1, Change: storage.ChangeChanged, Review: storage.FileOpen, StateHash: "s",
 		State: storage.FileState{Type: storage.FileTypeFile},

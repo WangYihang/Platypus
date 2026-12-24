@@ -35,7 +35,7 @@ import HostTags from "./HostTags";
 import Trans from "@/i18n/Trans";
 import { useT, withTexts } from "@/i18n";
 
-const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "host"), ({ onClose }) => ({
+const ReportDialog = lazyPart(withTexts(() => import("./ReportDialog"), "alerts", "findings", "host", "inventory"), ({ onClose }) => ({
     open: true,
     onOpenChange: (open) => !open && onClose(),
 }));

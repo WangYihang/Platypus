@@ -415,8 +415,7 @@
         "all": "所有报告",
         "download": "下载 {{format}}",
         "report": "报告",
-        "this": "报告",
-        "pdf": "需要 PDF 时，下载 HTML 文件，打开后打印成 PDF。"
+        "this": "报告"
     },
     "timeline": {
         "fact": {

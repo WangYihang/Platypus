@@ -1,5 +1,9 @@
 # Upgrading the server
 
+This is about version 2. From version 1 there is no upgrade: it is a different
+program, and nothing from it is taken over. [Install](install.md) version 2 as a
+new one.
+
 > **Coming from v2.0.0-rc.1?** Its agents have certificates of 30 days and
 > cannot renew them, and **Upgrade…** fails for those that the install
 > command started. After the server, and within 30 days of a host's
@@ -26,17 +30,17 @@ Whatever the deployment:
 
 1. Read the [changelog](../CHANGELOG.md) between your version and the
    new one, or the short [what is new](whats-new.md#before-you-upgrade); coming
-   from v2.0.0-rc.1, start with
-   [what v2.0.0-rc.2 brought](https://github.com/WangYihang/Platypus/blob/v2.0.0-rc.2/docs/whats-new.md#before-you-upgrade).
+   from v2.0.0-rc.1 or v2.0.0-rc.2, also what it links for your version.
 2. [Back up the server](backup.md), with one command while it runs.
 3. Upgrade one release at a time when a release says so (see
    [the two-release rule](#the-two-release-rule)).
 4. After the server, [upgrade the agents](#upgrading-agents).
 
 **Going back.** Always make the backup: a migration cannot be undone. From
-v2.0.0-rc.3 to v2.0.0-rc.2 [you do not need it](#from-v200-rc2-to-v200-rc3)
-unless the data is damaged: start the old version on the same database, and
-nothing is lost. To go back between other versions, restore the backup.
+v2.0.0 [to v2.0.0-rc.3](#from-v200-rc3-to-v200), and from v2.0.0-rc.3
+[to v2.0.0-rc.2](#from-v200-rc2-to-v200-rc3), you do not need it unless the data
+is damaged: start the old version on the same database, and nothing is lost. To
+go back between other versions, restore the backup.
 
 ## With one command
 
@@ -170,6 +174,31 @@ sudo systemctl start platypus-server
 Migrations run at start. Agents reconnect within 20 seconds after
 the server answers again, older ones within a minute. A terminal open during
 the upgrade is closed with the "connection moved" message; reopen it.
+
+## From v2.0.0-rc.3 to v2.0.0
+
+The [usual steps](#upgrading-the-server) are enough: back up, replace the
+server, then use **Upgrade…** on one host, and on the others when it is fine.
+No setting has to change. The activity log keeps complete commands from now on:
+[what is new](whats-new.md#before-you-upgrade) says who sees them.
+
+**The database**: migration 000113 adds a column to the activity log for
+complete commands, and an index to search them. It takes a moment, also with a
+million activities, on SQLite and PostgreSQL. Several replicas can be updated one
+after the other. Commands from before the upgrade stay short.
+
+**After a restore from an older copy**: the new server takes back the hosts that
+the old one refused. An agent that runs as a service comes back by itself; one that
+does not has stopped, so start it again.
+
+**Back to v2.0.0-rc.3**: start the old version on the same database, SQLite or
+PostgreSQL. Nothing is lost, but the old version shows all commands shortened,
+and keeps new ones only so. Agents that were upgraded stay as they are and work
+with the older server. Restore the backup only if the data is damaged: what
+happened since then is lost, and a host that was added since has to be installed
+again.
+
+**From v2.0.0-rc.2** you can go straight to v2.0.0. Read the next section as well.
 
 ## From v2.0.0-rc.2 to v2.0.0-rc.3
 

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import Ago from "@/components/Ago";
 import type { ServerColumn } from "@/components/DataTable";
 import { Badge } from "@/components/ui/badge";
@@ -5,6 +7,8 @@ import type { Tone } from "@/layout/theme";
 import type { Container, ContainerImage, ContainerRuntime } from "@/lib/api";
 import { formatBytes } from "@/lib/format";
 import { counted } from "@/lib/nouns";
+import { ago, fromNow } from "@/lib/time";
+import { useTick } from "@/lib/useTick";
 
 import { filterOptions, flagsColumn } from "../shared/flags";
 import { locale, type T, translated, useT } from "@/i18n";
@@ -43,10 +47,35 @@ const runtimeColumn = (t: T) => ({
     cell: (r: { runtime: ContainerRuntime }) => RUNTIME_LABEL[r.runtime] ?? r.runtime,
 });
 
+/** The state in a word, and since when. */
+export function ContainerState({ container: c }: { container: Container }) {
+    useTick();
+    const running = c.state === "running";
+    const since = running ? c.started : c.finished;
+    return (
+        <span className="inline-flex flex-wrap items-baseline gap-x-2">
+            <Badge dot tone={STATE_TONE[c.state] ?? "neutral"}>
+                {stateWord(c.state || "unknown")}
+            </Badge>
+            {since && (
+                <span className="text-xs text-text-secondary" title={new Date(since).toLocaleString(locale())}>
+                    {running ? ago(since) : fromNow(since)}
+                </span>
+            )}
+        </span>
+    );
+}
+
+const COMPOSE = "com.docker.compose.";
+
+/** "shop / web" for a service of a Compose project. */
+export const composeName = (c: Container) =>
+    ["project", "service"].flatMap((part) => c.labels?.find((l) => l.name === COMPOSE + part)?.value || []).join(" / ");
+
 const stateWord = (state: string) => translated("collected:containers.states", state, state);
 const when = (at: string) => <span title={new Date(at).toLocaleString(locale())}><Ago at={at} /></span>;
 
-export function containerColumns(t: T, states: readonly string[]): ServerColumn<Container>[] {
+export function containerColumns(t: T, states: readonly string[], buttons: (c: Container) => ReactNode): ServerColumn<Container>[] {
     return [
         {
             id: "name",
@@ -55,7 +84,9 @@ export function containerColumns(t: T, states: readonly string[]): ServerColumn<
             cell: (c) => (
                 <div className="min-w-40">
                     <div className="wrap-anywhere">{c.name || c.id.slice(0, 12)}</div>
-                    {c.pod && <div className="text-xs font-normal wrap-anywhere text-text-muted">{c.pod}</div>}
+                    {[c.pod, composeName(c)].map(
+                        (of, i) => of && <div key={i} className="text-xs font-normal wrap-anywhere text-text-muted">{of}</div>,
+                    )}
                 </div>
             ),
         },
@@ -64,11 +95,7 @@ export function containerColumns(t: T, states: readonly string[]): ServerColumn<
             header: t("collected:containers.state"),
             phone: "right",
             filter: { single: true, options: states.map((value) => ({ value, label: stateWord(value) })) },
-            cell: (c) => (
-                <Badge dot tone={STATE_TONE[c.state] ?? "neutral"}>
-                    {stateWord(c.state || "unknown")}
-                </Badge>
-            ),
+            cell: (c) => <ContainerState container={c} />,
         },
         {
             id: "image",
@@ -88,10 +115,12 @@ export function containerColumns(t: T, states: readonly string[]): ServerColumn<
         {
             id: "started",
             header: t("collected:facts.started"),
+            hidden: true,
             className: secondary,
             cell: (c) => (c.started ? when(c.started) : t("collected:containers.neverStarted")),
         },
         { ...runtimeColumn(t), phone: "left", filter: { single: true, options: filterOptions(RUNTIME_LABEL) } },
+        { id: "actions", header: t("collected:containers.actions.title"), actions: true, phone: "below", cell: buttons },
     ];
 }
 

@@ -17,6 +17,7 @@
         "src/pages/host/files/MarkdownViewer.tsx": 262,
         "src/pages/host/files/MediaViewer.tsx": 215,
         "src/pages/host/files/PdfViewer.tsx": 418,
+        "src/pages/host/plugins/sys-containers/ContainersView.tsx": 229,
         "src/pages/host/plugins/sys-files-read/BackupsView.tsx": 227,
         "src/pages/host/plugins/sys-hardware/HardwareView.tsx": 232,
         "src/pages/host/plugins/sys-pkg/VulnerabilitiesView.tsx": 222,

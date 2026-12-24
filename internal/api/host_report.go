@@ -5,10 +5,12 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/codec/json"
 
 	"github.com/WangYihang/Platypus/internal/hostreport"
 	"github.com/WangYihang/Platypus/internal/operations"
@@ -112,33 +114,54 @@ func (h *HostsHandler) ListHostReports(c *gin.Context) {
 // GetHostReport handles GET /projects/:pid/hosts/:hid/reports/:rid.
 //
 // @Summary     Read a report on a host
-// @Description The report as an HTML file that needs nothing else, or its data as JSON. A section
-// @Description needs the permission of its view now, whoever made the report, and
-// @Description inventory:secrets if it has commands or values that only those may see; one that
-// @Description is missing is named as not permitted. Recorded in the activity log.
+// @Description The report as a PDF or an HTML file that needs nothing else, or its data as JSON. All
+// @Description are made when they are asked for. A section needs the permission of its view now, whoever
+// @Description made the report, and inventory:secrets if it has commands or values that only those may
+// @Description see; one that is missing is named as not permitted. Recorded in the activity log.
 // @ID          get_host_report
 // @Tags        inventory
 // @Produce     json
 // @Produce     html
+// @Produce     application/pdf
 // @Param       pid      path  string true  "Project ID"
 // @Param       hid      path  string true  "Host ID"
 // @Param       rid      path  string true  "Report ID"
-// @Param       format   query string false "html (default) | json"
+// @Param       format   query string false "html (default) | pdf | json"
+// @Param       lang     query string false "Language of a PDF or HTML file: en-US (default) | zh-CN. JSON is always as stored"
 // @Param       download query bool   false "It is saved, not looked at: for the activity log"
 // @Success     200 {object} operations.HostReport
-// @Failure     400 {object} errorJSON "unknown format"
+// @Failure     400 {object} errorJSON "unknown format or language"
 // @Failure     403 {object} deniedJSON "missing hosts:read"
 // @Failure     404 {object} errorJSON
+// @Failure     503 {object} errorJSON "busy with other reports for 10 seconds; try again"
 // @Security    BearerAuth
 // @Router      /api/v1/projects/{pid}/hosts/{hid}/reports/{rid} [get]
 func (h *HostsHandler) GetHostReport(c *gin.Context) {
 	format := c.DefaultQuery("format", "html")
-	if format != "html" && format != "json" {
-		badRequest(c, "format must be html or json")
+	if !slices.Contains([]string{"html", "pdf", "json"}, format) {
+		badRequest(c, "format must be html, pdf or json")
 		return
 	}
+	lang, ok := hostreport.ParseLanguage(c.Query("lang"))
+	if !ok {
+		badRequest(c, "lang must be en-US or zh-CN")
+		return
+	}
+	var file bytes.Buffer
+	contentType := "application/json; charset=utf-8"
 	res, err := h.ops.GetHostReport.Do(c.Request.Context(), restCaller(c), &operations.StoredHostReportRequest{
 		HostTarget: restHostTarget(c), ID: c.Param("rid"), Download: queryBool(c, "download"), Format: format,
+		Render: func(r *operations.HostReport) error {
+			switch format {
+			case "pdf":
+				contentType = "application/pdf"
+				return hostreport.WritePDF(&file, r, lang)
+			case "html":
+				contentType = "text/html; charset=utf-8"
+				return hostreport.WriteHTML(&file, r, lang)
+			}
+			return json.API.NewEncoder(&file).Encode(r)
+		},
 	})
 	if err != nil {
 		writeError(c, err)
@@ -146,18 +169,11 @@ func (h *HostsHandler) GetHostReport(c *gin.Context) {
 	}
 	// Always an attachment, so that it never runs as a page of the server.
 	attachmentNamed(c, "report-"+plainFilename(res.Host.Hostname), format, time.Unix(res.GeneratedAtUnix, 0))
-	if format == "json" {
-		writeInventoryJSON(c, res)
-		return
+	if format != "json" {
+		// Should a browser show it all the same, then without scripts and requests.
+		c.Header("Content-Security-Policy", hostreport.ContentSecurityPolicy+"; sandbox; frame-ancestors 'none'")
 	}
-	var page bytes.Buffer
-	if err := hostreport.WriteHTML(&page, res); err != nil {
-		writeError(c, err)
-		return
-	}
-	// Should a browser show it all the same, then without scripts and requests.
-	c.Header("Content-Security-Policy", hostreport.ContentSecurityPolicy+"; sandbox; frame-ancestors 'none'")
-	writeInventoryBody(c, "text/html; charset=utf-8", page.Bytes())
+	writeInventoryBody(c, contentType, file.Bytes())
 }
 
 // DeleteHostReport handles DELETE /projects/:pid/hosts/:hid/reports/:rid.
