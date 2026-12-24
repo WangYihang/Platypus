@@ -1,24 +1,13 @@
 import type { ComponentProps } from "react";
+import { Link } from "react-router-dom";
 
-import type { Guide } from "@/lib/docsLinks";
-import { useGuideURL } from "@/lib/useGuideURL";
 import { cn } from "@/lib/cn";
+import type { Guide } from "@/lib/docsLinks";
+import { helpPath } from "@/lib/guideLinks";
+import { inDesktopApp } from "@/platform/desktop";
 
-interface Props extends Omit<ComponentProps<"a">, "href" | "target" | "rel"> {
-    guide: Guide;
-    /** Instead of the version that the server runs. */
-    version?: string;
-    /** The server's address, where none is chosen yet. */
-    server?: string;
-}
-
-/** A link to a guide on the website. In a Trans its words come from the text. */
-export default function GuideLink({ guide, version, server, className, children, ...rest }: Props) {
-    const url = useGuideURL(server);
-    return (
-        // noreferrer: the website must not learn the server's address.
-        <a {...rest} href={url(guide, version)} target="_blank" rel="noopener noreferrer" className={cn("underline underline-offset-2", className)}>
-            {children}
-        </a>
-    );
+/** A link to a guide under Help. In a Trans its words come from the text. It opens a tab of its
+ *  own, so that a form that is being filled in stays; the desktop app has only one window. */
+export default function GuideLink({ guide, className, ...rest }: Omit<ComponentProps<typeof Link>, "to"> & { guide: Guide }) {
+    return <Link {...rest} to={helpPath(guide)} target={inDesktopApp() ? undefined : "_blank"} className={cn("underline underline-offset-2", className)} />;
 }

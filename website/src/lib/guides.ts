@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { headingsOf } from "../../../desktop/frontend/src/lib/guideText.ts";
 import { type Correction, RECORD, REPO, type Version, WEB, read, readDocs, readRecord } from "./data.ts";
 import { must } from "./util.ts";
 
@@ -11,10 +12,9 @@ export const { versions, sidebar, related, corrections } = readDocs();
 /** The version of the docs that follows the main branch, which has no tag. */
 export const main = must(versions.find((v) => !v.tag), "data/docs.yaml: a version without a tag");
 export const published = new Set(sidebar.flatMap((s) => s.pages));
-export const slugOf = (file: string) => file.replace(/\.md$/, "").toLowerCase().replaceAll("_", "-");
 
 /** The ids that GitHub and the website give the headings of a Markdown file. */
-export const idsOf = (text: string) => [...text.replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#{1,6} (.+)$/gm)].map((m) => (m[1] ?? "").trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").replace(/\s/g, "-"));
+export const idsOf = (text: string) => headingsOf(text).map((h) => h.id);
 
 /** What does not add up in "corrections": the release, its pages, and the section of main they lead to. */
 export function wrongCorrections(list: Correction[], has: (v: Version, file: string) => boolean): string[] {

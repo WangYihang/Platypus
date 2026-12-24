@@ -5,11 +5,17 @@ on:
     branches: [main, master, dev]
     paths:
       - "desktop/**"
+      # The guides under Help.
+      - "docs/**"
+      - "website/data/docs.yaml"
       - ".github/workflows/desktop.yaml"
       - "Taskfile.yml"
   pull_request:
     paths:
       - "desktop/**"
+      # The guides under Help.
+      - "docs/**"
+      - "website/data/docs.yaml"
       - ".github/workflows/desktop.yaml"
       - "Taskfile.yml"
   # Not on the tag: scripts/release.sh publishes the release when all of it is

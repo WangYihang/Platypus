@@ -29,6 +29,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   `platypus-cli terminal HOST --container NAME`, `?container=` in the API, and in
   the Go, Python and TypeScript clients. Agents and plugins need no update. See
   [the guide](docs/inventory/software.md#container-terminal) (#648).
+- (web) **Help shows the user guides of the version that runs**, in English and
+  Chinese, also without internet access: under *Help* in the user menu, with a
+  search and a list of the sections. The links of the web UI to guides open there.
+  Every guide links to its newest text on the website. The server binary is
+  2.9 MB larger (#661).
 
 ### Added (v2.1.0)
 

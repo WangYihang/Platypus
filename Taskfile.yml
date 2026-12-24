@@ -1080,6 +1080,10 @@ tasks:
       - package.json
       - pnpm-lock.yaml
       - vite.config.ts
+      - vite/**/*
+      # The guides under Help.
+      - ../../docs/**/*
+      - ../../website/data/docs.yaml
       - tsconfig*.json
     generates: [dist-web/index.html]
     cmds:

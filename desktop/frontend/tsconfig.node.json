@@ -10,6 +10,7 @@
   },
   "include": [
     "vite.config.ts",
-    "vite"
+    "vite",
+    "src/lib/guideText.ts"
   ]
 }

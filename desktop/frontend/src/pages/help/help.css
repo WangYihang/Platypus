@@ -1,0 +1,143 @@
+/* Classes of Tailwind that no other page has would be in the styles of every page. */
+
+/* The list of all guides, on the page of its own. */
+.guide-list {
+    columns: 3 260px;
+    gap: 32px;
+}
+.guide-list > section {
+    break-inside: avoid;
+}
+
+/* A guide beside the list. On a phone they follow each other, and scroll together. */
+.guide-panes {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    height: 100%;
+    overflow: auto;
+}
+/* A new guide starts with what is above it on a phone: the search and the list. */
+.guide-panes article {
+    scroll-margin-top: 200px;
+}
+@media (max-width: 767px) {
+    .guide-results {
+        max-height: 50vh;
+        overflow: auto;
+    }
+}
+@media (min-width: 768px) {
+    .guide-panes {
+        flex-direction: row;
+        gap: 32px;
+        overflow: hidden;
+    }
+    .guide-panes > * {
+        overflow: auto;
+        padding-bottom: 32px;
+    }
+}
+
+/* The Markdown of a guide. */
+.guide-text {
+    font-size: var(--text-base);
+    line-height: 1.65;
+    color: var(--color-text-secondary);
+    overflow-wrap: break-word;
+}
+.guide-text > * + * {
+    margin-top: 14px;
+}
+.guide-text :is(h2, h3, h4) {
+    scroll-margin-top: 16px;
+    color: var(--color-text-primary);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+.guide-text h2 {
+    margin-top: 36px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--text-lg);
+    line-height: var(--text-lg--line-height);
+}
+.guide-text h3 {
+    margin-top: 28px;
+    font-size: calc(var(--text-lg) * 0.8);
+}
+.guide-text h4 {
+    margin-top: 20px;
+}
+.guide-text span[id] {
+    scroll-margin-top: 24px;
+}
+.guide-text :is(strong, th) {
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+.guide-text :is(p, li, td) a {
+    color: var(--color-info);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.guide-text ul {
+    list-style: disc;
+}
+.guide-text ol {
+    list-style: decimal;
+}
+.guide-text :is(ul, ol) {
+    padding-left: 22px;
+}
+.guide-text .contains-task-list {
+    list-style: none;
+    padding-left: 0;
+}
+.guide-text li + li,
+.guide-text li > * + * {
+    margin-top: 6px;
+}
+.guide-text code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+}
+.guide-text :not(pre) > code {
+    padding: 1px 5px;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+}
+/* Whole words in a table, which scrolls. */
+.guide-text td code {
+    overflow-wrap: normal;
+}
+.guide-text pre {
+    overflow-x: auto;
+    padding: 12px 44px 12px 14px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-rail);
+    color: var(--color-text-primary);
+    line-height: 1.55;
+}
+.guide-text :is(th, td) {
+    min-width: 110px;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+}
+.guide-text blockquote {
+    padding-left: 14px;
+    border-left: 2px solid var(--color-info);
+}
+.guide-text blockquote > * + * {
+    margin-top: 8px;
+}
+.guide-text img {
+    height: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+}

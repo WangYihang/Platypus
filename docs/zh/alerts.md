@@ -144,7 +144,7 @@
 
 ![一个项目的渠道：Slack；一个接收 JSON 的服务，最近一条消息失败，返回 HTTP 503；还有一个已关闭的飞书机器人](screenshots/alert-channels.webp)
 
-（[手机上的样子](screenshots/alert-channels-phone.webp)）
+![手机上的渠道列表](screenshots/alert-channels-phone.webp)
 
 一个项目最多有 20 个渠道。**消息里有主机名、账号、IP 地址和密钥指纹。** 如果消息发不出去，告警列表上方会出现红色提示，所有人都能看到。
 

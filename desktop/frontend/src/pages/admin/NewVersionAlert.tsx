@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import GuideLink from "@/components/GuideLink";
+import WebsiteGuideLink from "@/components/WebsiteGuideLink";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import Trans from "@/i18n/Trans";
 import { getNewVersion, hideNewVersion } from "@/lib/api";
-import { GITHUB_URL } from "@/lib/docsLinks";
+import { GITHUB_URL } from "@/lib/siteLinks";
 import { humanizeError } from "@/lib/humanizeError";
 import { qk } from "@/lib/queryKeys";
 
@@ -38,7 +38,7 @@ export default function NewVersionAlert() {
                 k="admin:newVersion.links"
                 parts={{
                     news: <a href={`${GITHUB_URL}/releases/tag/${data.version}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2" />,
-                    guide: <GuideLink guide="upgrade" version={data.version} />,
+                    guide: <WebsiteGuideLink guide="upgrade" version={data.version} />,
                 }}
             />
         </Alert>

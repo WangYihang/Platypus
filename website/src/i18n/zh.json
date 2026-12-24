@@ -144,7 +144,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/alerts.md": {
-    "hash": "7417b6e428bb947d",
+    "hash": "e57fcf612662acbd",
     "date": "2026-12-24"
   },
   "docs/zh/api.md": {
@@ -156,11 +156,11 @@
     "date": "2026-12-24"
   },
   "docs/zh/command-line.md": {
-    "hash": "25268ac23570a12f",
+    "hash": "3303a13b957d59ad",
     "date": "2026-12-24"
   },
   "docs/zh/configuration.md": {
-    "hash": "fd8f36c3c32f1700",
+    "hash": "ff234a93b9f39334",
     "date": "2026-12-24"
   },
   "docs/zh/database.md": {
@@ -224,7 +224,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/inventory/software.md": {
-    "hash": "296a228dd186ab05",
+    "hash": "d88c73f2c27a7b4c",
     "date": "2026-12-24"
   },
   "docs/zh/mcp.md": {
@@ -232,7 +232,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/notifications.md": {
-    "hash": "997e48391c39be90",
+    "hash": "439e44ce0359b896",
     "date": "2026-12-24"
   },
   "docs/zh/object-storage.md": {
@@ -248,7 +248,7 @@
     "date": "2026-12-23"
   },
   "docs/zh/permissions.md": {
-    "hash": "f86235f5a4d8867d",
+    "hash": "25e453227822f539",
     "date": "2026-12-24"
   },
   "docs/zh/plugins/DATABASES.md": {
@@ -280,7 +280,7 @@
     "date": "2026-12-24"
   },
   "docs/zh/terminal.md": {
-    "hash": "17abed539c86ae2e",
+    "hash": "44d919e983007512",
     "date": "2026-12-24"
   },
   "docs/zh/transfers.md": {

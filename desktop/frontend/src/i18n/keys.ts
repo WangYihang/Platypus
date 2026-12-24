@@ -14,6 +14,7 @@ interface Texts {
     enrollment: typeof import("./locales/en-US/enrollment.json");
     files: typeof import("./locales/en-US/files.json");
     hardware: typeof import("./locales/en-US/hardware.json");
+    help: typeof import("./locales/en-US/help.json");
     host: typeof import("./locales/en-US/host.json");
     hosts: typeof import("./locales/en-US/hosts.json");
     inspections: typeof import("./locales/en-US/inspections.json");

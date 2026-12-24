@@ -1,7 +1,8 @@
-// Code blocks that follow each other directly, each in another of these
-// languages, become tabs. Markdown has no word for tabs: on GitHub, and here
+import { CODE_LANGUAGES as LANGUAGES } from "../../../desktop/frontend/src/lib/guideText.ts";
+
+// Code blocks that follow each other directly, each in another of the
+// languages of guideText.ts, become tabs. Markdown has no word for tabs: on GitHub, and here
 // without a script, the blocks stand below each other.
-const LANGUAGES: Record<string, string> = { python: "Python", go: "Go", ts: "TypeScript" };
 const KEY = "platypus-code-language";
 
 export function codeTabs(root: ParentNode, label: string) {

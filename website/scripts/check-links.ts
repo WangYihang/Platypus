@@ -6,7 +6,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { BLOG, readPosts } from "../src/lib/blog.ts";
 import { REPO, WEB } from "../src/lib/data.ts";
-import { outdatedSince, slugOf, translatedIn, versions } from "../src/lib/guides.ts";
+import { slugOf } from "../../desktop/frontend/src/lib/guideText.ts";
+import { outdatedSince, translatedIn, versions } from "../src/lib/guides.ts";
 import { BASE, REPOSITORY, SITE } from "../site.config.ts";
 
 const DIST = path.join(WEB, "dist");

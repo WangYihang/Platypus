@@ -3,7 +3,7 @@ import { type SyntheticEvent, useState } from "react";
 import CopyBlock from "@/components/CopyBlock";
 import DataList from "@/components/DataList";
 import Field from "@/components/Field";
-import GuideLink from "@/components/GuideLink";
+import WebsiteGuideLink from "@/components/WebsiteGuideLink";
 import RelativeTime from "@/components/RelativeTime";
 import StateView from "@/components/StateView";
 import UsageBar from "@/components/UsageBar";
@@ -118,7 +118,7 @@ export function Failed({ view: { restore, error, ended, restarted }, server, onA
             <Alert tone="danger" title={t("onboarding:restore.failedTitle")}>
                 {ended && !restarted && t("onboarding:restore.ended")}
                 {!ended && (problem && problem !== "failed" && problem !== "wrong_password"
-                    ? <Trans k={`onboarding:restore.problem.${problem}`} values={{ version: restore.about?.version ?? "" }} parts={{ guide: <GuideLink guide="backup" server={server} /> }} />
+                    ? <Trans k={`onboarding:restore.problem.${problem}`} values={{ version: restore.about?.version ?? "" }} parts={{ guide: <WebsiteGuideLink guide="backup" server={server} /> }} />
                     : restore?.error ?? humanizeError(error))}
             </Alert>
             {problem === "other_key" && <CopyBlock text={PRINT_KEK} />}

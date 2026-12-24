@@ -68,6 +68,7 @@ const GeneralSettings = page(() => import("./pages/settings/GeneralSettings"), "
 const ProjectMembers = page(() => import("./pages/settings/ProjectMembers"), "settings");
 const CollectionSettings = page(() => import("./pages/settings/CollectionSettings"), "inventory", "logs", "settings");
 const PortForwardingSettings = page(() => import("./pages/settings/PortForwardingSettings"), "tunnels");
+const HelpPage = page(() => import("./pages/help/HelpPage"), "help");
 const Preferences = page(() => import("./pages/Preferences"), "preferences");
 const Account = page(() => import("./pages/Account"), "account");
 const TokenPage = page(() => import("./pages/account/tokens/TokenPage"), "access", "account");
@@ -178,6 +179,7 @@ export const routeTree: RouteObject[] = [
                     { path: "/account/tokens/:tokenID", ...TokenPage },
                     { path: "/account/ai-agents/connect", ...ConnectAgentPage },
                     { path: "/preferences", ...Preferences },
+                    { path: "/help/*", ...HelpPage },
                     { path: "/marketplace", ...MarketplacePage },
                     { path: "/marketplace/plugins/:pluginID", ...PluginDetailPage },
                     {

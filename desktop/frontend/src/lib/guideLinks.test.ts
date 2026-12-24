@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { guideURL } from "./docsLinks";
+import { guideURL } from "./guideLinks";
 
 const SITE = "https://platypus.execve.workers.dev";
 

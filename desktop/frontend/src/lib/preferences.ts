@@ -18,6 +18,8 @@ export interface PreferenceDefs {
     "ui.hosts.map": "flat" | "globe";
     // What the Overview shows of the hosts.
     "ui.overview.hosts": "map" | "topology";
+    // Which tab the guides show of code in several languages.
+    "ui.codeLanguage": string;
     "ui.activities.defaultRange": "24h" | "7d" | "30d" | "all";
     "ui.files.viewMode": "list" | "grid";
     "ui.files.previewOpen": boolean;
@@ -74,6 +76,7 @@ const DEFAULTS: PreferenceDefs = {
     "ui.tables.columns": {},
     "ui.hosts.map": "flat",
     "ui.overview.hosts": "map",
+    "ui.codeLanguage": "python",
     "ui.activities.defaultRange": "7d",
     "ui.files.viewMode": "list",
     "ui.files.previewOpen": true,
