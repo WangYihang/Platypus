@@ -90,7 +90,7 @@ and nobody becomes administrator with an end in a project that has none without.
   list of users says who joined with a link and who made it (`users.invited_by`, migration 000135); `restore` ends all links;
   a link is stored only while the session or token of its maker works.
 - Activity: a link made or taken back; used, it is `user.create` with `project.member_add`, or `user.update`, with maker and id. Only
-  there one sees when a link was used: the list and the dialog say so.
+  there one sees when a link was used: the text above the open links says so.
 
 **For the review:** one link used twice at once, or against taking it back; an administrator out of a link after a role edit or
 a promotion; outliving one's own end; the secret in logs, activity, `Referer`; a query that forgets the end; a project left

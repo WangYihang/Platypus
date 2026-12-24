@@ -25,7 +25,6 @@ export default function LinkDialog({ link, onClose }: { link: MadeLink; onClose:
         >
             <CopyBlock text={address} />
             <p className="text-sm text-text-secondary">{t(`admin:links.made.${link.kind}Note`)}</p>
-            <p className="text-sm text-text-secondary">{t("admin:links.whoUsed")}</p>
         </SecretDialog>
     );
 }

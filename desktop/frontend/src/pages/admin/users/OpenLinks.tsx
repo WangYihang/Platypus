@@ -34,7 +34,7 @@ export default function OpenLinks({ roles }: { roles: readonly RoleChoice[] | un
     }
 
     return (
-        <Section title={t("admin:links.title")} aside={t("admin:links.whoUsed")}>
+        <Section title={t("admin:links.title")} aside={t("admin:links.whenUsed")}>
             <DataTable<OpenLink>
                 mode="complete"
                 id="account-links"
