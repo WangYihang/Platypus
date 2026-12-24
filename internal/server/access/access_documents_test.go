@@ -160,6 +160,24 @@ func TestBrokenDocuments(t *testing.T) {
 	}
 }
 
+// A field that the plain body does not have may be meant as a limit.
+func TestTokenWithUnknownFields(t *testing.T) {
+	s := newAccessServer(t)
+	root := s.sessionOf(t, s.root.ID)
+	for text, want := range map[string]string{
+		`{"name":"x","project":["here"],"Scope":["hosts:read"]}`:                               `unknown fields: [\"Scope\" \"project\"]`,
+		`{"name":"x","description":"d","Scopes":["hosts:read"],"ttl_seconds":3600,"mcp":true}`: "",
+	} {
+		w := s.do(http.MethodPost, "/api/v1/account/pat", root, text)
+		if want == "" && w.Code != http.StatusCreated || want != "" && (w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), want)) {
+			t.Errorf("%s: %d %s", text, w.Code, w.Body)
+		}
+	}
+	if w := s.do(http.MethodPost, "/api/v1/account/pat", s.token(t, s.root.ID, "hosts:read"), `{"nme":"x"}`); w.Code != http.StatusForbidden {
+		t.Errorf("a token: %d %s", w.Code, w.Body)
+	}
+}
+
 // The page of the tokens reads the scopes as a list, also those of an old
 // token without any.
 func TestTokenWithoutScopesInTheList(t *testing.T) {

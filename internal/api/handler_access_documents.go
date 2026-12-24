@@ -3,7 +3,11 @@ package api
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"net/http"
+	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -40,7 +44,45 @@ func readAccessBody(c *gin.Context, kind string, plain any) (*accessdoc.Parsed, 
 	if accessdoc.Is(body, kind) {
 		return operations.ParseAccessDocument(body, kind), nil
 	}
+	if kind == accessdoc.KindToken {
+		if err := knownFields(body, plain); err != nil {
+			return nil, err
+		}
+	}
 	return nil, binding.JSON.BindBody(body, plain)
+}
+
+// unknownFieldsError names fields that the request does not have.
+type unknownFieldsError []string
+
+func (e unknownFieldsError) Error() string {
+	const most = 5 // of the names of somebody's mistake
+	return fmt.Sprintf("unknown fields: %q", []string(e[:min(len(e), most)]))
+}
+
+// knownFields refuses a body with a field that plain, a struct, does not
+// have: it may be meant as a limit.
+func knownFields(body []byte, plain any) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return err
+	}
+	typ := reflect.TypeOf(plain).Elem()
+	var unknown unknownFieldsError
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		_, known := typ.FieldByNameFunc(func(field string) bool {
+			f, _ := typ.FieldByName(field)
+			tag, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			return strings.EqualFold(tag, name) // as encoding/json does
+		})
+		if !known {
+			unknown = append(unknown, name)
+		}
+	}
+	if unknown != nil {
+		return unknown
+	}
+	return nil
 }
 
 // writeProblems answers a document that cannot be saved. check is the

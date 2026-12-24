@@ -62,6 +62,11 @@ phase tag (e.g. M0, I3a) so commits are easy to locate.
   token can still end itself: `POST /api/v1/auth/logout`, or `DELETE
   /api/v1/account/pat/{id}` with its own id.
 
+- (api) **A request for a new token with a field the server does not know is
+  refused** with 400 and the names of the fields; they were ignored. Send only
+  those of the [API guide](docs/api.md). Without `scopes` a token still gets every
+  permission you have.
+
 ### Fixed
 
 - (roles) The description and other permissions of the built-in role *Admin* can be

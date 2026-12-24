@@ -14699,7 +14699,7 @@ paths:
 
         The body can also be a document of kind token, which can limit it to chosen
         projects: see /api/v1/access/schema.json. A mistake in it is answered with
-        problems.
+        problems. A field that neither of the two has is refused.
       operationId: issue_pat
       parameters:
       - description: The token
@@ -14716,7 +14716,8 @@ paths:
           schema:
             $ref: '#/definitions/internal_api.issueAccountPATResponse'
         "400":
-          description: no name, ttl_seconds too short, or problems in the document
+          description: no name, ttl_seconds too short, an unknown field, or problems
+            in the document
           schema:
             $ref: '#/definitions/internal_api.problemsJSON'
         "403":
