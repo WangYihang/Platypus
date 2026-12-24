@@ -89,3 +89,13 @@ it("keeps the name of a built-in role, and where it can be given", async () => {
     expect(screen.queryByLabelText("Slug")).toBeNull();
     expect(choice("Files", "None")).toBeEnabled();
 });
+
+it("says that a role gets another name or can be given elsewhere", async () => {
+    const u = open("/admin/access-control/roles/deployer");
+    await u.type(await screen.findByLabelText("Name"), " 2");
+    await u.click(screen.getByRole("checkbox", { name: "Assignable globally" }));
+    const line = async (text: string) => within((await screen.findByText(text, { selector: "li div" })).closest("li")!);
+    expect((await line("Can be given on the whole server")).getByLabelText("Removed")).toBeInTheDocument();
+    expect((await line("deployer")).getByLabelText("Removed")).toBeInTheDocument();
+    expect((await line("deployer 2")).getByLabelText("Added")).toBeInTheDocument();
+});

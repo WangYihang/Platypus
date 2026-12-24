@@ -4,7 +4,7 @@ import { useT } from "@/i18n";
 import type { AccessProblem, AccessTargetQuery } from "@/lib/api";
 
 import Changes from "./Changes";
-import type { AccessDocument } from "./document";
+import { type AccessDocument, readDocument } from "./document";
 import Findings from "./Findings";
 import SaveButtons, { type SaveProps } from "./SaveButtons";
 import Summary from "./Summary";
@@ -51,13 +51,14 @@ export default function SidePanel(props: Props) {
     );
 }
 
-function About({ target, doc, data, title, check, changed }: Props & { changed: boolean }) {
+function About({ target, start, doc, data, title, check, changed }: Props & { changed: boolean }) {
     const t = useT();
     const { levels, held, describe, projectNames } = data;
     if (target) {
+        const before = readDocument(start, "role" in target ? "role" : "token", data.all);
         return (
             <Card header={t("access:changes")}>
-                <Changes answer={check.answer} changed={changed} describe={describe} projectNames={projectNames} />
+                <Changes answer={check.answer} changed={changed} before={before} after={doc} describe={describe} projectNames={projectNames} />
             </Card>
         );
     }
