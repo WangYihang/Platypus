@@ -114,10 +114,10 @@ and the same SQL must work on PostgreSQL.
   scopes bind everywhere, and the page says that before saving.
 - **An older server must refuse a limited token, not ignore its limit.**
   Old and new replicas share the database during a rolling update, and an
-  older server also starts on the new tables. So a limited token stores
-  `sha256("limited:" + sha256(secret))`. An old server finds a wrong secret and
-  answers 401. The value can be made from the hash stored today, so an
-  existing token can get a limit without a new secret.
+  older server also starts on the new tables. So the stored hash of a limited
+  token has a mark in front. An old server finds a wrong secret and answers
+  401. Setting or taking off the mark needs no secret, so an existing token can
+  get a limit and lose it again.
 
 ## 3. Who decides
 
@@ -129,7 +129,7 @@ before the role is looked up; nothing else learns about it.
 | REST, CLI, Python client | authorize interceptor | – |
 | MCP | the same operations | – |
 | Lists over projects, host by name | `VisibleProjects` | It drops projects outside the limit |
-| `list_projects` | its own query, `ops_projects.go:48` | Use `VisibleProjects` |
+| `list_projects` | its own query | Use `authz.Projects`, as `VisibleProjects` does |
 | Port forwarding, terminals, transfers | the interceptor, then again every 15 s (`mayStillUse`) | – |
 | Bulk tasks, schedules | `storedCaller`, before each host or run | Load the limit |
 | Live events | `CanSeeProject` | – |
@@ -137,7 +137,7 @@ before the role is looked up; nothing else learns about it.
 **One constructor.** A token principal is put together in several places
 (`operations_adapter.go`, `ops_schedule_firing.go`, `ops_tunnels.go`). One
 that forgets the limit would be open. So `Principal` gets
-`Limits *TokenLimits`, filled by one function from the stored token, and
+`Limits`, filled by one function (`SetToken`) from the stored token, and
 `Authorize` refuses a token whose limits are nil.
 
 **A limited token** is also refused for every server permission and

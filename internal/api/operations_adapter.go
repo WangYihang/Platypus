@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 
@@ -20,24 +21,13 @@ import (
 
 // authzPrincipal is the authz view of an authenticated principal.
 func authzPrincipal(p *Principal) authz.Principal {
-	return authz.Principal{
-		UserID:    p.UserID,
-		Username:  p.Username,
-		Role:      p.Role,
-		TokenID:   p.TokenID,
-		Token:     p.Kind == PrincipalPATKind,
-		Scopes:    append([]string(nil), p.Scopes...),
-		ScopeMode: scopeMode(p),
+	out := authz.Principal{UserID: p.UserID, Username: p.Username, Role: p.Role, TokenID: p.TokenID}
+	if p.Kind == PrincipalPATKind {
+		out.SetToken(p.TokenID, p.Scopes, p.ScopesEnforced, p.Projects)
+		return out
 	}
-}
-
-// scopeMode says where p's scopes bind: a token's as authz says, a
-// browser session's everywhere.
-func scopeMode(p *Principal) authz.ScopeMode {
-	if p.Kind != PrincipalPATKind {
-		return authz.ScopesEverywhere
-	}
-	return authz.TokenScopeMode(p.Scopes, p.ScopesEnforced)
+	out.Scopes = slices.Clone(p.Scopes)
+	return out
 }
 
 // restCaller is the operation caller of an authenticated HTTP request,

@@ -14,7 +14,7 @@ import (
 type Verified struct {
 	TokenID  string
 	Kind     Kind
-	Hash     []byte // sha256 of the secret half — for cache-hit secret check
+	Hash     []byte // as stored — for cache-hit secret check
 	UserID   string
 	Username string // populated for user sessions; empty for token kinds that don't carry it
 	Role     user.Role
@@ -22,6 +22,10 @@ type Verified struct {
 	// ScopesEnforced: a personal access token whose scopes bind on
 	// every surface, not over MCP only (see storage.PAT).
 	ScopesEnforced bool
+	// AllProjects: a personal access token that works in every project of
+	// its owner; else only in those of ProjectIDs.
+	AllProjects bool
+	ProjectIDs  []string
 	// ProjectID is empty for user sessions; reserved for token kinds
 	// that bind to a project.
 	ProjectID string
@@ -31,6 +35,9 @@ type Verified struct {
 	// sessions; zero value for kinds without an idle window.
 	IdleExpiresAt time.Time
 }
+
+// Limited says that the token works only in chosen projects.
+func (v *Verified) Limited() bool { return v.Kind == KindPAT && !v.AllProjects }
 
 // Cache is a bounded LRU cache by token id, safe for concurrent use. Its TTL
 // is short, as it bounds the harm of a missed Invalidate.

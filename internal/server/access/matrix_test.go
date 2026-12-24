@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/WangYihang/Platypus/internal/storage"
 )
 
 func TestEveryRouteHasARule(t *testing.T) {
@@ -166,6 +168,16 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 		caller{"admin of another project", s.session(t, "neighbour", "viewer", s.there.id, "admin"), never},
 		caller{"server admin", s.sessionOf(t, s.root.ID), always},
 	)
+	only := func(p *accessProject) string {
+		return s.tokenFor(t, s.root.ID, storage.TokenProjects{IDs: []string{p.id}}, all...)
+	}
+	// Tokens of the server admin with every permission.
+	limited := []caller{
+		{"token for another project", only(s.there), never},
+		{"token for this project", only(s.here), func(need string) bool {
+			return !slices.ContainsFunc(strings.Fields(need), func(p string) bool { return p == "everywhere" || serverPermissions[p] })
+		}},
+	}
 	exact := map[string][]caller{}
 	return func(need string) []caller {
 		out := slices.Clone(everybody)
@@ -184,7 +196,7 @@ func (s *accessServer) callers(t *testing.T) func(need string) []caller {
 		if exact[need] == nil {
 			exact[need] = s.exactCallers(t, need, all)
 		}
-		out = append(out, exact[need]...)
+		out = append(append(out, limited...), exact[need]...)
 		slices.SortStableFunc(out, func(a, b caller) int {
 			switch {
 			case a.may(need) == b.may(need):

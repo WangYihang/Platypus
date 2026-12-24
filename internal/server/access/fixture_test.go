@@ -291,11 +291,17 @@ func (s *accessServer) sessionOf(t *testing.T, userID string) string {
 // token makes a personal access token of userID with scopes.
 func (s *accessServer) token(t *testing.T, userID string, scopes ...string) string {
 	t.Helper()
+	return s.tokenFor(t, userID, storage.TokenProjects{All: true}, scopes...)
+}
+
+// tokenFor is token, for some projects.
+func (s *accessServer) tokenFor(t *testing.T, userID string, projects storage.TokenProjects, scopes ...string) string {
+	t.Helper()
 	id, _, hash, token, err := optoken.Generate(optoken.PATPrefix)
 	must(t, err)
 	now := time.Now().UTC()
 	must(t, s.db.AuthTokens().CreatePAT(t.Context(), &storage.PAT{
-		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true,
+		TokenID: id, SecretHash: hash, UserID: userID, Name: strings.Join(scopes, " "), Scopes: scopes, ScopesEnforced: true, Projects: projects,
 		CreatedAt: now, ExpiresAt: now.Add(time.Hour),
 	}))
 	return token

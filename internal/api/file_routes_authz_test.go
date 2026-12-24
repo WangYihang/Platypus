@@ -246,9 +246,9 @@ func TestRESTPrincipalScopeModes(t *testing.T) {
 		mcpLimited  bool
 	}{
 		{"session", Principal{UserID: "u", Kind: PrincipalUser, Scopes: []string{"hosts:read"}}, false, false},
-		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
-		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Scopes: []string{"hosts:read"}}, false, true},
-		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, ScopesEnforced: true}, false, false},
+		{"new token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}, ScopesEnforced: true}, true, true},
+		{"pre-#441 token", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, Scopes: []string{"hosts:read"}}, false, true},
+		{"token without scopes", Principal{UserID: "u", Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true}, ScopesEnforced: true}, false, false},
 	}
 	for _, tc := range cases {
 		for _, viaREST := range []bool{true, false} {

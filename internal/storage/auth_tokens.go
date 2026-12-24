@@ -23,6 +23,9 @@ type PAT struct {
 	// (issued since #441); false is a token issued before, whose
 	// scopes bind over MCP only (auth_tokens.scopes_enforced).
 	ScopesEnforced bool
+	// Projects is where the token works. Creating one without any project
+	// is an error; it has none once the last one was deleted.
+	Projects TokenProjects
 	// MCPClient is the AI client that last connected with the token over
 	// MCP: nil for an ordinary token, "" for one made for an AI agent that
 	// has not connected yet (auth_tokens.mcp_client).
@@ -75,15 +78,24 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 	if err := validatePAT(p); err != nil {
 		return err
 	}
-	_, err := r.db.ExecContext(ctx, `
+	hash := p.SecretHash
+	if !p.Projects.All {
+		hash = optoken.LimitedHash(hash)
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	_, err = tx.ExecContext(ctx, `
 		INSERT INTO auth_tokens (
 			token_id, kind, secret_hash, user_id,
 			name, description,
 			created_at, expires_at,
-			scopes, scopes_enforced, mcp_client
-		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			scopes, scopes_enforced, mcp_client, all_projects
+		) VALUES (?, 'pat', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.TokenID,
-		p.SecretHash,
+		hash,
 		p.UserID,
 		p.Name,
 		nullableString(p.Description),
@@ -92,8 +104,15 @@ func (r *AuthTokenRepo) CreatePAT(ctx context.Context, p *PAT) error {
 		optoken.FormatList(p.Scopes),
 		boolToInt(p.ScopesEnforced),
 		p.MCPClient,
+		boolToInt(p.Projects.All),
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if err := insertTokenProjects(ctx, tx, p.TokenID, p.Projects); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func validatePAT(p *PAT) error {
@@ -114,6 +133,8 @@ func validatePAT(p *PAT) error {
 		return errors.New("storage: PAT.CreatedAt unset")
 	case p.ExpiresAt.IsZero():
 		return errors.New("storage: PAT.ExpiresAt unset")
+	case !p.Projects.All && len(p.Projects.IDs) == 0:
+		return errors.New("storage: PAT.Projects empty")
 	}
 	return nil
 }
@@ -130,7 +151,9 @@ func (r *AuthTokenRepo) GetPAT(ctx context.Context, tokenID string) (*PAT, error
 	if err != nil {
 		return nil, err
 	}
-	return rowToPAT(rec), nil
+	p := rowToPAT(rec)
+	p.Projects, err = r.tokenProjects(ctx, tokenID, rec.allProjects)
+	return p, err
 }
 
 // ListPATsForUser returns the PATs a user owns, newest first. When
@@ -155,7 +178,17 @@ func (r *AuthTokenRepo) ListPATsForUser(ctx context.Context, userID string, incl
 		}
 		out = append(out, rowToPAT(rec))
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	ids, err := r.projectsOf(ctx, `WHERE token_id IN (SELECT token_id FROM auth_tokens WHERE user_id = ?)`, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range out {
+		p.Projects.IDs = ids[p.TokenID]
+	}
+	return out, nil
 }
 
 // CreateSession inserts an auth_tokens row with kind='user_session'.
@@ -306,8 +339,8 @@ func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byt
 	// success and the "row exists but wrong secret" path. Other checks
 	// (revoked, expired) are fine to run after — they don't reveal
 	// per-token timing.
-	hashOfPresented := optoken.Hash(secret)
-	if !optoken.Equal(hashOfPresented, rec.secretHash) {
+	verified := rowToVerified(rec)
+	if !optoken.Matches(secret, rec.secretHash, verified.Limited()) {
 		return nil, "invalid_secret", nil
 	}
 	if rec.revokedAt.Valid {
@@ -321,7 +354,14 @@ func (r *AuthTokenRepo) Verify(ctx context.Context, tokenID string, secret []byt
 			return nil, "idle_expired", nil
 		}
 	}
-	return rowToVerified(rec), "success", nil
+	if verified.Limited() {
+		projects, err := r.tokenProjects(ctx, tokenID, false)
+		if err != nil {
+			return nil, "", err
+		}
+		verified.ProjectIDs = projects.IDs
+	}
+	return verified, "success", nil
 }
 
 // Revoke marks a token revoked. Idempotent: re-revoking a revoked
@@ -407,7 +447,7 @@ const baseSelect = `
 	       last_used_at, last_used_ip, user_agent,
 	       revoked_at, revoked_by_user, revoked_reason,
 	       project_id, role, scopes,
-	       idle_expires_at, scopes_enforced, mcp_client
+	       idle_expires_at, scopes_enforced, mcp_client, all_projects
 	  FROM auth_tokens`
 
 // authTokenRow is the unified internal row. Typed views (UserSession
@@ -432,6 +472,7 @@ type authTokenRow struct {
 	idleExpiresAt                 sql.NullTime
 	scopesEnforced                int64
 	mcpClient                     sql.NullString
+	allProjects                   bool
 }
 
 func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
@@ -443,7 +484,7 @@ func scanAuthTokenRow(s rowScanner) (*authTokenRow, error) {
 		&r.lastUsedAt, &r.lastUsedIP, &r.userAgent,
 		&r.revokedAt, &r.revokedByUser, &r.revokedReason,
 		&r.projectID, &r.roleStr, &r.scopesStr,
-		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient,
+		&r.idleExpiresAt, &r.scopesEnforced, &r.mcpClient, &r.allProjects,
 	)
 	if err != nil {
 		return nil, err
@@ -460,6 +501,7 @@ func rowToPAT(r *authTokenRow) *PAT {
 		Description:    r.description.String,
 		Scopes:         optoken.ParseList(r.scopesStr.String),
 		ScopesEnforced: r.scopesEnforced != 0,
+		Projects:       TokenProjects{All: r.allProjects},
 		CreatedAt:      r.createdAt,
 		ExpiresAt:      r.expiresAt,
 		LastUsedIP:     r.lastUsedIP.String,
@@ -523,6 +565,7 @@ func rowToVerified(r *authTokenRow) *optoken.Verified {
 		ProjectID:      r.projectID.String,
 		ExpiresAt:      r.expiresAt,
 		ScopesEnforced: r.scopesEnforced != 0,
+		AllProjects:    r.allProjects,
 	}
 	if r.idleExpiresAt.Valid {
 		v.IdleExpiresAt = r.idleExpiresAt.Time

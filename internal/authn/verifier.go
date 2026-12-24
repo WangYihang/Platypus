@@ -110,7 +110,7 @@ func (v *TokenVerifier) cached(id string, secret []byte, kind optoken.Kind, now 
 	if !hit {
 		return nil
 	}
-	if c.Kind == kind && optoken.Equal(optoken.Hash(secret), c.Hash) &&
+	if c.Kind == kind && optoken.Matches(secret, c.Hash, c.Limited()) &&
 		c.ExpiresAt.After(now) && (c.IdleExpiresAt.IsZero() || c.IdleExpiresAt.After(now)) {
 		return PrincipalFromVerified(c)
 	}
@@ -248,7 +248,7 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	if p == nil || p.TokenID == "" {
 		return nil, ErrSignedOut
 	}
-	userID, scopes, enforced, err := v.liveToken(ctx, p)
+	userID, pat, err := v.liveToken(ctx, p)
 	if err != nil {
 		return nil, signedOut(err)
 	}
@@ -265,10 +265,10 @@ func (v *TokenVerifier) Recheck(ctx context.Context, p *Principal) (*Principal, 
 	}
 	cur := *p
 	cur.Role, cur.Username = u.Role, u.Username
-	if p.Kind == PrincipalUser {
+	if pat == nil {
 		cur.Scopes = ceiling
 	} else {
-		cur.Scopes, cur.ScopesEnforced = scopes, enforced
+		cur.Scopes, cur.ScopesEnforced, cur.Projects = pat.Scopes, pat.ScopesEnforced, pat.Projects
 	}
 	return &cur, nil
 }
@@ -282,27 +282,27 @@ func signedOut(err error) error {
 }
 
 // liveToken loads p's token row, ErrSignedOut when it is not usable any
-// more, with its owner and (PATs) stored scopes and where they bind.
-func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, scopes []string, enforced bool, err error) {
+// more: its owner and, unless it is a session, the token.
+func (v *TokenVerifier) liveToken(ctx context.Context, p *Principal) (userID string, pat *storage.PAT, err error) {
 	now := v.clock()
 	if p.Kind == PrincipalUser {
 		s, err := v.db.AuthTokens().GetSession(ctx, p.TokenID)
 		if err != nil {
-			return "", nil, false, err
+			return "", nil, err
 		}
 		if s.Revoked || !s.ExpiresAt.After(now) || !s.IdleExpiresAt.After(now) {
-			return "", nil, false, ErrSignedOut
+			return "", nil, ErrSignedOut
 		}
-		return s.UserID, nil, false, nil
+		return s.UserID, nil, nil
 	}
 	t, err := v.db.AuthTokens().GetPAT(ctx, p.TokenID)
 	if err != nil {
-		return "", nil, false, err
+		return "", nil, err
 	}
 	if t.Revoked || !t.ExpiresAt.After(now) {
-		return "", nil, false, ErrSignedOut
+		return "", nil, ErrSignedOut
 	}
-	return t.UserID, t.Scopes, t.ScopesEnforced, nil
+	return t.UserID, t, nil
 }
 
 // rolePermissions returns the live permission set for a role slug.

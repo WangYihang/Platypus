@@ -25,7 +25,7 @@ func TestTokensDoNotChangeTheirOwnersAccount(t *testing.T) {
 	}
 	// tok-1 is the token that calls.
 	for _, id := range []string{"p1", "tok-1"} {
-		if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"admin:users"}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
+		if err := tokens.CreatePAT(ctx, &storage.PAT{TokenID: id, SecretHash: []byte("x"), UserID: root.UserID, Name: id, Scopes: []string{"admin:users"}, Projects: storage.TokenProjects{All: true}, CreatedAt: now, ExpiresAt: now.Add(time.Hour)}); err != nil {
 			t.Fatal(err)
 		}
 	}

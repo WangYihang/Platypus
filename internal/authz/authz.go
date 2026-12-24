@@ -227,6 +227,10 @@ type Principal struct {
 	// with BindScopes from the token's ScopeMode and the surface the
 	// call came through; never set it by hand.
 	EnforceScopes bool
+	// Limits are the projects a token works in. Without them it is
+	// refused, so that nothing which makes a principal of a token can
+	// forget its limit. Set with SetToken.
+	Limits *storage.TokenProjects
 	// Grant, when set, stands in for a user: the principal is a
 	// verified capability for one resource (a signed preview URL) and
 	// may do exactly what the grant names, nothing else.
@@ -234,6 +238,22 @@ type Principal struct {
 	// Agent, when set, is an agent, not a user: it may perform the
 	// agent actions on its own project and host, nothing else.
 	Agent *Agent
+}
+
+// SetToken makes p, whose user is set already, a personal access token:
+// with its scopes and where they bind, and the projects it works in.
+func (p *Principal) SetToken(id string, scopes []string, enforced bool, projects storage.TokenProjects) {
+	p.Token, p.TokenID = true, id
+	p.Scopes, p.ScopeMode = slices.Clone(scopes), TokenScopeMode(scopes, enforced)
+	p.Limits = &projects
+}
+
+// Limited says that p is a token for chosen projects only.
+func (p *Principal) Limited() bool { return p.Token && (p.Limits == nil || !p.Limits.All) }
+
+// reaches says whether the limits of p, if it has any, leave it the project.
+func (p *Principal) reaches(projectID string) bool {
+	return !p.Limited() || p.Limits != nil && slices.Contains(p.Limits.IDs, projectID)
 }
 
 // TokenScopeMode says where the scopes of a personal access token bind.
@@ -437,6 +457,9 @@ func (a *Authorizer) Authorize(ctx context.Context, p *Principal, action Action,
 // userAllows decides for a user whose token scopes cover action: by
 // the resource's kind, server-wide or in a project.
 func (a *Authorizer) userAllows(ctx context.Context, p *Principal, action Action, res Resource) error {
+	if p.Limited() && (res.Global || res.Server) {
+		return deny(ErrForbidden, "the token works in chosen projects only")
+	}
 	if res.Global {
 		return a.globalAllows(ctx, p)
 	}
@@ -657,6 +680,9 @@ func CheckScope(p *Principal, action Action) error {
 	if agentAction(action) {
 		return deny(ErrForbidden, "only agents may %s", action)
 	}
+	if p.Token && p.Limits == nil {
+		return deny(ErrForbidden, "the limits of the token are not known")
+	}
 	if action == ChangeAccount && p.Token {
 		return denyAccount()
 	}
@@ -732,8 +758,12 @@ func PermissionOf(err error) Action {
 // projectAllows applies the membership rule: a global admin passes on
 // any existing project (unknown project: not found), anyone else
 // needs a member role holding the action (unknown project or no
-// membership: forbidden, so project ids do not leak).
+// membership: forbidden, so project ids do not leak). A project outside
+// the limits of a token is one its owner is not a member of.
 func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Action, projectID string) error {
+	if !p.reaches(projectID) {
+		return deny(ErrForbidden, "insufficient project role")
+	}
 	if p.IsGlobalAdmin() {
 		if _, err := a.db.Projects().GetByID(ctx, projectID); err != nil {
 			if errors.Is(err, storage.ErrNotFound) {
@@ -760,6 +790,16 @@ func (a *Authorizer) projectAllows(ctx context.Context, p *Principal, action Act
 	return nil
 }
 
+// Projects are those p is in: every one for a global admin, else those with
+// a membership, and for a token only those within its limits.
+func (a *Authorizer) Projects(ctx context.Context, p *Principal) ([]*storage.Project, error) {
+	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+	return slices.DeleteFunc(projects, func(pr *storage.Project) bool { return !p.reaches(pr.ID) }), nil
+}
+
 // VisibleProjects returns the ids of the projects on which p may
 // perform action, for operations that span projects (a list, a host
 // looked up by name). Same rules as Authorize.
@@ -779,9 +819,9 @@ func (a *Authorizer) VisibleProjects(ctx context.Context, p *Principal, action A
 	if p.EnforceScopes && scoped(action) && !slices.Contains(p.Scopes, string(action)) {
 		return nil, nil
 	}
-	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	projects, err := a.Projects(ctx, p)
 	if err != nil {
-		return nil, fmt.Errorf("list projects: %w", err)
+		return nil, err
 	}
 	out := make([]string, 0, len(projects))
 	for _, pr := range projects {
@@ -845,9 +885,9 @@ func (a *Authorizer) heldRoles(ctx context.Context, p *Principal) ([]string, err
 		return []string{globalAdminRole}, nil
 	}
 	roles := []string{string(p.Role)}
-	projects, err := a.db.Projects().ListForUser(ctx, p.UserID, p.Role)
+	projects, err := a.Projects(ctx, p)
 	if err != nil {
-		return nil, fmt.Errorf("list projects: %w", err)
+		return nil, err
 	}
 	for _, pr := range projects {
 		r, err := a.db.Projects().MemberRole(ctx, pr.ID, p.UserID)

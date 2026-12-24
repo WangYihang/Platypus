@@ -6,6 +6,7 @@
 package optoken
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -90,6 +91,26 @@ func Parse(raw, expectedPrefix string) (id string, secret []byte, err error) {
 func Hash(secret []byte) []byte {
 	sum := sha256.Sum256(secret)
 	return sum[:]
+}
+
+// LimitedHash marks the Hash of a token that works only in chosen projects.
+// A server from before such limits compares it with a Hash, finds them
+// different and refuses the token, where it would ignore its limit.
+func LimitedHash(hash []byte) []byte {
+	return append([]byte("L"), hash...)
+}
+
+// UnlimitedHash is the Hash that LimitedHash marked.
+func UnlimitedHash(marked []byte) []byte { return bytes.TrimPrefix(marked, []byte("L")) }
+
+// Matches compares a presented secret with the stored hash of a token;
+// limited says that the token works only in chosen projects.
+func Matches(secret, stored []byte, limited bool) bool {
+	want := Hash(secret)
+	if limited {
+		want = LimitedHash(want)
+	}
+	return Equal(want, stored)
 }
 
 // Equal compares two byte slices in constant time. Returns true iff the

@@ -63,7 +63,7 @@ func TestBulkTaskPermissions(t *testing.T) {
 	}
 	scoped := func(scopes ...string) *Caller {
 		c := *f.callers["admin"]
-		c.Token, c.TokenID, c.Scopes = true, "tok", scopes
+		c.Token, c.TokenID, c.Scopes, c.Limits = true, "tok", scopes, &storage.TokenProjects{All: true}
 		return &c
 	}
 	readToken, execToken := scoped("hosts:read"), scoped("hosts:exec")

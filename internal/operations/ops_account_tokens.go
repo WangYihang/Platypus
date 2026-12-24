@@ -170,6 +170,7 @@ func (s *Service) issuePAT(ctx context.Context, c *Call, req *IssuePATRequest) (
 		CreatedAt: now, ExpiresAt: now.Add(ttl),
 		// Its scopes bind on REST as well as MCP.
 		ScopesEnforced: true,
+		Projects:       storage.TokenProjects{All: true},
 	}
 	if req.MCP {
 		pat.MCPClient = new(string)

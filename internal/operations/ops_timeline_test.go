@@ -152,6 +152,7 @@ func TestHostTimelinePermissions(t *testing.T) {
 	// A token that is limited to hosts:read, of someone who may read all.
 	c := *f.callers["admin"]
 	c.Token, c.EnforceScopes, c.TokenID, c.Scopes = true, true, "tok-1", []string{string(authz.HostsRead)}
+	c.Limits = &storage.TokenProjects{All: true}
 	res, err := f.svc.ListHostTimeline.Do(ctx, &c, &HostTimelineRequest{HostTarget: HostTarget{Host: f.dbA.ID}})
 	if err != nil || timelineSummary(res.Events) != "alerts:host_offline connections:online" {
 		t.Errorf("token: %v, %v", res, err)

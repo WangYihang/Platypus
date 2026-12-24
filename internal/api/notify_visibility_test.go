@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/WangYihang/Platypus/internal/authz"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -27,7 +28,7 @@ func TestNotifyVisibility(t *testing.T) {
 	}
 	visible := NotifyVisibility(db)
 	member := &Principal{UserID: vera.ID, Role: user.RoleViewer}
-	hostsOnlyToken := &Principal{UserID: vera.ID, Role: user.RoleViewer, Kind: PrincipalPATKind,
+	hostsOnlyToken := &Principal{UserID: vera.ID, Role: user.RoleViewer, Kind: PrincipalPATKind, Projects: storage.TokenProjects{All: true},
 		Scopes: []string{string(authz.HostsRead)}, ScopesEnforced: true}
 	for _, tc := range []struct {
 		name   string

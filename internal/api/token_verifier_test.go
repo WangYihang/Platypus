@@ -261,6 +261,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 		UserID:     "u-pat",
 		Name:       "downgrade-test",
 		Scopes:     optoken.ScopesFromRole(user.RoleAdmin),
+		Projects:   storage.TokenProjects{All: true},
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(24 * time.Hour),
 		// Issued since scopes bind on REST too.
@@ -299,7 +300,7 @@ func TestTokenVerifier_PAT_RoleDowngradeShrinksScopes(t *testing.T) {
 	if !p.ScopesEnforced {
 		t.Errorf("new PAT not marked ScopesEnforced")
 	}
-	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes}
+	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
 	ap.BindScopes(true)
 	az := authz.New(db)
 	if err := az.Authorize(context.Background(), &ap, authz.HostsExec, authz.Resource{Server: true}); err == nil {
@@ -347,6 +348,7 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 		UserID:     "u-roleedit",
 		Name:       "role-edit-test",
 		Scopes:     opRole.Permissions,
+		Projects:   storage.TokenProjects{All: true},
 		CreatedAt:  now,
 		ExpiresAt:  now.Add(24 * time.Hour),
 	}
@@ -375,7 +377,7 @@ func TestTokenVerifier_PAT_RoleEditPropagatesToLiveTokens(t *testing.T) {
 	if err != nil || reason != "success" || p == nil {
 		t.Fatalf("Verify after role edit: reason=%q err=%v p=%v", reason, err, p)
 	}
-	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes}
+	ap := authz.Principal{UserID: p.UserID, Role: p.Role, Token: true, Scopes: p.Scopes, Limits: &p.Projects}
 	ap.BindScopes(false)
 	az := authz.New(db)
 	if err := az.Authorize(context.Background(), &ap, authz.RPCInvoke, authz.Resource{Server: true}); err == nil {

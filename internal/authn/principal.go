@@ -1,7 +1,10 @@
 package authn
 
 import (
+	"slices"
+
 	"github.com/WangYihang/Platypus/internal/optoken"
+	"github.com/WangYihang/Platypus/internal/storage"
 	"github.com/WangYihang/Platypus/internal/user"
 )
 
@@ -28,6 +31,8 @@ type Principal struct {
 	// a token issued before #441 has them bind over MCP only. Tokens
 	// with no Scopes recorded keep their owner's access.
 	ScopesEnforced bool
+	// Projects is where a token works; nothing for a session.
+	Projects storage.TokenProjects
 	// ProjectID is empty for human users (their project access is
 	// computed via project_members) and for any future global
 	// scoped-token. A non-empty value would mean the token is
@@ -63,6 +68,7 @@ func PrincipalFromVerified(v *optoken.Verified) *Principal {
 		ProjectID:      v.ProjectID,
 		TokenID:        v.TokenID,
 		ScopesEnforced: v.ScopesEnforced,
+		Projects:       storage.TokenProjects{All: v.AllProjects, IDs: slices.Clone(v.ProjectIDs)},
 	}
 	switch v.Kind {
 	case optoken.KindUserSession:

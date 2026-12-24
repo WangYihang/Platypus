@@ -211,6 +211,7 @@ func TestTokenScopesLimitOperations(t *testing.T) {
 	f := newFixture(t)
 	c := *f.callers["operator"]
 	c.Token, c.EnforceScopes, c.TokenID, c.Scopes = true, true, "tok-1", []string{"hosts:read"}
+	c.Limits = &storage.TokenProjects{All: true}
 	if err := f.call("get_host", &c, f.dbA); !allowed(err) {
 		t.Fatalf("get_host with hosts:read: %v", err)
 	}
