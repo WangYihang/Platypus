@@ -2,8 +2,8 @@
 title: Platypus 2.0.0 发布
 description: Platypus 2 是什么、能做什么，从 v2.0.0-rc.1 升级前要注意什么，还有哪些地方没测过。
 # 发布当天的日期，例如 2026-12-31。draft 改成 false 以后，不填日期就无法构建。
-date: YYYY-MM-DD
-draft: true
+date: 2026-12-24
+draft: false
 ---
 
 Platypus 用来在浏览器里管理自己的主机。它由一个服务端和装在每台主机上的 agent 组成。
