@@ -59,7 +59,7 @@
         "wrong_type": "This must be {{value}}.",
         "wrong_version": "This server reads version {{value}}.",
         "wrong_kind": "The kind must be “{{value}}” here.",
-        "bad_text": "Control characters are not allowed here.",
+        "bad_text": "Control and invisible characters are not allowed here.",
         "empty": "“{{value}}” must not be empty.",
         "out_of_range": "This must be {{value}}.",
         "nowhere": "Choose where the role can be given: on the server, in projects, or both.",

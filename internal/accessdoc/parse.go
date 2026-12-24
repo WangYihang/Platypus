@@ -200,13 +200,20 @@ func text(raw json.RawMessage) (string, bool) {
 	return s, true
 }
 
-// readText reads a string without control characters.
+// hidden are characters that show nothing or turn the text around them, so
+// that a name looks like another one. The two joiners are of ordinary text.
+func hidden(r rune) bool {
+	const nonJoiner, joiner = '\u200c', '\u200d'
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) && !strings.ContainsRune("\n\t", r) && r != nonJoiner && r != joiner
+}
+
+// readText reads a string without hidden characters.
 func (p *Parsed) readText(path string, raw json.RawMessage) (string, bool) {
 	s, ok := text(raw)
 	switch {
 	case !ok:
 		p.Add(path, CodeWrongType, "text")
-	case strings.ContainsFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }):
+	case strings.ContainsFunc(s, hidden):
 		p.Add(path, CodeBadText, "")
 		ok = false
 	}

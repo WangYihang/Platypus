@@ -104,6 +104,8 @@ func TestParseRefuses(t *testing.T) {
 		{"text as bool", role, `false`, `"no"`, "6 wrong_type true or false"},
 		{"nowhere", role, `true`, `false`, "0 nowhere "},
 		{"control character", role, `"Deployer"`, `"a\u0000"`, "5 bad_text "},
+		{"text turned around", role, `"Deployer"`, `"\u202enimda"`, "5 bad_text "},
+		{"invisible character", role, `"Deployer"`, `"Admin\u200b"`, "5 bad_text "},
 		{"comma", role, `1,`, `1`, "3 syntax invalid character '\"' after object key:value pair"},
 		{"two documents", role, "]\n}", "]\n}\n{}", "10 syntax invalid character '{' after top-level value"},
 		{"cut off", role, "]\n}", "]", "8 syntax unexpected end of JSON input"},

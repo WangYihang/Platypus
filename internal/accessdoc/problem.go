@@ -17,7 +17,7 @@ const (
 	CodeWrongType         = "wrong_type"         // value: what belongs there
 	CodeWrongVersion      = "wrong_version"      // value: the version this server reads
 	CodeWrongKind         = "wrong_kind"         // value: the kind that belongs here
-	CodeBadText           = "bad_text"           // control characters
+	CodeBadText           = "bad_text"           // control or invisible characters
 	CodeEmpty             = "empty"              // value: the name of the field
 	CodeOutOfRange        = "out_of_range"       // value: the range
 	CodeNowhere           = "nowhere"            // a role neither for the server nor for projects
@@ -45,7 +45,7 @@ var texts = map[string]string{
 	CodeWrongType:         "this must be %s",
 	CodeWrongVersion:      "this server reads version %s",
 	CodeWrongKind:         "this must be a %s",
-	CodeBadText:           "control characters are not allowed here",
+	CodeBadText:           "control and invisible characters are not allowed here",
 	CodeEmpty:             "%q must not be empty",
 	CodeOutOfRange:        "this must be %s",
 	CodeNowhere:           "the role must be for the server or for projects",
